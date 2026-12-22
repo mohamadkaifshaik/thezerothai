@@ -30,6 +30,7 @@ import '../membership/membership_upkeep.dart';
 import '../receiver/message_receiver.dart';
 import '../membership/removal_queue_runner.dart';
 import '../sync/sync_budget.dart';
+import '../sync/control_repair.dart';
 import '../sync/expiration_sweeper.dart';
 import '../sync/sync_coordinator.dart';
 

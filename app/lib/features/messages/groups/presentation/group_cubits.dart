@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../domain/message_disclosure.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 
@@ -433,7 +433,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
 
   /// The bytes a report of [messageId] discloses (encrypted groups), or
   /// null; see [GroupChats.reportPayload]. Never kept in the state.
-  Future<Uint8List?> reportPayload(String messageId) async {
+  Future<MessageDisclosure?> reportPayload(String messageId) async {
     final group = state.thread?.group;
     if (group == null) return null;
     return _chats.reportPayload(group, messageId);

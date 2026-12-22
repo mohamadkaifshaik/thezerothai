@@ -1570,6 +1570,27 @@ class _RigVault implements SecureVault {
   }) => _inner.expiredMessages(nowMicros, limit: limit);
 
   @override
+  Future<List<({String conversationId, String messageId})>> expiredWaiting(
+    int nowMicros, {
+    int limit = 100,
+  }) => _inner.expiredWaiting(nowMicros, limit: limit);
+
+  @override
+  Future<List<StoredMessage>> controlsOf(
+    String conversationId,
+    String targetMessageId, {
+    required int state,
+  }) => _inner.controlsOf(conversationId, targetMessageId, state: state);
+
+  @override
+  Future<List<StoredMessage>> unlinkedControls({int limit = 100}) =>
+      _inner.unlinkedControls(limit: limit);
+
+  @override
+  Future<List<({String conversationId, String messageId})>>
+  waitingWithTarget() => _inner.waitingWithTarget();
+
+  @override
   Future<int?> nextExpirationMicros() => _inner.nextExpirationMicros();
 
   @override

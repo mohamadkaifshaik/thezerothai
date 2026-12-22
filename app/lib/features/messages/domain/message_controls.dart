@@ -17,9 +17,12 @@ const kMessageDeleteForMeLabel = 'Delete for me';
 const kMessageOptionsLabel = 'Message options';
 const kMessageEditedLabel = 'Edited';
 
-/// Said in the edit dialog when a text is over the encrypted size cap although
-/// its character count is not.
-const kMessageEditTooLong = 'This message is too long. Shorten it to save.';
+/// Shown for content of a type this version of the app does not know.
+const kMessageNeedsUpdateText = 'Update the app to see this message';
+
+/// Said when a message already has every edit it can have.
+const kMessageEditLimitText = 'You can edit a message up to 5 times.';
+
 const kMessageUnsentOwnText = 'You deleted this message';
 const kMessageUnsentPeerText = 'This message was deleted';
 const kMessageTimerTitle = 'Disappearing messages';

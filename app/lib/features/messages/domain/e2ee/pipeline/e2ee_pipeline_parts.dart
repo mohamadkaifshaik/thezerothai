@@ -248,7 +248,28 @@ class _Parts {
       now: now,
       onChanged: _p._onPartChanged,
     );
-    _sweepSoon();
+    _repairThenSweep();
+  }
+
+  /// What a version 3 app left in this vault is put right, then the expiry
+  /// sweep runs (it sees the edits the repair gave an expiry). Unawaited, in
+  /// the root zone, as [_sweepSoon].
+  void _repairThenSweep() {
+    final repair = ControlRepair(
+      session: _p._session,
+      locks: locks,
+      onChanged: _p._onPartChanged,
+    );
+    Zone.root.run(() {
+      unawaited(
+        // After this constructor: the parts are [live] once it returned.
+        Future.microtask(() => repair.run(vault, live: () => live))
+            .catchError((Object e, StackTrace s) {
+              if (e is! StateError) _p._report('pipeline.controlRepair', s);
+            })
+            .whenComplete(_sweepSoon),
+      );
+    });
   }
 
   /// Runs the expiry sweeper in the root zone, unawaited (it takes the

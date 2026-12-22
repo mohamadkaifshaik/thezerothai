@@ -6,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
+    show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../domain/message_disclosure.dart';
 import '../domain/e2ee/sender/message_content_codec.dart'
     show MessageCheck, MessageCheckDetail;
 import 'bloc/thread_cubit.dart' show isConversationId;
@@ -116,17 +119,14 @@ Future<void> reportEncryptedMessage(
   final port = context.read<EncryptedMessaging?>();
   final reporter = context.read<UnexpectedErrorReporter>();
   final messenger = ScaffoldMessenger.of(context);
-  Uint8List? payload;
+  MessageDisclosure? disclosure;
   try {
-    payload = await port?.reportPayload(conversationId, message.id);
+    disclosure = await port?.reportPayload(conversationId, message.id);
   } on Object catch (_, stack) {
     reporter.call(StateError('reportPayload'), stack);
   }
-  if (payload != null && (payload.isEmpty || payload.length > 8192)) {
-    payload = null;
-  }
   if (!context.mounted) return;
-  if (payload == null) {
+  if (disclosure == null || !_validDisclosed(disclosure.payload)) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text(kReportUnavailableText)));
@@ -138,10 +138,20 @@ Future<void> reportEncryptedMessage(
     targetId: targetId,
     subject: peerHandle.isEmpty ? 'this message' : "@$peerHandle's message",
     detail: encryptedReportDetail(message),
-    messagePayload: payload,
+    messagePayload: disclosure.payload,
+    messageEdits: _editsOf(disclosure),
   );
   thankForReport(messenger, outcome);
 }
+
+bool _validDisclosed(Uint8List bytes) =>
+    bytes.isNotEmpty && bytes.length <= kMaxDisclosedBytes;
+
+List<ReportedMessageEdit> _editsOf(MessageDisclosure disclosure) => [
+  for (final e in disclosure.edits)
+    if (_validDisclosed(e.payload))
+      ReportedMessageEdit(messageId: e.messageId, payload: e.payload),
+];
 
 /// The `target_id` of a group message report: `"<groupId>:<msgId>"`, 32
 /// lower-case hex each (a group id has the conversation id shape). Throws
@@ -154,8 +164,8 @@ String groupMessageReportTargetId(String groupId, String messageId) {
 }
 
 /// Opens the report sheet for another member's group message
-/// (`REPORT_TARGET_TYPE_GROUP_MESSAGE`). An encrypted group needs [payload],
-/// the message's exact bytes on this device: without it the
+/// (`REPORT_TARGET_TYPE_GROUP_MESSAGE`). An encrypted group needs
+/// [disclosure], the message's exact bytes on this device: without it the
 /// [kReportUnavailableText] snackbar shows and nothing is sent. A plaintext
 /// group sends none (the server holds the text). Only this one message is
 /// shared, as the sheet says.
@@ -165,12 +175,12 @@ Future<void> reportGroupMessage(
   required String messageId,
   required String senderName,
   required bool encrypted,
-  Uint8List? payload,
+  MessageDisclosure? disclosure,
 }) async {
   final targetId = groupMessageReportTargetId(groupId, messageId);
   final messenger = ScaffoldMessenger.of(context);
-  if (encrypted &&
-      (payload == null || payload.isEmpty || payload.length > 8192)) {
+  final shared = encrypted ? disclosure : null;
+  if (encrypted && (shared == null || !_validDisclosed(shared.payload))) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text(kReportUnavailableText)));
@@ -182,7 +192,8 @@ Future<void> reportGroupMessage(
     targetId: targetId,
     subject: senderName.isEmpty ? 'this message' : "$senderName's message",
     detail: encrypted ? kReportEncryptedDetail : kReportMessageDetail,
-    messagePayload: encrypted ? payload : null,
+    messagePayload: shared?.payload,
+    messageEdits: shared == null ? const [] : _editsOf(shared),
   );
   thankForReport(messenger, outcome);
 }

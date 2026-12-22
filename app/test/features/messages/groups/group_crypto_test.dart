@@ -622,6 +622,29 @@ void main() {
       expect(await world.texts('a1', g.id), ['old']);
     });
 
+    test('a sixth edit is refused before it is sent', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'v0');
+      for (var i = 1; i <= 5; i++) {
+        server.advance(const Duration(seconds: 1));
+        await a1.sendEdit(g.id, sent.id, 'v$i');
+      }
+      final before = server.groups[g.id]!.messages.length;
+      await expectLater(
+        a1.sendEdit(g.id, sent.id, 'v6'),
+        throwsA(
+          isA<GroupCryptoException>().having(
+            (e) => e.failure,
+            'failure',
+            GroupCryptoFailure.editLimit,
+          ),
+        ),
+      );
+      expect(server.groups[g.id]!.messages, hasLength(before));
+      expect(await world.texts('a1', g.id), ['v5']);
+    });
+
     test('an edit inside the window applies', () async {
       final a1 = world.crypto('a1');
       final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
@@ -749,9 +772,7 @@ void main() {
         'no one a package', () async {
       world.keyDevice('c1').inactive = true;
       await expectLater(
-        world
-            .crypto('a1')
-            .createGroup(name: 'x', memberIds: ['bob', 'carol']),
+        world.crypto('a1').createGroup(name: 'x', memberIds: ['bob', 'carol']),
         noDeviceFor('carol'),
       );
       expect(world.keys.claims, isEmpty);
@@ -834,8 +855,8 @@ class _World {
     return pkgs.keyPackages;
   }
 
-  _KeyDevice keyDevice(String name) => keys.byUser[_owner[name]!]!
-      .firstWhere((d) => d.id == _dev(name));
+  _KeyDevice keyDevice(String name) =>
+      keys.byUser[_owner[name]!]!.firstWhere((d) => d.id == _dev(name));
 
   _Store store(String name) => _stores[name]!;
 
@@ -1032,6 +1053,72 @@ class _Store implements GroupStateStore {
         if (m.isReaction) m,
     ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
     return all.take(limit).toList();
+  }
+
+  // Edits as the vault store keeps them (its rules have their own test):
+  // enough here for who may edit what, and in which order.
+  final Map<String, List<GroupEdit>> _edits = {};
+  final Map<String, List<GroupEdit>> _waiting = {};
+
+  @override
+  Future<void> putEdit(
+    GroupEdit edit, {
+    required bool Function(GroupStoredMessage target) allowed,
+  }) async {
+    final target = _messages[edit.groupId]?[edit.targetMessageId];
+    if (target == null) {
+      (_waiting[edit.targetMessageId] ??= []).add(edit);
+    } else if (allowed(target)) {
+      _apply(edit, target);
+    }
+  }
+
+  void _apply(GroupEdit edit, GroupStoredMessage target) {
+    final all = (_edits[edit.targetMessageId] ??= [])
+      ..add(edit)
+      ..sort((a, b) => a.createdAtMicros.compareTo(b.createdAtMicros));
+    final original = target.originalContent ?? target.content!;
+    final text = pb.MessageContent.fromBuffer(all.last.content).edit.newText;
+    _messages[edit.groupId]![target.messageId] = GroupStoredMessage(
+      groupId: target.groupId,
+      messageId: target.messageId,
+      createdAtMicros: target.createdAtMicros,
+      mine: target.mine,
+      epoch: target.epoch,
+      content: (pb.MessageContent.fromBuffer(
+        original,
+      )..text = text).writeToBuffer(),
+      check: target.check,
+      senderDeviceId: target.senderDeviceId,
+      editedAtMicros: all.last.createdAtMicros,
+      originalContent: original,
+      expiresAtMicros: target.expiresAtMicros,
+    );
+  }
+
+  @override
+  Future<void> applyWaitingEdits(
+    String groupId,
+    String messageId, {
+    required bool Function(GroupStoredMessage target, GroupEdit edit) allowed,
+  }) async {
+    for (final edit in _waiting.remove(messageId) ?? const <GroupEdit>[]) {
+      final target = _messages[groupId]![messageId]!;
+      if (allowed(target, edit)) _apply(edit, target);
+    }
+  }
+
+  @override
+  Future<List<GroupEdit>> edits(String groupId, String messageId) async =>
+      _edits[messageId] ?? const [];
+
+  @override
+  Future<GroupStoredMessage?> newestTimer(String groupId) async {
+    final all = [
+      for (final m in [...?_messages[groupId]?.values])
+        if (m.isTimer) m,
+    ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
+    return all.isEmpty ? null : all.first;
   }
 
   final Map<String, int> _ttl = {};

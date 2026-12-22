@@ -11,6 +11,7 @@ import '../../../../../core/vault/vault_status.dart';
 import '../../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../keys/domain/device_code.dart';
 import '../../conversation_id.dart';
+import '../../message_disclosure.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';
 import 'encrypted_messaging.dart';
@@ -19,6 +20,7 @@ import '../group_starter/group_starter.dart'
 import '../membership/membership_rules.dart' show codeParties;
 import '../sender/message_content_codec.dart';
 import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../receiver/message_edits.dart';
 import '../receiver/mls_control_processor.dart' show kMaxDisappearingTtlSeconds;
 import '../sender/mls_envelope.dart';
 import 'pipeline_support.dart' show hexOf, kServerRequestDeadline, randomOf;
@@ -991,7 +993,10 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   }
 
   @override
-  Future<Uint8List?> reportPayload(String conversationId, String messageId) {
+  Future<MessageDisclosure?> reportPayload(
+    String conversationId,
+    String messageId,
+  ) {
     _checkVault();
     return _storedPayload(conversationId, messageId);
   }

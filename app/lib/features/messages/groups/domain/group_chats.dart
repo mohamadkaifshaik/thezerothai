@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -10,6 +9,7 @@ import '../../domain/e2ee/conversation/thread_view.dart'
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ReactionSummary, validReactionEmoji;
 import '../../domain/e2ee/sender/message_content_codec.dart';
+import '../../domain/message_disclosure.dart';
 import '../data/groups_repository.dart';
 import 'group_crypto.dart';
 import 'group_crypto_ports.dart';
@@ -28,6 +28,9 @@ enum GroupItemKind {
   /// Encrypted and not readable on this device (sent before it joined, or
   /// its ciphertext expired, or it could not be opened).
   unreadable,
+
+  /// Content of a type this build does not know.
+  needsUpdate,
 
   /// Encrypted and not opened yet (the next sync opens it).
   waiting,
@@ -639,7 +642,7 @@ class GroupChats {
         final d = decodeMessageContentLenient(stored.content!);
         return GroupThreadItem(
           message: m,
-          kind: GroupItemKind.text,
+          kind: d.unknownType ? GroupItemKind.needsUpdate : GroupItemKind.text,
           text: d.text,
           edited: stored.editedAtMicros != null,
           unverified: stored.check != 'ok',
@@ -704,25 +707,35 @@ class GroupChats {
   Future<void> markRead(String groupId) => _repo.markRead(groupId);
 
   /// The exact decrypted bytes of [messageId] in an encrypted [group], for a
-  /// report the sender's commitment can verify. Null for a plaintext group
+  /// report the sender's commitment can verify: as first received, with every
+  /// edit beside them. Null for a plaintext group
   /// (the server holds the text itself), without the vault, or when this
   /// device holds no readable copy. Read from the local store only.
-  Future<Uint8List?> reportPayload(pb.Group group, String messageId) async {
+  Future<MessageDisclosure?> reportPayload(
+    pb.Group group,
+    String messageId,
+  ) async {
     final crypto = _crypto;
     if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS ||
         crypto == null) {
       return null;
     }
     final stored = await crypto.stored(group.id, messageId);
-    final content = stored?.content;
+    final content = stored?.originalContent ?? stored?.content;
     if (stored == null ||
         stored.state != GroupMessageLocalState.visible ||
         content == null ||
         content.isEmpty ||
-        content.length > 8192) {
+        content.length > kMaxDisclosedBytes) {
       return null;
     }
-    return content;
+    return MessageDisclosure(
+      content,
+      edits: [
+        for (final e in await crypto.edits(group.id, messageId))
+          DisclosedEdit(e.messageId, e.content),
+      ],
+    );
   }
 
   /// The group's disappearing-messages timer on this device (encrypted

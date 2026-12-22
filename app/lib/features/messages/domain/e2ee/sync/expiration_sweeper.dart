@@ -11,7 +11,8 @@ const Duration kMinSweepDelay = Duration(seconds: 1);
 /// Maximum timer horizon before re-checking `nextExpirationMicros`.
 const Duration kMaxSweepDelay = Duration(hours: 24);
 
-/// Client-side background sweeper for disappearing (ephemeral TTL) messages.
+/// Client-side background sweeper for disappearing (ephemeral TTL) messages,
+/// and for edits and deletes that waited too long for their message.
 ///
 /// Always obeys the strict vault lock order:
 ///   `ConversationLocks.run(convId)` -> `VaultSession.runWrite(...)`.
@@ -99,6 +100,26 @@ class ExpirationSweeper {
           totalExpired += msgIds.length;
           _onChanged(convId);
         }
+      }
+      // Edits and deletes whose message never came. Nothing was shown, so
+      // nobody is told.
+      for (final item in await vault.expiredWaiting(
+        nowMicros,
+        limit: batchLimit,
+      )) {
+        if (_disposed) break;
+        await _locks.run(item.conversationId, () async {
+          if (_disposed) return;
+          await _runWrite((v) async {
+            await v.transaction(
+              (tx) => tx.wipeControl(
+                item.conversationId,
+                item.messageId,
+                controlState: StoredControlState.dropped,
+              ),
+            );
+          });
+        });
       }
       return totalExpired;
     } on Object {

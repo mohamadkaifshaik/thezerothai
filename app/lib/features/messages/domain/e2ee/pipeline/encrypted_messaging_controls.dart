@@ -152,6 +152,10 @@ extension _Controls on EncryptedMessagingImpl {
       if (_pipeline.now().difference(sent) >= _kEditWindow) {
         return MessageControlResult.tooLate;
       }
+      if (await _editsOf(parts, conversationId, messageId) >=
+          kMaxEditsPerMessage) {
+        return MessageControlResult.editLimit;
+      }
       return await _enqueueControl(
         parts,
         conversationId,
@@ -167,6 +171,30 @@ extension _Controls on EncryptedMessagingImpl {
       }
       return MessageControlResult.unavailable;
     }
+  }
+
+  /// The edits of [messageId] that apply or are still on their way out.
+  Future<int> _editsOf(
+    PipelineParts parts,
+    String conversationId,
+    String messageId,
+  ) async {
+    final applied = await MessageEdits.applied(
+      parts.vault,
+      conversationId,
+      messageId,
+    );
+    var count = applied.length;
+    final read = await parts.vault.outbox(conversationId: conversationId);
+    for (final item in read.items) {
+      try {
+        final edit = pb.MessageContent.fromBuffer(item.content).edit;
+        if (edit.targetMessageId == messageId) count++;
+      } on Object {
+        // Not an edit this build wrote.
+      }
+    }
+    return count;
   }
 
   Future<MessageControlResult> _deleteForEveryone(

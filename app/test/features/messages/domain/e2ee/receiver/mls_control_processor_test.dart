@@ -10,6 +10,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../support/fakes/fake_vault_cipher.dart';
 
+/// Stores a control row and applies it, as `putMessageApplyingControls` does.
+Future<ControlApplyResult> _apply(
+  SecureVault vault,
+  VaultTx tx, {
+  required String id,
+  required int at,
+  required bool mine,
+  required pb.MessageContent content,
+}) async {
+  final row = StoredMessage(
+    conversationId: 'c1',
+    messageId: id,
+    createdAtMicros: at,
+    mine: mine,
+    state: StoredMessageState.visible,
+    generation: 1,
+    epoch: 1,
+    content: content.writeToBuffer(),
+    controlKind: controlKindForEnvelope(content),
+  );
+  await tx.putMessage(row);
+  return MlsControlProcessor.apply(
+    vault: vault,
+    tx: tx,
+    row: row,
+    content: content,
+  );
+}
+
 void main() {
   final reportKey = List<int>.filled(32, 0x11);
 
@@ -50,13 +79,12 @@ void main() {
 
       // Spoofed delete from peer (senderMine: false) MUST be rejected.
       final spoofed = await vault.transaction(
-        (tx) => MlsControlProcessor.apply(
-          vault: vault,
-          tx: tx,
-          conversationId: 'c1',
-          messageId: 'ctrl-spoof',
-          createdAtMicros: 2000,
-          senderMine: false,
+        (tx) => _apply(
+          vault,
+          tx,
+          id: 'ctrl-spoof',
+          at: 2000,
+          mine: false,
           content: MlsEnvelopeBuilder.deleteForEveryone(
             targetMessageId: 'm1',
             reportKey: reportKey,
@@ -72,13 +100,12 @@ void main() {
 
       // Authentic delete from original author (senderMine: true) wipes content.
       final legit = await vault.transaction(
-        (tx) => MlsControlProcessor.apply(
-          vault: vault,
-          tx: tx,
-          conversationId: 'c1',
-          messageId: 'ctrl-del',
-          createdAtMicros: 3000,
-          senderMine: true,
+        (tx) => _apply(
+          vault,
+          tx,
+          id: 'ctrl-del',
+          at: 3000,
+          mine: true,
           content: MlsEnvelopeBuilder.deleteForEveryone(
             targetMessageId: 'm1',
             reportKey: reportKey,
@@ -91,47 +118,28 @@ void main() {
       expect(after.content, isNull);
     });
 
-    test(
-      'out-of-order DELETE records pending tombstone bound to author side',
-      () async {
-        final vault = await openTestVault();
-        addTearDown(vault.close);
+    test('an early DELETE waits for its message', () async {
+      final vault = await openTestVault();
+      addTearDown(vault.close);
 
-        final res = await vault.transaction(
-          (tx) => MlsControlProcessor.apply(
-            vault: vault,
-            tx: tx,
-            conversationId: 'c1',
-            messageId: 'ctrl-early',
-            createdAtMicros: 1000,
-            senderMine: false,
-            content: MlsEnvelopeBuilder.deleteForEveryone(
-              targetMessageId: 'm-future',
-              reportKey: reportKey,
-            ),
+      final res = await vault.transaction(
+        (tx) => _apply(
+          vault,
+          tx,
+          id: 'ctrl-early',
+          at: 1000,
+          mine: false,
+          content: MlsEnvelopeBuilder.deleteForEveryone(
+            targetMessageId: 'm-future',
+            reportKey: reportKey,
           ),
-        );
-        expect(res.applied, isTrue);
-        expect(
-          await MlsControlProcessor.consumePendingDeleteIfAuthorized(
-            vault: vault,
-            conversationId: 'c1',
-            messageId: 'm-future',
-            messageMine: false,
-          ),
-          isTrue,
-        );
-        expect(
-          await MlsControlProcessor.consumePendingDeleteIfAuthorized(
-            vault: vault,
-            conversationId: 'c1',
-            messageId: 'm-future',
-            messageMine: true,
-          ),
-          isFalse,
-        );
-      },
-    );
+        ),
+      );
+      expect(res.applied, isTrue);
+      final row = (await vault.message('c1', 'ctrl-early'))!;
+      expect(row.controlState, StoredControlState.waiting);
+      expect(row.targetMessageId, 'm-future');
+    });
 
     test(
       'Delete for Me hides message from pagination and wipes content',
@@ -199,13 +207,12 @@ void main() {
 
         // Peer READ advances directly to seen.
         await vault.transaction(
-          (tx) => MlsControlProcessor.apply(
-            vault: vault,
-            tx: tx,
-            conversationId: 'c1',
-            messageId: 'r-read',
-            createdAtMicros: 2000000,
-            senderMine: false,
+          (tx) => _apply(
+            vault,
+            tx,
+            id: 'r-read',
+            at: 2000000,
+            mine: false,
             content: MlsEnvelopeBuilder.receipt(
               kind: pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_READ,
               reportKey: reportKey,
@@ -219,13 +226,12 @@ void main() {
 
         // Late DELIVERED must NOT regress seen -> delivered.
         await vault.transaction(
-          (tx) => MlsControlProcessor.apply(
-            vault: vault,
-            tx: tx,
-            conversationId: 'c1',
-            messageId: 'r-deliv',
-            createdAtMicros: 3000000,
-            senderMine: false,
+          (tx) => _apply(
+            vault,
+            tx,
+            id: 'r-deliv',
+            at: 3000000,
+            mine: false,
             content: MlsEnvelopeBuilder.receipt(
               kind: pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED,
               reportKey: reportKey,
@@ -247,13 +253,12 @@ void main() {
         addTearDown(vault.close);
 
         await vault.transaction(
-          (tx) => MlsControlProcessor.apply(
-            vault: vault,
-            tx: tx,
-            conversationId: 'c1',
-            messageId: 'ttl-1',
-            createdAtMicros: 5000,
-            senderMine: false,
+          (tx) => _apply(
+            vault,
+            tx,
+            id: 'ttl-1',
+            at: 5000,
+            mine: false,
             content: MlsEnvelopeBuilder.ttlUpdate(
               ttlSeconds: 3600,
               reportKey: reportKey,
@@ -296,13 +301,12 @@ void main() {
         );
         Future<ControlApplyResult> editAt(int micros, String text) =>
             vault.transaction(
-              (tx) => MlsControlProcessor.apply(
-                vault: vault,
-                tx: tx,
-                conversationId: 'c1',
-                messageId: 'e$micros',
-                createdAtMicros: micros,
-                senderMine: false,
+              (tx) => _apply(
+                vault,
+                tx,
+                id: 'e$micros',
+                at: micros,
+                mine: false,
                 content: MlsEnvelopeBuilder.edit(
                   targetMessageId: 'm1',
                   newText: text,

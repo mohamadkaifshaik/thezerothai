@@ -86,6 +86,10 @@ void main() {
   testWidgets('wide: queue beside the case; claim, then resolve', (
     tester,
   ) async {
+    server.messageEdits = [
+      pb.CaseMessageEdit(text: 'a threat', verified: true),
+      pb.CaseMessageEdit(text: 'never mind'),
+    ];
     await pump(tester);
     expect(find.text('Moderator'), findsOneWidget);
     expect(find.text('Pick a case to review it.'), findsOneWidget);
@@ -93,6 +97,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Link shortener'), findsOneWidget);
     expect(find.text('win bit.ly/x'), findsOneWidget);
+    // Each edit of the message with its own verdict.
+    expect(find.text('edit 1 (verified)'), findsOneWidget);
+    expect(find.text('a threat'), findsOneWidget);
+    expect(find.text('edit 2 (NOT verified)'), findsOneWidget);
     // Not claimed: only Claim.
     expect(find.byKey(const ValueKey('case-resolve')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('case-claim')));

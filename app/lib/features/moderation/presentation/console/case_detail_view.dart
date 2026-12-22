@@ -338,24 +338,43 @@ class _Evidence extends StatelessWidget {
             style: theme.textTheme.bodyMedium,
           ),
         for (final f in e.fields)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  f.label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                SelectableText(f.value),
-              ],
-            ),
+          _EvidenceField(label: f.label, value: f.value),
+        for (final (i, m) in e.messageEdits.indexed)
+          _EvidenceField(
+            label:
+                'edit ${i + 1} (${m.verified ? 'verified' : 'NOT verified'})',
+            value: m.text,
           ),
         if (e.mediaIds.isNotEmpty)
           Text('${e.mediaIds.length} media item(s): ${e.mediaIds.join(', ')}'),
       ],
+    );
+  }
+}
+
+class _EvidenceField extends StatelessWidget {
+  const _EvidenceField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          SelectableText(value),
+        ],
+      ),
     );
   }
 }

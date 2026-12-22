@@ -35,8 +35,17 @@ PostDraft analyzeMessageDraft(String raw, {bool encrypted = false}) {
     lines: draft.lines,
     problem: PostDraftProblem.tooLong,
     maxCodePoints: draft.maxCodePoints,
+    maxLines: draft.maxLines,
   );
 }
+
+/// Said under the field when a text is over [kMaxEncryptedTextBytes].
+const kMessageTooLong = 'This message is too long. Shorten it.';
+
+/// Whether [draft] is over the encrypted size cap although its characters are
+/// within their limit, so the character counter does not say it.
+bool messageOverSizeCap(PostDraft draft) =>
+    draft.problem == PostDraftProblem.tooLong && draft.remaining >= 0;
 
 /// Said when a long draft would have gone out in plaintext.
 const kMessageTooLongForPlaintext =

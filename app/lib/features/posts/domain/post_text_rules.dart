@@ -35,6 +35,7 @@ class PostDraft {
     required this.lines,
     this.problem,
     this.maxCodePoints = kMaxPostCodePoints,
+    this.maxLines = kMaxPostLines,
   });
 
   /// The text as the server would store it (steps 2-4 applied). Meaningful
@@ -50,6 +51,9 @@ class PostDraft {
   /// Null when the draft may be posted.
   final PostDraftProblem? problem;
   final int maxCodePoints;
+
+  /// The line limit the text was held to.
+  final int maxLines;
 
   bool get canPost => problem == null;
 
@@ -172,6 +176,7 @@ PostDraft analyzePostDraft(
     lines: lines,
     problem: problem,
     maxCodePoints: maxCodePoints,
+    maxLines: maxLines,
   );
 }
 

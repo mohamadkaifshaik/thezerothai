@@ -130,6 +130,7 @@ class DecodedContent {
     this.edit,
     this.delete,
     this.media,
+    this.unknownType = false,
   });
 
   const DecodedContent._malformed()
@@ -141,7 +142,8 @@ class DecodedContent {
       reaction = null,
       edit = null,
       delete = null,
-      media = null;
+      media = null,
+      unknownType = false;
 
   final String text;
   final String sharedPostId;
@@ -154,6 +156,9 @@ class DecodedContent {
 
   /// An encrypted image that passed [validMessageMedia]; null when absent or invalid.
   final pb.MessageMedia? media;
+
+  /// The content says it is of a type this build does not know: whatever else decoded is not all of it.
+  final bool unknownType;
 }
 
 class _Malformed implements Exception {
@@ -384,6 +389,7 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
     Uint8List? editBytes;
     Uint8List? deleteBytes;
     Uint8List? mediaBytes;
+    var unknownType = false;
     var pos = 0;
     while (pos < bytes.length) {
       final (num, type, next) = _readTag(bytes, pos);
@@ -412,6 +418,10 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
             deleteBytes = value;
         }
         pos = start + len;
+      } else if (type == 0 && num == 9) {
+        final v = _readVarint(bytes, pos);
+        unknownType = v.hi != 0 || pb.MessageContentType.valueOf(v.lo) == null;
+        pos = v.next;
       } else if (type == 3) {
         pos = _skipGroup(bytes, num, pos);
       } else if (type == 4) {
@@ -430,6 +440,7 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
       edit: editBytes == null ? null : _decodeEdit(editBytes),
       delete: deleteBytes == null ? null : _decodeDelete(deleteBytes),
       media: mediaBytes == null ? null : _decodeMedia(mediaBytes),
+      unknownType: unknownType,
     );
   } catch (_) {
     return const DecodedContent._malformed();

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
+import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
@@ -114,6 +115,11 @@ void main() {
     testWidgets('Report on a peer message reads the payload once and opens '
         'the sheet with the encrypted detail', (tester) async {
       final r = await open(tester, payload: bytes(40));
+      r.port.payloadEdits = [
+        DisclosedEdit('e1' * 16, bytes(20)),
+        // Over the limit of a report: left out, the rest still goes.
+        DisclosedEdit('e2' * 16, bytes(8193)),
+      ];
 
       await tester.longPress(bubble(_peerMsg));
       await tester.pumpAndSettle();
@@ -142,6 +148,9 @@ void main() {
       expect(sent.targetType, ReportTargetType.REPORT_TARGET_TYPE_MESSAGE);
       expect(sent.targetId, '$kThreadId:$_peerMsg');
       expect(sent.messagePayload, bytes(40));
+      final edit = sent.messageEdits.single;
+      expect(edit.messageId, 'e1' * 16);
+      expect(edit.payload, bytes(20));
       expect(sent.reason, ReportReason.REPORT_REASON_SPAM);
       expect(sent.note, '');
       expect(sent.idempotencyKey, isNotEmpty);

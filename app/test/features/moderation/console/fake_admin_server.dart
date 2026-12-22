@@ -64,6 +64,9 @@ class FakeAdminServer {
   /// Thrown once by the next call whose procedure name ends with the key.
   final Map<String, Object> failNext = {};
 
+  /// The disclosed edits of every case's message.
+  List<pb.CaseMessageEdit> messageEdits = const [];
+
   /// The uid the fake treats as the caller.
   String me = 'me';
 
@@ -103,6 +106,7 @@ class FakeAdminServer {
           ],
           evidence: pb.CaseEvidence(
             fields: [pb.EvidenceField(label: 'text', value: 'win bit.ly/x')],
+            messageEdits: messageEdits,
           ),
         );
       case pb.ClaimCaseRequest(:final caseId):

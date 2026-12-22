@@ -5,6 +5,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
+import 'package:dzeroth/features/messages/domain/message_text_rules.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/own_device_alert.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/not_encrypted_note.dart';
@@ -234,12 +236,12 @@ void main() {
       await tester.enterText(find.byKey(field), 'क' * 1300);
       await tester.pump();
       expect(canSave(tester), isTrue);
-      expect(find.text(kMessageEditTooLong), findsNothing);
+      expect(find.text(kMessageTooLong), findsNothing);
 
       await tester.enterText(find.byKey(field), 'क' * 1301);
       await tester.pump();
       expect(canSave(tester), isFalse);
-      expect(find.text(kMessageEditTooLong), findsOneWidget);
+      expect(find.text(kMessageTooLong), findsOneWidget);
     });
 
     testWidgets('over 100 lines says the encrypted limit, not 10', (
@@ -262,6 +264,78 @@ void main() {
       expect(canSave(tester), isFalse);
       expect(find.text('Messages can have at most 100 lines.'), findsOneWidget);
     });
+  });
+
+  testWidgets('a message that has every edit it can have says so', (
+    tester,
+  ) async {
+    const id = '0000000000000000000000000000000a';
+    final t = await open(tester, entries: [entry(id, 'v5', mine: true)]);
+    t.port.controlResult = MessageControlResult.editLimit;
+    await tester.longPress(bubble(id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(kMessageEditLabel));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('message-edit-field')),
+      'v6',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+    await tester.pumpAndSettle();
+    expect(find.text(kMessageEditLimitText), findsOneWidget);
+  });
+
+  testWidgets('content of a type this app does not know asks for an update and '
+      'offers no edit', (tester) async {
+    const id = '0000000000000000000000000000000b';
+    await open(
+      tester,
+      entries: [
+        DecryptedMessage(id: id, at: base, mine: true, needsUpdate: true),
+      ],
+    );
+    expect(find.text(kMessageNeedsUpdateText), findsOneWidget);
+    await tester.longPress(bubble(id));
+    await tester.pumpAndSettle();
+    expect(find.text(kMessageEditLabel), findsNothing);
+    expect(find.text(kMessageDeleteForMeLabel), findsOneWidget);
+  });
+
+  // U10, U11: an encrypted chat takes 3,900 bytes and 100 lines. The composer
+  // says why Send is off, and names that limit.
+  testWidgets('the composer says why a long encrypted text cannot be sent', (
+    tester,
+  ) async {
+    await open(tester, entries: [entry('e1', 'hello')]);
+    final field = find.byKey(MessageInputBar.fieldKey);
+    Future<void> type(String text) async {
+      await tester.enterText(field, text);
+      await tester.pump();
+    }
+
+    bool canSend() =>
+        tester
+            .widget<IconButton>(
+              find.descendant(
+                of: find.byType(MessageInputBar),
+                matching: find.widgetWithIcon(IconButton, Icons.arrow_forward),
+              ),
+            )
+            .onPressed !=
+        null;
+
+    await type('क' * 1300);
+    expect(canSend(), isTrue);
+    expect(find.text(kMessageTooLong), findsNothing);
+    await type('क' * 1301);
+    expect(canSend(), isFalse);
+    expect(find.text(kMessageTooLong), findsOneWidget);
+    await type(List.filled(100, 'a').join('\n'));
+    expect(canSend(), isTrue);
+    await type(List.filled(101, 'a').join('\n'));
+    expect(canSend(), isFalse);
+    expect(find.text('Messages can have at most 100 lines.'), findsOneWidget);
   });
 
   // Plan 5b Task 14 (carried item 5): a vault search hit is opened by message

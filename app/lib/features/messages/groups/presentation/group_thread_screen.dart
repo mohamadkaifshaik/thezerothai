@@ -14,7 +14,8 @@ import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../domain/message_controls.dart' show kMessageTimerCopied;
+import '../../domain/message_controls.dart'
+    show kMessageNeedsUpdateText, kMessageTimerCopied;
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
@@ -368,7 +369,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         final group = thread?.group;
         if (group == null) return;
         final encrypted = thread!.encrypted;
-        final payload = encrypted ? await cubit.reportPayload(item.id) : null;
+        final disclosure = encrypted
+            ? await cubit.reportPayload(item.id)
+            : null;
         if (!mounted) return;
         await reportGroupMessage(
           this.context,
@@ -380,7 +383,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
             ownUserId: widget.ownUserId,
           ),
           encrypted: encrypted,
-          payload: payload,
+          disclosure: disclosure,
         );
       case 'reply':
         _startReply(item);
@@ -727,6 +730,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
       GroupItemKind.unsent =>
         item.message.removed ? kGroupMessageRemoved : kGroupMessageUnsent,
       GroupItemKind.unreadable => kGroupMessageUnreadable,
+      GroupItemKind.needsUpdate => kMessageNeedsUpdateText,
       GroupItemKind.waiting => kGroupMessageWaiting,
       GroupItemKind.system => '',
     };

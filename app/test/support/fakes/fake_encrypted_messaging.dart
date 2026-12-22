@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/core/network/app_exception.dart'
     show ReauthRequiredException;
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -66,6 +67,9 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   Map<String, ConversationPreview> _previews = {};
   List<EncryptedSearchHit> _hits = [];
   final Map<String, Uint8List?> _payloads = {};
+
+  /// The edits [reportPayload] answers beside every payload.
+  List<DisclosedEdit> payloadEdits = const [];
   OwnDeviceList _own = const OwnDeviceList();
   final StreamController<String> _previewChanged =
       StreamController<String>.broadcast();
@@ -577,13 +581,14 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   }
 
   @override
-  Future<Uint8List?> reportPayload(
+  Future<MessageDisclosure?> reportPayload(
     String conversationId,
     String messageId,
   ) async {
     calls.add('reportPayload');
     _throwIfFailing();
-    return _payloads['$conversationId/$messageId'];
+    final bytes = _payloads['$conversationId/$messageId'];
+    return bytes == null ? null : MessageDisclosure(bytes, edits: payloadEdits);
   }
 
   @override

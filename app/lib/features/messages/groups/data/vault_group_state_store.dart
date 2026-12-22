@@ -7,6 +7,7 @@ import '../../../../core/vault/secure_vault.dart';
 import '../../../../core/vault/vault_session.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../domain/group_crypto.dart' show kGroupGeneration;
+import '../../domain/e2ee/receiver/message_edits.dart';
 import '../domain/group_crypto_ports.dart';
 
 /// The prefix of a group chat's id in the device's encrypted storage. One-to-one
@@ -171,6 +172,106 @@ class VaultGroupStateStore implements GroupStateStore {
           : null,
     ),
   );
+
+  @override
+  Future<void> putEdit(
+    GroupEdit edit, {
+    required bool Function(GroupStoredMessage target) allowed,
+  }) async {
+    final tx = _tx;
+    final v = _vault;
+    final id = groupVaultId(edit.groupId);
+    final row = StoredMessage(
+      conversationId: id,
+      messageId: edit.messageId,
+      createdAtMicros: edit.createdAtMicros,
+      mine: edit.mine,
+      state: StoredMessageState.visible,
+      generation: kGroupGeneration,
+      epoch: edit.epoch,
+      content: edit.content,
+      senderDeviceId: edit.senderDeviceId,
+      controlKind: StoredMessageControlKind.edit,
+    );
+    await tx.putMessage(row);
+    final target = await v.message(id, edit.targetMessageId);
+    if (target == null) {
+      await MessageEdits.hold(tx, row, edit.targetMessageId);
+    } else if (_editable(target) &&
+        allowed(_fromStored(edit.groupId, target))) {
+      await MessageEdits.apply(v, tx, target: target, edit: row);
+    } else {
+      await tx.wipeControl(id, edit.messageId);
+    }
+  }
+
+  @override
+  Future<void> applyWaitingEdits(
+    String groupId,
+    String messageId, {
+    required bool Function(GroupStoredMessage target, GroupEdit edit) allowed,
+  }) async {
+    final tx = _tx;
+    final v = _vault;
+    final id = groupVaultId(groupId);
+    for (final row in await v.controlsOf(
+      id,
+      messageId,
+      state: StoredControlState.waiting,
+    )) {
+      final target = await v.message(id, messageId);
+      if (target == null) return;
+      final edit = _editOf(groupId, row);
+      if (edit != null &&
+          _editable(target) &&
+          allowed(_fromStored(groupId, target), edit)) {
+        await MessageEdits.apply(v, tx, target: target, edit: row);
+      } else {
+        await tx.wipeControl(id, row.messageId);
+      }
+    }
+  }
+
+  @override
+  Future<List<GroupEdit>> edits(String groupId, String messageId) async => [
+    for (final row in await MessageEdits.applied(
+      _vault,
+      groupVaultId(groupId),
+      messageId,
+    ))
+      ?_editOf(groupId, row),
+  ];
+
+  @override
+  Future<GroupStoredMessage?> newestTimer(String groupId) async {
+    final rows = await _vault.messages(
+      groupVaultId(groupId),
+      limit: 1,
+      onlyControlKind: StoredMessageControlKind.ttlUpdate,
+    );
+    return rows.isEmpty ? null : _fromStored(groupId, rows.single);
+  }
+
+  static bool _editable(StoredMessage m) =>
+      m.state == StoredMessageState.visible &&
+      m.kind == StoredMessageKind.message &&
+      m.controlKind == StoredMessageControlKind.none;
+
+  static GroupEdit? _editOf(String groupId, StoredMessage row) {
+    final content = row.content;
+    final target = row.targetMessageId;
+    if (content == null || target == null) return null;
+    return GroupEdit(
+      groupId: groupId,
+      messageId: row.messageId,
+      targetMessageId: target,
+      createdAtMicros: row.createdAtMicros,
+      mine: row.mine,
+      epoch: row.epoch,
+      content: content,
+      senderDeviceId: row.senderDeviceId,
+    );
+  }
 
   @override
   Future<int?> lastSelfUpdate(String groupId) async =>
@@ -361,6 +462,7 @@ class VaultGroupStateStore implements GroupStateStore {
         check: m.check,
         senderDeviceId: m.senderDeviceId,
         editedAtMicros: m.editedAtMicros,
+        originalContent: m.originalContent,
         isReaction: m.controlKind == StoredMessageControlKind.reaction,
         isTimer: m.controlKind == StoredMessageControlKind.ttlUpdate,
         expiresAtMicros: m.expiresAtMicros,
