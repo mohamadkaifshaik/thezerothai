@@ -528,6 +528,25 @@ void main() {
       expect(find.text('Unsend'), findsNothing);
     });
 
+    testWidgets('an own deleted message offers nothing', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(encrypted: true),
+          items: [
+            GroupThreadItem(
+              message: textItem('m1', '', from: kOwnId).message,
+              kind: GroupItemKind.unsent,
+            ),
+          ],
+        ),
+      );
+      await tester.longPress(find.byKey(const ValueKey('bubble-m1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReactionQuickBar), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
+    });
+
     testWidgets('a run shows the sender name once, in their colour', (
       tester,
     ) async {
