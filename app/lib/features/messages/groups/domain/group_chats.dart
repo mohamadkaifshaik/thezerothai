@@ -5,6 +5,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     show Timestamp;
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../core/vault/secure_vault.dart' show MessageRowCache;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../domain/e2ee/conversation/thread_view.dart'
@@ -209,6 +210,8 @@ class GroupThread {
     this.nextPageToken = '',
     this.sinceToken = '',
     this.queue = const GroupQueue(),
+    this.stored = false,
+    this.source,
   });
 
   final pb.Group group;
@@ -216,6 +219,20 @@ class GroupThread {
 
   /// What this device wrote and the server does not have yet.
   final GroupQueue queue;
+
+  /// Drawn from this device's storage; the server has not been asked yet.
+  final bool stored;
+
+  /// What [GroupChats.refresh] continues from; null for a thread it cannot
+  /// keep up to date by itself.
+  final GroupThreadSource? source;
+
+  /// Nothing is left behind: a refresh only has to look for news.
+  bool get settled =>
+      !stored &&
+      retryAfter == null &&
+      (!encrypted || (joined && repair == null)) &&
+      !items.any((i) => i.kind == GroupItemKind.waiting);
 
   /// [items] as the user left them: with the edits and reactions that are
   /// still in the [queue].
@@ -263,6 +280,8 @@ class GroupThread {
     nextPageToken: nextPageToken ?? this.nextPageToken,
     sinceToken: sinceToken,
     queue: queue ?? this.queue,
+    stored: stored,
+    source: source,
   );
 
   /// This thread with [queue] instead, and [sent], messages that just left
@@ -289,6 +308,68 @@ class GroupThread {
   /// This thread with [group] replaced (a settings change answers the group).
   GroupThread withGroup(pb.Group group) => _with(group: group);
 }
+
+/// What an open group thread is read from. It outlives the [GroupThread]s made
+/// from it, and is changed only by [GroupChats.refresh].
+class GroupThreadSource {
+  GroupThreadSource(this.page);
+
+  /// The newest page as the server gave it, with every change since merged in,
+  /// without message bytes. Its since token is always the last one.
+  final pb.ListGroupMessagesResponse page;
+
+  /// The rows opened for this thread.
+  final MessageRowCache rows = MessageRowCache();
+
+  /// The rows of [changed] that are new or not as they were. A since page
+  /// repeats the last two seconds, so most polls answer a known row.
+  List<pb.GroupMessage> _news(List<pb.GroupMessage> changed) {
+    final known = {for (final m in page.messages) m.id: m};
+    return [
+      for (final m in changed)
+        if (known[m.id] != _bare(m)) m,
+    ];
+  }
+
+  void _merge(List<pb.GroupMessage> news, String sinceToken, pb.Group group) {
+    if (news.isNotEmpty) {
+      final byId = {for (final m in page.messages) m.id: m};
+      for (final m in news) {
+        byId[m.id] = _bare(m);
+      }
+      final all = byId.values.toList()
+        ..sort((a, b) {
+          final t = b.createdAt.toDateTime().compareTo(
+            a.createdAt.toDateTime(),
+          );
+          return t != 0 ? t : b.id.compareTo(a.id);
+        });
+      page.messages
+        ..clear()
+        ..addAll(all);
+    }
+    if (sinceToken.isNotEmpty) page.sinceToken = sinceToken;
+    page.group = group;
+  }
+
+  static pb.GroupMessage _bare(pb.GroupMessage m) => m.deepCopy()
+    ..clearCiphertext()
+    ..clearReportCommitment();
+
+  static GroupThreadSource _of(pb.ListGroupMessagesResponse first) =>
+      GroupThreadSource(
+        pb.ListGroupMessagesResponse(
+          messages: first.messages.map(_bare),
+          nextPageToken: first.nextPageToken,
+          sinceToken: first.sinceToken,
+          group: first.group,
+        ),
+      );
+}
+
+/// A stored page holds this many rows at most: past it the thread is read
+/// anew at the next start.
+const int kGroupPageRowsKept = 200;
 
 /// A message of this device that the server does not have yet.
 class GroupOutgoing {
@@ -420,14 +501,19 @@ class GroupChats {
       _repo.listGroups(pageToken: pageToken);
 
   /// The encrypted groups this device has opened, the newest activity first:
-  /// for an inbox started without a network, so that a group with a waiting
-  /// message can be reached. Empty with the outbox off.
-  Future<List<pb.Group>> storedGroups() async =>
-      (await _snapshots()).values.toList()..sort(
-        (a, b) => b.lastMessageAt.toDateTime().compareTo(
-          a.lastMessageAt.toDateTime(),
-        ),
-      );
+  /// for an inbox started without a network.
+  Future<List<pb.Group>> storedGroups() async {
+    try {
+      return (await _crypto?.pagedGroups() ?? const <pb.Group>[]).toList()
+        ..sort(
+          (a, b) => b.lastMessageAt.toDateTime().compareTo(
+            a.lastMessageAt.toDateTime(),
+          ),
+        );
+    } on Object {
+      return const []; // the vault is not open
+    }
+  }
 
   Future<pb.Group> getGroup(String groupId) async =>
       _remember(await _repo.getGroup(groupId));
@@ -517,23 +603,13 @@ class GroupChats {
   }
 
   /// Opens [groupId]: syncs an encrypted group first, then reads the newest
-  /// page and joins it with this device's decrypted copies.
+  /// page and joins it with this device's decrypted copies. [openStored]
+  /// answers sooner.
   Future<GroupThread> open(String groupId) async {
-    try {
-      return await _open(groupId);
-    } on NetworkException {
-      final local = await _openStored(groupId);
-      if (local == null) rethrow;
-      return local;
-    }
-  }
-
-  Future<GroupThread> _open(String groupId) async {
     final crypto = _crypto;
     var joined = true;
     GroupRepair? repair;
     Duration? retryAfter;
-    pb.Group? synced;
     final first = await _repo.listMessages(
       pb.ListGroupMessagesRequest(groupId: groupId, pageSize: 50),
     );
@@ -546,36 +622,17 @@ class GroupChats {
       joined = report.joined;
       repair = report.repair;
       retryAfter = report.retryAfter;
-      synced = report.group;
-      if (synced != null) group = synced;
+      group = report.group ?? group;
       _remember(group);
       if (joined) {
         trust = await crypto.verify(group);
-        // Device upkeep (audit PRs 1.4 and 1.5): the caller's devices the
-        // group does not have yet join it, then members' devices that lost
-        // their state and asked to rejoin are added back. Never holds the
-        // thread up; a failure (offline, a race) is tried again on the next
-        // open.
-        final current = group;
-        // Then the leaf renewal when due (audit PR 3.6), only in a group
-        // whose tree matches its members.
-        final renew = trust.trusted;
-        unawaited(
-          crypto
-              .addOwnDevices(groupId, current)
-              .then((_) => crypto.addRejoinDevices(groupId, current))
-              .then((_) => renew ? crypto.selfUpdateIfDue(groupId) : false)
-              .then((_) {}, onError: (Object _) {}),
-        );
+        _upkeep(crypto, group, trust);
       }
     }
-    final items = <GroupThreadItem>[];
-    for (final m in first.messages.reversed) {
-      final item = await _item(groupId, m, encrypted);
-      if (item != null) items.add(item);
-    }
-    final reactions = await _reactions(group, encrypted);
-    if (encrypted) await _keepSnapshot(group);
+    final source = GroupThreadSource._of(first..group = group);
+    final items = await _items(groupId, first.messages, encrypted, source.rows);
+    final reactions = await _reactions(group, encrypted, source);
+    if (encrypted) await _keepPage(source);
     return GroupThread(
       items: _withReactions(items, reactions),
       queue: encrypted ? await _queueAndDrain(groupId) : const GroupQueue(),
@@ -586,29 +643,141 @@ class GroupChats {
       retryAfter: retryAfter,
       nextPageToken: first.nextPageToken,
       sinceToken: first.sinceToken,
+      source: source,
     );
   }
 
-  /// [current] brought up to date without reopening it: an encrypted group
-  /// syncs (coalesced with a push's sync), then only the messages that
-  /// changed after [GroupThread.sinceToken] are read and merged (new, edited,
-  /// unsent), and rows still waiting for their key are looked up again in
-  /// this device's store. The member list is read again only when a system
-  /// line arrived (or the sync brought it). Null when a full [open] is needed:
-  /// no token, or more changes than one since page holds (a gap).
+  /// Device upkeep of a group just opened (audit PRs 1.4 and 1.5): the
+  /// caller's devices the group does not have yet join it, then members'
+  /// devices that lost their state and asked to rejoin are added back, then
+  /// the leaf renewal when due (audit PR 3.6), only in a group whose tree
+  /// matches its members. Never holds the thread up; a failure (offline, a
+  /// race) is tried again on the next open.
+  void _upkeep(GroupCrypto crypto, pb.Group group, GroupTrust trust) {
+    final groupId = group.id;
+    unawaited(
+      crypto
+          .addOwnDevices(groupId, group)
+          .then((_) => crypto.addRejoinDevices(groupId, group))
+          .then((_) => trust.trusted ? crypto.selfUpdateIfDue(groupId) : false)
+          .then((_) {}, onError: (Object _) {}),
+    );
+  }
+
+  /// The thread of [groupId] from this device's storage alone, with no call to
+  /// the server: the page it last read, what arrived since (a push), and what
+  /// waits to go out. Null when the group was never opened here, or the vault
+  /// is not open. [refresh] continues from it.
+  Future<GroupThread?> openStored(String groupId) async {
+    final crypto = _crypto;
+    if (crypto == null) return null;
+    final pb.ListGroupMessagesResponse? page;
+    try {
+      page = await crypto.page(groupId);
+    } on Object {
+      return null;
+    }
+    if (page == null) return null;
+    final group = page.group;
+    _remember(group);
+    final source = GroupThreadSource(page);
+    final listed = {for (final m in page.messages) m.id};
+    final oldest = page.messages.isEmpty
+        ? null
+        : page.messages.last.createdAt.toDateTime().microsecondsSinceEpoch;
+    final owner = <String, String>{
+      for (final m in group.members)
+        for (final d in m.deviceIds) d: m.user.userId,
+    };
+    final items = await _items(
+      groupId,
+      [
+        ...page.messages,
+        for (final m in await crypto.messages(groupId, cache: source.rows))
+          if (!listed.contains(m.messageId) &&
+              (oldest == null || m.createdAtMicros >= oldest))
+            pb.GroupMessage(
+              id: m.messageId,
+              groupId: groupId,
+              fromSelf: m.mine,
+              senderId: m.senderDeviceId == null
+                  ? null
+                  : owner[utf8.decode(m.senderDeviceId!, allowMalformed: true)],
+              createdAt: Timestamp.fromDateTime(
+                DateTime.fromMicrosecondsSinceEpoch(
+                  m.createdAtMicros,
+                  isUtc: true,
+                ),
+              ),
+              event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+              encrypted: true,
+            ),
+      ],
+      true,
+      source.rows,
+    );
+    return GroupThread(
+      group: group,
+      items: _withReactions(
+        items..sort(compareGroupItems),
+        await _reactions(group, true, source),
+      ),
+      queue: await _queueAndDrain(groupId),
+      joined: await crypto.isJoined(groupId),
+      repair: await crypto.repairOf(groupId),
+      retryAfter: kGroupOutboxRetry,
+      nextPageToken: page.nextPageToken,
+      sinceToken: page.sinceToken,
+      stored: true,
+      source: source,
+    );
+  }
+
+  /// [current] brought up to date without reopening it: only the messages that
+  /// changed since it was read are listed and merged (new, edited, unsent).
+  /// While nothing is left behind ([GroupThread.settled]) that one call is all
+  /// a poll makes; new messages of the group's current keys are opened from
+  /// what it answered. Otherwise an encrypted group syncs too (coalesced with
+  /// a push's sync). The member list is read again only when a system line
+  /// arrived (or the sync brought it).
+  ///
+  /// Answers [current] itself when nothing changed, and null when a full
+  /// [open] is needed: no token or one the server no longer takes, or more
+  /// changes than one since page holds (a gap).
   Future<GroupThread?> refresh(GroupThread current) async {
-    if (current.sinceToken.isEmpty) return null;
+    final source = current.source;
+    final since = source?.page.sinceToken ?? current.sinceToken;
+    if (since.isEmpty) return null;
     final groupId = current.group.id;
     final encrypted = current.encrypted;
-    final crypto = _crypto;
+    final crypto = encrypted ? _crypto : null;
+    final pb.ListGroupMessagesResponse delta;
+    try {
+      delta = await _repo.listMessages(
+        pb.ListGroupMessagesRequest(groupId: groupId, sinceToken: since),
+      );
+    } on ValidationException {
+      return null; // too old, or of another key
+    }
+    if (delta.messages.length >= kGroupSincePage) return null;
+    final news = source?._news(delta.messages) ?? delta.messages;
+    final settled = current.settled;
+    if (settled && news.isEmpty && source != null) {
+      source._merge(const [], delta.sinceToken, current.group);
+      return current;
+    }
     var group = current.group;
     var joined = current.joined;
     var trust = current.trust;
     var groupFresh = false;
     GroupRepair? repair;
     Duration? retryAfter;
-    if (encrypted && crypto != null) {
-      final report = await _sync(crypto, groupId);
+    if (crypto != null) {
+      final report =
+          (settled
+              ? await crypto.openListed(groupId, known: group, rows: news)
+              : null) ??
+          await _sync(crypto, groupId);
       joined = report.joined;
       repair = report.repair;
       retryAfter = report.retryAfter;
@@ -618,48 +787,51 @@ class GroupChats {
         groupFresh = true;
       }
     }
-    final delta = await _repo.listMessages(
-      pb.ListGroupMessagesRequest(
-        groupId: groupId,
-        sinceToken: current.sinceToken,
-      ),
-    );
-    if (delta.messages.length >= kGroupSincePage) return null;
-    final membership = delta.messages.any(
+    final membership = news.any(
       (m) => m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT,
     );
     if (membership && !groupFresh) {
       group = await getGroup(groupId);
       groupFresh = true;
     }
-    if (encrypted &&
-        crypto != null &&
-        joined &&
-        (groupFresh || !current.joined)) {
+    if (crypto != null && joined && (groupFresh || !current.joined)) {
       trust = await crypto.verify(group);
+      if (current.stored) _upkeep(crypto, group, trust);
     }
     final byId = <String, GroupThreadItem>{
       for (final i in current.items) i.id: i,
     };
-    Future<void> put(pb.GroupMessage m) async {
-      final item = await _item(groupId, m, encrypted);
-      if (item == null) {
-        byId.remove(m.id);
-      } else {
-        byId[m.id] = item;
-      }
-    }
-
-    for (final i in current.items) {
-      if (i.kind == GroupItemKind.waiting) await put(i.message);
-    }
-    for (final m in delta.messages) {
-      await put(m);
+    // What changed, what could not be read before, and the messages an edit
+    // among the news is for.
+    final edited = crypto == null
+        ? const <String>{}
+        : await crypto.editTargets(groupId, [
+            for (final m in news)
+              if (m.controlMessage) m.id,
+          ]);
+    final again = {
+      for (final i in current.items)
+        if (i.kind == GroupItemKind.waiting || edited.contains(i.id))
+          i.id: i.message,
+      for (final m in news) m.id: m,
+    };
+    again.keys.forEach(byId.remove);
+    for (final item in await _items(
+      groupId,
+      again.values,
+      encrypted,
+      source?.rows,
+    )) {
+      byId[item.id] = item;
     }
     final items = _withReactions(
       byId.values.toList()..sort(compareGroupItems),
-      await _reactions(group, encrypted),
+      await _reactions(group, encrypted, source, byId.keys),
     );
+    if (source != null) {
+      source._merge(news, delta.sinceToken, group);
+      if (encrypted) await _keepPage(source);
+    }
     return GroupThread(
       group: group,
       items: items,
@@ -672,19 +844,38 @@ class GroupChats {
       sinceToken: delta.sinceToken.isEmpty
           ? current.sinceToken
           : delta.sinceToken,
+      source: source,
     );
+  }
+
+  /// Keeps the page of [source] for the next start. A thread that has grown
+  /// past [kGroupPageRowsKept] keeps the page it has.
+  Future<void> _keepPage(GroupThreadSource source) async {
+    if (source.page.messages.length > kGroupPageRowsKept) return;
+    try {
+      await _crypto?.keepPage(source.page);
+    } on Object {
+      // The vault closed: the page it has stays.
+    }
   }
 
   /// The reactions of an encrypted [group] on this device (none for a
   /// plaintext group, or when the store can't be read).
   Future<Map<String, List<ReactionSummary>>> _reactions(
     pb.Group group,
-    bool encrypted,
-  ) async {
+    bool encrypted, [
+    GroupThreadSource? source,
+    Iterable<String>? shown,
+  ]) async {
     final crypto = _crypto;
     if (!encrypted || crypto == null) return const {};
     try {
-      return groupReactionsOf(await crypto.reactions(group.id), group);
+      final rows = await crypto.reactions(group.id, cache: source?.rows);
+      if (shown != null) {
+        // Nothing the thread no longer shows stays decrypted.
+        source?.rows.retain({...shown, for (final r in rows) r.messageId});
+      }
+      return groupReactionsOf(rows, group);
     } on Object {
       return const {};
     }
@@ -767,7 +958,11 @@ class GroupChats {
   /// The page of [group]'s messages older than [pageToken], oldest first,
   /// joined with this device's decrypted copies (no sync: the newer page
   /// already ran one).
-  Future<GroupPage> older(pb.Group group, String pageToken) async {
+  Future<GroupPage> older(
+    pb.Group group,
+    String pageToken, {
+    GroupThreadSource? source,
+  }) async {
     final page = await _repo.listMessages(
       pb.ListGroupMessagesRequest(
         groupId: group.id,
@@ -776,28 +971,42 @@ class GroupChats {
       ),
     );
     final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
-    final items = <GroupThreadItem>[];
-    for (final m in page.messages.reversed) {
-      final item = await _item(group.id, m, encrypted);
-      if (item != null) items.add(item);
-    }
+    final items = await _items(
+      group.id,
+      page.messages,
+      encrypted,
+      source?.rows,
+    );
     return GroupPage(
-      items: _withReactions(items, await _reactions(group, encrypted)),
+      items: _withReactions(items, await _reactions(group, encrypted, source)),
       nextPageToken: page.nextPageToken,
     );
+  }
+
+  /// The feed rows of [messages], in the order given and without the ones the
+  /// feed leaves out, joined with this device's decrypted copies (one read).
+  Future<List<GroupThreadItem>> _items(
+    String groupId,
+    Iterable<pb.GroupMessage> messages,
+    bool encrypted,
+    MessageRowCache? cache,
+  ) async {
+    final crypto = _crypto;
+    final stored = !encrypted || crypto == null
+        ? const <String, GroupStoredMessage>{}
+        : await crypto.feedRows(groupId, [
+            for (final m in messages)
+              if (m.encrypted) m.id,
+          ], cache: cache);
+    return [for (final m in messages) ?_item(m, stored[m.id])]
+      ..sort(compareGroupItems);
   }
 
   /// The feed row of [m]; null when the feed leaves it out: a control
   /// message (an edit or a reaction, applied to its target) and a message
   /// whose disappearing timer ran out on this device.
-  Future<GroupThreadItem?> _item(
-    String groupId,
-    pb.GroupMessage m,
-    bool encrypted,
-  ) async {
+  static GroupThreadItem? _item(pb.GroupMessage m, GroupStoredMessage? stored) {
     if (m.encrypted && m.controlMessage) {
-      final crypto = _crypto;
-      final stored = crypto == null ? null : await crypto.stored(groupId, m.id);
       final content = stored?.content;
       if (stored == null || !stored.isTimer || content == null) return null;
       return GroupThreadItem(
@@ -824,8 +1033,6 @@ class GroupChats {
         edited: m.hasEditedAt(),
       );
     }
-    final crypto = _crypto;
-    final stored = crypto == null ? null : await crypto.stored(groupId, m.id);
     if (stored == null) {
       return GroupThreadItem(
         message: m,
@@ -1087,8 +1294,8 @@ class GroupChats {
   });
 
   /// [sent] as a row of the thread, or null when the feed leaves it out.
-  Future<GroupThreadItem?> itemOf(pb.GroupMessage sent) =>
-      _item(sent.groupId, sent, true);
+  Future<GroupThreadItem?> itemOf(pb.GroupMessage sent) async =>
+      (await _items(sent.groupId, [sent], true, null)).firstOrNull;
 
   Future<void> retryQueued(String groupId, String localId) async {
     await _requireCrypto().retryQueued(groupId, localId);
@@ -1191,69 +1398,6 @@ class GroupChats {
       unawaited(drain(groupId));
     }
     return now;
-  }
-
-  // ------------------------------------------------- without the network
-
-  Future<Map<String, pb.Group>> _snapshots() async {
-    final crypto = _crypto;
-    if (crypto == null || !_outboxOn()) return const {};
-    try {
-      return await crypto.snapshots();
-    } on Object {
-      return const {};
-    }
-  }
-
-  Future<void> _keepSnapshot(pb.Group group) async {
-    if (!_outboxOn()) return;
-    try {
-      await _crypto?.keepSnapshot(group);
-    } on Object {
-      // The next open keeps it.
-    }
-  }
-
-  /// [groupId] from this device's storage alone: what it can read, who is in
-  /// the group as last seen, and what waits. Null when it was never opened
-  /// here. [refresh] cannot continue from it, so the thread is opened again.
-  Future<GroupThread?> _openStored(String groupId) async {
-    final crypto = _crypto;
-    final group = (await _snapshots())[groupId];
-    if (crypto == null || group == null) return null;
-    _remember(group);
-    final owner = <String, String>{
-      for (final m in group.members)
-        for (final d in m.deviceIds) d: m.user.userId,
-    };
-    final items = <GroupThreadItem>[];
-    for (final m in (await crypto.messages(groupId)).reversed) {
-      final item = await _item(
-        groupId,
-        pb.GroupMessage(
-          id: m.messageId,
-          groupId: groupId,
-          fromSelf: m.mine,
-          senderId: m.senderDeviceId == null
-              ? null
-              : owner[utf8.decode(m.senderDeviceId!, allowMalformed: true)],
-          createdAt: Timestamp.fromDateTime(
-            DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
-          ),
-          event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
-          encrypted: true,
-        ),
-        true,
-      );
-      if (item != null) items.add(item);
-    }
-    return GroupThread(
-      group: group,
-      items: _withReactions(items, await _reactions(group, true)),
-      queue: await _queueAndDrain(groupId),
-      joined: await crypto.isJoined(groupId),
-      retryAfter: kGroupOutboxRetry,
-    );
   }
 
   /// Starts the encryption of [group] again with new keys (admins, flag

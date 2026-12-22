@@ -11,11 +11,12 @@ import '../../../../core/crypto/mls_derivations.dart' show reportCommitment;
 import '../../../../core/crypto/mls_pair.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/vault/keyed_mutex.dart';
-import '../../../../core/vault/secure_vault.dart' show kMaxEditsPerMessage;
+import '../../../../core/vault/secure_vault.dart'
+    show MessageRowCache, kMaxEditsPerMessage;
 import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
-    show GroupEncryption;
+    show GroupEncryption, GroupEventKind;
 import '../../../keys/domain/device_code.dart' show deviceCode;
 import '../../domain/e2ee/device/device_directory.dart'
     show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
@@ -636,7 +637,7 @@ class GroupCrypto {
     await _store.write(() async {
       await _store.deleteGroup(groupId);
       await _store.clearOutbox(groupId);
-      await _store.deleteSnapshot(groupId);
+      await _store.deletePage(groupId);
     });
     return group;
   });
@@ -731,8 +732,10 @@ class GroupCrypto {
   });
 
   /// This device's reaction rows of [groupId], newest first.
-  Future<List<GroupStoredMessage>> reactions(String groupId) =>
-      _store.reactions(groupId);
+  Future<List<GroupStoredMessage>> reactions(
+    String groupId, {
+    MessageRowCache? cache,
+  }) => _store.reactions(groupId, cache: cache);
 
   Future<pb.GroupMessage> _sendLocked(
     String groupId,
@@ -820,6 +823,56 @@ class GroupCrypto {
   Future<GroupSyncReport> sync(String groupId) =>
       _locks.run(groupId, () => _syncLocked(groupId));
 
+  /// Opens the new messages among [rows], which the caller just listed, with
+  /// no call to the server: what most polls of an open thread need. Null when
+  /// that is not enough and a whole [sync] is: a message of another epoch, a
+  /// change of the group, a sender it does not know, or anything this device
+  /// is still behind on. [known]: the group as last read.
+  ///
+  /// The group's since token stays: the next [sync] lists these rows again and
+  /// finds them stored.
+  Future<GroupSyncReport?> openListed(
+    String groupId, {
+    required pb.Group known,
+    required List<pb.GroupMessage> rows,
+  }) => _locks.run(groupId, () async {
+    final local = await _store.group(groupId);
+    if (local == null ||
+        local.pending != null ||
+        !_isCurrent(known, local) ||
+        await _store.repair(groupId) != null ||
+        (await _store.retries(groupId)).isNotEmpty) {
+      return null;
+    }
+    final here = MlsPair(local.generation, local.epoch);
+    final members = {for (final m in known.members) m.user.userId};
+    final gone = <pb.GroupMessage>[];
+    final waiting = <pb.GroupMessage>[];
+    for (final m in rows) {
+      if (m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT) return null;
+      if (!m.encrypted) continue;
+      if (m.unsent || m.ciphertextRemoved || m.ciphertext.isEmpty) {
+        gone.add(m);
+      } else if (!await _store.hasMessage(groupId, m.id)) {
+        if (_pairOf(m) != here || !members.contains(m.senderId)) return null;
+        waiting.add(m);
+      }
+    }
+    var stored = 0;
+    for (final m in gone) {
+      if (await _tombstone(groupId, m)) stored++;
+    }
+    final opened = await _openEpoch(groupId, known, waiting);
+    if (opened.lost) return null;
+    return GroupSyncReport(
+      joined: true,
+      epoch: local.epoch,
+      decrypted: stored + opened.stored,
+      complete: waiting.isEmpty,
+      retryAfter: opened.retryAfter,
+    );
+  });
+
   Future<GroupSyncReport> _syncLocked(String groupId) async {
     var local = await _store.group(groupId);
     if (local == null || await _store.repair(groupId) != null) {
@@ -845,7 +898,7 @@ class GroupCrypto {
     if (!group.members.any((m) => m.user.userId == me)) {
       await _store.write(() async {
         await _store.deleteGroup(groupId);
-        await _store.deleteSnapshot(groupId);
+        await _store.deletePage(groupId);
       });
       return GroupSyncReport(joined: false, removed: true, group: group);
     }
@@ -1540,8 +1593,35 @@ class GroupCrypto {
       _store.message(groupId, messageId);
 
   /// The decrypted messages of [groupId] on this device, newest first.
-  Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50}) =>
-      _store.messages(groupId, limit: limit);
+  Future<List<GroupStoredMessage>> messages(
+    String groupId, {
+    int limit = 50,
+    MessageRowCache? cache,
+  }) => _store.messages(groupId, limit: limit, cache: cache);
+
+  /// [GroupStateStore.feedRows].
+  Future<Map<String, GroupStoredMessage>> feedRows(
+    String groupId,
+    Iterable<String> messageIds, {
+    MessageRowCache? cache,
+  }) => _store.feedRows(groupId, messageIds, cache: cache);
+
+  /// [GroupStateStore.editTargets].
+  Future<Set<String>> editTargets(
+    String groupId,
+    Iterable<String> messageIds,
+  ) => _store.editTargets(groupId, messageIds);
+
+  // The newest page of a thread, kept for the next time it is opened.
+
+  Future<pb.ListGroupMessagesResponse?> page(String groupId) =>
+      _store.page(groupId);
+  Future<List<pb.Group>> pagedGroups() => _store.pagedGroups();
+  Future<void> keepPage(pb.ListGroupMessagesResponse page) =>
+      _store.write(() => _store.putPage(page));
+
+  /// The commit this device is stopped at in [groupId], or null.
+  Future<GroupRepair?> repairOf(String groupId) => _store.repair(groupId);
 
   // --------------------------------------------------------------- helpers
 

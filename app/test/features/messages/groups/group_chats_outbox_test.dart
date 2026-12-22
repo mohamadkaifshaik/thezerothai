@@ -150,7 +150,7 @@ void main() {
     expect(inbox.state.groups.single.name, 'Trip');
     expect(inbox.state.error, isNotNull);
     await inbox.close();
-    final thread = await chats.open(gid);
+    final thread = (await chats.openStored(gid))!;
     expect(thread.group.name, 'Trip');
     expect(thread.items.map((i) => (i.text, i.mine)), [('before', true)]);
     final waiting = thread.queue.messages.single;

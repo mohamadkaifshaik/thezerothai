@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../core/vault/secure_vault.dart' show MessageRowCache;
 import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 
@@ -400,7 +401,25 @@ abstract interface class GroupStateStore {
   Future<bool> hasMessage(String groupId, String messageId);
   Future<GroupStoredMessage?> message(String groupId, String messageId);
   Future<void> putMessage(GroupStoredMessage message);
-  Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50});
+
+  /// [cache] (here and below): what the reader opened before is not opened
+  /// again while it is unchanged.
+  Future<List<GroupStoredMessage>> messages(
+    String groupId, {
+    int limit = 50,
+    MessageRowCache? cache,
+  });
+
+  /// The stored messages and timer changes among [messageIds], by id: what
+  /// has a row in the feed. Edits and reactions are left out unopened.
+  Future<Map<String, GroupStoredMessage>> feedRows(
+    String groupId,
+    Iterable<String> messageIds, {
+    MessageRowCache? cache,
+  });
+
+  /// The messages that the edits among [messageIds] change.
+  Future<Set<String>> editTargets(String groupId, Iterable<String> messageIds);
 
   /// Stores [edit] and applies it to its message when that is here and
   /// [allowed]; refused, it keeps no text. When the message is not here the
@@ -426,7 +445,11 @@ abstract interface class GroupStateStore {
   Future<GroupStoredMessage?> newestTimer(String groupId);
 
   /// The newest [limit] reaction rows of [groupId] ([GroupStoredMessage.isReaction]).
-  Future<List<GroupStoredMessage>> reactions(String groupId, {int limit = 500});
+  Future<List<GroupStoredMessage>> reactions(
+    String groupId, {
+    int limit = 500,
+    MessageRowCache? cache,
+  });
 
   /// The group's disappearing-messages timer on this device, in seconds (0:
   /// off). Set only by an authenticated timer change (audit PR 3.4).
@@ -466,8 +489,13 @@ abstract interface class GroupStateStore {
   Future<void> holdOutbox(String key, DateTime until, Duration delay);
   Future<Duration?> outboxHold(String key, DateTime now);
 
-  /// The groups as last read from the server, for when it cannot be reached.
-  Future<Map<String, pb.Group>> snapshots();
-  Future<void> putSnapshot(pb.Group group);
-  Future<void> deleteSnapshot(String groupId);
+  /// The newest page of [groupId] as the server last gave it, the group and
+  /// its tokens included, without any message bytes: what its thread is drawn
+  /// from before the server answers. Null when the group was never opened.
+  Future<pb.ListGroupMessagesResponse?> page(String groupId);
+
+  /// Every group with a [page], in no order.
+  Future<List<pb.Group>> pagedGroups();
+  Future<void> putPage(pb.ListGroupMessagesResponse page);
+  Future<void> deletePage(String groupId);
 }

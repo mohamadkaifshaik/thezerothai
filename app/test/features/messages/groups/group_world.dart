@@ -11,6 +11,7 @@ import 'package:dzeroth/core/crypto/mls_derivations.dart'
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/db/vault_database.dart';
+import 'package:dzeroth/core/vault/secure_vault.dart' show MessageRowCache;
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.dart';
@@ -445,6 +446,7 @@ class MemoryGroupStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> messages(
     String groupId, {
     int limit = 50,
+    MessageRowCache? cache,
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
@@ -457,6 +459,7 @@ class MemoryGroupStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> reactions(
     String groupId, {
     int limit = 500,
+    MessageRowCache? cache,
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
@@ -578,7 +581,7 @@ class MemoryGroupStore implements GroupStateStore {
 
   final Map<String, List<GroupOutboxRow>> _outbox = {};
   final Map<String, (DateTime, Duration)> _holds = {};
-  final Map<String, pb.Group> _snapshots = {};
+  final Map<String, pb.ListGroupMessagesResponse> _pages = {};
 
   @override
   Future<GroupOutboxRead> outbox(String groupId) async => GroupOutboxRead(
@@ -628,15 +631,39 @@ class MemoryGroupStore implements GroupStateStore {
       _holds[key]?.$1.difference(now);
 
   @override
-  Future<Map<String, pb.Group>> snapshots() async => {..._snapshots};
+  Future<pb.ListGroupMessagesResponse?> page(String groupId) async =>
+      _pages[groupId];
 
   @override
-  Future<void> putSnapshot(pb.Group group) async =>
-      _snapshots[group.id] = group;
+  Future<List<pb.Group>> pagedGroups() async => [
+    for (final p in _pages.values) p.group,
+  ];
 
   @override
-  Future<void> deleteSnapshot(String groupId) async =>
-      _snapshots.remove(groupId);
+  Future<void> putPage(pb.ListGroupMessagesResponse page) async =>
+      _pages[page.group.id] = page;
+
+  @override
+  Future<void> deletePage(String groupId) async => _pages.remove(groupId);
+
+  @override
+  Future<Map<String, GroupStoredMessage>> feedRows(
+    String groupId,
+    Iterable<String> messageIds, {
+    MessageRowCache? cache,
+  }) async => {
+    for (final id in messageIds)
+      if (_messages[groupId]?[id] case final m? when !m.isReaction) id: m,
+  };
+
+  @override
+  Future<Set<String>> editTargets(
+    String groupId,
+    Iterable<String> messageIds,
+  ) async => {
+    for (final e in _edits.entries)
+      if (e.value.any((edit) => messageIds.contains(edit.messageId))) e.key,
+  };
 }
 
 // ------------------------------------------------------------------ server

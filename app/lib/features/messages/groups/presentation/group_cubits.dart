@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/network/app_exception.dart' show NetworkException;
+import '../../../../core/network/app_exception.dart'
+    show NetworkException, NotFoundException, RateLimitedException;
 import '../../../../core/vault/secure_vault.dart' show kVaultGroupChatPrefix;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/message_outbox.dart' show OutboxLease;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../../domain/message_disclosure.dart';
+import '../../domain/thread_poller.dart';
 import '../domain/group_chats.dart';
 import '../domain/group_crypto.dart' show GroupOutboxEvent;
 import 'group_copy.dart';
@@ -175,13 +177,12 @@ class GroupListCubit extends Cubit<GroupListState> {
   Future<Map<String, GroupLocalPreview>> _previews(
     List<pb.Group> groups,
   ) async {
-    final out = <String, GroupLocalPreview>{};
-    for (final g in groups) {
-      if (g.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) continue;
-      final p = await _chats.localPreview(g.id);
-      if (p != null) out[g.id] = p;
-    }
-    return out;
+    final encrypted = [
+      for (final g in groups)
+        if (g.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) g.id,
+    ];
+    final found = await Future.wait(encrypted.map(_chats.localPreview));
+    return {for (final (i, id) in encrypted.indexed) id: ?found[i]};
   }
 }
 
@@ -227,8 +228,19 @@ class GroupThreadState {
   );
 }
 
+/// How often the polls of a group this device is behind in (it waits for a
+/// welcome, or for a message's key) do a whole sync: several calls each.
+const Duration kGroupBehindSyncEvery = Duration(seconds: 20);
+
 /// Pushes for an open group within this window cause one refresh.
 const Duration kGroupRefreshCoalesce = Duration(milliseconds: 300);
+
+/// Builds the poller of an open group. [pushed]: whether the server pushes
+/// this group's messages to the caller (it is loaded and not muted).
+typedef GroupPollerBuilder = ThreadPoller Function(
+  Future<PollResult> Function() pull, {
+  required bool Function() pushed,
+});
 
 class GroupThreadCubit extends Cubit<GroupThreadState> {
   GroupThreadCubit(
@@ -236,13 +248,26 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     this.groupId, {
     DateTime Function() now = DateTime.now,
     OutboxLease? drafts,
+    GroupPollerBuilder? poller,
   }) : _now = now,
        _drafts = drafts,
        super(const GroupThreadState()) {
     _outbox = _chats.outboxEvents
         .where((e) => e.groupId == groupId)
         .listen(_onOutbox);
+    _poller = poller?.call(
+      pull,
+      pushed: () => state.thread?.group.callerMuted == false,
+    );
   }
+
+  /// Looks for news while the thread is on screen, as a one-to-one thread's
+  /// does (R4); null: only pushes and the user's own acts refresh.
+  late final ThreadPoller? _poller;
+
+  /// The last time a thread that was behind did a whole sync: a poll does not
+  /// repeat it before [kGroupBehindSyncEvery].
+  DateTime? _lastSync;
 
   /// Where the unsent text of the field is kept (null: nowhere).
   final OutboxLease? _drafts;
@@ -356,7 +381,43 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   /// [kGroupRefreshCoalesce], however many arrive meanwhile.
   void onPush() {
     _pushTimer?.cancel();
-    _pushTimer = Timer(kGroupRefreshCoalesce, () => unawaited(refresh()));
+    _pushTimer = Timer(kGroupRefreshCoalesce, () {
+      final poller = _poller;
+      // Not on screen, the poller asks when it is again.
+      poller == null ? unawaited(refresh()) : poller.onPush();
+    });
+  }
+
+  /// Whether the thread is on screen (the app in front, no page over it).
+  /// Shown again, it asks at once.
+  void setVisible(bool visible) => _poller?.setVisible(visible);
+
+  /// Typing, scrolling, sending: the thread is in use.
+  void noteInput() => _poller?.noteInput();
+
+  /// One poll ([ThreadPoller]). A rate limit is thrown on, so that the poller
+  /// waits for it; a group this user is no longer in stops it.
+  Future<PollResult> pull() async {
+    const nothing = PollResult(newMessages: false);
+    final thread = state.thread;
+    if (isClosed || _refreshing) return nothing;
+    final last = _lastSync;
+    if (thread != null &&
+        !thread.settled &&
+        last != null &&
+        _now().difference(last).abs() < kGroupBehindSyncEvery) {
+      return nothing;
+    }
+    try {
+      return PollResult(newMessages: await _refreshOnce());
+    } on RateLimitedException {
+      rethrow;
+    } on NotFoundException {
+      _poller?.stop();
+      return nothing;
+    } on Object {
+      return nothing; // offline or refused: the next poll tries again
+    }
   }
 
   /// Applies what changed since the thread was read ([GroupChats.refresh]):
@@ -364,20 +425,33 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   /// used. One at a time; a call meanwhile runs once more after it. Marks
   /// the group read when someone else's message arrived.
   Future<void> refresh() async {
+    try {
+      await _refreshOnce();
+    } on Object {
+      // Offline or refused: the next push, poll, send or open tries again.
+    }
+  }
+
+  /// Whether someone else's message arrived.
+  Future<bool> _refreshOnce() async {
     final thread = state.thread;
-    if (thread == null) return load();
+    if (thread == null) {
+      await load();
+      return false;
+    }
     if (_refreshing) {
       _refreshAgain = true;
-      return;
+      return false;
     }
     _refreshing = true;
+    if (!thread.settled) _lastSync = _now();
     _sentMeanwhile.clear();
     try {
       final next = await _chats.refresh(thread);
-      if (isClosed) return;
+      if (isClosed || identical(next, thread)) return false;
       if (next == null) {
-        await load();
-        return;
+        await _open();
+        return false;
       }
       _loadGeneration++;
       final had = {for (final i in thread.items) i.id};
@@ -387,9 +461,10 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       emit(
         state.copyWith(thread: keepOlderPages(state.thread, _withSent(next))),
       );
-      if (arrived) await _chats.markRead(groupId).catchError((Object _) {});
-    } on Object {
-      // Offline or refused: the next push, send or open tries again.
+      if (arrived || (thread.stored && next.group.unreadCount > 0)) {
+        await _chats.markRead(groupId).catchError((Object _) {});
+      }
+      return arrived;
     } finally {
       _refreshing = false;
       if (_refreshAgain && !isClosed) {
@@ -405,12 +480,40 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     _expiryTimer?.cancel();
     _retryTimer?.cancel();
     unawaited(_outbox.cancel());
+    _poller?.dispose();
     return super.close();
   }
 
+  /// Opens the thread: what this device holds of it is shown at once (R6),
+  /// then what changed since is read. The poller runs from here on.
   Future<void> load() async {
+    if (state.thread == null) {
+      final gen = ++_loadGeneration;
+      final stored = await _stored();
+      if (isClosed || gen != _loadGeneration) return;
+      if (stored != null) {
+        emit(state.copyWith(loading: false, thread: stored));
+        _poller?.start();
+        await refresh();
+        return;
+      }
+    }
+    _poller?.start();
+    await _open();
+  }
+
+  Future<GroupThread?> _stored() async {
+    try {
+      return await _chats.openStored(groupId);
+    } on Object {
+      return null; // the vault closed: the server is asked
+    }
+  }
+
+  Future<void> _open() async {
     final gen = ++_loadGeneration;
     _sentMeanwhile.clear();
+    _lastSync = _now();
     try {
       final fresh = await _chats.open(groupId);
       if (isClosed || gen != _loadGeneration) return;
@@ -437,7 +540,11 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     }
     emit(state.copyWith(loadingOlder: true));
     try {
-      final page = await _chats.older(thread.group, thread.nextPageToken);
+      final page = await _chats.older(
+        thread.group,
+        thread.nextPageToken,
+        source: thread.source,
+      );
       if (isClosed) return;
       final current = state.thread ?? thread;
       final have = {for (final i in current.items) i.id};
@@ -473,6 +580,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }) async {
     final group = state.thread?.group;
     if (group == null || state.sending) return false;
+    noteInput();
     emit(state.copyWith(sending: true, clearNotice: true));
     try {
       await action(group);
