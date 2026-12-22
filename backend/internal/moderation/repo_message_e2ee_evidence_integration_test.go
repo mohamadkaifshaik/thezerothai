@@ -124,3 +124,43 @@ func TestRepo_PlaintextMessageEvidenceChildIsUnchanged(t *testing.T) {
 		t.Errorf("plaintext child = %v, want only text and expireAt", got)
 	}
 }
+
+// Disclosed edits live in the child beside the text, each with its own verdict, and a reopen without them removes them.
+func TestRepo_MessageEditsEvidenceChild(t *testing.T) {
+	client := newTestClient(t)
+	repo := NewFirestoreRepo(client, quota.New(client))
+	ctx := context.Background()
+	t0 := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	edits := []MessageEditEvidence{{Text: "a threat", SentAt: t0.Add(time.Minute), Verified: true}, {Text: "never mind"}, {Verified: true, Undecodable: true}}
+	r := sampleReport("u-rep", TargetMessage, "c5:m5", "u-bob", t0)
+	r.Evidence = &Evidence{Text: "first", AuthorHandle: "bob", PostCreatedAt: t0, MessageEncrypted: true, MessageVerified: true, MessageEdits: edits}
+	if _, err := repo.Create(ctx, CreateParams{Report: r, QuotaLimit: 5}); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := client.Collection("reports").Doc(r.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev, _ := parent.Data()["evidence"].(map[string]any); ev["edits"] != nil {
+		t.Errorf("parent evidence.edits = %v, want it only in the child", ev["edits"])
+	}
+	back, err := repo.Get(ctx, r.ID)
+	if err != nil || len(back.Evidence.MessageEdits) != 3 {
+		t.Fatalf("get = %+v err=%v", back.Evidence, err)
+	}
+	for i, got := range back.Evidence.MessageEdits {
+		if got.Text != edits[i].Text || got.Verified != edits[i].Verified || got.Undecodable != edits[i].Undecodable || !got.SentAt.Equal(edits[i].SentAt) {
+			t.Errorf("edit %d = %+v, want %+v", i, got, edits[i])
+		}
+	}
+	if _, err := repo.Resolve(ctx, seedModerator(t, repo), r.ID, ResolutionNoAction, "", t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	r.CreatedAt, r.Evidence.MessageEdits = t0.Add(48*time.Hour), nil
+	if cr, err := repo.Create(ctx, CreateParams{Report: r, QuotaLimit: 5}); err != nil || !cr.Reopened {
+		t.Fatalf("reopen: %+v err=%v", cr, err)
+	}
+	if back, err = repo.Get(ctx, r.ID); err != nil || back.Evidence.MessageEdits != nil {
+		t.Fatalf("reopened = %+v err=%v", back.Evidence, err)
+	}
+}

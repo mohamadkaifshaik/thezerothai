@@ -178,6 +178,9 @@ type Evidence struct {
 	// not well-formed protobuf, so there is no text: the sender's device sent malformed content. Kept so a hostile sender
 	// cannot make a message unreportable; nothing of the bytes is stored.
 	MessageUndecodable bool
+	// MessageEdits are the disclosed edits of an encrypted message, oldest first (at most MaxMessageEdits), each with its
+	// own verdict; Text is then the message as first sent. Kept in the evidence child with Text.
+	MessageEdits []MessageEditEvidence
 	// TextExpired is set only by Ops.Get on a MESSAGE report whose child evidence document is gone (its TTL ran):
 	// Text is then empty because the copy was deleted, not because the message was empty. Never stored.
 	TextExpired bool
@@ -222,10 +225,29 @@ type ReportInput struct {
 	// MessagePayload is ReportContentRequest.message_payload: a MESSAGE report of an encrypted message only. Private
 	// content: never logged, never stored as such (only the parsed text and shared post id reach the evidence).
 	MessagePayload []byte
+	// MessageEdits is ReportContentRequest.message_edits: the edits of that message, private content like the payload.
+	MessageEdits []MessageEditInput
 	// Phase 2 report integrity inputs computed at the handler boundary when FEATURE_REPORT_INTEGRITY is on.
 	DeviceHash       string
 	SubnetHash       string
 	IntegrityEnabled bool
+}
+
+// MessageEditInput is one disclosed edit: the id of the control message that carried it and its decrypted bytes.
+type MessageEditInput struct {
+	MessageID string
+	Payload   []byte
+}
+
+// MessageEditEvidence is one edit kept as evidence.
+type MessageEditEvidence struct {
+	Text string
+	// SentAt is zero when the server no longer holds the control message.
+	SentAt time.Time
+	// Verified says the bytes hash to the commitment of that control message; without it the text is the reporter's word.
+	Verified bool
+	// Undecodable: verified bytes that do not read as an edit of this message (Text is empty).
+	Undecodable bool
 }
 
 // ReportResult is the ReportContent outcome.

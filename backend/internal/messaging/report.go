@@ -64,6 +64,12 @@ func VerifyReportPayload(m ReportedMessage, payload []byte) bool {
 type MessageReporter interface {
 	ReportableMessage(ctx context.Context, callerUID, convID, msgID string) (ReportedMessage, error)
 	ReportableGroupMessage(ctx context.Context, callerUID, gid, msgID string) (ReportedMessage, error)
+	// ReportableMessageEdit and ReportableGroupMessageEdit look up the encrypted control message that carried an edit of a
+	// reported message, by the same rules as the message itself (the caller may see it, the peer or another member wrote
+	// it, it is not taken down). The server cannot read what the control message says: the caller checks the disclosed
+	// payload.
+	ReportableMessageEdit(ctx context.Context, callerUID, convID, editID string) (ReportedMessage, error)
+	ReportableGroupMessageEdit(ctx context.Context, callerUID, gid, editID string) (ReportedMessage, error)
 }
 
 var _ MessageReporter = (*service)(nil)
@@ -133,6 +139,16 @@ func (s *service) ReportableMessage(ctx context.Context, uid, convID, msgID stri
 	return out, nil
 }
 
+// ReportableMessageEdit implements MessageReporter. A 1:1 conversation stores no mark on a control message, so this is
+// ReportableMessage for an encrypted message only.
+func (s *service) ReportableMessageEdit(ctx context.Context, uid, convID, editID string) (ReportedMessage, error) {
+	m, err := s.ReportableMessage(ctx, uid, convID, editID)
+	if err == nil && !m.Encrypted {
+		return ReportedMessage{}, ErrNotFound
+	}
+	return m, err
+}
+
 // reportLookupErr passes ErrNotFound through and redacts every id from anything else that may reach a log.
 func reportLookupErr(err error, ids ...string) error {
 	if errors.Is(err, ErrNotFound) {
@@ -148,6 +164,15 @@ func reportLookupErr(err error, ids ...string) error {
 // requires `groups` not globally off). Reads: the group and the message (never cached), and the sender's handle from
 // the directory (cache-first).
 func (s *service) ReportableGroupMessage(ctx context.Context, uid, gid, msgID string) (ReportedMessage, error) {
+	return s.reportableGroupMessage(ctx, uid, gid, msgID, false)
+}
+
+// ReportableGroupMessageEdit implements MessageReporter: the same rules for an encrypted control message.
+func (s *service) ReportableGroupMessageEdit(ctx context.Context, uid, gid, editID string) (ReportedMessage, error) {
+	return s.reportableGroupMessage(ctx, uid, gid, editID, true)
+}
+
+func (s *service) reportableGroupMessage(ctx context.Context, uid, gid, msgID string, control bool) (ReportedMessage, error) {
 	if s.d.Groups == nil || s.d.Profiles == nil {
 		return ReportedMessage{}, errors.New("messaging: group message reports are not configured")
 	}
@@ -171,7 +196,7 @@ func (s *service) ReportableGroupMessage(ctx context.Context, uid, gid, msgID st
 		return ReportedMessage{}, ErrNotFound
 	case m.SenderID == uid:
 		return ReportedMessage{}, ErrOwnMessage
-	case m.Event != groupEvText || m.Unsent || m.Control || m.SenderID == "" || m.SenderID == DeletedUID:
+	case m.Event != groupEvText || m.Unsent || m.Control != control || m.SenderID == "" || m.SenderID == DeletedUID:
 		return ReportedMessage{}, ErrNotFound
 	case m.CreatedAt.Before(g.JoinedAt[uid]):
 		return ReportedMessage{}, ErrNotFound // sent before the caller joined: they never saw it

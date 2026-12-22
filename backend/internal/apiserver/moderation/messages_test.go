@@ -40,6 +40,14 @@ func (f fakeReporter) ReportableGroupMessage(context.Context, string, string, st
 	return f.m, f.err
 }
 
+func (f fakeReporter) ReportableMessageEdit(context.Context, string, string, string) (messaging.ReportedMessage, error) {
+	return f.m, f.err
+}
+
+func (f fakeReporter) ReportableGroupMessageEdit(context.Context, string, string, string) (messaging.ReportedMessage, error) {
+	return f.m, f.err
+}
+
 // TestLateMessageLookup: messaging's sentinels become moderation's (which builds the one wire answer), the evidence is
 // copied field by field, an encrypted message crosses as Encrypted plus the verdict over the payload (never the
 // commitment), an unbound adapter is an error and not a panic, and anything else passes through.
@@ -86,5 +94,33 @@ func TestLateMessageLookup(t *testing.T) {
 	}
 	if _, err := (&LateMessageLookup{}).ReportableMessage(context.Background(), "caller", "c", "m", nil); err == nil {
 		t.Error("an unbound lookup answered without an error")
+	}
+}
+
+// The edit lookups map answers and verdicts exactly as the message lookups do.
+func TestLateMessageLookup_Edits(t *testing.T) {
+	payload := []byte("\x0a\x02hi")
+	sum := messaging.ReportCommitment(payload)
+	r := fakeReporter{m: messaging.ReportedMessage{SenderUID: "u-peer", Encrypted: true, Commitment: sum[:]}}
+	for name, lookup := range map[string]func(*LateMessageLookup) func(context.Context, string, string, string, []byte) (moderation.ReportedMessage, error){
+		"one to one": func(l *LateMessageLookup) func(context.Context, string, string, string, []byte) (moderation.ReportedMessage, error) {
+			return l.ReportableMessageEdit
+		},
+		"group": func(l *LateMessageLookup) func(context.Context, string, string, string, []byte) (moderation.ReportedMessage, error) {
+			return l.ReportableGroupMessageEdit
+		},
+	} {
+		if m, err := lookup(&LateMessageLookup{R: r})(context.Background(), "u", "c", "m", payload); err != nil || !m.Verified || m.SenderUID != "u-peer" {
+			t.Errorf("%s: %+v %v", name, m, err)
+		}
+		if m, err := lookup(&LateMessageLookup{R: r})(context.Background(), "u", "c", "m", []byte("other")); err != nil || m.Verified {
+			t.Errorf("%s, other bytes: %+v %v", name, m, err)
+		}
+		if _, err := lookup(&LateMessageLookup{R: fakeReporter{err: messaging.ErrNotFound}})(context.Background(), "u", "c", "m", payload); !errors.Is(err, moderation.ErrMessageNotFound) {
+			t.Errorf("%s: not found = %v", name, err)
+		}
+		if _, err := lookup(&LateMessageLookup{})(context.Background(), "u", "c", "m", payload); err == nil {
+			t.Errorf("%s: an unbound lookup answered", name)
+		}
 	}
 }

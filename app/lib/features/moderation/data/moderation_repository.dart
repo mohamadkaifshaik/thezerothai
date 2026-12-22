@@ -45,6 +45,7 @@ class ModerationRepository {
     required ReportReason reason,
     String note = '',
     Uint8List? messagePayload,
+    List<pb.ReportedMessageEdit> messageEdits = const [],
   }) async {
     if (messagePayload != null &&
         (messagePayload.isEmpty || messagePayload.length > 8192)) {
@@ -63,6 +64,7 @@ class ModerationRepository {
           reason: reason,
           note: note,
           messagePayload: messagePayload,
+          messageEdits: messageEdits,
         ),
       ),
     );

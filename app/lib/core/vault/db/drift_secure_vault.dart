@@ -321,12 +321,102 @@ class _DriftSecureVault implements SecureVault {
     _checkOpen();
     final row = await _db
         .customSelect(
-          'SELECT MIN(expires_at) AS next_exp FROM vault_messages '
-          'WHERE expires_at IS NOT NULL',
+          'SELECT MIN(t) AS next_exp FROM ('
+          'SELECT MIN(expires_at) AS t FROM vault_messages '
+          'WHERE expires_at IS NOT NULL UNION ALL '
+          'SELECT MIN(pending_until) FROM vault_messages '
+          'WHERE pending_until IS NOT NULL)',
           readsFrom: {_db.vaultMessages},
         )
         .getSingleOrNull();
     return row?.readNullable<int>('next_exp');
+  }
+
+  @override
+  Future<List<({String conversationId, String messageId})>> expiredWaiting(
+    int nowMicros, {
+    int limit = 100,
+  }) async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT conversation_id, message_id FROM vault_messages '
+          'WHERE pending_until IS NOT NULL AND pending_until <= ? '
+          'ORDER BY pending_until ASC LIMIT ?',
+          variables: [Variable.withInt(nowMicros), Variable.withInt(limit)],
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          conversationId: r.read<String>('conversation_id'),
+          messageId: r.read<String>('message_id'),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<StoredMessage>> controlsOf(
+    String conversationId,
+    String targetMessageId, {
+    required int state,
+  }) async {
+    _checkOpen();
+    final rows =
+        await (_db.select(_db.vaultMessages)
+              ..where(
+                (t) =>
+                    t.conversationId.equals(conversationId) &
+                    t.targetMessageId.equals(targetMessageId) &
+                    t.controlState.equals(state),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortKey)]))
+            .get();
+    return Future.wait(rows.map(_message));
+  }
+
+  @override
+  Future<List<StoredMessage>> unlinkedControls({int limit = 100}) async {
+    _checkOpen();
+    final rows =
+        await (_db.select(_db.vaultMessages)
+              ..where(
+                (t) =>
+                    t.controlKind.isIn(const [
+                      StoredMessageControlKind.delete,
+                      StoredMessageControlKind.edit,
+                    ]) &
+                    t.targetMessageId.isNull() &
+                    t.content.isNotNull(),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortKey)])
+              ..limit(limit))
+            .get();
+    return Future.wait(rows.map(_message));
+  }
+
+  @override
+  Future<List<({String conversationId, String messageId})>>
+  waitingWithTarget() async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT c.conversation_id AS conversation_id, '
+          'c.target_message_id AS message_id FROM vault_messages c '
+          'JOIN vault_messages t ON t.conversation_id = c.conversation_id '
+          'AND t.message_id = c.target_message_id '
+          'WHERE c.control_state = 1 AND c.target_message_id IS NOT NULL',
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          conversationId: r.read<String>('conversation_id'),
+          messageId: r.read<String>('message_id'),
+        ),
+    ];
   }
 
   @override
@@ -360,6 +450,7 @@ class _DriftSecureVault implements SecureVault {
     var check = row.checkState;
     var kind = row.kind;
     Uint8List? content;
+    Uint8List? originalContent;
     Uint8List? senderDeviceId;
     try {
       // `mine` is clear; it is NULL only for a version 1 row the migration
@@ -372,6 +463,15 @@ class _DriftSecureVault implements SecureVault {
       final sealed = row.content;
       if (sealed != null) {
         content = await _open(_tMessages, 'content', key, sealed);
+      }
+      final sealedOriginal = row.originalContent;
+      if (sealedOriginal != null && content != null) {
+        originalContent = await _open(
+          _tMessages,
+          'original_content',
+          key,
+          sealedOriginal,
+        );
       }
       final sealedSender = row.senderDeviceId;
       if (sealedSender != null) {
@@ -425,6 +525,12 @@ class _DriftSecureVault implements SecureVault {
       deliveredAtMicros: row.deliveredAt,
       seenAtMicros: row.seenAt,
       controlKind: row.controlKind,
+      targetMessageId: row.targetMessageId,
+      controlSender: row.controlSender,
+      controlState: row.controlState,
+      pendingUntilMicros: row.pendingUntil,
+      editSlot: row.editSlot,
+      originalContent: content == null ? null : originalContent,
       storedSortKey: row.sortKey,
     );
   }

@@ -10,14 +10,14 @@ import '../../../../core/crypto/crypto_types.dart';
 import '../../../../core/crypto/mls_derivations.dart' show reportCommitment;
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/vault/keyed_mutex.dart';
+import '../../../../core/vault/secure_vault.dart' show kMaxEditsPerMessage;
 import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show GroupEncryption;
 import '../../domain/e2ee/device/device_directory.dart'
     show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
-import '../../domain/e2ee/membership/group_claims.dart'
-    show checkGroupClaims;
+import '../../domain/e2ee/membership/group_claims.dart' show checkGroupClaims;
 import '../../domain/e2ee/receiver/mls_control_processor.dart'
     show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
@@ -66,6 +66,9 @@ enum GroupCryptoFailure {
 
   /// The group moved on while this device kept trying; try again later.
   busy,
+
+  /// The message has every edit it can have ([kMaxEditsPerMessage]).
+  editLimit,
 }
 
 class GroupCryptoException implements Exception {
@@ -481,11 +484,7 @@ class GroupCrypto {
         for (final MapEntry(key: uid, value: devices) in waiting.entries) {
           devices.remove(ownId);
           if (devices.isEmpty) continue;
-          for (final c in await _claim(
-            uid,
-            optional: true,
-            groupId: groupId,
-          )) {
+          for (final c in await _claim(uid, optional: true, groupId: groupId)) {
             if (devices.contains(c.deviceId)) packages.add(c);
           }
         }
@@ -662,7 +661,11 @@ class GroupCrypto {
         isTimer: true,
       ),
     );
-    await _store.putDisappearingTtl(groupId, ttlSeconds);
+    // The newest change wins, whatever order they arrive in.
+    final newest = await _store.newestTimer(groupId);
+    if (newest == null || newest.messageId == messageId) {
+      await _store.putDisappearingTtl(groupId, ttlSeconds);
+    }
   });
 
   /// Edits one of this user's messages: an encrypted control message the
@@ -672,6 +675,10 @@ class GroupCrypto {
     String messageId,
     String newText,
   ) => _locks.run(groupId, () async {
+    if ((await _store.edits(groupId, messageId)).length >=
+        kMaxEditsPerMessage) {
+      throw const GroupCryptoException(GroupCryptoFailure.editLimit);
+    }
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
     final content = encodeMessageContent(
       text: '',
@@ -684,14 +691,18 @@ class GroupCrypto {
       control: true,
     );
     final device = await _device();
-    await _applyEdit(
-      groupId,
-      messageId,
-      newText,
-      mine: true,
-      editorDeviceId: utf8.decode(device.id, allowMalformed: true),
+    await _putEdit(
+      GroupEdit(
+        groupId: groupId,
+        messageId: sent.id,
+        targetMessageId: messageId,
+        createdAtMicros: _micros(sent.createdAt.toDateTime()),
+        mine: true,
+        epoch: sent.mlsEpoch.toInt(),
+        content: content,
+        senderDeviceId: device.id,
+      ),
       editorDevices: _devicesOf(group, _ownUserId()).toList(),
-      editCreatedAtMicros: _micros(sent.createdAt.toDateTime()),
     );
     return sent;
   });
@@ -1199,20 +1210,24 @@ class GroupCrypto {
       }
       final edit = d.edit;
       if (edit != null && check == 'ok') {
-        await _applyEdit(
-          groupId,
-          edit.targetMessageId,
-          edit.newText,
-          mine: m.fromSelf,
-          editorDeviceId: sender,
+        await _putEdit(
+          GroupEdit(
+            groupId: groupId,
+            messageId: m.id,
+            targetMessageId: edit.targetMessageId,
+            createdAtMicros: createdAt,
+            mine: m.fromSelf,
+            epoch: epoch,
+            content: content,
+            senderDeviceId: event.senderDeviceId,
+          ),
           editorDevices: _devicesOf(group, m.senderId).toList(),
-          editCreatedAtMicros: createdAt,
         );
       }
       return false;
     }
-    await _store.write(
-      () => _store.putMessage(
+    await _store.write(() async {
+      await _store.putMessage(
         GroupStoredMessage(
           groupId: groupId,
           messageId: m.id,
@@ -1224,8 +1239,16 @@ class GroupCrypto {
           senderDeviceId: event!.senderDeviceId,
           expiresAtMicros: groupExpiresAtMicros(content, createdAt),
         ),
-      ),
-    );
+      );
+      // Edits that came first. Their sender was bound to its user's devices
+      // then; here it must be one of this message's sender.
+      final devices = _devicesOf(group, m.senderId).toList();
+      await _store.applyWaitingEdits(
+        groupId,
+        m.id,
+        allowed: (target, edit) => _mayEdit(target, edit, devices),
+      );
+    });
     _noteExpiring(content);
     return true;
   }
@@ -1234,72 +1257,51 @@ class GroupCrypto {
     if (groupExpiresAtMicros(content, 0) != null) _onExpiringStored?.call();
   }
 
-  /// An edit applies only to a stored, visible message written by the
-  /// edit's own author, inside the edit window (the server checks nothing of
-  /// an encrypted edit, so every rule is here):
-  ///
-  /// - the editor is the MLS-authenticated sender, already bound to the
-  ///   sending user's devices (`check == 'ok'`) by the caller;
-  /// - the target was sent by that same user: its stored sender device is
-  ///   [editorDeviceId] or one of [editorDevices] (the editor's devices in
-  ///   the group). A target with no stored device (rows from before this
-  ///   rule) takes only this user's own edit of their own message;
-  /// - [editCreatedAtMicros] is at most `kMaxEditAgeMicros` (15 minutes
-  ///   plus 5 of slack, as for one-to-one chats) after the target.
-  Future<void> _applyEdit(
-    String groupId,
-    String targetId,
-    String newText, {
-    required bool mine,
-    required String editorDeviceId,
+  /// Stores an edit and applies it when it may change its message (the server
+  /// checks nothing of an encrypted edit, so every rule is here): the editor
+  /// is the MLS-authenticated sender, already bound to the sending user's
+  /// [editorDevices] by the caller, and [_mayEdit] holds. An edit that comes
+  /// before its message waits for it.
+  Future<void> _putEdit(
+    GroupEdit edit, {
     required List<String> editorDevices,
-    required int editCreatedAtMicros,
-  }) => _store.write(() async {
-    final target = await _store.message(groupId, targetId);
-    if (target == null ||
-        target.state != GroupMessageLocalState.visible ||
-        target.mine != mine) {
-      return;
+  }) => _store.write(
+    () => _store.putEdit(
+      edit,
+      allowed: (target) => _mayEdit(target, edit, editorDevices),
+    ),
+  );
+
+  /// Whether [edit] may change [target]:
+  ///
+  /// - the target is a visible message sent by the same user: its stored
+  ///   sender device is the editing device, or both are among [devices] (that
+  ///   user's devices in the group). A target with no stored device (rows from
+  ///   before this rule) takes only this user's own edit of their own message;
+  /// - the edit is at most `kMaxEditAgeMicros` (15 minutes plus 5 of slack, as
+  ///   for one-to-one chats) after the target.
+  static bool _mayEdit(
+    GroupStoredMessage target,
+    GroupEdit edit,
+    List<String> devices,
+  ) {
+    if (target.state != GroupMessageLocalState.visible ||
+        target.mine != edit.mine ||
+        edit.createdAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
+      return false;
     }
     final author = target.senderDeviceId;
-    if (author == null) {
-      if (!(target.mine && mine)) return;
-    } else {
-      final authorId = utf8.decode(author, allowMalformed: true);
-      if (authorId != editorDeviceId && !editorDevices.contains(authorId)) {
-        return;
-      }
-    }
-    if (editCreatedAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
-      return;
-    }
-    final old = decodeMessageContentLenient(target.content!);
-    final reportKey = old.reportKey;
-    if (reportKey == null || reportKey.length != kReportKeyBytes) return;
-    await _store.putMessage(
-      GroupStoredMessage(
-        groupId: groupId,
-        messageId: targetId,
-        createdAtMicros: target.createdAtMicros,
-        mine: target.mine,
-        epoch: target.epoch,
-        // The edit changes the text (a photo's caption) and keeps the rest,
-        // the photo included; written as the one-to-one edit is, without the
-        // send-time size check (an edited caption beside a photo can pass
-        // 4096 bytes, and the edit must still apply).
-        content: pb.MessageContent(
-          text: newText,
-          reportKey: reportKey,
-          replyToMessageId: old.replyToMessageId,
-          media: old.media,
-        ).writeToBuffer(),
-        check: target.check,
-        senderDeviceId: target.senderDeviceId,
-        editedAtMicros: _micros(_now()),
-        expiresAtMicros: target.expiresAtMicros,
-      ),
-    );
-  });
+    if (author == null) return target.mine && edit.mine;
+    final editor = edit.senderDeviceId;
+    if (editor == null) return false;
+    if (_sameBytes(author, editor)) return true;
+    return devices.contains(utf8.decode(author, allowMalformed: true)) &&
+        devices.contains(utf8.decode(editor, allowMalformed: true));
+  }
+
+  /// This device's copies of the edits that apply to [messageId].
+  Future<List<GroupEdit>> edits(String groupId, String messageId) =>
+      _store.edits(groupId, messageId);
 
   Future<bool> _tombstone(String groupId, pb.GroupMessage m) async {
     final old = await _store.message(groupId, m.id);

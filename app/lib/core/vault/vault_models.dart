@@ -38,6 +38,25 @@ abstract final class StoredMessageControlKind {
   static const int receipt = 3;
   static const int ttlUpdate = 4;
   static const int reaction = 5;
+
+  /// A control payload of a type this build does not know.
+  static const int unknown = 6;
+}
+
+/// The edits of one message that apply (`messaging.proto` MessageEdit); the
+/// `edit_slot` column holds no more.
+const int kMaxEditsPerMessage = 5;
+
+/// What became of a stored edit or delete.
+abstract final class StoredControlState {
+  /// Applied, refused, or nothing to do.
+  static const int done = 0;
+
+  /// Its target has not arrived; it is applied when it does.
+  static const int waiting = 1;
+
+  /// Given up: too many waiting, or waited too long. Its content is gone.
+  static const int dropped = 2;
 }
 
 /// One message of the decrypted history. [toString] shows ids only.
@@ -66,6 +85,12 @@ class StoredMessage {
     this.deliveredAtMicros,
     this.seenAtMicros,
     this.controlKind = StoredMessageControlKind.none,
+    this.targetMessageId,
+    this.controlSender,
+    this.controlState = StoredControlState.done,
+    this.pendingUntilMicros,
+    this.editSlot,
+    this.originalContent,
   }) : _storedSortKey = null;
 
   /// A message read back from the vault: [sortKey] is the stored one, so
@@ -89,6 +114,12 @@ class StoredMessage {
     required this.deliveredAtMicros,
     required this.seenAtMicros,
     required this.controlKind,
+    required this.targetMessageId,
+    required this.controlSender,
+    required this.controlState,
+    required this.pendingUntilMicros,
+    required this.editSlot,
+    required this.originalContent,
     required String storedSortKey,
   }) : _storedSortKey = storedSortKey;
 
@@ -144,6 +175,25 @@ class StoredMessage {
 
   /// One of [StoredMessageControlKind] (0 = normal visible/system message).
   final int controlKind;
+
+  /// The message an edit or a delete is about, or null.
+  final String? targetMessageId;
+
+  /// Lower-case hex of the device a control came from, or null.
+  final String? controlSender;
+
+  /// One of [StoredControlState].
+  final int controlState;
+
+  /// When a waiting control is given up (microseconds), or null.
+  final int? pendingUntilMicros;
+
+  /// 1 to 5 for an edit that applies to its target, or null.
+  final int? editSlot;
+
+  /// The content as first received, once the message was edited; null while
+  /// it never was. [VaultTx.putMessage] with null keeps the stored one.
+  final Uint8List? originalContent;
 
   final String? _storedSortKey;
 

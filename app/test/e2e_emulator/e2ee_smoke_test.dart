@@ -852,7 +852,7 @@ void _scenario() {
   step('9', 'B1 reports A1\'s first message', ['1'], () async {
     final m = b1.thread(conv).withText(one).single;
     expect(m.canReport, isTrue);
-    final payload = await b1.port.reportPayload(conv, m.id);
+    final payload = (await b1.port.reportPayload(conv, m.id))?.payload;
     expect(payload, isNotNull);
     expect(payload, isNotEmpty);
     final receipt = await b1.moderation.report(

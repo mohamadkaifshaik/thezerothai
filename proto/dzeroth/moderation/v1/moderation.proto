@@ -147,6 +147,23 @@ message ReportContentRequest {
   // Optional client install token (<= 128 printable chars), hashed server-side via keyed HMAC for
   // anti-brigading cluster detection (FEATURE_REPORT_INTEGRITY). Never stored raw.
   string device_token = 7;
+  // REPORT_TARGET_TYPE_MESSAGE and REPORT_TARGET_TYPE_GROUP_MESSAGE of an end-to-end encrypted message only: the edits of
+  // that message the reporter's device holds, oldest first, at most 5. message_payload is then the message as it was
+  // first sent, so neither the first text nor a later one can be hidden by another edit. Each message_id is 32
+  // lower-case hex, distinct and not the reported message's; each payload is 1-8192 bytes; anything else, or any edit
+  // for another target or for a plaintext message, => VALIDATION metadata["field"] = "message_edits".
+  // Each edit is checked against the commitment of its own control message, exactly as message_payload is, and carries
+  // its own verdict. An entry that is not an edit of the reported message by the same sender is left out of the
+  // evidence; it never refuses the report (the bytes are the sender's, so they must not make a message unreportable).
+  repeated ReportedMessageEdit message_edits = 8;
+}
+
+// One encrypted edit the reporter discloses.
+message ReportedMessageEdit {
+  // The id of the control message that carried the edit.
+  string message_id = 1;
+  // The exact dzeroth.messaging.v1.MessageContent bytes the reporter's device decrypted from it.
+  bytes payload = 2;
 }
 
 message ReportContentResponse {
@@ -331,6 +348,16 @@ message CaseEvidence {
   bool message_verified = 4;
   // The copied message text was deleted by its retention TTL.
   bool text_expired = 5;
+  // The disclosed edits of an encrypted message, oldest first; the "text" field is then the message as first sent.
+  repeated CaseMessageEdit message_edits = 6;
+}
+
+// One disclosed edit, with its own verdict (verified as CaseEvidence.message_verified).
+message CaseMessageEdit {
+  string text = 1;
+  bool verified = 2;
+  // Unset when the server no longer holds the control message that carried the edit.
+  google.protobuf.Timestamp sent_at = 3;
 }
 
 message EvidenceField {

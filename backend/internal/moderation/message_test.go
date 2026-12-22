@@ -33,6 +33,30 @@ type fakeLookup struct {
 	err      error
 	calls    []string
 	payloads [][]byte
+	// The control messages an edit lookup finds, by id; any other id answers editErr, else ErrMessageNotFound.
+	edits      map[string]ReportedMessage
+	editErr    error
+	groupEdits bool // the last edit lookup was the group one
+}
+
+func (f *fakeLookup) ReportableMessageEdit(_ context.Context, _, _, editID string, _ []byte) (ReportedMessage, error) {
+	f.groupEdits = false
+	return f.edit(editID)
+}
+
+func (f *fakeLookup) ReportableGroupMessageEdit(_ context.Context, _, _, editID string, _ []byte) (ReportedMessage, error) {
+	f.groupEdits = true
+	return f.edit(editID)
+}
+
+func (f *fakeLookup) edit(id string) (ReportedMessage, error) {
+	switch m, ok := f.edits[id]; {
+	case ok:
+		return m, nil
+	case f.editErr != nil:
+		return ReportedMessage{}, f.editErr
+	}
+	return ReportedMessage{}, ErrMessageNotFound
 }
 
 func (f *fakeLookup) ReportableMessage(_ context.Context, callerUID, convID, msgID string, payload []byte) (ReportedMessage, error) {

@@ -287,6 +287,32 @@ type evidenceChild struct {
 	SharedPostID string     `firestore:"sharedPostId,omitempty"`
 	// Undecodable: verified bytes that are not well-formed protobuf (text empty). Present only when true.
 	Undecodable bool `firestore:"undecodable,omitempty"`
+	// Edits are the disclosed edits of an encrypted message (index-exempt like Text). Absent when there are none.
+	Edits []evidenceEdit `firestore:"edits,omitempty"`
+}
+
+// evidenceEdit is one disclosed edit. Verified and Undecodable are present only when true, as on evidenceChild.
+type evidenceEdit struct {
+	Text        string    `firestore:"text"`
+	SentAt      time.Time `firestore:"sentAt,omitempty"`
+	Verified    bool      `firestore:"verified,omitempty"`
+	Undecodable bool      `firestore:"undecodable,omitempty"`
+}
+
+func editsToDoc(edits []MessageEditEvidence) []evidenceEdit {
+	var out []evidenceEdit
+	for _, e := range edits {
+		out = append(out, evidenceEdit(e))
+	}
+	return out
+}
+
+func editsFromDoc(edits []evidenceEdit) []MessageEditEvidence {
+	var out []MessageEditEvidence
+	for _, e := range edits {
+		out = append(out, MessageEditEvidence(e))
+	}
+	return out
 }
 
 // Create implements Repo.
@@ -367,7 +393,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 			b.Set(r.evidenceRef(p.Report.ID), evidenceChild{Text: ev.Text,
 				ExpireAt:  exp,
 				Encrypted: ev.MessageEncrypted, Verified: ev.MessageEncrypted && ev.MessageVerified, SharedPostID: ev.SharedPostID,
-				Undecodable: ev.MessageEncrypted && ev.MessageUndecodable})
+				Undecodable: ev.MessageEncrypted && ev.MessageUndecodable, Edits: editsToDoc(ev.MessageEdits)})
 		}
 		return b.Err()
 	})
@@ -534,6 +560,7 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Report, error) {
 			rep.Evidence.Text = c.Text
 			rep.Evidence.MessageEncrypted, rep.Evidence.MessageVerified, rep.Evidence.SharedPostID = c.Encrypted, c.Encrypted && c.Verified, c.SharedPostID
 			rep.Evidence.MessageUndecodable = c.Encrypted && c.Undecodable
+			rep.Evidence.MessageEdits = editsFromDoc(c.Edits)
 		case status.Code(err) == codes.NotFound:
 			rep.Evidence.TextExpired = true
 		default:

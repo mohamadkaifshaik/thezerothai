@@ -721,6 +721,7 @@ void main() {
               content: _b('PLAIN-message'),
               check: StoredMessageCheck.unverified,
               senderDeviceId: _b('PLAIN-sender'),
+              originalContent: _b('PLAIN-original'),
             ),
           );
           await tx.putOutbox(
@@ -770,6 +771,11 @@ void main() {
             'delivered_at',
             'seen_at',
             'control_kind',
+            'target_message_id',
+            'control_sender',
+            'control_state',
+            'pending_until',
+            'edit_slot',
           },
           'vault_outbox': {
             'idempotency_key',

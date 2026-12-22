@@ -8,6 +8,9 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_code.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/receiver/mls_control_processor.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
@@ -578,11 +581,16 @@ void main() {
         h.rig.clock.advance(const Duration(days: 400));
 
         final gets = h.rig.keys.getCalls.length;
-        final payload = await port.reportPayload(_c1, _mid(1));
-        expect(payload, bytes);
-        payload![0] ^= 0xff;
-        expect(await port.reportPayload(_c1, _mid(1)), bytes, reason: 'a copy');
-        expect(await port.reportPayload(_c1, _mid(2)), bytes);
+        final disclosed = (await port.reportPayload(_c1, _mid(1)))!;
+        expect(disclosed.payload, bytes);
+        expect(disclosed.edits, isEmpty);
+        disclosed.payload[0] ^= 0xff;
+        expect(
+          (await port.reportPayload(_c1, _mid(1)))!.payload,
+          bytes,
+          reason: 'a copy',
+        );
+        expect((await port.reportPayload(_c1, _mid(2)))!.payload, bytes);
         expect(await port.reportPayload(_c1, _mid(3)), isNull);
         expect(await port.reportPayload(_c1, _mid(4)), isNull);
         expect(await port.reportPayload(_c1, _mid(5)), isNull);
@@ -590,6 +598,86 @@ void main() {
         expect(h.rig.keys.getCalls, hasLength(gets));
       },
     );
+  });
+
+  group('edits', () {
+    Future<void> control(
+      int n,
+      pb.MessageContent content, {
+      bool mine = false,
+    }) => vault().transaction(
+      (tx) => putMessageApplyingControls(
+        vault(),
+        tx,
+        _c1,
+        StoredMessage(
+          conversationId: _c1,
+          messageId: _mid(n),
+          createdAtMicros:
+              h.rig.clock.now().microsecondsSinceEpoch + n * 1000000,
+          mine: mine,
+          state: StoredMessageState.visible,
+          generation: 1,
+          epoch: 1,
+          content: content.writeToBuffer(),
+        ),
+      ),
+    );
+    pb.MessageContent text(String t) =>
+        MlsEnvelopeBuilder.text(text: t, reportKey: List.filled(32, 1));
+    pb.MessageContent edit(int target, String t) => MlsEnvelopeBuilder.edit(
+      targetMessageId: _mid(target),
+      newText: t,
+      reportKey: List.filled(32, 1),
+    );
+
+    test('a report of an edited message discloses it as first received, and '
+        'every edit', () async {
+      await joined();
+      await control(1, text('a threat'));
+      await control(2, edit(1, 'another'));
+      await control(3, edit(1, 'nice'));
+      final d = (await port.reportPayload(_c1, _mid(1)))!;
+      expect(d.payload, text('a threat').writeToBuffer());
+      expect([for (final e in d.edits) e.messageId], [_mid(2), _mid(3)]);
+      expect(
+        [for (final e in d.edits) e.payload],
+        [edit(1, 'another').writeToBuffer(), edit(1, 'nice').writeToBuffer()],
+      );
+    });
+
+    test(
+      'a message takes five edits, those still on their way counted',
+      () async {
+        await joined();
+        await control(1, text('v0'), mine: true);
+        for (var i = 2; i <= 4; i++) {
+          await control(i, edit(1, 'v$i'), mine: true);
+        }
+        h.rig.server.beforeSend = (_) => Completer<void>().future;
+        Future<MessageControlResult> tryEdit(String t) =>
+            port.editMessage(_c1, _mid(1), t);
+        expect(await tryEdit('v5'), MessageControlResult.done);
+        expect(await tryEdit('v6'), MessageControlResult.done);
+        expect(await tryEdit('v7'), MessageControlResult.editLimit);
+        h.rig.server.beforeSend = null;
+      },
+    );
+
+    test('unknown content previews as "update the app" and is not found by '
+        'search', () async {
+      await joined();
+      await control(
+        1,
+        pb.MessageContent.fromBuffer([
+          ...pb.MessageContent(text: 'caption').writeToBuffer(),
+          0x48,
+          8,
+        ]),
+      );
+      expect((await port.previews([_c1]))[_c1]!.text, kMessageNeedsUpdateText);
+      expect(await port.search('caption'), isEmpty);
+    });
   });
 
   group('own devices (items 36, 37)', () {

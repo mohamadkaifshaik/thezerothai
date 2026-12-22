@@ -469,6 +469,13 @@ func evidenceToProto(e *Evidence) *moderationv1.CaseEvidence {
 	}
 	add("author_handle", e.AuthorHandle)
 	add("text", e.Text)
+	for _, m := range e.MessageEdits {
+		c := &moderationv1.CaseMessageEdit{Text: m.Text, Verified: m.Verified}
+		if !m.SentAt.IsZero() {
+			c.SentAt = timestamppb.New(m.SentAt)
+		}
+		out.MessageEdits = append(out.MessageEdits, c)
+	}
 	add("display_name", e.DisplayName)
 	add("bio", e.Bio)
 	add("location", e.Location)

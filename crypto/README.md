@@ -401,9 +401,17 @@ one key to about 2^32 seals; a device writes far fewer rows than that over the l
   (`resetByUser`, API only, not yet called by any UI). A session that ends any other way (revoked token, auth
   stream error, start-up without a restored user) keeps the vault.
 
-**Schema (now v3; v2 is described first).** `kVaultSchemaVersion` is 3 and the vault has ten tables (`vaultTables`). Version 3
-adds only columns on `vault_messages` (hidden-for-me, last edit time, expiry, delivery state, delivered and seen times and a
-control kind, with an index on the expiry), added by drift's `onUpgrade` (`from < 3`); no table is added. The v2 tables hold the
+**Schema (now v4; v2 is described first).** The vault has ten tables (`vaultTables`) and two version numbers.
+`kVaultSqlVersion` (4) is SQLite's `user_version`. `kVaultSchemaVersion` (3) is stamped into `vault_meta` and names the
+**oldest** schema whose app may still open the file: an app refuses a file stamped above its own (`unavailable`, nothing
+changed). Version 3 adds only columns on `vault_messages` (hidden-for-me, last edit time, expiry, delivery state, delivered
+and seen times and a control kind, with an index on the expiry). Version 4 adds only six more columns and four indexes on
+it (which message an edit or a delete is about, its sender device, whether it is waiting and until when, the slot of an
+edit, 1 to 5, and the sealed content as first received). A version 3 app ignores them, so the stamp stays at 3 and the app
+can be rolled back. That app sets `user_version` back to 3, so **the step to 4 runs again after every rollback and each
+part of it must be safe to repeat** (`_addColumn` checks `PRAGMA table_info`, the indexes use `IF NOT EXISTS`). What a
+version 3 app leaves behind (an edit it did not link, the text of an edit whose message expired) is put right by
+`ControlRepair` at every open. The v2 tables hold the
 conversations, their members, the sent-message log and the group state (`vault_group_states`); `vault_groups` is the v1
 table and stays, with its rows, copied and never read again (a sealed table is never renamed or re-keyed). The outbox
 gains a stable `local_id`. The migration has two parts. First, drift's `onUpgrade` (`from < 2`) adds the tables and
@@ -443,7 +451,7 @@ secret-named values (in the vault and keys code, `app/lib/core/crypto/` without 
 `payload`, `reportKey`) and only pinned `toString`s (the vault and keys list plus `MlsPair`; `KeyPackageInfo`,
 `DecodedContent`, `PendingCommit`, `MemberRecord`, `ConversationSync`, `ConversationRecord`, `SystemLineContent` and
 `RemovalQueue*` define none); no `setUint64`, `getUint64`, `setInt64` or `getInt64` under `app/lib/` outside the
-generated code (a web `int` is a double); the schema version (3) and the ten tables; no app code assigns the vault's
+generated code (a web `int` is a double); the app stamp (3) and the ten tables; no app code assigns the vault's
 `debug*` test hooks; and the four flag-off inertness tests by name (the fourth is the pipeline's). The rules for
 the message pipeline are listed under "Message pipeline" below. The accepted
 web storages (and the refusal of `inMemory` and `unsafeIndexedDb`) are pinned by `app/test/core/vault/open/vault_open_test.dart`.

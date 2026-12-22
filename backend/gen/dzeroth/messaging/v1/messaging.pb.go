@@ -539,6 +539,9 @@ func (MessageState) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{4}
 }
 
+// New values: 8-63 are content (something to show), 64 and above are control payloads. An app that meets a value it does
+// not know says "Update the app to see this message" for content and shows nothing for a control payload, so a new type
+// can ship before every app knows it.
 type MessageContentType int32
 
 const (
@@ -1609,6 +1612,7 @@ func (x *MessageReceipt) GetWatermarkUnixMs() int64 {
 	return 0
 }
 
+// The newest change wins, by the server's time and then by message id, whatever order they arrive in.
 type MessageTtlUpdate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// New per-conversation disappearing message TTL in seconds. 0 disables disappearing messages.
@@ -1824,6 +1828,8 @@ func (x *MessageReaction) GetRemove() bool {
 	return false
 }
 
+// At most 5 edits of one message apply: the first five by the server's time, then by message id. Apps keep the message
+// as first sent beside them, so a report can disclose every version.
 type MessageEdit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target message id within the same conversation.

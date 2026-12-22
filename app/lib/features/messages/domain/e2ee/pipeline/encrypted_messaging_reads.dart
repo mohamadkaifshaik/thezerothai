@@ -251,8 +251,9 @@ extension _Reads on EncryptedMessagingImpl {
   /// visible message that is not mine and still after `cleared_at`
   /// (whatever its check and age); else null. No network call. Named
   /// `_stored*`, not `_report*`: Task 15's guards treat `_report*` as the
-  /// error sinks, and this is a payload reader.
-  Future<Uint8List?> _storedPayload(
+  /// error sinks, and this is a payload reader. For an edited message the
+  /// bytes are those first received, with every edit beside them.
+  Future<MessageDisclosure?> _storedPayload(
     String conversationId,
     String messageId,
   ) async {
@@ -273,7 +274,19 @@ extension _Reads on EncryptedMessagingImpl {
           ?.sync
           .clearedAtMicros;
       if (cleared != null && row.createdAtMicros <= cleared) return null;
-      return Uint8List.fromList(content);
+      final edits = await MessageEdits.applied(
+        vault,
+        conversationId,
+        messageId,
+      );
+      return MessageDisclosure(
+        Uint8List.fromList(row.originalContent ?? content),
+        edits: [
+          for (final e in edits)
+            if (e.content case final bytes?)
+              DisclosedEdit(e.messageId, Uint8List.fromList(bytes)),
+        ],
+      );
     } on Object catch (e, s) {
       if (EncryptedMessagingImpl._isBug(e)) {
         _pipeline.reportPortError('port.reportPayload', s);

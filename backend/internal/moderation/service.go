@@ -163,6 +163,9 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	if !in.TargetType.hasEvidenceChild() && len(in.MessagePayload) > 0 {
 		return ReportResult{}, apierr.Validation("message_payload", "message_payload must be empty for this target")
 	}
+	if err := validateMessageEdits(in.TargetType, in.TargetID, in.MessageEdits); err != nil {
+		return ReportResult{}, err
+	}
 	note, err := normalizeNote(in.Note)
 	if err != nil {
 		return ReportResult{}, err
@@ -253,6 +256,9 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		rep.TargetOwnerID = m.SenderUID
 		rep.Evidence = &Evidence{Text: m.Text, AuthorHandle: m.SenderHandle, PostCreatedAt: m.CreatedAt}
 		if err := encryptedEvidence(m, in.MessagePayload, rep.Evidence); err != nil {
+			return ReportResult{}, err
+		}
+		if rep.Evidence.MessageEdits, err = s.reportedEdits(ctx, uid, in, m); err != nil {
 			return ReportResult{}, err
 		}
 	case TargetList:
@@ -376,6 +382,37 @@ func (s *service) reportedMessage(ctx context.Context, uid string, t TargetType,
 		return ReportedMessage{}, logger.RedactErrKeyed(fmt.Errorf("moderation: load message: %w", err), []string{convID, msgID}, uid) // the conversation id is guessable from a uid pair: keyed hash, never the plain one (L-7)
 	}
 	return m, nil
+}
+
+// reportedEdits looks up and checks the disclosed edits of the reported message m (already looked up, their format already
+// checked), in the reporter's order. At most MaxMessageEdits point reads.
+func (s *service) reportedEdits(ctx context.Context, uid string, in ReportInput, m ReportedMessage) ([]MessageEditEvidence, error) {
+	if len(in.MessageEdits) == 0 {
+		return nil, nil
+	}
+	if !m.Encrypted {
+		return nil, apierr.Validation("message_edits", "message_edits must be empty for this message")
+	}
+	convID, msgID, _ := ParseMessageTarget(in.TargetID)
+	lookup := s.d.Messages.ReportableMessageEdit
+	if in.TargetType == TargetGroupMessage {
+		lookup = s.d.Messages.ReportableGroupMessageEdit
+	}
+	var out []MessageEditEvidence
+	for _, e := range in.MessageEdits {
+		c, err := lookup(ctx, uid, convID, e.MessageID, e.Payload)
+		found := err == nil
+		switch {
+		case errors.Is(err, ErrOwnMessage):
+			continue // the reporter's own control message is not an edit by the sender
+		case err != nil && !errors.Is(err, ErrMessageNotFound):
+			return nil, logger.RedactErrKeyed(fmt.Errorf("moderation: load edit: %w", err), []string{convID, msgID, e.MessageID}, uid)
+		}
+		if ev, ok := editEvidence(c, found, m.SenderUID, msgID, e.Payload); ok {
+			out = append(out, ev)
+		}
+	}
+	return out, nil
 }
 
 // mediaIDs are the ids of the post's images (the post is already loaded), nil for a text-only post.

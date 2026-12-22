@@ -125,6 +125,7 @@ class GroupStoredMessage {
     this.check = 'ok',
     this.senderDeviceId,
     this.editedAtMicros,
+    this.originalContent,
     this.isReaction = false,
     this.isTimer = false,
     this.expiresAtMicros,
@@ -146,6 +147,9 @@ class GroupStoredMessage {
   final Uint8List? senderDeviceId;
   final int? editedAtMicros;
 
+  /// The content as first received, once edited; null while never edited.
+  final Uint8List? originalContent;
+
   /// A reaction control row ([content] holds its `MessageContent`): kept
   /// apart from the feed, read by [GroupStateStore.reactions].
   final bool isReaction;
@@ -166,6 +170,34 @@ class GroupStoredMessage {
 }
 
 enum GroupMessageLocalState { visible, removed, undecryptable }
+
+/// One encrypted edit as it arrived: the control message [messageId] and its
+/// exact bytes, from the MLS-authenticated [senderDeviceId].
+class GroupEdit {
+  const GroupEdit({
+    required this.groupId,
+    required this.messageId,
+    required this.targetMessageId,
+    required this.createdAtMicros,
+    required this.mine,
+    required this.epoch,
+    required this.content,
+    required this.senderDeviceId,
+  });
+
+  final String groupId;
+  final String messageId;
+  final String targetMessageId;
+
+  /// The server's time of the control message: what orders edits.
+  final int createdAtMicros;
+  final bool mine;
+  final int epoch;
+
+  /// The serialized `MessageContent` with its `edit`.
+  final Uint8List content;
+  final Uint8List? senderDeviceId;
+}
 
 /// A create this device sent and has not seen answered (kept so a restart
 /// sends the same request again and keeps the creator's state).
@@ -216,6 +248,29 @@ abstract interface class GroupStateStore {
   Future<GroupStoredMessage?> message(String groupId, String messageId);
   Future<void> putMessage(GroupStoredMessage message);
   Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50});
+
+  /// Stores [edit] and applies it to its message when that is here and
+  /// [allowed]; refused, it keeps no text. When the message is not here the
+  /// edit waits for it ([applyWaitingEdits]). At most five edits of a message
+  /// apply, the first by the server's time.
+  Future<void> putEdit(
+    GroupEdit edit, {
+    required bool Function(GroupStoredMessage target) allowed,
+  });
+
+  /// Applies the edits that waited for the just stored [messageId], each when
+  /// [allowed].
+  Future<void> applyWaitingEdits(
+    String groupId,
+    String messageId, {
+    required bool Function(GroupStoredMessage target, GroupEdit edit) allowed,
+  });
+
+  /// The edits that apply to [messageId], oldest first.
+  Future<List<GroupEdit>> edits(String groupId, String messageId);
+
+  /// The newest timer change stored ([GroupStoredMessage.isTimer]), or null.
+  Future<GroupStoredMessage?> newestTimer(String groupId);
 
   /// The newest [limit] reaction rows of [groupId] ([GroupStoredMessage.isReaction]).
   Future<List<GroupStoredMessage>> reactions(String groupId, {int limit = 500});

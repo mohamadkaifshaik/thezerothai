@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
+    show ReportedMessageEdit;
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../data/moderation_repository.dart';
 import '../moderation_submission_intent.dart';
@@ -70,11 +72,13 @@ class ReportCubit extends Cubit<ReportState> {
     required String targetId,
     this.onUnexpectedError,
     Uint8List? messagePayload,
+    List<ReportedMessageEdit> messageEdits = const [],
     Uuid? uuid,
   }) : _repository = repository,
        _targetType = targetType,
        _targetId = targetId,
        _messagePayload = _validPayload(messagePayload),
+       _messageEdits = List.unmodifiable(messageEdits),
        _uuid = uuid ?? const Uuid(),
        super(const ReportState());
 
@@ -86,6 +90,9 @@ class ReportCubit extends Cubit<ReportState> {
   /// only here: never in [ReportState], never logged. Sent unchanged with
   /// every submit and retry. A length outside 1-8192 counts as no payload.
   final Uint8List? _messagePayload;
+
+  /// The edits of that message, under the same rules. Sent only with it.
+  final List<ReportedMessageEdit> _messageEdits;
 
   static Uint8List? _validPayload(Uint8List? bytes) =>
       bytes == null || bytes.isEmpty || bytes.length > 8192
@@ -123,6 +130,7 @@ class ReportCubit extends Cubit<ReportState> {
         reason: state.reason!,
         note: state.note.trim(),
         messagePayload: _messagePayload,
+        messageEdits: _messagePayload == null ? const [] : _messageEdits,
       );
       if (isClosed) return;
       emit(

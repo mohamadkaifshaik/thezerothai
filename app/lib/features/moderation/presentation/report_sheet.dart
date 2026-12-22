@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/theme/app_theme.dart';
+import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
+    show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -47,6 +49,7 @@ Future<ReportOutcome> showReportSheet(
   String? detail,
   String? notFoundMessage,
   Uint8List? messagePayload,
+  List<ReportedMessageEdit> messageEdits = const [],
 }) async {
   final repository = context.read<ModerationRepository>();
   final onError = context.read<UnexpectedErrorReporter>();
@@ -55,6 +58,7 @@ Future<ReportOutcome> showReportSheet(
     targetType: targetType,
     targetId: targetId,
     messagePayload: messagePayload,
+    messageEdits: messageEdits,
     onUnexpectedError: onError,
   );
   try {

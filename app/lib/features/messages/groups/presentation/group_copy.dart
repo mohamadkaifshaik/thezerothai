@@ -1,6 +1,7 @@
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../domain/message_controls.dart' show kMessageEditLimitText;
 import '../../presentation/messaging_error_messages.dart';
 import '../../domain/message_controls.dart' show messageTimerLabel;
 import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
@@ -83,6 +84,7 @@ String groupErrorMessage(Object error) {
       GroupCryptoFailure.encryptionRequired => kGroupPlainRefused,
       GroupCryptoFailure.untrusted => kGroupUntrusted,
       GroupCryptoFailure.busy => 'The group changed while sending. Try again.',
+      GroupCryptoFailure.editLimit => kMessageEditLimitText,
     };
   }
   if (error is AppException) return messagingErrorMessage(error);

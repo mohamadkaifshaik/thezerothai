@@ -4,6 +4,7 @@ import '../../../../../core/network/app_exception.dart';
 import '../../../../../gen/dzeroth/common/v1/common.pb.dart'
     show AuthorSnapshot;
 import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../message_disclosure.dart';
 import '../sender/message_content_codec.dart';
 
 /// Which thread: an existing conversation, or a first message to a person (draft thread).
@@ -139,7 +140,12 @@ final class DecryptedMessage extends ThreadEntry {
     this.expiresAt,
     this.editedAt,
     this.reactions = const [],
+    this.needsUpdate = false,
   });
+
+  /// Content of a type this build does not know: it has no text here, and is
+  /// shown as "update the app".
+  final bool needsUpdate;
 
   /// Gate item 26 (owner decision b of 2026-11-20): [check] with its detail, so the report sheet can tell a real
   /// commitment mismatch (`mismatch`) from a report key of the wrong length (`badReportKey`, which the server can
@@ -415,7 +421,8 @@ final class ResetRefusedException implements Exception {
 /// delivered). `tooLate`: the 15-minute edit window has passed.
 /// `unavailable`: not possible now (no ready vault, the message is not the
 /// caller's or not delivered yet, the chat cannot be written to).
-enum MessageControlResult { done, tooLate, unavailable }
+/// `editLimit`: the message has every edit it can have.
+enum MessageControlResult { done, tooLate, editLimit, unavailable }
 
 abstract interface class EncryptedMessaging {
   /// Reacts to the stored visible message [messageId] of [conversationId]
@@ -572,8 +579,12 @@ abstract interface class EncryptedMessaging {
   });
 
   // ----- reports (R13) -----
-  /// The exact decrypted MessageContent bytes of the peer's message, or null when they are no longer on this device.
-  Future<Uint8List?> reportPayload(String conversationId, String messageId);
+  /// The exact decrypted MessageContent bytes of the peer's message as first received, and those of its edits; null
+  /// when they are no longer on this device.
+  Future<MessageDisclosure?> reportPayload(
+    String conversationId,
+    String messageId,
+  );
 
   // ----- own devices (R4, R17) -----
   /// The directory list merged with the membership stored in the vault. A rate limit returns the last known list

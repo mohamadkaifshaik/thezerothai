@@ -5,6 +5,7 @@ import '../receiver/deferred_record.dart' show DeferredView;
 import '../pipeline/e2ee_types.dart';
 import '../pipeline/encrypted_messaging.dart';
 import '../group_starter/group_starter.dart' show kStartErrorPeerHasNoDevice;
+import '../../message_controls.dart' show kMessageNeedsUpdateText;
 import '../sender/message_content_codec.dart';
 
 // Plan 5a Task 13b: the pure mapping from the pipeline's rows and state to
@@ -114,12 +115,15 @@ DecryptedMessage entryOfStored(
   var text = '';
   var shared = '';
   pb.MessageMedia? media;
+  var needsUpdate = false;
   if (visible && detail == MessageCheckDetail.ok) {
     final decoded = content == null
         ? null
         : decodeMessageContentLenient(content);
     if (decoded == null || !decoded.wireOk) {
       detail = MessageCheckDetail.undecodable;
+    } else if (decoded.unknownType) {
+      needsUpdate = true;
     } else {
       text = decoded.text;
       shared = decoded.sharedPostId;
@@ -157,6 +161,7 @@ DecryptedMessage entryOfStored(
         ? null
         : DateTime.fromMicrosecondsSinceEpoch(row.editedAtMicros!, isUtc: true),
     reactions: visible ? reactions : const [],
+    needsUpdate: needsUpdate,
   );
 }
 
@@ -307,6 +312,13 @@ ConversationPreview previewOf(
   };
   if (kind != PreviewKind.text) {
     return ConversationPreview(kind: kind, mine: e.mine);
+  }
+  if (e.needsUpdate) {
+    return ConversationPreview(
+      kind: kind,
+      text: kMessageNeedsUpdateText,
+      mine: e.mine,
+    );
   }
   // Branch review n3: the first line that is not blank, trimmed ('' when
   // every line is blank).

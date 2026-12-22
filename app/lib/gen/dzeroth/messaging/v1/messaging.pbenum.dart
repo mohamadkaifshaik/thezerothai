@@ -156,6 +156,9 @@ class MessageState extends $pb.ProtobufEnum {
   const MessageState._(super.value, super.name);
 }
 
+/// New values: 8-63 are content (something to show), 64 and above are control payloads. An app that meets a value it does
+/// not know says "Update the app to see this message" for content and shows nothing for a control payload, so a new type
+/// can ship before every app knows it.
 class MessageContentType extends $pb.ProtobufEnum {
   static const MessageContentType MESSAGE_CONTENT_TYPE_UNSPECIFIED =
       MessageContentType._(

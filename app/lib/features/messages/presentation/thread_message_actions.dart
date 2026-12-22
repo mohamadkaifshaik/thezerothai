@@ -133,6 +133,7 @@ extension _ThreadMessageActions on _ThreadViewState {
           writable &&
           delivered &&
           message.mine &&
+          !message.needsUpdate &&
           _now.difference(message.at) < kMessageEditWindow)
         _MessageAction.edit,
       if (port != null && writable && delivered && message.mine)
@@ -293,6 +294,7 @@ extension _ThreadMessageActions on _ThreadViewState {
         content: Text(switch (result) {
           MessageControlResult.tooLate =>
             "This message can't be edited anymore.",
+          MessageControlResult.editLimit => kMessageEditLimitText,
           MessageControlResult.unavailable =>
             "Couldn't do that right now. Try again in a moment.",
           MessageControlResult.done => '',
@@ -384,41 +386,10 @@ class _EditMessageDialogState extends State<_EditMessageDialog> {
           ),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,
-            builder: (context, value, _) {
-              final draft = _analyze(value.text);
-              // Over the encrypted byte cap with characters left (Hindi takes
-              // three bytes each): the counter would read as room to spare.
-              final overBytes =
-                  draft.problem == PostDraftProblem.tooLong &&
-                  draft.remaining >= 0;
-              if (overBytes) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    kMessageEditTooLong,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: Theme.of(context).colorScheme.error),
-                  ),
-                );
-              }
-              if (!messageCounterShown(draft)) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    DraftProblemHint(
-                      problem: draft.problem,
-                      noun: 'Messages',
-                      maxLines: widget.encrypted
-                          ? kMaxEncryptedMessageLines
-                          : kMaxPostLines,
-                    ),
-                    CharacterCounter(remaining: draft.remaining),
-                  ],
-                ),
-              );
-            },
+            builder: (context, value, _) => MessageDraftHint(
+              draft: _analyze(value.text),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+            ),
           ),
         ],
       ),

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
+import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
@@ -151,7 +153,11 @@ void main() {
   testWidgets('encrypted group: the exact local bytes go with the report', (
     tester,
   ) async {
-    chats.payload = Uint8List.fromList([1, 2, 3]);
+    chats
+      ..payload = Uint8List.fromList([1, 2, 3])
+      ..payloadEdits = [
+        DisclosedEdit('ab12' * 8, Uint8List.fromList([4, 5])),
+      ];
     await pumpThread(
       tester,
       GroupThread(
@@ -173,6 +179,28 @@ void main() {
     await tester.tap(find.text('Send report'));
     await tester.pumpAndSettle();
     expect(reports.single.messagePayload, [1, 2, 3]);
+    final edit = reports.single.messageEdits.single;
+    expect(edit.messageId, 'ab12' * 8);
+    expect(edit.payload, [4, 5]);
+  });
+
+  testWidgets('content of a type this app does not know asks for an update', (
+    tester,
+  ) async {
+    await pumpThread(
+      tester,
+      GroupThread(
+        group: aGroup(encrypted: true),
+        items: [
+          GroupThreadItem(
+            message: textItem(msgId, '').message,
+            kind: GroupItemKind.needsUpdate,
+          ),
+        ],
+      ),
+      reportsOn: true,
+    );
+    expect(find.text(kMessageNeedsUpdateText), findsOneWidget);
   });
 
   testWidgets('a message moderators removed says so', (tester) async {

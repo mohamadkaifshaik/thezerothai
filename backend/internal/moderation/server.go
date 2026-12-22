@@ -94,6 +94,7 @@ func (s *Server) ReportContent(ctx context.Context, req *connect.Request[moderat
 		Reason:           reasonFromProto(m.GetReason()),
 		Note:             m.GetNote(),
 		MessagePayload:   m.GetMessagePayload(),
+		MessageEdits:     messageEditsFromProto(m.GetMessageEdits()),
 		DeviceHash:       devHash,
 		SubnetHash:       subHash,
 		IntegrityEnabled: integrityOn,
@@ -102,6 +103,14 @@ func (s *Server) ReportContent(ctx context.Context, req *connect.Request[moderat
 		return nil, err
 	}
 	return connect.NewResponse(&moderationv1.ReportContentResponse{ReportId: res.ReportID, AlreadyReported: res.AlreadyReported}), nil
+}
+
+func messageEditsFromProto(edits []*moderationv1.ReportedMessageEdit) []MessageEditInput {
+	var out []MessageEditInput
+	for _, e := range edits {
+		out = append(out, MessageEditInput{MessageID: e.GetMessageId(), Payload: e.GetPayload()})
+	}
+	return out
 }
 
 // secondFlag is the feature a MESSAGE, LIST, COMMUNITY or BEACON report needs besides `reports`.

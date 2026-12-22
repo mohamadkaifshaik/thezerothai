@@ -33,6 +33,7 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     $core.String? note,
     $core.List<$core.int>? messagePayload,
     $core.String? deviceToken,
+    $core.Iterable<ReportedMessageEdit>? messageEdits,
   }) {
     final result = ReportContentRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -42,6 +43,7 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     if (note != null) result.note = note;
     if (messagePayload != null) result.messagePayload = messagePayload;
     if (deviceToken != null) result.deviceToken = deviceToken;
+    if (messageEdits != null) result.messageEdits.addAll(messageEdits);
     return result;
   }
 
@@ -69,6 +71,8 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'messagePayload', $pb.PbFieldType.OY)
     ..aOS(7, _omitFieldNames ? '' : 'deviceToken')
+    ..pPM<ReportedMessageEdit>(8, _omitFieldNames ? '' : 'messageEdits',
+        subBuilder: ReportedMessageEdit.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -176,6 +180,92 @@ class ReportContentRequest extends $pb.GeneratedMessage {
   $core.bool hasDeviceToken() => $_has(6);
   @$pb.TagNumber(7)
   void clearDeviceToken() => $_clearField(7);
+
+  /// REPORT_TARGET_TYPE_MESSAGE and REPORT_TARGET_TYPE_GROUP_MESSAGE of an end-to-end encrypted message only: the edits of
+  /// that message the reporter's device holds, oldest first, at most 5. message_payload is then the message as it was
+  /// first sent, so neither the first text nor a later one can be hidden by another edit. Each message_id is 32
+  /// lower-case hex, distinct and not the reported message's; each payload is 1-8192 bytes; anything else, or any edit
+  /// for another target or for a plaintext message, => VALIDATION metadata["field"] = "message_edits".
+  /// Each edit is checked against the commitment of its own control message, exactly as message_payload is, and carries
+  /// its own verdict. An entry that is not an edit of the reported message by the same sender is left out of the
+  /// evidence; it never refuses the report (the bytes are the sender's, so they must not make a message unreportable).
+  @$pb.TagNumber(8)
+  $pb.PbList<ReportedMessageEdit> get messageEdits => $_getList(7);
+}
+
+/// One encrypted edit the reporter discloses.
+class ReportedMessageEdit extends $pb.GeneratedMessage {
+  factory ReportedMessageEdit({
+    $core.String? messageId,
+    $core.List<$core.int>? payload,
+  }) {
+    final result = ReportedMessageEdit._();
+    if (messageId != null) result.messageId = messageId;
+    if (payload != null) result.payload = payload;
+    return result;
+  }
+
+  ReportedMessageEdit._();
+
+  factory ReportedMessageEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportedMessageEdit()..mergeFromBuffer(data, registry);
+  factory ReportedMessageEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportedMessageEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ReportedMessageEdit',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ReportedMessageEdit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'messageId')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportedMessageEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportedMessageEdit copyWith(void Function(ReportedMessageEdit) updates) =>
+      super.copyWith((message) => updates(message as ReportedMessageEdit))
+          as ReportedMessageEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ReportedMessageEdit() / ReportedMessageEdit.new instead')
+  static ReportedMessageEdit create() => ReportedMessageEdit._();
+  static $pb.GeneratedMessage $_createMessage() => ReportedMessageEdit._();
+  @$core.override
+  ReportedMessageEdit createEmptyInstance() => ReportedMessageEdit._();
+  @$core.pragma('dart2js:noInline')
+  static ReportedMessageEdit getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportedMessageEdit>(
+          ReportedMessageEdit.$_createMessage);
+  static ReportedMessageEdit? _defaultInstance;
+
+  /// The id of the control message that carried the edit.
+  @$pb.TagNumber(1)
+  $core.String get messageId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set messageId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessageId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessageId() => $_clearField(1);
+
+  /// The exact dzeroth.messaging.v1.MessageContent bytes the reporter's device decrypted from it.
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get payload => $_getN(1);
+  @$pb.TagNumber(2)
+  set payload($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPayload() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPayload() => $_clearField(2);
 }
 
 class ReportContentResponse extends $pb.GeneratedMessage {
@@ -901,6 +991,7 @@ class CaseEvidence extends $pb.GeneratedMessage {
     $core.bool? messageEncrypted,
     $core.bool? messageVerified,
     $core.bool? textExpired,
+    $core.Iterable<CaseMessageEdit>? messageEdits,
   }) {
     final result = CaseEvidence._();
     if (fields != null) result.fields.addAll(fields);
@@ -908,6 +999,7 @@ class CaseEvidence extends $pb.GeneratedMessage {
     if (messageEncrypted != null) result.messageEncrypted = messageEncrypted;
     if (messageVerified != null) result.messageVerified = messageVerified;
     if (textExpired != null) result.textExpired = textExpired;
+    if (messageEdits != null) result.messageEdits.addAll(messageEdits);
     return result;
   }
 
@@ -931,6 +1023,8 @@ class CaseEvidence extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'messageEncrypted')
     ..aOB(4, _omitFieldNames ? '' : 'messageVerified')
     ..aOB(5, _omitFieldNames ? '' : 'textExpired')
+    ..pPM<CaseMessageEdit>(6, _omitFieldNames ? '' : 'messageEdits',
+        subBuilder: CaseMessageEdit.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -991,6 +1085,97 @@ class CaseEvidence extends $pb.GeneratedMessage {
   $core.bool hasTextExpired() => $_has(4);
   @$pb.TagNumber(5)
   void clearTextExpired() => $_clearField(5);
+
+  /// The disclosed edits of an encrypted message, oldest first; the "text" field is then the message as first sent.
+  @$pb.TagNumber(6)
+  $pb.PbList<CaseMessageEdit> get messageEdits => $_getList(5);
+}
+
+/// One disclosed edit, with its own verdict (verified as CaseEvidence.message_verified).
+class CaseMessageEdit extends $pb.GeneratedMessage {
+  factory CaseMessageEdit({
+    $core.String? text,
+    $core.bool? verified,
+    $0.Timestamp? sentAt,
+  }) {
+    final result = CaseMessageEdit._();
+    if (text != null) result.text = text;
+    if (verified != null) result.verified = verified;
+    if (sentAt != null) result.sentAt = sentAt;
+    return result;
+  }
+
+  CaseMessageEdit._();
+
+  factory CaseMessageEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CaseMessageEdit()..mergeFromBuffer(data, registry);
+  factory CaseMessageEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CaseMessageEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CaseMessageEdit',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: CaseMessageEdit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..aOB(2, _omitFieldNames ? '' : 'verified')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'sentAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CaseMessageEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CaseMessageEdit copyWith(void Function(CaseMessageEdit) updates) =>
+      super.copyWith((message) => updates(message as CaseMessageEdit))
+          as CaseMessageEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CaseMessageEdit() / CaseMessageEdit.new instead')
+  static CaseMessageEdit create() => CaseMessageEdit._();
+  static $pb.GeneratedMessage $_createMessage() => CaseMessageEdit._();
+  @$core.override
+  CaseMessageEdit createEmptyInstance() => CaseMessageEdit._();
+  @$core.pragma('dart2js:noInline')
+  static CaseMessageEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CaseMessageEdit>(
+          CaseMessageEdit.$_createMessage);
+  static CaseMessageEdit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get verified => $_getBF(1);
+  @$pb.TagNumber(2)
+  set verified($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVerified() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVerified() => $_clearField(2);
+
+  /// Unset when the server no longer holds the control message that carried the edit.
+  @$pb.TagNumber(3)
+  $0.Timestamp get sentAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set sentAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSentAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSentAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureSentAt() => $_ensure(2);
 }
 
 class EvidenceField extends $pb.GeneratedMessage {

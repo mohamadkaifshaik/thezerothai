@@ -1,7 +1,5 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:dzeroth/core/vault/secure_vault.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/receiver/message_edits.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -9,10 +7,10 @@ import 'package:fixnum/fixnum.dart';
 /// Maximum allowed disappearing-message TTL (90 days, the longest timer offered).
 const int kMaxDisappearingTtlSeconds = 90 * 24 * 60 * 60;
 
-/// Setting key prefix for out-of-order DELETE control messages whose target
-/// message has not yet been decrypted/stored.
-String pendingDeleteSettingKey(String conversationId, String targetMessageId) =>
-    'messages.e2ee.pending_delete.$conversationId.$targetMessageId';
+/// The settings a version 3 app kept early deletes in, one per message and
+/// never removed. Version 4 keeps them as waiting control rows; `ControlRepair`
+/// removes what a version 3 app wrote.
+const String kLegacyPendingDeletePrefix = 'messages.e2ee.pending_delete.';
 
 /// Outcome of applying an encrypted MLS control message inside a [VaultTx].
 class ControlApplyResult {
@@ -36,18 +34,14 @@ class ControlApplyResult {
 /// Zero-trust processor for decrypted E2EE MLS control messages (`DELETE`,
 /// `EDIT`, `RECEIPT`, `TTL_UPDATE`) running inside a single [VaultTx].
 abstract final class MlsControlProcessor {
-  /// Applies [content] (authenticated by MLS as coming from [senderMine]) to
-  /// [vault]/[tx] for [conversationId]. Returns [ControlApplyResult].
-  ///
-  /// Also checks whether a regular incoming visible message has a pending
-  /// out-of-order delete tombstone via [consumePendingDeleteIfAuthorized].
+  /// Applies the control [row], stored in [tx] already: [content] is its
+  /// content, and `row.mine` the side MLS authenticated it as coming from. An
+  /// edit or a delete waits in its row while its message is not here, an edit
+  /// keeps its own text there, and a refused edit leaves none.
   static Future<ControlApplyResult> apply({
     required SecureVault vault,
     required VaultTx tx,
-    required String conversationId,
-    required String messageId,
-    required int createdAtMicros,
-    required bool senderMine,
+    required StoredMessage row,
     required pb.MessageContent content,
   }) async {
     final type = resolveEnvelopeType(content);
@@ -56,37 +50,26 @@ abstract final class MlsControlProcessor {
         return _applyDelete(
           vault: vault,
           tx: tx,
-          conversationId: conversationId,
-          senderMine: senderMine,
+          row: row,
           delete: content.delete,
         );
       case pb.MessageContentType.MESSAGE_CONTENT_TYPE_RECEIPT:
         return _applyReceipt(
           tx: tx,
-          conversationId: conversationId,
-          createdAtMicros: createdAtMicros,
-          senderMine: senderMine,
+          conversationId: row.conversationId,
+          createdAtMicros: row.createdAtMicros,
+          senderMine: row.mine,
           receipt: content.receipt,
         );
       case pb.MessageContentType.MESSAGE_CONTENT_TYPE_TTL_UPDATE:
         return _applyTtlUpdate(
           vault: vault,
           tx: tx,
-          conversationId: conversationId,
-          messageId: messageId,
-          createdAtMicros: createdAtMicros,
-          senderMine: senderMine,
+          row: row,
           ttlUpdate: content.ttlUpdate,
         );
       case pb.MessageContentType.MESSAGE_CONTENT_TYPE_EDIT:
-        return _applyEdit(
-          vault: vault,
-          tx: tx,
-          conversationId: conversationId,
-          createdAtMicros: createdAtMicros,
-          senderMine: senderMine,
-          edit: content.edit,
-        );
+        return _applyEdit(vault: vault, tx: tx, row: row, edit: content.edit);
       default:
         return const ControlApplyResult(
           applied: false,
@@ -95,81 +78,79 @@ abstract final class MlsControlProcessor {
     }
   }
 
-  /// Checks if an out-of-order `DELETE` control message previously arrived for
-  /// [messageId] from the same side ([messageMine]). If so, returns true so the
-  /// caller stores a `removed` tombstone instead of visible plaintext.
-  static Future<bool> consumePendingDeleteIfAuthorized({
+  /// Applies the controls that waited for the just stored [message]: a delete
+  /// of its author's first (nothing else then matters), else its edits, oldest
+  /// first. One that may not touch it is dropped.
+  static Future<void> applyWaiting({
     required SecureVault vault,
-    required String conversationId,
-    required String messageId,
-    required bool messageMine,
+    required VaultTx tx,
+    required StoredMessage message,
   }) async {
-    final key = pendingDeleteSettingKey(conversationId, messageId);
-    final raw = await vault.setting(key);
-    if (raw == null || raw.isEmpty) return false;
-    try {
-      final decoded = jsonDecode(utf8.decode(raw)) as Map<String, Object?>;
-      final pendingMine = decoded['mine'] as bool?;
-      if (pendingMine == null) return false;
-      return pendingMine == messageMine;
-    } catch (_) {
-      return false;
+    final id = message.conversationId;
+    final waiting = await vault.controlsOf(
+      id,
+      message.messageId,
+      state: StoredControlState.waiting,
+    );
+    if (waiting.isEmpty) return;
+    for (final w in waiting) {
+      if (w.controlKind != StoredMessageControlKind.delete) continue;
+      await tx.markControl(id, w.messageId, targetMessageId: message.messageId);
+      if (w.mine == message.mine &&
+          message.state != StoredMessageState.removed) {
+        await tx.setMessageState(
+          id,
+          message.messageId,
+          StoredMessageState.removed,
+        );
+        return;
+      }
+    }
+    for (final w in waiting) {
+      if (w.controlKind != StoredMessageControlKind.edit) continue;
+      final target = await vault.message(id, message.messageId);
+      if (_editRefusal(target, w) != null) {
+        await tx.wipeControl(id, w.messageId);
+      } else {
+        await MessageEdits.apply(vault, tx, target: target!, edit: w);
+      }
     }
   }
 
   static Future<ControlApplyResult> _applyDelete({
     required SecureVault vault,
     required VaultTx tx,
-    required String conversationId,
-    required bool senderMine,
+    required StoredMessage row,
     required pb.MessageDelete delete,
   }) async {
+    ControlApplyResult answer(bool applied, [String? reason]) =>
+        ControlApplyResult(
+          applied: applied,
+          controlKind: StoredMessageControlKind.delete,
+          rejectedReason: reason,
+        );
     final targetId = delete.targetMessageId;
-    if (targetId.isEmpty) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.delete,
-        rejectedReason: 'empty_target_id',
-      );
-    }
-    final target = await vault.message(conversationId, targetId);
+    if (targetId.isEmpty) return answer(false, 'empty_target_id');
+    final target = await vault.message(row.conversationId, targetId);
     if (target == null) {
-      // Out-of-order delete: record sealed pending tombstone bound to sender side.
-      final payload = Uint8List.fromList(
-        utf8.encode(jsonEncode({'mine': senderMine})),
-      );
-      await tx.putSetting(
-        pendingDeleteSettingKey(conversationId, targetId),
-        payload,
-      );
-      return const ControlApplyResult(
-        applied: true,
-        controlKind: StoredMessageControlKind.delete,
-      );
+      await MessageEdits.hold(tx, row, targetId);
+      return answer(true);
     }
+    await tx.markControl(
+      row.conversationId,
+      row.messageId,
+      targetMessageId: targetId,
+      controlSender: MessageEdits.senderKey(row.senderDeviceId),
+    );
     // Zero-trust author verification: MLS-authenticated side must match original author.
-    if (target.mine != senderMine) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.delete,
-        rejectedReason: 'author_mismatch',
-      );
-    }
-    if (target.state == StoredMessageState.removed) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.delete,
-      );
-    }
+    if (target.mine != row.mine) return answer(false, 'author_mismatch');
+    if (target.state == StoredMessageState.removed) return answer(false);
     await tx.setMessageState(
-      conversationId,
+      row.conversationId,
       targetId,
       StoredMessageState.removed,
     );
-    return const ControlApplyResult(
-      applied: true,
-      controlKind: StoredMessageControlKind.delete,
-    );
+    return answer(true);
   }
 
   static Future<ControlApplyResult> _applyReceipt({
@@ -228,35 +209,42 @@ abstract final class MlsControlProcessor {
   static Future<ControlApplyResult> _applyTtlUpdate({
     required SecureVault vault,
     required VaultTx tx,
-    required String conversationId,
-    required String messageId,
-    required int createdAtMicros,
-    required bool senderMine,
+    required StoredMessage row,
     required pb.MessageTtlUpdate ttlUpdate,
   }) async {
+    final conversationId = row.conversationId;
     final rawTtl = ttlUpdate.ttlSeconds.toInt();
     final clamped = rawTtl <= 0
         ? 0
         : (rawTtl > kMaxDisappearingTtlSeconds
               ? kMaxDisappearingTtlSeconds
               : rawTtl);
-    final existing = await vault.conversation(conversationId);
-    final sync = existing?.sync ?? const ConversationSync();
-    await tx.putConversationSync(
+    // The newest change wins, whatever order they arrive in ([row] itself is
+    // stored already).
+    final newest = await vault.messages(
       conversationId,
-      sync.copyWith(disappearingTtlSeconds: clamped),
+      limit: 1,
+      onlyControlKind: StoredMessageControlKind.ttlUpdate,
     );
+    if (newest.isEmpty || newest.single.sortKey.compareTo(row.sortKey) <= 0) {
+      final existing = await vault.conversation(conversationId);
+      final sync = existing?.sync ?? const ConversationSync();
+      await tx.putConversationSync(
+        conversationId,
+        sync.copyWith(disappearingTtlSeconds: clamped),
+      );
+    }
     // Insert a visible system notice so both peers see the disappearing timer change.
     final sysContent = SystemLineContent(
       line: SystemLine.disappearingTimerChanged,
-      side: senderMine ? MemberSide.mine : MemberSide.theirs,
+      side: row.mine ? MemberSide.mine : MemberSide.theirs,
     ).encode();
     await tx.putMessage(
       StoredMessage(
         conversationId: conversationId,
-        messageId: 'sys_ttl_$messageId',
-        createdAtMicros: createdAtMicros,
-        mine: senderMine,
+        messageId: 'sys_ttl_${row.messageId}',
+        createdAtMicros: row.createdAtMicros,
+        mine: row.mine,
         state: StoredMessageState.visible,
         generation: 0,
         epoch: 0,
@@ -273,89 +261,53 @@ abstract final class MlsControlProcessor {
   static Future<ControlApplyResult> _applyEdit({
     required SecureVault vault,
     required VaultTx tx,
-    required String conversationId,
-    required int createdAtMicros,
-    required bool senderMine,
+    required StoredMessage row,
     required pb.MessageEdit edit,
   }) async {
+    ControlApplyResult answer(bool applied, [String? reason]) =>
+        ControlApplyResult(
+          applied: applied,
+          controlKind: StoredMessageControlKind.edit,
+          rejectedReason: reason,
+        );
+    Future<ControlApplyResult> refuse(String reason) async {
+      await tx.wipeControl(row.conversationId, row.messageId);
+      return answer(false, reason);
+    }
+
     final targetId = edit.targetMessageId;
-    if (targetId.isEmpty) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.edit,
-        rejectedReason: 'empty_target_id',
-      );
+    if (targetId.isEmpty) return refuse('empty_target_id');
+    // An edit that does not match its own commitment could not be reported.
+    if (row.check != StoredMessageCheck.ok) return refuse('unverified');
+    final target = await vault.message(row.conversationId, targetId);
+    if (target == null) {
+      await MessageEdits.hold(tx, row, targetId);
+      return answer(false, 'target_missing');
     }
-    final target = await vault.message(conversationId, targetId);
-    if (target == null || target.state != StoredMessageState.visible) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.edit,
-        rejectedReason: 'target_missing',
-      );
+    final reason = _editRefusal(target, row);
+    if (reason != null) return refuse(reason);
+    return await MessageEdits.apply(vault, tx, target: target, edit: row)
+        ? answer(true)
+        : answer(false, 'edit_limit');
+  }
+
+  /// Why the stored [edit] may not change [target], or null when it may.
+  static String? _editRefusal(StoredMessage? target, StoredMessage edit) {
+    if (target == null ||
+        target.state != StoredMessageState.visible ||
+        target.kind != StoredMessageKind.message ||
+        target.controlKind != StoredMessageControlKind.none) {
+      return 'target_missing';
     }
-    if (target.mine != senderMine) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.edit,
-        rejectedReason: 'author_mismatch',
-      );
-    }
+    if (target.mine != edit.mine) return 'author_mismatch';
     // The sender offers an edit for 15 minutes; a later one (a changed
     // client, a long delay in flight) is not applied. Five minutes of slack
     // for clocks and queues.
-    if (createdAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.edit,
-        rejectedReason: 'edit_window',
-      );
+    if (edit.createdAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
+      return 'edit_window';
     }
-    final rawBytes = target.content;
-    if (rawBytes == null) {
-      return const ControlApplyResult(
-        applied: false,
-        controlKind: StoredMessageControlKind.edit,
-        rejectedReason: 'empty_content',
-      );
-    }
-    final parsed = pb.MessageContent.fromBuffer(rawBytes);
-    final updated = pb.MessageContent(
-      text: edit.newText,
-      sharedPostId: parsed.sharedPostId,
-      reportKey: parsed.reportKey,
-      replyToMessageId: parsed.replyToMessageId,
-      schemaVersion: parsed.schemaVersion,
-      type: parsed.type,
-      ttlSeconds: parsed.ttlSeconds,
-      expiresAtUnixMs: parsed.expiresAtUnixMs,
-      media: parsed.hasMedia() ? parsed.media : null,
-    );
-    await tx.putMessage(
-      StoredMessage(
-        conversationId: target.conversationId,
-        messageId: target.messageId,
-        createdAtMicros: target.createdAtMicros,
-        mine: target.mine,
-        state: StoredMessageState.visible,
-        generation: target.generation,
-        epoch: target.epoch,
-        content: Uint8List.fromList(updated.writeToBuffer()),
-        check: target.check,
-        kind: target.kind,
-        senderDeviceId: target.senderDeviceId,
-        deletedForMe: target.deletedForMe,
-        editedAtMicros: createdAtMicros,
-        expiresAtMicros: target.expiresAtMicros,
-        deliveryState: target.deliveryState,
-        deliveredAtMicros: target.deliveredAtMicros,
-        seenAtMicros: target.seenAtMicros,
-      ),
-    );
-    return const ControlApplyResult(
-      applied: true,
-      controlKind: StoredMessageControlKind.edit,
-    );
+    if (target.content == null) return 'empty_content';
+    return null;
   }
 }
 
@@ -374,101 +326,74 @@ Future<void> putMessageApplyingControls(
   StoredMessage row,
 ) async {
   final raw = row.content;
-  if (row.state != StoredMessageState.visible ||
-      row.kind != StoredMessageKind.message ||
-      raw == null ||
-      row.check == StoredMessageCheck.undecodable) {
+  if (row.kind != StoredMessageKind.message) {
     await tx.putMessage(row);
     return;
   }
-  pb.MessageContent parsed;
-  try {
-    parsed = pb.MessageContent.fromBuffer(raw);
-  } catch (_) {
-    await tx.putMessage(row);
-    return;
+  pb.MessageContent? parsed;
+  if (row.state == StoredMessageState.visible &&
+      raw != null &&
+      row.check != StoredMessageCheck.undecodable) {
+    try {
+      parsed = pb.MessageContent.fromBuffer(raw);
+    } catch (_) {
+      parsed = null;
+    }
   }
-  if (isControlEnvelope(parsed)) {
+  if (parsed != null && isControlEnvelope(parsed)) {
     final controlKind = controlKindForEnvelope(parsed);
-    await MlsControlProcessor.apply(
-      vault: vault,
-      tx: tx,
-      conversationId: conversationId,
-      messageId: row.messageId,
-      createdAtMicros: row.createdAtMicros,
-      senderMine: row.mine,
-      content: parsed,
-    );
-    await tx.putMessage(
-      StoredMessage(
-        conversationId: row.conversationId,
-        messageId: row.messageId,
-        createdAtMicros: row.createdAtMicros,
-        mine: row.mine,
-        state: row.state,
-        generation: row.generation,
-        epoch: row.epoch,
-        content: row.content,
-        check: row.check,
-        kind: row.kind,
-        senderDeviceId: row.senderDeviceId,
-        controlKind: controlKind,
-      ),
-    );
-    return;
-  }
-  final pendingDelete =
-      await MlsControlProcessor.consumePendingDeleteIfAuthorized(
-        vault: vault,
-        conversationId: conversationId,
-        messageId: row.messageId,
-        messageMine: row.mine,
-      );
-  if (pendingDelete) {
-    await tx.putMessage(
-      StoredMessage(
-        conversationId: row.conversationId,
-        messageId: row.messageId,
-        createdAtMicros: row.createdAtMicros,
-        mine: row.mine,
-        state: StoredMessageState.removed,
-        generation: row.generation,
-        epoch: row.epoch,
-        content: null,
-        kind: row.kind,
-        senderDeviceId: row.senderDeviceId,
-      ),
-    );
-    return;
-  }
-  final expiresAtMicros = resolveExpiresAtMicros(
-    parsed,
-    createdAtMicros: row.createdAtMicros,
-  );
-  if (expiresAtMicros == null && row.expiresAtMicros == null) {
-    await tx.putMessage(row);
-    return;
-  }
-  await tx.putMessage(
-    StoredMessage(
+    final known = controlKind != StoredMessageControlKind.unknown;
+    final control = StoredMessage(
       conversationId: row.conversationId,
       messageId: row.messageId,
       createdAtMicros: row.createdAtMicros,
       mine: row.mine,
-      state: row.state,
+      // A control of a type this build does not know is only remembered, so it
+      // is not fetched again.
+      state: known ? row.state : StoredMessageState.removed,
       generation: row.generation,
       epoch: row.epoch,
-      content: row.content,
-      check: row.check,
+      content: known ? raw : null,
+      check: known ? row.check : StoredMessageCheck.ok,
       kind: row.kind,
       senderDeviceId: row.senderDeviceId,
-      deletedForMe: row.deletedForMe,
-      editedAtMicros: row.editedAtMicros,
-      expiresAtMicros: expiresAtMicros ?? row.expiresAtMicros,
-      deliveryState: row.deliveryState,
-      deliveredAtMicros: row.deliveredAtMicros,
-      seenAtMicros: row.seenAtMicros,
-      controlKind: row.controlKind,
-    ),
-  );
+      controlKind: controlKind,
+    );
+    await tx.putMessage(control);
+    if (!known) return;
+    await MlsControlProcessor.apply(
+      vault: vault,
+      tx: tx,
+      row: control,
+      content: parsed,
+    );
+    return;
+  }
+  final expiresAtMicros = parsed == null
+      ? null
+      : resolveExpiresAtMicros(parsed, createdAtMicros: row.createdAtMicros);
+  final stored = expiresAtMicros == null
+      ? row
+      : StoredMessage(
+          conversationId: row.conversationId,
+          messageId: row.messageId,
+          createdAtMicros: row.createdAtMicros,
+          mine: row.mine,
+          state: row.state,
+          generation: row.generation,
+          epoch: row.epoch,
+          content: row.content,
+          check: row.check,
+          kind: row.kind,
+          senderDeviceId: row.senderDeviceId,
+          deletedForMe: row.deletedForMe,
+          editedAtMicros: row.editedAtMicros,
+          expiresAtMicros: expiresAtMicros,
+          deliveryState: row.deliveryState,
+          deliveredAtMicros: row.deliveredAtMicros,
+          seenAtMicros: row.seenAtMicros,
+          controlKind: row.controlKind,
+        );
+  await tx.putMessage(stored);
+  await MlsControlProcessor.applyWaiting(vault: vault, tx: tx, message: stored);
 }

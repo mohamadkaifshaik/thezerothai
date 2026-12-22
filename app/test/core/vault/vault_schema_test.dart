@@ -106,6 +106,12 @@ final Map<String, Map<String, String>> _schema = {
     'delivered_at': 'INTEGER',
     'seen_at': 'INTEGER',
     'control_kind': 'INTEGER',
+    'target_message_id': 'TEXT',
+    'control_sender': 'TEXT',
+    'control_state': 'INTEGER',
+    'pending_until': 'INTEGER',
+    'edit_slot': 'INTEGER',
+    'original_content': 'BLOB',
   },
   'vault_outbox': {
     ..._schemaV1['vault_outbox']!,
@@ -137,14 +143,20 @@ class _ReadOnlyUser implements QueryExecutorUser {
 }
 
 void main() {
-  test('a fresh database is at version 3', () async {
-    final db = VaultDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
-    expect(db.schemaVersion, 3);
-    expect(kVaultSchemaVersion, 3);
-    final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 3);
-  });
+  // The app stamp is the oldest schema whose app may open the file. Version 4
+  // only adds what a version 3 app ignores, so a rollback stays possible.
+  test(
+    'a fresh database is at SQL version 4 with the app stamp at 3',
+    () async {
+      final db = VaultDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      expect(db.schemaVersion, 4);
+      expect(kVaultSqlVersion, 4);
+      expect(kVaultSchemaVersion, 3);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 4);
+    },
+  );
 
   test('tables, columns, types and primary keys are pinned', () async {
     final db = VaultDatabase.forTesting(NativeDatabase.memory());
@@ -176,7 +188,7 @@ void main() {
       expect(pk, _primaryKeys[table], reason: table);
     }
     // Only these are nullable: a tombstone's content, the optional outbox
-    // fields, and the optional columns of version 2.
+    // fields, and the optional columns of versions 2 to 4.
     final nullable = <String>{};
     for (final table in _schema.keys) {
       final info = await db.customSelect('PRAGMA table_info($table)').get();
@@ -194,6 +206,11 @@ void main() {
       'vault_messages.expires_at',
       'vault_messages.delivered_at',
       'vault_messages.seen_at',
+      'vault_messages.target_message_id',
+      'vault_messages.control_sender',
+      'vault_messages.pending_until',
+      'vault_messages.edit_slot',
+      'vault_messages.original_content',
       'vault_outbox.conversation_id',
       'vault_outbox.recipient_user_id',
       'vault_outbox.last_error',
@@ -225,6 +242,7 @@ void main() {
     expect(messages['deleted_for_me'], '0');
     expect(messages['delivery_state'], '0');
     expect(messages['control_kind'], '0');
+    expect(messages['control_state'], '0');
     final outbox = await defaults('vault_outbox');
     expect(outbox['stage'], "'encrypted'");
   });

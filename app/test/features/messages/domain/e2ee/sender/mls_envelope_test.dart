@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/vault/secure_vault.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -6,6 +7,57 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final reportKey = List<int>.filled(32, 0xAB);
+
+  // messaging.proto MessageContentType: 8-63 are content, 64 and above are
+  // control payloads.
+  group('a type this build does not know', () {
+    pb.MessageContent typed(int type, {String text = ''}) {
+      final known = pb.MessageContent(text: text, reportKey: reportKey);
+      // Field 9, varint: written by hand, as a newer app would write it.
+      return pb.MessageContent.fromBuffer([
+        ...known.writeToBuffer(),
+        0x48,
+        if (type >= 128) ...[(type & 0x7f) | 0x80, type >> 7] else type,
+      ]);
+    }
+
+    test('below 64 is content to show', () {
+      for (final type in [8, 63]) {
+        final c = typed(type, text: 'caption');
+        expect(unknownEnvelopeType(c), type);
+        expect(isControlEnvelope(c), isFalse);
+        expect(controlKindForEnvelope(c), StoredMessageControlKind.none);
+        final d = decodeMessageContentLenient(c.writeToBuffer());
+        expect((d.wireOk, d.unknownType, d.text), (true, true, 'caption'));
+      }
+    });
+
+    test('64 and above is a control', () {
+      for (final type in [64, 200]) {
+        final c = typed(type);
+        expect(isControlEnvelope(c), isTrue);
+        expect(controlKindForEnvelope(c), StoredMessageControlKind.unknown);
+        expect(isControlContent(c.writeToBuffer()), isTrue);
+      }
+    });
+
+    test('every known type is known', () {
+      for (final type in pb.MessageContentType.values) {
+        final c = typed(type.value, text: 't');
+        expect(unknownEnvelopeType(c), isNull, reason: '$type');
+        expect(
+          decodeMessageContentLenient(c.writeToBuffer()).unknownType,
+          isFalse,
+        );
+      }
+      expect(
+        decodeMessageContentLenient(
+          pb.MessageContent(text: 'no type').writeToBuffer(),
+        ).unknownType,
+        isFalse,
+      );
+    });
+  });
 
   group('MLS Envelope v1 & v2 compatibility', () {
     test('legacy v1 text payload infers TEXT type', () {
@@ -96,10 +148,7 @@ void main() {
         reportKey: reportKey,
         ttlSeconds: 60,
       );
-      expect(
-        resolveExpiresAtMicros(msg, createdAtMicros: 1000000),
-        61000000,
-      );
+      expect(resolveExpiresAtMicros(msg, createdAtMicros: 1000000), 61000000);
     });
   });
 }

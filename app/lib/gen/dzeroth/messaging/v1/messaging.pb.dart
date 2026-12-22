@@ -1066,6 +1066,7 @@ class MessageReceipt extends $pb.GeneratedMessage {
   void clearWatermarkUnixMs() => $_clearField(3);
 }
 
+/// The newest change wins, by the server's time and then by message id, whatever order they arrive in.
 class MessageTtlUpdate extends $pb.GeneratedMessage {
   factory MessageTtlUpdate({
     $fixnum.Int64? ttlSeconds,
@@ -1361,6 +1362,8 @@ class MessageReaction extends $pb.GeneratedMessage {
   void clearRemove() => $_clearField(3);
 }
 
+/// At most 5 edits of one message apply: the first five by the server's time, then by message id. Apps keep the message
+/// as first sent beside them, so a report can disclose every version.
 class MessageEdit extends $pb.GeneratedMessage {
   factory MessageEdit({
     $core.String? targetMessageId,

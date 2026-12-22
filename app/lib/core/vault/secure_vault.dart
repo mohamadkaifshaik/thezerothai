@@ -134,8 +134,32 @@ abstract interface class SecureVault {
     int limit = 100,
   });
 
-  /// Returns the earliest non-null `expires_at` (in microseconds) across all
-  /// non-wiped messages, or null if no disappearing messages are pending.
+  /// Up to [limit] waiting controls whose time ran out at [nowMicros]
+  /// (`pending_until`). Reads no sealed column.
+  Future<List<({String conversationId, String messageId})>> expiredWaiting(
+    int nowMicros, {
+    int limit = 100,
+  });
+
+  /// The edits and deletes about [targetMessageId] in [state] (one of
+  /// [StoredControlState]), oldest first.
+  Future<List<StoredMessage>> controlsOf(
+    String conversationId,
+    String targetMessageId, {
+    required int state,
+  });
+
+  /// Up to [limit] edits and deletes that do not say in clear which message
+  /// they are about, oldest first: rows a version 3 app wrote.
+  Future<List<StoredMessage>> unlinkedControls({int limit = 100});
+
+  /// The messages on this device that a waiting control is about: a version 3
+  /// app stored them without looking for it.
+  Future<List<({String conversationId, String messageId})>> waitingWithTarget();
+
+  /// The earliest time (in microseconds) the sweep has something to do: a
+  /// disappearing message's `expires_at` or a waiting control's
+  /// `pending_until`; null when there is none.
   Future<int?> nextExpirationMicros();
 
   Future<StoredMessage?> message(String conversationId, String messageId);
@@ -237,7 +261,51 @@ abstract interface class VaultTx {
 
   /// Creates or replaces a message. A [StoredMessageState.visible] message
   /// needs content; every other state must have none ([ArgumentError]).
+  ///
+  /// This and every other call that takes a message's content away
+  /// ([setMessageState], [deleteMessageForMe], [expireMessage]) also wipes its
+  /// original content and the text of its edits.
   Future<void> putMessage(StoredMessage m);
+
+  /// Marks the stored control [messageId]: about [targetMessageId], sent by
+  /// [controlSender], in [controlState] with [editSlot]; [expiresAtMicros] is
+  /// when an edit's text goes (its target's own expiry). Never changes its
+  /// content.
+  Future<void> markControl(
+    String conversationId,
+    String messageId, {
+    required String targetMessageId,
+    String? controlSender,
+    int controlState = StoredControlState.done,
+    int? pendingUntilMicros,
+    int? editSlot,
+    int? expiresAtMicros,
+  });
+
+  /// Wipes the content of the stored control [messageId] and leaves the row,
+  /// so it is never fetched again. [controlState] is done or dropped.
+  Future<void> wipeControl(
+    String conversationId,
+    String messageId, {
+    int controlState = StoredControlState.done,
+  });
+
+  /// Drops the oldest waiting controls of [conversationId] until [sender] has
+  /// at most [perSender] and the conversation at most [perConversation]. Over
+  /// the conversation's limit, the sender with the most waiting loses its
+  /// oldest, so nobody can push another sender's out. Other conversations are
+  /// never touched.
+  Future<void> capWaiting(
+    String conversationId,
+    String sender, {
+    required int perSender,
+    required int perConversation,
+  });
+
+  /// Wipes the text a version 3 app left behind: the original of a message
+  /// that is no longer readable, and the text of an edit whose message is not
+  /// readable or not here. Answers how many rows changed.
+  Future<int> wipeLeftoverEdits();
 
   /// Sets the state of a stored message and, for any state but
   /// [StoredMessageState.visible], clears its content (stores NULL). Setting
@@ -292,6 +360,9 @@ abstract interface class VaultTx {
   Future<void> deleteOutbox(String idempotencyKey);
   Future<void> holdOutbox(String key, DateTime until, Duration delay);
   Future<void> putSetting(String key, Uint8List value);
+
+  /// Deletes every setting whose key starts with [prefix] (not empty).
+  Future<void> deleteSettings(String prefix);
 }
 
 /// Opens [uid]'s vault on [db] with [cipher]: the part of `openVault` that

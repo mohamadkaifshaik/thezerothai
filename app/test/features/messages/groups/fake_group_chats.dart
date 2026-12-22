@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -189,9 +190,18 @@ class FakeGroupChats implements GroupChats {
   /// What [reportPayload] answers (null: none on this device).
   Uint8List? payload;
 
+  /// The edits it answers beside [payload].
+  List<DisclosedEdit> payloadEdits = const [];
+
   @override
-  Future<Uint8List?> reportPayload(pb.Group group, String messageId) =>
-      _do('payload $messageId', () => payload);
+  Future<MessageDisclosure?> reportPayload(pb.Group group, String messageId) =>
+      _do(
+        'payload $messageId',
+        () => switch (payload) {
+          null => null,
+          final p => MessageDisclosure(p, edits: payloadEdits),
+        },
+      );
 
   @override
   Future<pb.Group> create({

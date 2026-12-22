@@ -181,6 +181,10 @@ class VaultGroups extends Table {
   columns: {#conversationId, #sortKey},
 )
 @TableIndex(name: 'vault_messages_by_expires', columns: {#expiresAt})
+@TableIndex.sql(kVaultMessagesByTargetSql)
+@TableIndex.sql(kVaultMessagesEditSlotSql)
+@TableIndex.sql(kVaultMessagesPendingSql)
+@TableIndex.sql(kVaultMessagesPendingUntilSql)
 class VaultMessages extends Table {
   @override
   String get tableName => 'vault_messages';
@@ -240,6 +244,36 @@ class VaultMessages extends Table {
   /// message kind (delete, edit, receipt, ttlUpdate, reaction) stored for
   /// idempotency/dedup and excluded from visible thread pagination.
   IntColumn get controlKind => integer().withDefault(const Constant(0))();
+
+  /// Clear (version 4): the message an edit or a delete is about; NULL for
+  /// every other row and for a control row written before version 4.
+  TextColumn get targetMessageId => text().nullable()();
+
+  /// Clear (version 4): lower-case hex of the device that sent the control
+  /// (as `vault_members.device_id`), what a waiting control is counted under.
+  TextColumn get controlSender => text().nullable()();
+
+  /// Clear (version 4): one of `StoredControlState`.
+  IntColumn get controlState => integer()
+      .withDefault(const Constant(0))
+      // drift reads the column's own name out of the getter.
+      // ignore: recursive_getters
+      .check(controlState.isBetweenValues(0, 2))();
+
+  /// Clear (version 4): when a waiting control is dropped (microseconds).
+  IntColumn get pendingUntil => integer().nullable()();
+
+  /// Clear (version 4): 1 to [kMaxEditsPerMessage] for an edit that applies
+  /// to its target, else NULL. Unique per target, so the database itself
+  /// refuses one edit too many.
+  IntColumn get editSlot =>
+      integer().nullable()
+      // ignore: recursive_getters
+      .check(editSlot.isBetweenValues(1, 5))();
+
+  /// Sealed (version 4): the content as it was first received, set by the
+  /// first edit; NULL while the message was never edited.
+  BlobColumn get originalContent => blob().nullable()();
 
   @override
   Set<Column> get primaryKey => {conversationId, messageId};
@@ -310,8 +344,38 @@ class VaultSettings extends Table {
   Set<Column> get primaryKey => {settingKey};
 }
 
-/// The schema version this build writes and stamps into `vault_meta`.
+/// The version stamped into `vault_meta`: the OLDEST schema whose app may
+/// still open this file. An app refuses a file stamped above its own.
+///
+/// It stays at 3 while the SQL is at [kVaultSqlVersion] 4: version 4 only adds
+/// columns and indexes a version 3 app ignores, so the app can be rolled back
+/// without locking anyone out of their messages. What a rolled-back app leaves
+/// undone is put right at the next version 4 open (`VaultTx.wipeLeftoverEdits`
+/// and `ControlRepair`). Raise it only for a change an older app must not touch.
 const int kVaultSchemaVersion = 3;
+
+/// SQLite's `user_version`, which decides whether [VaultDatabase.migration]
+/// runs. A version 3 app sets it back to 3 when it opens the file, so the
+/// step to 4 runs again after every rollback: each part of it must be safe to
+/// repeat.
+const int kVaultSqlVersion = 4;
+
+/// The version 4 indexes, `IF NOT EXISTS` so the step can run again.
+const String kVaultMessagesByTargetSql =
+    'CREATE INDEX IF NOT EXISTS vault_messages_by_target '
+    'ON vault_messages (conversation_id, target_message_id) '
+    'WHERE target_message_id IS NOT NULL';
+const String kVaultMessagesEditSlotSql =
+    'CREATE UNIQUE INDEX IF NOT EXISTS vault_messages_edit_slot '
+    'ON vault_messages (conversation_id, target_message_id, edit_slot) '
+    'WHERE edit_slot IS NOT NULL';
+const String kVaultMessagesPendingSql =
+    'CREATE INDEX IF NOT EXISTS vault_messages_pending '
+    'ON vault_messages (conversation_id, control_sender, sort_key) '
+    'WHERE control_state = 1';
+const String kVaultMessagesPendingUntilSql =
+    'CREATE INDEX IF NOT EXISTS vault_messages_pending_until '
+    'ON vault_messages (pending_until) WHERE pending_until IS NOT NULL';
 
 /// The fixed primary key of the one `vault_meta` row.
 const String kVaultMetaKey = 'vault';
@@ -405,7 +469,7 @@ class VaultDatabase extends _$VaultDatabase {
   VaultDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => kVaultSchemaVersion;
+  int get schemaVersion => kVaultSqlVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -445,6 +509,24 @@ class VaultDatabase extends _$VaultDatabase {
           'CREATE INDEX IF NOT EXISTS vault_messages_by_expires '
           'ON vault_messages (expires_at)',
         );
+      }
+      if (from < 4) {
+        // Also runs on a file that is already at 4 but was opened by a
+        // version 3 app since ([kVaultSqlVersion]).
+        await _addColumn(m, vaultMessages, vaultMessages.targetMessageId);
+        await _addColumn(m, vaultMessages, vaultMessages.controlSender);
+        await _addColumn(m, vaultMessages, vaultMessages.controlState);
+        await _addColumn(m, vaultMessages, vaultMessages.pendingUntil);
+        await _addColumn(m, vaultMessages, vaultMessages.editSlot);
+        await _addColumn(m, vaultMessages, vaultMessages.originalContent);
+        for (final sql in const [
+          kVaultMessagesByTargetSql,
+          kVaultMessagesEditSlotSql,
+          kVaultMessagesPendingSql,
+          kVaultMessagesPendingUntilSql,
+        ]) {
+          await customStatement(sql);
+        }
       }
     },
     // Deleted rows are overwritten with zeros instead of lingering in free

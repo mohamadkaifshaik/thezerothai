@@ -241,6 +241,14 @@ const ReportContentRequest$json = {
     {'1': 'note', '3': 5, '4': 1, '5': 9, '10': 'note'},
     {'1': 'message_payload', '3': 6, '4': 1, '5': 12, '10': 'messagePayload'},
     {'1': 'device_token', '3': 7, '4': 1, '5': 9, '10': 'deviceToken'},
+    {
+      '1': 'message_edits',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.ReportedMessageEdit',
+      '10': 'messageEdits'
+    },
   ],
 };
 
@@ -251,7 +259,23 @@ final $typed_data.Uint8List reportContentRequestDescriptor = $convert.base64Deco
     'cG9ydFRhcmdldFR5cGVSCnRhcmdldFR5cGUSIQoJdGFyZ2V0X2lkGAMgASgJQgTo4BgCUgh0YX'
     'JnZXRJZBI7CgZyZWFzb24YBCABKA4yIy5kemVyb3RoLm1vZGVyYXRpb24udjEuUmVwb3J0UmVh'
     'c29uUgZyZWFzb24SEgoEbm90ZRgFIAEoCVIEbm90ZRInCg9tZXNzYWdlX3BheWxvYWQYBiABKA'
-    'xSDm1lc3NhZ2VQYXlsb2FkEiEKDGRldmljZV90b2tlbhgHIAEoCVILZGV2aWNlVG9rZW4=');
+    'xSDm1lc3NhZ2VQYXlsb2FkEiEKDGRldmljZV90b2tlbhgHIAEoCVILZGV2aWNlVG9rZW4STwoN'
+    'bWVzc2FnZV9lZGl0cxgIIAMoCzIqLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5SZXBvcnRlZE1lc3'
+    'NhZ2VFZGl0UgxtZXNzYWdlRWRpdHM=');
+
+@$core.Deprecated('Use reportedMessageEditDescriptor instead')
+const ReportedMessageEdit$json = {
+  '1': 'ReportedMessageEdit',
+  '2': [
+    {'1': 'message_id', '3': 1, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'payload', '3': 2, '4': 1, '5': 12, '10': 'payload'},
+  ],
+};
+
+/// Descriptor for `ReportedMessageEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reportedMessageEditDescriptor = $convert.base64Decode(
+    'ChNSZXBvcnRlZE1lc3NhZ2VFZGl0Eh0KCm1lc3NhZ2VfaWQYASABKAlSCW1lc3NhZ2VJZBIYCg'
+    'dwYXlsb2FkGAIgASgMUgdwYXlsb2Fk');
 
 @$core.Deprecated('Use reportContentResponseDescriptor instead')
 const ReportContentResponse$json = {
@@ -529,6 +553,14 @@ const CaseEvidence$json = {
     },
     {'1': 'message_verified', '3': 4, '4': 1, '5': 8, '10': 'messageVerified'},
     {'1': 'text_expired', '3': 5, '4': 1, '5': 8, '10': 'textExpired'},
+    {
+      '1': 'message_edits',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.CaseMessageEdit',
+      '10': 'messageEdits'
+    },
   ],
 };
 
@@ -538,7 +570,31 @@ final $typed_data.Uint8List caseEvidenceDescriptor = $convert.base64Decode(
     'V2aWRlbmNlRmllbGRSBmZpZWxkcxIbCgltZWRpYV9pZHMYAiADKAlSCG1lZGlhSWRzEisKEW1l'
     'c3NhZ2VfZW5jcnlwdGVkGAMgASgIUhBtZXNzYWdlRW5jcnlwdGVkEikKEG1lc3NhZ2VfdmVyaW'
     'ZpZWQYBCABKAhSD21lc3NhZ2VWZXJpZmllZBIhCgx0ZXh0X2V4cGlyZWQYBSABKAhSC3RleHRF'
-    'eHBpcmVk');
+    'eHBpcmVkEksKDW1lc3NhZ2VfZWRpdHMYBiADKAsyJi5kemVyb3RoLm1vZGVyYXRpb24udjEuQ2'
+    'FzZU1lc3NhZ2VFZGl0UgxtZXNzYWdlRWRpdHM=');
+
+@$core.Deprecated('Use caseMessageEditDescriptor instead')
+const CaseMessageEdit$json = {
+  '1': 'CaseMessageEdit',
+  '2': [
+    {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'verified', '3': 2, '4': 1, '5': 8, '10': 'verified'},
+    {
+      '1': 'sent_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'sentAt'
+    },
+  ],
+};
+
+/// Descriptor for `CaseMessageEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List caseMessageEditDescriptor = $convert.base64Decode(
+    'Cg9DYXNlTWVzc2FnZUVkaXQSEgoEdGV4dBgBIAEoCVIEdGV4dBIaCgh2ZXJpZmllZBgCIAEoCF'
+    'IIdmVyaWZpZWQSMwoHc2VudF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBS'
+    'BnNlbnRBdA==');
 
 @$core.Deprecated('Use evidenceFieldDescriptor instead')
 const EvidenceField$json = {
@@ -1231,6 +1287,7 @@ const $core.Map<$core.String, $core.dynamic> ModerationServiceBase$json = {
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     ModerationServiceBase$messageJson = {
   '.dzeroth.moderation.v1.ReportContentRequest': ReportContentRequest$json,
+  '.dzeroth.moderation.v1.ReportedMessageEdit': ReportedMessageEdit$json,
   '.dzeroth.moderation.v1.ReportContentResponse': ReportContentResponse$json,
   '.dzeroth.moderation.v1.GetMyEnforcementsRequest':
       GetMyEnforcementsRequest$json,
@@ -1328,6 +1385,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.moderation.v1.CaseReport': CaseReport$json,
   '.dzeroth.moderation.v1.CaseEvidence': CaseEvidence$json,
   '.dzeroth.moderation.v1.EvidenceField': EvidenceField$json,
+  '.dzeroth.moderation.v1.CaseMessageEdit': CaseMessageEdit$json,
   '.dzeroth.moderation.v1.AuditTrailEntry': AuditTrailEntry$json,
   '.dzeroth.moderation.v1.ClaimCaseRequest': ClaimCaseRequest$json,
   '.dzeroth.moderation.v1.ClaimCaseResponse': ClaimCaseResponse$json,

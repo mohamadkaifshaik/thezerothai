@@ -1,5 +1,6 @@
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/e2ee/sender/message_content_codec.dart';
+import '../../domain/message_controls.dart' show kMessageNeedsUpdateText;
 import '../thread_items.dart';
 import '../widgets/message_bubble.dart'
     show kMessageDeletedText, kMessageRemovedText;
@@ -13,7 +14,7 @@ String encryptedDisplayText(DecryptedMessage m) {
   if (m.waitingToDecrypt) return kWaitingToDecryptText;
   return switch (m.state) {
     EncryptedMessageState.visible => switch (m.check) {
-      MessageCheck.ok => m.text,
+      MessageCheck.ok => m.needsUpdate ? kMessageNeedsUpdateText : m.text,
       MessageCheck.unverified => kCouldNotVerifyText,
       MessageCheck.undecodable => kCannotDisplayText,
     },
@@ -23,9 +24,11 @@ String encryptedDisplayText(DecryptedMessage m) {
   };
 }
 
-/// Anything but a visible, verified message.
+/// Anything but a visible, verified message this build can show.
 bool encryptedIsPlaceholder(DecryptedMessage m) =>
-    m.state != EncryptedMessageState.visible || m.check != MessageCheck.ok;
+    m.state != EncryptedMessageState.visible ||
+    m.check != MessageCheck.ok ||
+    m.needsUpdate;
 
 DateTime _dayOf(DateTime utc) {
   final local = utc.toLocal();

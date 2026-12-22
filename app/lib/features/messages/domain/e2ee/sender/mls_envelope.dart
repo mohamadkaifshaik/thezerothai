@@ -5,6 +5,25 @@ import 'package:fixnum/fixnum.dart';
 /// Current explicit envelope schema version written by this client.
 const int kMlsEnvelopeSchemaVersion = 2;
 
+/// The first [pb.MessageContentType] number that is a control payload
+/// (`messaging.proto`): a type this build does not know is shown as "update
+/// the app" below it and ignored from it on. Edits and the other known control
+/// types keep their lower numbers.
+const int kFirstUnknownControlType = 64;
+
+/// The type number of [content] when this build does not know it, else null.
+/// protobuf keeps such a value among the unknown fields and answers
+/// UNSPECIFIED for the field.
+int? unknownEnvelopeType(pb.MessageContent content) {
+  if (content.type != pb.MessageContentType.MESSAGE_CONTENT_TYPE_UNSPECIFIED) {
+    return null;
+  }
+  final values = content.unknownFields.getField(_kTypeField)?.varints;
+  return values == null || values.isEmpty ? null : values.last.toInt();
+}
+
+const int _kTypeField = 9;
+
 /// Resolved logical type of a decrypted [pb.MessageContent], supporting both
 /// legacy v1 payloads (schema_version == 0, inferred from populated fields)
 /// and explicit v2+ payloads (type field).
@@ -36,8 +55,11 @@ pb.MessageContentType resolveEnvelopeType(pb.MessageContent content) {
 }
 
 /// True when [content] is a non-display control message (delete, edit,
-/// receipt, ttl update, or reaction) rather than a primary chat bubble.
+/// receipt, ttl update, reaction, or a control type this build does not know)
+/// rather than a primary chat bubble.
 bool isControlEnvelope(pb.MessageContent content) {
+  final unknown = unknownEnvelopeType(content);
+  if (unknown != null) return unknown >= kFirstUnknownControlType;
   final t = resolveEnvelopeType(content);
   return t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_DELETE ||
       t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_EDIT ||
@@ -58,19 +80,21 @@ bool isControlContent(List<int> bytes) {
 
 /// Maps [pb.MessageContentType] to [StoredMessageControlKind] for `vault_messages`.
 int controlKindForEnvelope(pb.MessageContent content) =>
-    switch (resolveEnvelopeType(content)) {
-      pb.MessageContentType.MESSAGE_CONTENT_TYPE_DELETE =>
-        StoredMessageControlKind.delete,
-      pb.MessageContentType.MESSAGE_CONTENT_TYPE_EDIT =>
-        StoredMessageControlKind.edit,
-      pb.MessageContentType.MESSAGE_CONTENT_TYPE_RECEIPT =>
-        StoredMessageControlKind.receipt,
-      pb.MessageContentType.MESSAGE_CONTENT_TYPE_TTL_UPDATE =>
-        StoredMessageControlKind.ttlUpdate,
-      pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION =>
-        StoredMessageControlKind.reaction,
-      _ => StoredMessageControlKind.none,
-    };
+    (unknownEnvelopeType(content) ?? 0) >= kFirstUnknownControlType
+    ? StoredMessageControlKind.unknown
+    : switch (resolveEnvelopeType(content)) {
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_DELETE =>
+          StoredMessageControlKind.delete,
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_EDIT =>
+          StoredMessageControlKind.edit,
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_RECEIPT =>
+          StoredMessageControlKind.receipt,
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_TTL_UPDATE =>
+          StoredMessageControlKind.ttlUpdate,
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION =>
+          StoredMessageControlKind.reaction,
+        _ => StoredMessageControlKind.none,
+      };
 
 /// Computes the local expiration timestamp in microseconds for a decrypted
 /// message, preferring explicit `expires_at_unix_ms` when set, else deriving

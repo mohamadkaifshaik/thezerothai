@@ -8,17 +8,66 @@ import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
     show kComposerInputCap;
 import '../../../posts/presentation/drafts/draft_problem_hint.dart';
+import '../../domain/message_text_rules.dart';
 
 /// The counter shows from this many code points left (and for any draft with
 /// a problem, so 281 reads -1 in red).
 const kMessageCounterThreshold = 20;
 
-/// Whether the counter line of [draft] shows: near or over the limit, or for a
-/// problem the counter alone does not explain.
-bool messageCounterShown(PostDraft draft) =>
-    draft.remaining <= kMessageCounterThreshold ||
-    draft.problem == PostDraftProblem.forbiddenCharacter ||
-    draft.problem == PostDraftProblem.tooManyLines;
+/// The line under a message field: the characters left (near or over the
+/// limit, or for a problem), and what else keeps the text from being sent.
+/// Nothing when there is nothing to say. Shared by the composers and the edit
+/// dialog.
+class MessageDraftHint extends StatelessWidget {
+  const MessageDraftHint({
+    super.key,
+    required this.draft,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final PostDraft draft;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Over the encrypted size cap with characters left (Hindi takes three
+    // bytes each): the counter would read as room to spare.
+    if (messageOverSizeCap(draft)) {
+      return Padding(
+        padding: padding,
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            kMessageTooLong,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+      );
+    }
+    if (draft.remaining > kMessageCounterThreshold &&
+        draft.problem != PostDraftProblem.forbiddenCharacter &&
+        draft.problem != PostDraftProblem.tooManyLines) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: padding,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          DraftProblemHint(
+            problem: draft.problem,
+            noun: 'Messages',
+            maxLines: draft.maxLines,
+          ),
+          CharacterCounter(remaining: draft.remaining),
+        ],
+      ),
+    );
+  }
+}
 
 /// Whether Enter sends (and Shift+Enter adds a line): on the web and on
 /// desktop, where there is a hardware keyboard. On a phone Enter adds a line
@@ -158,7 +207,6 @@ class _MessageInputBarState extends State<MessageInputBar> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final draft = widget.draft;
-    final showCounter = messageCounterShown(draft);
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     final height = wide ? AppMessagesLayout.composerWide : 44.0;
     return DecoratedBox(
@@ -247,21 +295,14 @@ class _MessageInputBarState extends State<MessageInputBar> {
               ],
             ),
           ),
-          if (showCounter)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.md,
-                end: AppSpacing.md,
-                bottom: AppSpacing.sm,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  DraftProblemHint(problem: draft.problem, noun: 'Messages'),
-                  CharacterCounter(remaining: draft.remaining),
-                ],
-              ),
+          MessageDraftHint(
+            draft: draft,
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.md,
+              end: AppSpacing.md,
+              bottom: AppSpacing.sm,
             ),
+          ),
         ],
       ),
     );
