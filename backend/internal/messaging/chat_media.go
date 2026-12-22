@@ -1,6 +1,6 @@
 package messaging
 
-// Encrypted chat images (audit Phase 3.7): signed PUT and GET URLs for ciphertext objects in the private chat-media
+// Encrypted chat images and files (audit Phase 3.7, messages plan P2.3): signed PUT and GET URLs for ciphertext objects in the private chat-media
 // bucket. The app encrypts each image under a fresh AES-256-GCM key that travels only inside the MLS message
 // (MessageContent.media), so this service never sees a key or a plaintext byte. Objects are deleted by the bucket's
 // 30-day lifecycle rule.
@@ -26,9 +26,27 @@ import (
 // ChatMediaFlagName is the wire name of FEATURE_CHAT_MEDIA (checked after FlagName).
 const ChatMediaFlagName = "chat_media"
 
+// ChatFilesFlagName is the wire name of FEATURE_CHAT_FILES (checked after ChatMediaFlagName): uploads of more than one
+// part, up to MaxChatFileBytes. The app offers files with it.
+const ChatFilesFlagName = "chat_files"
+
+// ChatVideoFlagName is the wire name of FEATURE_CHAT_VIDEO (checked after ChatMediaFlagName): uploads up to
+// MaxChatVideoBytes. The app offers videos with it.
+const ChatVideoFlagName = "chat_video"
+
 const (
-	// MaxChatMediaBytes is the largest ciphertext: the engine seals at most 1 MiB, plus its 28-byte nonce and tag.
+	// MaxChatMediaBytes is the largest ciphertext of one part: the engine seals at most 1 MiB, plus its 28-byte nonce and
+	// tag. A photo and a voice message are one part.
 	MaxChatMediaBytes = 1<<20 + 28
+	// MaxChatFileBytes is the largest ciphertext of a file (FEATURE_CHAT_FILES): 25 parts.
+	MaxChatFileBytes = 25 * MaxChatMediaBytes
+	// MaxChatVideoBytes is the largest ciphertext of a video (FEATURE_CHAT_VIDEO): 96 parts, the clip limit of posts. The
+	// server cannot tell a video from a file: the size alone decides which flag it needs.
+	MaxChatVideoBytes = 96 * MaxChatMediaBytes
+	// ChatFileMiBPerDay is how much one caller may upload in objects over MaxChatMediaBytes a day (IST), in memory per
+	// instance: storage is what they cost, so it is counted in MiB, begun ones whole.
+	ChatFileMiBPerDay   = 1000
+	limitChatFilesDaily = "chat_files_daily"
 	// ChatMediaURLTTL is how long a signed URL works.
 	ChatMediaURLTTL = 15 * time.Minute
 	// ChatMediaRetention is the bucket lifecycle age (chat_media in infra/terraform/modules/media-buckets).
@@ -118,8 +136,19 @@ func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *me
 		return nil, invalidKey()
 	}
 	size := req.GetSizeBytes()
-	if size < 1 || size > MaxChatMediaBytes {
-		return nil, apierr.Validation("size_bytes", "size_bytes must be 1-1048604")
+	if size < 1 || size > MaxChatVideoBytes {
+		return nil, apierr.Validation("size_bytes", "size_bytes must be 1-100665984")
+	}
+	if size > MaxChatMediaBytes {
+		// A caller with chat_video may send anything up to its limit; one with chat_files up to that of a file.
+		if err := s.guardClassFlag(ctx, uid, perCaller, ChatVideoFlagName); err != nil {
+			if size > MaxChatFileBytes {
+				return nil, err
+			}
+			if err := s.guardClassFlag(ctx, uid, perCaller, ChatFilesFlagName); err != nil {
+				return nil, err
+			}
+		}
 	}
 	md5, err := base64.StdEncoding.DecodeString(req.GetContentMd5())
 	if err != nil || len(md5) != 16 {
@@ -128,6 +157,10 @@ func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *me
 	prefix, err := s.chatScope(ctx, uid, req.GetConversationId(), req.GetGroupId())
 	if err != nil {
 		return nil, err
+	}
+	// After every other refusal, so a refused request costs nothing.
+	if size > MaxChatMediaBytes && !s.chatFiles.AllowN(uid, (size+1<<20-1)>>20) {
+		return nil, s.chatFiles.ExceededError(ctx, limitChatFilesDaily)
 	}
 	now := s.d.Now()
 	objectID := prefix + keyDigest(uid, opChatMediaUpload, key)

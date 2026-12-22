@@ -160,7 +160,7 @@ void main() {
       Uint8List.fromList(List.filled(50, 3)),
       'audio/aac',
     );
-    media.api.objects['c/x/voice'] = sealed.sealed;
+    media.api.objects['c/x/voice'] = sealed.pieces.single;
     return pb.MessageAttachment(
       kind: kVoiceAttachment,
       media: sealed.media..objectId = 'c/x/voice',

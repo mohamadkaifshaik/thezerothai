@@ -1,5 +1,7 @@
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 
+import '../../chat_file_format.dart';
+
 // What an encrypted message can carry beside its text: a photo, a voice
 // message. The file is an encrypted object of the chat; its key is in the
 // message only.
@@ -8,6 +10,8 @@ typedef AttachmentKind = pb.MessageAttachmentKind;
 
 const kImageAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_IMAGE;
 const kVoiceAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_VOICE;
+const kFileAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_FILE;
+const kVideoAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_VIDEO;
 
 /// Content types an encrypted chat image may carry.
 const kChatMediaMimeTypes = {'image/jpeg', 'image/png', 'image/webp'};
@@ -25,11 +29,12 @@ const kVoiceWaveformBars = 48;
 /// The most bars taken from another app.
 const kMaxVoiceWaveformBars = 64;
 
+/// The longest video, and the largest still in front of it.
+const kMaxVideoDuration = Duration(minutes: 5);
+const kMaxVideoPosterBytes = 256 * 1024;
+
 /// The largest edge a chat image may declare.
 const kChatMediaMaxEdge = 8192;
-
-/// The largest sealed file: 1 MiB, its nonce and its tag.
-const kMaxSealedFileBytes = 1048576 + 28;
 
 /// Whether [m] names an image this app can fetch and open: an object id of the
 /// chat-media shape (`c/` or `g/`, at most 200 characters), a 32-byte key, an
@@ -37,7 +42,11 @@ const kMaxSealedFileBytes = 1048576 + 28;
 /// of at most [kChatMediaMaxEdge]. A message whose media fails this shows no
 /// image (its text still shows).
 bool validMessageMedia(pb.MessageMedia m) =>
-    _validFile(m, kChatMediaMimeTypes) &&
+    kChatMediaMimeTypes.contains(m.mimeType) &&
+    _validFile(m, kSealedChatFilePart) &&
+    _validPicture(m);
+
+bool _validPicture(pb.MessageMedia m) =>
     m.width <= kChatMediaMaxEdge &&
     m.height <= kChatMediaMaxEdge &&
     m.blurhash.length <= 64;
@@ -46,23 +55,38 @@ bool validMessageMedia(pb.MessageMedia m) =>
 bool validAttachment(pb.MessageAttachment a) => switch (a.kind) {
   kImageAttachment => validMessageMedia(a.media),
   kVoiceAttachment =>
-    _validFile(a.media, kVoiceMimeTypes) &&
+    kVoiceMimeTypes.contains(a.media.mimeType) &&
+        _validFile(a.media, kSealedChatFilePart) &&
         a.durationMs > 0 &&
         // One that another app let run a little longer still plays.
         a.durationMs <= 2 * kMaxVoiceDuration.inMilliseconds &&
         a.waveform.length <= kMaxVoiceWaveformBars,
+  kFileAttachment =>
+    _mimeShape.hasMatch(a.media.mimeType) &&
+        _validFile(a.media, sealedChatFileSize(kMaxChatFileBytes)) &&
+        a.fileName.isNotEmpty,
+  kVideoAttachment =>
+    a.media.mimeType == 'video/mp4' &&
+        _validFile(a.media, sealedChatFileSize(kMaxChatVideoBytes)) &&
+        a.durationMs > 0 &&
+        a.durationMs <= 2 * kMaxVideoDuration.inMilliseconds &&
+        a.posterBytes > 0 &&
+        a.posterBytes <= kMaxVideoPosterBytes &&
+        a.posterBytes < chatFileSizeOf(a.media.sizeBytes.toInt()) &&
+        _validPicture(a.media),
   _ => false,
 };
 
-bool _validFile(pb.MessageMedia m, Set<String> mimeTypes) {
+bool _validFile(pb.MessageMedia m, int maxSealed) {
   final id = m.objectId;
   if (id.length < 3 || id.length > 200) return false;
   if (!_mediaIdShape.hasMatch(id)) return false;
   if (m.mediaKey.length != 32) return false;
-  if (!mimeTypes.contains(m.mimeType)) return false;
   final size = m.sizeBytes.toInt();
-  return size >= 29 && size <= kMaxSealedFileBytes;
+  return possibleSealedSize(size) && size <= maxSealed;
 }
+
+final _mimeShape = RegExp(r'^[a-z0-9.+-]{1,60}/[a-z0-9.+-]{1,80}$');
 
 final _mediaIdShape = RegExp(r'^[cg]/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$');
 
@@ -122,6 +146,11 @@ String attachmentLine(pb.MessageAttachment? attachment, String text) {
     kVoiceAttachment => (
       '🎤',
       'Voice message (${clockOf(Duration(milliseconds: attachment.durationMs))})',
+    ),
+    kFileAttachment => ('📎', safeFileName(attachment.fileName)),
+    kVideoAttachment => (
+      '🎬',
+      'Video (${clockOf(Duration(milliseconds: attachment.durationMs))})',
     ),
     _ => ('📷', 'Photo'),
   };

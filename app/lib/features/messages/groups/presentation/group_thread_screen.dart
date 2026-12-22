@@ -30,6 +30,7 @@ import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show attachmentLine;
+import '../../presentation/thread/attach_menu.dart';
 import '../../presentation/thread/attachment_view.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
 import '../../presentation/thread/media_send_rows.dart';
@@ -47,7 +48,6 @@ import '../../presentation/thread/thread_title.dart';
 import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
-import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/inbox_chat_row.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
@@ -282,12 +282,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 
   /// Picks, encrypts and uploads a photo, then sends it with the field's
   /// text as its caption (encrypted groups only).
-  Future<void> _sendPhoto(GroupThreadCubit cubit) async {
+  Future<void> _attach(
+    GroupThreadCubit cubit,
+    List<ChatAttachChoice> choices,
+  ) async {
     final thread = cubit.state.thread;
     if (thread == null || !thread.encrypted) return;
-    await _photo.pick(
+    await _photo.attach(
       context,
       ChatScope.group(thread.group.id),
+      choices,
       words: () {
         final draft = analyzeMessageDraft(_controller.text, encrypted: true);
         return (
@@ -671,6 +675,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   value.text,
                                   encrypted: thread.encrypted,
                                 );
+                                final choices = thread.encrypted
+                                    ? watchAttachChoices(context)
+                                    : const <ChatAttachChoice>[];
                                 return EditLastScope(
                                   editLast: _editLast,
                                   child: MessageInputBar(
@@ -710,10 +717,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                             !blocked &&
                                             !state.sending &&
                                             _editing == null &&
-                                            watchChatImages(context) != null
-                                        ? () => unawaited(_sendPhoto(cubit))
+                                            choices.isNotEmpty
+                                        ? () =>
+                                              unawaited(_attach(cubit, choices))
                                         : null,
                                     attachBusy: _photo.busy,
+                                    attachPhotosOnly: choices.length < 2,
                                     voice:
                                         _voice.stage != VoiceStage.idle ||
                                             (thread.encrypted &&
@@ -724,6 +733,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                         : null,
                                     onSendVoice: () => _sendVoice(cubit),
                                     header: [
+                                      if (_photo.preparing)
+                                        PreparingVideoLine(
+                                          onCancel: _photo.cancel,
+                                        ),
                                       if (_photo.error case final photoError?)
                                         MessageInputErrorLine(text: photoError),
                                       if (_editing != null)

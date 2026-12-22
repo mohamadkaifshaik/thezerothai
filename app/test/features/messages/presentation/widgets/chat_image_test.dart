@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/fakes/fake_chat_media.dart' show allBytes;
 import '../../../../support/fakes/fake_crypto_engine.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -56,14 +57,15 @@ class _Api implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   }) async {
-    objects['c/conv1/o${objects.length}'] = body;
+    objects['c/conv1/o${objects.length}'] = await allBytes(body, length);
   }
 
   @override
-  Future<Uint8List> get(String url, {required int maxBytes}) async =>
+  Future<Uint8List> get(String url, {required int maxBytes, int? from}) async =>
       objects[url]!;
 }
 
@@ -93,7 +95,8 @@ void main() {
     );
     final id = await uploader.upload(
       const ChatScope.conversation('conv1'),
-      sealed.sealed,
+      sealed.media.sizeBytes.toInt(),
+      (i) async => sealed.pieces[i],
       idempotencyKey: 'k',
     );
     uploader.remember(id, png);

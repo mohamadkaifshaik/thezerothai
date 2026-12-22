@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP is refused, as by default, but for this device itself: a video of an encrypted chat is opened in memory and
+     given to the player from there (chat_video_stage_native.dart), so that it is never written to disk readable. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

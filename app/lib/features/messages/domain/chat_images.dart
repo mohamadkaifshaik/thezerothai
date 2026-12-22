@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show md5;
@@ -9,6 +10,7 @@ import '../../../core/crypto/crypto_engine.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../media/domain/image_processor.dart' show kMaxChatImageBytes;
 import '../../media/domain/processed_image.dart';
+import 'chat_file_format.dart';
 import 'chat_media_store.dart';
 
 /// The wire name of FEATURE_CHAT_MEDIA (encrypted chat images).
@@ -63,17 +65,20 @@ abstract interface class ChatImagesApi {
   /// A short-lived signed GET URL for one object.
   Future<String> downloadUrl(pb.GetChatMediaDownloadRequest request);
 
-  /// PUT [body] to a signed URL with exactly [headers]. [onProgress] hears how
-  /// much of it left, from 0 to 1, where the platform can tell.
+  /// PUT [body], [length] bytes, to a signed URL with exactly [headers].
+  /// [onProgress] hears how much of it left, from 0 to 1, where the platform
+  /// can tell.
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   });
 
-  /// GET a signed URL; at most [maxBytes] bytes.
-  Future<Uint8List> get(String url, {required int maxBytes});
+  /// GET a signed URL; at most [maxBytes] bytes. [from]: only those from there
+  /// on.
+  Future<Uint8List> get(String url, {required int maxBytes, int? from});
 }
 
 /// Why an image could not be sent or shown.
@@ -85,13 +90,13 @@ class ChatImageException implements Exception {
   String toString() => message;
 }
 
-/// A photo sealed for a chat: what its message says of it (without an object
-/// id yet) and the ciphertext. Holds the key: no `toString`.
-class SealedChatImage {
-  const SealedChatImage(this.media, this.sealed);
+/// A file sealed for a chat: what its message says of it (without an object
+/// id yet) and the ciphertext, in parts. Holds the key: no `toString`.
+class SealedChatFile {
+  const SealedChatFile(this.media, this.pieces);
 
   final pb.MessageMedia media;
-  final Uint8List sealed;
+  final List<Uint8List> pieces;
 }
 
 /// Encrypted chat images (messaging phase 3.7).
@@ -129,14 +134,9 @@ class ChatImages {
   final _inFlight = <String, Future<Uint8List>>{};
   var _cachedBytes = 0;
 
-  /// The AEAD's associated data: the format and the content type, so a
-  /// ciphertext cannot be shown as another type.
-  static Uint8List aad(String mimeType) =>
-      Uint8List.fromList(utf8.encode('dzeroth/chat-media/v1|$mimeType'));
-
   /// Encrypts [image] (already processed for a chat, see `ImagePurpose.chat`)
   /// under a new key.
-  Future<SealedChatImage> seal(ProcessedImage image) async {
+  Future<SealedChatFile> seal(ProcessedImage image) async {
     final file = await sealFile(image.fullBytes, image.contentType);
     file.media
       ..blurhash = image.blurhash
@@ -145,53 +145,89 @@ class ChatImages {
     return file;
   }
 
-  /// Encrypts a file of at most 1 MiB under a new key.
-  Future<SealedChatImage> sealFile(Uint8List plain, String mime) async {
-    if (plain.isEmpty || plain.length > kMaxChatImageBytes) {
+  /// Encrypts bytes of at most 1 MiB under a new key.
+  Future<SealedChatFile> sealFile(Uint8List plain, String mime) async {
+    if (plain.length > kMaxChatImageBytes) {
+      throw const ChatImageException('This is too large to send.');
+    }
+    return sealParts(mime, plain.length, (from, to) async => plain);
+  }
+
+  /// Encrypts a file of [length] bytes under a new key, a part at a time:
+  /// [read] gives the bytes from `from` up to `to`.
+  Future<SealedChatFile> sealParts(
+    String mime,
+    int length,
+    Future<Uint8List> Function(int from, int to) read, {
+    int maxBytes = kMaxChatFileBytes,
+  }) async {
+    if (length <= 0 || length > maxBytes) {
       throw const ChatImageException('This is too large to send.');
     }
     final engine = _engine();
     final key = await engine.randomBytes(32);
-    final sealed = await engine.seal(key, aad(mime), plain);
-    return SealedChatImage(
+    final count = chatFileParts(length);
+    final parts = <Uint8List>[];
+    for (var i = 0; i < count; i++) {
+      final from = i * kChatFilePart;
+      final to = math.min(length, from + kChatFilePart);
+      final plain = await read(from, to);
+      // It changed while it was read.
+      if (plain.length != to - from) {
+        throw const ChatImageException('This file could not be read.');
+      }
+      parts.add(await engine.seal(key, chatFileAad(mime, i, count), plain));
+    }
+    return SealedChatFile(
       pb.MessageMedia(
         mediaKey: key,
-        nonce: sealed.sublist(0, 12),
+        nonce: parts.first.sublist(0, 12),
         mimeType: mime,
-        sizeBytes: Int64(sealed.length),
+        sizeBytes: Int64(sealedChatFileSize(length)),
       ),
-      sealed,
+      parts,
     );
   }
 
-  /// Uploads [sealed] for [scope] and answers its object id. The same
-  /// [idempotencyKey] gives the same object, and one that is there already is
-  /// not written again, so an upload cut short is simply repeated.
+  /// Uploads a sealed file of [size] bytes for [scope] and answers its object
+  /// id; [part] reads its parts, twice each. The same [idempotencyKey] gives the
+  /// same object, and one that is there already is not written again, so an
+  /// upload cut short is simply repeated.
   Future<String> upload(
     ChatScope scope,
-    Uint8List sealed, {
+    int size,
+    Future<Uint8List> Function(int part) part, {
     required String idempotencyKey,
     void Function(double sent)? onProgress,
   }) async {
+    final count = sealedChatFileParts(size);
+    Stream<Uint8List> all() async* {
+      for (var i = 0; i < count; i++) {
+        yield await part(i);
+      }
+    }
+
     final answer = await _api.createUpload(
       pb.CreateChatMediaUploadRequest(
         idempotencyKey: idempotencyKey,
         conversationId: scope.conversationId ?? '',
         groupId: scope.groupId ?? '',
-        sizeBytes: Int64(sealed.length),
-        contentMd5: base64.encode(md5.convert(sealed).bytes),
+        sizeBytes: Int64(size),
+        contentMd5: base64.encode((await md5.bind(all()).first).bytes),
       ),
     );
     await _api.put(
       answer.uploadUrl,
       answer.uploadHeaders,
-      sealed,
+      all(),
+      size,
       onProgress: onProgress,
     );
     return answer.objectId;
   }
 
-  /// The opened image of [media], from memory, this device or the network.
+  /// The opened photo or voice message [media] (one part), from memory, this
+  /// device or the network.
   /// [messageId] is the message it belongs to: a download is kept for it.
   Future<Uint8List> open(
     ChatScope scope,
@@ -214,21 +250,37 @@ class ChatImages {
   /// The opened image of [media] when it is in memory now.
   Uint8List? cached(pb.MessageMedia media) => _cache[media.objectId];
 
+  /// What was [remember]ed under [id], while it is in memory.
+  Uint8List? cachedBytes(String id) => _cache[id];
+
   Future<Uint8List> _load(
     ChatScope scope,
     pb.MessageMedia media,
     String messageId,
   ) async {
+    final plain = await openPart(scope, media, 0, messageId: messageId);
+    remember(media.objectId, plain);
+    return plain;
+  }
+
+  /// Opens part [part] of [media], from this device or the network; what is
+  /// loaded is kept for [messageId]. Not remembered in memory.
+  Future<Uint8List> openPart(
+    ChatScope scope,
+    pb.MessageMedia media,
+    int part, {
+    String messageId = '',
+  }) async {
     final id = media.objectId;
     Uint8List? kept;
     try {
-      kept = await _store?.read(id);
+      kept = await _store?.read(id, part: part);
     } on Object {
       kept = null; // the vault is closing: ask the server
     }
     if (kept != null) {
       try {
-        return await _open(media, kept);
+        return await _open(media, part, kept);
       } on ChatImageException {
         // Not the file it should be: the server's copy decides.
       }
@@ -240,34 +292,51 @@ class ChatImages {
         objectId: id,
       ),
     );
-    final sealed = await _api.get(url, maxBytes: media.sizeBytes.toInt());
-    final plain = await _open(media, sealed);
+    final sealed = await _api.get(
+      url,
+      maxBytes: _sealedLength(media, part),
+      from: sealedChatFileParts(media.sizeBytes.toInt()) == 1
+          ? null
+          : part * kSealedChatFilePart,
+    );
+    final plain = await _open(media, part, sealed);
     if (messageId.isNotEmpty) {
-      // No room, no vault: the photo shows all the same.
+      // No room, no vault: it shows all the same.
       unawaited(
-        Future(() async => _store?.keep(scope, messageId, id, sealed))
-            .then((_) {}, onError: (Object _) {}),
+        Future(
+          () async => _store?.keep(scope, messageId, id, sealed, part: part),
+        ).then((_) {}, onError: (Object _) {}),
       );
     }
     return plain;
   }
 
-  Future<Uint8List> _open(pb.MessageMedia media, Uint8List sealed) async {
-    if (sealed.length != media.sizeBytes.toInt()) {
+  static int _sealedLength(pb.MessageMedia media, int part) => math.min(
+    kSealedChatFilePart,
+    media.sizeBytes.toInt() - part * kSealedChatFilePart,
+  );
+
+  Future<Uint8List> _open(
+    pb.MessageMedia media,
+    int part,
+    Uint8List sealed,
+  ) async {
+    if (sealed.length != _sealedLength(media, part)) {
       throw const ChatImageException('This photo is damaged.');
     }
-    final Uint8List plain;
     try {
-      plain = await _engine().open(
+      return await _engine().open(
         Uint8List.fromList(media.mediaKey),
-        aad(media.mimeType),
+        chatFileAad(
+          media.mimeType,
+          part,
+          sealedChatFileParts(media.sizeBytes.toInt()),
+        ),
         sealed,
       );
     } on Object {
       throw const ChatImageException('This photo is damaged.');
     }
-    remember(media.objectId, plain);
-    return plain;
   }
 
   /// Keeps an opened image in memory under [id]: the sender sees its own photo

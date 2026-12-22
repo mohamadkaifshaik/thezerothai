@@ -27,23 +27,24 @@ class StoredChatMediaSend {
 /// expires or deletes the message takes the file with it. Without a ready
 /// vault every read is empty and every write fails.
 abstract interface class ChatMediaStore {
-  /// The encrypted file [objectId], or null when it is not here.
-  Future<Uint8List?> read(String objectId);
+  /// A part of the encrypted file [objectId], or null when it is not here.
+  Future<Uint8List?> read(String objectId, {int part = 0});
 
-  /// Keeps the file of [messageId]; nothing when that message is not here (any
+  /// Keeps a part of the file of [messageId]; nothing when that message is not here (any
   /// more).
   Future<void> keep(
     ChatScope scope,
     String messageId,
     String objectId,
-    Uint8List sealed,
-  );
+    Uint8List sealed, {
+    int part = 0,
+  });
 
   /// The files still to be sent, oldest first.
   Future<List<StoredChatMediaSend>> sends();
 
   /// Saves a file to send. Until [nameSend] it is read under its local id.
-  Future<void> putSend(StoredChatMediaSend send, Uint8List sealed);
+  Future<void> putSend(StoredChatMediaSend send, List<Uint8List> parts);
 
   /// The server named the file.
   Future<void> nameSend(String localId, String objectId, Uint8List content);

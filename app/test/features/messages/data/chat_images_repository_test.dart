@@ -55,7 +55,8 @@ void main() {
     await repository().put(
       'http://127.0.0.1:${server.port}/o',
       {'Content-MD5': 'abc'},
-      body,
+      Stream.fromIterable([body.sublist(0, 60000), body.sublist(60000)]),
+      body.length,
       onProgress: told.add,
     );
     expect(got.single.$2, body);
@@ -68,7 +69,8 @@ void main() {
 
   test('one that is there already is sent; a refusal and no network are '
       'told apart', () async {
-    Future<void> put(String url) => repository().put(url, {}, Uint8List(10));
+    Future<void> put(String url) =>
+        repository().put(url, {}, Stream.value(Uint8List(10)), 10);
     final url = 'http://127.0.0.1:${server.port}/o';
     status = 412;
     await put(url);
@@ -76,5 +78,29 @@ void main() {
     await expectLater(put(url), throwsA(isA<ChatImageException>()));
     await server.close(force: true);
     await expectLater(put(url), throwsA(isA<NetworkException>()));
+  });
+
+  test('a range asks for exactly its bytes; the whole file in its place is '
+      'refused', () async {
+    final ranges = <String?>[];
+    var partial = true;
+    final storage = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => storage.close(force: true));
+    storage.listen((request) async {
+      ranges.add(request.headers.value('range'));
+      request.response
+        ..statusCode = partial ? 206 : 200
+        ..add([1, 2, 3]);
+      await request.response.close();
+    });
+    final url = 'http://127.0.0.1:${storage.port}/o';
+    expect(await repository().get(url, maxBytes: 3, from: 10), [1, 2, 3]);
+    partial = false;
+    await expectLater(
+      repository().get(url, maxBytes: 3, from: 10),
+      throwsA(isA<NetworkException>()),
+    );
+    expect(await repository().get(url, maxBytes: 3), [1, 2, 3]);
+    expect(ranges, ['bytes=10-12', 'bytes=10-12', null]);
   });
 }

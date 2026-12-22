@@ -13,6 +13,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../support/fakes/fake_chat_media.dart' show allBytes;
 import '../../../../support/fakes/fake_crypto_engine.dart';
 
 /// The storage and the two RPCs in memory: what was PUT is what GET answers.
@@ -48,15 +49,17 @@ class _FakeApi implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   }) async {
-    expect(headers['Content-MD5'], base64.encode(md5.convert(body).bytes));
-    objects[url.replaceFirst('https://storage.test/put/', '')] = body;
+    final all = await allBytes(body, length);
+    expect(headers['Content-MD5'], base64.encode(md5.convert(all).bytes));
+    objects[url.replaceFirst('https://storage.test/put/', '')] = all;
   }
 
   @override
-  Future<Uint8List> get(String url, {required int maxBytes}) async {
+  Future<Uint8List> get(String url, {required int maxBytes, int? from}) async {
     final body = objects[url.replaceFirst('https://storage.test/get/', '')];
     if (body == null) throw const ChatImageException('This photo has expired.');
     return body;
@@ -81,7 +84,12 @@ Future<pb.MessageMedia> send(
   String key = 'k',
 }) async {
   final sealed = await images.seal(_image(bytes));
-  final id = await images.upload(scope, sealed.sealed, idempotencyKey: key);
+  final id = await images.upload(
+    scope,
+    sealed.media.sizeBytes.toInt(),
+    (i) async => sealed.pieces[i],
+    idempotencyKey: key,
+  );
   images.remember(id, bytes);
   return sealed.media.deepCopy()..objectId = id;
 }

@@ -116,6 +116,8 @@ type service struct {
 	// convCommits is the CommitConversation per-(caller, conversation) cap (Limits.CommitsPerConversationPerDay), in memory
 	// per instance, keyed by convCommitKey; nil = none.
 	convCommits *ratelimit.DailyCap
+	// chatFiles is the daily volume of large chat files per caller (ChatFileMiBPerDay), in memory per instance.
+	chatFiles *ratelimit.DailyCap
 }
 
 // New builds the Service: the flag gate, then the rules of every messaging RPC (the Service interface in api.go).
@@ -140,6 +142,7 @@ func New(fc FlagChecker, d Deps) Service {
 	if d.Limits.CommitsPerConversationPerDay > 0 {
 		s.convCommits = ratelimit.NewDailyCap(d.Limits.CommitsPerConversationPerDay).WithClock(d.Now)
 	}
+	s.chatFiles = ratelimit.NewDailyCap(ChatFileMiBPerDay).WithClock(d.Now)
 	return s
 }
 

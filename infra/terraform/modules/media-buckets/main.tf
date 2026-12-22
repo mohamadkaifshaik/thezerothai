@@ -176,11 +176,11 @@ resource "google_storage_bucket" "chat_media" {
   }
 
   # Same exact header list as the upload bucket (objstore_cors_test.go checks both): the browser sends these on the
-  # signed PUT. GET serves the ciphertext download.
+  # signed PUT. GET serves the ciphertext download, of a large file in ranges.
   cors {
     origin          = var.cors_origins
     method          = ["PUT", "GET", "HEAD", "OPTIONS"]
-    response_header = ["Content-Type", "Content-MD5", "x-goog-content-length-range", "x-goog-if-generation-match"]
+    response_header = ["Content-Type", "Content-MD5", "x-goog-content-length-range", "x-goog-if-generation-match", "Range"]
     max_age_seconds = 3600
   }
 

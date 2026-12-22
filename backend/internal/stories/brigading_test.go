@@ -264,7 +264,6 @@ func TestRDAP(t *testing.T) {
 	}))
 	defer srv.Close()
 	r := NewRDAP(srv.Client(), srv.URL+"/bootstrap")
-	r.timeout = 100 * time.Millisecond
 	at, ok, err := r.RegisteredAt(context.Background(), "old.example")
 	if err != nil || !ok || at.Year() != 2001 {
 		t.Fatalf("old.example: %v %v %v", at, ok, err)
@@ -279,6 +278,8 @@ func TestRDAP(t *testing.T) {
 	if _, ok, err = r.RegisteredAt(context.Background(), "nordap.zz"); ok || err != nil {
 		t.Fatalf("a TLD without RDAP: %v %v", ok, err)
 	}
+	// Only here: a busy machine may need longer for the answers above.
+	r.timeout = 100 * time.Millisecond
 	if _, ok, err = r.RegisteredAt(context.Background(), "slow.example"); ok || err == nil {
 		t.Fatalf("a slow registry must time out: %v %v", ok, err)
 	}

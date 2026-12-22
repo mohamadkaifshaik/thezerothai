@@ -21,6 +21,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var pipChannel: PipChannel? = null
     private var clipboardChannel: ClipboardChannel? = null
 
+    /** Registers its launcher now, before the activity starts. */
+    private val saveFileChannel = SaveFileChannel(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) MessageNotificationChannel.noteOpenedFromIntent(intent)
@@ -42,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
         )
         clipboardChannel?.dispose()
         clipboardChannel = ClipboardChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        saveFileChannel.attach(flutterEngine.dartExecutor.binaryMessenger)
         pipChannel?.dispose()
         pipChannel = PipChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         galleryChannel = MethodChannel(
@@ -108,6 +112,7 @@ class MainActivity : FlutterFragmentActivity() {
         pipChannel = null
         clipboardChannel?.dispose()
         clipboardChannel = null
+        saveFileChannel.detach()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

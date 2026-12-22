@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../domain/chat_file_format.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_media_sends.dart';
 import '../../domain/e2ee/sender/message_attachment.dart';
 import '../widgets/chat_image.dart';
+import '../widgets/chat_video.dart';
+import '../widgets/file_message.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/voice_message.dart';
 
@@ -47,6 +50,59 @@ BubbleAttachment? bubbleAttachment(
           scope: scope,
           attachment: attachment,
           own: own,
+          messageId: messageId,
+          autoLoad: autoLoad,
+          uploading: uploading,
+          progress: send?.progress,
+        ),
+      );
+    case kFileAttachment:
+      return BubbleAttachment(
+        said:
+            'a file, ${safeFileName(attachment.fileName)}, '
+            '${fileSizeText(chatFileSizeOf(media.sizeBytes.toInt()))}',
+        framed: false,
+        actionLabel: FileCopy.save,
+        onAction: send != null
+            ? null
+            : () => unawaited(
+                saveChatFile(
+                  context,
+                  scope,
+                  attachment,
+                  messageId: messageId,
+                ).then((_) {}, onError: (Object _) {}),
+              ),
+        child: FileMessageView(
+          key: ValueKey('file-${send?.localId ?? media.objectId}'),
+          scope: scope,
+          attachment: attachment,
+          own: own,
+          messageId: messageId,
+          uploading: uploading,
+          progress: send?.progress,
+          pending: send != null,
+        ),
+      );
+    case kVideoAttachment:
+      return BubbleAttachment(
+        said:
+            'a video, '
+            '${_spoken(Duration(milliseconds: attachment.durationMs))}',
+        framed: true,
+        actionLabel: VideoCopy.play,
+        onAction: uploading
+            ? null
+            : () => openChatVideo(
+                context,
+                scope,
+                attachment,
+                messageId: messageId,
+              ),
+        child: ChatVideoView(
+          key: ValueKey('video-${send?.localId ?? media.objectId}'),
+          scope: scope,
+          attachment: attachment,
           messageId: messageId,
           autoLoad: autoLoad,
           uploading: uploading,

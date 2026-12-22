@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/domain/processed_image.dart';
@@ -11,29 +12,41 @@ import 'package:image/image.dart' as img;
 
 import 'fake_crypto_engine.dart';
 
+/// The [length] bytes of an upload, which has to say how many there are.
+Future<Uint8List> allBytes(Stream<Uint8List> body, int length) async {
+  final out = BytesBuilder();
+  await body.forEach(out.add);
+  if (out.length != length) throw StateError('${out.length} is not $length');
+  return out.takeBytes();
+}
+
 /// [ChatMediaStore] in memory.
 class MemoryChatMediaStore implements ChatMediaStore {
   final files = <String, Uint8List>{};
   final saved = <String, StoredChatMediaSend>{};
 
   @override
-  Future<Uint8List?> read(String objectId) async => files[objectId];
+  Future<Uint8List?> read(String objectId, {int part = 0}) async =>
+      files['$objectId#$part'];
 
   @override
   Future<void> keep(
     ChatScope scope,
     String messageId,
     String objectId,
-    Uint8List sealed,
-  ) async => files[objectId] = sealed;
+    Uint8List sealed, {
+    int part = 0,
+  }) async => files['$objectId#$part'] = sealed;
 
   @override
   Future<List<StoredChatMediaSend>> sends() async => [...saved.values];
 
   @override
-  Future<void> putSend(StoredChatMediaSend send, Uint8List sealed) async {
+  Future<void> putSend(StoredChatMediaSend send, List<Uint8List> parts) async {
     saved[send.localId] = send;
-    files[send.localId] = sealed;
+    for (final (i, part) in parts.indexed) {
+      files['${send.localId}#$i'] = part;
+    }
   }
 
   @override
@@ -41,7 +54,11 @@ class MemoryChatMediaStore implements ChatMediaStore {
     String localId,
     String objectId,
     Uint8List content,
-  ) async => files[objectId] = files.remove(localId)!;
+  ) async {
+    for (var i = 0; files.containsKey('$localId#$i'); i++) {
+      files['$objectId#$i'] = files.remove('$localId#$i')!;
+    }
+  }
 
   @override
   Future<void> deleteSend(String localId) async => saved.remove(localId);
@@ -56,6 +73,9 @@ class ScriptedChatImagesApi implements ChatImagesApi {
   final objects = <String, Uint8List>{};
   final uploads = <Future<void> Function(void Function(double sent)? told)>[];
   int asked = 0;
+
+  /// Where each download started and how much it wanted.
+  final ranges = <(int?, int)>[];
 
   @override
   Future<pb.CreateChatMediaUploadResponse> createUpload(
@@ -77,17 +97,27 @@ class ScriptedChatImagesApi implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   }) async {
     if (uploads.isNotEmpty) await uploads.removeAt(0)(onProgress);
-    objects[url] = body;
+    objects[url] = await allBytes(body, length);
   }
 
   @override
-  Future<Uint8List> get(String url, {required int maxBytes}) async =>
-      objects[url] ??
-      (throw const ChatImageException('This photo has expired.'));
+  Future<Uint8List> get(String url, {required int maxBytes, int? from}) async {
+    ranges.add((from, maxBytes));
+    final all = objects[url];
+    if (all == null) throw const ChatImageException(kChatFileExpired);
+    return from == null
+        ? all
+        : Uint8List.sublistView(
+            all,
+            from,
+            math.min(all.length, from + maxBytes),
+          );
+  }
 }
 
 /// The photos on their way, in memory. [delivered] lists what the chats got.

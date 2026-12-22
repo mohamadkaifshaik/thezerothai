@@ -36,15 +36,29 @@ int _peakFor(int bitrate) => (bitrate * 1.12).round();
 const unreadableClip = 'Could not decode this video. Choose another clip.';
 
 class ClipEdit {
-  const ClipEdit({this.start = Duration.zero, this.length, this.muted = false});
+  const ClipEdit({
+    this.start = Duration.zero,
+    this.length,
+    this.muted = false,
+    this.maxEdge = 1920,
+    this.videoBitrate,
+  });
 
   final Duration start;
   final Duration? length;
   final bool muted;
+
+  /// The longest side of the encoded clip.
+  final int maxEdge;
+
+  /// Instead of [videoBitrateFor] of a post.
+  final int? videoBitrate;
+
+  int get bitrate => videoBitrate ?? videoBitrateFor(length);
 }
 
-const _videoScale =
-    "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1";
+String _videoScale(int edge) =>
+    "scale='min($edge,iw)':'min($edge,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1";
 
 typedef ConvertedClip = ({
   Uint8List video,
@@ -61,14 +75,7 @@ List<String> encodeClip(
   required bool web,
   ClipEdit edit = const ClipEdit(),
   List<({String path, VideoLayer layer})> artwork = const [],
-}) => _encodeArgs(
-  input,
-  output,
-  web,
-  edit,
-  artwork,
-  videoBitrateFor(edit.length),
-);
+}) => _encodeArgs(input, output, web, edit, artwork, edit.bitrate);
 
 List<String> _encodeArgs(
   String input,
@@ -94,12 +101,12 @@ List<String> _encodeArgs(
     '-map',
     '0:V:0',
     '-vf',
-    _videoScale,
+    _videoScale(edit.maxEdge),
   ] else ...[
     '-filter_complex_threads',
     '1',
     '-filter_complex',
-    _videoGraph(artwork),
+    _videoGraph(artwork, edit.maxEdge),
     '-map',
     '[edited]',
   ],
@@ -139,8 +146,11 @@ List<String> _encodeArgs(
   '-movflags', '+faststart', output,
 ];
 
-String _videoGraph(List<({String path, VideoLayer layer})> artwork) {
-  final graph = <String>['[0:V:0]$_videoScale[v0]'];
+String _videoGraph(
+  List<({String path, VideoLayer layer})> artwork,
+  int maxEdge,
+) {
+  final graph = <String>['[0:V:0]${_videoScale(maxEdge)}[v0]'];
   for (final (index, item) in artwork.indexed) {
     final layer = item.layer;
     final y = switch (layer.position) {
@@ -246,6 +256,16 @@ Iterable<List<String>> posterCandidates(
   }
   yield extractPoster(input, output);
 }
+
+/// How long the encoded clip is ([clipDimensions] checks it).
+Duration clipDuration(String metadata) => Duration(
+  milliseconds:
+      (double.parse(
+                (jsonDecode(metadata) as Map)['format']['duration'] as String,
+              ) *
+              1000)
+          .round(),
+);
 
 ({int width, int height}) clipDimensions(String metadata) {
   final info = jsonDecode(metadata) as Map<String, dynamic>;

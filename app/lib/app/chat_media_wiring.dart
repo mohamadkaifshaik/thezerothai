@@ -10,8 +10,13 @@ import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
 import '../features/messages/data/chat_images_repository.dart';
 import '../features/messages/data/vault_chat_media_store.dart';
+import '../features/messages/domain/chat_files.dart';
 import '../features/messages/domain/chat_images.dart';
 import '../features/messages/domain/chat_media_sends.dart';
+import '../features/messages/domain/chat_videos.dart';
+import '../features/messages/data/files/device_chat_file_picker.dart';
+import '../features/messages/data/files/device_chat_file_saver.dart';
+import '../features/messages/data/video/chat_video_stage.dart';
 import '../features/messages/data/voice/device_voice_player.dart';
 import '../features/messages/data/voice/device_voice_recorder.dart';
 import '../features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -21,13 +26,16 @@ import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'session_wiring.dart';
 
-/// The encrypted photos and voice messages of chats, those on their way, and
-/// the device's microphone and speaker for them.
+/// The encrypted photos, voice messages and files of chats, those on their way,
+/// and what the device has for them: microphone, speaker, file dialogs.
 typedef ChatMedia = ({
   ChatImages images,
   ChatMediaSends sends,
   VoiceRecorder recorder,
   VoicePlayer player,
+  ChatFilePicker filePicker,
+  ChatFileSaver fileSaver,
+  ChatVideoStage videoStage,
 });
 
 /// Builds the chat photos (flag `chat_media`) for the app's lifetime, where
@@ -82,7 +90,15 @@ ChatMedia buildChatMedia({
     if (online) sends.wake();
   });
   AppLifecycleListener(onResume: sends.wake);
-  return (images: images, sends: sends, recorder: recorder, player: player);
+  return (
+    images: images,
+    sends: sends,
+    recorder: recorder,
+    player: player,
+    filePicker: const DeviceChatFilePicker(),
+    fileSaver: deviceChatFileSaver(),
+    videoStage: deviceChatVideoStage(),
+  );
 }
 
 /// Saves the message of an uploaded photo in its chat's outbox, under the
