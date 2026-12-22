@@ -136,6 +136,7 @@ class AppRouter {
   // 32 lower-case hex shows "This conversation isn't available".
   static const messagesPath = '/messages';
   static const messageRequestsPath = '/messages/requests';
+  static const messageArchivedPath = '/messages/archived';
   static const messageNewPath = '/messages/new';
   static const messageDraftPath = '/messages/new/draft';
   static String messagePath(String conversationId) =>
@@ -762,7 +763,12 @@ class AppRouter {
       return null;
     }
     if (_onboardingBloc.state.enabledFeatures.contains(kFeatureMessaging)) {
-      return null;
+      return loc == messageArchivedPath &&
+              !_onboardingBloc.state.enabledFeatures.contains(
+                kFeatureInboxOrganize,
+              )
+          ? messagesPath
+          : null;
     }
     // This build is below the server's floor for messaging: `/messages` opens
     // the update prompt; every other messages link (a deep link, a thread, a

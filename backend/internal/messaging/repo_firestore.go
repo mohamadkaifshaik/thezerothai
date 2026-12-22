@@ -482,6 +482,13 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 		own["requestPending"] = firestore.Delete
 	}
 	other["requestPending"] = firestore.Delete
+	// A new message brings the chat back from the archive (UpdateChatSettings): always for its sender, for the recipient
+	// unless they muted it or its sender.
+	own["archivedAt"] = firestore.Delete
+	res.Muted = conv != nil && conv.MutedUntil[p.PeerUID].After(now)
+	if !res.Silent && !res.Muted {
+		other["archivedAt"] = firestore.Delete
+	}
 	if res.Created {
 		own["createdAt"], other["createdAt"] = now, now
 	}
@@ -546,7 +553,10 @@ func (r *FirestoreRepo) ListEntries(ctx context.Context, uid, folder string, q L
 	// erasure changes an entry without moving lastMessageAt, and only the change stamp can surface it. An entry without
 	// changedAt (written before it existed) never matches the since query.
 	field := "lastMessageAt"
-	if q.After != nil {
+	switch {
+	case q.Archived:
+		field = "archivedAt"
+	case q.After != nil:
 		field = "changedAt"
 	}
 	query := col.OrderBy(field, firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
@@ -556,9 +566,14 @@ func (r *FirestoreRepo) ListEntries(ctx context.Context, uid, folder string, q L
 	if q.After != nil {
 		query = query.EndBefore(q.After.CreatedAt, col.Doc(q.After.DocID))
 	}
-	docs, err := query.Limit(q.Limit).Documents(ctx).GetAll()
+	return entryRows(ctx, query.Limit(q.Limit), folder)
+}
+
+// entryRows reads the entries of a query on one person's folder.
+func entryRows(ctx context.Context, q firestore.Query, what string) ([]EntryRow, error) {
+	docs, err := q.Documents(ctx).GetAll()
 	if err != nil {
-		return nil, fmt.Errorf("messaging: list %s: %w", folder, err)
+		return nil, fmt.Errorf("messaging: list %s: %w", what, err)
 	}
 	out := make([]EntryRow, 0, len(docs))
 	for _, d := range docs {
@@ -574,17 +589,7 @@ func (r *FirestoreRepo) ListEntries(ctx context.Context, uid, folder string, q L
 // CountRequests implements Repo: count() on users/{uid}/dmRequests, Limit requestCountCap.
 func (r *FirestoreRepo) CountRequests(ctx context.Context, uid string) (int64, error) {
 	q := r.client.Collection(usersCollection).Doc(uid).Collection(dmRequestsCollection).Limit(requestCountCap)
-	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("messaging: count requests: %w", err)
-	}
-	var out struct {
-		Count int64 `firestore:"count"`
-	}
-	if err := res.DataTo(&out); err != nil {
-		return 0, fmt.Errorf("messaging: decode request count: %w", err)
-	}
-	return out.Count, nil
+	return countOf(ctx, q, "requests")
 }
 
 // unreadConversationsCap bounds CountUnreadConversations: the count is never above 100 and the client shows
@@ -596,17 +601,7 @@ const unreadConversationsCap = 100
 func (r *FirestoreRepo) CountUnreadConversations(ctx context.Context, uid string) (int64, error) {
 	q := r.client.Collection(usersCollection).Doc(uid).Collection(dmInboxCollection).
 		Where("unreadCount", ">", 0).Limit(unreadConversationsCap)
-	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("messaging: count unread conversations: %w", err)
-	}
-	var out struct {
-		Count int64 `firestore:"count"`
-	}
-	if err := res.DataTo(&out); err != nil {
-		return 0, fmt.Errorf("messaging: decode unread conversation count: %w", err)
-	}
-	return out.Count, nil
+	return countOf(ctx, q, "unread conversations")
 }
 
 // ListMessages implements Repo: conversations/{id}/messages ordered `createdAt DESC, __name__ DESC` (automatic

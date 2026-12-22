@@ -1,5 +1,6 @@
 import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../domain/chat_settings.dart' show kMaxPinnedChats;
 import '../domain/messaging_feature_gate.dart';
 import 'messaging_update_copy.dart';
 import '../../../shared/format/restriction_message.dart';
@@ -21,6 +22,8 @@ String messagingErrorMessage(AppException error) {
     LimitReachedException(quota: kMessagingLimitDmNewDaily) =>
       "You've started as many new conversations as allowed today. It resets "
           'tomorrow.',
+    LimitReachedException(quota: kMessagingLimitPinnedChats) =>
+      'You can pin up to $kMaxPinnedChats chats.',
     LimitReachedException(quota: kMessagingLimitEditWindow) =>
       "This message can't be edited anymore.",
     LimitReachedException() => "You've reached the limit for messaging.",

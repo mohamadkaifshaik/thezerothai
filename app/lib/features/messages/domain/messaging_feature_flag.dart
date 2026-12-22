@@ -25,6 +25,9 @@ const kFeatureDmShareCheck = 'dm_share_check';
 /// flag says (`VaultSession`).
 const kFeatureE2eeDm = 'e2ee_dm';
 
+/// Server feature flag: pinned, archived and muted chats (`ChatSettings`).
+const kFeatureInboxOrganize = 'inbox_organize';
+
 /// Server feature flag: this device deletes private key packages nobody can use
 /// any more (`DeviceKeysService`). Effective only with [kFeatureE2eeDm].
 const kFeatureKeyPrune = 'key_prune';

@@ -6,6 +6,7 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 
 const _messages = '/messages';
 const _requests = '/messages/requests';
+const _archived = '/messages/archived';
 const _new = '/messages/new';
 const _draft = '/messages/new/draft';
 const _groups = '/messages/groups';
@@ -21,12 +22,14 @@ String _path(String location) {
 
 /// The folder of the list pane beside the shell page at [location]:
 /// [Folder.FOLDER_INBOX] on `/messages`, [Folder.FOLDER_REQUESTS] on
-/// `/messages/requests`, null anywhere else (a query or a trailing slash is
+/// `/messages/requests`, [Folder.FOLDER_ARCHIVED] on `/messages/archived`,
+/// null anywhere else (a query or a trailing slash is
 /// ignored).
 Folder? messagesShellMasterFolder(String location) {
   return switch (_path(location)) {
     _messages => Folder.FOLDER_INBOX,
     _requests => Folder.FOLDER_REQUESTS,
+    _archived => Folder.FOLDER_ARCHIVED,
     _ => null,
   };
 }
@@ -63,15 +66,16 @@ String? messagesThreadIdOf(String location) {
   if (!path.startsWith('$_messages/')) return null;
   final rest = path.substring(_messages.length + 1);
   if (rest.isEmpty || rest.contains('/')) return null;
-  if ('/messages/$rest' == _requests || '/messages/$rest' == _new) {
+  if (const {_requests, _archived, _new}.contains(path)) {
     return null;
   }
   return rest;
 }
 
-/// The master folder a thread route was opened with: the Requests rows pass
-/// [Folder.FOLDER_REQUESTS] as the route `extra`; every other way in (inbox,
+/// The master folder a thread route was opened with: the rows of Requests and
+/// of the archive pass their folder as the route `extra`; every other way in (inbox,
 /// notification, picker, deep link, reload: no extra) shows the inbox.
-Folder messagesSplitFolderOf(Object? extra) => extra == Folder.FOLDER_REQUESTS
-    ? Folder.FOLDER_REQUESTS
+Folder messagesSplitFolderOf(Object? extra) =>
+    extra == Folder.FOLDER_REQUESTS || extra == Folder.FOLDER_ARCHIVED
+    ? extra! as Folder
     : Folder.FOLDER_INBOX;

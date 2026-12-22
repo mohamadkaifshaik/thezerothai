@@ -533,6 +533,27 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.SetMessageTimerResponse.new,
   );
 
+  /// Pins, archives or mutes one of the caller's chats: a conversation in their inbox, or a group they are in. The
+  /// caller's own setting: the other people never see it, and nothing is sent to them. It reaches the caller's other
+  /// devices with their next list refresh. Each field left unset is kept.
+  /// - pinned: the chat is listed first. At most 5 pinned chats, conversations and groups together, else
+  ///   FAILED_PRECONDITION + LIMIT_REACHED "pinned_chats". Pinning takes a chat out of the archive.
+  /// - archived: the chat leaves the inbox for the archive and is unpinned. It comes back when a message is sent or
+  ///   received in it, except that a message received in a muted chat leaves it there.
+  /// - mute: messages arrive without an alert, the unread count still grows. Counted from the server's clock.
+  /// Flags: "messaging" (and "groups" for a group) not globally off, then "inbox_organize" (FEATURE_INBOX_ORGANIZE,
+  /// default off) on for the caller. While it is off nothing below is answered, and a timed mute does not hold back
+  /// alerts; what was set is kept.
+  /// Exactly one of conversation_id and group_id (VALIDATION "conversation_id"). NOT_FOUND for a chat the caller is not
+  /// in, a conversation they deleted and a message request they have not accepted. Cost: at most 4 reads, 2 writes; a
+  /// setting already at its value writes nothing. Rate limit: "messages_mutation_daily".
+  static const updateChatSettings = connect.Spec(
+    '/$name/UpdateChatSettings',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.UpdateChatSettingsRequest.new,
+    dzerothmessagingv1messaging.UpdateChatSettingsResponse.new,
+  );
+
   /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
   /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
   /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".

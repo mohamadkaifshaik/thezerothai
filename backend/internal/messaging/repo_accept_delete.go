@@ -170,6 +170,10 @@ func (r *FirestoreRepo) Delete(ctx context.Context, p DeleteParams) (DeleteResul
 			if p.KeyDigest != "" {
 				updates = append(updates, firestore.Update{FieldPath: firestore.FieldPath{"clearedKey", p.UID}, Value: p.KeyDigest})
 			}
+			if _, ok := conv.MutedUntil[p.UID]; ok {
+				// The entry that shows the mute goes too.
+				updates = append(updates, firestore.Update{FieldPath: firestore.FieldPath{"mutedUntil", p.UID}, Value: firestore.Delete})
+			}
 			b := store.NewFirestoreTxBatch(tx)
 			b.Update(r.convRef(p.ConvID), updates)
 			if exists {

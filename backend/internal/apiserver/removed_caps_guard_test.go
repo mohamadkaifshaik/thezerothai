@@ -46,6 +46,7 @@ var expectedDailyCaps = map[string][]string{
 	"messages_mutation_daily": {
 		messagingv1connect.MessagingServiceAcceptMessageRequestProcedure, messagingv1connect.MessagingServiceDeleteConversationProcedure,
 		messagingv1connect.MessagingServiceEditMessageProcedure, messagingv1connect.MessagingServiceSetMessageTimerProcedure,
+		messagingv1connect.MessagingServiceUpdateChatSettingsProcedure,
 		messagingv1connect.MessagingServiceCreateGroupProcedure, messagingv1connect.MessagingServiceRenameGroupProcedure,
 		messagingv1connect.MessagingServiceAddGroupMembersProcedure, messagingv1connect.MessagingServiceRemoveGroupMemberProcedure,
 		messagingv1connect.MessagingServiceSetGroupAdminProcedure, messagingv1connect.MessagingServiceEditGroupMessageProcedure,

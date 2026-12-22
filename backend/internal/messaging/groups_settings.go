@@ -5,7 +5,7 @@ package messaging
 
 import (
 	"context"
-	"slices"
+	"time"
 
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts/text"
@@ -69,15 +69,11 @@ func (s *service) UpdateGroupSettings(ctx context.Context, uid string, req *mess
 			lines = append(lines, groupLine(uid, gid, key, groupEvDescription, len(lines), nil, "", now))
 		}
 		if req.Muted != nil {
-			muted := slices.Contains(g.Muted, uid)
-			switch {
-			case req.GetMuted() && !muted:
-				g.Muted = append(slices.Clone(g.Muted), uid)
-				changed = true
-			case !req.GetMuted() && muted:
-				g.Muted = slices.DeleteFunc(slices.Clone(g.Muted), func(m string) bool { return m == uid })
-				changed = true
+			var until time.Time
+			if req.GetMuted() {
+				until = mutedAlways
 			}
+			changed = g.setMute(uid, until)
 		}
 		if len(lines) > 0 {
 			g.touch(lines, now)

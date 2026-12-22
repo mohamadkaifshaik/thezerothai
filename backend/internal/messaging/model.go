@@ -172,6 +172,10 @@ type ConvDoc struct {
 	// encryption). Not touched by a send, a takedown or the eraser.
 	MsgTTL   int64  `firestore:"msgTtl,omitempty"`
 	MsgTTLBy string `firestore:"msgTtlBy,omitempty"`
+	// MutedUntil is, per participant, until when they muted the conversation (UpdateChatSettings; mutedAlways: no end). A
+	// send reads it here for the recipient; the same time on their own entry is what their list shows. Goes with
+	// DeleteConversation, and with the account (RewriteConversation).
+	MutedUntil map[string]time.Time `firestore:"mutedUntil,omitempty"`
 }
 
 // encrypted reports whether the conversation is end-to-end encrypted.
@@ -369,6 +373,11 @@ type EntryDoc struct {
 	// (+0) and clears it on the reply that accepts; Accept and the eraser's MarkGone delete it. Never set on dmRequests. A legacy
 	// entry has none and reads ACCEPTED. It stays on the automatic index (no query uses it).
 	RequestPending bool `firestore:"requestPending,omitempty"`
+	// The owner's own settings of a dmInbox entry (UpdateChatSettings, chat_settings.go); absent = not set. A send deletes
+	// ArchivedAt. PinnedAt and ArchivedAt are queried (the automatic single-field indexes).
+	PinnedAt   time.Time `firestore:"pinnedAt,omitempty"`
+	ArchivedAt time.Time `firestore:"archivedAt,omitempty"`
+	MutedUntil time.Time `firestore:"mutedUntil,omitempty"`
 }
 
 // redactErr is logger.RedactErr for the ids this module logs: an id in the 32-hex shape (a conversation id, a message id or

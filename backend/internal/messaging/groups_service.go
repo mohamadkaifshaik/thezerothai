@@ -527,6 +527,7 @@ func (s *service) SendGroupMessage(ctx context.Context, uid string, req *messagi
 		}
 		g.Last = lastOf(msgID, *m)
 		g.UpdatedAt = now
+		g.unarchive(uid, now)
 		if g.Unread == nil {
 			g.Unread = map[string]int64{}
 		}
@@ -706,16 +707,24 @@ func (s *service) deleteEmptyGroup(ctx context.Context, gid string) {
 const groupDeletePages = 10
 
 // groupPush sends the generic message push to every other member who has not muted the group (best effort), as one
-// event: a 32-member group was 31 serial Pub/Sub publishes on the send path, now one emit (audit P1).
+// event: a 32-member group was 31 serial Pub/Sub publishes on the send path, now one emit (audit P1). A member whose mute
+// has an end gets the silent nudge instead, so their open app still shows the message.
 func (s *service) groupPush(ctx context.Context, uid, gid string, g GroupDoc, at time.Time) {
 	if s.d.Events == nil {
 		return
 	}
-	var recipients []string
+	var recipients, silent []string
 	for _, m := range g.Members {
-		if m != uid && !slices.Contains(g.Muted, m) {
+		switch {
+		case m == uid || slices.Contains(g.Muted, m):
+		case g.mutedFor(m, at, s.organizes(m)):
+			silent = append(silent, m)
+		default:
 			recipients = append(recipients, m)
 		}
+	}
+	if len(silent) > 0 {
+		s.d.Events.ConversationSynced(ctx, SyncEvent{ActorUID: uid, RecipientUIDs: silent, ConversationID: gid, At: at, Group: true})
 	}
 	if len(recipients) == 0 {
 		return

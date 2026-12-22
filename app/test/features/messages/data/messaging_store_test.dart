@@ -245,6 +245,88 @@ void main() {
     });
   });
 
+  group('chat settings', () {
+    final set = pb.ChatSettings(archived: true, muted: true);
+
+    Future<void> list(List<pb.Conversation> items) =>
+        store.applyConversationsColdOpen(
+          Folder.FOLDER_INBOX,
+          items: items,
+          sinceToken: 's',
+          nextPageToken: '',
+          session: store.session,
+        );
+
+    test('the archive is the archived rows of the inbox, which keeps them; '
+        'the count follows a change', () async {
+      await list([conv('1', minutesAgo: 1), conv('2', minutesAgo: 2)]);
+      await store.setArchivedCount(4, session: store.session);
+      await store.setChatSettings('2', set, session: store.session);
+      final inbox = await store.readConversations(Folder.FOLDER_INBOX);
+      expect([for (final c in inbox.conversations) c.id], ['1', '2']);
+      expect(inbox.archivedCount, 5);
+      final archive = await store.readConversations(Folder.FOLDER_ARCHIVED);
+      expect([for (final c in archive.conversations) c.id], ['2']);
+      // The same again counts once.
+      await store.setChatSettings('2', set, session: store.session);
+      await store.setChatSettings(
+        '2',
+        pb.ChatSettings(),
+        session: store.session,
+      );
+      expect(
+        (await store.readConversations(Folder.FOLDER_INBOX)).archivedCount,
+        4,
+      );
+    });
+
+    test('opening the archive removes no inbox row', () async {
+      await list([conv('1', minutesAgo: 1)]);
+      await store.applyConversationsColdOpen(
+        Folder.FOLDER_ARCHIVED,
+        items: [conv('2', minutesAgo: 2)..settings = set],
+        sinceToken: '',
+        nextPageToken: 'more',
+        session: store.session,
+      );
+      final inbox = await store.readConversations(Folder.FOLDER_INBOX);
+      expect(inbox.conversations, hasLength(2));
+      expect(inbox.sinceToken, 's');
+      expect(inbox.olderPageToken, isEmpty);
+      final archive = await store.readConversations(Folder.FOLDER_ARCHIVED);
+      expect(archive.olderPageToken, 'more');
+    });
+
+    test('a header without settings keeps them; a send brings the chat back '
+        'from the archive and keeps the mute', () async {
+      final cached = conv('1', minutesAgo: 1)..settings = set;
+      for (final first in [true, false]) {
+        expect(
+          mergeThreadHeader(cached, conv('1'), firstPage: first).settings,
+          set,
+        );
+      }
+      expect(
+        mergeThreadHeader(
+          cached,
+          conv('1')..settings = pb.ChatSettings(),
+          firstPage: true,
+        ).settings.archived,
+        isFalse,
+      );
+      await list([cached]);
+      await store.applySent(
+        msg(1, conversationId: '1'),
+        conv('1'),
+        session: store.session,
+      );
+      expect(
+        (await store.conversation('1'))!.settings,
+        pb.ChatSettings(archived: false, muted: true),
+      );
+    });
+  });
+
   group('mergeThreadHeader', () {
     test('no cached row: a copy of the header', () {
       final fresh = conv('c1', unread: 2);

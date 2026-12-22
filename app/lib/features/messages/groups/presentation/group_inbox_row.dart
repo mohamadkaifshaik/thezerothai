@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
+import '../../presentation/widgets/chat_row_actions.dart';
+import '../../presentation/widgets/conversation_row.dart' show ConversationRow;
 import '../../presentation/widgets/inbox_chat_row.dart';
 import '../domain/group_chats.dart' show GroupLocalPreview;
 import 'group_copy.dart';
@@ -23,8 +25,12 @@ class GroupInboxRow extends StatelessWidget {
     this.nameOf,
     this.selected = false,
     this.phoneInbox = false,
+    this.menu,
     this.onTap,
   });
+
+  /// As [ConversationRow.menu].
+  final ChatRowMenu? menu;
 
   final pb.Group group;
   final String ownUserId;
@@ -59,7 +65,9 @@ class GroupInboxRow extends StatelessWidget {
         local: local,
       ),
       unreadCount: group.unreadCount.toInt(),
-      muted: group.callerMuted,
+      muted: menu?.muted ?? group.callerMuted,
+      pinned: menu?.settings.pinned ?? false,
+      menu: menu,
       selected: selected,
       phoneInbox: phoneInbox,
       onTap: onTap,

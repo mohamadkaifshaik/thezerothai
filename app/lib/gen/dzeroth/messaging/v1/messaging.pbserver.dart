@@ -57,6 +57,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.EditMessageRequest request);
   $async.Future<$5.SetMessageTimerResponse> setMessageTimer(
       $pb.ServerContext ctx, $5.SetMessageTimerRequest request);
+  $async.Future<$5.UpdateChatSettingsResponse> updateChatSettings(
+      $pb.ServerContext ctx, $5.UpdateChatSettingsRequest request);
   $async.Future<$5.CreateGroupResponse> createGroup(
       $pb.ServerContext ctx, $5.CreateGroupRequest request);
   $async.Future<$5.GetGroupResponse> getGroup(
@@ -138,6 +140,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.EditMessageRequest();
       case 'SetMessageTimer':
         return $5.SetMessageTimerRequest();
+      case 'UpdateChatSettings':
+        return $5.UpdateChatSettingsRequest();
       case 'CreateGroup':
         return $5.CreateGroupRequest();
       case 'GetGroup':
@@ -231,6 +235,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return editMessage(ctx, request as $5.EditMessageRequest);
       case 'SetMessageTimer':
         return setMessageTimer(ctx, request as $5.SetMessageTimerRequest);
+      case 'UpdateChatSettings':
+        return updateChatSettings(ctx, request as $5.UpdateChatSettingsRequest);
       case 'CreateGroup':
         return createGroup(ctx, request as $5.CreateGroupRequest);
       case 'GetGroup':

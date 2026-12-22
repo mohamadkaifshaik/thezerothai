@@ -64,7 +64,7 @@ class ConversationState extends $pb.ProtobufEnum {
   const ConversationState._(super.value, super.name);
 }
 
-/// Where the caller's entry for a conversation lives. Additive (an archived folder would be a new value).
+/// Where the caller's entry for a conversation lives. Additive.
 class Folder extends $pb.ProtobufEnum {
   static const Folder FOLDER_UNSPECIFIED =
       Folder._(0, _omitEnumNames ? '' : 'FOLDER_UNSPECIFIED');
@@ -77,18 +77,53 @@ class Folder extends $pb.ProtobufEnum {
   static const Folder FOLDER_REQUESTS =
       Folder._(2, _omitEnumNames ? '' : 'FOLDER_REQUESTS');
 
+  /// The conversations the caller archived (UpdateChatSettings). Only a ListConversations request names it: an archived
+  /// conversation is still an INBOX one, marked settings.archived.
+  static const Folder FOLDER_ARCHIVED =
+      Folder._(3, _omitEnumNames ? '' : 'FOLDER_ARCHIVED');
+
   static const $core.List<Folder> values = <Folder>[
     FOLDER_UNSPECIFIED,
     FOLDER_INBOX,
     FOLDER_REQUESTS,
+    FOLDER_ARCHIVED,
   ];
 
   static final $core.List<Folder?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static Folder? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const Folder._(super.value, super.name);
+}
+
+class ChatMute extends $pb.ProtobufEnum {
+  /// Keep the setting.
+  static const ChatMute CHAT_MUTE_UNSPECIFIED =
+      ChatMute._(0, _omitEnumNames ? '' : 'CHAT_MUTE_UNSPECIFIED');
+  static const ChatMute CHAT_MUTE_OFF =
+      ChatMute._(1, _omitEnumNames ? '' : 'CHAT_MUTE_OFF');
+  static const ChatMute CHAT_MUTE_8_HOURS =
+      ChatMute._(2, _omitEnumNames ? '' : 'CHAT_MUTE_8_HOURS');
+  static const ChatMute CHAT_MUTE_1_WEEK =
+      ChatMute._(3, _omitEnumNames ? '' : 'CHAT_MUTE_1_WEEK');
+  static const ChatMute CHAT_MUTE_ALWAYS =
+      ChatMute._(4, _omitEnumNames ? '' : 'CHAT_MUTE_ALWAYS');
+
+  static const $core.List<ChatMute> values = <ChatMute>[
+    CHAT_MUTE_UNSPECIFIED,
+    CHAT_MUTE_OFF,
+    CHAT_MUTE_8_HOURS,
+    CHAT_MUTE_1_WEEK,
+    CHAT_MUTE_ALWAYS,
+  ];
+
+  static final $core.List<ChatMute?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static ChatMute? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ChatMute._(super.value, super.name);
 }
 
 /// Whether a conversation is end-to-end encrypted. One-way: NONE becomes MLS once and never returns (file comment).

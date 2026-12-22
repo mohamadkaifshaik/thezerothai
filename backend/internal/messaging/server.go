@@ -249,6 +249,11 @@ func (s *Server) UpdateGroupSettings(ctx context.Context, req *connect.Request[m
 	return call(ctx, s.floor, req, s.svc.UpdateGroupSettings)
 }
 
+// UpdateChatSettings implements the RPC; the rules are Service.UpdateChatSettings (chat_settings.go).
+func (s *Server) UpdateChatSettings(ctx context.Context, req *connect.Request[messagingv1.UpdateChatSettingsRequest]) (*connect.Response[messagingv1.UpdateChatSettingsResponse], error) {
+	return call(ctx, s.floor, req, s.svc.UpdateChatSettings)
+}
+
 // CreateChatMediaUpload implements the RPC; the rules are Service.CreateChatMediaUpload (chat_media.go).
 func (s *Server) CreateChatMediaUpload(ctx context.Context, req *connect.Request[messagingv1.CreateChatMediaUploadRequest]) (*connect.Response[messagingv1.CreateChatMediaUploadResponse], error) {
 	return call(ctx, s.floor, req, s.svc.CreateChatMediaUpload)

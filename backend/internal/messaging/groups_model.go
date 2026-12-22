@@ -95,6 +95,11 @@ type GroupDoc struct {
 	Description    string   `firestore:"description,omitempty"`
 	InfoAdminsOnly bool     `firestore:"infoAdminsOnly,omitempty"`
 	Muted          []string `firestore:"muted,omitempty"`
+	// Each member's own settings (UpdateChatSettings, chat_settings.go), dropped when they leave. MutedUntil is a mute with
+	// an end; one without is in Muted. A new message empties ArchivedBy but for the members who muted the group.
+	MutedUntil map[string]time.Time `firestore:"mutedUntil,omitempty"`
+	PinnedBy   []string             `firestore:"pinnedBy,omitempty"`
+	ArchivedBy []string             `firestore:"archivedBy,omitempty"`
 }
 
 // GroupMsgDoc is groups/{gid}/groupMessages/{msgId}: a text message (Event "text") or a system line. UpdatedAt moves on
@@ -173,7 +178,8 @@ func lastOf(id string, m GroupMsgDoc) GroupLast {
 func (g *GroupDoc) removeMember(uid string) (promoted string) {
 	g.Members = slices.DeleteFunc(slices.Clone(g.Members), func(m string) bool { return m == uid })
 	g.Admins = slices.DeleteFunc(slices.Clone(g.Admins), func(m string) bool { return m == uid })
-	g.Muted = slices.DeleteFunc(slices.Clone(g.Muted), func(m string) bool { return m == uid })
+	g.Muted, g.PinnedBy, g.ArchivedBy = setMember(g.Muted, uid, false), setMember(g.PinnedBy, uid, false), setMember(g.ArchivedBy, uid, false)
+	delete(g.MutedUntil, uid)
 	delete(g.JoinedAt, uid)
 	delete(g.Unread, uid)
 	if len(g.Admins) == 0 && len(g.Members) > 0 {

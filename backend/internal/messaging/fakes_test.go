@@ -314,14 +314,17 @@ func (f *fakeRepo) ListEntries(_ context.Context, uid, folder string, q ListQuer
 	}
 	// A since query (After set) orders and positions by changedAt and skips entries without one; the others by lastMessageAt.
 	at := func(r EntryRow) time.Time {
-		if q.After != nil {
+		switch {
+		case q.Archived:
+			return r.ArchivedAt
+		case q.After != nil:
 			return r.ChangedAt
 		}
 		return r.LastMessageAt
 	}
 	var out []EntryRow
 	for _, r := range rows {
-		if q.After != nil && r.ChangedAt.IsZero() {
+		if (q.After != nil && r.ChangedAt.IsZero()) || (q.Archived && r.ArchivedAt.IsZero()) {
 			continue
 		}
 		if q.Before != nil && !older(at(r), r.ID, q.Before) {
@@ -999,4 +1002,45 @@ func (f *fakeRepo) SetMessageTimer(_ context.Context, p TimerParams) (TimerResul
 	f.convs[p.ConvID] = conv
 	f.writes++
 	return TimerResult{Conv: conv, Changed: true}, nil
+}
+
+// inboxWith is uid's dmInbox entries for which has is true.
+func (f *fakeRepo) inboxWith(uid string, has func(EntryRow) bool) []EntryRow {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(f.entries[entryKey(uid, dmInboxCollection)]), func(r EntryRow) bool { return !has(r) })
+}
+
+func isPinned(r EntryRow) bool { return !r.PinnedAt.IsZero() }
+
+func (f *fakeRepo) ListPinned(_ context.Context, uid string) ([]EntryRow, error) {
+	return f.inboxWith(uid, isPinned), nil
+}
+
+func (f *fakeRepo) CountPinned(_ context.Context, uid string) (int64, error) {
+	return int64(len(f.inboxWith(uid, isPinned))), nil
+}
+
+func (f *fakeRepo) CountArchived(_ context.Context, uid string) (int64, error) {
+	return int64(len(f.inboxWith(uid, func(r EntryRow) bool { return !r.ArchivedAt.IsZero() }))), nil
+}
+
+// UpdateChatSettings is the transaction over the fake's maps, with the shared applyEntry.
+func (f *fakeRepo) UpdateChatSettings(_ context.Context, uid, convID string, c ChatSettingsChange, at time.Time) (EntryDoc, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	i, ok := f.findEntry(uid, dmInboxCollection, convID)
+	if !ok {
+		return EntryDoc{}, ErrNotFound
+	}
+	e := f.entries[entryKey(uid, dmInboxCollection)][i]
+	ups, err := c.applyEntry(&e.EntryDoc, wireTime(at))
+	if err != nil {
+		return EntryDoc{}, err
+	}
+	if len(ups) > 0 {
+		f.writes++
+		f.entries[entryKey(uid, dmInboxCollection)][i] = e
+	}
+	return e.EntryDoc, nil
 }

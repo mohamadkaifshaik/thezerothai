@@ -42,6 +42,11 @@ type GroupRepo interface {
 	GetGroup(ctx context.Context, gid string) (GroupDoc, bool, error)
 	// ListGroups is the caller's groups, updatedAt DESC then id DESC, after the cursor (nil: from the newest).
 	ListGroups(ctx context.Context, uid string, after *cursor.Cursor, limit int) ([]GroupRow, error)
+	// ListOrganizedGroups is the groups uid pinned (groupsPinned) or archived (groupsArchived), at most limit, in the
+	// ListGroups order.
+	ListOrganizedGroups(ctx context.Context, uid, field string, limit int) ([]GroupRow, error)
+	// CountArchivedGroups is the number of groups uid archived, at most maxArchivedCount.
+	CountArchivedGroups(ctx context.Context, uid string) (int64, error)
 	// UpdateGroup runs fn in a transaction: reads the group (1), writes it when changed and every returned system line.
 	UpdateGroup(ctx context.Context, gid string, fn GroupChange) (GroupDoc, error)
 	// UpdateGroupMLS is UpdateGroup with a commit to an encrypted group: it also reads the commit record at w's pair (a

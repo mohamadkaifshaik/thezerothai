@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
     show UnsentDiscard;
 import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
+import 'package:dzeroth/features/messages/domain/chat_settings.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -119,16 +120,49 @@ class FakeGroupChats implements GroupChats {
   bool get createBlocked => blocksCreate;
 
   @override
-  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
-      _do(pageToken.isEmpty ? 'list' : 'list $pageToken', () {
-        if (pageSize <= 0) return pb.ListGroupsResponse(groups: groups);
-        final from = pageToken.isEmpty ? 0 : int.parse(pageToken);
-        final to = (from + pageSize).clamp(0, groups.length);
-        return pb.ListGroupsResponse(
-          groups: groups.sublist(from, to),
-          nextPageToken: to < groups.length ? '$to' : '',
-        );
+  Stream<(String, pb.ChatSettings)> get settingsChanged => _settings.stream;
+  final _settings = StreamController<(String, pb.ChatSettings)>.broadcast();
+
+  @override
+  Future<pb.ChatSettings> updateChatSettings(
+    pb.Group group,
+    ChatSettingsChange change,
+  ) async {
+    final before = group.settings;
+    final after = change.applied(before);
+    _settings.add((group.id, after));
+    try {
+      return await _do('settings ${group.id[0]}', () {
+        final index = groups.indexWhere((g) => g.id == group.id);
+        if (index >= 0) {
+          groups[index] = groups[index].deepCopy()..settings = after;
+        }
+        return after;
       });
+    } on Object {
+      _settings.add((group.id, before));
+      rethrow;
+    }
+  }
+
+  @override
+  Future<pb.ListGroupsResponse> listGroups({
+    String pageToken = '',
+    bool archivedOnly = false,
+  }) => _do(pageToken.isEmpty ? 'list' : 'list $pageToken', () {
+    if (archivedOnly) {
+      return pb.ListGroupsResponse(
+        groups: groups.where((g) => g.settings.archived),
+      );
+    }
+    if (pageSize <= 0) return pb.ListGroupsResponse(groups: groups);
+    final from = pageToken.isEmpty ? 0 : int.parse(pageToken);
+    final to = (from + pageSize).clamp(0, groups.length);
+    return pb.ListGroupsResponse(
+      groups: groups.sublist(from, to),
+      nextPageToken: to < groups.length ? '$to' : '',
+    );
+  });
 
   /// What [openStored] answers.
   GroupThread? storedThread;

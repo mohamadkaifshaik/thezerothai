@@ -11,6 +11,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
+import '../../domain/chat_settings.dart';
 import '../../domain/conversation_id.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/thread_poller.dart';
@@ -514,7 +515,8 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
     if (row.state == header.state &&
         row.folder == header.folder &&
-        row.canReply == header.canReply) {
+        row.canReply == header.canReply &&
+        row.settings == header.settings) {
       return;
     }
     emit(
@@ -522,7 +524,8 @@ class ThreadCubit extends Cubit<ThreadState> {
         conversation: header.deepCopy()
           ..state = row.state
           ..folder = row.folder
-          ..canReply = row.canReply,
+          ..canReply = row.canReply
+          ..settings = row.settings,
       ),
     );
   }
@@ -1006,6 +1009,21 @@ class ThreadCubit extends Cubit<ThreadState> {
       return null;
     } on AppException catch (error, stack) {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+      return error;
+    }
+  }
+
+  /// Mutes or unmutes the chat for the caller (`inbox_organize`). The header
+  /// follows the cached row; null on success, else what went wrong.
+  Future<AppException?> updateChatSettings(ChatSettingsChange change) async {
+    try {
+      await _repository.updateChatSettings(
+        idempotencyKey: _uuid.v4(),
+        conversationId: conversationId,
+        change: change,
+      );
+      return null;
+    } on AppException catch (error) {
       return error;
     }
   }

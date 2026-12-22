@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
+import '../../domain/chat_settings.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 
 /// Automatic refreshes on app resume happen at most this often (60 s).
@@ -40,6 +42,7 @@ class ConversationsState {
     this.loadingMore = false,
     this.loadMoreFailed = false,
     this.requestCount,
+    this.archivedCount = 0,
     this.error,
     this.notice,
     this.previews = const {},
@@ -72,6 +75,9 @@ class ConversationsState {
   /// ever received.
   final int? requestCount;
 
+  /// Archived conversations, as the server last said (INBOX only).
+  final int archivedCount;
+
   /// Blocking error (nothing cached).
   final AppException? error;
 
@@ -88,6 +94,7 @@ class ConversationsState {
     bool? loadingMore,
     bool? loadMoreFailed,
     Object? requestCount = _keep,
+    int? archivedCount,
     Object? error = _keep,
     Object? notice = _keep,
     Map<String, ConversationPreview>? previews,
@@ -105,6 +112,7 @@ class ConversationsState {
       requestCount: identical(requestCount, _keep)
           ? this.requestCount
           : requestCount as int?,
+      archivedCount: archivedCount ?? this.archivedCount,
       error: identical(error, _keep) ? this.error : error as AppException?,
       notice: identical(notice, _keep) ? this.notice : notice as AppException?,
     );
@@ -364,6 +372,28 @@ class ConversationsCubit extends Cubit<ConversationsState> {
     }
   }
 
+  /// Pins, archives or mutes [conversationId] (`inbox_organize`). The list
+  /// follows the cache, which changes at once and back on a refusal; answers
+  /// what went wrong, or null.
+  Future<AppException?> updateChatSettings(
+    String conversationId,
+    ChatSettingsChange change,
+  ) async {
+    try {
+      await _repository.updateChatSettings(
+        idempotencyKey: const Uuid().v4(),
+        conversationId: conversationId,
+        change: change,
+      );
+      return null;
+    } on AppException catch (error) {
+      return error;
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('chatSettings'), stack);
+      return const UnknownApiException('Something went wrong.');
+    }
+  }
+
   void _failed(AppException error) {
     if (state.hasConversations) {
       emit(state.copyWith(notice: error));
@@ -432,6 +462,7 @@ class ConversationsCubit extends Cubit<ConversationsState> {
         requestCount: _isInbox && snapshot.requestCount != null
             ? snapshot.requestCount
             : state.requestCount,
+        archivedCount: snapshot.archivedCount,
         knownEncrypted: known,
         previews: kept,
       ),

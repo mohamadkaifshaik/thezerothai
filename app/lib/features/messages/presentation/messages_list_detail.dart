@@ -158,11 +158,12 @@ class ConversationsListPane extends StatelessWidget {
   final String? selectedGroupId;
   final bool split;
 
-  bool get _requests => folder == Folder.FOLDER_REQUESTS;
+  /// Every folder but the inbox travels with the thread it opened.
+  Folder? get _extra => folder == Folder.FOLDER_INBOX ? null : folder;
 
   void _open(BuildContext context, String id) {
     final location = AppRouter.messagePath(id);
-    final extra = _requests ? Folder.FOLDER_REQUESTS : null;
+    final extra = _extra;
     if (!split) {
       unawaited(context.push<void>(location, extra: extra));
       return;
@@ -209,6 +210,9 @@ class ConversationsListPane extends StatelessWidget {
                 : null,
             onOpenRequests: split
                 ? () => context.go(AppRouter.messageRequestsPath)
+                : null,
+            onOpenArchive: split
+                ? () => context.go(AppRouter.messageArchivedPath)
                 : null,
             onBack: split ? () => context.go(AppRouter.messagesPath) : null,
             storage: split ? session.bucketFor(folder) : null,

@@ -259,3 +259,23 @@ func (f *fakeGroups) DeleteGroupTreePage(_ context.Context, gid string) (int, er
 	}
 	return n, nil
 }
+
+func (f *fakeGroups) ListOrganizedGroups(_ context.Context, uid, field string, limit int) ([]GroupRow, error) {
+	var rows []GroupRow
+	for id, g := range f.groups {
+		by := g.PinnedBy
+		if field == groupsArchived {
+			by = g.ArchivedBy
+		}
+		if slices.Contains(by, uid) {
+			rows = append(rows, GroupRow{ID: id, GroupDoc: cloneGroup(g)})
+		}
+	}
+	sortGroupRows(rows)
+	return rows[:min(len(rows), limit)], f.err
+}
+
+func (f *fakeGroups) CountArchivedGroups(ctx context.Context, uid string) (int64, error) {
+	rows, err := f.ListOrganizedGroups(ctx, uid, groupsArchived, maxArchivedCount)
+	return int64(len(rows)), err
+}

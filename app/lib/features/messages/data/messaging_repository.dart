@@ -12,6 +12,7 @@ import '../../../core/network/rate_limit_hold.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../posts/domain/posts_feature_flag.dart' show kFeaturePosts;
+import '../domain/chat_settings.dart';
 import '../domain/conversation_id.dart';
 import '../domain/e2ee/pipeline/e2ee_types.dart' show E2eePipelineError;
 import '../domain/messaging_feature_flag.dart';
@@ -1290,6 +1291,38 @@ class MessagingRepository {
     return ttl;
   }
 
+  /// Pins, archives or mutes [conversationId] for the caller alone
+  /// (`inbox_organize`). The cached row changes at once; a refusal puts it back
+  /// and is rethrown.
+  Future<void> updateChatSettings({
+    required String idempotencyKey,
+    required String conversationId,
+    required ChatSettingsChange change,
+  }) async {
+    final session = _store.session;
+    final before = (await _store.conversation(conversationId))?.settings;
+    Future<void> show(pb.ChatSettings settings) async {
+      await _store.setChatSettings(conversationId, settings, session: session);
+      _notifyConversationsChanged();
+    }
+
+    if (before != null) await show(change.applied(before));
+    try {
+      final response = await _gate.runRead(
+        () => _apiClient.messaging.updateChatSettings(
+          change.request(
+            idempotencyKey: idempotencyKey,
+            conversationId: conversationId,
+          ),
+        ),
+      );
+      await show(response.settings);
+    } on Object {
+      if (before != null) await show(before);
+      rethrow;
+    }
+  }
+
   /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.
   Future<pb.CreateRealtimeTicketResponse> createRealtimeTicket() =>
       _gate.runRead(
@@ -1388,7 +1421,11 @@ class MessagingRepository {
         ),
       ),
     );
-    _reportServerRows(page.conversations, session, fromList: true);
+    _reportServerRows(
+      [...page.conversations, ...page.pinned],
+      session,
+      fromList: true,
+    );
     return page;
   }
 

@@ -299,6 +299,9 @@ func (r *FirestoreRepo) RewriteConversation(ctx context.Context, uid, convID str
 			if _, ok := conv.ClearedKey[uid]; ok {
 				ups = append(ups, firestore.Update{FieldPath: firestore.FieldPath{"clearedKey", uid}, Value: firestore.Delete})
 			}
+			if _, ok := conv.MutedUntil[uid]; ok {
+				ups = append(ups, firestore.Update{FieldPath: firestore.FieldPath{"mutedUntil", uid}, Value: firestore.Delete})
+			}
 			b := store.NewFirestoreTxBatch(tx)
 			b.Update(r.convRef(convID), ups)
 			return b.Err()

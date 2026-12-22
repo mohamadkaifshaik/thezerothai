@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,6 +11,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/message_outbox.dart' show OutboxLease;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
+import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
 import '../../domain/thread_poller.dart';
 import '../domain/group_chats.dart';
@@ -26,11 +28,17 @@ class GroupListState {
     this.previews = const {},
     this.nextPageToken = '',
     this.loadingMore = false,
+    this.archivedCount = 0,
     this.error,
   });
 
   final bool loading;
+
+  /// Pinned groups from further down come with the first page.
   final List<pb.Group> groups;
+
+  /// Archived groups, as the server last said.
+  final int archivedCount;
 
   /// Group id => the local newest message (encrypted groups only).
   final Map<String, GroupLocalPreview> previews;
@@ -48,9 +56,11 @@ class GroupListState {
     Map<String, GroupLocalPreview>? previews,
     String? nextPageToken,
     bool? loadingMore,
+    int? archivedCount,
     String? error,
     bool clearError = false,
   }) => GroupListState(
+    archivedCount: archivedCount ?? this.archivedCount,
     loading: loading ?? this.loading,
     groups: groups ?? this.groups,
     previews: previews ?? this.previews,
@@ -61,9 +71,43 @@ class GroupListState {
 }
 
 class GroupListCubit extends Cubit<GroupListState> {
-  GroupListCubit(this._chats) : super(const GroupListState());
+  GroupListCubit(this._chats, {this.archivedOnly = false})
+    : super(const GroupListState()) {
+    _settings = _chats.settingsChanged.listen(
+      (change) => _applySettings(change.$1, change.$2),
+    );
+  }
 
   final GroupChats _chats;
+
+  /// The groups of the archive alone.
+  final bool archivedOnly;
+  late final StreamSubscription<(String, pb.ChatSettings)> _settings;
+
+  void _applySettings(String groupId, pb.ChatSettings settings) {
+    final index = state.groups.indexWhere((g) => g.id == groupId);
+    if (isClosed || index < 0) return;
+    final old = state.groups[index];
+    final moved = old.settings.archived == settings.archived
+        ? 0
+        : (settings.archived ? 1 : -1);
+    emit(
+      state.copyWith(
+        archivedCount: math.max(0, state.archivedCount + moved),
+        groups: [...state.groups]
+          ..[index] = (old.deepCopy()
+            ..settings = settings
+            ..callerMuted = settings.muted),
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    unawaited(_settings.cancel());
+    return super.close();
+  }
+
   int _generation = 0;
 
   /// Pages in [state]: 1 after [load], one more per [loadMore].
@@ -75,15 +119,17 @@ class GroupListCubit extends Cubit<GroupListState> {
     final generation = ++_generation;
     emit(state.copyWith(loading: true));
     try {
-      final resp = await _chats.listGroups();
+      final resp = await _chats.listGroups(archivedOnly: archivedOnly);
       if (isClosed || generation != _generation) return;
-      final previews = await _previews(resp.groups);
+      final groups = [...resp.groups, ...resp.pinned];
+      final previews = await _previews(groups);
       if (isClosed || generation != _generation) return;
       _pages = 1;
       emit(
         GroupListState(
           loading: false,
-          groups: resp.groups,
+          groups: groups,
+          archivedCount: resp.archivedCount.toInt(),
           previews: previews,
           nextPageToken: resp.nextPageToken,
         ),
@@ -154,16 +200,20 @@ class GroupListCubit extends Cubit<GroupListState> {
     try {
       final resp = await _chats.listGroups();
       if (isClosed || generation != _generation) return;
-      final previews = await _previews(resp.groups);
+      final groups = [...resp.groups, ...resp.pinned];
+      final previews = await _previews(groups);
       if (isClosed || generation != _generation) return;
-      final fresh = {for (final g in resp.groups) g.id};
+      final fresh = {for (final g in groups) g.id};
       emit(
         state.copyWith(
           loadingMore: false,
+          archivedCount: resp.archivedCount.toInt(),
           groups: [
-            ...resp.groups,
+            ...groups,
+            // Every pinned group is in the answer: these are not any more.
             for (final g in state.groups)
-              if (!fresh.contains(g.id)) g,
+              if (!fresh.contains(g.id))
+                g.settings.pinned ? (g.deepCopy()..settings.pinned = false) : g,
           ],
           previews: {...state.previews, ...previews},
         ),
@@ -720,6 +770,22 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     if (!isClosed && thread != null && thread.group.id == updated.id) {
       emit(state.copyWith(thread: thread.withGroup(updated)));
     }
+  });
+
+  /// Mutes or unmutes the group for this person (`inbox_organize`).
+  Future<bool> updateChatSettings(ChatSettingsChange change) => _run((g) async {
+    final settings = await _chats.updateChatSettings(g, change);
+    final thread = state.thread;
+    if (isClosed || thread == null || thread.group.id != g.id) return;
+    emit(
+      state.copyWith(
+        thread: thread.withGroup(
+          thread.group.deepCopy()
+            ..settings = settings
+            ..callerMuted = settings.muted,
+        ),
+      ),
+    );
   });
 
   /// The group's disappearing-messages timer on this device.

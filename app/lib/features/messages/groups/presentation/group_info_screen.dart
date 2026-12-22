@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +9,10 @@ import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
     show kMessageTimerTitle, messageTimerLabel;
+import '../../domain/messaging_feature_flag.dart' show kFeatureInboxOrganize;
+import '../../presentation/widgets/chat_row_actions.dart';
 import '../../presentation/widgets/message_timer_sheet.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
 import 'group_copy.dart';
@@ -60,6 +65,24 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  /// With `inbox_organize` a mute can end by itself.
+  Future<void> _mute(GroupThreadCubit cubit, bool on) async {
+    final organized =
+        context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
+          kFeatureInboxOrganize,
+        ) ??
+        false;
+    if (!organized) {
+      await cubit.updateSettings(muted: on);
+      return;
+    }
+    final change = await chatChangeOf(
+      context,
+      on ? ChatAction.mute : ChatAction.unmute,
+    );
+    if (change != null) await cubit.updateChatSettings(change);
   }
 
   Future<String?> _editText(
@@ -314,9 +337,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     : Icons.notifications_none_outlined,
               ),
               title: const Text(kGroupMuteTitle),
-              subtitle: const Text(kGroupMuteSubtitle),
+              subtitle: Text(
+                chatMutedUntilText(context, group.settings) ??
+                    kGroupMuteSubtitle,
+              ),
               value: group.callerMuted,
-              onChanged: busy ? null : (v) => cubit.updateSettings(muted: v),
+              onChanged: busy ? null : (on) => unawaited(_mute(cubit, on)),
             ),
             if (group.callerIsAdmin)
               SwitchListTile(

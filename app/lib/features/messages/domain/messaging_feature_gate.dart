@@ -15,6 +15,9 @@ const kMessagingLimitDmNewDaily = 'dm_new_daily';
 /// has passed.
 const kMessagingLimitEditWindow = 'edit_window';
 
+/// The same of UpdateChatSettings, for a pin past the most chats.
+const kMessagingLimitPinnedChats = 'pinned_chats';
+
 /// What Messages offers the caller: everything, the clean-up subset
 /// (list, read, mark-read, delete, report, block; no sending), or nothing.
 enum MessagingAccess { full, readOnly, hidden }
@@ -137,6 +140,7 @@ class MessagingFeatureGate extends ServiceFeatureGate {
   bool _isSubFeature(FeatureDisabledException exception) =>
       exception.feature == kFeatureDmPostShare ||
       exception.feature == kFeatureDmShareCheck ||
+      exception.feature == kFeatureInboxOrganize ||
       exception.feature == kFeatureE2eeDm;
 
   /// Reports an unexpected failure outside an API call (a step name only,

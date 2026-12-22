@@ -102,9 +102,8 @@ class ConversationsSession {
   @visibleForTesting
   ConversationsCubit? ifCreated(Folder folder) => _cubits[_key(folder)];
 
-  static Folder _key(Folder folder) => folder == Folder.FOLDER_REQUESTS
-      ? Folder.FOLDER_REQUESTS
-      : Folder.FOLDER_INBOX;
+  static Folder _key(Folder folder) =>
+      folder == Folder.FOLDER_UNSPECIFIED ? Folder.FOLDER_INBOX : folder;
 
   /// Sign-out or an account switch: forget both folders and their scroll
   /// memory (the next account reads fresh, empty cubits).

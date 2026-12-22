@@ -346,7 +346,12 @@ func (s *service) afterSend(ctx context.Context, uid string, in sendInput, res S
 				At:             res.Msg.CreatedAt,
 			})
 		} else {
-			if !res.RecipientInRequests && !res.Silent {
+			// A chat the recipient muted: the silent nudge, so their open app still shows the message.
+			muted := res.Muted && s.organizes(in.peer)
+			if muted {
+				s.d.Events.ConversationSynced(ctx, SyncEvent{ActorUID: uid, RecipientUIDs: []string{in.peer}, ConversationID: in.convID, At: res.Msg.CreatedAt})
+			}
+			if !res.RecipientInRequests && !res.Silent && !muted {
 				s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: in.peer, ConversationID: in.convID, MessageID: MessageID(uid, in.key), At: res.Msg.CreatedAt})
 			}
 			// Notify the sender's other devices on encrypted sends (including mls_init).
@@ -477,7 +482,7 @@ func (in sendInput) addressedConv() string {
 // isTxOp reports the ops of failure that run a Firestore transaction (the ops whose busy answer is safe to retry: they carry an
 // idempotency key or are idempotent by state). Any other op, ListMessages above all, is a read path.
 func isTxOp(op string) bool {
-	return op == "send" || op == "accept" || op == "delete" || op == "commit" || op == "edit_message" || op == "set_message_timer" || op == opGroupWrite
+	return op == "send" || op == "accept" || op == "delete" || op == "commit" || op == "edit_message" || op == "set_message_timer" || op == opGroupWrite || op == kindChatSettings
 }
 
 // failure is the tail every RPC's error mapper shares (mapErr, messagesErr, lifecycleErr), reached after the mapper's own

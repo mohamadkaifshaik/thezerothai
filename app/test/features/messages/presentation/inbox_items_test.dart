@@ -49,12 +49,61 @@ void main() {
       final items = mergeInbox(
         conversations: [conv('1', minutesAgo: 1, snippet: 'a')],
         conversationsHaveMore: false,
-        groups: [grp('a', 10), grp('b', 60)],
+        groups: [
+          grp('a', 10),
+          grp('b', 60)..settings = pb.ChatSettings(pinned: true),
+        ],
         groupsHaveMore: false,
-        pinnedGroups: {'b' * 32},
+        organized: true,
       );
       expect(keys(items), ['g:b', 'c:1', 'g:a']);
       expect(items.first.pinned, isTrue);
+    });
+
+    group('organized', () {
+      List<String> merged({
+        bool organized = true,
+        bool archive = false,
+        String query = '',
+        bool more = false,
+      }) => keys(
+        mergeInbox(
+          conversations: [
+            conv('1', minutesAgo: 1, snippet: 'a'),
+            conv('2', minutesAgo: 5, snippet: 'b')
+              ..settings = pb.ChatSettings(archived: true),
+            conv('3', minutesAgo: 900, snippet: 'c')
+              ..settings = pb.ChatSettings(pinned: true),
+          ],
+          conversationsHaveMore: more,
+          groups: [
+            grp('a', 10),
+            grp('b', 20)..settings = pb.ChatSettings(archived: true),
+          ],
+          groupsHaveMore: false,
+          organized: organized,
+          archive: archive,
+          query: query,
+        ),
+      );
+
+      test('the archive and the inbox share nothing; off, nothing is hidden '
+          'or pinned', () {
+        expect(merged(), ['c:3', 'c:1', 'g:a']);
+        expect(merged(archive: true), ['c:2', 'g:b']);
+        expect(merged(organized: false), ['c:1', 'c:2', 'g:a', 'g:b', 'c:3']);
+      });
+
+      test('a name searched in the inbox finds archived chats too', () {
+        expect(merged(query: 'peer 2'), ['c:2']);
+        expect(merged(query: 'group b'), ['g:b']);
+        expect(merged(archive: true, query: 'peer 1'), isEmpty);
+      });
+
+      test('a pinned chat from further down does not let older groups in '
+          'early', () {
+        expect(merged(more: true), ['c:3', 'c:1']);
+      });
     });
 
     test('while chats have more pages, older groups wait (no reorder as '
