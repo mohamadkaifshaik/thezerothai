@@ -45,7 +45,11 @@ const _out = String.fromEnvironment('MESSAGES_BENCH_OUT');
 const _latency = Duration(milliseconds: 80);
 
 /// Openings of each thread and inbox; the median counts.
-const _runs = 5;
+const _runs = int.fromEnvironment('MESSAGES_BENCH_RUNS', defaultValue: 5);
+
+/// Only the first look at one-to-one threads (scripts/bench-messages-phone.sh):
+/// on a phone a frame waits for the display, so the frame times say nothing.
+const _openOnly = bool.fromEnvironment('MESSAGES_BENCH_OPEN_ONLY');
 
 /// A third of the frames of one scroll.
 const _frames = 240;
@@ -255,12 +259,14 @@ void _benchmarks() {
       (tester) => tester.runAsync(() => _oneToOne(tester, n, count: count)),
       timeout: const Timeout(Duration(minutes: 5)),
     );
+    if (_openOnly) continue;
     testWidgets(
       'group, $n messages${count ? '' : ' (warm-up)'}',
       (tester) => tester.runAsync(() => _group(tester, n, count: count)),
       timeout: const Timeout(Duration(minutes: 5)),
     );
   }
+  if (_openOnly) return;
   testWidgets(
     'inbox of 50 chats',
     (tester) => tester.runAsync(() => _inbox(tester)),
@@ -321,6 +327,20 @@ Future<void> _oneToOne(
     answers = server.calls.length;
     await _quiet(tester);
     openRows = cipher.messagesOpened - before;
+  }
+  if (_openOnly) {
+    if (count) {
+      _record('one-to-one', n, {
+        'first_paint_ms': _ms(_median(paints)),
+        'rows_on_open': openRows,
+        'first_paints_ms': [for (final p in paints) _ms(p)],
+      });
+    }
+    await tester.pumpWidget(const SizedBox());
+    await _quiet(tester, 200);
+    await rig.database.close();
+    await h.dispose();
+    return;
   }
 
   Future<int> incoming(int i) async {
