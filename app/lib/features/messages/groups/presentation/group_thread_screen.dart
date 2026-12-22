@@ -89,7 +89,8 @@ class GroupThreadScreen extends StatefulWidget {
   State<GroupThreadScreen> createState() => _GroupThreadScreenState();
 }
 
-class _GroupThreadScreenState extends State<GroupThreadScreen> {
+class _GroupThreadScreenState extends State<GroupThreadScreen>
+    with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   final _composerFocus = FocusNode(debugLabel: 'group composer');
@@ -125,6 +126,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _cubit = context.read<GroupThreadCubit>();
     _showDraft();
@@ -161,11 +163,29 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Covered by another page (the group's info): not on screen.
+    _routeVisible = TickerMode.valuesOf(context).enabled;
+    _syncVisible();
     _lendSideColumn(context.read<GroupThreadCubit>());
+  }
+
+  bool _appVisible = true;
+  bool _routeVisible = true;
+
+  void _syncVisible() => _cubit.setVisible(_appVisible && _routeVisible);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // `inactive` is a system sheet or an unfocused desktop window: still on
+    // screen.
+    if (state == AppLifecycleState.inactive) return;
+    _appVisible = state == AppLifecycleState.resumed;
+    _syncVisible();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _highlightTimer?.cancel();
     _sideColumn.dispose();
     _scroll.dispose();
@@ -194,7 +214,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   /// Called with each new state: places the unread divider once and counts
   /// messages that arrive while scrolled up.
   void _onThread(GroupThread thread) {
-    if (!_anchorSet) {
+    // How many are unread is the server's to say.
+    if (!_anchorSet && !thread.stored) {
       _anchorSet = true;
       final unread = thread.group.unreadCount.toInt();
       _unreadFrom = groupUnreadAnchor(thread.items, unread);
@@ -603,48 +624,54 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                       !(thread.trust?.trusted ?? true))
                     const _Notice(text: kGroupUntrusted),
                   Expanded(
-                    child: Stack(
-                      children: [
-                        ListView.builder(
-                          controller: _scroll,
-                          reverse: true,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: rows.length + (state.loadingOlder ? 1 : 0),
-                          findChildIndexCallback: (key) =>
-                              key is ValueKey<String>
-                              ? indexOfKey[key.value]
-                              : null,
-                          itemBuilder: (context, i) {
-                            if (i == rows.length) {
-                              return const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Center(
-                                  child: SizedBox.square(
-                                    dimension: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                    child: Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: (_) => cubit.noteInput(),
+                      onPointerSignal: (_) => cubit.noteInput(),
+                      child: Stack(
+                        children: [
+                          ListView.builder(
+                            controller: _scroll,
+                            reverse: true,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount:
+                                rows.length + (state.loadingOlder ? 1 : 0),
+                            findChildIndexCallback: (key) =>
+                                key is ValueKey<String>
+                                ? indexOfKey[key.value]
+                                : null,
+                            itemBuilder: (context, i) {
+                              if (i == rows.length) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Center(
+                                    child: SizedBox.square(
+                                      dimension: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     ),
                                   ),
-                                ),
+                                );
+                              }
+                              final row = rows[i];
+                              return KeyedSubtree(
+                                key: ValueKey(row.key),
+                                child: _row(context, cubit, thread, row, byId),
                               );
-                            }
-                            final row = rows[i];
-                            return KeyedSubtree(
-                              key: ValueKey(row.key),
-                              child: _row(context, cubit, thread, row, byId),
-                            );
-                          },
-                        ),
-                        if (_away)
-                          PositionedDirectional(
-                            end: 12,
-                            bottom: 12,
-                            child: _JumpButton(
-                              count: _newWhileAway,
-                              onPressed: _jumpToNewest,
-                            ),
+                            },
                           ),
-                      ],
+                          if (_away)
+                            PositionedDirectional(
+                              end: 12,
+                              bottom: 12,
+                              child: _JumpButton(
+                                count: _newWhileAway,
+                                onPressed: _jumpToNewest,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   SafeArea(
@@ -662,7 +689,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                           draft: draft,
                           enabled: !blocked,
                           busy: state.sending,
-                          onChanged: (_) {},
+                          onChanged: (_) => cubit.noteInput(),
                           onSubmit: blocked || state.sending || !draft.canPost
                               ? null
                               : () => _submit(cubit),

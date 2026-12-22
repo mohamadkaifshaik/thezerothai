@@ -9,11 +9,8 @@ part of 'encrypted_messaging_impl.dart';
 /// 60 ASCII digits (12 groups of 5).
 final RegExp _codeShape = RegExp(r'^[0-9]{60}$');
 
-/// Rows per vault read of previews and search.
+/// Rows per vault read of a search.
 const int _readPage = 50;
-
-/// The pages a preview reads past system rows before it gives `generic`.
-const int _previewPages = 4;
 
 const SecurityCode _noCode = SecurityCode(reason: NoCodeReason.unavailable);
 
@@ -101,44 +98,45 @@ extension _Reads on EncryptedMessagingImpl {
   ) async {
     final parts = _pipeline.parts;
     if (parts == null) return const {};
-    final out = <String, ConversationPreview>{};
-    for (final id in conversationIds.toSet()) {
-      if (!parts.live) return const {};
-      if (!_knows(parts, id)) continue;
-      try {
-        final generic = await parts.unacceptedIncoming(id);
-        final newest = generic ? null : await _newestMessage(parts.vault, id);
-        out[id] = previewOf(newest, genericOnly: generic);
-      } on Object catch (e, s) {
-        if (EncryptedMessagingImpl._isBug(e)) {
-          _pipeline.reportPortError('port.previews', s);
-        }
+    final found = await Future.wait([
+      for (final id in conversationIds.toSet())
+        if (_knows(parts, id)) _preview(parts, id),
+    ]);
+    if (!parts.live) return const {};
+    return {for (final (id, preview) in found) id: ?preview};
+  }
+
+  /// Null when it could not be read.
+  Future<(String, ConversationPreview?)> _preview(
+    PipelineParts parts,
+    String id,
+  ) async {
+    try {
+      final generic = await parts.unacceptedIncoming(id);
+      final newest = generic ? null : await _newestMessage(parts.vault, id);
+      return (id, previewOf(newest, genericOnly: generic));
+    } on Object catch (e, s) {
+      if (EncryptedMessagingImpl._isBug(e)) {
+        _pipeline.reportPortError('port.previews', s);
       }
+      return (id, null);
     }
-    return out;
   }
 
   bool _knows(PipelineParts parts, String id) =>
       parts.known.isLoadedFor(parts.vault) && parts.known.contains(id);
 
-  /// The newest message row (never a system row) after `cleared_at`.
+  /// The newest message row (never a system row) after `cleared_at`: the one
+  /// row a preview opens (U6).
   Future<StoredMessage?> _newestMessage(SecureVault vault, String id) async {
     final cleared = (await vault.conversation(id))?.sync.clearedAtMicros;
-    String? before;
-    for (var page = 0; page < _previewPages; page++) {
-      final rows = await vault.messages(
-        id,
-        limit: _readPage,
-        beforeSortKey: before,
-      );
-      for (final r in rows) {
-        if (cleared != null && r.createdAtMicros <= cleared) return null;
-        if (r.kind == StoredMessageKind.message) return r;
-      }
-      if (rows.length < _readPage) return null;
-      before = rows.last.sortKey;
-    }
-    return null;
+    final newest = (await vault.messages(
+      id,
+      limit: 1,
+      onlyKind: StoredMessageKind.message,
+    )).firstOrNull;
+    if (newest == null) return null;
+    return cleared != null && newest.createdAtMicros <= cleared ? null : newest;
   }
 
   /// R14: a case-insensitive substring scan of visible, check-ok message

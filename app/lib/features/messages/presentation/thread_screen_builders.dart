@@ -77,7 +77,12 @@ extension _ThreadViewBuilders on _ThreadViewState {
     required EncryptionAccess encryption,
   }) {
     final noVault = _noVault(state, status);
+    // What the vault holds is shown while the server has not answered, or
+    // cannot be reached, whatever else is known of the conversation (R6).
+    final stored = state.encrypted && !noVault && state.entries.isNotEmpty;
     switch (state.status) {
+      case ThreadStatus.loading || ThreadStatus.error when stored:
+        break;
       case ThreadStatus.unavailable:
         return const Center(
           child: AppEmptyView(
@@ -260,214 +265,220 @@ extension _ThreadViewBuilders on _ThreadViewState {
           onPointerDown: (_) => cubit.noteInput(),
           onPointerSignal: (_) => cubit.noteInput(),
           child: CustomScrollView(
-            shrinkWrap: state.encrypted,
             reverse: true,
             controller: _controller,
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-              SliverSemantics(
-                role: SemanticsRole.list,
-                label: 'Messages',
-                sliver: SliverList.builder(
-                  itemCount: outgoing.length + items.length,
-                  findChildIndexCallback: (key) {
-                    if (key is! ValueKey<String>) return null;
-                    return indexOfKey[key.value];
-                  },
-                  itemBuilder: (context, index) {
-                    if (index < outgoing.length) {
-                      final row = outgoing[index];
-                      // Own messages stack: the gap shows only above the
-                      // first of a run.
-                      final olderIsOwn = index + 1 < outgoing.length
-                          ? true
-                          : items.isNotEmpty &&
-                                items.first is MessageItem &&
-                                (items.first as MessageItem).message.fromSelf;
+              _topWhenShort(state.encrypted, [
+                SliverSemantics(
+                  role: SemanticsRole.list,
+                  label: 'Messages',
+                  sliver: SliverList.builder(
+                    itemCount: outgoing.length + items.length,
+                    findChildIndexCallback: (key) {
+                      if (key is! ValueKey<String>) return null;
+                      return indexOfKey[key.value];
+                    },
+                    itemBuilder: (context, index) {
+                      if (index < outgoing.length) {
+                        final row = outgoing[index];
+                        // Own messages stack: the gap shows only above the
+                        // first of a run.
+                        final olderIsOwn = index + 1 < outgoing.length
+                            ? true
+                            : items.isNotEmpty &&
+                                  items.first is MessageItem &&
+                                  (items.first as MessageItem).message.fromSelf;
+                        return Semantics(
+                          key: ValueKey(keys[index]),
+                          role: SemanticsRole.listItem,
+                          container: true,
+                          child: OutgoingBubble(
+                            message: row,
+                            onRetry: (id) => unawaited(
+                              context.read<MessageComposerCubit>().retry(id),
+                            ),
+                            topGap: olderIsOwn ? AppSpacing.xs : AppSpacing.sm,
+                          ),
+                        );
+                      }
+                      final item = items[index - outgoing.length];
+                      // One list item per row, so the list node does not
+                      // absorb the times and day labels.
                       return Semantics(
                         key: ValueKey(keys[index]),
                         role: SemanticsRole.listItem,
                         container: true,
-                        child: OutgoingBubble(
-                          message: row,
-                          onRetry: (id) => unawaited(
-                            context.read<MessageComposerCubit>().retry(id),
+                        child: switch (item) {
+                          MessageItem() => _highlighted(
+                            item.message.id,
+                            MessageBubble(
+                              message: item.message,
+                              peerName: peerName,
+                              now: _now,
+                              firstOfGroup: item.firstOfGroup,
+                              lastOfGroup: item.lastOfGroup,
+                              use24Hour: use24Hour,
+                              isMls: placeholders,
+                              seenAt: !placeholders && item.message.id == seenId
+                                  ? conversation!.peerReadAt.toDateTime()
+                                  : null,
+                              linksEnabled:
+                                  !placeholders &&
+                                  messageLinksEnabled(
+                                    conversation,
+                                    item.message,
+                                  ),
+                              onOpenLink: _openLink,
+                              onOpenPost: placeholders ? null : _openPost,
+                              onReport:
+                                  !placeholders &&
+                                      reportsEnabled &&
+                                      conversation != null &&
+                                      canReportMessage(item.message)
+                                  ? (anchor) => unawaited(
+                                      _plainMessageMenu(
+                                        anchor,
+                                        cubit,
+                                        state,
+                                        conversation,
+                                        item.message,
+                                        canReport: true,
+                                      ),
+                                    )
+                                  : null,
+                              onActions: !placeholders && conversation != null
+                                  ? (anchor) => unawaited(
+                                      _plainMessageMenu(
+                                        anchor,
+                                        cubit,
+                                        state,
+                                        conversation,
+                                        item.message,
+                                        canReport: false,
+                                      ),
+                                    )
+                                  : null,
+                            ),
                           ),
-                          topGap: olderIsOwn ? AppSpacing.xs : AppSpacing.sm,
-                        ),
-                      );
-                    }
-                    final item = items[index - outgoing.length];
-                    // One list item per row, so the list node does not
-                    // absorb the times and day labels.
-                    return Semantics(
-                      key: ValueKey(keys[index]),
-                      role: SemanticsRole.listItem,
-                      container: true,
-                      child: switch (item) {
-                        MessageItem() => _highlighted(
-                          item.message.id,
-                          MessageBubble(
-                            message: item.message,
-                            peerName: peerName,
-                            now: _now,
-                            firstOfGroup: item.firstOfGroup,
-                            lastOfGroup: item.lastOfGroup,
-                            use24Hour: use24Hour,
-                            isMls: placeholders,
-                            seenAt: !placeholders && item.message.id == seenId
-                                ? conversation!.peerReadAt.toDateTime()
-                                : null,
-                            linksEnabled:
-                                !placeholders &&
-                                messageLinksEnabled(conversation, item.message),
-                            onOpenLink: _openLink,
-                            onOpenPost: placeholders ? null : _openPost,
-                            onReport:
-                                !placeholders &&
-                                    reportsEnabled &&
-                                    conversation != null &&
-                                    canReportMessage(item.message)
-                                ? (anchor) => unawaited(
-                                    _plainMessageMenu(
-                                      anchor,
-                                      cubit,
-                                      state,
-                                      conversation,
-                                      item.message,
-                                      canReport: true,
-                                    ),
-                                  )
-                                : null,
-                            onActions: !placeholders && conversation != null
-                                ? (anchor) => unawaited(
-                                    _plainMessageMenu(
-                                      anchor,
-                                      cubit,
-                                      state,
-                                      conversation,
-                                      item.message,
-                                      canReport: false,
-                                    ),
-                                  )
-                                : null,
+                          DaySeparatorItem() => _DaySeparator(
+                            label: formatDaySeparator(item.day, _now),
                           ),
-                        ),
-                        DaySeparatorItem() => _DaySeparator(
-                          label: formatDaySeparator(item.day, _now),
-                        ),
-                        EncryptedMessageItem() => _highlighted(
-                          item.message.id,
-                          MessageBubble.encrypted(
-                            entry: item.message,
-                            peerName: peerName,
-                            now: _now,
-                            firstOfGroup: item.firstOfGroup,
-                            lastOfGroup: item.lastOfGroup,
-                            use24Hour: use24Hour,
-                            // A stranger's link is plain text until accepted.
-                            linksEnabled:
-                                item.message.mine ||
-                                (conversation != null &&
-                                    conversation.state !=
-                                        ConversationState
-                                            .CONVERSATION_STATE_REQUEST),
-                            onOpenLink: _openLink,
-                            onOpenPost: _openPost,
-                            onRetry: _retryEncrypted,
-                            onDiscard: (id) => unawaited(_discardEncrypted(id)),
-                            photo: _photoOf(
-                              cubit.conversationId,
-                              item.message,
-                              // A request's photo waits for a tap.
-                              autoLoad:
+                          EncryptedMessageItem() => _highlighted(
+                            item.message.id,
+                            MessageBubble.encrypted(
+                              entry: item.message,
+                              peerName: peerName,
+                              now: _now,
+                              firstOfGroup: item.firstOfGroup,
+                              lastOfGroup: item.lastOfGroup,
+                              use24Hour: use24Hour,
+                              // A stranger's link is plain text until accepted.
+                              linksEnabled:
                                   item.message.mine ||
                                   (conversation != null &&
                                       conversation.state !=
                                           ConversationState
                                               .CONVERSATION_STATE_REQUEST),
+                              onOpenLink: _openLink,
+                              onOpenPost: _openPost,
+                              onRetry: _retryEncrypted,
+                              onDiscard: (id) =>
+                                  unawaited(_discardEncrypted(id)),
+                              photo: _photoOf(
+                                cubit.conversationId,
+                                item.message,
+                                // A request's photo waits for a tap.
+                                autoLoad:
+                                    item.message.mine ||
+                                    (conversation != null &&
+                                        conversation.state !=
+                                            ConversationState
+                                                .CONVERSATION_STATE_REQUEST),
+                              ),
+                              onToggleReaction: _canReact(state, item.message)
+                                  ? (emoji) => unawaited(
+                                      _toggleReaction(
+                                        cubit.conversationId,
+                                        item.message,
+                                        emoji,
+                                      ),
+                                    )
+                                  : null,
+                              onReport:
+                                  reportsEnabled &&
+                                      conversation != null &&
+                                      item.message.canReport &&
+                                      !item.message.mine &&
+                                      item.message.state ==
+                                          EncryptedMessageState.visible &&
+                                      isConversationId(item.message.id)
+                                  ? (anchor) => unawaited(
+                                      _encryptedMenu(
+                                        anchor,
+                                        cubit,
+                                        state,
+                                        conversation,
+                                        item.message,
+                                        canReport: true,
+                                      ),
+                                    )
+                                  : null,
+                              onActions: conversation != null
+                                  ? (anchor) => unawaited(
+                                      _encryptedMenu(
+                                        anchor,
+                                        cubit,
+                                        state,
+                                        conversation,
+                                        item.message,
+                                        canReport: false,
+                                      ),
+                                    )
+                                  : null,
                             ),
-                            onToggleReaction: _canReact(state, item.message)
-                                ? (emoji) => unawaited(
-                                    _toggleReaction(
-                                      cubit.conversationId,
-                                      item.message,
-                                      emoji,
-                                    ),
-                                  )
-                                : null,
-                            onReport:
-                                reportsEnabled &&
-                                    conversation != null &&
-                                    item.message.canReport &&
-                                    !item.message.mine &&
-                                    item.message.state ==
-                                        EncryptedMessageState.visible &&
-                                    isConversationId(item.message.id)
-                                ? (anchor) => unawaited(
-                                    _encryptedMenu(
-                                      anchor,
-                                      cubit,
-                                      state,
-                                      conversation,
-                                      item.message,
-                                      canReport: true,
-                                    ),
-                                  )
-                                : null,
-                            onActions: conversation != null
-                                ? (anchor) => unawaited(
-                                    _encryptedMenu(
-                                      anchor,
-                                      cubit,
-                                      state,
-                                      conversation,
-                                      item.message,
-                                      canReport: false,
-                                    ),
-                                  )
-                                : null,
                           ),
-                        ),
-                        UnreadableUnsentItem() => UnreadableUnsentRow(
-                          setAside: item.setAside,
-                          onDelete: _deletingUnreadable.contains(item.handle)
-                              ? null
-                              : () => unawaited(_deleteUnreadable(item.handle)),
-                        ),
-                        SystemLineItem() => SystemLineRow(
-                          line: item.line,
-                          peerName: peerName,
-                        ),
-                        OwnDeviceAlertItem() => OwnDeviceAlert(
-                          onCheckDevices: () => unawaited(
-                            context.push<void>(
-                              AppRouter.encryptionSettingsPath,
+                          UnreadableUnsentItem() => UnreadableUnsentRow(
+                            setAside: item.setAside,
+                            onDelete: _deletingUnreadable.contains(item.handle)
+                                ? null
+                                : () =>
+                                      unawaited(_deleteUnreadable(item.handle)),
+                          ),
+                          SystemLineItem() => SystemLineRow(
+                            line: item.line,
+                            peerName: peerName,
+                          ),
+                          OwnDeviceAlertItem() => OwnDeviceAlert(
+                            onCheckDevices: () => unawaited(
+                              context.push<void>(
+                                AppRouter.encryptionSettingsPath,
+                              ),
                             ),
                           ),
-                        ),
-                        EncryptionNoteItem() => const Padding(
-                          padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
-                          child: Center(
-                            child: ConversationEncryptionNote(
-                              encrypted: true,
-                              chatBanner: true,
+                          EncryptionNoteItem() => const Padding(
+                            padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
+                            child: Center(
+                              child: ConversationEncryptionNote(
+                                encrypted: true,
+                                chatBanner: true,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                          PlaintextBoundaryItem() => const _CentredRow(
+                            child: Text(
+                              kNotEncryptedAboveText,
                               textAlign: TextAlign.center,
                             ),
                           ),
-                        ),
-                        PlaintextBoundaryItem() => const _CentredRow(
-                          child: Text(
-                            kNotEncryptedAboveText,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      },
-                    );
-                  },
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              SliverToBoxAdapter(child: _olderFooter(cubit, state)),
+                SliverToBoxAdapter(child: _olderFooter(cubit, state)),
+              ]),
             ],
           ),
         ),
@@ -520,6 +531,13 @@ extension _ThreadViewBuilders on _ThreadViewState {
         child: bubble,
       ),
     );
+  }
+
+  /// A short encrypted thread starts under the header; a plaintext one sits
+  /// above the composer.
+  static Widget _topWhenShort(bool top, List<Widget> slivers) {
+    final group = SliverMainAxisGroup(slivers: slivers);
+    return top ? SliverTopWhenShort(child: group) : group;
   }
 
   Widget _olderFooter(ThreadCubit cubit, ThreadState state) {

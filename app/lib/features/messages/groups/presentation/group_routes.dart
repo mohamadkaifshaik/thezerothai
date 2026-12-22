@@ -7,10 +7,12 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../graph/data/graph_repository.dart';
+import '../../../notifications/domain/notifications_feature_flag.dart';
 import '../../../notifications/presentation/bloc/push_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/following_people_source.dart';
 import '../../data/messaging_repository.dart';
+import '../../data/timer_thread_poller.dart';
 import '../../domain/conversation_id.dart';
 import '../../presentation/thread_route_page.dart';
 import '../domain/group_chats.dart';
@@ -96,6 +98,22 @@ class _NewGroupPage extends StatelessWidget {
   );
 }
 
+/// The poller of an open group: a one-to-one thread's, with its read limit.
+GroupPollerBuilder? _poller(BuildContext context) {
+  final messages = context.read<MessagingRepository?>();
+  if (messages == null) return null;
+  final push = context.read<PushCubit>();
+  final onboarding = context.read<OnboardingBloc>();
+  return (pull, {required pushed}) => TimerThreadPoller(
+    pull: pull,
+    rateLimitHold: messages.rateLimitHold,
+    pushCoverage: () =>
+        pushed() &&
+        push.pushCoversThreads &&
+        onboarding.state.enabledFeatures.contains(kFeatureNotifications),
+  );
+}
+
 class _GroupPage extends StatelessWidget {
   const _GroupPage({required this.groupId, required this.info});
 
@@ -118,6 +136,7 @@ class _GroupPage extends StatelessWidget {
       create: (context) => GroupThreadCubit(
         context.read<GroupChats>(),
         groupId,
+        poller: info ? null : _poller(context),
         drafts: context.read<MessagingRepository?>()?.outbox.lease(),
       )..load(),
       // A push or sync nudge for this group applies what changed (coalesced;

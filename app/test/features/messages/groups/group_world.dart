@@ -11,6 +11,7 @@ import 'package:dzeroth/core/crypto/mls_derivations.dart'
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/db/vault_database.dart';
+import 'package:dzeroth/core/vault/secure_vault.dart' show MessageRowCache;
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.dart';
@@ -25,6 +26,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as tpb;
 
 import '../../../support/fakes/fake_crypto_engine.dart';
+import '../../../support/fakes/fake_vault_cipher.dart';
 import '../../../support/rigs/vault_session_rig.dart';
 
 // People, their devices and a group server, for tests of GroupCrypto: the fake
@@ -48,6 +50,9 @@ class GroupWorld {
   final bool vault;
   final List<VaultSession> _sessions = [];
   final Map<String, VaultDatabase> databases = {};
+
+  /// The cipher of each device's first launch (it counts what it opens).
+  final Map<String, FakeVaultCipher> ciphers = {};
 
   final FakeGroupServer server;
   final FakeGroupKeys keys = FakeGroupKeys();
@@ -80,6 +85,7 @@ class GroupWorld {
         db: db,
         launchId: '$name-0',
         now: () => clock,
+        cipher: ciphers[name] = FakeVaultCipher(),
       );
       _sessions.add(session);
       _sessionOf[name] = session;
@@ -440,6 +446,7 @@ class MemoryGroupStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> messages(
     String groupId, {
     int limit = 50,
+    MessageRowCache? cache,
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
@@ -452,6 +459,7 @@ class MemoryGroupStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> reactions(
     String groupId, {
     int limit = 500,
+    MessageRowCache? cache,
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
@@ -573,7 +581,7 @@ class MemoryGroupStore implements GroupStateStore {
 
   final Map<String, List<GroupOutboxRow>> _outbox = {};
   final Map<String, (DateTime, Duration)> _holds = {};
-  final Map<String, pb.Group> _snapshots = {};
+  final Map<String, pb.ListGroupMessagesResponse> _pages = {};
 
   @override
   Future<GroupOutboxRead> outbox(String groupId) async => GroupOutboxRead(
@@ -623,15 +631,39 @@ class MemoryGroupStore implements GroupStateStore {
       _holds[key]?.$1.difference(now);
 
   @override
-  Future<Map<String, pb.Group>> snapshots() async => {..._snapshots};
+  Future<pb.ListGroupMessagesResponse?> page(String groupId) async =>
+      _pages[groupId];
 
   @override
-  Future<void> putSnapshot(pb.Group group) async =>
-      _snapshots[group.id] = group;
+  Future<List<pb.Group>> pagedGroups() async => [
+    for (final p in _pages.values) p.group,
+  ];
 
   @override
-  Future<void> deleteSnapshot(String groupId) async =>
-      _snapshots.remove(groupId);
+  Future<void> putPage(pb.ListGroupMessagesResponse page) async =>
+      _pages[page.group.id] = page;
+
+  @override
+  Future<void> deletePage(String groupId) async => _pages.remove(groupId);
+
+  @override
+  Future<Map<String, GroupStoredMessage>> feedRows(
+    String groupId,
+    Iterable<String> messageIds, {
+    MessageRowCache? cache,
+  }) async => {
+    for (final id in messageIds)
+      if (_messages[groupId]?[id] case final m? when !m.isReaction) id: m,
+  };
+
+  @override
+  Future<Set<String>> editTargets(
+    String groupId,
+    Iterable<String> messageIds,
+  ) async => {
+    for (final e in _edits.entries)
+      if (e.value.any((edit) => messageIds.contains(edit.messageId))) e.key,
+  };
 }
 
 // ------------------------------------------------------------------ server
@@ -715,6 +747,27 @@ class KillSwitch {
 class FakeGroupServer {
   /// No request gets through.
   bool offline = false;
+
+  /// Thrown at the next lists of messages, one each.
+  final List<AppException> refuseLists = [];
+
+  /// Whose messages the caller blocked.
+  String? hideSender;
+
+  /// Since tokens are no longer taken (they expire).
+  bool refuseSince = false;
+
+  /// What every request takes, and how many arrived.
+  Duration latency = Duration.zero;
+  int requests = 0;
+
+  /// One request on its way.
+  Future<void> arrive() async {
+    if (latency > Duration.zero) await Future<void>.delayed(latency);
+    if (offline) throw const NetworkException('offline');
+    requests++;
+  }
+
   final delays = <Duration>[];
   final ackKeys = <String>[];
   AppException? ackError;
@@ -937,12 +990,43 @@ class FakeGroupServer {
     return _maybeLose(_msgFor(g, m, uid));
   }
 
+  /// Messages the group already holds, oldest first; their text is not here.
+  void seed(
+    String gid,
+    List<({String id, String sender, DateTime at, bool control})> rows,
+  ) {
+    final g = groups[gid]!;
+    for (final r in rows) {
+      final seconds = r.at.millisecondsSinceEpoch ~/ 1000;
+      if (seconds >= _clock) _clock = seconds + 1;
+      g.messages.add(
+        FakeGroupMsg(
+          r.id,
+          r.sender,
+          seconds,
+          pb.SendGroupMessageRequest(
+            groupId: gid,
+            ciphertext: const [1],
+            mlsGeneration: Int64(g.generation),
+            mlsEpoch: Int64(g.epoch),
+            controlMessage: r.control,
+          ),
+        )..changedAt = ++_change,
+      );
+    }
+  }
+
   pb.ListGroupMessagesResponse list(String uid, pb.ListGroupMessagesRequest r) {
     final g = groups[r.groupId]!;
+    if (refuseLists.isNotEmpty) throw refuseLists.removeAt(0);
+    if (r.sinceToken.isNotEmpty && refuseSince) {
+      throw const ValidationException('expired', field: 'since_token');
+    }
+    if (!g.members.contains(uid)) throw const NotFoundException('group');
     final since = r.sinceToken.isEmpty ? 0 : int.parse(r.sinceToken);
     final rows = [
       for (final m in g.messages)
-        if (m.changedAt > since) m,
+        if (m.changedAt > since && m.sender != hideSender) m,
     ]..sort((a, b) => a.changedAt.compareTo(b.changedAt));
     final out = [for (final m in rows) _msgFor(g, m, uid)];
     return pb.ListGroupMessagesResponse(
@@ -1092,7 +1176,7 @@ class _Api implements GroupApi {
   final KillSwitch kill;
 
   Future<T> _run<T>(FutureOr<T> Function() call) => kill.around(() async {
-    if (s.offline) throw const NetworkException('offline');
+    await s.arrive();
     return call();
   });
 

@@ -130,6 +130,12 @@ class FakeGroupChats implements GroupChats {
         );
       });
 
+  /// What [openStored] answers.
+  GroupThread? storedThread;
+
+  @override
+  Future<GroupThread?> openStored(String groupId) async => storedThread;
+
   /// What [storedGroups] answers.
   List<pb.Group> stored = const [];
 
@@ -148,7 +154,7 @@ class FakeGroupChats implements GroupChats {
       _do('get $groupId', () => thread!.group);
 
   @override
-  Future<GroupThread> open(String groupId) =>
+  Future<GroupThread> open(String groupId, {GroupThread? after}) =>
       _do('open $groupId', () => thread!);
 
   /// What [refresh] answers next (null: reopen).
@@ -162,8 +168,11 @@ class FakeGroupChats implements GroupChats {
   final Map<String, GroupPage> olderPages = {};
 
   @override
-  Future<GroupPage> older(pb.Group group, String pageToken) =>
-      _do('older $pageToken', () => olderPages[pageToken]!);
+  Future<GroupPage> older(
+    pb.Group group,
+    String pageToken, {
+    GroupThreadSource? source,
+  }) => _do('older $pageToken', () => olderPages[pageToken]!);
 
   /// What a send, an edit, a reaction and a timer change answer: whether they
   /// were only stored to go out.

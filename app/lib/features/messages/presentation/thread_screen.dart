@@ -1,6 +1,7 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
+import 'widgets/sliver_top_when_short.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';

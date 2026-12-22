@@ -40,6 +40,13 @@ class _Thread {
   int window = kThreadPage;
   EncryptedThread? _latest;
 
+  /// What the last build opened of the window and the reactions: the next one
+  /// decrypts only the rows that are new or changed (U5). Dropped with
+  /// [_latest].
+  final MessageRowCache _rows = MessageRowCache();
+  final Map<String, (StoredMessage, List<ReactionSummary>, ThreadEntry)>
+  _entries = {};
+
   /// The conversation id of the last build (null: not known yet).
   String? _id;
 
@@ -102,7 +109,11 @@ class _Thread {
         final thread = await _build();
         if (_controller.isClosed) return;
         // m1: a build that ends after the last listener left keeps nothing.
-        if (!_controller.hasListener) return;
+        if (!_controller.hasListener) {
+          _rows.clear();
+          _entries.clear();
+          return;
+        }
         if (thread != null) {
           _latest = thread;
           _controller.add(thread);
@@ -154,6 +165,8 @@ class _Thread {
     _opened = null;
     if (id != null) _impl._pipeline.closed(id);
     _latest = null;
+    _rows.clear();
+    _entries.clear();
     _again = false;
     _clockAt = null;
     _cancelClock?.call();
@@ -238,7 +251,18 @@ class _Thread {
   Future<EncryptedThread> _read(PipelineParts parts, String id) async {
     final impl = _impl;
     final vault = parts.vault;
-    final rows = await vault.messages(id, limit: window + 1);
+    // Reactions (audit PR 3.2): the conversation's reaction rows, newest
+    // [kReactionRowsRead] (sealed content opened only for these). Read beside
+    // the window, not after it: nothing is drawn before both are here.
+    final [rows, reactionRows] = await Future.wait([
+      vault.messages(id, limit: window + 1, cache: _rows),
+      vault.messages(
+        id,
+        limit: kReactionRowsRead,
+        onlyControlKind: StoredMessageControlKind.reaction,
+        cache: _rows,
+      ),
+    ]);
     final hasMore = rows.length > window;
     final page = hasMore ? rows.sublist(0, window) : rows;
     final cleared = (await vault.conversation(id))?.sync.clearedAtMicros;
@@ -255,15 +279,13 @@ class _Thread {
     final lines =
         security.state != ConversationEncryptionState.pendingRequest &&
         !security.sentRequest;
-    // Reactions (audit PR 3.2): the conversation's reaction rows, newest
-    // [kReactionRowsRead] (sealed content opened only for these).
-    final reactions = reactionsOfStored(
-      await vault.messages(
-        id,
-        limit: kReactionRowsRead,
-        onlyControlKind: StoredMessageControlKind.reaction,
-      ),
-    );
+    final reactions = reactionsOfStored(reactionRows);
+    final shown = {
+      for (final r in rows) r.messageId,
+      for (final r in reactionRows) r.messageId,
+    };
+    _rows.retain(shown);
+    _entries.removeWhere((messageId, _) => !shown.contains(messageId));
     final entries = <ThreadEntry>[];
     final storedIds = <String>{};
     for (final r in page) {
@@ -273,9 +295,7 @@ class _Thread {
         final line = lines ? lineOfStored(r) : null;
         if (line != null) entries.add(line);
       } else {
-        entries.add(
-          entryOfStored(r, reactions: reactions[r.messageId] ?? const []),
-        );
+        entries.add(_entryOf(r, reactions[r.messageId] ?? const []));
       }
     }
     // Gate item 27: the deferred rows inside the window (all of them when
@@ -307,6 +327,20 @@ class _Thread {
       unreadableUnsent: unreadable.all,
       setAsideUnsent: unreadable.aside,
     );
+  }
+
+  /// The entry of [r], the last build's while neither the row nor its
+  /// reactions changed.
+  ThreadEntry _entryOf(StoredMessage r, List<ReactionSummary> reactions) {
+    final before = _entries[r.messageId];
+    if (before != null &&
+        identical(before.$1, r) &&
+        sameReactions(before.$2, reactions)) {
+      return before.$3;
+    }
+    final entry = entryOfStored(r, reactions: reactions);
+    _entries[r.messageId] = (r, reactions, entry);
+    return entry;
   }
 
   /// Gate item 18 (port additions): [id]'s outbox rows that do not open,

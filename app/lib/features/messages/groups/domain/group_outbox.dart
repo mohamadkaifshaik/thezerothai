@@ -539,13 +539,4 @@ extension GroupOutbox on GroupCrypto {
     if (deleted) _outboxEvents.add(GroupOutboxEvent(groupId));
     return deleted;
   }
-
-  // The groups as last read, for an app started without a network.
-
-  Future<Map<String, pb.Group>> snapshots() => _store.snapshots();
-
-  Future<void> keepSnapshot(pb.Group group) async {
-    if ((await _store.snapshots())[group.id] == group) return;
-    await _store.write(() => _store.putSnapshot(group));
-  }
 }

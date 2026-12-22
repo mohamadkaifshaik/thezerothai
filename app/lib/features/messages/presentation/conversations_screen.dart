@@ -351,6 +351,8 @@ class _ConversationsViewState extends State<ConversationsList>
     if (state == AppLifecycleState.resumed && mounted) {
       setState(() => _now = DateTime.now());
       unawaited(context.read<ConversationsCubit>().refreshIfStale());
+      final groups = _groups;
+      if (groups != null) unawaited(groups.refresh());
     }
   }
 

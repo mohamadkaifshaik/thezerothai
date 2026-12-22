@@ -1551,6 +1551,8 @@ class _RigVault implements SecureVault {
     bool includeControl = false,
     bool includeDeletedForMe = false,
     int? onlyControlKind,
+    String? onlyKind,
+    MessageRowCache? cache,
   }) async {
     await _beforeMessages();
     return _inner.messages(
@@ -1560,8 +1562,23 @@ class _RigVault implements SecureVault {
       includeControl: includeControl,
       includeDeletedForMe: includeDeletedForMe,
       onlyControlKind: onlyControlKind,
+      onlyKind: onlyKind,
+      cache: cache,
     );
   }
+
+  @override
+  Future<List<StoredMessage>> messagesById(
+    String conversationId,
+    Iterable<String> messageIds, {
+    Set<int>? controlKinds,
+    MessageRowCache? cache,
+  }) => _inner.messagesById(
+    conversationId,
+    messageIds,
+    controlKinds: controlKinds,
+    cache: cache,
+  );
 
   @override
   Future<List<({String conversationId, String messageId})>> expiredMessages(

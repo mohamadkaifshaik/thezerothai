@@ -7,6 +7,7 @@ import '../../../../core/crypto/mls_derivations.dart'
 import '../../../../core/crypto/mls_pair.dart';
 import '../../../../core/vault/secure_vault.dart';
 import '../../../../core/vault/vault_session.dart';
+import '../../../../core/vault/vault_status.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../domain/e2ee/receiver/message_edits.dart';
 import '../../domain/e2ee/sender/outbox_quarantine.dart';
@@ -40,9 +41,9 @@ const String kVaultSettingGroupRetriesPrefix = 'messages.groups.retries.';
 const String kVaultSettingGroupPendingResetPrefix =
     'messages.groups.pendingReset.';
 
-/// Prefix of the per-group vault setting with the group as last read (its name
-/// and members), so its thread opens while the server cannot be reached.
-const String kVaultSettingGroupSnapshotPrefix = 'messages.groups.snapshot.';
+/// Prefix of the per-group vault setting (sealed) with the newest page of its
+/// thread as last read, so that it is drawn before the server answers.
+const String kVaultSettingGroupPagePrefix = 'messages.groups.page.';
 
 /// Retry counts kept per group; past it the oldest go (their next failure
 /// counts from one again).
@@ -468,11 +469,13 @@ class VaultGroupStateStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> reactions(
     String groupId, {
     int limit = 500,
+    MessageRowCache? cache,
   }) async => [
     for (final m in await _vault.messages(
       groupVaultId(groupId),
       limit: limit,
       onlyControlKind: StoredMessageControlKind.reaction,
+      cache: cache,
     ))
       _fromStored(groupId, m),
   ];
@@ -481,10 +484,46 @@ class VaultGroupStateStore implements GroupStateStore {
   Future<List<GroupStoredMessage>> messages(
     String groupId, {
     int limit = 50,
+    MessageRowCache? cache,
   }) async => [
-    for (final m in await _vault.messages(groupVaultId(groupId), limit: limit))
+    for (final m in await _vault.messages(
+      groupVaultId(groupId),
+      limit: limit,
+      cache: cache,
+    ))
       _fromStored(groupId, m),
   ];
+
+  @override
+  Future<Map<String, GroupStoredMessage>> feedRows(
+    String groupId,
+    Iterable<String> messageIds, {
+    MessageRowCache? cache,
+  }) async => {
+    for (final m in await _vault.messagesById(
+      groupVaultId(groupId),
+      messageIds,
+      controlKinds: const {
+        StoredMessageControlKind.none,
+        StoredMessageControlKind.ttlUpdate,
+      },
+      cache: cache,
+    ))
+      m.messageId: _fromStored(groupId, m),
+  };
+
+  @override
+  Future<Set<String>> editTargets(
+    String groupId,
+    Iterable<String> messageIds,
+  ) async => {
+    for (final m in await _vault.messagesById(
+      groupVaultId(groupId),
+      messageIds,
+      controlKinds: const {StoredMessageControlKind.edit},
+    ))
+      ?m.targetMessageId,
+  };
 
   @override
   Future<GroupPendingCreate?> pendingCreate() async {
@@ -701,31 +740,44 @@ class VaultGroupStateStore implements GroupStateStore {
       OutboxRetryHolds.decode(await _vault.setting(OutboxRetryHolds.settingKey))
           .remaining(key, now);
 
-  @override
-  Future<Map<String, pb.Group>> snapshots() async {
-    final out = <String, pb.Group>{};
-    for (final e in (await _vault.settings(
-      kVaultSettingGroupSnapshotPrefix,
-    )).entries) {
-      try {
-        final group = pb.Group.fromBuffer(e.value);
-        if (group.id.isNotEmpty) out[group.id] = group;
-      } on Object {
-        continue;
-      }
+  static pb.ListGroupMessagesResponse? _pageOf(Uint8List? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final page = pb.ListGroupMessagesResponse.fromBuffer(raw);
+      return page.hasGroup() && page.group.id.isNotEmpty ? page : null;
+    } on Object {
+      return null;
     }
-    return out;
   }
 
   @override
-  Future<void> putSnapshot(pb.Group group) => _tx.putSetting(
-    '$kVaultSettingGroupSnapshotPrefix${group.id}',
-    group.writeToBuffer(),
+  Future<pb.ListGroupMessagesResponse?> page(String groupId) async {
+    try {
+      return _pageOf(
+        await _vault.setting('$kVaultSettingGroupPagePrefix$groupId'),
+      );
+    } on VaultCorruptException {
+      return null; // the next open reads it from the server
+    }
+  }
+
+  @override
+  Future<List<pb.Group>> pagedGroups() async => [
+    for (final raw in (await _vault.settings(
+      kVaultSettingGroupPagePrefix,
+    )).values)
+      ?_pageOf(raw)?.group,
+  ];
+
+  @override
+  Future<void> putPage(pb.ListGroupMessagesResponse page) => _tx.putSetting(
+    '$kVaultSettingGroupPagePrefix${page.group.id}',
+    page.writeToBuffer(),
   );
 
   @override
-  Future<void> deleteSnapshot(String groupId) =>
-      _tx.deleteSettings('$kVaultSettingGroupSnapshotPrefix$groupId');
+  Future<void> deletePage(String groupId) =>
+      _tx.deleteSettings('$kVaultSettingGroupPagePrefix$groupId');
 
   GroupStoredMessage _fromStored(String groupId, StoredMessage m) =>
       GroupStoredMessage(
