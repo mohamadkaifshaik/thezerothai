@@ -23,7 +23,8 @@ const (
 // read; e2ee_dm for the caller and device_id one of the caller's registered devices (one read); then one transaction: a
 // member of an encrypted group, the device moved to the pending removals when the group still lists it (its stale leaf
 // goes before anyone sends) and added to the caller's rejoin list. Already listed writes nothing. UpdatedAt does not
-// move (the inbox order is about messages); the members' clients learn of it through the sync event.
+// move (the inbox order is about messages); the members' clients learn of it through the sync event. A device that could
+// not apply a stored commit names it (bad_commit_generation, bad_commit_epoch), and the log line names its sender.
 func (s *service) RejoinGroup(ctx context.Context, uid string, req *messagingv1.RejoinGroupRequest) (*messagingv1.RejoinGroupResponse, error) {
 	gid := req.GetGroupId()
 	if err := s.groupWriteGate(ctx, uid, perCaller, kindRejoinGroup, "rejoining a group's encryption", req.GetIdempotencyKey(), &gid); err != nil {
@@ -38,6 +39,7 @@ func (s *service) RejoinGroup(ctx context.Context, uid string, req *messagingv1.
 	}
 	now := s.d.Now()
 	changed := false
+	var bad *commitPair
 	g, err := s.d.Groups.UpdateGroup(ctx, gid, func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
 		changed = false
 		if !found || !g.isMember(uid) {
@@ -46,6 +48,10 @@ func (s *service) RejoinGroup(ctx context.Context, uid string, req *messagingv1.
 		if g.Enc != groupEncMLS {
 			return nil, false, errGroupNotEncrypted
 		}
+		var err error
+		if bad, err = badCommitOf(req, *g); err != nil {
+			return nil, false, err
+		}
 		changed = g.markRejoin(uid, dev)
 		return nil, changed, nil
 	})
@@ -53,6 +59,9 @@ func (s *service) RejoinGroup(ctx context.Context, uid string, req *messagingv1.
 		return nil, s.groupErr(ctx, uid, gid, err)
 	}
 	logger.SetRequestField(ctx, fieldReplay, !changed)
+	if changed || bad != nil {
+		s.logRejoin(ctx, uid, gid, dev, g, bad)
+	}
 	if changed {
 		s.groupSynced(ctx, uid, gid, g, now)
 	}

@@ -2,7 +2,9 @@ package messaging
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -21,8 +23,26 @@ func encGroupRig(t *testing.T) *groupRig {
 	return newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On}, flags.Spec{Name: keys.FlagName, Mode: flags.On})
 }
 
-func mlsChange(sender string, welcomed ...string) *messagingv1.GroupMlsChange {
-	c := &messagingv1.GroupMlsChange{Commit: []byte("commit-" + sender), SenderDeviceId: devOf(sender, 1)}
+// testGroupMLSID is the MLS group id of the tests' groups at generation 1.
+const testGroupMLSID = "mls-group-generation-1"
+
+// mlsWire frames body as an RFC 9420 PrivateMessage: what a real commit looks like to the server.
+func mlsWire(group string, epoch uint64, contentType byte, body string) []byte {
+	vec := func(b, v []byte) []byte {
+		if len(v) < 1<<6 {
+			return append(append(b, byte(len(v))), v...)
+		}
+		return append(binary.BigEndian.AppendUint32(b, uint32(len(v))|2<<30), v...)
+	}
+	b := vec([]byte{0, 1, 0, 2}, []byte(group))
+	b = append(binary.BigEndian.AppendUint64(b, epoch), contentType)
+	b = vec(b, nil)
+	b = vec(b, []byte("sender-data"))
+	return vec(b, []byte(body))
+}
+
+func mlsChange(sender string, epoch uint64, welcomed ...string) *messagingv1.GroupMlsChange {
+	c := &messagingv1.GroupMlsChange{Commit: mlsWire(testGroupMLSID, epoch, mlsContentCommit, "commit-"+sender), SenderDeviceId: devOf(sender, 1)}
 	if len(welcomed) > 0 {
 		c.Welcome = []byte("welcome")
 		c.WelcomeDeviceIds = welcomed
@@ -37,7 +57,7 @@ func (r *groupRig) createEnc(t *testing.T, members ...string) *messagingv1.Group
 		devs = append(devs, devOf(m, 1))
 	}
 	devs = append(devs, devOf(alice, 2))
-	resp, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "Secret", MemberIds: members, MlsInit: mlsChange(alice, devs...)})
+	resp, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "Secret", MemberIds: members, MlsInit: mlsChange(alice, 0, devs...)})
 	if err != nil {
 		t.Fatalf("CreateGroup encrypted: %v", err)
 	}
@@ -59,7 +79,7 @@ func TestEncryptedGroup_CreateStoresCommitWelcomesAndPair(t *testing.T) {
 			t.Errorf("member %s device_ids = %v, want %d", m.GetUser().GetUserId(), m.GetDeviceIds(), want)
 		}
 	}
-	if c, ok := r.groups.commits[g.GetId()][0]; !ok || string(c.Data) != "commit-"+alice {
+	if c, ok := r.groups.commits[g.GetId()][commitPair{1, 0}]; !ok || !strings.Contains(string(c.Data), "commit-"+alice) || c.SenderDevice != devOf(alice, 1) {
 		t.Errorf("commits = %+v, want the init commit built on epoch 0", r.groups.commits[g.GetId()])
 	}
 	for _, u := range []string{bob, gCarol} {
@@ -76,9 +96,9 @@ func TestEncryptedGroup_CreateStoresCommitWelcomesAndPair(t *testing.T) {
 		t.Errorf("device record = %+v, want alice's 2 (sender + welcomed) and bob's 1", stored.Devices)
 	}
 	// A welcome to someone outside the group is refused, and so is a member left without a welcome.
-	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(gDan, 1))})
+	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, 0, devOf(gDan, 1))})
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
-	_, err = r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob, gCarol}, MlsInit: mlsChange(alice, devOf(bob, 1))})
+	_, err = r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob, gCarol}, MlsInit: mlsChange(alice, 0, devOf(bob, 1))})
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
@@ -134,10 +154,10 @@ func TestEncryptedGroup_AddRemoveLeaveAndCommit(t *testing.T) {
 	_, err := r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol}})
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol},
-		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 5})
+		Mls: mlsChange(alice, 5, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 5})
 	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_STALE_EPOCH)
 	add, err := r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol},
-		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
+		Mls: mlsChange(alice, 1, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
 	if err != nil || add.GetGroup().GetMlsEpoch() != 2 || add.GetGroup().GetMemberCount() != 3 {
 		t.Fatalf("add = %+v, %v; want epoch 2 and 3 members", add, err)
 	}
@@ -155,7 +175,7 @@ func TestEncryptedGroup_AddRemoveLeaveAndCommit(t *testing.T) {
 	if ae.Metadata["membership"] != "pending" {
 		t.Errorf("metadata = %v, want membership pending", ae.Metadata)
 	}
-	commit := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(bob), RemovedDeviceIds: pending}
+	commit := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(bob, 2), RemovedDeviceIds: pending}
 	cr, err := r.svc.CommitGroup(verifiedCtx(), bob, commit)
 	if err != nil || cr.GetMlsEpoch() != 3 || len(r.groups.groups[gid].PendingDevices) != 0 {
 		t.Fatalf("commit = %+v, %v; pending %v", cr, err, r.groups.groups[gid].PendingDevices)
@@ -174,21 +194,21 @@ func TestEncryptedGroup_AddRemoveLeaveAndCommit(t *testing.T) {
 
 	// An admin removal carries its commit; a plaintext group refuses one.
 	rm, err := r.svc.RemoveGroupMember(verifiedCtx(), alice, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: groupKey(), GroupId: gid, UserId: bob,
-		Mls: mlsChange(alice), MlsGeneration: 1, MlsEpoch: 3})
+		Mls: mlsChange(alice, 3), MlsGeneration: 1, MlsEpoch: 3})
 	if err != nil || rm.GetGroup().GetMlsEpoch() != 4 || len(r.groups.groups[gid].Devices[bob]) != 0 {
 		t.Fatalf("admin removal = %+v, %v", rm, err)
 	}
 	plain := r.create(t, bob).GetId()
-	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: plain, MemberIds: []string{gCarol}, Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
+	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: plain, MemberIds: []string{gCarol}, Mls: mlsChange(alice, 1, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
 func TestEncryptedGroup_NeedsE2EEForEveryone(t *testing.T) {
 	r := newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On},
 		flags.Spec{Name: keys.FlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{alice: {}}})
-	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(bob, 1))})
+	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, 0, devOf(bob, 1))})
 	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
-	_, err = r.svc.CreateGroup(verifiedCtx(), bob, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{alice}, MlsInit: mlsChange(bob, devOf(alice, 1))})
+	_, err = r.svc.CreateGroup(verifiedCtx(), bob, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{alice}, MlsInit: mlsChange(bob, 0, devOf(alice, 1))})
 	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart'
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -27,6 +28,8 @@ import '../../presentation/widgets/swipe_to_reply.dart';
 import '../../../moderation/data/moderation_repository.dart';
 import '../../presentation/report_conversation.dart' show reportGroupMessage;
 import '../domain/group_chats.dart';
+import '../domain/group_crypto_ports.dart' show GroupRepair;
+import '../groups_feature_flag.dart' show kFeatureGroupsReset;
 import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_feed_items.dart';
@@ -73,6 +76,9 @@ class GroupThreadScreen extends StatefulWidget {
 
   /// Key of the jump-to-newest button.
   static const jumpKey = ValueKey('group-jump-newest');
+
+  /// Key of the notice of a group stopped at an update it can't apply.
+  static const repairKey = ValueKey('group-repair-notice');
 
   /// Key of the unread divider.
   static const unreadKey = ValueKey('group-unread-divider');
@@ -544,7 +550,17 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
               return Column(
                 children: [
                   if (thread.encrypted && !thread.joined)
-                    const _Notice(text: kGroupWaitingForWelcome),
+                    if (thread.repair case final repair?)
+                      _RepairNotice(
+                        thread: thread,
+                        repair: repair,
+                        ownUserId: widget.ownUserId,
+                        busy: state.sending,
+                        onReset: () =>
+                            unawaited(_resetEncryption(cubit, repair)),
+                      )
+                    else
+                      const _Notice(text: kGroupWaitingForWelcome),
                   if (thread.encrypted &&
                       thread.joined &&
                       !(thread.trust?.trusted ?? true))
@@ -613,7 +629,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                           onSubmit: blocked || state.sending || !draft.canPost
                               ? null
                               : () => _submit(cubit),
-                          hintText: thread.encrypted
+                          hintText: thread.repair != null
+                              ? kGroupRepairHint
+                              : thread.encrypted
                               ? 'Encrypted message'
                               : 'Message',
                           sendTooltip: _editing != null ? 'Save edit' : null,
@@ -707,6 +725,20 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
           ),
         );
     }
+  }
+
+  /// Asks first: the reset is for everyone in the group.
+  Future<void> _resetEncryption(
+    GroupThreadCubit cubit,
+    GroupRepair repair,
+  ) async {
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: kGroupResetTitle,
+      message: [kGroupResetBody, ?groupRepairCode(repair)].join('\n\n'),
+      confirmLabel: kGroupRepairReset,
+    );
+    if (confirmed && mounted) await cubit.resetEncryption();
   }
 
   /// Whether this device can write to [thread] now.
@@ -879,6 +911,81 @@ class _Notice extends StatelessWidget {
       child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     ),
   );
+}
+
+/// Above the feed while this device is stopped at an update it can't apply:
+/// whose device sent it and, for an admin, the reset that gets everyone going
+/// again.
+class _RepairNotice extends StatelessWidget {
+  const _RepairNotice({
+    required this.thread,
+    required this.repair,
+    required this.ownUserId,
+    required this.busy,
+    required this.onReset,
+  });
+
+  final GroupThread thread;
+  final GroupRepair repair;
+  final String ownUserId;
+  final bool busy;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cause = groupRepairCause(thread.group, repair, ownUserId: ownUserId);
+    final canReset =
+        isFeatureEnabled(context, kFeatureGroupsReset) &&
+        thread.group.callerIsAdmin;
+    return Container(
+      key: GroupThreadScreen.repairKey,
+      width: double.infinity,
+      color: theme.colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.lock_reset,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '$cause ${canReset ? kGroupRepairAdmin : kGroupRepairWaiting}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (canReset)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy ? null : onReset,
+                child: busy
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(kGroupRepairReset),
+              ),
+            )
+          else
+            const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
 }
 
 /// A centred pill: a day, or a system line ("Ada added Sam").

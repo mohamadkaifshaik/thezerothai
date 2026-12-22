@@ -48,8 +48,10 @@ type GroupRepo interface {
 	// record with the same hash is a replay: nothing runs or is written, replay true) and, when fn changed the group,
 	// creates the record, stores the welcome once and one welcome pointer per target device.
 	UpdateGroupMLS(ctx context.Context, gid string, w *groupMlsWrite, fn GroupChange) (g GroupDoc, replay bool, err error)
-	// ListGroupCommits is the commits built on an epoch after afterEpoch, oldest first, at most limit.
-	ListGroupCommits(ctx context.Context, gid string, afterEpoch int64, limit int) ([]GroupCommitRow, error)
+	// ListGroupCommits is the commits built on a pair after the given one (nil: all), oldest first, at most limit.
+	ListGroupCommits(ctx context.Context, gid string, after *commitPair, limit int) ([]GroupCommitRow, error)
+	// GetGroupCommit is the commit built on (gen, epoch).
+	GetGroupCommit(ctx context.Context, gid string, gen, epoch int64) (GroupCommitDoc, bool, error)
 	// ListGroupWelcomes is a device's pending welcome pointers with their welcome bytes, at most limit.
 	ListGroupWelcomes(ctx context.Context, uid, deviceID string, limit int) ([]GroupWelcomeRow, error)
 	// AckGroupWelcomes deletes the caller's pointers by id (only those of deviceID).
@@ -308,10 +310,30 @@ func (r *FirestoreRepo) DeleteGroupTreePage(ctx context.Context, gid string) (in
 	return len(docs), nil
 }
 
-// ListGroupCommits implements GroupRepo: groupCommits WHERE epoch > afterEpoch ORDER BY epoch (the automatic index).
-func (r *FirestoreRepo) ListGroupCommits(ctx context.Context, gid string, afterEpoch int64, limit int) ([]GroupCommitRow, error) {
-	docs, err := r.groupRef(gid).Collection(groupCommitsCollection).Where("epoch", ">", afterEpoch).OrderBy("epoch", firestore.Asc).
-		Limit(limit).Documents(ctx).GetAll()
+// GetGroupCommit implements GroupRepo.
+func (r *FirestoreRepo) GetGroupCommit(ctx context.Context, gid string, gen, epoch int64) (GroupCommitDoc, bool, error) {
+	var c GroupCommitDoc
+	snap, err := r.groupRef(gid).Collection(groupCommitsCollection).Doc(commitDocID(gen, epoch)).Get(ctx)
+	if status.Code(err) == codes.NotFound {
+		return c, false, nil
+	}
+	if err != nil {
+		return c, false, redactErr(fmt.Errorf("messaging: read group commit: %w", err), gid)
+	}
+	if err := snap.DataTo(&c); err != nil {
+		return c, false, fmt.Errorf("messaging: decode group commit: %w", err)
+	}
+	return c, true, nil
+}
+
+// ListGroupCommits implements GroupRepo: groupCommits by document id (commitDocID sorts by generation, then epoch)
+// after the pair's own id, as ListCommits does: no field filter, so no index is involved.
+func (r *FirestoreRepo) ListGroupCommits(ctx context.Context, gid string, after *commitPair, limit int) ([]GroupCommitRow, error) {
+	q := r.groupRef(gid).Collection(groupCommitsCollection).OrderBy(firestore.DocumentID, firestore.Asc)
+	if after != nil {
+		q = q.StartAfter(commitDocID(after.Gen, after.Epoch))
+	}
+	docs, err := q.Limit(limit).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, redactErr(fmt.Errorf("messaging: list group commits: %w", err), gid)
 	}

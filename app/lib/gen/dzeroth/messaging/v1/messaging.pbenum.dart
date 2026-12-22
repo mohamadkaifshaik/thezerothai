@@ -334,6 +334,11 @@ class GroupEventKind extends $pb.ProtobufEnum {
   static const GroupEventKind GROUP_EVENT_KIND_INFO_UNLOCKED = GroupEventKind._(
       11, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_INFO_UNLOCKED');
 
+  /// An admin reset the group's encryption (ResetGroupEncryption): messages after this line use new keys.
+  static const GroupEventKind GROUP_EVENT_KIND_ENCRYPTION_RESET =
+      GroupEventKind._(
+          12, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_ENCRYPTION_RESET');
+
   static const $core.List<GroupEventKind> values = <GroupEventKind>[
     GROUP_EVENT_KIND_UNSPECIFIED,
     GROUP_EVENT_KIND_TEXT,
@@ -347,10 +352,11 @@ class GroupEventKind extends $pb.ProtobufEnum {
     GROUP_EVENT_KIND_DESCRIPTION_CHANGED,
     GROUP_EVENT_KIND_INFO_LOCKED,
     GROUP_EVENT_KIND_INFO_UNLOCKED,
+    GROUP_EVENT_KIND_ENCRYPTION_RESET,
   ];
 
   static final $core.List<GroupEventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 11);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static GroupEventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

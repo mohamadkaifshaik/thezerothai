@@ -28,7 +28,14 @@ abstract interface class GroupApi {
   /// Asks the members to add one of the caller's devices again (it lost its
   /// state for the group).
   Future<pb.Group> rejoin(pb.RejoinGroupRequest request);
+
+  /// Starts the group's next MLS generation (an admin's call, flag
+  /// `groups_reset`).
+  Future<pb.Group> resetEncryption(pb.ResetGroupEncryptionRequest request);
 }
+
+/// The MLS generation a group is created at; every reset starts the next.
+const int kGroupFirstGeneration = 1;
 
 /// Key-package claims and the directory they are checked against ([groupId]
 /// set: co-members' devices in that group).
@@ -74,11 +81,15 @@ class GroupLocal {
     required this.epoch,
     required this.state,
     required this.afterEpoch,
+    this.generation = kGroupFirstGeneration,
     this.sinceToken = '',
     this.pending,
   });
 
   final String groupId;
+
+  /// The MLS generation [state] belongs to (the number of resets plus one).
+  final int generation;
 
   /// The epoch [state] is in (a pending commit does not move it).
   final int epoch;
@@ -101,6 +112,7 @@ class GroupLocal {
     bool clearPending = false,
   }) => GroupLocal(
     groupId: groupId,
+    generation: generation,
     epoch: epoch ?? this.epoch,
     state: state ?? this.state,
     afterEpoch: afterEpoch ?? this.afterEpoch,
@@ -109,7 +121,7 @@ class GroupLocal {
   );
 
   @override
-  String toString() => 'GroupLocal($groupId, epoch $epoch)';
+  String toString() => 'GroupLocal($groupId, $generation:$epoch)';
 }
 
 /// One decrypted (or undecryptable) group message kept on this device.
@@ -120,6 +132,7 @@ class GroupStoredMessage {
     required this.createdAtMicros,
     required this.mine,
     required this.epoch,
+    this.generation = kGroupFirstGeneration,
     this.content,
     this.state = GroupMessageLocalState.visible,
     this.check = 'ok',
@@ -137,6 +150,7 @@ class GroupStoredMessage {
   final int createdAtMicros;
   final bool mine;
   final int epoch;
+  final int generation;
 
   /// The serialized `MessageContent`; null unless [state] is visible.
   final Uint8List? content;
@@ -183,11 +197,13 @@ class GroupEdit {
     required this.epoch,
     required this.content,
     required this.senderDeviceId,
+    this.generation = kGroupFirstGeneration,
   });
 
   final String groupId;
   final String messageId;
   final String targetMessageId;
+  final int generation;
 
   /// The server's time of the control message: what orders edits.
   final int createdAtMicros;
@@ -233,6 +249,71 @@ class GroupPendingSend {
   final bool control;
 }
 
+/// A reset this device sent and has not seen answered (kept so a retry sends
+/// the same bytes, and a lost answer is recognised in the commit list).
+class GroupPendingReset {
+  const GroupPendingReset({required this.request, required this.state});
+
+  final pb.ResetGroupEncryptionRequest request;
+
+  /// The new MLS group's state with its first commit pending.
+  final Uint8List state;
+
+  /// The generation the reset starts.
+  int get generation => request.expectedGeneration.toInt() + 1;
+}
+
+/// The stored commit this device could not apply: it reads nothing after it
+/// until a member's welcome or an admin's reset brings it back.
+class GroupRepair {
+  const GroupRepair({
+    required this.generation,
+    required this.epoch,
+    this.senderId = '',
+    this.senderDeviceId = '',
+    this.senderDeviceCode,
+    this.reported = false,
+  });
+
+  /// The pair the commit was built on.
+  final int generation;
+  final int epoch;
+
+  /// Who sent it: "" for an account since deleted.
+  final String senderId;
+
+  /// The device that sent it: "" when the server does not know (a commit from
+  /// before it recorded devices).
+  final String senderDeviceId;
+
+  /// That device's verification code (`deviceCode`), when the tree lists it.
+  final String? senderDeviceCode;
+
+  /// The server was told (`RejoinGroup.bad_commit_*`).
+  final bool reported;
+
+  bool sameCommit(GroupRepair? other) =>
+      other != null && other.generation == generation && other.epoch == epoch;
+
+  GroupRepair asReported() => GroupRepair(
+    generation: generation,
+    epoch: epoch,
+    senderId: senderId,
+    senderDeviceId: senderDeviceId,
+    senderDeviceCode: senderDeviceCode,
+    reported: true,
+  );
+}
+
+/// How often the engine failed on one message or commit for a reason that may
+/// pass, and when it last did.
+class GroupRetry {
+  const GroupRetry({required this.count, required this.atMicros});
+
+  final int count;
+  final int atMicros;
+}
+
 /// The device-local storage [GroupCrypto] uses. [write] runs its body
 /// serialized with every other write to the device's encrypted storage (the
 /// one-to-one pipeline included), so a body that reads the device state,
@@ -241,9 +322,26 @@ abstract interface class GroupStateStore {
   Future<T> write<T>(Future<T> Function() body);
   Future<GroupDevice?> device();
   Future<void> putDeviceState(Uint8List state);
+
+  /// The state of the newest generation this device holds.
   Future<GroupLocal?> group(String groupId);
+
+  /// Stores [group], replacing the state of an older generation.
   Future<void> putGroup(GroupLocal group);
+
+  /// Deletes the MLS state, the repair mark and the retry counts (the
+  /// decrypted history stays).
   Future<void> deleteGroup(String groupId);
+
+  /// The commit this device is stopped at, or null.
+  Future<GroupRepair?> repair(String groupId);
+  Future<void> putRepair(String groupId, GroupRepair? repair);
+
+  /// Failures that may pass, by message id or commit.
+  Future<Map<String, GroupRetry>> retries(String groupId);
+  Future<void> putRetries(String groupId, Map<String, GroupRetry> retries);
+  Future<GroupPendingReset?> pendingReset(String groupId);
+  Future<void> putPendingReset(String groupId, GroupPendingReset? pending);
   Future<bool> hasMessage(String groupId, String messageId);
   Future<GroupStoredMessage?> message(String groupId, String messageId);
   Future<void> putMessage(GroupStoredMessage message);

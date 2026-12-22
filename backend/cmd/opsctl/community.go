@@ -16,7 +16,7 @@ import (
 const communityUsage = `  opsctl community suspend CID --project P [--report R] [--note N] [--dry-run]   (NOT_FOUND to everyone on every read, posting refused, within 60 s on every server; the owner still sees it)
   opsctl community restore CID --project P [--dry-run]                            (ACTIVE again; an ownerless community comes back ARCHIVED)
   opsctl community archive CID --project P [--dry-run]                            (an owner's support request: read-only, ownerless, out of the directory; NOT undone by restore)
-  opsctl community loghash [--community CID] [--post ID] [--user UID]   (no project; needs CURSOR_HMAC_KEY: the keyed community_hash, post_hash, target_hash and uid_hash of the request lines)
+  opsctl community loghash [--community CID] [--post ID] [--user UID] [--device ID]   (no project; needs CURSOR_HMAC_KEY: the keyed community_hash, post_hash, target_hash and uid_hash of the request lines, and the device_hash of the group encryption lines)
 `
 
 // communityCacheBound is the longest an api instance serves a cached copy of a community doc (communities cache). opsctl is

@@ -181,6 +181,22 @@ class GroupsRepository implements GroupApi {
   @override
   Future<pb.Group> rejoin(pb.RejoinGroupRequest request) =>
       _call(() async => (await _api.messaging.rejoinGroup(request)).group);
+
+  /// Behind its own flag too: a FEATURE_DISABLED here is about the reset, so it
+  /// must not turn the group chats off ([ServiceFeatureGate.runUnrecorded]).
+  @override
+  Future<pb.Group> resetEncryption(pb.ResetGroupEncryptionRequest request) =>
+      _gate.runUnrecorded(
+        () async =>
+            (await _api.messaging
+                    .resetGroupEncryption(request)
+                    .timeout(
+                      kMlsRpcTimeout,
+                      onTimeout: () =>
+                          throw const NetworkException('timed out'),
+                    ))
+                .group,
+      );
 }
 
 /// [GroupKeyClaims] over [KeysRepository].

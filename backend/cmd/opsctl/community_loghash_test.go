@@ -18,7 +18,7 @@ func TestCommunityLogHash_RoundTripAndKeyDependence(t *testing.T) {
 		err := communityLogHash(args, key, &out, &errOut)
 		return out.String(), err
 	}
-	out, err := run("key-one", "--community", testCommunityID, "--post", post, "--user", "u1")
+	out, err := run("key-one", "--community", testCommunityID, "--post", post, "--user", "u1", "--device", "device-0123456789")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +28,7 @@ func TestCommunityLogHash_RoundTripAndKeyDependence(t *testing.T) {
 		"post_hash=" + logger.HashPost(post),
 		"target_hash=" + logger.HashTarget("u1"),
 		"uid_hash=" + logger.HashUID("u1"),
+		"device_hash=" + logger.HashDevice("device-0123456789"),
 	} {
 		if !strings.Contains(out, w) {
 			t.Errorf("output lacks %q:\n%s", w, out)
@@ -57,6 +58,7 @@ func TestCommunityLogHash_Refusals(t *testing.T) {
 		{"short community", "k", []string{"--community", "12"}, "19 digits"},
 		{"bad post", "k", []string{"--post", "x"}, "19 digits"},
 		{"bad user", "k", []string{"--user", "a_b"}, "valid user id"},
+		{"bad device", "k", []string{"--device", "short"}, "valid encryption device id"},
 		{"stray argument", "k", []string{"--community", testCommunityID, "extra"}, "unexpected argument"},
 	}
 	for _, tt := range tests {

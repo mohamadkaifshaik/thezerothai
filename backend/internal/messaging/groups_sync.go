@@ -34,7 +34,7 @@ func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.
 	if err := s.groupWriteGate(ctx, uid, perCaller, kindCommitGroup, "changing a group's encryption", req.GetIdempotencyKey(), &gid); err != nil {
 		return nil, err
 	}
-	mls, err := validateGroupMLS(req.GetChange(), req.GetMlsGeneration(), req.GetMlsEpoch(), false, false, req.GetRemovedDeviceIds())
+	mls, err := s.groupCommitOf(ctx, uid, gid, req.GetChange(), req.GetMlsGeneration(), req.GetMlsEpoch(), false, false, req.GetRemovedDeviceIds())
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.
 		return nil, s.groupErr(ctx, uid, gid, errGroupNotEncrypted)
 	}
 	if err := s.resolveGroupWelcome(ctx, uid, mls, pre.Members); err != nil {
-		return nil, s.groupErr(ctx, uid, gid, err)
+		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
 	now := s.d.Now()
 	g, replay, err := s.d.Groups.UpdateGroupMLS(ctx, gid, newGroupMlsWrite(uid, gid, mls, now), func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
@@ -63,7 +63,7 @@ func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.
 		return nil, true, nil
 	})
 	if err != nil {
-		return nil, s.groupErr(ctx, uid, gid, err)
+		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
 	logger.SetRequestField(ctx, fieldReplay, replay)
 	if !replay {
@@ -72,7 +72,8 @@ func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.
 	return &messagingv1.CommitGroupResponse{MlsGeneration: wirePair(g.MlsGen), MlsEpoch: wirePair(g.MlsEpoch)}, nil
 }
 
-// ListGroupCommits implements the RPC: members only, commits built on an epoch after after_epoch, oldest first.
+// ListGroupCommits implements the RPC: members only, commits built on a pair after the given one, oldest first (by
+// generation, then epoch, so the commits of a reset follow the last ones of the generation before it).
 func (s *service) ListGroupCommits(ctx context.Context, uid string, req *messagingv1.ListGroupCommitsRequest) (*messagingv1.ListGroupCommitsResponse, error) {
 	if err := s.groupReadGate(ctx, uid, kindListGroupCommits); err != nil {
 		return nil, err
@@ -81,16 +82,17 @@ func (s *service) ListGroupCommits(ctx context.Context, uid string, req *messagi
 	if err := validGroupID(gid); err != nil {
 		return nil, err
 	}
-	if req.GetAfterGeneration() > uint64(groupGen) || req.GetAfterEpoch() > uint64(1<<62) {
-		return nil, apierr.Validation("after_epoch", "after_generation and after_epoch are not a pair of this group")
-	}
 	logger.SetRequestField(ctx, fieldGroupHash, logger.HashConversation(gid))
-	if _, err := s.memberGroup(ctx, uid, gid, false); err != nil {
+	g, err := s.memberGroup(ctx, uid, gid, false)
+	if err != nil {
 		return nil, err
 	}
-	after := int64(req.GetAfterEpoch()) //nolint:gosec // G115: at most 1<<62, checked above
-	if req.GetAfterGeneration() == 0 {
-		after = -1 // before the group existed: from the creation commit (built on epoch 0)
+	if req.GetAfterGeneration() > wirePair(max(g.MlsGen, groupFirstGen)) || req.GetAfterEpoch() > uint64(1<<62) {
+		return nil, apierr.Validation("after_epoch", "after_generation and after_epoch are not a pair of this group")
+	}
+	var after *commitPair // nil: before the group existed, so from the creation commit (built on epoch 0)
+	if req.GetAfterGeneration() > 0 {
+		after = &commitPair{Gen: int64(req.GetAfterGeneration()), Epoch: int64(req.GetAfterEpoch())} //nolint:gosec // G115: both bounded above
 	}
 	rows, err := s.d.Groups.ListGroupCommits(ctx, gid, after, groupCommitsPage+1)
 	if err != nil {
@@ -103,7 +105,7 @@ func (s *service) ListGroupCommits(ctx context.Context, uid string, req *messagi
 	for _, c := range rows {
 		out := &messagingv1.GroupCommit{MlsGeneration: wirePair(c.Gen), MlsEpoch: uint64(max(c.Epoch, 0)), Commit: c.Data, CreatedAt: timestamppb.New(c.CreatedAt)}
 		if c.SenderID != DeletedUID {
-			out.SenderId = c.SenderID
+			out.SenderId, out.SenderDeviceId = c.SenderID, c.SenderDevice
 		}
 		resp.Commits = append(resp.Commits, out)
 	}

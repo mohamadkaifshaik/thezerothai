@@ -17,7 +17,7 @@ func TestRemoveGroupDevice_Firestore(t *testing.T) {
 	e, svc := groupIT(t)
 	ctx := verifiedCtx()
 	created, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Secret", MemberIds: []string{bob},
-		MlsInit: mlsChange(alice, devOf(bob, 1), devOf(alice, 2))})
+		MlsInit: mlsChange(alice, 0, devOf(bob, 1), devOf(alice, 2))})
 	if err != nil {
 		t.Fatalf("CreateGroup: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestRemoveGroupDevice_Firestore(t *testing.T) {
 		t.Fatal("a send with the removed device still in the tree went through")
 	}
 	// ...until a member commits its removal.
-	if _, err := svc.CommitGroup(ctx, alice, &messagingv1.CommitGroupRequest{IdempotencyKey: skey(4), GroupId: gid, MlsGeneration: 1, MlsEpoch: 1, Change: mlsChange(alice), RemovedDeviceIds: []string{devOf(bob, 1)}}); err != nil {
+	if _, err := svc.CommitGroup(ctx, alice, &messagingv1.CommitGroupRequest{IdempotencyKey: skey(4), GroupId: gid, MlsGeneration: 1, MlsEpoch: 1, Change: mlsChange(alice, 1), RemovedDeviceIds: []string{devOf(bob, 1)}}); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
 	e.tick(time.Second)

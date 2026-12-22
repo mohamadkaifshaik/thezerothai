@@ -391,6 +391,9 @@ const (
 	// MessagingServiceRejoinGroupProcedure is the fully-qualified name of the MessagingService's
 	// RejoinGroup RPC.
 	MessagingServiceRejoinGroupProcedure = "/dzeroth.messaging.v1.MessagingService/RejoinGroup"
+	// MessagingServiceResetGroupEncryptionProcedure is the fully-qualified name of the
+	// MessagingService's ResetGroupEncryption RPC.
+	MessagingServiceResetGroupEncryptionProcedure = "/dzeroth.messaging.v1.MessagingService/ResetGroupEncryption"
 	// MessagingServiceUpdateGroupSettingsProcedure is the fully-qualified name of the
 	// MessagingService's UpdateGroupSettings RPC.
 	MessagingServiceUpdateGroupSettingsProcedure = "/dzeroth.messaging.v1.MessagingService/UpdateGroupSettings"
@@ -867,6 +870,16 @@ type MessagingServiceClient interface {
 	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
 	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
 	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
+	// Starts the group's encryption again with new keys, when a commit no member can apply stopped it. Flag "groups_reset"
+	// (FEATURE_GROUPS_RESET, default off), checked after "messaging" and "groups". Admins only (PERMISSION_DENIED; NOT_FOUND
+	// for a non-member; VALIDATION for a plaintext group). expected_generation must be the group's current generation, else
+	// STALE_EPOCH with the current pair. The group moves to (expected_generation + 1, 1): the commit is stored built on
+	// (expected_generation + 1, 0), every pending removal is dropped, and a member's device that was in the group (or
+	// waiting to rejoin) and is not welcomed by this commit is listed in rejoin_device_ids, so any member's app adds it.
+	// At least one device of another member must be welcomed. Adds the system line ENCRYPTION_RESET. Messages of the old
+	// generation that a device had not opened stay unreadable on it. A retry with the same bytes answers the group as it
+	// is. Rate limit: "messages_mutation_daily".
+	ResetGroupEncryption(context.Context, *connect.Request[v1.ResetGroupEncryptionRequest]) (*connect.Response[v1.ResetGroupEncryptionResponse], error)
 	// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
 	// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
 	// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
@@ -1117,6 +1130,12 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		resetGroupEncryption: connect.NewClient[v1.ResetGroupEncryptionRequest, v1.ResetGroupEncryptionResponse](
+			httpClient,
+			baseURL+MessagingServiceResetGroupEncryptionProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ResetGroupEncryption")),
+			connect.WithClientOptions(opts...),
+		),
 		updateGroupSettings: connect.NewClient[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse](
 			httpClient,
 			baseURL+MessagingServiceUpdateGroupSettingsProcedure,
@@ -1176,6 +1195,7 @@ type messagingServiceClient struct {
 	listGroupWelcomes       *connect.Client[v1.ListGroupWelcomesRequest, v1.ListGroupWelcomesResponse]
 	ackGroupWelcomes        *connect.Client[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse]
 	rejoinGroup             *connect.Client[v1.RejoinGroupRequest, v1.RejoinGroupResponse]
+	resetGroupEncryption    *connect.Client[v1.ResetGroupEncryptionRequest, v1.ResetGroupEncryptionResponse]
 	updateGroupSettings     *connect.Client[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse]
 	createChatMediaUpload   *connect.Client[v1.CreateChatMediaUploadRequest, v1.CreateChatMediaUploadResponse]
 	getChatMediaDownload    *connect.Client[v1.GetChatMediaDownloadRequest, v1.GetChatMediaDownloadResponse]
@@ -1354,6 +1374,11 @@ func (c *messagingServiceClient) AckGroupWelcomes(ctx context.Context, req *conn
 // RejoinGroup calls dzeroth.messaging.v1.MessagingService.RejoinGroup.
 func (c *messagingServiceClient) RejoinGroup(ctx context.Context, req *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
 	return c.rejoinGroup.CallUnary(ctx, req)
+}
+
+// ResetGroupEncryption calls dzeroth.messaging.v1.MessagingService.ResetGroupEncryption.
+func (c *messagingServiceClient) ResetGroupEncryption(ctx context.Context, req *connect.Request[v1.ResetGroupEncryptionRequest]) (*connect.Response[v1.ResetGroupEncryptionResponse], error) {
+	return c.resetGroupEncryption.CallUnary(ctx, req)
 }
 
 // UpdateGroupSettings calls dzeroth.messaging.v1.MessagingService.UpdateGroupSettings.
@@ -1837,6 +1862,16 @@ type MessagingServiceHandler interface {
 	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
 	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
 	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
+	// Starts the group's encryption again with new keys, when a commit no member can apply stopped it. Flag "groups_reset"
+	// (FEATURE_GROUPS_RESET, default off), checked after "messaging" and "groups". Admins only (PERMISSION_DENIED; NOT_FOUND
+	// for a non-member; VALIDATION for a plaintext group). expected_generation must be the group's current generation, else
+	// STALE_EPOCH with the current pair. The group moves to (expected_generation + 1, 1): the commit is stored built on
+	// (expected_generation + 1, 0), every pending removal is dropped, and a member's device that was in the group (or
+	// waiting to rejoin) and is not welcomed by this commit is listed in rejoin_device_ids, so any member's app adds it.
+	// At least one device of another member must be welcomed. Adds the system line ENCRYPTION_RESET. Messages of the old
+	// generation that a device had not opened stay unreadable on it. A retry with the same bytes answers the group as it
+	// is. Rate limit: "messages_mutation_daily".
+	ResetGroupEncryption(context.Context, *connect.Request[v1.ResetGroupEncryptionRequest]) (*connect.Response[v1.ResetGroupEncryptionResponse], error)
 	// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
 	// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
 	// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
@@ -2083,6 +2118,12 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceResetGroupEncryptionHandler := connect.NewUnaryHandler(
+		MessagingServiceResetGroupEncryptionProcedure,
+		svc.ResetGroupEncryption,
+		connect.WithSchema(messagingServiceMethods.ByName("ResetGroupEncryption")),
+		connect.WithHandlerOptions(opts...),
+	)
 	messagingServiceUpdateGroupSettingsHandler := connect.NewUnaryHandler(
 		MessagingServiceUpdateGroupSettingsProcedure,
 		svc.UpdateGroupSettings,
@@ -2174,6 +2215,8 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceAckGroupWelcomesHandler.ServeHTTP(w, r)
 		case MessagingServiceRejoinGroupProcedure:
 			messagingServiceRejoinGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceResetGroupEncryptionProcedure:
+			messagingServiceResetGroupEncryptionHandler.ServeHTTP(w, r)
 		case MessagingServiceUpdateGroupSettingsProcedure:
 			messagingServiceUpdateGroupSettingsHandler.ServeHTTP(w, r)
 		case MessagingServiceCreateChatMediaUploadProcedure:
@@ -2327,6 +2370,10 @@ func (UnimplementedMessagingServiceHandler) AckGroupWelcomes(context.Context, *c
 
 func (UnimplementedMessagingServiceHandler) RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.RejoinGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ResetGroupEncryption(context.Context, *connect.Request[v1.ResetGroupEncryptionRequest]) (*connect.Response[v1.ResetGroupEncryptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ResetGroupEncryption is not implemented"))
 }
 
 func (UnimplementedMessagingServiceHandler) UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error) {

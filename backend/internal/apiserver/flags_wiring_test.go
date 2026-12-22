@@ -766,3 +766,26 @@ func TestFeatureRegistry_IncludesPhase1TrustFlags(t *testing.T) {
 		})
 	}
 }
+
+// groups_reset is effective only where groups (and so messaging) is: the app offers an admin the reset by this name in
+// GetMe, and offering it to someone the group RPCs refuse would be a button that never works. Unset, it is off.
+func TestFeatureRegistry_GroupsResetNeedsGroups(t *testing.T) {
+	for _, tc := range []struct {
+		messaging, groups, reset string
+		want                     bool
+	}{{"on", "on", "", false}, {"on", "on", "on", true}, {"on", "off", "on", false}, {"off", "on", "on", false}} {
+		for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_GROUPS": tc.groups, "FEATURE_GROUPS_RESET": tc.reset} {
+			t.Setenv(env, mode)
+			t.Setenv(env+"_ALLOWLIST", "")
+			t.Setenv(env+"_PERCENT", "")
+		}
+		cfg, err := config.Load()
+		if err != nil {
+			t.Fatalf("config.Load: %v", err)
+		}
+		reg := featureRegistry(cfg)
+		if got := reg.Enabled("uid-a", messaging.GroupsResetFlagName); got != tc.want || slices.Contains(reg.EnabledFeatures("uid-a"), messaging.GroupsResetFlagName) != tc.want {
+			t.Errorf("messaging %q, groups %q, reset %q: enabled %v, want %v (GetMe alike)", tc.messaging, tc.groups, tc.reset, got, tc.want)
+		}
+	}
+}

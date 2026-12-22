@@ -740,8 +740,12 @@ service MessagingService {
   //   update keys. Welcome device ids must be active devices of current members.
   // - Clients must check that the MLS group's members are exactly the devices of Group.members (the server is not
   //   trusted for membership) and warn otherwise.
-  // - Size limits: commit 1-98304 bytes, welcome up to 131072 bytes for 1-50 devices (split a larger add into several
-  //   commits).
+  // - Size limits: commit and welcome 1-65536 bytes each (what a device can process), for 1-50 devices (split a larger
+  //   add into several commits).
+  // - The server reads a commit's cleartext header (RFC 9420 PrivateMessage: wire format, group id, epoch, content type)
+  //   and refuses one that is not a commit of this MLS group at the stated epoch: VALIDATION "commit". It never reads
+  //   what is encrypted, so a commit it stores can still be one no member can apply (RejoinGroup, ResetGroupEncryption).
+  // - mls_generation is 1 until an admin resets the encryption (ResetGroupEncryption), then one more per reset.
   // Members of the same encrypted group may look up and claim each other's device keys (keys.v1 GetKeyDevices and
   // ClaimKeyPackages with group_id) even when they could not message each other.
 
@@ -808,6 +812,16 @@ service MessagingService {
   // Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
   // out stay unreadable on it. Rate limit: "messages_mutation_daily".
   rpc RejoinGroup(RejoinGroupRequest) returns (RejoinGroupResponse);
+  // Starts the group's encryption again with new keys, when a commit no member can apply stopped it. Flag "groups_reset"
+  // (FEATURE_GROUPS_RESET, default off), checked after "messaging" and "groups". Admins only (PERMISSION_DENIED; NOT_FOUND
+  // for a non-member; VALIDATION for a plaintext group). expected_generation must be the group's current generation, else
+  // STALE_EPOCH with the current pair. The group moves to (expected_generation + 1, 1): the commit is stored built on
+  // (expected_generation + 1, 0), every pending removal is dropped, and a member's device that was in the group (or
+  // waiting to rejoin) and is not welcomed by this commit is listed in rejoin_device_ids, so any member's app adds it.
+  // At least one device of another member must be welcomed. Adds the system line ENCRYPTION_RESET. Messages of the old
+  // generation that a device had not opened stay unreadable on it. A retry with the same bytes answers the group as it
+  // is. Rate limit: "messages_mutation_daily".
+  rpc ResetGroupEncryption(ResetGroupEncryptionRequest) returns (ResetGroupEncryptionResponse);
   // Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   // "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
   // own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
@@ -1531,6 +1545,8 @@ enum GroupEventKind {
   // info_admins_only was turned on (INFO_LOCKED) or off (INFO_UNLOCKED).
   GROUP_EVENT_KIND_INFO_LOCKED = 10;
   GROUP_EVENT_KIND_INFO_UNLOCKED = 11;
+  // An admin reset the group's encryption (ResetGroupEncryption): messages after this line use new keys.
+  GROUP_EVENT_KIND_ENCRYPTION_RESET = 12;
 }
 
 enum GroupEncryption {
@@ -1543,9 +1559,9 @@ enum GroupEncryption {
 
 // A commit with the welcome for the devices it adds.
 message GroupMlsChange {
-  // 1-98304 bytes.
+  // 1-65536 bytes: an RFC 9420 PrivateMessage of content type commit.
   bytes commit = 1;
-  // Up to 131072 bytes; empty when the commit adds no device.
+  // Up to 65536 bytes; empty when the commit adds no device.
   bytes welcome = 2;
   // 1-50 distinct device ids exactly when welcome is set: active devices of members (after the change).
   repeated string welcome_device_ids = 3;
@@ -1861,6 +1877,10 @@ message GroupCommit {
   // "" for a sender who deleted the account.
   string sender_id = 4 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
   google.protobuf.Timestamp created_at = 5;
+  // The sender's encryption device that built the commit (GroupMlsChange.sender_device_id, checked against the sender's
+  // registered devices), so a commit that cannot be applied names the device it came from. "" for a commit stored before
+  // this field existed and for a sender who deleted the account.
+  string sender_device_id = 6;
 }
 
 message ListGroupCommitsRequest {
@@ -1910,8 +1930,28 @@ message RejoinGroupRequest {
   string group_id = 2;
   // One of the caller's registered devices.
   string device_id = 3;
+  // Set (generation >= 1) when the device asks because it cannot apply a stored commit: the pair of that commit
+  // (GroupCommit.mls_generation, mls_epoch). The server logs it with the device that sent the commit; it changes nothing
+  // else. A pair after the group's current one is VALIDATION "bad_commit_epoch".
+  uint64 bad_commit_generation = 4;
+  uint64 bad_commit_epoch = 5;
 }
 
 message RejoinGroupResponse {
+  Group group = 1;
+}
+
+message ResetGroupEncryptionRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  // The generation being replaced (Group.mls_generation). Another admin's reset that got there first makes this
+  // STALE_EPOCH with the new pair, so two resets of one generation never make two.
+  uint64 expected_generation = 3;
+  // The commit that adds the members' devices to the new MLS group the caller's device created (epoch 0, a fresh MLS
+  // group id), and its welcome.
+  GroupMlsChange change = 4;
+}
+
+message ResetGroupEncryptionResponse {
   Group group = 1;
 }

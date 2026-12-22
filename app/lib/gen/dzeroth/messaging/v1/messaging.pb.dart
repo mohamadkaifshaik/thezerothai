@@ -5128,7 +5128,7 @@ class GroupMlsChange extends $pb.GeneratedMessage {
           GroupMlsChange.$_createMessage);
   static GroupMlsChange? _defaultInstance;
 
-  /// 1-98304 bytes.
+  /// 1-65536 bytes: an RFC 9420 PrivateMessage of content type commit.
   @$pb.TagNumber(1)
   $core.List<$core.int> get commit => $_getN(0);
   @$pb.TagNumber(1)
@@ -5138,7 +5138,7 @@ class GroupMlsChange extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearCommit() => $_clearField(1);
 
-  /// Up to 131072 bytes; empty when the commit adds no device.
+  /// Up to 65536 bytes; empty when the commit adds no device.
   @$pb.TagNumber(2)
   $core.List<$core.int> get welcome => $_getN(1);
   @$pb.TagNumber(2)
@@ -8553,6 +8553,7 @@ class GroupCommit extends $pb.GeneratedMessage {
     $core.List<$core.int>? commit,
     $core.String? senderId,
     $1.Timestamp? createdAt,
+    $core.String? senderDeviceId,
   }) {
     final result = GroupCommit._();
     if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
@@ -8560,6 +8561,7 @@ class GroupCommit extends $pb.GeneratedMessage {
     if (commit != null) result.commit = commit;
     if (senderId != null) result.senderId = senderId;
     if (createdAt != null) result.createdAt = createdAt;
+    if (senderDeviceId != null) result.senderDeviceId = senderDeviceId;
     return result;
   }
 
@@ -8588,6 +8590,7 @@ class GroupCommit extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'senderId')
     ..aOM<$1.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'senderDeviceId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8660,6 +8663,18 @@ class GroupCommit extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(5);
   @$pb.TagNumber(5)
   $1.Timestamp ensureCreatedAt() => $_ensure(4);
+
+  /// The sender's encryption device that built the commit (GroupMlsChange.sender_device_id, checked against the sender's
+  /// registered devices), so a commit that cannot be applied names the device it came from. "" for a commit stored before
+  /// this field existed and for a sender who deleted the account.
+  @$pb.TagNumber(6)
+  $core.String get senderDeviceId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set senderDeviceId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSenderDeviceId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSenderDeviceId() => $_clearField(6);
 }
 
 class ListGroupCommitsRequest extends $pb.GeneratedMessage {
@@ -9196,11 +9211,16 @@ class RejoinGroupRequest extends $pb.GeneratedMessage {
     $core.String? idempotencyKey,
     $core.String? groupId,
     $core.String? deviceId,
+    $fixnum.Int64? badCommitGeneration,
+    $fixnum.Int64? badCommitEpoch,
   }) {
     final result = RejoinGroupRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (groupId != null) result.groupId = groupId;
     if (deviceId != null) result.deviceId = deviceId;
+    if (badCommitGeneration != null)
+      result.badCommitGeneration = badCommitGeneration;
+    if (badCommitEpoch != null) result.badCommitEpoch = badCommitEpoch;
     return result;
   }
 
@@ -9221,6 +9241,12 @@ class RejoinGroupRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
     ..aOS(2, _omitFieldNames ? '' : 'groupId')
     ..aOS(3, _omitFieldNames ? '' : 'deviceId')
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'badCommitGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'badCommitEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9272,6 +9298,27 @@ class RejoinGroupRequest extends $pb.GeneratedMessage {
   $core.bool hasDeviceId() => $_has(2);
   @$pb.TagNumber(3)
   void clearDeviceId() => $_clearField(3);
+
+  /// Set (generation >= 1) when the device asks because it cannot apply a stored commit: the pair of that commit
+  /// (GroupCommit.mls_generation, mls_epoch). The server logs it with the device that sent the commit; it changes nothing
+  /// else. A pair after the group's current one is VALIDATION "bad_commit_epoch".
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get badCommitGeneration => $_getI64(3);
+  @$pb.TagNumber(4)
+  set badCommitGeneration($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBadCommitGeneration() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBadCommitGeneration() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get badCommitEpoch => $_getI64(4);
+  @$pb.TagNumber(5)
+  set badCommitEpoch($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBadCommitEpoch() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBadCommitEpoch() => $_clearField(5);
 }
 
 class RejoinGroupResponse extends $pb.GeneratedMessage {
@@ -9323,6 +9370,183 @@ class RejoinGroupResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<RejoinGroupResponse>(
           RejoinGroupResponse.$_createMessage);
   static RejoinGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class ResetGroupEncryptionRequest extends $pb.GeneratedMessage {
+  factory ResetGroupEncryptionRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $fixnum.Int64? expectedGeneration,
+    GroupMlsChange? change,
+  }) {
+    final result = ResetGroupEncryptionRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (expectedGeneration != null)
+      result.expectedGeneration = expectedGeneration;
+    if (change != null) result.change = change;
+    return result;
+  }
+
+  ResetGroupEncryptionRequest._();
+
+  factory ResetGroupEncryptionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetGroupEncryptionRequest()..mergeFromBuffer(data, registry);
+  factory ResetGroupEncryptionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetGroupEncryptionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResetGroupEncryptionRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ResetGroupEncryptionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'expectedGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOM<GroupMlsChange>(4, _omitFieldNames ? '' : 'change',
+        subBuilder: GroupMlsChange.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetGroupEncryptionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetGroupEncryptionRequest copyWith(
+          void Function(ResetGroupEncryptionRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ResetGroupEncryptionRequest))
+          as ResetGroupEncryptionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResetGroupEncryptionRequest() / ResetGroupEncryptionRequest.new instead')
+  static ResetGroupEncryptionRequest create() =>
+      ResetGroupEncryptionRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ResetGroupEncryptionRequest._();
+  @$core.override
+  ResetGroupEncryptionRequest createEmptyInstance() =>
+      ResetGroupEncryptionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ResetGroupEncryptionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResetGroupEncryptionRequest>(
+          ResetGroupEncryptionRequest.$_createMessage);
+  static ResetGroupEncryptionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// The generation being replaced (Group.mls_generation). Another admin's reset that got there first makes this
+  /// STALE_EPOCH with the new pair, so two resets of one generation never make two.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get expectedGeneration => $_getI64(2);
+  @$pb.TagNumber(3)
+  set expectedGeneration($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpectedGeneration() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpectedGeneration() => $_clearField(3);
+
+  /// The commit that adds the members' devices to the new MLS group the caller's device created (epoch 0, a fresh MLS
+  /// group id), and its welcome.
+  @$pb.TagNumber(4)
+  GroupMlsChange get change => $_getN(3);
+  @$pb.TagNumber(4)
+  set change(GroupMlsChange value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasChange() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearChange() => $_clearField(4);
+  @$pb.TagNumber(4)
+  GroupMlsChange ensureChange() => $_ensure(3);
+}
+
+class ResetGroupEncryptionResponse extends $pb.GeneratedMessage {
+  factory ResetGroupEncryptionResponse({
+    Group? group,
+  }) {
+    final result = ResetGroupEncryptionResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  ResetGroupEncryptionResponse._();
+
+  factory ResetGroupEncryptionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetGroupEncryptionResponse()..mergeFromBuffer(data, registry);
+  factory ResetGroupEncryptionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResetGroupEncryptionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResetGroupEncryptionResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ResetGroupEncryptionResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetGroupEncryptionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResetGroupEncryptionResponse copyWith(
+          void Function(ResetGroupEncryptionResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ResetGroupEncryptionResponse))
+          as ResetGroupEncryptionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResetGroupEncryptionResponse() / ResetGroupEncryptionResponse.new instead')
+  static ResetGroupEncryptionResponse create() =>
+      ResetGroupEncryptionResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ResetGroupEncryptionResponse._();
+  @$core.override
+  ResetGroupEncryptionResponse createEmptyInstance() =>
+      ResetGroupEncryptionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ResetGroupEncryptionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResetGroupEncryptionResponse>(
+          ResetGroupEncryptionResponse.$_createMessage);
+  static ResetGroupEncryptionResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   Group get group => $_getN(0);
@@ -9944,6 +10168,20 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, RejoinGroupRequest request) =>
       _client.invoke<RejoinGroupResponse>(ctx, 'MessagingService',
           'RejoinGroup', request, RejoinGroupResponse());
+
+  /// Starts the group's encryption again with new keys, when a commit no member can apply stopped it. Flag "groups_reset"
+  /// (FEATURE_GROUPS_RESET, default off), checked after "messaging" and "groups". Admins only (PERMISSION_DENIED; NOT_FOUND
+  /// for a non-member; VALIDATION for a plaintext group). expected_generation must be the group's current generation, else
+  /// STALE_EPOCH with the current pair. The group moves to (expected_generation + 1, 1): the commit is stored built on
+  /// (expected_generation + 1, 0), every pending removal is dropped, and a member's device that was in the group (or
+  /// waiting to rejoin) and is not welcomed by this commit is listed in rejoin_device_ids, so any member's app adds it.
+  /// At least one device of another member must be welcomed. Adds the system line ENCRYPTION_RESET. Messages of the old
+  /// generation that a device had not opened stay unreadable on it. A retry with the same bytes answers the group as it
+  /// is. Rate limit: "messages_mutation_daily".
+  $async.Future<ResetGroupEncryptionResponse> resetGroupEncryption(
+          $pb.ClientContext? ctx, ResetGroupEncryptionRequest request) =>
+      _client.invoke<ResetGroupEncryptionResponse>(ctx, 'MessagingService',
+          'ResetGroupEncryption', request, ResetGroupEncryptionResponse());
 
   /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's

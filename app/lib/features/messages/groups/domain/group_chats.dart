@@ -185,6 +185,8 @@ class GroupThread {
     required this.items,
     this.trust,
     this.joined = true,
+    this.repair,
+    this.retryAfter,
     this.nextPageToken = '',
     this.sinceToken = '',
   });
@@ -204,28 +206,39 @@ class GroupThread {
   /// Encrypted groups: false while this device waits to be welcomed.
   final bool joined;
 
+  /// Encrypted groups: the commit this device could not apply. Until a
+  /// member's app adds it again or an admin resets the encryption it reads
+  /// the history but nothing new, and sends nothing ([joined] is false).
+  final GroupRepair? repair;
+
+  /// Something failed that may work later: [GroupChats.refresh] tries it
+  /// again after this long.
+  final Duration? retryAfter;
+
   bool get encrypted =>
       group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
 
-  /// This thread with [items] instead.
-  GroupThread withItems(List<GroupThreadItem> items) => GroupThread(
-    group: group,
-    items: items,
+  GroupThread _with({
+    pb.Group? group,
+    List<GroupThreadItem>? items,
+    String? nextPageToken,
+  }) => GroupThread(
+    group: group ?? this.group,
+    items: items ?? this.items,
     trust: trust,
     joined: joined,
-    nextPageToken: nextPageToken,
+    repair: repair,
+    retryAfter: retryAfter,
+    nextPageToken: nextPageToken ?? this.nextPageToken,
     sinceToken: sinceToken,
   );
 
+  /// This thread with [items] instead ([nextPageToken]: and that older page).
+  GroupThread withItems(List<GroupThreadItem> items, {String? nextPageToken}) =>
+      _with(items: items, nextPageToken: nextPageToken);
+
   /// This thread with [group] replaced (a settings change answers the group).
-  GroupThread withGroup(pb.Group group) => GroupThread(
-    group: group,
-    items: items,
-    trust: trust,
-    joined: joined,
-    nextPageToken: nextPageToken,
-    sinceToken: sinceToken,
-  );
+  GroupThread withGroup(pb.Group group) => _with(group: group);
 }
 
 /// Whether the caller may rename [group] or change its description: any
@@ -361,6 +374,8 @@ class GroupChats {
   Future<GroupThread> open(String groupId) async {
     final crypto = _crypto;
     var joined = true;
+    GroupRepair? repair;
+    Duration? retryAfter;
     pb.Group? synced;
     final first = await _repo.listMessages(
       pb.ListGroupMessagesRequest(groupId: groupId, pageSize: 50),
@@ -372,6 +387,8 @@ class GroupChats {
     if (encrypted && crypto != null) {
       final report = await _sync(crypto, groupId);
       joined = report.joined;
+      repair = report.repair;
+      retryAfter = report.retryAfter;
       synced = report.group;
       if (synced != null) group = synced;
       _remember(group);
@@ -406,6 +423,8 @@ class GroupChats {
       group: group,
       trust: trust,
       joined: !encrypted || joined,
+      repair: repair,
+      retryAfter: retryAfter,
       nextPageToken: first.nextPageToken,
       sinceToken: first.sinceToken,
     );
@@ -427,9 +446,13 @@ class GroupChats {
     var joined = current.joined;
     var trust = current.trust;
     var groupFresh = false;
+    GroupRepair? repair;
+    Duration? retryAfter;
     if (encrypted && crypto != null) {
       final report = await _sync(crypto, groupId);
       joined = report.joined;
+      repair = report.repair;
+      retryAfter = report.retryAfter;
       final synced = report.group;
       if (synced != null) {
         group = _remember(synced);
@@ -483,6 +506,8 @@ class GroupChats {
       items: items,
       trust: trust,
       joined: !encrypted || joined,
+      repair: repair,
+      retryAfter: retryAfter,
       nextPageToken: current.nextPageToken,
       sinceToken: delta.sinceToken.isEmpty
           ? current.sinceToken
@@ -753,6 +778,12 @@ class GroupChats {
     }
     await _requireCrypto().setDisappearingTimer(group.id, ttlSeconds);
   }
+
+  /// Starts the encryption of [group] again with new keys (admins, flag
+  /// `groups_reset`): see [GroupReset.resetEncryption]. A group another admin
+  /// reset meanwhile is not reset twice.
+  Future<void> resetEncryption(pb.Group group) => _requireCrypto()
+      .resetEncryption(group.id, generation: group.mlsGeneration.toInt());
 
   /// Creates a group of [memberIds] named [name]; encrypted when
   /// [createsEncrypted].

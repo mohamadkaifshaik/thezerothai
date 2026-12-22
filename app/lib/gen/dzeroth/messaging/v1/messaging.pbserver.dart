@@ -91,6 +91,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.AckGroupWelcomesRequest request);
   $async.Future<$5.RejoinGroupResponse> rejoinGroup(
       $pb.ServerContext ctx, $5.RejoinGroupRequest request);
+  $async.Future<$5.ResetGroupEncryptionResponse> resetGroupEncryption(
+      $pb.ServerContext ctx, $5.ResetGroupEncryptionRequest request);
   $async.Future<$5.UpdateGroupSettingsResponse> updateGroupSettings(
       $pb.ServerContext ctx, $5.UpdateGroupSettingsRequest request);
   $async.Future<$5.CreateChatMediaUploadResponse> createChatMediaUpload(
@@ -170,6 +172,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.AckGroupWelcomesRequest();
       case 'RejoinGroup':
         return $5.RejoinGroupRequest();
+      case 'ResetGroupEncryption':
+        return $5.ResetGroupEncryptionRequest();
       case 'UpdateGroupSettings':
         return $5.UpdateGroupSettingsRequest();
       case 'CreateChatMediaUpload':
@@ -261,6 +265,9 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return ackGroupWelcomes(ctx, request as $5.AckGroupWelcomesRequest);
       case 'RejoinGroup':
         return rejoinGroup(ctx, request as $5.RejoinGroupRequest);
+      case 'ResetGroupEncryption':
+        return resetGroupEncryption(
+            ctx, request as $5.ResetGroupEncryptionRequest);
       case 'UpdateGroupSettings':
         return updateGroupSettings(
             ctx, request as $5.UpdateGroupSettingsRequest);

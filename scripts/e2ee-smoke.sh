@@ -2,7 +2,8 @@
 # scripts/e2ee-smoke.sh: the encrypted-messaging smoke test (Plan 5a Task 16). Two users, three devices, the real
 # API on the Firebase emulators that `make e2ee-smoke` (root Makefile) has already started through `emulators:exec`;
 # the client side is app/test/e2e_emulator/e2ee_smoke_test.dart (the real pipeline with the fake MLS engine). Then
-# the accounts smoke test (app/test/e2e_emulator/accounts_smoke_test.dart) runs against the same API.
+# the groups smoke test (app/test/e2e_emulator/groups_smoke_test.dart: an encrypted group stopped by a bad commit and
+# reset by its admin) and the accounts smoke test (app/test/e2e_emulator/accounts_smoke_test.dart) run against the same API.
 #
 # Like scripts/dev.sh, this runs as `bash scripts/e2ee-smoke.sh`, the single cmd.exe-safe line `emulators:exec` gets on
 # Windows; everything else (trap, background job, loops) lives here, under a real bash.
@@ -20,6 +21,7 @@ export PORT
 # - messaging and e2ee_dm on for everyone: the scenario sends, registers devices and starts encryption;
 # - graph on (the follows the scenario starts from; already the local default);
 # - reports on (step 9 reports a decrypted message);
+# - groups and groups_reset on (the groups smoke test);
 # - device_sign_out off: step 7's REMOTE removal must not cut the account's other sessions, or the removed device
 #   would see SESSION_ENDED instead of finding out that it was removed (the scenario's removed-elsewhere check);
 # - public_ids for an allowlist of the second pair only (users c and d of this run), so step 9a sees the flag on
@@ -29,6 +31,8 @@ export FEATURE_MESSAGING=on
 export FEATURE_E2EE_DM=on
 export FEATURE_GRAPH=on
 export FEATURE_REPORTS=on
+export FEATURE_GROUPS=on
+export FEATURE_GROUPS_RESET=on
 export FEATURE_DEVICE_SIGN_OUT=off
 export FEATURE_PUBLIC_IDS=allowlist
 export FEATURE_PUBLIC_IDS_ALLOWLIST="e2eesmoke-${smoke_run}-c,e2eesmoke-${smoke_run}-d"
@@ -125,6 +129,22 @@ status=0
 if [ "$status" != 0 ]; then
 	echo "e2ee-smoke: the test failed ($status); the API's last log lines:" >&2
 	tail -n 60 "$tmp/api.log" >&2 || true
+fi
+
+# The groups smoke test runs against the same API, with its own accounts (e2eesmoke-<run>-ga, -gb and -gc). It runs even
+# when the messaging test failed, so one run reports both.
+groups_status=0
+(cd "$root/app" && flutter test test/e2e_emulator/groups_smoke_test.dart \
+	--dart-define=GROUPS_SMOKE_API="http://127.0.0.1:$PORT" \
+	--dart-define=GROUPS_SMOKE_AUTH="$auth_host" \
+	--dart-define=GROUPS_SMOKE_PROJECT="$project" \
+	--dart-define=GROUPS_SMOKE_RUN="$smoke_run") || groups_status=$?
+if [ "$groups_status" != 0 ]; then
+	echo "e2ee-smoke: the groups test failed ($groups_status); the API's last log lines:" >&2
+	tail -n 60 "$tmp/api.log" >&2 || true
+	if [ "$status" = 0 ]; then
+		status=$groups_status
+	fi
 fi
 
 # The accounts smoke test (audit Phase E) runs against the same API: sign-up to Home, a kill between sign-up and the

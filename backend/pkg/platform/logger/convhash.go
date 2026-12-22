@@ -166,6 +166,16 @@ func HashHandleHold(uid string) string {
 	return hashKeyed("handlehold|" + uid)
 }
 
+// HashDevice is the log pseudonym of an encryption device id (device_hash on the group encryption lines): the first 8
+// bytes of HMAC-SHA256(key, "device|" + id), the same key as HashConversation. `opsctl community loghash
+// --device` reproduces it. "" in, "" out.
+func HashDevice(id string) string {
+	if id == "" {
+		return ""
+	}
+	return hashKeyed("device|" + id)
+}
+
 // HashTarget is the log pseudonym of the user a role action is applied to (target_hash on the SetMemberRole request line):
 // the first 8 bytes of HMAC-SHA256(key, "target|" + uid). It is a separate domain from HashUID, so the pseudonym of the user acted
 // on (a SetMemberRole target, a purge counterpart) cannot be joined to that user's own uid_hash lines: a log reader holding both

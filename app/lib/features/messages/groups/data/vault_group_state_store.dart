@@ -6,7 +6,6 @@ import '../../../../core/crypto/mls_pair.dart';
 import '../../../../core/vault/secure_vault.dart';
 import '../../../../core/vault/vault_session.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../domain/group_crypto.dart' show kGroupGeneration;
 import '../../domain/e2ee/receiver/message_edits.dart';
 import '../domain/group_crypto_ports.dart';
 
@@ -29,6 +28,18 @@ const String kVaultSettingGroupPendingSendsPrefix =
     'messages.groups.pendingSends.';
 
 const int _kMaxPendingSendsPerGroup = 32;
+
+/// Prefixes of the per-group vault settings of a stopped group: the commit
+/// this device cannot apply, the failures it will try again, and a reset it
+/// sent without an answer.
+const String kVaultSettingGroupRepairPrefix = 'messages.groups.repair.';
+const String kVaultSettingGroupRetriesPrefix = 'messages.groups.retries.';
+const String kVaultSettingGroupPendingResetPrefix =
+    'messages.groups.pendingReset.';
+
+/// Retry counts kept per group; past it the oldest go (their next failure
+/// counts from one again).
+const int _kMaxRetriesPerGroup = 100;
 
 /// [GroupStateStore] over the device's encrypted vault. [write] runs under the
 /// vault session's write mutex (shared with the one-to-one pipeline) in one
@@ -75,15 +86,21 @@ class VaultGroupStateStore implements GroupStateStore {
   Future<GroupLocal?> group(String groupId) async {
     final v = _vault;
     final id = groupVaultId(groupId);
-    final rec = await v.group(id, kGroupGeneration);
+    GroupRecord? rec;
+    for (final g in await v.groups(id)) {
+      if (rec == null || g.generation > rec.generation) rec = g;
+    }
     if (rec == null) return null;
     final conv = await v.conversation(id);
     final pending = rec.pending;
+    final after = conv?.afterPair;
     return GroupLocal(
       groupId: groupId,
+      generation: rec.generation,
       epoch: rec.epoch,
       state: rec.state,
-      afterEpoch: conv?.afterPair?.epoch ?? 0,
+      // A mark of an older generation says nothing about this one.
+      afterEpoch: after?.generation == rec.generation ? after!.epoch : 0,
       sinceToken: conv?.sync.sinceToken ?? '',
       pending: pending == null
           ? null
@@ -102,22 +119,30 @@ class VaultGroupStateStore implements GroupStateStore {
     await tx.putGroup(
       GroupRecord(
         conversationId: id,
-        generation: kGroupGeneration,
+        generation: group.generation,
         epoch: group.epoch,
         state: group.state,
         pending: pending == null
             ? null
             : PendingCommit(
                 kind: PendingKind.change,
-                builtOn: MlsPair(kGroupGeneration, pending.builtOn),
+                builtOn: MlsPair(group.generation, pending.builtOn),
                 commit: pending.commit,
               ),
       ),
     );
-    if (group.afterEpoch > 0) {
-      await tx.setAfterPair(id, MlsPair(kGroupGeneration, group.afterEpoch));
+    for (final old in await _vault.groups(id)) {
+      if (old.generation < group.generation) {
+        await tx.deleteGroup(id, old.generation);
+      }
     }
     final conv = await _vault.conversation(id);
+    // The mark only ever moves on: writing the same one again is an error, and
+    // most writes (every message) keep it.
+    final after = MlsPair(group.generation, group.afterEpoch);
+    if (group.afterEpoch > 0 && MlsPair.above(after, conv?.afterPair)) {
+      await tx.setAfterPair(id, after);
+    }
     final sync = conv?.sync ?? const ConversationSync();
     if (sync.sinceToken != group.sinceToken) {
       await tx.putConversationSync(
@@ -130,8 +155,130 @@ class VaultGroupStateStore implements GroupStateStore {
   /// Only the MLS state goes: the decrypted history stays readable after a
   /// leave or a removal.
   @override
-  Future<void> deleteGroup(String groupId) =>
-      _tx.deleteGroup(groupVaultId(groupId), kGroupGeneration);
+  Future<void> deleteGroup(String groupId) async {
+    final tx = _tx;
+    final id = groupVaultId(groupId);
+    for (final g in await _vault.groups(id)) {
+      await tx.deleteGroup(id, g.generation);
+    }
+    await putRepair(groupId, null);
+    await putRetries(groupId, const {});
+  }
+
+  /// A setting's JSON object, or null when it is absent or unreadable.
+  Future<Map<String, Object?>?> _json(String key) async {
+    final raw = await _vault.setting(key);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(utf8.decode(raw)) as Map<String, Object?>;
+      return m['v'] == 1 ? m : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Writes [value] (null: nothing kept). An absent setting is not written.
+  Future<void> _putJson(String key, Map<String, Object?>? value) async {
+    if (value == null && ((await _vault.setting(key))?.isEmpty ?? true)) return;
+    await _tx.putSetting(
+      key,
+      value == null
+          ? Uint8List(0)
+          : Uint8List.fromList(utf8.encode(jsonEncode({'v': 1, ...value}))),
+    );
+  }
+
+  @override
+  Future<GroupRepair?> repair(String groupId) async {
+    final m = await _json('$kVaultSettingGroupRepairPrefix$groupId');
+    final generation = m?['generation'];
+    final epoch = m?['epoch'];
+    if (m == null || generation is! int || epoch is! int) return null;
+    return GroupRepair(
+      generation: generation,
+      epoch: epoch,
+      senderId: m['sender'] as String? ?? '',
+      senderDeviceId: m['device'] as String? ?? '',
+      senderDeviceCode: m['code'] as String?,
+      reported: m['reported'] == true,
+    );
+  }
+
+  @override
+  Future<void> putRepair(String groupId, GroupRepair? repair) => _putJson(
+    '$kVaultSettingGroupRepairPrefix$groupId',
+    repair == null
+        ? null
+        : {
+            'generation': repair.generation,
+            'epoch': repair.epoch,
+            'sender': repair.senderId,
+            'device': repair.senderDeviceId,
+            'code': ?repair.senderDeviceCode,
+            'reported': repair.reported,
+          },
+  );
+
+  @override
+  Future<Map<String, GroupRetry>> retries(String groupId) async {
+    final items = (await _json(
+      '$kVaultSettingGroupRetriesPrefix$groupId',
+    ))?['items'];
+    if (items is! Map<String, Object?>) return const {};
+    return {
+      for (final MapEntry(:key, :value) in items.entries)
+        if (value case [final int count, final int at])
+          key: GroupRetry(count: count, atMicros: at),
+    };
+  }
+
+  @override
+  Future<void> putRetries(
+    String groupId,
+    Map<String, GroupRetry> retries,
+  ) async {
+    final newest = retries.entries.toList()
+      ..sort((a, b) => b.value.atMicros.compareTo(a.value.atMicros));
+    await _putJson(
+      '$kVaultSettingGroupRetriesPrefix$groupId',
+      retries.isEmpty
+          ? null
+          : {
+              'items': {
+                for (final e in newest.take(_kMaxRetriesPerGroup))
+                  e.key: [e.value.count, e.value.atMicros],
+              },
+            },
+    );
+  }
+
+  @override
+  Future<GroupPendingReset?> pendingReset(String groupId) async {
+    final m = await _json('$kVaultSettingGroupPendingResetPrefix$groupId');
+    if (m == null) return null;
+    try {
+      return GroupPendingReset(
+        request: pb.ResetGroupEncryptionRequest.fromBuffer(
+          base64Decode(m['request']! as String),
+        ),
+        state: base64Decode(m['state']! as String),
+      );
+    } on Object {
+      return null; // unreadable: dropped, as an unreadable pending create
+    }
+  }
+
+  @override
+  Future<void> putPendingReset(String groupId, GroupPendingReset? pending) =>
+      _putJson(
+        '$kVaultSettingGroupPendingResetPrefix$groupId',
+        pending == null
+            ? null
+            : {
+                'request': base64Encode(pending.request.writeToBuffer()),
+                'state': base64Encode(pending.state),
+              },
+      );
 
   @override
   Future<bool> hasMessage(String groupId, String messageId) =>
@@ -156,7 +303,7 @@ class VaultGroupStateStore implements GroupStateStore {
         GroupMessageLocalState.undecryptable =>
           StoredMessageState.undecryptable,
       },
-      generation: kGroupGeneration,
+      generation: m.generation,
       epoch: m.epoch,
       content: m.state == GroupMessageLocalState.visible ? m.content : null,
       check: m.check,
@@ -187,7 +334,7 @@ class VaultGroupStateStore implements GroupStateStore {
       createdAtMicros: edit.createdAtMicros,
       mine: edit.mine,
       state: StoredMessageState.visible,
-      generation: kGroupGeneration,
+      generation: edit.generation,
       epoch: edit.epoch,
       content: edit.content,
       senderDeviceId: edit.senderDeviceId,
@@ -268,6 +415,7 @@ class VaultGroupStateStore implements GroupStateStore {
       createdAtMicros: row.createdAtMicros,
       mine: row.mine,
       epoch: row.epoch,
+      generation: row.generation,
       content: content,
       senderDeviceId: row.senderDeviceId,
     );
@@ -452,6 +600,7 @@ class VaultGroupStateStore implements GroupStateStore {
         createdAtMicros: m.createdAtMicros,
         mine: m.mine,
         epoch: m.epoch,
+        generation: m.generation,
         content: m.content,
         state: switch (m.state) {
           StoredMessageState.visible => GroupMessageLocalState.visible,
