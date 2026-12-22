@@ -14,6 +14,7 @@ import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.da
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/fakes/fake_chat_media.dart' show allBytes;
 import '../../../../support/fakes/fake_crypto_engine.dart';
 import '../../../../support/rigs/vault_session_rig.dart';
 
@@ -59,16 +60,17 @@ class _Api implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   }) async {
     if (half case final half?) onProgress?.call(half);
     await held?.future;
-    objects[url] = body;
+    objects[url] = await allBytes(body, length);
   }
 
   @override
-  Future<Uint8List> get(String url, {required int maxBytes}) async =>
+  Future<Uint8List> get(String url, {required int maxBytes, int? from}) async =>
       objects[url] ??
       (throw const ChatImageException('This photo has expired.'));
 }
@@ -371,7 +373,8 @@ void main() {
       final sealed = await other.seal(_photo(9));
       final id = await other.upload(
         _chat,
-        sealed.sealed,
+        sealed.media.sizeBytes.toInt(),
+        (i) async => sealed.pieces[i],
         idempotencyKey: 'theirs',
       );
       media = sealed.media.deepCopy()..objectId = id;

@@ -89,6 +89,7 @@ import '../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/messages/groups/domain/group_chats.dart';
 import '../features/messages/domain/chat_images.dart';
+import '../features/messages/domain/chat_files.dart';
 import '../features/messages/domain/chat_media_sends.dart';
 import '../features/messages/domain/voice_messages.dart';
 import 'chat_media_wiring.dart';
@@ -1355,6 +1356,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           RepositoryProvider<ChatMediaSends>.value(value: media.sends),
           RepositoryProvider<VoiceRecorder>.value(value: media.recorder),
           RepositoryProvider<VoicePlayer>.value(value: media.player),
+          RepositoryProvider<ChatFilePicker>.value(value: media.filePicker),
+          RepositoryProvider<ChatFileSaver>.value(value: media.fileSaver),
         ],
         RepositoryProvider.value(value: widget.moderationRepository),
         if (widget.moderationAdminRepository != null)

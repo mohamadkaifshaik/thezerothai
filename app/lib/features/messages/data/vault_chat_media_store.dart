@@ -36,20 +36,22 @@ class VaultChatMediaStore implements ChatMediaStore {
       _session.runWrite((v) => v.transaction(body));
 
   @override
-  Future<Uint8List?> read(String objectId) async =>
-      _session.vault?.mediaPart(objectId, 0);
+  Future<Uint8List?> read(String objectId, {int part = 0}) async =>
+      _session.vault?.mediaPart(objectId, part);
 
   @override
   Future<void> keep(
     ChatScope scope,
     String messageId,
     String objectId,
-    Uint8List sealed,
-  ) => _write(
+    Uint8List sealed, {
+    int part = 0,
+  }) => _write(
     (tx) => tx.putMediaPart(
       _vaultId(scope),
       messageId,
       objectId,
+      part: part,
       bytes: sealed,
       storedAtMicros: _now().microsecondsSinceEpoch,
     ),
@@ -67,17 +69,18 @@ class VaultChatMediaStore implements ChatMediaStore {
   ];
 
   @override
-  Future<void> putSend(StoredChatMediaSend send, Uint8List sealed) => _write(
-    (tx) => tx.putMediaSend(
-      StoredMediaSend(
-        localId: send.localId,
-        conversationId: _vaultId(send.scope),
-        createdAtMicros: send.createdAt.microsecondsSinceEpoch,
-        content: send.content,
-      ),
-      [sealed],
-    ),
-  );
+  Future<void> putSend(StoredChatMediaSend send, List<Uint8List> parts) =>
+      _write(
+        (tx) => tx.putMediaSend(
+          StoredMediaSend(
+            localId: send.localId,
+            conversationId: _vaultId(send.scope),
+            createdAtMicros: send.createdAt.microsecondsSinceEpoch,
+            content: send.content,
+          ),
+          parts,
+        ),
+      );
 
   @override
   Future<void> nameSend(String localId, String objectId, Uint8List content) =>

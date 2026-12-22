@@ -52,14 +52,17 @@ class ChatImagesRepository implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body, {
+    Stream<Uint8List> body,
+    int length, {
     void Function(double sent)? onProgress,
   }) async {
-    final request = _Upload(Uri.parse(url), body, onProgress)
+    final request = _Upload(Uri.parse(url), body, length, onProgress)
       ..headers.addAll(headers);
     final int status;
     try {
-      final response = await _http.send(request).timeout(_transferTimeout);
+      final response = await _http
+          .send(request)
+          .timeout(_transferTimeout + Duration(seconds: length ~/ _slowest));
       await response.stream.drain<void>();
       status = response.statusCode;
     } on TimeoutException {
@@ -73,12 +76,14 @@ class ChatImagesRepository implements ChatImagesApi {
   }
 
   @override
-  Future<Uint8List> get(String url, {required int maxBytes}) async {
+  Future<Uint8List> get(String url, {required int maxBytes, int? from}) async {
     final http.StreamedResponse response;
     try {
-      response = await _http
-          .send(http.Request('GET', Uri.parse(url)))
-          .timeout(_transferTimeout);
+      final request = http.Request('GET', Uri.parse(url));
+      if (from != null) {
+        request.headers['Range'] = 'bytes=$from-${from + maxBytes - 1}';
+      }
+      response = await _http.send(request).timeout(_transferTimeout);
     } on TimeoutException {
       throw const NetworkException('The photo timed out.');
     } on Exception {
@@ -88,7 +93,8 @@ class ChatImagesRepository implements ChatImagesApi {
       await response.stream.drain<void>();
       throw const ChatImageException(kChatFileExpired);
     }
-    if (response.statusCode != 200) {
+    // The whole object for a range of it is not what was asked.
+    if (response.statusCode != (from == null ? 200 : 206)) {
       await response.stream.drain<void>();
       throw const NetworkException('The photo could not be loaded.');
     }
@@ -103,28 +109,38 @@ class ChatImagesRepository implements ChatImagesApi {
   }
 }
 
+/// The slowest network a transfer is given time for, in bytes a second.
+const _slowest = 20 * 1024;
+
 /// A PUT that is read in pieces, so [onProgress] follows the socket. A browser
 /// takes the whole body at once: there it stays silent.
 class _Upload extends http.BaseRequest {
-  _Upload(Uri url, this._body, this._onProgress) : super('PUT', url) {
-    contentLength = _body.length;
+  _Upload(Uri url, this._body, this._length, this._onProgress)
+    : super('PUT', url) {
+    contentLength = _length;
   }
 
   static const _piece = 32 * 1024;
 
-  final Uint8List _body;
+  final Stream<Uint8List> _body;
+  final int _length;
   final void Function(double sent)? _onProgress;
 
   @override
   http.ByteStream finalize() {
     super.finalize();
-    return http.ByteStream(kIsWeb ? Stream.value(_body) : _pieces());
+    return http.ByteStream(kIsWeb ? _body : _pieces());
   }
 
   Stream<List<int>> _pieces() async* {
-    for (var at = 0; at < _body.length; at += _piece) {
-      _onProgress?.call(at / _body.length);
-      yield Uint8List.sublistView(_body, at, min(at + _piece, _body.length));
+    var sent = 0;
+    await for (final part in _body) {
+      for (var at = 0; at < part.length; at += _piece) {
+        _onProgress?.call(sent / _length);
+        final to = min(at + _piece, part.length);
+        yield Uint8List.sublistView(part, at, to);
+        sent += to - at;
+      }
     }
     _onProgress?.call(1);
   }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/messages/domain/chat_files.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_media_sends.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -28,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../../support/fakes/fake_chat_files.dart';
 import '../../support/fakes/fake_chat_media.dart';
 import '../../support/fakes/fake_encrypted_messaging.dart';
 import '../../support/fakes/fake_encryption_device.dart';
@@ -304,6 +306,8 @@ void main() {
     if (voice) ...[
       RepositoryProvider<VoiceRecorder>.value(value: mic),
       RepositoryProvider<VoicePlayer>.value(value: player),
+      RepositoryProvider<ChatFilePicker>.value(value: FakeFilePicker()),
+      RepositoryProvider<ChatFileSaver>.value(value: FakeFileSaver()),
     ],
   ];
   Set<String> flags() => {
@@ -312,7 +316,7 @@ void main() {
     'reports',
     kFeatureE2eeDm,
     kFeatureDmReplies,
-    if (voice) ...[kFeatureChatMedia, kFeatureChatVoice],
+    if (voice) ...[kFeatureChatMedia, kFeatureChatVoice, kFeatureChatFiles],
   };
 
   Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
@@ -479,6 +483,39 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${chat}_voice');
+    });
+
+    testWidgets('$chat, files, and what can be attached', (tester) async {
+      voice = true;
+      await pump(tester, _looks[1]);
+      final scope = chat == 'group'
+          ? ChatScope.group(kGroupId)
+          : ChatScope.conversation(kThreadId);
+      Future<void> add(String name, int size, {String caption = ''}) =>
+          media.sends.addFile(
+            scope,
+            name: name,
+            mimeType: 'application/pdf',
+            length: size,
+            read: (from, to) async => Uint8List(to - from),
+            caption: caption,
+          );
+      media.api.uploads.addAll([
+        (_) => throw const ChatImageException('no'),
+        (told) {
+          told?.call(0.7);
+          return Completer<void>().future;
+        },
+      ]);
+      await add('Menu.pdf', 84000, caption: 'The menu');
+      await tester.pump();
+      await add('Friday dinner, everyone and what they eat.pdf', 2345678);
+      await tester.pump();
+      await tester.tap(find.byKey(MessageInputBar.attachKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_files');
     });
 
     testWidgets('$chat, editing', (tester) async {

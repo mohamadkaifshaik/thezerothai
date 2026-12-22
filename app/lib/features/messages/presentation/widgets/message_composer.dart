@@ -12,6 +12,7 @@ import '../e2ee/encryption_error_messages.dart';
 import '../bloc/message_composer_cubit.dart';
 import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
+import '../thread/attach_menu.dart';
 import '../thread/chat_photo_sender.dart';
 import '../thread/voice_composer.dart';
 import '../thread_replies.dart';
@@ -21,7 +22,6 @@ import '../../domain/chat_images.dart';
 import '../../domain/message_controls.dart';
 import '../../domain/message_replies.dart';
 import '../../../../core/theme/app_theme.dart';
-import 'chat_image.dart';
 import 'composer_banner.dart';
 import 'message_input_bar.dart';
 import 'messaging_access_builder.dart';
@@ -64,13 +64,14 @@ class _MessageComposerState extends State<MessageComposer> {
   late final ChatPhotoSender _photo = ChatPhotoSender()
     ..addListener(() => setState(() {}));
 
-  Future<void> _sendPhoto() async {
+  Future<void> _attach(List<ChatAttachChoice> choices) async {
     final cubit = context.read<MessageComposerCubit>();
     final id = cubit.conversationId;
     if (id == null || !cubit.canSendPhoto) return;
-    await _photo.pick(
+    await _photo.attach(
       context,
       ChatScope.conversation(id),
+      choices,
       words: () => cubit.photoWords,
       taken: cubit.photoTaken,
     );
@@ -185,12 +186,15 @@ class _MessageComposerState extends State<MessageComposer> {
         builder: (context, state) {
           final error = state.error;
           final replying = _replying(context, state.replyToMessageId);
-          final photos = encrypted && watchChatImages(context) != null;
+          final choices = encrypted
+              ? watchAttachChoices(context)
+              : const <ChatAttachChoice>[];
           final edit = state.edit;
           return MessageInputBar(
-            onAttach: photos && edit == null && cubit.canSendPhoto
-                ? _sendPhoto
+            onAttach: choices.isNotEmpty && edit == null && cubit.canSendPhoto
+                ? () => unawaited(_attach(choices))
                 : null,
+            attachPhotosOnly: choices.length < 2,
             attachBusy: _photo.busy,
             // One that runs stays when the chat stops taking messages.
             voice:

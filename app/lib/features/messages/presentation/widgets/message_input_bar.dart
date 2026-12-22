@@ -136,6 +136,7 @@ class MessageInputBar extends StatefulWidget {
     this.onEscape,
     this.onAttach,
     this.attachBusy = false,
+    this.attachPhotosOnly = true,
     this.voice,
     this.onSendVoice,
   });
@@ -178,11 +179,15 @@ class MessageInputBar extends StatefulWidget {
   /// null leaves the key to the page.
   final VoidCallback? onEscape;
 
-  /// Sends a photo (an encrypted chat with photos on); null hides the button.
+  /// Adds a photo or a file (an encrypted chat with them on); null hides the
+  /// button.
   final VoidCallback? onAttach;
 
   /// A photo is being prepared and uploaded: the button shows progress.
   final bool attachBusy;
+
+  /// [onAttach] knows photos only: the button says so.
+  final bool attachPhotosOnly;
 
   /// The voice message being recorded here; null hides the microphone, which
   /// takes the Send button's place while the field is empty.
@@ -314,7 +319,9 @@ class _MessageInputBarState extends State<MessageInputBar> {
                           dimension: height,
                           child: IconButton(
                             key: MessageInputBar.attachKey,
-                            tooltip: 'Send a photo',
+                            tooltip: widget.attachPhotosOnly
+                                ? 'Send a photo'
+                                : 'Send photos or a file',
                             onPressed: widget.attachBusy
                                 ? null
                                 : widget.onAttach,
@@ -325,7 +332,12 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.photo_outlined, size: 22),
+                                : Icon(
+                                    widget.attachPhotosOnly
+                                        ? Icons.photo_outlined
+                                        : Icons.add,
+                                    size: 22,
+                                  ),
                           ),
                         ),
                         const SizedBox(width: 4),

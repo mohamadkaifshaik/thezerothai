@@ -4,17 +4,26 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../media/data/image/image_picker_service.dart';
 import '../../../media/domain/image_processor.dart';
 import '../../../media/domain/processed_image.dart';
+import '../../domain/chat_file_format.dart' show kMaxChatFileBytes;
+import '../../domain/chat_files.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_media_sends.dart';
 import '../widgets/chat_image.dart' show ChatImageCopy;
+import 'attach_menu.dart';
+
+abstract final class ChatFileCopy {
+  static const tooLarge = 'Files can be up to 25 MB.';
+  static const empty = 'This file is empty.';
+  static const failed = "Couldn't read this file. Try another one.";
+}
 
 /// What the composer holds that goes with a photo: its text as the caption and
 /// the message it replies to.
 typedef PhotoWords = ({String caption, String replyTo});
 
-/// The photo button of a composer: picks photos, prepares them on the device
-/// (re-encoded, EXIF dropped) and hands them to [ChatMediaSends], which shows
-/// them in the thread and sends them.
+/// The attach button of a composer: picks photos, prepares them on the device
+/// (re-encoded, EXIF dropped), or a file as it is, and hands them to
+/// [ChatMediaSends], which shows them in the thread and sends them.
 class ChatPhotoSender extends ChangeNotifier {
   bool _busy = false;
   String? _error;
@@ -66,6 +75,80 @@ class ChatPhotoSender extends ChangeNotifier {
       error = e.message;
     } on Object {
       error = ChatImageCopy.failed;
+    }
+    _set(busy: false, error: error);
+  }
+
+  /// Asks which of [choices] to add and adds it, with the [words] of the
+  /// composer; [taken] then empties it.
+  Future<void> attach(
+    BuildContext context,
+    ChatScope scope,
+    List<ChatAttachChoice> choices, {
+    required PhotoWords Function() words,
+    required void Function(PhotoWords words) taken,
+  }) async {
+    final choice = await chooseAttachment(context, choices);
+    if (!context.mounted) return;
+    return switch (choice) {
+      null => null,
+      ChatAttachChoice.photos => pick(
+        context,
+        scope,
+        words: words,
+        taken: taken,
+      ),
+      ChatAttachChoice.file => pickFile(
+        context,
+        scope,
+        words: words,
+        taken: taken,
+      ),
+    };
+  }
+
+  /// Adds one file to [scope], as [pick] does photos.
+  Future<void> pickFile(
+    BuildContext context,
+    ChatScope scope, {
+    required PhotoWords Function() words,
+    required void Function(PhotoWords words) taken,
+  }) async {
+    if (_busy) return;
+    _set(busy: true, error: null);
+    final picker = context.read<ChatFilePicker>();
+    final sends = context.read<ChatMediaSends>();
+    String? error;
+    PickedChatFile? file;
+    try {
+      file = await picker.pick();
+      if (file == null) {
+        // Nothing picked, nothing to say.
+      } else if (file.length <= 0) {
+        error = ChatFileCopy.empty;
+      } else if (file.length > kMaxChatFileBytes) {
+        error = ChatFileCopy.tooLarge;
+      } else {
+        final said = _disposed ? (caption: '', replyTo: '') : words();
+        await sends.addFile(
+          scope,
+          name: file.name,
+          mimeType: file.mimeType,
+          length: file.length,
+          read: file.read,
+          caption: said.caption,
+          replyTo: said.replyTo,
+        );
+        if (!_disposed) taken(said);
+      }
+    } on Object {
+      error = ChatFileCopy.failed;
+    } finally {
+      try {
+        await file?.dispose();
+      } on Object {
+        // The system clears its cache some day.
+      }
     }
     _set(busy: false, error: error);
   }

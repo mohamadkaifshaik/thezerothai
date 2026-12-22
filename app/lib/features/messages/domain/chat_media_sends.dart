@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../media/domain/processed_image.dart';
+import 'chat_file_format.dart' show safeFileName;
 import 'chat_images.dart';
 import 'chat_media_store.dart';
 import 'e2ee/pipeline/encrypted_messaging.dart' show SendProblem;
@@ -227,11 +228,37 @@ class ChatMediaSends {
     );
   }
 
+  /// [add] for a file of [length] bytes; [read] gives those from `from` up to
+  /// `to`.
+  Future<void> addFile(
+    ChatScope scope, {
+    required String name,
+    required String mimeType,
+    required int length,
+    required Future<Uint8List> Function(int from, int to) read,
+    String caption = '',
+    String replyTo = '',
+  }) async {
+    final sealed = await _images.sealParts(mimeType, length, read);
+    await _add(
+      scope,
+      sealed,
+      pb.MessageAttachment(
+        kind: kFileAttachment,
+        media: sealed.media,
+        fileName: safeFileName(name),
+      ),
+      null,
+      caption: caption,
+      replyTo: replyTo,
+    );
+  }
+
   Future<void> _add(
     ChatScope scope,
-    SealedChatImage sealed,
+    SealedChatFile sealed,
     pb.MessageAttachment attachment,
-    Uint8List plain, {
+    Uint8List? plain, {
     String caption = '',
     String replyTo = '',
   }) async {
@@ -259,10 +286,10 @@ class ChatMediaSends {
         createdAt: send.at,
         content: content.writeToBuffer(),
       ),
-      sealed.sealed,
+      sealed.pieces,
     );
     if (session != _session) return;
-    _images.remember(send.localId, plain);
+    if (plain != null) _images.remember(send.localId, plain);
     _rows.value = [..._rows.value, send];
     wake();
   }
@@ -366,15 +393,17 @@ class ChatMediaSends {
     bool gone() => session != _session || _find(send.localId) == null;
     _put(send._with(MediaSendState.sending));
     final media = send.attachment.media;
-    final sealed = await _store.read(
-      media.objectId.isEmpty ? send.localId : media.objectId,
-    );
+    final id = media.objectId.isEmpty ? send.localId : media.objectId;
+    final first = await _store.read(id);
     if (gone()) return;
     // Its file is lost: nothing left to send.
-    if (sealed == null) return discard(send.localId);
+    if (first == null) return discard(send.localId);
     final objectId = await _images.upload(
       send.scope,
-      sealed,
+      media.sizeBytes.toInt(),
+      (part) async =>
+          await _store.read(id, part: part) ??
+          (throw const ChatImageException('It could not be read.')),
       // The same photo again is the same object.
       idempotencyKey: send.localId,
       onProgress: (sent) {

@@ -45,6 +45,7 @@
 	featureInboxOrganize, err := flags.LoadSpec("INBOX_ORGANIZE", "inbox_organize", flags.Off)
 	featureAndroidPushPreview, err := flags.LoadSpec("ANDROID_PUSH_PREVIEW", "android_push_preview", flags.Off)
 	featureChatVoice, err := flags.LoadSpec("CHAT_VOICE", "chat_voice", flags.Off)
+	featureChatFiles, err := flags.LoadSpec("CHAT_FILES", "chat_files", flags.Off)
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	featureDeviceHold, err := flags.LoadSpec("DEVICE_HOLD", "device_hold", flags.Off)
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)

@@ -452,6 +452,10 @@ type Config struct {
 	// microphone, no server path reads it. Effective only with FEATURE_MESSAGING and FEATURE_CHAT_MEDIA.
 	// FEATURE_CHAT_VOICE[_ALLOWLIST|_PERCENT]; default off.
 	FeatureChatVoice flags.Spec
+	// FeatureChatFiles is the flag (wire name `chat_files`) of files in encrypted chats: the app offers them and
+	// CreateChatMediaUpload signs objects of more than one part. Effective only with FEATURE_MESSAGING and
+	// FEATURE_CHAT_MEDIA. FEATURE_CHAT_FILES[_ALLOWLIST|_PERCENT]; default off.
+	FeatureChatFiles flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1593,6 +1597,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureChatFiles, err := flags.LoadSpec("CHAT_FILES", "chat_files", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1807,6 +1815,7 @@ func Load() (Config, error) {
 		FeatureInboxOrganize:         featureInboxOrganize,
 		FeatureAndroidPushPreview:    featureAndroidPushPreview,
 		FeatureChatVoice:             featureChatVoice,
+		FeatureChatFiles:             featureChatFiles,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,
