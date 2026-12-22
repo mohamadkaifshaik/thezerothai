@@ -242,12 +242,12 @@ void main() {
       final bytes = encodeMessageContent(
         text: 'x' * kMaxPhotoCaptionBytes,
         reportKey: Uint8List(kReportKeyBytes),
-        media: media0(),
+        attachment: imageAttachment(media0()),
       );
       final d = decodeMessageContentLenient(bytes);
       expect(d.wireOk, isTrue);
       expect(d.text, hasLength(kMaxPhotoCaptionBytes));
-      expect(d.media, media0());
+      expect(d.attachment, imageAttachment(media0()));
     });
 
     test('an invalid photo is refused on send and ignored on receive', () {
@@ -265,7 +265,7 @@ void main() {
           () => encodeMessageContent(
             text: '',
             reportKey: Uint8List(kReportKeyBytes),
-            media: bad,
+            attachment: imageAttachment(bad),
           ),
           throwsArgumentError,
         );
@@ -277,7 +277,7 @@ void main() {
         final d = decodeMessageContentLenient(raw);
         expect(d.wireOk, isTrue);
         expect(d.text, 'caption');
-        expect(d.media, isNull);
+        expect(d.attachment, isNull);
       }
     });
 
@@ -293,7 +293,81 @@ void main() {
       final d = decodeMessageContentLenient(raw);
       expect(d.wireOk, isTrue);
       expect(d.text, 'hi');
-      expect(d.media, isNull);
+      expect(d.attachment, isNull);
+    });
+
+    pb.MessageAttachment voice() => pb.MessageAttachment(
+      kind: kVoiceAttachment,
+      media: media0()
+        ..mimeType = 'audio/aac'
+        ..clearBlurhash()
+        ..clearWidth()
+        ..clearHeight(),
+      durationMs: 7400,
+      waveform: List.filled(kVoiceWaveformBars, 90),
+    );
+
+    test('a voice message goes under a type that an older app answers with '
+        '"update the app"; a photo as every app reads it', () {
+      final bytes = encodeMessageContent(
+        text: '',
+        reportKey: Uint8List(kReportKeyBytes),
+        attachment: voice(),
+      );
+      expect(decodeMessageContentLenient(bytes).attachment, voice());
+      final raw = pb.MessageContent.fromBuffer(bytes);
+      expect(raw.type.value, 8);
+      expect(raw.hasMedia(), isFalse);
+
+      final photo = pb.MessageContent.fromBuffer(
+        encodeMessageContent(
+          text: '',
+          reportKey: Uint8List(kReportKeyBytes),
+          attachment: imageAttachment(media0()),
+        ),
+      );
+      expect(photo.hasType(), isFalse);
+      expect(photo.media, media0());
+      expect(photo.attachments, isEmpty);
+    });
+
+    test('a voice message that is not valid is refused on send and left out '
+        'on receive; the first one this app knows is taken', () {
+      for (final bad in [
+        voice()..media.mimeType = 'image/png',
+        voice()..durationMs = 0,
+        voice()..durationMs = 11 * 60 * 1000,
+        voice()..waveform = Uint8List(65),
+        voice()..media.sizeBytes = Int64(2 << 20),
+        voice()..kind = pb.MessageAttachmentKind.MESSAGE_ATTACHMENT_KIND_FILE,
+      ]) {
+        expect(
+          () => encodeMessageContent(
+            text: '',
+            reportKey: Uint8List(kReportKeyBytes),
+            attachment: bad,
+          ),
+          throwsArgumentError,
+        );
+        DecodedContent read(List<pb.MessageAttachment> all) =>
+            decodeMessageContentLenient(
+              pb.MessageContent(
+                text: 'hi',
+                reportKey: Uint8List(kReportKeyBytes),
+                attachments: all,
+              ).writeToBuffer(),
+            );
+        expect(read([bad]).attachment, isNull);
+        expect(read([bad]).text, 'hi');
+        expect(read([bad, voice()]).attachment, voice());
+      }
+    });
+
+    test('one line for each kind', () {
+      expect(attachmentLine(null, 'hi'), 'hi');
+      expect(attachmentLine(voice(), ''), '🎤 Voice message (0:07)');
+      expect(attachmentLine(imageAttachment(media0()), ' x '), '📷 x');
+      expect(clockOf(const Duration(minutes: 12, seconds: 5)), '12:05');
     });
 
     test('the inbox preview of a photo reads Photo, or its caption', () {
@@ -308,7 +382,7 @@ void main() {
         content: encodeMessageContent(
           text: text,
           reportKey: Uint8List(kReportKeyBytes),
-          media: media0(),
+          attachment: imageAttachment(media0()),
         ),
         check: StoredMessageCheck.ok,
         kind: StoredMessageKind.message,
@@ -316,7 +390,7 @@ void main() {
       expect(previewOf(row(''), genericOnly: false).text, '📷 Photo');
       expect(previewOf(row('Look\nhere'), genericOnly: false).text, '📷 Look');
       final entry = entryOfStored(row('Look'));
-      expect(entry.media, media0());
+      expect(entry.attachment, imageAttachment(media0()));
       expect(entry.text, 'Look');
     });
   });

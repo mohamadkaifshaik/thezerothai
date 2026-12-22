@@ -131,6 +131,7 @@ const MessageContentType$json = {
     {'1': 'MESSAGE_CONTENT_TYPE_RECEIPT', '2': 5},
     {'1': 'MESSAGE_CONTENT_TYPE_TTL_UPDATE', '2': 6},
     {'1': 'MESSAGE_CONTENT_TYPE_REACTION', '2': 7},
+    {'1': 'MESSAGE_CONTENT_TYPE_ATTACHMENTS', '2': 8},
   ],
 };
 
@@ -141,7 +142,26 @@ final $typed_data.Uint8List messageContentTypeDescriptor = $convert.base64Decode
     'UEVfTUVESUEQAhIfChtNRVNTQUdFX0NPTlRFTlRfVFlQRV9ERUxFVEUQAxIdChlNRVNTQUdFX0'
     'NPTlRFTlRfVFlQRV9FRElUEAQSIAocTUVTU0FHRV9DT05URU5UX1RZUEVfUkVDRUlQVBAFEiMK'
     'H01FU1NBR0VfQ09OVEVOVF9UWVBFX1RUTF9VUERBVEUQBhIhCh1NRVNTQUdFX0NPTlRFTlRfVF'
-    'lQRV9SRUFDVElPThAH');
+    'lQRV9SRUFDVElPThAHEiQKIE1FU1NBR0VfQ09OVEVOVF9UWVBFX0FUVEFDSE1FTlRTEAg=');
+
+@$core.Deprecated('Use messageAttachmentKindDescriptor instead')
+const MessageAttachmentKind$json = {
+  '1': 'MessageAttachmentKind',
+  '2': [
+    {'1': 'MESSAGE_ATTACHMENT_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'MESSAGE_ATTACHMENT_KIND_IMAGE', '2': 1},
+    {'1': 'MESSAGE_ATTACHMENT_KIND_VIDEO', '2': 2},
+    {'1': 'MESSAGE_ATTACHMENT_KIND_VOICE', '2': 3},
+    {'1': 'MESSAGE_ATTACHMENT_KIND_FILE', '2': 4},
+  ],
+};
+
+/// Descriptor for `MessageAttachmentKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List messageAttachmentKindDescriptor = $convert.base64Decode(
+    'ChVNZXNzYWdlQXR0YWNobWVudEtpbmQSJwojTUVTU0FHRV9BVFRBQ0hNRU5UX0tJTkRfVU5TUE'
+    'VDSUZJRUQQABIhCh1NRVNTQUdFX0FUVEFDSE1FTlRfS0lORF9JTUFHRRABEiEKHU1FU1NBR0Vf'
+    'QVRUQUNITUVOVF9LSU5EX1ZJREVPEAISIQodTUVTU0FHRV9BVFRBQ0hNRU5UX0tJTkRfVk9JQ0'
+    'UQAxIgChxNRVNTQUdFX0FUVEFDSE1FTlRfS0lORF9GSUxFEAQ=');
 
 @$core.Deprecated('Use messageReceiptKindDescriptor instead')
 const MessageReceiptKind$json = {
@@ -577,6 +597,14 @@ const MessageContent$json = {
       '6': '.dzeroth.messaging.v1.MessageMedia',
       '10': 'media'
     },
+    {
+      '1': 'attachments',
+      '3': 17,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessageAttachment',
+      '10': 'attachments'
+    },
   ],
 };
 
@@ -594,7 +622,43 @@ final $typed_data.Uint8List messageContentDescriptor = $convert.base64Decode(
     'V4cGlyZXNBdFVuaXhNcxI+CgdyZWNlaXB0GAwgASgLMiQuZHplcm90aC5tZXNzYWdpbmcudjEu'
     'TWVzc2FnZVJlY2VpcHRSB3JlY2VpcHQSRQoKdHRsX3VwZGF0ZRgNIAEoCzImLmR6ZXJvdGgubW'
     'Vzc2FnaW5nLnYxLk1lc3NhZ2VUdGxVcGRhdGVSCXR0bFVwZGF0ZRI4CgVtZWRpYRgOIAEoCzIi'
-    'LmR6ZXJvdGgubWVzc2FnaW5nLnYxLk1lc3NhZ2VNZWRpYVIFbWVkaWE=');
+    'LmR6ZXJvdGgubWVzc2FnaW5nLnYxLk1lc3NhZ2VNZWRpYVIFbWVkaWESSQoLYXR0YWNobWVudH'
+    'MYESADKAsyJy5kemVyb3RoLm1lc3NhZ2luZy52MS5NZXNzYWdlQXR0YWNobWVudFILYXR0YWNo'
+    'bWVudHM=');
+
+@$core.Deprecated('Use messageAttachmentDescriptor instead')
+const MessageAttachment$json = {
+  '1': 'MessageAttachment',
+  '2': [
+    {
+      '1': 'kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.messaging.v1.MessageAttachmentKind',
+      '10': 'kind'
+    },
+    {
+      '1': 'media',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessageMedia',
+      '10': 'media'
+    },
+    {'1': 'file_name', '3': 3, '4': 1, '5': 9, '10': 'fileName'},
+    {'1': 'duration_ms', '3': 4, '4': 1, '5': 13, '10': 'durationMs'},
+    {'1': 'waveform', '3': 5, '4': 1, '5': 12, '10': 'waveform'},
+  ],
+};
+
+/// Descriptor for `MessageAttachment`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageAttachmentDescriptor = $convert.base64Decode(
+    'ChFNZXNzYWdlQXR0YWNobWVudBI/CgRraW5kGAEgASgOMisuZHplcm90aC5tZXNzYWdpbmcudj'
+    'EuTWVzc2FnZUF0dGFjaG1lbnRLaW5kUgRraW5kEjgKBW1lZGlhGAIgASgLMiIuZHplcm90aC5t'
+    'ZXNzYWdpbmcudjEuTWVzc2FnZU1lZGlhUgVtZWRpYRIbCglmaWxlX25hbWUYAyABKAlSCGZpbG'
+    'VOYW1lEh8KC2R1cmF0aW9uX21zGAQgASgNUgpkdXJhdGlvbk1zEhoKCHdhdmVmb3JtGAUgASgM'
+    'Ugh3YXZlZm9ybQ==');
 
 @$core.Deprecated('Use messageReceiptDescriptor instead')
 const MessageReceipt$json = {

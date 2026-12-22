@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,8 @@ import '../../../posts/presentation/composer/composer_screen.dart'
     show kComposerInputCap;
 import '../../../posts/presentation/drafts/draft_problem_hint.dart';
 import '../../domain/message_text_rules.dart';
+import '../thread/voice_composer.dart';
+import 'voice_message.dart' show maybeVoicePlayer;
 
 /// The counter shows from this many code points left (and for any draft with
 /// a problem, so 281 reads -1 in red).
@@ -132,6 +136,8 @@ class MessageInputBar extends StatefulWidget {
     this.onEscape,
     this.onAttach,
     this.attachBusy = false,
+    this.voice,
+    this.onSendVoice,
   });
 
   /// Key of the photo button.
@@ -177,6 +183,16 @@ class MessageInputBar extends StatefulWidget {
 
   /// A photo is being prepared and uploaded: the button shows progress.
   final bool attachBusy;
+
+  /// The voice message being recorded here; null hides the microphone, which
+  /// takes the Send button's place while the field is empty.
+  final VoiceComposer? voice;
+
+  /// Sends what [voice] recorded.
+  final VoidCallback? onSendVoice;
+
+  /// Key of the microphone.
+  static const recordKey = ValueKey('message-record');
 
   @override
   State<MessageInputBar> createState() => _MessageInputBarState();
@@ -249,9 +265,19 @@ class _MessageInputBarState extends State<MessageInputBar> {
 
   @override
   Widget build(BuildContext context) {
+    final voice = widget.voice;
+    // The microphone also comes and goes with the field's text.
+    return ListenableBuilder(
+      listenable: Listenable.merge([voice, widget.controller]),
+      builder: (context, _) => _bar(context, voice),
+    );
+  }
+
+  Widget _bar(BuildContext context, VoiceComposer? voice) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final draft = widget.draft;
+    final recorder = voice == null ? null : maybeVoiceRecorder(context);
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     final height = wide ? AppMessagesLayout.composerWide : 44.0;
     return DecoratedBox(
@@ -262,83 +288,123 @@ class _MessageInputBarState extends State<MessageInputBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (voice?.error case final error?)
+            MessageInputErrorLine(text: error),
           ...widget.header,
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (widget.onAttach != null || widget.attachBusy) ...[
-                  SizedBox.square(
-                    dimension: height,
-                    child: IconButton(
-                      key: MessageInputBar.attachKey,
-                      tooltip: 'Send a photo',
-                      onPressed: widget.attachBusy ? null : widget.onAttach,
-                      icon: widget.attachBusy
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.photo_outlined, size: 22),
+            child: voice != null && voice.stage != VoiceStage.idle
+                ? VoiceRecordingBar(
+                    voice: voice,
+                    sendButton: _SendButton(
+                      size: height,
+                      icon: Icons.arrow_forward,
+                      tooltip: VoiceRecordCopy.send,
+                      busy: voice.stage == VoiceStage.starting,
+                      onPressed: voice.stage == VoiceStage.starting
+                          ? null
+                          : widget.onSendVoice,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Expanded(
-                  child: _Pill(
-                    minHeight: height,
-                    child: Focus(
-                      onKeyEvent: _onKey,
-                      skipTraversal: true,
-                      canRequestFocus: false,
-                      child: TextField(
-                        key: MessageInputBar.fieldKey,
-                        controller: widget.controller,
-                        focusNode: _focus,
-                        enabled: widget.enabled,
-                        minLines: 1,
-                        maxLines: 5,
-                        keyboardType: TextInputType.multiline,
-                        textInputAction: TextInputAction.newline,
-                        textCapitalization: TextCapitalization.sentences,
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(kComposerInputCap),
-                        ],
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 15,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: widget.hintText,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (widget.onAttach != null || widget.attachBusy) ...[
+                        SizedBox.square(
+                          dimension: height,
+                          child: IconButton(
+                            key: MessageInputBar.attachKey,
+                            tooltip: 'Send a photo',
+                            onPressed: widget.attachBusy
+                                ? null
+                                : widget.onAttach,
+                            icon: widget.attachBusy
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.photo_outlined, size: 22),
                           ),
-                          hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 15,
-                          ),
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
                         ),
-                        onChanged: widget.onChanged,
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: _Pill(
+                          minHeight: height,
+                          child: Focus(
+                            onKeyEvent: _onKey,
+                            skipTraversal: true,
+                            canRequestFocus: false,
+                            child: TextField(
+                              key: MessageInputBar.fieldKey,
+                              controller: widget.controller,
+                              focusNode: _focus,
+                              enabled: widget.enabled,
+                              minLines: 1,
+                              maxLines: 5,
+                              keyboardType: TextInputType.multiline,
+                              textInputAction: TextInputAction.newline,
+                              textCapitalization: TextCapitalization.sentences,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(
+                                  kComposerInputCap,
+                                ),
+                              ],
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 15,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: widget.hintText,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 15,
+                                ),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                              ),
+                              onChanged: widget.onChanged,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      if (voice != null &&
+                          recorder != null &&
+                          !widget.busy &&
+                          widget.sendIcon == null &&
+                          widget.enabled &&
+                          widget.controller.text.trim().isEmpty)
+                        IconButton(
+                          key: MessageInputBar.recordKey,
+                          tooltip: VoiceRecordCopy.record,
+                          constraints: BoxConstraints.tightFor(
+                            width: height,
+                            height: height,
+                          ),
+                          onPressed: () => unawaited(
+                            voice.start(recorder, maybeVoicePlayer(context)),
+                          ),
+                          icon: const Icon(Icons.mic_none, size: 24),
+                        )
+                      else
+                        _SendButton(
+                          size: height,
+                          icon: widget.sendIcon ?? Icons.arrow_forward,
+                          tooltip: widget.sendTooltip ?? 'Send message',
+                          busy: widget.busy,
+                          onPressed: widget.busy ? null : widget.onSubmit,
+                        ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                _SendButton(
-                  size: height,
-                  icon: widget.sendIcon ?? Icons.arrow_forward,
-                  tooltip: widget.sendTooltip ?? 'Send message',
-                  busy: widget.busy,
-                  onPressed: widget.busy ? null : widget.onSubmit,
-                ),
-              ],
-            ),
           ),
           MessageDraftHint(
             draft: draft,

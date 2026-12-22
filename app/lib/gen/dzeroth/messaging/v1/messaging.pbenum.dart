@@ -219,6 +219,9 @@ class MessageContentType extends $pb.ProtobufEnum {
   static const MessageContentType MESSAGE_CONTENT_TYPE_REACTION =
       MessageContentType._(
           7, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_REACTION');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_ATTACHMENTS =
+      MessageContentType._(
+          8, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_ATTACHMENTS');
 
   static const $core.List<MessageContentType> values = <MessageContentType>[
     MESSAGE_CONTENT_TYPE_UNSPECIFIED,
@@ -229,14 +232,49 @@ class MessageContentType extends $pb.ProtobufEnum {
     MESSAGE_CONTENT_TYPE_RECEIPT,
     MESSAGE_CONTENT_TYPE_TTL_UPDATE,
     MESSAGE_CONTENT_TYPE_REACTION,
+    MESSAGE_CONTENT_TYPE_ATTACHMENTS,
   ];
 
   static final $core.List<MessageContentType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static MessageContentType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const MessageContentType._(super.value, super.name);
+}
+
+class MessageAttachmentKind extends $pb.ProtobufEnum {
+  static const MessageAttachmentKind MESSAGE_ATTACHMENT_KIND_UNSPECIFIED =
+      MessageAttachmentKind._(
+          0, _omitEnumNames ? '' : 'MESSAGE_ATTACHMENT_KIND_UNSPECIFIED');
+  static const MessageAttachmentKind MESSAGE_ATTACHMENT_KIND_IMAGE =
+      MessageAttachmentKind._(
+          1, _omitEnumNames ? '' : 'MESSAGE_ATTACHMENT_KIND_IMAGE');
+  static const MessageAttachmentKind MESSAGE_ATTACHMENT_KIND_VIDEO =
+      MessageAttachmentKind._(
+          2, _omitEnumNames ? '' : 'MESSAGE_ATTACHMENT_KIND_VIDEO');
+  static const MessageAttachmentKind MESSAGE_ATTACHMENT_KIND_VOICE =
+      MessageAttachmentKind._(
+          3, _omitEnumNames ? '' : 'MESSAGE_ATTACHMENT_KIND_VOICE');
+  static const MessageAttachmentKind MESSAGE_ATTACHMENT_KIND_FILE =
+      MessageAttachmentKind._(
+          4, _omitEnumNames ? '' : 'MESSAGE_ATTACHMENT_KIND_FILE');
+
+  static const $core.List<MessageAttachmentKind> values =
+      <MessageAttachmentKind>[
+    MESSAGE_ATTACHMENT_KIND_UNSPECIFIED,
+    MESSAGE_ATTACHMENT_KIND_IMAGE,
+    MESSAGE_ATTACHMENT_KIND_VIDEO,
+    MESSAGE_ATTACHMENT_KIND_VOICE,
+    MESSAGE_ATTACHMENT_KIND_FILE,
+  ];
+
+  static final $core.List<MessageAttachmentKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static MessageAttachmentKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MessageAttachmentKind._(super.value, super.name);
 }
 
 class MessageReceiptKind extends $pb.ProtobufEnum {

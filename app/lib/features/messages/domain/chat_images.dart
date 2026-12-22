@@ -18,6 +18,10 @@ const kFeatureChatMedia = 'chat_media';
 /// (photos go only inside encrypted messages).
 const kPhotosEncryptedOnly = 'Photos can be sent only in encrypted chats.';
 
+/// Said when the server's copy of a file is gone (30 days) and this device has
+/// none.
+const kChatFileExpired = 'This photo has expired.';
+
 /// How many photos are picked at once.
 const kMaxPhotosAtOnce = 10;
 
@@ -133,11 +137,19 @@ class ChatImages {
   /// Encrypts [image] (already processed for a chat, see `ImagePurpose.chat`)
   /// under a new key.
   Future<SealedChatImage> seal(ProcessedImage image) async {
-    final plain = image.fullBytes;
+    final file = await sealFile(image.fullBytes, image.contentType);
+    file.media
+      ..blurhash = image.blurhash
+      ..width = image.width
+      ..height = image.height;
+    return file;
+  }
+
+  /// Encrypts a file of at most 1 MiB under a new key.
+  Future<SealedChatImage> sealFile(Uint8List plain, String mime) async {
     if (plain.isEmpty || plain.length > kMaxChatImageBytes) {
-      throw const ChatImageException('This photo is too large to send.');
+      throw const ChatImageException('This is too large to send.');
     }
-    final mime = image.contentType;
     final engine = _engine();
     final key = await engine.randomBytes(32);
     final sealed = await engine.seal(key, aad(mime), plain);
@@ -147,9 +159,6 @@ class ChatImages {
         nonce: sealed.sublist(0, 12),
         mimeType: mime,
         sizeBytes: Int64(sealed.length),
-        blurhash: image.blurhash,
-        width: image.width,
-        height: image.height,
       ),
       sealed,
     );

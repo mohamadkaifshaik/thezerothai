@@ -151,7 +151,7 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   sent = [];
 
   /// The image of each send that carried one, by local id.
-  final Map<String, pb.MessageMedia> sentMedia = {};
+  final Map<String, pb.MessageAttachment> sentAttachments = {};
 
   /// Runs at each `loadOlder` (a test sets the longer thread there).
   void Function()? onLoadOlder;
@@ -386,11 +386,11 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
     String replyToMessageId = '',
   }) async {
     calls.add('send');
-    if (media != null) sentMedia[localId] = media;
+    if (attachment != null) sentAttachments[localId] = attachment;
     if (replyToMessageId.isNotEmpty) sentReplies[localId] = replyToMessageId;
     if (_isUnsentRow(localId)) {
       throw ArgumentError.value(localId, 'localId', 'is already an unsent row');

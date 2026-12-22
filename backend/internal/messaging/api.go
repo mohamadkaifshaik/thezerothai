@@ -36,6 +36,10 @@ const RepliesFlagName = "dm_replies"
 // notification when the person asked for it. No server path reads it: the pushes are the same either way.
 const PushPreviewFlagName = "android_push_preview"
 
+// ChatVoiceFlagName is the wire name of FEATURE_CHAT_VOICE: the app offers voice messages in encrypted chats. No server
+// path reads it: a recording is uploaded as any other encrypted file (chat_media).
+const ChatVoiceFlagName = "chat_voice"
+
 // E2EERequiredFlag is the wire name of FEATURE_E2EE_REQUIRED (P6 §1.1): effective for the sender or the recipient, every
 // plaintext SendMessage is refused with ENCRYPTION_REQUIRED, into a conversation that is not encrypted yet included
 // (service_send.go). The composition root couples it to messaging only, never to e2ee_dm, so it fails closed: with

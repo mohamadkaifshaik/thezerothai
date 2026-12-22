@@ -318,7 +318,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
     String replyToMessageId = '',
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
@@ -329,7 +329,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     encodeMessageContent(
       text: text,
       sharedPostId: sharedPostId,
-      media: media,
+      attachment: attachment,
       replyToMessageId: replyToMessageId,
       reportKey: Uint8List(kReportKeyBytes),
     );
@@ -353,7 +353,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
         localId: localId,
         text: text,
         sharedPostId: sharedPostId,
-        media: media,
+        attachment: attachment,
         replyToMessageId: replyToMessageId,
       );
       // K2 (gate item 29): the recipient's thread continues under the id.
@@ -540,7 +540,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String text,
     required String sharedPostId,
     required String replyToMessageId,
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   }) async {
     final known = parts.known;
     if (!known.isLoadedFor(parts.vault)) await known.load(parts.vault);
@@ -561,7 +561,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
           text,
           sharedPostId,
           replyToMessageId,
-          media,
+          attachment,
         );
       }
     }
@@ -571,7 +571,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       conversationId: conversationId,
       text: text,
       sharedPostId: sharedPostId,
-      media: media,
+      attachment: attachment,
       replyToMessageId: replyToMessageId,
     );
     return _outcomeOf(parts, outcome, conversationId, peer);
@@ -588,7 +588,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     String text,
     String sharedPostId,
     String replyToMessageId,
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   ) async {
     final encrypted =
         parts.known.contains(conversationId) ||
@@ -602,7 +602,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       conversationId: conversationId,
       text: text,
       sharedPostId: sharedPostId,
-      media: media,
+      attachment: attachment,
       replyToMessageId: replyToMessageId,
     );
     return SendOutcome(SendOutcomeKind.queued, conversationId: conversationId);

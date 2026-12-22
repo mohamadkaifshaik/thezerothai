@@ -866,6 +866,7 @@ class MessageContent extends $pb.GeneratedMessage {
     MessageReceipt? receipt,
     MessageTtlUpdate? ttlUpdate,
     MessageMedia? media,
+    $core.Iterable<MessageAttachment>? attachments,
   }) {
     final result = MessageContent._();
     if (text != null) result.text = text;
@@ -882,6 +883,7 @@ class MessageContent extends $pb.GeneratedMessage {
     if (receipt != null) result.receipt = receipt;
     if (ttlUpdate != null) result.ttlUpdate = ttlUpdate;
     if (media != null) result.media = media;
+    if (attachments != null) result.attachments.addAll(attachments);
     return result;
   }
 
@@ -922,6 +924,8 @@ class MessageContent extends $pb.GeneratedMessage {
         subBuilder: MessageTtlUpdate.$_createMessage)
     ..aOM<MessageMedia>(14, _omitFieldNames ? '' : 'media',
         subBuilder: MessageMedia.$_createMessage)
+    ..pPM<MessageAttachment>(17, _omitFieldNames ? '' : 'attachments',
+        subBuilder: MessageAttachment.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1100,6 +1104,127 @@ class MessageContent extends $pb.GeneratedMessage {
   void clearMedia() => $_clearField(14);
   @$pb.TagNumber(14)
   MessageMedia ensureMedia() => $_ensure(13);
+
+  /// 15 and 16 are kept for forwarding and pins.
+  /// Encrypted attachments of the newer kinds (when type == ATTACHMENTS). One per message today; an app shows the first
+  /// it knows. A photo is still sent as MEDIA, which every app can show.
+  @$pb.TagNumber(17)
+  $pb.PbList<MessageAttachment> get attachments => $_getList(14);
+}
+
+class MessageAttachment extends $pb.GeneratedMessage {
+  factory MessageAttachment({
+    MessageAttachmentKind? kind,
+    MessageMedia? media,
+    $core.String? fileName,
+    $core.int? durationMs,
+    $core.List<$core.int>? waveform,
+  }) {
+    final result = MessageAttachment._();
+    if (kind != null) result.kind = kind;
+    if (media != null) result.media = media;
+    if (fileName != null) result.fileName = fileName;
+    if (durationMs != null) result.durationMs = durationMs;
+    if (waveform != null) result.waveform = waveform;
+    return result;
+  }
+
+  MessageAttachment._();
+
+  factory MessageAttachment.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageAttachment()..mergeFromBuffer(data, registry);
+  factory MessageAttachment.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageAttachment()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageAttachment',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageAttachment.$_createMessage)
+    ..aE<MessageAttachmentKind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: MessageAttachmentKind.values)
+    ..aOM<MessageMedia>(2, _omitFieldNames ? '' : 'media',
+        subBuilder: MessageMedia.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'fileName')
+    ..aI(4, _omitFieldNames ? '' : 'durationMs', fieldType: $pb.PbFieldType.OU3)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'waveform', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageAttachment clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageAttachment copyWith(void Function(MessageAttachment) updates) =>
+      super.copyWith((message) => updates(message as MessageAttachment))
+          as MessageAttachment;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageAttachment() / MessageAttachment.new instead')
+  static MessageAttachment create() => MessageAttachment._();
+  static $pb.GeneratedMessage $_createMessage() => MessageAttachment._();
+  @$core.override
+  MessageAttachment createEmptyInstance() => MessageAttachment._();
+  @$core.pragma('dart2js:noInline')
+  static MessageAttachment getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageAttachment>(
+          MessageAttachment.$_createMessage);
+  static MessageAttachment? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MessageAttachmentKind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(MessageAttachmentKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// The encrypted file itself.
+  @$pb.TagNumber(2)
+  MessageMedia get media => $_getN(1);
+  @$pb.TagNumber(2)
+  set media(MessageMedia value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMedia() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMedia() => $_clearField(2);
+  @$pb.TagNumber(2)
+  MessageMedia ensureMedia() => $_ensure(1);
+
+  /// The name a file is offered under, at most 255 bytes, without a path (FILE).
+  @$pb.TagNumber(3)
+  $core.String get fileName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set fileName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFileName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFileName() => $_clearField(3);
+
+  /// How long it plays, in milliseconds (VOICE, VIDEO).
+  @$pb.TagNumber(4)
+  $core.int get durationMs => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set durationMs($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDurationMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDurationMs() => $_clearField(4);
+
+  /// How loud it is over its length: at most 64 bars of 0-255 (VOICE).
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get waveform => $_getN(4);
+  @$pb.TagNumber(5)
+  set waveform($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasWaveform() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearWaveform() => $_clearField(5);
 }
 
 class MessageReceipt extends $pb.GeneratedMessage {

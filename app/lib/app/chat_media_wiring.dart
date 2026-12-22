@@ -12,14 +12,23 @@ import '../features/messages/data/chat_images_repository.dart';
 import '../features/messages/data/vault_chat_media_store.dart';
 import '../features/messages/domain/chat_images.dart';
 import '../features/messages/domain/chat_media_sends.dart';
+import '../features/messages/data/voice/device_voice_player.dart';
+import '../features/messages/data/voice/device_voice_recorder.dart';
 import '../features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../features/messages/domain/voice_messages.dart';
 import '../features/messages/groups/domain/group_chats.dart';
 import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'session_wiring.dart';
 
-/// The encrypted photos of chats and those on their way.
-typedef ChatMedia = ({ChatImages images, ChatMediaSends sends});
+/// The encrypted photos and voice messages of chats, those on their way, and
+/// the device's microphone and speaker for them.
+typedef ChatMedia = ({
+  ChatImages images,
+  ChatMediaSends sends,
+  VoiceRecorder recorder,
+  VoicePlayer player,
+});
 
 /// Builds the chat photos (flag `chat_media`) for the app's lifetime, where
 /// the vault is supported: photos go only in encrypted chats.
@@ -59,16 +68,21 @@ ChatMedia buildChatMedia({
     newId: const Uuid().v4,
     onUnexpectedError: onUnexpectedError,
   );
+  final recorder = DeviceVoiceRecorder();
+  final player = DeviceVoicePlayer();
   vaultSession.addVaultReadyHook((_) async => unawaited(sends.start()));
   vaultSession.status.addListener(() {
-    if (vaultSession.status.value != VaultStatus.ready) sends.clearSession();
+    if (vaultSession.status.value == VaultStatus.ready) return;
+    sends.clearSession();
+    unawaited(recorder.cancel());
+    unawaited(player.stop());
   });
   // Both live as long as the app.
   onlineChanges.listen((online) {
     if (online) sends.wake();
   });
   AppLifecycleListener(onResume: sends.wake);
-  return (images: images, sends: sends);
+  return (images: images, sends: sends, recorder: recorder, player: player);
 }
 
 /// Saves the message of an uploaded photo in its chat's outbox, under the
@@ -84,7 +98,7 @@ Future<void> deliverChatMedia(
     return groups.sendMedia(
       groupId,
       localId,
-      content.media,
+      content.attachments.first,
       caption: content.text,
       replyTo: content.replyToMessageId,
     );
@@ -93,7 +107,7 @@ Future<void> deliverChatMedia(
     to: ThreadRef.conversation(scope.conversationId!),
     localId: localId,
     text: content.text,
-    media: content.media,
+    attachment: content.attachments.first,
     replyToMessageId: content.replyToMessageId,
   );
   switch (outcome?.kind) {

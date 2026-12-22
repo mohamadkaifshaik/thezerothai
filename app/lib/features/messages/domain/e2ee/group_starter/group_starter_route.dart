@@ -74,7 +74,7 @@ extension _Route on GroupStarter {
     required String text,
     required String sharedPostId,
     required String replyToMessageId,
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   }) async {
     final vault = _session.vault;
     // Review I1. Decision: a vault exists on this device and cannot be
@@ -134,7 +134,7 @@ extension _Route on GroupStarter {
         text: text,
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
-        media: media,
+        attachment: attachment,
       );
       // Review F1 (c): a new send is an explicit trigger. When the vault
       // shows this device was never a member (its own init was refused or
@@ -194,7 +194,7 @@ extension _Route on GroupStarter {
       text: text,
       sharedPostId: sharedPostId,
       replyToMessageId: replyToMessageId,
-      media: media,
+      attachment: attachment,
       reportKey: await _random(kReportKeyBytes),
     );
     final outcome = await _begin(
@@ -205,7 +205,7 @@ extension _Route on GroupStarter {
         text: text,
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
-        media: media,
+        attachment: attachment,
         recipient: conversationId == null ? peer : null,
         conversationId: conversationId,
       ),
@@ -228,7 +228,7 @@ extension _Route on GroupStarter {
     required String text,
     required String sharedPostId,
     required String replyToMessageId,
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   }) async {
     if (_session.vault == null || _removedElsewhere() || _engineDown()) {
       return _out(StartResult.unavailable, id);
@@ -240,7 +240,7 @@ extension _Route on GroupStarter {
         text: text,
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
-        media: media,
+        attachment: attachment,
       );
     } on StateError {
       // The vault closed meanwhile: nothing was saved.
@@ -283,7 +283,7 @@ class _Draft {
     this.text,
     this.sharedPostId = '',
     this.replyToMessageId = '',
-    this.media,
+    this.attachment,
     this.recipient,
     this.conversationId,
     this.replaces,
@@ -304,7 +304,7 @@ class _Draft {
   final String replyToMessageId;
 
   /// The image of a new draft (with [text], for the sender).
-  final pb.MessageMedia? media;
+  final pb.MessageAttachment? attachment;
 
   /// The recipient reference exactly as sent, for a draft addressed by
   /// recipient; null for one addressed by [conversationId].

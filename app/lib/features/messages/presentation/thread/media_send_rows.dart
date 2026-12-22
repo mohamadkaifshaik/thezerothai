@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_media_sends.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show SendProgress;
-import '../widgets/chat_image.dart';
 import '../widgets/message_bubble.dart';
+import 'attachment_view.dart';
 
 /// The photos on their way above [context], or null where there are none (no
 /// encrypted chats on this platform).
@@ -78,12 +78,12 @@ class MediaSendBubble extends StatelessWidget {
       lastOfGroup: true,
       onOpenLink: onOpenLink,
       quote: quote,
-      photo: ChatImageView(
-        key: ValueKey('photo-${send.localId}'),
+      attachment: bubbleAttachment(
+        context,
         scope: send.scope,
-        media: send.shown,
-        uploading: send.state == MediaSendState.sending,
-        progress: send.progress,
+        attachment: send.shown,
+        own: true,
+        send: send,
       ),
       progress: switch (send.state) {
         MediaSendState.waiting => SendProgress.waiting,

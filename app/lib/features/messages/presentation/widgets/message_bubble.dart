@@ -220,7 +220,7 @@ class MessageBubble extends StatelessWidget {
        leading = null,
        reactions = const [],
        onToggleReaction = null,
-       photo = null;
+       attachment = null;
 
   /// A decrypted message of an encrypted thread. Its side is `entry.mine`
   /// (never the server's `from_self`), except for an `undecryptable` row, which
@@ -248,7 +248,7 @@ class MessageBubble extends StatelessWidget {
     this.onRetry,
     this.onDiscard,
     this.onToggleReaction,
-    this.photo,
+    this.attachment,
     this.quote,
     this.onOpenQuote,
     this.onReply,
@@ -296,7 +296,7 @@ class MessageBubble extends StatelessWidget {
     this.leading,
     this.reactions = const [],
     this.onToggleReaction,
-    this.photo,
+    this.attachment,
     SendProgress progress = SendProgress.delivered,
     SendProblem problem = SendProblem.none,
     AppException? sendError,
@@ -356,9 +356,8 @@ class MessageBubble extends StatelessWidget {
   /// Reactions drawn as pills under the bubble ([ReactionChips]).
   final List<ReactionSummary> reactions;
 
-  /// An encrypted image (`ChatImageView`) over the text; ignored on a
-  /// placeholder.
-  final Widget? photo;
+  /// The photo or voice message over the text; ignored on a placeholder.
+  final BubbleAttachment? attachment;
 
   /// Toggles the caller's reaction to an emoji (a pill tap). Null: the pills
   /// are read-only.
@@ -450,9 +449,9 @@ class MessageBubble extends StatelessWidget {
             if (cardLabel.isNotEmpty) cardLabel,
             if (!own && spoken.isNotEmpty) spoken,
           ].join(', ')
-        : photo != null && !tombstone
+        : attachment != null && !tombstone
         ? [
-            own ? 'You sent a photo' : '$peerName sent a photo',
+            '${own ? 'You' : peerName} sent ${attachment!.said}',
             if (text.isNotEmpty) text,
             if (!own && spoken.isNotEmpty) spoken,
           ].join(', ')
@@ -483,18 +482,19 @@ class MessageBubble extends StatelessWidget {
       tombstone: tombstone,
       shape: shape,
     );
+    final framed = !tombstone && (attachment?.framed ?? false);
     Widget bubble = DecoratedBox(
       key: ValueKey('bubble-${data.id}'),
       decoration: data.failed
           ? decoration.copyWith(border: Border.all(color: colors.error))
           : decoration,
       child: Padding(
-        padding: photo != null && !tombstone
+        padding: framed
             ? const EdgeInsets.all(4)
             : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: _withHeader(
           context,
-          inset: photo != null && !tombstone,
+          inset: framed,
           senderLabel: senderLabel,
           senderColor: senderColor,
           quote: quote,
@@ -511,7 +511,7 @@ class MessageBubble extends StatelessWidget {
                 )
               : _content(
                   context,
-                  photo: photo,
+                  attachment: attachment,
                   text: text.isEmpty
                       ? null
                       : MessageText(
@@ -631,6 +631,9 @@ class MessageBubble extends StatelessWidget {
                         ?openQuote,
                     const CustomSemanticsAction(label: kOpenSharedPostLabel):
                         ?openPost,
+                    if (!tombstone && attachment?.onAction != null)
+                      CustomSemanticsAction(label: attachment!.actionLabel):
+                          attachment!.onAction!,
                     const CustomSemanticsAction(label: kReplyLabel): ?onReply,
                     if (report != null)
                       const CustomSemanticsAction(
@@ -1086,29 +1089,55 @@ class BubbleQuote {
   final bool gone;
 }
 
+/// What a message carries beside its text, as its bubble shows it.
+class BubbleAttachment {
+  const BubbleAttachment({
+    required this.child,
+    required this.said,
+    required this.framed,
+    this.actionLabel = '',
+    this.onAction,
+  });
+
+  final Widget child;
+
+  /// What the bubble's label calls it: "a photo".
+  final String said;
+
+  /// It fills the bubble edge to edge; else it has the inset of a text.
+  final bool framed;
+
+  /// What assistive technology can do with it (the bubble is one node, so
+  /// [child]'s own buttons are not reachable).
+  final String actionLabel;
+  final VoidCallback? onAction;
+}
+
 /// The inside of a visible bubble: the text, and for a share the card under
 /// it. The card is drawn on its own surface, not on the bubble's fill, so it
 /// reads the same on the caller's gradient, the peer's bubble and dark mode.
 Widget _content(
   BuildContext context, {
-  Widget? photo,
+  BubbleAttachment? attachment,
   required Widget? text,
   required posts.EmbeddedPost? shared,
   required bool idCard,
   required VoidCallback? openPost,
 }) {
   final theme = Theme.of(context);
-  if (photo != null) {
-    // A photo fills the bubble edge to edge (4 px inset); a caption sits
+  if (attachment != null) {
+    // A framed one fills the bubble edge to edge (4 px inset); a caption sits
     // under it with the text's usual inset.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        photo,
+        attachment.child,
         if (text != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            padding: attachment.framed
+                ? const EdgeInsets.fromLTRB(10, 6, 10, 6)
+                : const EdgeInsets.only(top: 6),
             child: text,
           ),
       ],

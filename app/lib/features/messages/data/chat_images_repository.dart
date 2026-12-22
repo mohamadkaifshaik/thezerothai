@@ -86,7 +86,7 @@ class ChatImagesRepository implements ChatImagesApi {
     }
     if (response.statusCode == 404) {
       await response.stream.drain<void>();
-      throw const ChatImageException('This photo has expired.');
+      throw const ChatImageException(kChatFileExpired);
     }
     if (response.statusCode != 200) {
       await response.stream.drain<void>();

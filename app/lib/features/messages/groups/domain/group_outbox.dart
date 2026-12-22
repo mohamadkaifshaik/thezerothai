@@ -88,7 +88,7 @@ extension GroupOutbox on GroupCrypto {
     String localId,
     String text, {
     String replyTo = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   }) => _queue(
     groupId,
     localId,
@@ -97,7 +97,7 @@ extension GroupOutbox on GroupCrypto {
       reportKey: reportKey,
       replyToMessageId: replyTo,
       ttlSeconds: _queuedTtl(rows) ?? await _store.disappearingTtl(groupId),
-      media: media,
+      attachment: attachment,
     ),
   );
 

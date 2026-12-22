@@ -318,13 +318,17 @@ void _tests({required bool vault}) {
       width: 640,
       height: 480,
     );
-    final sent = await a1.sendText(g.id, 'look', media: media);
+    final sent = await a1.sendText(
+      g.id,
+      'look',
+      attachment: imageAttachment(media),
+    );
     final b1 = world.crypto('b1');
     await b1.sync(g.id);
     for (final d in ['a1', 'b1']) {
       final row = (await world.store(d).message(g.id, sent.id))!;
       final decoded = decodeMessageContentLenient(row.content!);
-      expect(decoded.media, media, reason: d);
+      expect(decoded.attachment?.media, media, reason: d);
       expect(decoded.text, 'look');
     }
     await a1.sendEdit(g.id, sent.id, 'look at this');
@@ -332,7 +336,7 @@ void _tests({required bool vault}) {
     for (final d in ['a1', 'b1']) {
       final row = (await world.store(d).message(g.id, sent.id))!;
       final decoded = decodeMessageContentLenient(row.content!);
-      expect(decoded.media, media, reason: d);
+      expect(decoded.attachment?.media, media, reason: d);
       expect(decoded.text, 'look at this');
     }
   });

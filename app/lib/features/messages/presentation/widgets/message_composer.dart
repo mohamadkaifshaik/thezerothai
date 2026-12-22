@@ -13,6 +13,7 @@ import '../bloc/message_composer_cubit.dart';
 import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
 import '../thread/chat_photo_sender.dart';
+import '../thread/voice_composer.dart';
 import '../thread_replies.dart';
 import '../thread_screen.dart'
     show ThreadReadOnlyLine, kMessagingReadOnlyText, peerLabel;
@@ -75,6 +76,24 @@ class _MessageComposerState extends State<MessageComposer> {
     );
   }
 
+  late final VoiceComposer _voice = VoiceComposer();
+
+  void _sendVoice() {
+    final cubit = context.read<MessageComposerCubit>();
+    final id = cubit.conversationId;
+    if (id == null) return;
+    final replyTo = cubit.photoWords.replyTo;
+    unawaited(
+      sendVoice(
+        context,
+        _voice,
+        ChatScope.conversation(id),
+        replyTo: replyTo,
+        sent: () => cubit.photoTaken((caption: '', replyTo: replyTo)),
+      ),
+    );
+  }
+
   /// The message whose text the field holds, when it is an edit.
   String? _editing;
 
@@ -99,6 +118,7 @@ class _MessageComposerState extends State<MessageComposer> {
   @override
   void dispose() {
     _photo.dispose();
+    _voice.dispose();
     _focus.dispose();
     _controller.dispose();
     super.dispose();
@@ -172,6 +192,16 @@ class _MessageComposerState extends State<MessageComposer> {
                 ? _sendPhoto
                 : null,
             attachBusy: _photo.busy,
+            // One that runs stays when the chat stops taking messages.
+            voice:
+                _voice.stage != VoiceStage.idle ||
+                    (encrypted &&
+                        edit == null &&
+                        cubit.canSendPhoto &&
+                        watchVoiceRecording(context))
+                ? _voice
+                : null,
+            onSendVoice: _sendVoice,
             controller: _controller,
             focusNode: _focus,
             onEscape: edit != null

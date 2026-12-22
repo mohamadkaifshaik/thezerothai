@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -15,6 +17,9 @@ import 'package:dzeroth/features/messages/presentation/thread/message_menu.dart'
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
+import 'package:dzeroth/features/messages/domain/voice_messages.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -26,6 +31,8 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import '../../support/fakes/fake_chat_media.dart';
 import '../../support/fakes/fake_encrypted_messaging.dart';
 import '../../support/fakes/fake_encryption_device.dart';
+import '../../support/fakes/fake_voice.dart';
+import '../../support/fakes/scheduled_flags.dart';
 import '../../support/fixtures/thread_test_support.dart';
 import '../../support/helpers/screen_golden.dart';
 import '../../support/rigs/messaging_flow_rig.dart';
@@ -280,12 +287,33 @@ void main() {
   tearDownAll(() => WidgetsApp.debugAllowBannerOverride = true);
 
   late FakeChatMedia media;
-  setUp(() => media = FakeChatMedia(now: () => _today(13, 41)));
+  late FakeVoiceRecorder mic;
+  late FakeVoicePlayer player;
+  // Photos and voice messages can be sent.
+  var voice = false;
+  setUp(() {
+    media = FakeChatMedia(now: () => _today(13, 41));
+    mic = FakeVoiceRecorder();
+    player = FakeVoicePlayer();
+    voice = false;
+  });
   tearDown(() => media.sends.clearSession());
   List<RepositoryProvider<dynamic>> providers() => [
     RepositoryProvider<ChatImages>.value(value: media.images),
     RepositoryProvider<ChatMediaSends>.value(value: media.sends),
+    if (voice) ...[
+      RepositoryProvider<VoiceRecorder>.value(value: mic),
+      RepositoryProvider<VoicePlayer>.value(value: player),
+    ],
   ];
+  Set<String> flags() => {
+    'messaging',
+    'graph',
+    'reports',
+    kFeatureE2eeDm,
+    kFeatureDmReplies,
+    if (voice) ...[kFeatureChatMedia, kFeatureChatVoice],
+  };
 
   Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
     final port = FakeEncryptedMessaging();
@@ -295,16 +323,7 @@ void main() {
     server.conversations[kThreadId]!.encryption =
         ConversationEncryption.CONVERSATION_ENCRYPTION_MLS;
     server.messages[kThreadId] = [];
-    final rig = MessagingFlowRig(
-      server: server,
-      flags: {
-        'messaging',
-        'graph',
-        'reports',
-        kFeatureE2eeDm,
-        kFeatureDmReplies,
-      },
-    );
+    final rig = MessagingFlowRig(server: server, flags: flags());
     await rig.pump(
       tester,
       size: look.size,
@@ -342,13 +361,16 @@ void main() {
               child: child!,
             ),
           ),
-          home: BlocProvider.value(
-            value: cubit..load(),
-            child: GroupThreadScreen(
-              ownUserId: kOwnId,
-              onOpenInfo: () {},
-              onBack: () {},
-              now: () => _now,
+          home: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWithFlags(flags()),
+            child: BlocProvider.value(
+              value: cubit..load(),
+              child: GroupThreadScreen(
+                ownUserId: kOwnId,
+                onOpenInfo: () {},
+                onBack: () {},
+                now: () => _now,
+              ),
             ),
           ),
         ),
@@ -415,6 +437,48 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${chat}_photos_sending');
+    });
+
+    testWidgets('$chat, voice messages', (tester) async {
+      voice = true;
+      await pump(tester, _looks[1]);
+      final scope = chat == 'group'
+          ? ChatScope.group(kGroupId)
+          : ChatScope.conversation(kThreadId);
+      VoiceClip clip(int seconds) => VoiceClip(
+        bytes: Uint8List(100),
+        mimeType: 'audio/aac',
+        duration: Duration(seconds: seconds),
+        waveform: Uint8List.fromList([
+          for (var i = 0; i < 48; i++)
+            (127 + 120 * math.sin(i / 3) * math.cos(i / 11)).round(),
+        ]),
+      );
+      media.api.uploads.add((_) => throw const ChatImageException('no'));
+      await media.sends.addVoice(scope, clip(7));
+      await tester.pump();
+      media.api.uploads.add((told) {
+        told?.call(0.3);
+        return Completer<void>().future;
+      });
+      await media.sends.addVoice(scope, clip(72));
+      await tester.pump();
+      player.state.value = const VoicePlayback(
+        id: 'local-photo-0',
+        playing: true,
+        position: Duration(seconds: 3),
+      );
+      await tester.tap(find.byKey(MessageInputBar.recordKey));
+      await tester.pump();
+      for (var i = 0; i < 60; i++) {
+        mic.tick(
+          Duration(milliseconds: 100 * i),
+          0.5 + 0.45 * math.sin(i / 2) * math.cos(i / 9),
+        );
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_voice');
     });
 
     testWidgets('$chat, editing', (tester) async {
