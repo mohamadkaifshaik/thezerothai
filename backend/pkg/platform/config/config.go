@@ -444,6 +444,10 @@ type Config struct {
 	// UpdateChatSettings works for them and their lists carry ChatSettings. Effective only with FEATURE_MESSAGING.
 	// FEATURE_INBOX_ORGANIZE[_ALLOWLIST|_PERCENT]; default off.
 	FeatureInboxOrganize flags.Spec
+	// FeatureAndroidPushPreview is the flag (wire name `android_push_preview`) of the app's "Show message text" setting for
+	// Android notifications: the app decrypts the message on the phone, no server path reads it. Effective only with
+	// FEATURE_MESSAGING. FEATURE_ANDROID_PUSH_PREVIEW[_ALLOWLIST|_PERCENT]; default off.
+	FeatureAndroidPushPreview flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1577,6 +1581,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureAndroidPushPreview, err := flags.LoadSpec("ANDROID_PUSH_PREVIEW", "android_push_preview", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1789,6 +1797,7 @@ func Load() (Config, error) {
 		FeatureDMReplies:             featureDMReplies,
 		FeatureKeyPrune:              featureKeyPrune,
 		FeatureInboxOrganize:         featureInboxOrganize,
+		FeatureAndroidPushPreview:    featureAndroidPushPreview,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

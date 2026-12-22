@@ -16,7 +16,6 @@ import java.io.File
 import java.io.OutputStream
 
 class MainActivity : FlutterFragmentActivity() {
-    private var vaultKeyChannel: VaultKeyChannel? = null
     private var videoTranscoderChannel: VideoTranscoderChannel? = null
     private var galleryChannel: MethodChannel? = null
     private var pipChannel: PipChannel? = null
@@ -33,9 +32,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine) // registers the plugins
-        vaultKeyChannel?.dispose()
-        vaultKeyChannel = VaultKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        // dzeroth/local_notifications is attached to every engine by DzerothApplication (EngineHookPlugin).
+        // dzeroth/local_notifications and dzeroth/vault_key are attached to every engine by DzerothApplication
+        // (EngineHookPlugin).
         videoTranscoderChannel?.dispose()
         videoTranscoderChannel = VideoTranscoderChannel(
             this,
@@ -99,8 +97,6 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        vaultKeyChannel?.dispose()
-        vaultKeyChannel = null
         videoTranscoderChannel?.dispose()
         videoTranscoderChannel = null
         galleryChannel?.setMethodCallHandler(null)

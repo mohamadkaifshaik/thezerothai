@@ -932,14 +932,16 @@ class AppRouter {
         : settingsPath;
   }
 
-  /// Message settings redirect to Settings with `read_receipts` and
-  /// `dm_policy` both off, unless the signed-in account has one of them set
+  /// Message settings redirect to Settings with everything the page offers off
+  /// (`read_receipts`, `dm_policy`, `groups`, `android_push_preview`), unless the signed-in account has one of them set
   /// (receipts on, or anything but Everyone): then the page is the way back.
   String? _messageSettingsFlagRedirect(String loc) {
     if (loc != messageSettingsPath) return null;
     final features = _onboardingBloc.state.enabledFeatures;
     if (features.contains(kFeatureReadReceipts) ||
-        features.contains(kFeatureDmPolicy)) {
+        features.contains(kFeatureDmPolicy) ||
+        features.contains(kFeatureGroups) ||
+        features.contains(kFeatureAndroidPushPreview)) {
       return null;
     }
     // The own id is unknown until GetMe answers (a reload on this page shows

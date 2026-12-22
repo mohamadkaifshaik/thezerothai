@@ -508,3 +508,26 @@ fn messages_process_while_a_commit_is_pending_and_a_winning_commit_clears_it() {
     assert_eq!(info.epoch, 2);
     assert!(!info.has_pending_commit);
 }
+
+/// A push notification opens a message from the stored state and drops the state after it (the app opens it again
+/// later): processing changes nothing it was given, so both see the same message and the next one still opens.
+#[test]
+fn a_message_read_and_dropped_still_opens_from_the_same_state() {
+    let (a, mut b) = (device(1), device(2));
+    let states = group_of(&a, &mut [&mut b], &gid(9));
+    let first = dzmls::encrypt(&a.state, &states[0], b"one").unwrap();
+    let second = dzmls::encrypt(&a.state, &first.group_state, b"two").unwrap();
+    let before = states[1].clone();
+
+    // Out of order, and dropped.
+    let peek = dzmls::process(&b.state, &states[1], &second.ciphertext).unwrap();
+    assert_eq!(message(&peek).0, b"two");
+    let peek = dzmls::process(&b.state, &states[1], &first.ciphertext).unwrap();
+    assert_eq!(message(&peek).0, b"one");
+    assert_eq!(states[1], before);
+
+    let one = dzmls::process(&b.state, &states[1], &first.ciphertext).unwrap();
+    assert_eq!(message(&one).0, b"one");
+    let two = dzmls::process(&b.state, &one.group_state, &second.ciphertext).unwrap();
+    assert_eq!(message(&two).0, b"two");
+}

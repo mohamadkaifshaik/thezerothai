@@ -5,7 +5,6 @@ import '../features/premium/data/purchase_gateway_factory.dart'
     if (dart.library.io) '../features/premium/data/purchase_gateway_factory_io.dart';
 import '../features/premium/data/server_subscription_repository.dart';
 
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -31,8 +30,11 @@ import '../core/vault/owner/vault_owner.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart' show E2eeFlag;
 import '../features/messages/domain/messaging_feature_flag.dart'
-    show kFeatureE2eeDm, kFeatureKeyPrune, e2eeRequiredOf;
-import '../core/network/auth_token_provider.dart';
+    show
+        kFeatureAndroidPushPreview,
+        kFeatureE2eeDm,
+        kFeatureKeyPrune,
+        e2eeRequiredOf;
 import '../core/network/firebase_app_check_token_provider.dart';
 import '../core/network/service_paused_cubit.dart';
 import '../core/session/public_id_transition.dart';
@@ -91,7 +93,7 @@ import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
 import '../features/stories/data/stories_repository.dart';
-import '../features/notifications/data/background_message_handler.dart';
+import '../features/notifications/data/message_preview_setting.dart';
 import '../features/notifications/data/local_message_notifier.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
@@ -119,7 +121,9 @@ import '../features/timeline/data/timeline_store.dart';
 import '../features/timeline/domain/feed_key.dart';
 import '../firebase_options.dart' as dev_firebase;
 import '../firebase_options_prod.dart' as prod_firebase;
+import 'app_check_setup.dart';
 import 'app_config.dart';
+import 'background_push.dart';
 import 'auth_emulator.dart';
 import 'emulator_session.dart';
 import 'app_widget.dart';
@@ -197,7 +201,7 @@ Future<Widget> bootstrap(
     storeInstall: config.appCheckStoreInstall,
     recaptchaSiteKey: config.recaptchaSiteKey,
   );
-  final appCheckReady = _activateAppCheck(appCheck, config);
+  final appCheckReady = activateAppCheck(appCheck, config);
   final firebaseAuth = fb_auth.FirebaseAuth.instanceFor(app: firebaseApp);
   await steps.run(
     StartupStage.authentication,
@@ -270,7 +274,7 @@ Future<Widget> bootstrap(
     baseUrl: config.apiBaseUrl,
     authTokens: authRepository,
     appCheckTokens: appCheck == AppCheckAttestation.off
-        ? const _NoAppCheckTokenProvider()
+        ? const NoAppCheckTokenProvider()
         : FirebaseAppCheckTokenProvider(ready: appCheckReady),
     onServicePaused: servicePaused.markPaused,
     sessionUid: () => sessionAuth?.state.user?.uid,
@@ -430,6 +434,16 @@ Future<Widget> bootstrap(
       if (uid != null) unawaited(passwordSessionEnd.retryPending(uid));
     }
   });
+  final messagePreviews = MessagePreviewSetting();
+  void previewsAccount(AuthState state) {
+    if (state.status == AuthStatus.unknown) return;
+    unawaited(
+      messagePreviews.accountIs(state.isAuthenticated ? state.user?.uid : null),
+    );
+  }
+
+  previewsAccount(authBloc.state);
+  authBloc.stream.listen(previewsAccount);
   final onboardingBloc = OnboardingBloc(
     identityRepository: identityRepository,
     stepStore: DatabaseOnboardingStepStore(database),
@@ -438,6 +452,13 @@ Future<Widget> bootstrap(
   onboardingBloc.stream.listen((state) {
     if (state.status == OnboardingStatus.ready) {
       telemetry.onEnabledFeatures(state.enabledFeatures);
+      if (!state.flagsPending) {
+        unawaited(
+          messagePreviews.flagIs(
+            on: state.enabledFeatures.contains(kFeatureAndroidPushPreview),
+          ),
+        );
+      }
     }
   });
   // e2ee_dm as GetMe answers it for the signed-in user. Only a ready state
@@ -770,7 +791,7 @@ Future<Widget> bootstrap(
   );
   final unreadBadgeCubit = UnreadBadgeCubit();
   if (!kIsWeb && !config.useEmulators) {
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    FirebaseMessaging.onBackgroundMessage(onBackgroundPush);
   }
   pushCubit = PushCubit(
     messaging: FirebasePushMessaging(
@@ -1028,6 +1049,7 @@ Future<Widget> bootstrap(
     ),
     vaultSession: vaultSession,
     encryptionDevice: encryptionDevice,
+    messagePreviews: messagePreviews,
     e2eeFlagApplied: e2eeFlagApplied,
     flagsRefresh: resumeFlags,
     encryptedMessaging: encryptedMessaging,
@@ -1038,55 +1060,6 @@ Future<Widget> bootstrap(
   // app does not download them before it can draw.
   WidgetsBinding.instance.addPostFrameCallback((_) => startDeferredFonts());
   return app;
-}
-
-/// Activates App Check, but never lets it block startup.
-///
-/// On web, App Check needs a reCAPTCHA Enterprise (Google Cloud Fraud Defense)
-/// site key: without one there is no valid provider, and the Firebase JS SDK
-/// throws from `initializeAppCheck`. Uncaught, that happens before `runApp`
-/// and leaves a white screen. Web App Check is deferred at Stage 0 (Classic keys are
-/// gone, and Enterprise is a flat $8/month past 10k assessments), so web skips
-/// it while `RECAPTCHA_SITE_KEY` is empty ([resolveAppCheckAttestation]). Any
-/// activation failure is logged and startup continues: the API runs App Check
-/// in monitor mode, and `AuthHeadersInterceptor` already sends no App Check
-/// header when no token is available.
-Future<void> _activateAppCheck(
-  AppCheckAttestation attestation,
-  AppConfig config,
-) async {
-  if (attestation == AppCheckAttestation.off) {
-    _log.info('App Check: off for this build.');
-    return;
-  }
-  final debug = attestation == AppCheckAttestation.debug;
-  final debugToken = config.appCheckDebugToken.isEmpty
-      ? null
-      : config.appCheckDebugToken;
-  try {
-    await FirebaseAppCheck.instance.activate(
-      providerAndroid: debug
-          ? AndroidDebugProvider(debugToken: debugToken)
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: debug
-          ? AppleDebugProvider(debugToken: debugToken)
-          : const AppleAppAttestProvider(),
-      providerWeb: config.recaptchaSiteKey.isEmpty
-          ? null
-          : ReCaptchaEnterpriseProvider(config.recaptchaSiteKey),
-    );
-  } catch (e) {
-    _log.warning('App Check activation failed; continuing without it: $e');
-  }
-}
-
-/// For builds without App Check (the local emulators, which have none, and
-/// builds nothing can attest): no live Firebase call for a token.
-class _NoAppCheckTokenProvider implements AppCheckTokenProvider {
-  const _NoAppCheckTokenProvider();
-
-  @override
-  Future<String?> getAppCheckToken() async => null;
 }
 
 /// The production [VaultSession]: the real cipher, vault, wiper and key

@@ -32,6 +32,10 @@ const FlagName = "messaging"
 // No RPC checks it: what a message replies to is inside its ciphertext, so the server cannot see it.
 const RepliesFlagName = "dm_replies"
 
+// PushPreviewFlagName is the wire name of FEATURE_ANDROID_PUSH_PREVIEW: the app shows a message's text in its Android
+// notification when the person asked for it. No server path reads it: the pushes are the same either way.
+const PushPreviewFlagName = "android_push_preview"
+
 // E2EERequiredFlag is the wire name of FEATURE_E2EE_REQUIRED (P6 §1.1): effective for the sender or the recipient, every
 // plaintext SendMessage is refused with ENCRYPTION_REQUIRED, into a conversation that is not encrypted yet included
 // (service_send.go). The composition root couples it to messaging only, never to e2ee_dm, so it fails closed: with

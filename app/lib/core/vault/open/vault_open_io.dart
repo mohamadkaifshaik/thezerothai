@@ -20,8 +20,14 @@ Future<(DatabaseConnection, String)> openPlatformVaultConnection(
   String name, {
   String? expectedStorage,
   bool create = true,
+  bool readOnly = false,
 }) async => (
-  openIoVaultConnection(name, isAndroid: Platform.isAndroid, create: create),
+  openIoVaultConnection(
+    name,
+    isAndroid: Platform.isAndroid,
+    create: create,
+    readOnly: readOnly,
+  ),
   kVaultNativeStorage,
 );
 
@@ -45,11 +51,16 @@ DatabaseConnection openIoVaultConnection(
   required bool isAndroid,
   SendPort? reportPath,
   bool create = true,
+  bool readOnly = false,
 }) {
   if (!isAndroid) throw const VaultOpenException(VaultStatus.unsupported);
   return driftDatabase(
     name: name,
-    native: vaultNativeOptions(reportPath: reportPath, create: create),
+    native: vaultNativeOptions(
+      reportPath: reportPath,
+      create: create,
+      readOnly: readOnly,
+    ),
   );
 }
 
@@ -78,8 +89,15 @@ DatabaseConnection openIoVaultConnection(
 /// only trace: drift_flutter offers no open mode that refuses to create it,
 /// and its directory lookup (path_provider) is not a dependency of the app.
 ///
+/// With [readOnly] the connection can change nothing (`PRAGMA query_only`):
+/// sqlite refuses every write, drift's own included, whatever calls it. It is
+/// how a push is shown while the app may hold the vault ([openVaultReadOnly]).
+/// Every connection waits for the other's lock for up to 5 s (one is held
+/// for a few reads or one commit), so a reader never makes the app's commit
+/// fail.
+///
 /// The `setup` closure is sent to the database isolate, so it captures
-/// nothing but [reportPath] (a [SendPort]) and [create] (a bool); never let
+/// nothing but [reportPath] (a [SendPort]), [create] and [readOnly]; never let
 /// it reference a [ReceivePort], a Completer or other local state of this
 /// function.
 @visibleForTesting
@@ -88,8 +106,10 @@ DriftNativeOptions vaultNativeOptions({
   Future<Object> Function()? directory,
   Future<String?> Function()? tempDirectory,
   bool create = true,
+  bool readOnly = false,
 }) => DriftNativeOptions(
   setup: (database) {
+    database.execute('PRAGMA busy_timeout = 5000');
     if (!create) {
       String? mainFile;
       for (final row in database.select('PRAGMA database_list')) {
@@ -120,6 +140,7 @@ DriftNativeOptions vaultNativeOptions({
       }
     }
     database.execute('PRAGMA secure_delete = ON');
+    if (readOnly) database.execute('PRAGMA query_only = ON');
   },
   databaseDirectory: directory,
   tempDirectoryPath: tempDirectory,

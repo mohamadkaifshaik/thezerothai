@@ -54,7 +54,9 @@ Future<(DatabaseConnection, String)> openPlatformVaultConnection(
   String name, {
   String? expectedStorage,
   bool create = true,
+  bool readOnly = false,
 }) async {
+  if (readOnly) throw const VaultOpenException(VaultStatus.unsupported);
   final probed = await _probe(name);
   final chosen = chooseVaultWebStorage(
     available: probed.availableStorages,

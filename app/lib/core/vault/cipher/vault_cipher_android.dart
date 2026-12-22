@@ -31,8 +31,7 @@
 //   unavailable  anything else, transient failures included.
 //
 // Dart maps key_lost to VaultKeyFailure.keyLost and every other error
-// (unavailable, unknown codes, MissingPluginException: for example in a
-// background FlutterEngine, which has no channel) to unavailable, as well as a
+// (unavailable, unknown codes, MissingPluginException) to unavailable, as well as a
 // success reply to unwrap that is null or not 32 bytes (an anomaly, not
 // evidence of loss). Only no_key creates a key.
 import 'dart:async';

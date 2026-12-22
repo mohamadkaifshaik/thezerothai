@@ -211,13 +211,15 @@ Future<void> _closeConnection(DatabaseConnection connection) async {
 Future<(VaultDatabase, String)> _openDatabase(
   String uid,
   String? expectedStorage,
-  bool create,
-) async {
+  bool create, {
+  bool readOnly = false,
+}) async {
   if (uid.isEmpty) throw ArgumentError.value(uid, 'uid', 'empty');
   final pending = impl.openPlatformVaultConnection(
     vaultDatabaseName(uid),
     expectedStorage: expectedStorage,
     create: create,
+    readOnly: readOnly,
   );
   try {
     final (connection, storage) = await pending.timeout(_platformTimeout);
@@ -275,6 +277,26 @@ Future<SecureVault> openVault({
     registerAs: vaultDatabaseName(uid),
     storageName: storage,
     create: create,
+  );
+}
+
+/// [uid]'s existing vault, to read only (Android): a background isolate reads
+/// what it needs to show a push while the app, which stays the only writer,
+/// may hold the vault. sqlite itself refuses a write on this connection, so
+/// no reader can move an encryption state. It creates nothing, and a vault
+/// that would need a migration is [VaultStatus.unavailable] until the app has
+/// opened it. Close it as soon as the reading is done.
+Future<SecureVault> openVaultReadOnly({
+  required String uid,
+  required VaultCipher cipher,
+}) async {
+  final (db, storage) = await _openDatabase(uid, null, false, readOnly: true);
+  return openVaultOnDatabase(
+    db,
+    uid: uid,
+    cipher: cipher,
+    storageName: storage,
+    create: false,
   );
 }
 

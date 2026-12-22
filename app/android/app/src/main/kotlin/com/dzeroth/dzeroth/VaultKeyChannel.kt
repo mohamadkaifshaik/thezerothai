@@ -82,10 +82,9 @@ import javax.crypto.spec.GCMParameterSpec
  *                bad arguments (wrong type or size). A transient failure is
  *                never key_lost, because Dart treats key_lost as data loss.
  *
- * Only the activity's FlutterEngine registers this channel (MainActivity). A
- * background FlutterEngine (the FCM background isolate) has no handler, so a
- * call there fails with MissingPluginException, which Dart reports as
- * unavailable.
+ * Every FlutterEngine has it (DzerothApplication): the activity's, and the FCM
+ * background isolate's, which only ever unwraps (a message notification with
+ * its text).
  *
  * Keystore work runs on one background thread, one call at a time; every reply
  * is posted to the main thread exactly once.
