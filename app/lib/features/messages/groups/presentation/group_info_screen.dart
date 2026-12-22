@@ -222,7 +222,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   Future<void> _add(GroupThreadCubit cubit, pb.Group group) async {
     final present = {for (final m in group.members) m.user.userId};
-    final room = kMaxGroupMembers - group.members.length;
+    final room = groupMembersLimit(context) - group.members.length;
     if (room <= 0) return;
     final picked = await widget.pickPeople(
       context,
@@ -415,7 +415,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(
-                '${group.members.length} of $kMaxGroupMembers members',
+                group.members.length <= groupMembersLimit(context)
+                    ? '${group.members.length} of '
+                          '${groupMembersLimit(context)} members'
+                    : '${group.members.length} members',
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -437,7 +440,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 ),
               ),
             if (group.callerIsAdmin &&
-                group.members.length < kMaxGroupMembers &&
+                group.members.length < groupMembersLimit(context) &&
                 _query.isEmpty)
               ListTile(
                 leading: const Icon(Icons.person_add_alt),

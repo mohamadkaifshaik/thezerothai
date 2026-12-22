@@ -469,6 +469,9 @@ type Config struct {
 	// FeatureTimerChoices is the flag (wire name `timer_choices`) of more disappearing-message timers in encrypted chats:
 	// the app offers them. FEATURE_TIMER_CHOICES[_ALLOWLIST|_PERCENT]; default off.
 	FeatureTimerChoices flags.Spec
+	// FeatureGroupsLarge is the flag (wire name `groups_large`) of group chats of up to 64 people: for whoever makes or grows
+	// one. FEATURE_GROUPS_LARGE[_ALLOWLIST|_PERCENT]; default off.
+	FeatureGroupsLarge flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -824,7 +827,7 @@ func Load() (Config, error) {
 		// (per instance, x6).
 		{"RATE_LIMIT_KEYS_WRITE_PER_MIN", 20, &rl.KeysWritePerUserPerMinute},
 		{"RATE_LIMIT_KEYS_READ_PER_MIN", 60, &rl.KeysReadPerUserPerMinute},
-		{"RATE_LIMIT_KEYS_CLAIM_PER_MIN", 20, &rl.KeysClaimPerUserPerMinute},
+		{"RATE_LIMIT_KEYS_CLAIM_PER_MIN", 70, &rl.KeysClaimPerUserPerMinute},
 	} {
 		v, err := getInt(b.key, b.def)
 		if err != nil {
@@ -1630,6 +1633,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureGroupsLarge, err := flags.LoadSpec("GROUPS_LARGE", "groups_large", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1849,6 +1856,7 @@ func Load() (Config, error) {
 		FeatureMessageForward:        featureMessageForward,
 		FeatureMessagePin:            featureMessagePin,
 		FeatureTimerChoices:          featureTimerChoices,
+		FeatureGroupsLarge:           featureGroupsLarge,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

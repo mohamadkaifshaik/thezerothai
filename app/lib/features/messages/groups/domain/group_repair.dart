@@ -11,6 +11,9 @@ const Duration kGroupRetrySpacing = Duration(minutes: 1);
 /// The devices one commit can welcome (the server's `MaxGroupWelcomeDevices`).
 const int kGroupWelcomeDevicesMax = 50;
 
+/// The same with `groups_large` on: a server that knows the flag takes them.
+const int kGroupWelcomeDevicesLarge = 100;
+
 enum _Opened { stored, skipped, later, engineDown, lost }
 
 enum _Failure { later, engineDown, final_ }
@@ -392,7 +395,7 @@ enum _Applied { applied, removed, lost, later, bad }
 extension GroupReset on GroupCrypto {
   /// Starts [groupId]'s next generation: a new MLS group made by this device
   /// that welcomes the members' devices (one of each member first, up to
-  /// [kGroupWelcomeDevicesMax]; the server lists the rest for rejoining).
+  /// one commit takes; the server lists the rest for rejoining).
   /// The history on every device stays; messages of the old generation that a
   /// device had not opened stay unreadable on it.
   ///
@@ -447,7 +450,7 @@ extension GroupReset on GroupCrypto {
     final lists = await _lookUp([...members, me], groupId: groupId);
     final others = <List<_Claimed>>[];
     final own = <List<_Claimed>>[];
-    for (final uid in members) {
+    await GroupCrypto._someAtOnce(members, (uid) async {
       final claimed = await _claim(
         uid,
         excludeDeviceId: uid == me ? ownId : '',
@@ -456,15 +459,11 @@ extension GroupReset on GroupCrypto {
         lists: lists,
       );
       if (claimed.isNotEmpty) (uid == me ? own : others).add(claimed);
-    }
+    });
     if (others.isEmpty) {
       throw const GroupCryptoException(GroupCryptoFailure.nobodyToAdd);
     }
-    final perMember = [...others, ...own];
-    final packages = [
-      for (final p in perMember) p.first,
-      for (final p in perMember) ...p.skip(1),
-    ].take(kGroupWelcomeDevicesMax).toList();
+    final (packages, _) = _firstWelcomes([...others, ...own]);
     final engine = _engine();
     final empty = await engine.createGroup(
       device.state,

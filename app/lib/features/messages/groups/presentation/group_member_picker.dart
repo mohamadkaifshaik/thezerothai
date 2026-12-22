@@ -1,10 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/people_source.dart';
+import '../groups_feature_flag.dart';
+
+/// The most people in a group this person makes or grows, themself included.
+int groupMembersLimit(BuildContext context) =>
+    context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
+          kFeatureGroupsLarge,
+        ) ??
+        false
+    ? kMaxLargeGroupMembers
+    : kMaxGroupMembers;
 
 /// Opens a people picker; answers the picked user ids (null when cancelled).
 typedef PickPeople = Future<List<String>?> Function(

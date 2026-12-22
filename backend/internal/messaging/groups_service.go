@@ -6,13 +6,16 @@ package messaging
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/posts/text"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -95,8 +98,29 @@ func groupName(raw string) (string, error) {
 	return name, nil
 }
 
-// groupMemberIDs validates a member_ids list: valid uids, deduplicated, never the caller, 1-31 of them.
-func groupMemberIDs(uid string, raw []string) ([]string, error) {
+// groupLimit is the most members of a group uid makes or grows.
+func (s *service) groupLimit(uid string) int {
+	if s.enabledFor(uid, LargeGroupsFlagName) {
+		return MaxLargeGroupMembers
+	}
+	return MaxGroupMembers
+}
+
+// profilesOf is GetProfiles for any number of ids.
+func (s *service) profilesOf(ctx context.Context, uids []string) (map[string]identity.Profile, error) {
+	out := make(map[string]identity.Profile, len(uids))
+	for batch := range slices.Chunk(uids, maxProfileBatch) {
+		got, err := s.d.Profiles.GetProfiles(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, got)
+	}
+	return out, nil
+}
+
+// groupMemberIDs validates a member_ids list: valid uids, deduplicated, never the caller, 1 to limit-1 of them.
+func groupMemberIDs(uid string, raw []string, limit int) ([]string, error) {
 	var out []string
 	for _, m := range raw {
 		if !ids.ValidUID(m) {
@@ -106,8 +130,8 @@ func groupMemberIDs(uid string, raw []string) ([]string, error) {
 			out = append(out, m)
 		}
 	}
-	if len(out) == 0 || len(out) > MaxGroupMembers-1 {
-		return nil, apierr.Validation("member_ids", "member_ids must name 1-31 other people")
+	if len(out) == 0 || len(out) > limit-1 {
+		return nil, apierr.Validation("member_ids", "member_ids must name 1-"+strconv.Itoa(limit-1)+" other people")
 	}
 	return out, nil
 }
@@ -115,6 +139,10 @@ func groupMemberIDs(uid string, raw []string) ([]string, error) {
 // checkAddable is the "who can be added" rule, before the transaction: the adder could message each person today
 // (CanMessage) and each person has group chats on. The first refusal is CANNOT_MESSAGE.
 func (s *service) checkAddable(ctx context.Context, uid string, members []string) error {
+	if s.d.Profiles != nil && len(members) > 1 {
+		// One read fills the profile cache CanMessage asks person by person; a failure shows there.
+		_, _ = s.profilesOf(ctx, members)
+	}
 	for _, m := range members {
 		switch err := s.CanMessage(ctx, uid, m); {
 		case errors.Is(err, ErrCannotMessage), errors.Is(err, ErrSelf):
@@ -156,7 +184,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 	if err != nil {
 		return nil, err
 	}
-	members, err := groupMemberIDs(uid, req.GetMemberIds())
+	members, err := groupMemberIDs(uid, req.GetMemberIds(), s.groupLimit(uid))
 	if err != nil {
 		return nil, err
 	}
@@ -264,13 +292,13 @@ func (s *service) RenameGroup(ctx context.Context, uid string, req *messagingv1.
 }
 
 // AddGroupMembers implements the RPC: admins only; people already in the group are skipped; the group never passes
-// MaxGroupMembers.
+// groupLimit.
 func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagingv1.AddGroupMembersRequest) (*messagingv1.AddGroupMembersResponse, error) {
 	gid := req.GetGroupId()
 	if err := s.groupWriteGate(ctx, uid, perCaller, kindAddMembers, "adding people to groups", req.GetIdempotencyKey(), &gid); err != nil {
 		return nil, err
 	}
-	members, err := groupMemberIDs(uid, req.GetMemberIds())
+	members, err := groupMemberIDs(uid, req.GetMemberIds(), s.groupLimit(uid))
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +346,7 @@ func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagin
 		if len(added) == 0 {
 			return nil, false, nil
 		}
-		if len(g.Members)+len(added) > MaxGroupMembers {
+		if len(g.Members)+len(added) > s.groupLimit(uid) {
 			return nil, false, errGroupFull
 		}
 		if g.JoinedAt == nil {

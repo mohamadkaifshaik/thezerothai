@@ -27,7 +27,7 @@ import (
 const (
 	MaxGroupCommitBytes    = 64 * 1024
 	MaxGroupWelcomeBytes   = 64 * 1024
-	MaxGroupWelcomeDevices = 50
+	MaxGroupWelcomeDevices = 100
 	groupEncMLS            = "mls"
 	// groupFirstGen is the generation a group is created at; each ResetGroupEncryption starts the next one.
 	groupFirstGen int64 = 1
@@ -156,7 +156,7 @@ func validateGroupMLS(c *messagingv1.GroupMlsChange, gen, epoch uint64, init, ne
 	if !keys.ValidDeviceID(c.GetSenderDeviceId()) {
 		return nil, apierr.Validation("sender_device_id", "sender_device_id must be one of your encryption devices")
 	}
-	if len(removed) > MaxGroupMembers*keys.MaxDevicesPerUser || !distinctDeviceIDs(removed) {
+	if len(removed) > MaxLargeGroupMembers*keys.MaxDevicesPerUser || !distinctDeviceIDs(removed) {
 		return nil, apierr.Validation("removed_device_ids", "removed_device_ids must be distinct, valid device ids")
 	}
 	m := &groupMLS{Commit: c.GetCommit(), Welcome: w, DeviceIDs: ids, SenderDevice: c.GetSenderDeviceId(), Removed: removed, Gen: int64(gen), Epoch: pair} //nolint:gosec // G115: checked against maxGroupGeneration above

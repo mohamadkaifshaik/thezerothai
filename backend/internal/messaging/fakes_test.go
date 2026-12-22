@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -753,6 +754,9 @@ func (f *fakeProfiles) GetProfiles(_ context.Context, uids []string) (map[string
 	f.calls++
 	if f.err != nil {
 		return nil, f.err
+	}
+	if len(uids) > 50 { // as the directory: one GetAll of at most 50
+		return nil, fmt.Errorf("%d ids in one GetProfiles", len(uids))
 	}
 	out := map[string]identity.Profile{}
 	for _, u := range uids {

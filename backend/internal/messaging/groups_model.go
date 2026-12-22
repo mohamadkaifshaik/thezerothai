@@ -13,9 +13,17 @@ import (
 // GetMe.enabled_features. Every group RPC checks it after FlagName.
 const GroupsFlagName = "groups"
 
-// Group limits. MaxGroupMembers is GROUP_MAX_MEMBERS, the caller included.
+// LargeGroupsFlagName is the wire name of FEATURE_GROUPS_LARGE: whoever it is on for may make and grow a group past
+// MaxGroupMembers, to MaxLargeGroupMembers. A group that is that large already works for every member all the same.
+const LargeGroupsFlagName = "groups_large"
+
+// Group limits, the caller included. MaxLargeGroupMembers is what the encryption takes: the welcome of a group with 64
+// people on 5 devices each is just under MaxGroupWelcomeBytes (docs/audits/messages-larger-groups-2026-12-22.md).
 const (
-	MaxGroupMembers     = 32
+	MaxGroupMembers      = 32
+	MaxLargeGroupMembers = 64
+	// maxProfileBatch is the most ids one GetProfiles takes (identity.Directory).
+	maxProfileBatch     = 50
 	maxGroupNameRunes   = 64
 	groupPageDefault    = 20
 	groupPageMax        = 50

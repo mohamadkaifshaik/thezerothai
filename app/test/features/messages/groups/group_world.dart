@@ -187,12 +187,16 @@ class GroupWorld {
       newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
       now: () => clock,
       ackDelay: (delay) async => server.delays.add(delay),
+      welcomeDevicesMax: () => welcomeDevicesMax,
       ownDeviceIds: () async {
         listCalls++;
         return [for (final d in keys.byUser[_owner[name]!]!) d.id];
       },
     ),
   );
+
+  /// The most devices one commit welcomes.
+  int welcomeDevicesMax = kGroupWelcomeDevicesMax;
 
   /// How many `ListMyKeyDevices` reads the cryptos made.
   var listCalls = 0;
@@ -236,6 +240,36 @@ class FlakyCryptoEngine extends FakeCryptoEngine {
   /// The engine answers nothing at all.
   bool down = false;
   int processed = 0;
+
+  /// The bytes each member of the tree takes in a welcome.
+  int welcomePerMember = 0;
+
+  @override
+  Future<CommitResult> commitChange(
+    Uint8List deviceState,
+    Uint8List groupState, {
+    List<Uint8List> addKeyPackages = const [],
+    List<Uint8List> removeDeviceIds = const [],
+  }) async {
+    final built = await super.commitChange(
+      deviceState,
+      groupState,
+      addKeyPackages: addKeyPackages,
+      removeDeviceIds: removeDeviceIds,
+    );
+    final welcome = built.welcome;
+    if (welcomePerMember == 0 || welcome == null) return built;
+    final size = addKeyPackages.length * welcomePerMember;
+    welcomeSizes.add(size);
+    return CommitResult(
+      groupState: built.groupState,
+      commit: built.commit,
+      welcome: size > kGroupWireMax ? Uint8List(size) : welcome,
+      epoch: built.epoch,
+    );
+  }
+
+  final List<int> welcomeSizes = [];
 
   @override
   Future<ProcessResult> process(
@@ -679,7 +713,8 @@ class MemoryGroupStore implements GroupStateStore {
     MessageRowCache? cache,
   }) async => {
     for (final id in messageIds)
-      if (_messages[groupId]?[id] case final m? when !m.isReaction && !m.isPin) id: m,
+      if (_messages[groupId]?[id] case final m? when !m.isReaction && !m.isPin)
+        id: m,
   };
 
   @override
@@ -1061,7 +1096,14 @@ class FakeGroupServer {
     );
   }
 
+  /// `CommitGroup` gets no answer.
+  bool refuseCommits = false;
+
   pb.CommitGroupResponse commit(String uid, pb.CommitGroupRequest r) {
+    if (refuseCommits) throw const NetworkException('offline');
+    if (r.change.welcome.length > kGroupWireMax) {
+      throw const ValidationException('welcome must be at most 65536 bytes');
+    }
     final g = groups[r.groupId]!;
     final builtOn = g.epoch;
     _applyCommit(

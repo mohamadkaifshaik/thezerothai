@@ -2541,6 +2541,34 @@ variable "feature_timer_choices_percent" {
   }
 }
 
+variable "feature_groups_large" {
+  description = "FEATURE_GROUPS_LARGE rollout mode for group chats of up to 64 people instead of 32 (for whoever makes or grows one; its members need nothing): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_groups_large)
+    error_message = "feature_groups_large must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_groups_large_allowlist" {
+  description = "FEATURE_GROUPS_LARGE_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_groups_large_percent" {
+  description = "FEATURE_GROUPS_LARGE_PERCENT: 0-100, only meaningful when feature_groups_large = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_groups_large_percent >= 0 && var.feature_groups_large_percent <= 100 && floor(var.feature_groups_large_percent) == var.feature_groups_large_percent
+    error_message = "feature_groups_large_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist of at most 6."
   type        = string

@@ -4914,7 +4914,7 @@ type GroupMlsChange struct {
 	Commit []byte `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Up to 65536 bytes; empty when the commit adds no device.
 	Welcome []byte `protobuf:"bytes,2,opt,name=welcome,proto3" json:"welcome,omitempty"`
-	// 1-50 distinct device ids exactly when welcome is set: active devices of members (after the change).
+	// 1-100 distinct device ids exactly when welcome is set: active devices of members (after the change).
 	WelcomeDeviceIds []string `protobuf:"bytes,3,rep,name=welcome_device_ids,json=welcomeDeviceIds,proto3" json:"welcome_device_ids,omitempty"`
 	// The caller's encryption device that built the commit (a registered device of the caller, else VALIDATION
 	// "sender_device_id"). The server records which devices each member has in the group, so the devices of someone who
