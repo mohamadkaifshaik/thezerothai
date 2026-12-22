@@ -256,6 +256,10 @@ class FakeGroupChats implements GroupChats {
       _do('timer $ttlSeconds', () => timer = ttlSeconds);
 
   @override
+  Future<void> resetEncryption(pb.Group group) =>
+      _do('reset ${group.id} ${group.mlsGeneration}', () {});
+
+  @override
   Future<pb.Group> setAdmin(pb.Group g, String userId, {required bool admin}) =>
       _do('admin $userId $admin', () => g);
 

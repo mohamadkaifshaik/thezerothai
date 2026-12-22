@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import '../../../../core/crypto/crypto_engine.dart';
 import '../../../../core/crypto/crypto_types.dart';
 import '../../../../core/crypto/mls_derivations.dart' show reportCommitment;
+import '../../../../core/crypto/mls_pair.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/vault/keyed_mutex.dart';
 import '../../../../core/vault/secure_vault.dart' show kMaxEditsPerMessage;
@@ -15,19 +16,18 @@ import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show GroupEncryption;
+import '../../../keys/domain/device_code.dart' show deviceCode;
 import '../../domain/e2ee/device/device_directory.dart'
     show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
 import '../../domain/e2ee/membership/group_claims.dart' show checkGroupClaims;
+import '../../domain/e2ee/receiver/deferred_record.dart' show kDeferredStrikes;
 import '../../domain/e2ee/receiver/mls_control_processor.dart'
     show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import 'group_crypto_ports.dart';
 
+part 'group_repair.dart';
 part 'welcome_inbox.dart';
-
-/// The MLS generation of every group (groups are never reset: a device that
-/// lost its state is removed and added again by another member).
-const int kGroupGeneration = 1;
 
 /// The epochs behind the current one whose messages the engine can still
 /// open (`MAX_PAST_EPOCHS` in crypto/dzmls).
@@ -69,6 +69,10 @@ enum GroupCryptoFailure {
 
   /// The message has every edit it can have ([kMaxEditsPerMessage]).
   editLimit,
+
+  /// A reset is not possible now: no other member has a device that can
+  /// receive encrypted messages.
+  nobodyToAdd,
 }
 
 class GroupCryptoException implements Exception {
@@ -110,6 +114,8 @@ class GroupSyncReport {
     this.removed = false,
     this.rejoining = false,
     this.complete = true,
+    this.repair,
+    this.retryAfter,
     this.group,
   });
 
@@ -133,6 +139,14 @@ class GroupSyncReport {
   /// False when something is left for the next pass (a gap, a message from an
   /// epoch whose commit is not listed yet).
   final bool complete;
+
+  /// The commit this device is stopped at: it reads nothing new until a
+  /// member's welcome or an admin's reset brings it back ([rejoining]).
+  final GroupRepair? repair;
+
+  /// The engine failed in a way that may pass: what it failed on is kept and
+  /// tried again by a sync after this long.
+  final Duration? retryAfter;
   final pb.Group? group;
 }
 
@@ -155,6 +169,13 @@ class GroupSyncReport {
 ///   a removal commit goes first).
 /// - A message's sender device must be one of the sender's devices as the
 ///   server lists them, otherwise it is stored as `unverified`.
+/// - An engine failure that may pass never costs a message: what failed is
+///   tried again, a few times ([kDeferredStrikes]) while the engine answers
+///   otherwise and without limit while it does not.
+/// - A listed commit that cannot be applied stops this device where it is
+///   ([GroupSyncReport.repair]); it asks to be added again. An admin may start
+///   the next generation ([GroupReset.resetEncryption]); every device then
+///   opens what it still can of the old one and moves over.
 class GroupCrypto {
   GroupCrypto({
     required GroupStateStore store,
@@ -341,7 +362,7 @@ class GroupCrypto {
                 groupId: groupId,
                 memberIds: userIds,
                 mls: change,
-                mlsGeneration: Int64(kGroupGeneration),
+                mlsGeneration: Int64(local.generation),
                 mlsEpoch: Int64(local.epoch),
               ),
             ),
@@ -415,7 +436,7 @@ class GroupCrypto {
               pb.CommitGroupRequest(
                 idempotencyKey: key,
                 groupId: groupId,
-                mlsGeneration: Int64(kGroupGeneration),
+                mlsGeneration: Int64(local.generation),
                 mlsEpoch: Int64(local.epoch),
                 change: change,
               ),
@@ -431,7 +452,13 @@ class GroupCrypto {
   /// listed for it yet. Answers whether a rejoin is pending for this device
   /// (asked now or earlier). Offline, a revoked device and a group this user
   /// left are not errors here: the next sync asks again.
-  Future<bool> _requestRejoin(String groupId, pb.Group group) async {
+  ///
+  /// [bad]: the commit that stopped it, told to the server once.
+  Future<bool> _requestRejoin(
+    String groupId,
+    pb.Group group, {
+    GroupRepair? bad,
+  }) async {
     if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return false;
     final me = _ownUserId();
     pb.GroupMember? mine;
@@ -445,15 +472,23 @@ class GroupCrypto {
     } on GroupCryptoException {
       return false;
     }
-    if (mine.rejoinDeviceIds.contains(ownId)) return true;
+    final report = bad != null && !bad.reported ? bad : null;
+    if (report == null && mine.rejoinDeviceIds.contains(ownId)) return true;
     try {
       await _api.rejoin(
         pb.RejoinGroupRequest(
           idempotencyKey: await _newKey(),
           groupId: groupId,
           deviceId: ownId,
+          badCommitGeneration: report == null ? null : Int64(report.generation),
+          badCommitEpoch: report == null ? null : Int64(report.epoch),
         ),
       );
+      if (report != null) {
+        await _store.write(
+          () => _store.putRepair(groupId, report.asReported()),
+        );
+      }
       return true;
     } on AppException {
       return false;
@@ -512,7 +547,7 @@ class GroupCrypto {
               pb.CommitGroupRequest(
                 idempotencyKey: key,
                 groupId: groupId,
-                mlsGeneration: Int64(kGroupGeneration),
+                mlsGeneration: Int64(local.generation),
                 mlsEpoch: Int64(local.epoch),
                 change: change,
               ),
@@ -554,7 +589,7 @@ class GroupCrypto {
                 groupId: groupId,
                 userId: userId,
                 mls: change,
-                mlsGeneration: Int64(kGroupGeneration),
+                mlsGeneration: Int64(local.generation),
                 mlsEpoch: Int64(local.epoch),
               ),
             ),
@@ -622,50 +657,7 @@ class GroupCrypto {
       reportKey: reportKey,
       ttlUpdate: pb.MessageTtlUpdate(ttlSeconds: Int64(ttlSeconds)),
     );
-    final sent = await _sendLocked(groupId, content, control: true);
-    final device = await _device();
-    await _storeTimer(
-      groupId,
-      sent.id,
-      content,
-      ttlSeconds,
-      mine: true,
-      senderDeviceId: device.id,
-      createdAtMicros: _micros(sent.createdAt.toDateTime()),
-      epoch: sent.mlsEpoch.toInt(),
-    );
-    return sent;
-  });
-
-  /// Stores a timer change as a line of the feed and makes it the group's
-  /// timer.
-  Future<void> _storeTimer(
-    String groupId,
-    String messageId,
-    Uint8List content,
-    int ttlSeconds, {
-    required bool mine,
-    required Uint8List senderDeviceId,
-    required int createdAtMicros,
-    required int epoch,
-  }) => _store.write(() async {
-    await _store.putMessage(
-      GroupStoredMessage(
-        groupId: groupId,
-        messageId: messageId,
-        createdAtMicros: createdAtMicros,
-        mine: mine,
-        epoch: epoch,
-        content: content,
-        senderDeviceId: senderDeviceId,
-        isTimer: true,
-      ),
-    );
-    // The newest change wins, whatever order they arrive in.
-    final newest = await _store.newestTimer(groupId);
-    if (newest == null || newest.messageId == messageId) {
-      await _store.putDisappearingTtl(groupId, ttlSeconds);
-    }
+    return _sendLocked(groupId, content, control: true);
   });
 
   /// Edits one of this user's messages: an encrypted control message the
@@ -685,26 +677,7 @@ class GroupCrypto {
       reportKey: reportKey,
       edit: pb.MessageEdit(targetMessageId: messageId, newText: newText),
     );
-    final (sent, group) = await _sendLockedWithGroup(
-      groupId,
-      content,
-      control: true,
-    );
-    final device = await _device();
-    await _putEdit(
-      GroupEdit(
-        groupId: groupId,
-        messageId: sent.id,
-        targetMessageId: messageId,
-        createdAtMicros: _micros(sent.createdAt.toDateTime()),
-        mine: true,
-        epoch: sent.mlsEpoch.toInt(),
-        content: content,
-        senderDeviceId: device.id,
-      ),
-      editorDevices: _devicesOf(group, _ownUserId()).toList(),
-    );
-    return sent;
+    return _sendLocked(groupId, content, control: true);
   });
 
   /// Reacts to [messageId] with [emoji] (or takes this user's reaction back
@@ -726,57 +699,14 @@ class GroupCrypto {
         remove: remove,
       ),
     );
-    final sent = await _sendLocked(groupId, content, control: true);
-    final device = await _device();
-    await _storeReaction(
-      groupId,
-      sent.id,
-      content,
-      mine: true,
-      senderDeviceId: device.id,
-      createdAtMicros: _micros(sent.createdAt.toDateTime()),
-      epoch: sent.mlsEpoch.toInt(),
-    );
-    return sent;
+    return _sendLocked(groupId, content, control: true);
   });
-
-  Future<void> _storeReaction(
-    String groupId,
-    String messageId,
-    Uint8List content, {
-    required bool mine,
-    required Uint8List senderDeviceId,
-    required int createdAtMicros,
-    required int epoch,
-  }) => _store.write(
-    () => _store.putMessage(
-      GroupStoredMessage(
-        groupId: groupId,
-        messageId: messageId,
-        createdAtMicros: createdAtMicros,
-        mine: mine,
-        epoch: epoch,
-        content: content,
-        senderDeviceId: senderDeviceId,
-        isReaction: true,
-      ),
-    ),
-  );
 
   /// This device's reaction rows of [groupId], newest first.
   Future<List<GroupStoredMessage>> reactions(String groupId) =>
       _store.reactions(groupId);
 
   Future<pb.GroupMessage> _sendLocked(
-    String groupId,
-    Uint8List content, {
-    required bool control,
-  }) async =>
-      (await _sendLockedWithGroup(groupId, content, control: control)).$1;
-
-  /// [_sendLocked], with the group as it was checked for the send (its
-  /// member devices; no extra read).
-  Future<(pb.GroupMessage, pb.Group)> _sendLockedWithGroup(
     String groupId,
     Uint8List content, {
     required bool control,
@@ -796,30 +726,27 @@ class GroupCrypto {
       if (!(await verify(group, state: local.state)).trusted) {
         throw const GroupCryptoException(GroupCryptoFailure.untrusted);
       }
-      if (group.mlsEpoch.toInt() != local.epoch) continue;
+      if (!_isCurrent(group, local)) continue;
 
       // The ratchet moved: persist both the advanced MLS state and a durable
       // pending-send record in the same vault transaction so a dropped network
       // response followed by an `ownLeaf` echo recovers the plaintext cleanly.
       final key = await _newKey();
-      Uint8List? ownDeviceId;
+      late GroupPendingSend pending;
       final ciphertext = await _store.write(() async {
         final device = await _device();
-        ownDeviceId = device.id;
         final fresh = await _local(groupId);
         final enc = await _engine().encrypt(device.state, fresh.state, content);
         await _store.putGroup(fresh.copyWith(state: enc.groupState));
-        await _store.putPendingSend(
-          groupId,
-          GroupPendingSend(
-            idempotencyKey: key,
-            ciphertextDigest: _ciphertextDigest(enc.ciphertext),
-            content: content,
-            epoch: fresh.epoch,
-            senderDeviceId: device.id,
-            control: control,
-          ),
+        pending = GroupPendingSend(
+          idempotencyKey: key,
+          ciphertextDigest: _ciphertextDigest(enc.ciphertext),
+          content: content,
+          epoch: fresh.epoch,
+          senderDeviceId: device.id,
+          control: control,
         );
+        await _store.putPendingSend(groupId, pending);
         return enc.ciphertext;
       });
       final pb.GroupMessage sent;
@@ -831,7 +758,7 @@ class GroupCrypto {
               groupId: groupId,
               ciphertext: ciphertext,
               reportCommitment: commitment,
-              mlsGeneration: Int64(kGroupGeneration),
+              mlsGeneration: Int64(local.generation),
               mlsEpoch: Int64(local.epoch),
               controlMessage: control,
             ),
@@ -841,31 +768,8 @@ class GroupCrypto {
         await _store.write(() => _store.deletePendingSend(groupId, key));
         continue;
       }
-      if (!control) {
-        await _store.write(() async {
-          await _store.putMessage(
-            GroupStoredMessage(
-              groupId: groupId,
-              messageId: sent.id,
-              createdAtMicros: _micros(sent.createdAt.toDateTime()),
-              mine: true,
-              epoch: local.epoch,
-              content: content,
-              // The author's device: what a later edit is checked against.
-              senderDeviceId: ownDeviceId,
-              expiresAtMicros: groupExpiresAtMicros(
-                content,
-                _micros(sent.createdAt.toDateTime()),
-              ),
-            ),
-          );
-          await _store.deletePendingSend(groupId, key);
-        });
-        _noteExpiring(content);
-      } else {
-        await _store.write(() => _store.deletePendingSend(groupId, key));
-      }
-      return (sent, group);
+      await _keepOwn(groupId, group, sent, pending);
+      return sent;
     }
     throw const GroupCryptoException(GroupCryptoFailure.busy);
   }
@@ -881,21 +785,26 @@ class GroupCrypto {
 
   Future<GroupSyncReport> _syncLocked(String groupId) async {
     var local = await _store.group(groupId);
-    if (local == null) {
-      await joinFromWelcomes();
+    final repair = await _store.repair(groupId);
+    if (local == null || repair != null) {
+      // No state, or one stopped at a commit it cannot apply: a welcome
+      // replaces it.
+      await _welcomes.join(_device, replace: groupId);
       local = await _store.group(groupId);
-      if (local == null) {
-        // No state and no welcome: a member's device that lost it (a
-        // reinstall, or an earlier gap or removal) asks to be added again.
-        final group = await _api.getGroup(groupId);
+    }
+    var group = await _api.getGroup(groupId);
+    if (local == null) {
+      // No state and no welcome: a member's device that lost it (a reinstall,
+      // or an earlier gap or removal) asks to be added again.
+      if (!await _adoptGeneration(groupId, group)) {
         return GroupSyncReport(
           joined: false,
           rejoining: await _requestRejoin(groupId, group),
           group: group,
         );
       }
+      local = await _local(groupId);
     }
-    final group = await _api.getGroup(groupId);
     final me = _ownUserId();
     if (!group.members.any((m) => m.user.userId == me)) {
       await _store.write(() => _store.deleteGroup(groupId));
@@ -932,68 +841,83 @@ class GroupCrypto {
         if (await _tombstone(groupId, m)) stored++;
         continue;
       }
-      if (m.fromSelf && await _store.hasMessage(groupId, m.id)) continue;
       if (await _store.hasMessage(groupId, m.id)) continue;
       waiting.add(m);
     }
 
-    // 2. Commits after the last applied one, each epoch's messages first.
-    var complete = true;
-    var after = local.afterEpoch;
-    for (var page = 0; page < kGroupCommitPagesMax; page++) {
-      final resp = await _api.listCommits(
-        pb.ListGroupCommitsRequest(
-          groupId: groupId,
-          afterGeneration: Int64(kGroupGeneration),
-          afterEpoch: Int64(after),
-        ),
-      );
-      for (final c in resp.commits) {
-        final current = await _local(groupId);
-        final epoch = c.mlsEpoch.toInt();
-        if (epoch < current.epoch) {
-          after = epoch;
-          continue;
-        }
-        if (epoch != current.epoch) {
-          // A gap: the commit this state needs is gone (past commit
-          // retention), so the state can never move on. It is dropped (the
-          // stored messages stay) and the device asks to be added again.
-          stored += await _openEpoch(
-            groupId,
-            group,
-            waiting,
-            upTo: current.epoch,
-          );
-          await _store.write(() => _store.deleteGroup(groupId));
-          return GroupSyncReport(
-            joined: false,
-            rejoining: await _requestRejoin(groupId, group),
-            decrypted: stored,
-            complete: false,
-            group: group,
-          );
-        }
-        stored += await _openEpoch(groupId, group, waiting, upTo: epoch);
-        final removed = await _applyCommit(groupId, c, me);
-        if (removed) {
-          // Removed from the tree while still a member (a commit that took
-          // this device out without its owner leaving): ask to be added
-          // again. A revoked device is refused by the server, and so is one
-          // whose owner was removed meanwhile.
-          return GroupSyncReport(
-            joined: false,
-            removed: true,
-            rejoining: await _requestRejoin(groupId, group),
-            decrypted: stored,
-            group: group,
-          );
-        }
-        after = epoch;
+    // 2. Commits after the last applied one, each epoch's messages first, and
+    // on into the next generation when the group was reset.
+    _CatchUp end;
+    for (;;) {
+      end = await _catchUp(groupId, group, waiting, me);
+      stored += end.stored;
+      if (end.kind == _CatchUpEnd.newGeneration) {
+        group = await _api.getGroup(groupId); // reset since it was read
       }
-      if (!resp.hasMore) break;
-      if (page == kGroupCommitPagesMax - 1) complete = false;
+      final at = await _store.group(groupId);
+      if (at != null && _generationOf(group) <= at.generation) break;
+      if (at == null && _generationOf(group) <= end.generation) break;
+      if (at != null) {
+        // What the old generation can still open goes first, and what failed
+        // for a reason that may pass keeps this device there a little longer.
+        final rest = await _openEpoch(groupId, group, waiting);
+        stored += rest.stored;
+        if (rest.retryAfter != null || end.kind == _CatchUpEnd.later) {
+          return _laterReport(groupId, group, repair, stored);
+        }
+      }
+      stored += await _closeGenerations(groupId, group, waiting);
+      if (!await _adoptGeneration(groupId, group)) {
+        return GroupSyncReport(
+          joined: false,
+          rejoining: await _requestRejoin(groupId, group),
+          decrypted: stored,
+          complete: false,
+          group: group,
+        );
+      }
     }
+    switch (end.kind) {
+      case _CatchUpEnd.done || _CatchUpEnd.newGeneration:
+        break;
+      case _CatchUpEnd.removed:
+        // Removed from the tree while still a member (a commit that took this
+        // device out without its owner leaving): ask to be added again. A
+        // revoked device is refused by the server, and so is one whose owner
+        // was removed meanwhile.
+        return GroupSyncReport(
+          joined: false,
+          removed: true,
+          rejoining: await _requestRejoin(groupId, group),
+          decrypted: stored,
+          group: group,
+        );
+      case _CatchUpEnd.lost:
+        // The commit this state needs is gone (past commit retention), or the
+        // state itself is unusable: it can never move on. It is dropped (the
+        // stored messages stay) and the device asks to be added again.
+        await _store.write(() => _store.deleteGroup(groupId));
+        return GroupSyncReport(
+          joined: false,
+          rejoining: await _requestRejoin(groupId, group),
+          decrypted: stored,
+          complete: false,
+          group: group,
+        );
+      case _CatchUpEnd.badCommit:
+        final mark = await _markRepair(groupId, group, end.bad!);
+        return GroupSyncReport(
+          joined: false,
+          rejoining: await _requestRejoin(groupId, group, bad: mark),
+          repair: mark,
+          decrypted: stored,
+          complete: false,
+          group: group,
+        );
+      case _CatchUpEnd.later:
+        return _laterReport(groupId, group, repair, stored);
+    }
+    var complete = end.complete;
 
     // A commit of this device that the server did not take (its answer was
     // lost and no commit of it is listed): dropped, so the next one can be
@@ -1002,16 +926,31 @@ class GroupCrypto {
     if (complete &&
         left.pending != null &&
         left.pending!.builtOn == left.epoch) {
-      final fresh = await _api.getGroup(groupId);
-      if (fresh.mlsEpoch.toInt() == left.epoch) await _dropPending(groupId);
+      if (_isCurrent(await _api.getGroup(groupId), left)) {
+        await _dropPending(groupId);
+      }
     }
 
     // 3. What the current epoch (and the few before it) can open.
+    final rest = await _openEpoch(groupId, group, waiting);
+    stored += rest.stored;
+    if (rest.lost) {
+      await _store.write(() => _store.deleteGroup(groupId));
+      return GroupSyncReport(
+        joined: false,
+        rejoining: await _requestRejoin(groupId, group),
+        decrypted: stored,
+        complete: false,
+        group: group,
+      );
+    }
     final now = await _local(groupId);
-    stored += await _openEpoch(groupId, group, waiting, upTo: now.epoch);
     if (waiting.isNotEmpty) complete = false;
-    if (complete && nextToken != now.sinceToken) {
+    if (repair != null || (complete && nextToken != now.sinceToken)) {
       await _store.write(() async {
+        // Past the commit it was stopped at.
+        if (repair != null) await _store.putRepair(groupId, null);
+        if (!complete) return;
         final fresh = await _local(groupId);
         await _store.putGroup(fresh.copyWith(sinceToken: nextToken));
       });
@@ -1021,57 +960,88 @@ class GroupCrypto {
       epoch: now.epoch,
       decrypted: stored,
       complete: complete,
+      retryAfter: rest.retryAfter,
       group: group,
     );
   }
 
-  /// Opens every waiting message of an epoch at or below [upTo] (oldest
-  /// first) and removes it from [waiting]; one too old to open is stored as
-  /// undecryptable. Returns how many were stored.
-  Future<int> _openEpoch(
+  Future<GroupSyncReport> _laterReport(
     String groupId,
     pb.Group group,
-    List<pb.GroupMessage> waiting, {
-    required int upTo,
-  }) async {
+    GroupRepair? repair,
+    int stored,
+  ) async => GroupSyncReport(
+    joined: repair == null,
+    epoch: (await _local(groupId)).epoch,
+    repair: repair,
+    decrypted: stored,
+    complete: false,
+    retryAfter: kGroupRetrySpacing,
+    group: group,
+  );
+
+  /// Opens every waiting message the state can open or never will (its epoch
+  /// or an earlier one), oldest first, and removes it from [waiting]. One the
+  /// engine failed on for a reason that may pass stays there, and so do that
+  /// sender's later ones: opened past it, they would push it out of the
+  /// engine's window.
+  Future<_Opening> _openEpoch(
+    String groupId,
+    pb.Group group,
+    List<pb.GroupMessage> waiting,
+  ) async {
+    final at = await _local(groupId);
+    final here = MlsPair(at.generation, at.epoch);
     var stored = 0;
-    final ready = [
+    Duration? retry;
+    final held = <String>{};
+    for (final m in [
       for (final m in waiting)
-        if (m.mlsEpoch.toInt() <= upTo) m,
-    ];
-    for (final m in ready) {
-      waiting.remove(m);
-      if (await _open(groupId, group, m, current: upTo)) stored++;
+        if (_pairOf(m).compareTo(here) <= 0) m,
+    ]) {
+      if (held.contains(m.senderId)) continue;
+      switch (await _open(groupId, group, m)) {
+        case _Opened.stored:
+          waiting.remove(m);
+          stored++;
+        case _Opened.skipped:
+          waiting.remove(m);
+        case _Opened.later:
+          held.add(m.senderId);
+          retry = kGroupRetrySpacing;
+        case _Opened.engineDown:
+          return _Opening(stored, retryAfter: kGroupRetrySpacing);
+        case _Opened.lost:
+          return _Opening(stored, lost: true);
+      }
     }
-    return stored;
+    return _Opening(stored, retryAfter: retry);
   }
 
-  Future<bool> _open(
+  Future<_Opened> _open(
     String groupId,
     pb.Group group,
-    pb.GroupMessage m, {
-    required int current,
-  }) async {
-    final epoch = m.mlsEpoch.toInt();
-    final createdAt = _micros(m.createdAt.toDateTime());
-    if (current - epoch > kGroupPastEpochs) {
-      await _store.write(
-        () => _store.putMessage(
-          GroupStoredMessage(
-            groupId: groupId,
-            messageId: m.id,
-            createdAtMicros: createdAt,
-            mine: m.fromSelf,
-            epoch: epoch,
-            state: GroupMessageLocalState.undecryptable,
-          ),
-        ),
-      );
-      return true;
+    pb.GroupMessage m,
+  ) async {
+    // This device's own message whose answer was lost: its content is here.
+    if (m.fromSelf) {
+      final digest = _ciphertextDigest(Uint8List.fromList(m.ciphertext));
+      for (final p in await _store.pendingSends(groupId)) {
+        if (p.ciphertextDigest != digest) continue;
+        await _keepOwn(groupId, group, m, p);
+        return _Opened.stored;
+      }
     }
-    MlsMessageEvent? event;
+    final at = await _local(groupId);
+    final pair = _pairOf(m);
+    if (pair.generation < at.generation ||
+        at.epoch - pair.epoch > kGroupPastEpochs) {
+      return _unreadable(groupId, m);
+    }
+    if (await _tooSoon(groupId, m.id)) return _Opened.later;
     try {
-      event = await _store.write(() async {
+      late Uint8List content;
+      await _store.write(() async {
         final device = await _device();
         final local = await _local(groupId);
         final res = await _engine().process(
@@ -1079,198 +1049,182 @@ class GroupCrypto {
           local.state,
           Uint8List.fromList(m.ciphertext),
         );
-        if (res.event is! MlsMessageEvent) {
+        final event = res.event;
+        if (event is! MlsMessageEvent) {
           throw const MlsException(
             MlsErrorCode.badInput,
             'not an application message',
           );
         }
+        // One transaction: the ratchet moved, so a message not stored with it
+        // could never be opened again.
         await _store.putGroup(local.copyWith(state: res.groupState));
-        return res.event as MlsMessageEvent;
+        content = event.plaintext;
+        await _keep(groupId, group, m, content, event.senderDeviceId);
+        await _clearRetry(groupId, m.id);
       });
+      _noteExpiring(content);
+      return _Opened.stored;
     } on MlsException catch (e) {
-      // A replay: already processed.
-      if (e.code == MlsErrorCode.duplicate) {
-        return false;
+      switch (e.code) {
+        case MlsErrorCode.internal ||
+            MlsErrorCode.deadline ||
+            MlsErrorCode.unavailable:
+          return switch (await _failed(groupId, m.id, e.code)) {
+            _Failure.engineDown => _Opened.engineDown,
+            _Failure.later => _Opened.later,
+            _Failure.final_ => _unreadable(groupId, m),
+          };
+        case MlsErrorCode.corruptState:
+          // The state is unusable, not the message.
+          return _Opened.lost;
+        default:
+          // A replay, or one no device state will ever open.
+          return _unreadable(groupId, m);
       }
-      if (e.code == MlsErrorCode.ownLeaf) {
-        // Own ciphertext echoed back after a dropped send response: promote
-        // the durable pending-send record if present, otherwise mark
-        // undecryptable so the row never stays stuck in `waiting`.
-        final digest = _ciphertextDigest(Uint8List.fromList(m.ciphertext));
-        final pending = await _store.pendingSends(groupId);
-        GroupPendingSend? match;
-        for (final p in pending) {
-          if (p.ciphertextDigest == digest) {
-            match = p;
-            break;
-          }
-        }
-        if (match != null) {
-          final recovered = match;
-          if (!recovered.control) {
-            await _store.write(() async {
-              await _store.putMessage(
-                GroupStoredMessage(
-                  groupId: groupId,
-                  messageId: m.id,
-                  createdAtMicros: createdAt,
-                  mine: true,
-                  epoch: epoch,
-                  content: recovered.content,
-                  senderDeviceId: recovered.senderDeviceId,
-                  expiresAtMicros: groupExpiresAtMicros(
-                    recovered.content,
-                    createdAt,
-                  ),
-                ),
-              );
-              await _store.deletePendingSend(groupId, recovered.idempotencyKey);
-            });
-            _noteExpiring(recovered.content);
-            return true;
-          }
-          await _store.write(
-            () => _store.deletePendingSend(groupId, recovered.idempotencyKey),
-          );
-          return false;
-        }
-        if (m.controlMessage || await _store.hasMessage(groupId, m.id)) {
-          return false;
-        }
-        await _store.write(
-          () => _store.putMessage(
-            GroupStoredMessage(
-              groupId: groupId,
-              messageId: m.id,
-              createdAtMicros: createdAt,
-              mine: m.fromSelf,
-              epoch: epoch,
-              state: GroupMessageLocalState.undecryptable,
-            ),
-          ),
-        );
-        return true;
-      }
-      event = null;
     }
-    if (event == null) {
-      if (m.controlMessage) return false;
-      await _store.write(
-        () => _store.putMessage(
-          GroupStoredMessage(
-            groupId: groupId,
-            messageId: m.id,
-            createdAtMicros: createdAt,
-            mine: m.fromSelf,
-            epoch: epoch,
-            state: GroupMessageLocalState.undecryptable,
-          ),
+  }
+
+  /// Keeps [m] as one this device cannot read. A control message has no row
+  /// of its own, and a message stored before (a replay) keeps what it has.
+  Future<_Opened> _unreadable(String groupId, pb.GroupMessage m) async {
+    if (m.controlMessage || await _store.hasMessage(groupId, m.id)) {
+      return _Opened.skipped;
+    }
+    await _store.write(
+      () => _store.putMessage(
+        GroupStoredMessage(
+          groupId: groupId,
+          messageId: m.id,
+          createdAtMicros: _micros(m.createdAt.toDateTime()),
+          mine: m.fromSelf,
+          epoch: m.mlsEpoch.toInt(),
+          generation: _pairOf(m).generation,
+          state: GroupMessageLocalState.undecryptable,
         ),
-      );
-      return true;
-    }
-    final content = event.plaintext;
-    var check = checkMessageContentDetail(
-      content,
-      Uint8List.fromList(m.reportCommitment),
-    ).storedName;
-    final sender = utf8.decode(event.senderDeviceId, allowMalformed: true);
-    if (!_devicesOf(group, m.senderId).contains(sender)) check = 'unverified';
-    if (m.controlMessage) {
-      final d = decodeMessageContentLenient(content);
-      // A reaction, from an authenticated member device: kept as a row the
-      // feed folds into counts (audit PR 3.2).
-      if (d.reaction != null && check == 'ok') {
-        await _storeReaction(
-          groupId,
-          m.id,
-          content,
-          mine: m.fromSelf,
-          senderDeviceId: event.senderDeviceId,
-          createdAtMicros: createdAt,
-          epoch: epoch,
-        );
-        return true;
-      }
-      // A timer change, from an authenticated member device (audit PR 3.4).
-      final ttl = groupTimerChangeOf(content);
-      if (ttl != null && check == 'ok') {
-        await _storeTimer(
-          groupId,
-          m.id,
-          content,
-          ttl,
-          mine: m.fromSelf,
-          senderDeviceId: event.senderDeviceId,
-          createdAtMicros: createdAt,
-          epoch: epoch,
-        );
-        return true;
-      }
-      final edit = d.edit;
-      if (edit != null && check == 'ok') {
-        await _putEdit(
-          GroupEdit(
-            groupId: groupId,
-            messageId: m.id,
-            targetMessageId: edit.targetMessageId,
-            createdAtMicros: createdAt,
-            mine: m.fromSelf,
-            epoch: epoch,
-            content: content,
-            senderDeviceId: event.senderDeviceId,
-          ),
-          editorDevices: _devicesOf(group, m.senderId).toList(),
-        );
-      }
-      return false;
-    }
+      ),
+    );
+    return _Opened.stored;
+  }
+
+  /// Keeps a message this device sent ([sent] is the server's row of it) and
+  /// drops its pending record, in one transaction: right after the answer, or
+  /// when a lost answer's message comes back in the list.
+  Future<void> _keepOwn(
+    String groupId,
+    pb.Group group,
+    pb.GroupMessage sent,
+    GroupPendingSend pending,
+  ) async {
     await _store.write(() async {
-      await _store.putMessage(
+      await _keep(
+        groupId,
+        group,
+        sent,
+        pending.content,
+        pending.senderDeviceId,
+        own: true,
+      );
+      await _store.deletePendingSend(groupId, pending.idempotencyKey);
+    });
+    _noteExpiring(pending.content);
+  }
+
+  /// Stores one opened message, or applies it when it is a control: a
+  /// reaction, a timer change or an edit. [own]: this device wrote [content].
+  /// Runs inside a [GroupStateStore.write].
+  Future<void> _keep(
+    String groupId,
+    pb.Group group,
+    pb.GroupMessage m,
+    Uint8List content,
+    Uint8List senderDeviceId, {
+    bool own = false,
+  }) async {
+    final pair = _pairOf(m);
+    final createdAt = _micros(m.createdAt.toDateTime());
+    final devices = _devicesOf(
+      group,
+      m.fromSelf ? _ownUserId() : m.senderId,
+    ).toList();
+    var check = 'ok';
+    if (!own) {
+      check = checkMessageContentDetail(
+        content,
+        Uint8List.fromList(m.reportCommitment),
+      ).storedName;
+      final sender = utf8.decode(senderDeviceId, allowMalformed: true);
+      if (!devices.contains(sender)) check = 'unverified';
+    }
+    GroupStoredMessage row({bool isReaction = false, bool isTimer = false}) =>
         GroupStoredMessage(
           groupId: groupId,
           messageId: m.id,
           createdAtMicros: createdAt,
           mine: m.fromSelf,
-          epoch: epoch,
+          epoch: pair.epoch,
+          generation: pair.generation,
           content: content,
           check: check,
-          senderDeviceId: event!.senderDeviceId,
-          expiresAtMicros: groupExpiresAtMicros(content, createdAt),
-        ),
-      );
+          // The author's device: what a later edit is checked against.
+          senderDeviceId: senderDeviceId,
+          isReaction: isReaction,
+          isTimer: isTimer,
+          expiresAtMicros: isReaction || isTimer
+              ? null
+              : groupExpiresAtMicros(content, createdAt),
+        );
+    if (!m.controlMessage) {
+      await _store.putMessage(row());
       // Edits that came first. Their sender was bound to its user's devices
       // then; here it must be one of this message's sender.
-      final devices = _devicesOf(group, m.senderId).toList();
       await _store.applyWaitingEdits(
         groupId,
         m.id,
         allowed: (target, edit) => _mayEdit(target, edit, devices),
       );
-    });
-    _noteExpiring(content);
-    return true;
+      return;
+    }
+    // A control applies only from an authenticated member device.
+    if (check != 'ok') return;
+    final d = decodeMessageContentLenient(content);
+    // A row the feed folds into counts (audit PR 3.2).
+    if (d.reaction != null) return _store.putMessage(row(isReaction: true));
+    // A line of the feed, and the group's timer (audit PR 3.4).
+    final ttl = groupTimerChangeOf(content);
+    if (ttl != null) {
+      await _store.putMessage(row(isTimer: true));
+      // The newest change wins, whatever order they arrive in.
+      final newest = await _store.newestTimer(groupId);
+      if (newest == null || newest.messageId == m.id) {
+        await _store.putDisappearingTtl(groupId, ttl);
+      }
+      return;
+    }
+    final edit = d.edit;
+    if (edit == null) return;
+    // The server checks nothing of an encrypted edit, so every rule is here
+    // ([_mayEdit]). An edit that comes before its message waits for it.
+    final stored = GroupEdit(
+      groupId: groupId,
+      messageId: m.id,
+      targetMessageId: edit.targetMessageId,
+      createdAtMicros: createdAt,
+      mine: m.fromSelf,
+      epoch: pair.epoch,
+      generation: pair.generation,
+      content: content,
+      senderDeviceId: senderDeviceId,
+    );
+    await _store.putEdit(
+      stored,
+      allowed: (target) => _mayEdit(target, stored, devices),
+    );
   }
 
   void _noteExpiring(Uint8List content) {
     if (groupExpiresAtMicros(content, 0) != null) _onExpiringStored?.call();
   }
-
-  /// Stores an edit and applies it when it may change its message (the server
-  /// checks nothing of an encrypted edit, so every rule is here): the editor
-  /// is the MLS-authenticated sender, already bound to the sending user's
-  /// [editorDevices] by the caller, and [_mayEdit] holds. An edit that comes
-  /// before its message waits for it.
-  Future<void> _putEdit(
-    GroupEdit edit, {
-    required List<String> editorDevices,
-  }) => _store.write(
-    () => _store.putEdit(
-      edit,
-      allowed: (target) => _mayEdit(target, edit, editorDevices),
-    ),
-  );
 
   /// Whether [edit] may change [target]:
   ///
@@ -1321,6 +1275,7 @@ class GroupCrypto {
           createdAtMicros: _micros(m.createdAt.toDateTime()),
           mine: m.fromSelf,
           epoch: m.mlsEpoch.toInt(),
+          generation: _pairOf(m).generation,
           state: m.unsent
               ? GroupMessageLocalState.removed
               : GroupMessageLocalState.undecryptable,
@@ -1329,63 +1284,6 @@ class GroupCrypto {
     );
     return true;
   }
-
-  /// Applies one listed commit (or confirms this device's own pending one).
-  /// True when it removed this device (the state is deleted).
-  Future<bool> _applyCommit(String groupId, pb.GroupCommit c, String me) =>
-      _store.write(() async {
-        final device = await _device();
-        final local = await _local(groupId);
-        final engine = _engine();
-        final pending = local.pending;
-        if (pending != null && pending.builtOn == c.mlsEpoch.toInt()) {
-          if (c.senderId == me && _sameBytes(pending.commit, c.commit)) {
-            final state = await engine.confirmCommit(device.state, local.state);
-            await _store.putGroup(
-              local.copyWith(
-                state: state,
-                epoch: local.epoch + 1,
-                afterEpoch: c.mlsEpoch.toInt(),
-                clearPending: true,
-              ),
-            );
-            return false;
-          }
-        }
-        var state = local.state;
-        if (pending != null) {
-          state = await engine.discardCommit(device.state, state);
-        }
-        final ProcessResult res;
-        try {
-          res = await engine.process(
-            device.state,
-            state,
-            Uint8List.fromList(c.commit),
-          );
-        } on MlsException catch (e) {
-          if (e.code == MlsErrorCode.evicted) {
-            await _store.deleteGroup(groupId);
-            return true;
-          }
-          rethrow;
-        }
-        final event = res.event;
-        if (event is MlsCommitEvent && event.selfRemoved) {
-          await _store.deleteGroup(groupId);
-          return true;
-        }
-        final epoch = event is MlsCommitEvent ? event.epoch : local.epoch + 1;
-        await _store.putGroup(
-          local.copyWith(
-            state: res.groupState,
-            epoch: epoch,
-            afterEpoch: c.mlsEpoch.toInt(),
-            clearPending: true,
-          ),
-        );
-        return false;
-      });
 
   /// Renews this device's leaf in [groupId] when it is [kGroupSelfUpdateEvery]
   /// old: a self-update commit (an empty commit with an update path), so a
@@ -1415,7 +1313,7 @@ class GroupCrypto {
             pb.CommitGroupRequest(
               idempotencyKey: key,
               groupId: groupId,
-              mlsGeneration: Int64(kGroupGeneration),
+              mlsGeneration: Int64(local.generation),
               mlsEpoch: Int64(local.epoch),
               change: change,
             ),
@@ -1457,7 +1355,7 @@ class GroupCrypto {
             pb.CommitGroupRequest(
               idempotencyKey: key,
               groupId: groupId,
-              mlsGeneration: Int64(kGroupGeneration),
+              mlsGeneration: Int64(local.generation),
               mlsEpoch: Int64(local.epoch),
               change: change,
               removedDeviceIds: pending,
@@ -1491,7 +1389,7 @@ class GroupCrypto {
         group = await _api.getGroup(groupId);
       }
       final local = await _local(groupId);
-      if (group.mlsEpoch.toInt() != local.epoch) continue;
+      if (!_isCurrent(group, local)) continue;
       final device = await _device();
       final step = await build(local, group, device);
       final change = pb.GroupMlsChange(
@@ -1558,6 +1456,9 @@ class GroupCrypto {
   Future<bool> isJoined(String groupId) async =>
       await _store.group(groupId) != null;
 
+  /// Joins the groups this device was welcomed to. A group it is already in
+  /// keeps its state: a welcome to its next generation is taken by [sync],
+  /// after the old generation's messages were opened.
   Future<List<String>> joinFromWelcomes() => _welcomes.join(_device);
 
   // ---------------------------------------------------------------- checks

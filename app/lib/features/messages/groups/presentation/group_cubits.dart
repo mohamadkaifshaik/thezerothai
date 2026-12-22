@@ -230,11 +230,21 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   /// in step without a read).
   Timer? _expiryTimer;
 
+  /// Fires when what failed for a reason that may pass is due again
+  /// ([GroupThread.retryAfter]), so an open thread recovers without a push.
+  Timer? _retryTimer;
+
   @override
   void onChange(Change<GroupThreadState> change) {
     super.onChange(change);
-    if (!identical(change.currentState.thread, change.nextState.thread)) {
-      _armExpiry(change.nextState.thread);
+    final next = change.nextState.thread;
+    if (!identical(change.currentState.thread, next)) {
+      _armExpiry(next);
+      _retryTimer?.cancel();
+      final wait = next?.retryAfter;
+      _retryTimer = wait == null || isClosed
+          ? null
+          : Timer(wait, () => unawaited(refresh()));
     }
   }
 
@@ -319,6 +329,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<void> close() {
     _pushTimer?.cancel();
     _expiryTimer?.cancel();
+    _retryTimer?.cancel();
     return super.close();
   }
 
@@ -357,18 +368,11 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       emit(
         state.copyWith(
           loadingOlder: false,
-          thread: GroupThread(
-            group: current.group,
-            items: [
-              for (final i in page.items)
-                if (!have.contains(i.id)) i,
-              ...current.items,
-            ],
-            trust: current.trust,
-            joined: current.joined,
-            nextPageToken: page.nextPageToken,
-            sinceToken: current.sinceToken,
-          ),
+          thread: current.withItems([
+            for (final i in page.items)
+              if (!have.contains(i.id)) i,
+            ...current.items,
+          ], nextPageToken: page.nextPageToken),
         ),
       );
     } on Object {
@@ -483,6 +487,9 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<bool> setDisappearingTimer(int ttlSeconds) =>
       _run((g) => _chats.setDisappearingTimer(g, ttlSeconds));
 
+  /// An admin's reset of a stopped group's encryption.
+  Future<bool> resetEncryption() => _run(_chats.resetEncryption);
+
   Future<bool> leave(String ownUserId) =>
       _run((g) => _chats.leave(g, ownUserId: ownUserId));
 
@@ -508,12 +515,8 @@ GroupThread keepOlderPages(GroupThread? previous, GroupThread fresh) {
         i,
   ];
   if (kept.isEmpty) return fresh;
-  return GroupThread(
-    group: fresh.group,
-    items: [...kept, ...fresh.items],
-    trust: fresh.trust,
-    joined: fresh.joined,
-    nextPageToken: previous.nextPageToken,
-    sinceToken: fresh.sinceToken,
-  );
+  return fresh.withItems([
+    ...kept,
+    ...fresh.items,
+  ], nextPageToken: previous.nextPageToken);
 }

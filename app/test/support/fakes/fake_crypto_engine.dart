@@ -9,7 +9,7 @@ import 'package:dzeroth/core/crypto/crypto_types.dart';
 /// An in-memory stand-in for the real MLS engine, deterministic except for
 /// seal and randomBytes (fresh random bytes per call), for widget and
 /// cubit tests. It is NOT secure: "encryption" is a plain header in front of
-/// the plaintext.
+/// the plaintext, inside the cleartext framing of a real MLS message.
 ///
 /// It keeps the engine contract: no state lives in the object, every method
 /// takes blobs and returns new ones (so repeating a call with the same old
@@ -1023,14 +1023,89 @@ abstract final class _Wire {
     required Uint8List sender,
     required int seq,
     required Uint8List plaintext,
-  }) =>
-      (_Writer(_messageMagic)
-            ..bytes(groupId)
-            ..u32(epoch)
-            ..bytes(sender)
-            ..u32(seq)
-            ..bytes(plaintext))
-          .done();
+  }) => _framed(
+    groupId,
+    epoch,
+    _applicationType,
+    (_Writer(_messageMagic)
+          ..bytes(groupId)
+          ..u32(epoch)
+          ..bytes(sender)
+          ..u32(seq)
+          ..bytes(plaintext))
+        .done(),
+  );
+
+  // RFC 9420 content types.
+  static const _applicationType = 1;
+  static const _commitType = 3;
+
+  /// [body] as the ciphertext of an MLSMessage holding a PrivateMessage, with
+  /// the real cleartext header (group id, epoch, content type): what the server
+  /// reads of a group commit.
+  static Uint8List _framed(
+    Uint8List groupId,
+    int epoch,
+    int contentType,
+    Uint8List body,
+  ) {
+    final out = BytesBuilder()..add([0, 1, 0, 2]);
+    void vector(List<int> v) {
+      final n = v.length;
+      out.add(
+        n < 0x40
+            ? [n]
+            : n < 0x4000
+            ? [0x40 | n >> 8, n & 0xff]
+            : [0x80 | n >> 24, n >> 16 & 0xff, n >> 8 & 0xff, n & 0xff],
+      );
+      out.add(v);
+    }
+
+    vector(groupId);
+    out
+      ..add([0, 0, 0, 0])
+      ..add((ByteData(4)..setUint32(0, epoch)).buffer.asUint8List())
+      ..addByte(contentType);
+    vector(const []); // authenticated_data
+    vector(utf8.encode('fake')); // encrypted_sender_data
+    vector(body);
+    return out.toBytes();
+  }
+
+  /// The body [_framed] wrapped; anything else is a [FormatException].
+  static Uint8List _unframed(Uint8List wire) {
+    var pos = 4;
+    Uint8List vector() {
+      if (pos >= wire.length) throw const FormatException('short');
+      final size = 1 << (wire[pos] >> 6);
+      if (size > 4 || pos + size > wire.length) {
+        throw const FormatException('length');
+      }
+      var n = wire[pos] & 0x3f;
+      for (var i = 1; i < size; i++) {
+        n = n * 256 + wire[pos + i];
+      }
+      pos += size;
+      if (pos + n > wire.length) throw const FormatException('short');
+      return Uint8List.sublistView(wire, pos, pos += n);
+    }
+
+    if (wire.length < 4 ||
+        !_eq(
+          Uint8List.sublistView(wire, 0, 4),
+          Uint8List.fromList([0, 1, 0, 2]),
+        )) {
+      throw const FormatException('not a private message');
+    }
+    vector();
+    pos += 9;
+    vector();
+    vector();
+    final body = Uint8List.fromList(vector());
+    if (pos != wire.length) throw const FormatException('trailing');
+    return body;
+  }
 
   static Uint8List commit({
     required Uint8List groupId,
@@ -1046,7 +1121,7 @@ abstract final class _Wire {
     _writeMembers(w, adds);
     w.u32(removes.length);
     removes.forEach(w.bytes);
-    return w.done();
+    return _framed(groupId, epoch, _commitType, w.done());
   }
 
   static Uint8List welcome({
@@ -1086,8 +1161,14 @@ abstract final class _Wire {
   }
 
   /// An application message or a commit; anything else is bad input.
-  static _ParsedProtocol parseProtocol(Uint8List bytes) {
-    _checkSize(bytes);
+  static _ParsedProtocol parseProtocol(Uint8List wire) {
+    _checkSize(wire);
+    final Uint8List bytes;
+    try {
+      bytes = _unframed(wire);
+    } on FormatException {
+      throw const MlsException(MlsErrorCode.badInput, 'not an MLS message');
+    }
     try {
       final r = _Reader(bytes, _messageMagic);
       final groupId = r.bytes();

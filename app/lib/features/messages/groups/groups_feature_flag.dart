@@ -3,6 +3,11 @@
 /// answer. Never hardcode `'groups'` anywhere else.
 const kFeatureGroups = 'groups';
 
+/// The flag of `ResetGroupEncryption` (`FEATURE_GROUPS_RESET`): whether an
+/// admin is offered to start a stopped group's encryption again. A device
+/// follows a reset someone else made whatever this says.
+const kFeatureGroupsReset = 'groups_reset';
+
 /// The most people in one group, the creator included (the server's
 /// `MaxGroupMembers`).
 const kMaxGroupMembers = 32;

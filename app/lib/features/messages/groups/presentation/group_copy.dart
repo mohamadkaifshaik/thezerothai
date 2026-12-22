@@ -6,7 +6,8 @@ import '../../presentation/messaging_error_messages.dart';
 import '../../domain/message_controls.dart' show messageTimerLabel;
 import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
 import '../domain/group_crypto.dart';
-import '../domain/group_crypto_ports.dart' show GroupMessageLocalState;
+import '../domain/group_crypto_ports.dart'
+    show GroupMessageLocalState, GroupRepair;
 
 // The words of group chats, in one place.
 
@@ -22,6 +23,47 @@ const kGroupWaitingForWelcome =
 const kGroupUntrusted =
     'This group\'s encryption includes a device that belongs to no member. Sending is paused until it is removed.';
 const kGroupMessageUnsent = 'This message was unsent';
+
+/// A group stopped at an update this device can't apply ([GroupRepair]).
+const kGroupRepairReset = 'Reset encryption';
+const kGroupRepairAdmin = 'Reset encryption to continue.';
+const kGroupRepairWaiting =
+    'You can still read earlier messages. New ones appear once a member\'s app adds this device again.';
+const kGroupRepairHint = 'Sending is paused';
+const kGroupResetTitle = 'Reset encryption?';
+const kGroupResetBody =
+    'The group gets new keys, and everyone sees that you reset them. Messages already on each device stay. Ones that couldn\'t be read stay unreadable.';
+
+/// What stopped the group, naming the device that sent it: "An update from
+/// one of Sam's devices couldn't be applied." It says what happened and
+/// blames no one: a fault can cause it too. Devices have no names, so a person
+/// with several is told apart by [groupRepairCode].
+String groupRepairCause(
+  pb.Group group,
+  GroupRepair repair, {
+  required String ownUserId,
+}) {
+  String from(String who) => 'An update from $who couldn\'t be applied.';
+  final sender = repair.senderId;
+  if (sender.isEmpty) return 'An update to this group couldn\'t be applied.';
+  final mine = sender == ownUserId;
+  final name = groupNameOf(group, sender);
+  if (repair.senderDeviceId.isEmpty) return from(mine ? 'you' : name);
+  final devices = <String>{
+    for (final m in group.members)
+      if (m.user.userId == sender) ...{...m.deviceIds, ...m.rejoinDeviceIds},
+    repair.senderDeviceId,
+  };
+  if (devices.length > 1) {
+    return from(mine ? 'one of your devices' : 'one of $name\'s devices');
+  }
+  return from(mine ? 'your device' : '$name\'s device');
+}
+
+/// The line that tells the sending device apart from its owner's others.
+String? groupRepairCode(GroupRepair repair) => repair.senderDeviceCode == null
+    ? null
+    : 'The update came from the device with code ${repair.senderDeviceCode}.';
 
 /// A message moderators took down after a report (the server also marks it
 /// unsent, so an older app shows [kGroupMessageUnsent]).
@@ -85,6 +127,7 @@ String groupErrorMessage(Object error) {
       GroupCryptoFailure.untrusted => kGroupUntrusted,
       GroupCryptoFailure.busy => 'The group changed while sending. Try again.',
       GroupCryptoFailure.editLimit => kMessageEditLimitText,
+      GroupCryptoFailure.nobodyToAdd => 'No one else here can receive encrypted messages yet. Try again when another member has the app open.',
     };
   }
   if (error is AppException) return messagingErrorMessage(error);
@@ -155,6 +198,8 @@ String groupSystemLine(
       '$actor allowed only admins to edit group info',
     GroupEventKind.GROUP_EVENT_KIND_INFO_UNLOCKED =>
       '$actor allowed all members to edit group info',
+    GroupEventKind.GROUP_EVENT_KIND_ENCRYPTION_RESET =>
+      '$actor reset this group\'s encryption. New messages use new keys.',
     _ => '',
   };
 }
@@ -205,6 +250,10 @@ String groupInboxSnippet(
       return actor == null
           ? 'Group settings changed'
           : '$actor changed the group settings';
+    case GroupEventKind.GROUP_EVENT_KIND_ENCRYPTION_RESET:
+      return actor == null
+          ? 'Encryption reset'
+          : '$actor reset the group\'s encryption';
     case GroupEventKind.GROUP_EVENT_KIND_TEXT:
       break;
     default:

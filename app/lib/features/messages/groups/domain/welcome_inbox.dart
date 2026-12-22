@@ -72,7 +72,15 @@ class _WelcomeInbox {
 
   /// Joins every group this device was welcomed to and acknowledges the
   /// welcomes. Returns the groups joined.
-  Future<List<String>> join(Future<GroupDevice> Function() deviceForSession) {
+  ///
+  /// A group this device already has a state for: a welcome that is no news is
+  /// acknowledged; one that is (the next generation, or for a state stopped at
+  /// a commit it cannot apply) waits on the server, unless the group is
+  /// [replace], whose state it replaces.
+  Future<List<String>> join(
+    Future<GroupDevice> Function() deviceForSession, {
+    String? replace,
+  }) {
     final session = _session;
     return _locks.run(_welcomeLock, () async {
       if (session != _session) return <String>[];
@@ -97,9 +105,16 @@ class _WelcomeInbox {
           await _store.write(() async {
             // Check inside the write transaction to avoid TOCTOU with concurrent
             // sync/leave operations.
-            if (await _store.group(w.groupId) != null) {
-              shouldAck = true;
-              return;
+            final old = await _store.group(w.groupId);
+            final generation = w.mlsGeneration.toInt();
+            if (old != null) {
+              final joins = MlsPair(generation, w.mlsEpoch.toInt() + 1);
+              final news =
+                  joins.compareTo(MlsPair(old.generation, old.epoch)) > 0 &&
+                  (generation > old.generation ||
+                      await _store.repair(w.groupId) != null);
+              if (!news) shouldAck = true;
+              if (!news || w.groupId != replace) return;
             }
             final fresh = await deviceForSession();
             final res = await _engine().joinFromWelcome(
@@ -111,11 +126,14 @@ class _WelcomeInbox {
             await _store.putGroup(
               GroupLocal(
                 groupId: w.groupId,
+                generation: generation,
                 epoch: res.epoch,
                 state: res.groupState,
                 afterEpoch: w.mlsEpoch.toInt(),
+                sinceToken: old?.sinceToken ?? '',
               ),
             );
+            await _store.putRepair(w.groupId, null);
             didJoin = true;
           });
           if (didJoin) {
