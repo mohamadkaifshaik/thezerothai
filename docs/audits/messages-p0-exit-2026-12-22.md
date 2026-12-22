@@ -11,14 +11,22 @@ The code is `main` at `a2ad5ef`. The prod ceiling for groups (`GROUPS`, `GROUPS_
 | 3 | One corrupt outbox row does not stop the others | Pass | "one of five" in `encrypted_sender_test.dart` and `group_outbox_test.dart`; `outbox_quarantine_test.dart` |
 | 4 | A group thread updates within one poll interval with push off | Pass by test; phone pass open | `group_live_test.dart`, `group_poll_screen_test.dart`, `groups_smoke_test.dart` |
 | 5 | A report verifies for an original and for each edit | Pass | `moderation/message_edits_test.go` "KeepsEveryVersion", `report_verify_test.go`, `message_edits_test.dart`, `vault_group_edits_test.dart` |
-| 6 | Before and after measurements are recorded, none is worse | Being measured | `messages-speed-2026-12-22.md` and "First paint, compiled" below |
+| 6 | Before and after measurements are recorded, none is worse | Pass compiled; check on a phone open | `messages-speed-2026-12-22.md` and "First paint, compiled" below |
 | 7 | Rust, Go and Flutter suites, `e2ee-smoke` and a two-phone pass are green | Suites pass; phone pass open | CI of pull requests 1462 (all suites, 28 jobs) and 1463 (Go and smoke). Both tested the exact files that were merged, and 1463 changed nothing in `app/` or `crypto/` |
 
 **What the tests do not cover:** the smoke tests use a stand-in for the MLS engine and for the vault cipher. The real ones have their own tests, but a whole encrypted group on the real engine, on real phones, is only covered by the pass below.
 
 ## First paint, compiled
 
-Being measured: the code before and after P0.5, compiled in profile mode, in turn.
+One-to-one chats, the app compiled in profile mode as for a phone (Linux, on the cloud machine of the other measurements). Old and new code in turn, three rounds of 21 openings each, so 63 openings for every number.
+
+| Messages in the chat | Median before P0.5 | Median after | p90 before | p90 after | Medians of the three rounds, before | after |
+|---|---:|---:|---:|---:|---|---|
+| 50 | 45.7 ms | 46.4 ms | 49.4 ms | 52.9 ms | 45.3, 44.9, 47.4 | 43.4, 46.4, 48.4 |
+| 500 | 54.2 ms | 54.2 ms | 59.8 ms | 60.3 ms | 52.8, 54.6, 54.7 | 55.0, 52.1, 53.4 |
+| 5,000 | 76.7 ms | 77.4 ms | 89.0 ms | 88.3 ms | 74.6, 73.5, 80.1 | 73.8, 76.3, 82.3 |
+
+The two are level: the difference is under 1 ms, and rounds of the same code differ by 2 to 8 ms. The 0 to 20 ms of the debug runs do not show in compiled code. Both open the same number of rows (60, 151 and 551), so a real cipher costs both the same.
 
 ## Phone pass
 

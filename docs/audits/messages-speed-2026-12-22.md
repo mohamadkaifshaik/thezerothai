@@ -61,7 +61,7 @@ A quiet poll of an open group decrypts nothing. The second preview pass of the i
 | Group, 5,000: scrolling everything in | 6,293–8,514 | 2,787–3,506 |
 
 - **Groups** drew nothing before 4 server answers; now they need none. On a slow network the difference is larger than here.
-- **One-to-one first paint did not improve.** It never waited for the server. In these runs it is 0 to 20 ms slower. In a separate test of only this step at 500 messages (old and new code in turn, 5 rounds of 21 openings) the medians are 138 and 140 ms. Whether a phone shows any difference is open.
+- **One-to-one first paint did not improve.** It never waited for the server. In these runs it is 0 to 20 ms slower. In a separate test of only this step at 500 messages (old and new code in turn, 5 rounds of 21 openings) the medians are 138 and 140 ms. Compiled in profile mode the two are level: see `messages-p0-exit-2026-12-22.md`.
 
 ## Frame build times while scrolling, in ms
 
