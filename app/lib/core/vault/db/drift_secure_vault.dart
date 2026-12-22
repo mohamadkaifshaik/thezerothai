@@ -557,20 +557,79 @@ class _DriftSecureVault implements SecureVault {
     _checkOpen();
     final query = _db.select(_db.vaultOutbox)
       ..orderBy([(t) => OrderingTerm.asc(t.sortKey)]);
-    if (conversationId != null) {
-      query.where((t) => t.conversationId.equals(conversationId));
-    }
+    query.where(
+      (t) => conversationId != null
+          ? t.conversationId.equals(conversationId)
+          : t.conversationId.isNull() |
+                t.conversationId.like('$kVaultGroupChatPrefix%').not(),
+    );
     final rows = await query.get();
     final items = <OutboxItem>[];
-    final unreadable = <String>[];
+    final unreadable = <UnreadableOutboxRow>[];
     for (final row in rows) {
       try {
         items.add(await _outboxItem(row));
       } on VaultCorruptException {
-        unreadable.add(row.idempotencyKey);
+        unreadable.add(
+          UnreadableOutboxRow(
+            key: row.idempotencyKey,
+            conversationId: row.conversationId,
+            recipientUserId: await _recipientOf(row),
+            expectedMessageId: row.expectedMessageId,
+            hasInit: row.init != null,
+            newer: !OutboxStage.all.contains(row.stage),
+          ),
+        );
       }
     }
     return OutboxRead(items, unreadable);
+  }
+
+  @override
+  Future<List<String>> outboxGroupChats() async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT conversation_id FROM vault_outbox '
+          "WHERE conversation_id LIKE '$kVaultGroupChatPrefix%' "
+          'ORDER BY conversation_id',
+          readsFrom: {_db.vaultOutbox},
+        )
+        .get();
+    return [for (final r in rows) r.read<String>('conversation_id')];
+  }
+
+  @override
+  Future<bool> checkKey() async {
+    _checkOpen();
+    final meta = await (_db.select(
+      _db.vaultMeta,
+    )..where((t) => t.metaKey.equals(kVaultMetaKey))).getSingleOrNull();
+    if (meta == null) return false;
+    try {
+      final opened = await _cipher.open(
+        _sentinelLabel,
+        _sentinelRowKey,
+        meta.sentinel,
+      );
+      return utf8.decode(opened, allowMalformed: true) == kVaultSentinel;
+    } on VaultRowException {
+      return false;
+    }
+  }
+
+  Future<String?> _recipientOf(VaultOutboxRow row) async {
+    final sealed = row.recipientUserId;
+    if (sealed == null) return null;
+    try {
+      return _readText(
+        await _openOrCorrupt(_tOutbox, 'recipient_user_id', [
+          row.idempotencyKey,
+        ], sealed),
+      );
+    } on VaultCorruptException {
+      return null;
+    }
   }
 
   /// One outbox row; [VaultCorruptException] when a value does not open or
@@ -629,6 +688,35 @@ class _DriftSecureVault implements SecureVault {
   }
 
   @override
+  Future<Map<String, Uint8List>> settings(String prefix) async {
+    _checkOpen();
+    if (prefix.isEmpty) throw ArgumentError.value(prefix, 'prefix', 'empty');
+    final rows = await _db
+        .customSelect(
+          'SELECT setting_key, value FROM vault_settings '
+          'WHERE substr(setting_key, 1, ?) = ?',
+          variables: [
+            Variable.withInt(prefix.length),
+            Variable.withString(prefix),
+          ],
+          readsFrom: {_db.vaultSettings},
+        )
+        .get();
+    final out = <String, Uint8List>{};
+    for (final row in rows) {
+      final key = row.read<String>('setting_key');
+      try {
+        out[key] = await _openOrCorrupt(_tSettings, 'value', [
+          key,
+        ], row.read<Uint8List>('value'));
+      } on VaultCorruptException {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  @override
   Future<bool> confirmStored(String idempotencyKey) async {
     _checkOpen();
     final row = await _db
@@ -638,7 +726,7 @@ class _DriftSecureVault implements SecureVault {
           readsFrom: {_db.vaultOutbox},
         )
         .getSingleOrNull();
-    return row != null && row.read<String>('stage') == OutboxStage.encrypted;
+    return row != null && OutboxStage.isEncrypted(row.read<String>('stage'));
   }
 
   @override

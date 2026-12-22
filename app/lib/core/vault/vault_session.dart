@@ -138,7 +138,9 @@ class VaultSession {
        _onUnexpectedError = onUnexpectedError,
        _status = ValueNotifier(
          supported ? VaultStatus.off : VaultStatus.unsupported,
-       );
+       ) {
+    launchedAt; // read now, not at its first use
+  }
 
   final VaultCipherOpener _openCipher;
   final VaultOpener _openVault;
@@ -252,6 +254,12 @@ class VaultSession {
   /// the status is the initial `off`, which cannot be told from "no vault
   /// on this device": the port answers "try again", never plaintext.
   bool get signInStepDone => _signInStepDone;
+
+  /// This app launch (a new random id per process or browser tab).
+  String get launchId => _launchId;
+
+  /// When this launch made its session, by its clock.
+  late final DateTime launchedAt = _now();
 
   /// The open vault while it is ready and writable; null otherwise. Write
   /// through [runWrite] so writes are serialised and stop on a lost lock.

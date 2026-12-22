@@ -367,8 +367,22 @@ abstract final class OutboxStage {
   /// Encrypted for a (generation, epoch) and waiting to be sent.
   static const String encrypted = 'encrypted';
 
-  static const Set<String> all = {plain, encrypted};
+  /// The same two stages of a group chat's row (its conversation id starts
+  /// with [kVaultGroupChatPrefix]). They have names of their own so that an app
+  /// from before group rows existed reads such a row as one that does not open
+  /// and leaves it alone: it must never send a group's bytes as a one-to-one
+  /// message.
+  static const String groupPlain = 'group-plain';
+  static const String groupEncrypted = 'group-encrypted';
+
+  static const Set<String> all = {plain, encrypted, groupPlain, groupEncrypted};
+
+  static bool isEncrypted(String stage) =>
+      stage == encrypted || stage == groupEncrypted;
 }
+
+/// What a group chat's conversation id starts with in the vault.
+const String kVaultGroupChatPrefix = 'grp:';
 
 /// [utc] as a `YYYY-MM-DD` day at UTC+05:30, the server's day.
 String istDay(DateTime utc) {

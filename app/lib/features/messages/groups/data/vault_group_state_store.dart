@@ -13,7 +13,7 @@ import '../domain/group_crypto_ports.dart';
 /// conversation ids are 32 lower-case hex, so the two never meet, and
 /// `SecureVault.groupConversationIds` leaves these out: the one-to-one
 /// pipeline never walks a group chat.
-const String kGroupVaultPrefix = 'grp:';
+const String kGroupVaultPrefix = kVaultGroupChatPrefix;
 
 /// The vault id of group [groupId].
 String groupVaultId(String groupId) => '$kGroupVaultPrefix$groupId';

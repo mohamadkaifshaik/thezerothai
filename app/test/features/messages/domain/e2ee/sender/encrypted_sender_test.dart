@@ -2395,6 +2395,112 @@ void main() {
       rig.unexpected.clear();
       expect(reports, ['send.outbox.unreadable']);
     });
+
+    /// Five plain rows of which the third no longer opens.
+    Future<void> oneOfFive() async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      rig.removedElsewhere = true;
+      for (var i = 1; i <= 5; i++) {
+        await send('l$i', 'text $i');
+      }
+      rig.removedElsewhere = false;
+      final third = (await outbox()).firstWhere((r) => r.localId == 'l3');
+      await rig.device.db.customStatement(
+        "UPDATE vault_outbox SET content = x'0102030405' "
+        'WHERE idempotency_key = ?',
+        [third.idempotencyKey],
+      );
+    }
+
+    /// The app starts again, a little later.
+    Future<void> relaunch() async {
+      rig.clock.advance(const Duration(seconds: 1));
+      await rig.restart();
+    }
+
+    Future<List<bool>> aside() async => [
+      for (final r in await rig.sender.unreadableRows(_c1)) r.aside,
+    ];
+
+    test('one of five: held in this launch, set aside in the next, and the '
+        'other four go out in order', () async {
+      await oneOfFive();
+      for (var i = 0; i < 3; i++) {
+        await drain();
+      }
+      expect(rig.server.sends, isEmpty, reason: 'one launch is not enough');
+      expect(await aside(), [false]);
+
+      await relaunch();
+      final order = <String>[];
+      rig.server.beforeSend = (_) async =>
+          order.add((await outbox()).first.localId);
+      await drain();
+      rig.server.beforeSend = null;
+      expect(order, ['l1', 'l2', 'l4', 'l5']);
+      expect(
+        {for (final m in await stored()) textOf(m.content!)},
+        {'text 1', 'text 2', 'text 4', 'text 5'},
+      );
+      expect(await outbox(), isEmpty);
+      expect(await aside(), [true], reason: 'kept, for the user to delete');
+
+      // Later sends are not held by it, in this launch or the next.
+      await send('l6', 'text 6');
+      await relaunch();
+      await send('l7', 'text 7');
+      expect(rig.server.sends, hasLength(6));
+
+      final key = (await rig.sender.unreadableRows(_c1)).single.key;
+      expect(await rig.sender.deleteUnreadable(_c1, key), isTrue);
+      expect(await rig.sender.unreadableRows(_c1), isEmpty);
+      rig.unexpected.clear();
+    });
+
+    test('a vault that is locked or lost its key counts nothing', () async {
+      await oneOfFive();
+      // The key store does not answer: the read itself fails.
+      rig.device.cipher.unavailable = true;
+      await drain();
+      rig.device.cipher.unavailable = false;
+      await relaunch();
+      // Every row fails under another key, and so does the vault's own check.
+      rig.device.cipher.switchToWrongKey();
+      await drain();
+      await relaunch();
+      // Back to normal: this is the first failure that counts.
+      await drain();
+      expect(await aside(), [false]);
+      expect(rig.server.sends, isEmpty);
+      expect((await outbox()).map((r) => r.localId), ['l1', 'l2', 'l4', 'l5']);
+
+      await relaunch();
+      await drain();
+      expect(await aside(), [true]);
+      expect(rig.server.sends, hasLength(4));
+      rig.unexpected.clear();
+    });
+
+    test('a row that turns out to have gone out is not called unsent', () async {
+      await setUpJoined();
+      // Stored by the server, its answer lost; then the row is damaged and the
+      // echo comes back.
+      const kept = (error: NetworkException('timed out'), stored: true);
+      rig.server.sendScript.addAll([kept, kept]);
+      await send('l1', 'it arrived');
+      await rig.device.db.customStatement(
+        "UPDATE vault_outbox SET content = x'0102030405'",
+      );
+      await rig.receiver.pullLive(_c1);
+      expect(await rig.sender.unreadableRows(_c1), isEmpty);
+      final row = (await rig.device.vault.messages(_c1)).single;
+      expect((row.mine, row.state), (true, StoredMessageState.undecryptable));
+      await send('l2', 'next');
+      expect(await outbox(), isEmpty);
+      expect(rig.server.sends.last.key, isNot(rig.server.sends.first.key));
+      rig.unexpected.clear();
+    });
   });
 
   group('message controls', () {

@@ -798,9 +798,14 @@ class _DriftVaultTx implements VaultTx {
         'An outbox item has a conversation id or a recipient, not both.',
       );
     }
+    final group = item.conversationId?.startsWith(kVaultGroupChatPrefix);
+    if ((group ?? false) != item.stage.startsWith('group-') ||
+        ((group ?? false) && item.init != null)) {
+      throw ArgumentError('An outbox item of another kind of chat.');
+    }
     _requireComponents(item.generation, item.epoch);
     switch (item.stage) {
-      case OutboxStage.plain:
+      case OutboxStage.plain || OutboxStage.groupPlain:
         if (item.ciphertext.isNotEmpty ||
             item.reportCommitment.isNotEmpty ||
             item.generation != 0 ||
@@ -811,7 +816,7 @@ class _DriftVaultTx implements VaultTx {
             'init, and the pair (0, 0).',
           );
         }
-      case OutboxStage.encrypted:
+      case OutboxStage.encrypted || OutboxStage.groupEncrypted:
         if (item.ciphertext.isEmpty || item.ciphertext.length > 8192) {
           throw ArgumentError(
             'An encrypted outbox item needs a ciphertext of 1 to 8192 bytes.',
@@ -856,7 +861,7 @@ class _DriftVaultTx implements VaultTx {
     );
     _check();
     await _db.into(_db.vaultOutbox).insertOnConflictUpdate(companion);
-    if (item.stage != OutboxStage.encrypted || item.lastError != null) {
+    if (!OutboxStage.isEncrypted(item.stage) || item.lastError != null) {
       await _clearHold(item.idempotencyKey);
     }
   }
@@ -887,7 +892,10 @@ class _DriftVaultTx implements VaultTx {
         await (_db.selectOnly(table)
               ..addColumns([table.idempotencyKey])
               ..where(
-                table.stage.equals(OutboxStage.encrypted) &
+                table.stage.isIn([
+                      OutboxStage.encrypted,
+                      OutboxStage.groupEncrypted,
+                    ]) &
                     table.lastError.isNull(),
               ))
             .map((row) => row.read(table.idempotencyKey)!)

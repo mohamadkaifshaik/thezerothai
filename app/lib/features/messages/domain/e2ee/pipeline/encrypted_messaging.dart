@@ -234,6 +234,7 @@ final class EncryptedThread {
     this.hasMore = false,
     required this.security,
     this.unreadableUnsent = const [],
+    this.setAsideUnsent = const {},
   });
   final String? conversationId; // null for a draft whose conversation id is not known yet (K2 gives it)
   final List<ThreadEntry> entries; // newest first; own unsent rows included; nothing at or before cleared_at
@@ -246,6 +247,10 @@ final class EncryptedThread {
   /// key; SA L2), stable while the run lasts: never displayed, logged or sent.
   /// Empty for a draft whose conversation id is not known yet.
   final List<String> unreadableUnsent;
+
+  /// Those of [unreadableUnsent] that were set aside: they will never open, and the messages behind them go out
+  /// (`OutboxQuarantine`). The others may still open, and hold the conversation's sends.
+  final Set<String> setAsideUnsent;
 }
 
 enum SendOutcomeKind { queued, notEncrypted, refused }

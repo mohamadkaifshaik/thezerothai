@@ -774,6 +774,15 @@ class MessageReceiver implements EpochMessageSink {
         if (pair != null &&
             ciphertext.isNotEmpty &&
             await v.hasSent(id, pair, sentDigest(ciphertext))) {
+          final damaged = await _damagedRowOf(v, id, mid);
+          if (damaged != null) {
+            // It went out, and its text is gone from this device: the row
+            // must not be shown as a message that was not sent (P0.4).
+            return write.commit(
+              row: undecryptable(mine: true),
+              deleteOutbox: damaged,
+            );
+          }
           _remember(rowlessKey);
           return write.commit();
         }

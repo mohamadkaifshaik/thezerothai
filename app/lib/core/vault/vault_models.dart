@@ -300,15 +300,53 @@ class GroupRecord {
   String toString() => 'GroupRecord($conversationId)';
 }
 
+/// An outbox row that does not open, by what it says in clear. [toString]
+/// names nothing.
+class UnreadableOutboxRow {
+  const UnreadableOutboxRow({
+    required this.key,
+    this.conversationId,
+    this.recipientUserId,
+    this.expectedMessageId,
+    this.hasInit = false,
+    this.newer = false,
+  });
+
+  /// Its idempotency key.
+  final String key;
+  final String? conversationId;
+
+  /// The recipient of a first message ([conversationId] is null), when that
+  /// much of the row still opens.
+  final String? recipientUserId;
+
+  /// The message id the server gives this send: a stored message under it
+  /// means the row went out after all.
+  final String? expectedMessageId;
+
+  /// It carries the start of a group: later messages depend on it.
+  final bool hasInit;
+
+  /// Its stage is one this app does not know: a newer app wrote it, and
+  /// nothing is wrong with it.
+  final bool newer;
+
+  @override
+  String toString() => 'UnreadableOutboxRow';
+}
+
 /// What [SecureVault.outbox] could read: the readable [items], oldest first,
-/// and the idempotency keys of rows that no longer open under the vault key
-/// (or hold a malformed value). Those rows are kept; the caller decides,
-/// for example `VaultTx.deleteOutbox(key)`. [toString] shows counts only.
+/// and the rows that no longer open under the vault key (or hold a malformed
+/// value). Those rows are kept; the caller decides, for example
+/// `VaultTx.deleteOutbox(key)`. [toString] shows counts only.
 class OutboxRead {
-  const OutboxRead(this.items, this.unreadableKeys);
+  const OutboxRead(this.items, this.unreadable);
 
   final List<OutboxItem> items;
-  final List<String> unreadableKeys;
+  final List<UnreadableOutboxRow> unreadable;
+
+  /// The idempotency keys of [unreadable].
+  List<String> get unreadableKeys => [for (final r in unreadable) r.key];
 
   @override
   String toString() =>

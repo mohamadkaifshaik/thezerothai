@@ -156,7 +156,11 @@ extension _ThreadViewBuilders on _ThreadViewState {
     final rows = [
       // Own unsent rows that no longer open here are the newest: first.
       for (var i = 0; i < state.unreadableUnsent.length; i++)
-        UnreadableUnsentItem(i, state.unreadableUnsent[i]),
+        UnreadableUnsentItem(
+          i,
+          state.unreadableUnsent[i],
+          setAside: state.setAsideUnsent.contains(state.unreadableUnsent[i]),
+        ),
       ...buildEncryptedThreadItems(
         state.entries,
         showLines:
@@ -426,6 +430,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
                           ),
                         ),
                         UnreadableUnsentItem() => UnreadableUnsentRow(
+                          setAside: item.setAside,
                           onDelete: _deletingUnreadable.contains(item.handle)
                               ? null
                               : () => unawaited(_deleteUnreadable(item.handle)),

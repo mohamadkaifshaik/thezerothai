@@ -12,7 +12,14 @@ import '../encryption_copy.dart';
 /// Capped to the same width as the thread's other cards (480 dp, centred on
 /// desktop) and a live region, so it is announced when it appears.
 class UnreadableUnsentRow extends StatelessWidget {
-  const UnreadableUnsentRow({super.key, required this.onDelete});
+  const UnreadableUnsentRow({
+    super.key,
+    required this.onDelete,
+    this.setAside = false,
+  });
+
+  /// It will never be sent and holds nothing up: said in the past tense.
+  final bool setAside;
 
   /// Null while a delete runs: the action shows disabled.
   final VoidCallback? onDelete;
@@ -33,7 +40,10 @@ class UnreadableUnsentRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(kUnsentUnreadableText, style: theme.textTheme.bodyMedium),
+            Text(
+              setAside ? kUnsentSetAsideText : kUnsentUnreadableText,
+              style: theme.textTheme.bodyMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: AlignmentDirectional.centerEnd,

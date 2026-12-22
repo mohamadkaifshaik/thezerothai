@@ -298,12 +298,14 @@ class _Thread {
         entries.add(e);
       }
     }
+    final unreadable = await _unreadable(parts, id);
     return EncryptedThread(
       conversationId: id,
       entries: _newestFirst(entries),
       hasMore: hasMore,
       security: security,
-      unreadableUnsent: await _unreadable(parts, id),
+      unreadableUnsent: unreadable.all,
+      setAsideUnsent: unreadable.aside,
     );
   }
 
@@ -312,19 +314,34 @@ class _Thread {
   /// (SA L2: never the keys). Not at or before `cleared_at` filtered: their
   /// time cannot be read, and they block all the same. A failed read keeps
   /// the last emission's (as item 17 does for the unsent rows).
-  Future<List<String>> _unreadable(PipelineParts parts, String id) async {
+  Future<({List<String> all, Set<String> aside})> _unreadable(
+    PipelineParts parts,
+    String id,
+  ) async {
     try {
-      final keys = await parts.sender.unreadableKeys(id);
+      final rows = await parts.sender.unreadableRows(
+        id,
+        peerRef: parts.known.peerOf(id),
+      );
       // Only after a read that worked: a failed one keeps every handle.
-      _impl._pruneUnreadable(id, keys);
-      return List.unmodifiable([
-        for (final key in keys) _impl._unreadableHandle(id, key),
-      ]);
+      _impl._pruneUnreadable(id, [for (final r in rows) r.key]);
+      return (
+        all: List<String>.unmodifiable([
+          for (final r in rows) _impl._unreadableHandle(id, r.key),
+        ]),
+        aside: {
+          for (final r in rows)
+            if (r.aside) _impl._unreadableHandle(id, r.key),
+        },
+      );
     } on Object catch (e, s) {
       if (EncryptedMessagingImpl._isBug(e)) {
         _impl._pipeline.reportPortError('port.watchThread.unreadable', s);
       }
-      return _latest?.unreadableUnsent ?? const [];
+      return (
+        all: _latest?.unreadableUnsent ?? const <String>[],
+        aside: _latest?.setAsideUnsent ?? const <String>{},
+      );
     }
   }
 
