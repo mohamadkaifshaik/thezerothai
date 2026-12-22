@@ -290,9 +290,6 @@ class GroupOutboxRow {
   final String? lastError;
 
   bool get encrypted => ciphertext != null;
-
-  @override
-  String toString() => 'GroupOutboxRow';
 }
 
 /// The outbox of one group: the rows that open, oldest first, and the keys of

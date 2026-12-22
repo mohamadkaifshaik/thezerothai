@@ -127,9 +127,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     super.initState();
     _scroll.addListener(_onScroll);
     _cubit = context.read<GroupThreadCubit>();
-    _controller
-      ..text = _cubit.draft
-      ..addListener(_saveDraft);
+    _showDraft();
+    _controller.addListener(_saveDraft);
     _cubit.draftRestored?.addListener(_restoreDraft);
   }
 

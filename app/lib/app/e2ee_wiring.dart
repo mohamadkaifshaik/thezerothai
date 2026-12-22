@@ -1,14 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import '../core/feature_flags/public_ids_feature_flag.dart';
-import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
-import '../features/messages/data/message_outbox.dart';
-import '../features/messages/data/vault_draft_store.dart';
 import '../features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
 import '../features/messages/domain/e2ee/pipeline/e2ee_types.dart'
     show E2eePipelineError;
@@ -177,26 +173,6 @@ StreamSubscription<PushState> forwardMessagePushes({
     final id = state.lastMessageConversationId;
     onPush(id.isEmpty ? null : id);
   });
-}
-
-/// Keeps composer drafts in the vault for the app's lifetime (P0.4): read at
-/// each open of the vault, written shortly after each change and at once when
-/// the app goes to the background, where the system may end it.
-void keepDraftsInVault(
-  VaultSession session,
-  MessageOutbox outbox, {
-  void Function(Object error, StackTrace stack)? onUnexpectedError,
-}) {
-  final store = VaultDraftStore(
-    session: session,
-    outbox: outbox,
-    onUnexpectedError: onUnexpectedError,
-  );
-  session.addVaultReadyHook(store.onVaultReady);
-  AppLifecycleListener(
-    onInactive: () => unawaited(store.flush()),
-    onPause: () => unawaited(store.flush()),
-  );
 }
 
 /// Triggers [onReconnect] whenever connectivity transitions back online, so

@@ -23,7 +23,7 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('quarantine');
-    clock = DateTime.utc(2026, 12, 22);
+    clock = DateTime.now();
   });
   tearDown(() => dir.delete(recursive: true));
 

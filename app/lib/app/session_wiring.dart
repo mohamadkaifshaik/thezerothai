@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, FlutterError, FlutterErrorDetails, VoidCallback;
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 import '../core/feature_flags/service_feature_gate.dart';
 import '../core/storage/app_database.dart';
@@ -9,7 +10,10 @@ import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart' show E2eeFlag;
 import '../features/auth/domain/app_user.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
+import '../features/messages/data/draft_keeper.dart';
+import '../features/messages/data/message_outbox.dart';
 import '../features/messages/data/messaging_repository.dart';
+import '../features/messages/domain/e2ee/drafts/vault_drafts.dart';
 import '../features/messages/domain/messaging_feature_gate.dart';
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -642,4 +646,24 @@ Future<void> wipeIdBearingData({
   notificationsRepository?.forgetIdKinds();
   messagingRepository?.forgetIdKinds();
   await database.clearIdBearingCache();
+}
+
+/// Keeps composer drafts in the vault for the app's lifetime (P0.4): read at
+/// each open of the vault, written shortly after each change and at once when
+/// the app goes to the background, where the system may end it.
+void keepDraftsInVault(
+  VaultSession session,
+  MessageOutbox outbox, {
+  void Function(Object error, StackTrace stack)? onUnexpectedError,
+}) {
+  final keeper = DraftKeeper(
+    drafts: VaultDrafts(session, isPerson: MessageOutbox.isDraftScope),
+    outbox: outbox,
+    onUnexpectedError: onUnexpectedError,
+  );
+  session.addVaultReadyHook((_) => keeper.load());
+  AppLifecycleListener(
+    onInactive: () => unawaited(keeper.flush()),
+    onPause: () => unawaited(keeper.flush()),
+  );
 }

@@ -111,7 +111,7 @@ class _Box {
 /// screen carries the same key (a commit whose response was lost can never
 /// become a second message). It lives on the `MessagingRepository` and is
 /// emptied by `clearSession()` (sign-out and account switch). Never logged.
-/// `VaultDraftStore` keeps it in the vault, where there is one; without a
+/// `DraftKeeper` keeps it in the vault, where there is one; without a
 /// vault it stays in memory.
 class MessageOutbox {
   final Map<String, _Box> _boxes = {};

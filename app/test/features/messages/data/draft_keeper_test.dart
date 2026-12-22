@@ -5,8 +5,9 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
+import 'package:dzeroth/features/messages/data/draft_keeper.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
-import 'package:dzeroth/features/messages/data/vault_draft_store.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/drafts/vault_drafts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/rigs/vault_session_rig.dart';
@@ -24,7 +25,7 @@ void main() {
   tearDown(() => dir.delete(recursive: true));
 
   /// One launch of the app over the same vault file.
-  Future<(MessageOutbox, VaultDraftStore, VaultSession, VaultDatabase)> launch({
+  Future<(MessageOutbox, DraftKeeper, VaultSession, VaultDatabase)> launch({
     bool ready = true,
   }) async {
     final (session, db) = await openVaultSession(
@@ -33,13 +34,13 @@ void main() {
       ),
     );
     final outbox = MessageOutbox();
-    final store = VaultDraftStore(
-      session: session,
+    final store = DraftKeeper(
+      drafts: VaultDrafts(session, isPerson: MessageOutbox.isDraftScope),
       outbox: outbox,
       delay: const Duration(milliseconds: 1),
       onUnexpectedError: (e, _) => fail('$e'),
     );
-    if (ready) await store.onVaultReady(session.vault!);
+    if (ready) await store.load();
     return (outbox, store, session, db);
   }
 
@@ -144,7 +145,7 @@ void main() {
       1,
       reason: 'not written before the stored ones are read',
     );
-    await store.onVaultReady(session.vault!);
+    await store.load();
     expect(outbox.draftOf(chat), 'new');
     await session.close();
     (outbox, _, session, _) = await launch();
@@ -178,7 +179,7 @@ void main() {
     // The change is seen before the vault is open.
     (outbox, store, session, db) = await launch(ready: false);
     outbox.dropDraftThreads();
-    await store.onVaultReady(session.vault!);
+    await store.load();
     expect(outbox.draftOf(chat), 'kept');
     expect(outbox.draftOf(person), '');
     expect(await keys(db), ['$kVaultDraftPrefix$chat']);

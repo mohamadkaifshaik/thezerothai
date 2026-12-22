@@ -37,10 +37,54 @@ void main() {
   );
 }
 
+/// The device's line to the server, which can fail.
+class _Line extends GroupsRepository {
+  _Line({required super.apiClient, required super.gate});
+
+  /// Airplane mode.
+  bool down = false;
+
+  /// How many sends the server gets and stores, but whose answer is lost.
+  int loseAnswers = 0;
+
+  /// Every send that left the device: its key and its bytes.
+  final List<(String, List<int>)> sent = [];
+
+  void _up() {
+    if (down) throw const NetworkException('airplane mode');
+  }
+
+  @override
+  Future<pb.GroupMessage> send(pb.SendGroupMessageRequest request) async {
+    _up();
+    sent.add((request.idempotencyKey, request.ciphertext));
+    final answer = await super.send(request);
+    if (loseAnswers > 0) {
+      loseAnswers--;
+      throw const NetworkException('the answer was lost');
+    }
+    return answer;
+  }
+
+  @override
+  Future<pb.Group> getGroup(String groupId) async {
+    _up();
+    return super.getGroup(groupId);
+  }
+
+  @override
+  Future<pb.ListGroupMessagesResponse> listMessages(
+    pb.ListGroupMessagesRequest request,
+  ) async {
+    _up();
+    return super.listMessages(request);
+  }
+}
+
 /// One device's group chats, wired as bootstrap wires them (groups_wiring.dart).
 class _Groups {
-  _Groups(this.world, this.device) {
-    repository = GroupsRepository(
+  _Groups(this.world, this.device, {this.outbox = false}) {
+    repository = _Line(
       apiClient: device.api,
       gate: ServiceFeatureGate(isEnabled: () => device.user.has('groups')),
     );
@@ -59,13 +103,16 @@ class _Groups {
       canEncrypt: () => true,
       encryptionRequired: () => false,
       newKey: () async => SmokeWorld.newKey(),
+      outboxOn: () => outbox && device.user.has('groups_outbox'),
     );
   }
 
+  /// Messages go through the outbox (flag `groups_outbox`).
+  final bool outbox;
   final SmokeWorld world;
   final SmokeDevice device;
   final FlakyCryptoEngine engine = FlakyCryptoEngine();
-  late final GroupsRepository repository;
+  late final _Line repository;
   late final VaultGroupStateStore store;
   late final GroupChats chats;
 
@@ -297,4 +344,79 @@ void _scenario() {
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );
+
+  test('the outbox: written in airplane mode, the app killed, the answer lost; '
+      'everyone reads it once', () async {
+    expect(bob.has('groups_outbox'), isTrue, reason: 'the flag is on');
+    Future<void> settled(_Groups d) async {
+      for (var i = 0; i < 600; i++) {
+        if ((await d.store.outbox(gid)).rows.isEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      fail('still waiting: ${await d.chats.queue(gid)}');
+    }
+
+    var line = _Groups(w, b1.device, outbox: true);
+    final group = (await line.chats.open(gid)).group;
+    // 1. In airplane mode: written, and shown as waiting.
+    line.repository.down = true;
+    expect(await line.chats.send(group, 'plane 1 $_run'), isTrue);
+    expect(await line.chats.send(group, 'plane 2 $_run'), isTrue);
+    await line.chats.drain(gid);
+    expect(line.repository.sent, isEmpty);
+    line.chats.clearSession();
+
+    // 2. The app is killed and starts again, still in airplane mode.
+    await b1.device.shutdown();
+    await b1.device.launch();
+    line = _Groups(w, b1.device, outbox: true)..repository.down = true;
+    final offline = await line.chats.open(gid);
+    expect(offline.group.name, 'Smoke');
+    expect(offline.items, isNotEmpty);
+    expect(offline.queue.messages.map((m) => m.text), [
+      'plane 1 $_run',
+      'plane 2 $_run',
+    ]);
+
+    // 3. Back online, and every answer is lost: the server has the
+    // message, the device does not know it. Killed again there.
+    line.repository
+      ..down = false
+      ..loseAnswers = 1000;
+    await line.chats.drain(gid);
+    final tries = [...line.repository.sent];
+    expect(tries.length, greaterThanOrEqualTo(3));
+    expect({for (final t in tries) t.$1}, hasLength(1));
+    for (final t in tries) {
+      expect(t.$2, tries.first.$2, reason: 'the same bytes, every time');
+    }
+    line.chats.clearSession();
+    await b1.device.shutdown();
+    await b1.device.launch();
+
+    // 4. The next launch finishes it.
+    line = _Groups(w, b1.device, outbox: true);
+    await line.chats.drainAll();
+    await settled(line);
+    final sent = line.repository.sent;
+    expect(
+      sent
+          .where((t) => t.$1 == tries.first.$1)
+          .every((t) => '${t.$2}' == '${tries.first.$2}'),
+      isTrue,
+    );
+    for (final d in [a1, a2, line, c1]) {
+      final texts = await d.texts(gid);
+      expect(
+        [
+          for (final t in texts)
+            if (t.startsWith('plane')) t,
+        ],
+        ['plane 1 $_run', 'plane 2 $_run'],
+        reason: '${d.name}: each once, in order',
+      );
+    }
+    expect(b1.device.reported, isEmpty);
+    line.chats.clearSession();
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

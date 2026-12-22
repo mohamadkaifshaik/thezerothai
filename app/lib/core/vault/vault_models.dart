@@ -300,8 +300,8 @@ class GroupRecord {
   String toString() => 'GroupRecord($conversationId)';
 }
 
-/// An outbox row that does not open, by what it says in clear. [toString]
-/// names nothing.
+/// An outbox row that does not open, by what it says in clear. Defines no
+/// `toString`.
 class UnreadableOutboxRow {
   const UnreadableOutboxRow({
     required this.key,
@@ -330,9 +330,6 @@ class UnreadableOutboxRow {
   /// Its stage is one this app does not know: a newer app wrote it, and
   /// nothing is wrong with it.
   final bool newer;
-
-  @override
-  String toString() => 'UnreadableOutboxRow';
 }
 
 /// What [SecureVault.outbox] could read: the readable [items], oldest first,

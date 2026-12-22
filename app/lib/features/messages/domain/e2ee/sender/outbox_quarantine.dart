@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../../../core/vault/secure_vault.dart';
-import '../../../../../core/vault/cipher/vault_cipher.dart';
 import '../../../../../core/vault/vault_session.dart';
 import '../../../../../core/vault/vault_status.dart';
 
@@ -93,7 +92,8 @@ class OutboxQuarantine {
     if (may.any((key) => _news(known[key]))) {
       try {
         if (!await vault.checkKey()) return _aside(known, may);
-      } on VaultKeyException {
+      } on Exception {
+        // The key cannot be used at all now.
         return _aside(known, may);
       }
       await _session.runWrite((v) async {
