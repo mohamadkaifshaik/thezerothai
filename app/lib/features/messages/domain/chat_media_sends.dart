@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 
@@ -8,7 +9,8 @@ import '../../media/domain/processed_image.dart';
 import 'chat_images.dart';
 import 'chat_media_store.dart';
 import 'e2ee/pipeline/encrypted_messaging.dart' show SendProblem;
-import 'e2ee/sender/message_content_codec.dart' show validMessageMedia;
+import 'e2ee/sender/message_attachment.dart';
+import 'voice_messages.dart';
 
 enum MediaSendState {
   /// Its turn has not come, or the network has not.
@@ -19,8 +21,8 @@ enum MediaSendState {
   failed,
 }
 
-/// A photo on its way whose message is not written yet. Holds the photo's key:
-/// no `toString`.
+/// A photo or voice message on its way whose message is not written yet. Holds
+/// the key of its file: no `toString`.
 class MediaSend {
   const MediaSend({
     required this.localId,
@@ -39,8 +41,8 @@ class MediaSend {
   final ChatScope scope;
   final DateTime at;
 
-  /// What the message will say. Its photo has no object id until the upload
-  /// has one.
+  /// What the message will say, with one entry in `attachments` whatever its
+  /// kind. That has no object id until the upload has one.
   final pb.MessageContent content;
   final MediaSendState state;
 
@@ -51,11 +53,13 @@ class MediaSend {
   final SendProblem problem;
   final AppException? error;
 
-  /// The photo as the thread shows it: until the server names it, it is known
+  pb.MessageAttachment get attachment => content.attachments.first;
+
+  /// It as the thread shows it: until the server names its file, that is known
   /// under the local id.
-  pb.MessageMedia get shown => content.media.objectId.isNotEmpty
-      ? content.media
-      : (content.media.deepCopy()..objectId = localId);
+  pb.MessageAttachment get shown => attachment.media.objectId.isNotEmpty
+      ? attachment
+      : (attachment.deepCopy()..media.objectId = localId);
 
   MediaSend _with(
     MediaSendState state, {
@@ -75,7 +79,7 @@ class MediaSend {
   );
 }
 
-/// The chat did not take the photo's message.
+/// The chat did not take the message.
 class MediaSendRefused implements Exception {
   const MediaSendRefused(this.problem, [this.error]);
 
@@ -83,7 +87,7 @@ class MediaSendRefused implements Exception {
   final AppException? error;
 }
 
-/// Hands an uploaded photo to its chat: saves the message under [localId] in
+/// Hands an uploaded file to its chat: saves the message under [localId] in
 /// the chat's outbox. Throws, best a [MediaSendRefused], when it does not.
 typedef DeliverMedia = Future<void> Function(
   ChatScope scope,
@@ -91,7 +95,8 @@ typedef DeliverMedia = Future<void> Function(
   pb.MessageContent content,
 );
 
-/// The photos on their way in every chat (messages plan P2.1).
+/// The photos and voice messages on their way in every chat (messages plan
+/// P2.1).
 ///
 /// Each is sealed and saved on this device before anything is uploaded, so it
 /// survives a restart: what was cut short is simply done again, under the same
@@ -156,12 +161,14 @@ class ChatMediaSends {
       _rows.value = [
         for (final s in stored)
           if (!known.contains(s.localId))
-            MediaSend(
-              localId: s.localId,
-              scope: s.scope,
-              at: s.createdAt,
-              content: pb.MessageContent.fromBuffer(s.content),
-            ),
+            if (pb.MessageContent.fromBuffer(s.content) case final content
+                when content.attachments.isNotEmpty)
+              MediaSend(
+                localId: s.localId,
+                scope: s.scope,
+                at: s.createdAt,
+                content: content,
+              ),
         ..._rows.value,
       ];
     } on Object catch (e, stack) {
@@ -188,12 +195,51 @@ class ChatMediaSends {
     String caption = '',
     String replyTo = '',
   }) async {
-    final session = _session;
     final sealed = await _images.seal(image);
+    await _add(
+      scope,
+      sealed,
+      imageAttachment(sealed.media),
+      image.fullBytes,
+      caption: caption,
+      replyTo: replyTo,
+    );
+  }
+
+  /// [add] for a voice message.
+  Future<void> addVoice(
+    ChatScope scope,
+    VoiceClip clip, {
+    String replyTo = '',
+  }) async {
+    final sealed = await _images.sealFile(clip.bytes, clip.mimeType);
+    await _add(
+      scope,
+      sealed,
+      pb.MessageAttachment(
+        kind: kVoiceAttachment,
+        media: sealed.media,
+        durationMs: clip.duration.inMilliseconds,
+        waveform: clip.waveform,
+      ),
+      clip.bytes,
+      replyTo: replyTo,
+    );
+  }
+
+  Future<void> _add(
+    ChatScope scope,
+    SealedChatImage sealed,
+    pb.MessageAttachment attachment,
+    Uint8List plain, {
+    String caption = '',
+    String replyTo = '',
+  }) async {
+    final session = _session;
     final content = pb.MessageContent(
       text: caption,
       replyToMessageId: replyTo,
-      media: sealed.media,
+      attachments: [attachment],
     );
     final last = _rows.value.lastOrNull?.at;
     final now = _now();
@@ -216,7 +262,7 @@ class ChatMediaSends {
       sealed.sealed,
     );
     if (session != _session) return;
-    _images.remember(send.localId, image.fullBytes);
+    _images.remember(send.localId, plain);
     _rows.value = [..._rows.value, send];
     wake();
   }
@@ -319,7 +365,7 @@ class ChatMediaSends {
   Future<void> _send(MediaSend send, int session) async {
     bool gone() => session != _session || _find(send.localId) == null;
     _put(send._with(MediaSendState.sending));
-    final media = send.content.media;
+    final media = send.attachment.media;
     final sealed = await _store.read(
       media.objectId.isEmpty ? send.localId : media.objectId,
     );
@@ -338,13 +384,14 @@ class ChatMediaSends {
       },
     );
     if (gone()) return;
-    final content = send.content.deepCopy()..media.objectId = objectId;
-    if (!validMessageMedia(content.media)) {
-      throw const ChatImageException('The photo could not be sent.');
+    final content = send.content.deepCopy();
+    content.attachments.first.media.objectId = objectId;
+    if (!validAttachment(content.attachments.first)) {
+      throw const ChatImageException('It could not be sent.');
     }
     await _store.nameSend(send.localId, objectId, content.writeToBuffer());
     if (gone()) return;
-    if (_images.cached(send.shown) case final shown?) {
+    if (_images.cached(send.shown.media) case final shown?) {
       _images.remember(objectId, shown);
     }
     _put(send._with(MediaSendState.sending, content: content));

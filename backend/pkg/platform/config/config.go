@@ -448,6 +448,10 @@ type Config struct {
 	// Android notifications: the app decrypts the message on the phone, no server path reads it. Effective only with
 	// FEATURE_MESSAGING. FEATURE_ANDROID_PUSH_PREVIEW[_ALLOWLIST|_PERCENT]; default off.
 	FeatureAndroidPushPreview flags.Spec
+	// FeatureChatVoice is the flag (wire name `chat_voice`) of voice messages in encrypted chats: the app offers the
+	// microphone, no server path reads it. Effective only with FEATURE_MESSAGING and FEATURE_CHAT_MEDIA.
+	// FEATURE_CHAT_VOICE[_ALLOWLIST|_PERCENT]; default off.
+	FeatureChatVoice flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1585,6 +1589,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureChatVoice, err := flags.LoadSpec("CHAT_VOICE", "chat_voice", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1798,6 +1806,7 @@ func Load() (Config, error) {
 		FeatureKeyPrune:              featureKeyPrune,
 		FeatureInboxOrganize:         featureInboxOrganize,
 		FeatureAndroidPushPreview:    featureAndroidPushPreview,
+		FeatureChatVoice:             featureChatVoice,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

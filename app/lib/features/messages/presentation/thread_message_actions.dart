@@ -93,22 +93,19 @@ extension _ThreadMessageActions on _ThreadViewState {
     );
   }
 
-  /// The encrypted image of [message] in this conversation, or null.
-  Widget? _photoOf(
-    String? conversationId,
+  /// The photo or voice message of [message] in this conversation, or null.
+  BubbleAttachment? _attachmentOf(
+    String conversationId,
     DecryptedMessage message, {
     required bool autoLoad,
-  }) {
-    final media = message.media;
-    if (media == null || conversationId == null) return null;
-    return ChatImageView(
-      key: ValueKey('photo-${media.objectId}'),
-      scope: ChatScope.conversation(conversationId),
-      media: media,
-      messageId: isConversationId(message.id) ? message.id : '',
-      autoLoad: autoLoad,
-    );
-  }
+  }) => bubbleAttachment(
+    context,
+    scope: ChatScope.conversation(conversationId),
+    attachment: message.attachment,
+    own: message.mine,
+    messageId: isConversationId(message.id) ? message.id : '',
+    autoLoad: autoLoad,
+  );
 
   /// Whether the caller can react to [message] now.
   bool _canReact(ThreadState state, DecryptedMessage message) =>

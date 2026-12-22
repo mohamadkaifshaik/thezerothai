@@ -90,8 +90,10 @@ void main() {
     expect(file().readAsBytesSync(), before);
   });
 
-  test('the app writes on while others read: no write fails, every read is a '
-      'stored value', () async {
+  // A reader that waits out its time under a writer that never pauses gives up:
+  // the notification then stays "New message" (`PushPreviewResolver`).
+  test('the app writes on while others read: no write fails, and a read is a '
+      'stored value or refused as busy, never anything else', () async {
     final app = await open();
     await app.transaction((tx) => tx.putSetting('k', bytes(0)));
     const writes = 300;
@@ -100,9 +102,22 @@ void main() {
       var last = 0;
       var reads = 0;
       while (!done) {
-        final reader = await open(readOnly: true);
+        final SecureVault reader;
+        try {
+          reader = await open(readOnly: true);
+        } on VaultOpenException catch (e) {
+          // Busy is never taken for a lost key.
+          expect(e.status, VaultStatus.unavailable);
+          continue;
+        }
         for (var i = 0; i < 20; i++) {
-          final v = (await reader.setting('k'))!;
+          final Uint8List v;
+          try {
+            v = (await reader.setting('k'))!;
+          } on Exception catch (e) {
+            expect('$e', contains('database is locked'));
+            continue;
+          }
           final n = v[0] | v[1] << 8;
           expect(n, greaterThanOrEqualTo(last));
           last = n;

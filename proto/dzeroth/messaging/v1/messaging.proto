@@ -1100,6 +1100,10 @@ message MessageContent {
   MessageTtlUpdate ttl_update = 13;
   // Optional encrypted media attachment descriptor (when type == MEDIA).
   MessageMedia media = 14;
+  // 15 and 16 are kept for forwarding and pins.
+  // Encrypted attachments of the newer kinds (when type == ATTACHMENTS). One per message today; an app shows the first
+  // it knows. A photo is still sent as MEDIA, which every app can show.
+  repeated MessageAttachment attachments = 17;
 }
 
 // New values: 8-63 are content (something to show), 64 and above are control payloads. An app that meets a value it does
@@ -1114,6 +1118,27 @@ enum MessageContentType {
   MESSAGE_CONTENT_TYPE_RECEIPT = 5;
   MESSAGE_CONTENT_TYPE_TTL_UPDATE = 6;
   MESSAGE_CONTENT_TYPE_REACTION = 7;
+  MESSAGE_CONTENT_TYPE_ATTACHMENTS = 8;
+}
+
+enum MessageAttachmentKind {
+  MESSAGE_ATTACHMENT_KIND_UNSPECIFIED = 0;
+  MESSAGE_ATTACHMENT_KIND_IMAGE = 1;
+  MESSAGE_ATTACHMENT_KIND_VIDEO = 2;
+  MESSAGE_ATTACHMENT_KIND_VOICE = 3;
+  MESSAGE_ATTACHMENT_KIND_FILE = 4;
+}
+
+message MessageAttachment {
+  MessageAttachmentKind kind = 1;
+  // The encrypted file itself.
+  MessageMedia media = 2;
+  // The name a file is offered under, at most 255 bytes, without a path (FILE).
+  string file_name = 3;
+  // How long it plays, in milliseconds (VOICE, VIDEO).
+  uint32 duration_ms = 4;
+  // How loud it is over its length: at most 64 bars of 0-255 (VOICE).
+  bytes waveform = 5;
 }
 
 enum MessageReceiptKind {

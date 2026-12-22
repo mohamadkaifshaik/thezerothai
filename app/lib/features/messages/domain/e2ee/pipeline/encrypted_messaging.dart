@@ -160,7 +160,7 @@ final class DecryptedMessage extends ThreadEntry {
     this.check = MessageCheck.ok,
     this.text = '',
     this.sharedPostId = '',
-    this.media,
+    this.attachment,
     this.progress = SendProgress.delivered,
     this.problem = SendProblem.none,
     this.error,
@@ -193,7 +193,7 @@ final class DecryptedMessage extends ThreadEntry {
     check: check,
     text: text,
     sharedPostId: sharedPostId,
-    media: media,
+    attachment: attachment,
     progress: progress,
     problem: problem,
     error: error,
@@ -235,7 +235,7 @@ final class DecryptedMessage extends ThreadEntry {
   final String sharedPostId; // '' unless visible and check == ok
 
   /// An encrypted image (phase 3.7); null unless visible and check == ok. Its key opens the file.
-  final pb.MessageMedia? media;
+  final pb.MessageAttachment? attachment;
   final SendProgress progress; // `delivered` for every received message; an own unsent row is not delivered.
   // A message sent on a provisional group (R6) is `sending` until it is confirmed.
   final SendProblem problem; // != none only with progress == notSent
@@ -575,7 +575,7 @@ abstract interface class EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
     String replyToMessageId = '',
   });
 

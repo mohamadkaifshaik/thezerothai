@@ -9,7 +9,7 @@ import '../../../../core/vault/secure_vault.dart' show MessageRowCache;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../domain/e2ee/conversation/thread_view.dart'
-    show kPhotoPreviewLabel, kPhotoPreviewMark, summarizeReactions;
+    show summarizeReactions;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show
         ReactionSummary,
@@ -58,7 +58,7 @@ class GroupThreadItem {
     this.reactions = const [],
     this.timerSeconds,
     this.expiresAt,
-    this.media,
+    this.attachment,
   });
 
   final pb.GroupMessage message;
@@ -82,7 +82,7 @@ class GroupThreadItem {
   final DateTime? expiresAt;
 
   /// An encrypted image (phase 3.7), its key included; null for none.
-  final pb.MessageMedia? media;
+  final pb.MessageAttachment? attachment;
 
   String get id => message.id;
   bool get mine => message.fromSelf;
@@ -110,7 +110,7 @@ class GroupThreadItem {
         : const [],
     timerSeconds: timerSeconds,
     expiresAt: expiresAt,
-    media: media,
+    attachment: attachment,
   );
 }
 
@@ -410,7 +410,7 @@ class GroupOutgoing {
     required this.progress,
     this.problem = SendProblem.none,
     this.error,
-    this.media,
+    this.attachment,
     this.replyToMessageId = '',
   });
 
@@ -422,7 +422,7 @@ class GroupOutgoing {
   final SendProgress progress;
   final SendProblem problem;
   final AppException? error;
-  final pb.MessageMedia? media;
+  final pb.MessageAttachment? attachment;
   final String replyToMessageId;
 }
 
@@ -669,10 +669,7 @@ class GroupChats {
           ? decodeMessageContentLenient(m.content!)
           : null;
       final typed = d?.text ?? '';
-      // An image reads "📷 Photo", or "📷 " and its caption.
-      final text = d?.media == null
-          ? typed
-          : '$kPhotoPreviewMark${typed.trim().isEmpty ? kPhotoPreviewLabel : typed}';
+      final text = attachmentLine(d?.attachment, typed);
       return GroupLocalPreview(
         createdAt: DateTime.fromMicrosecondsSinceEpoch(
           m.createdAtMicros,
@@ -1256,7 +1253,7 @@ class GroupChats {
           edited: stored.editedAtMicros != null,
           unverified: stored.check != 'ok',
           replyToMessageId: d.replyToMessageId,
-          media: d.media,
+          attachment: d.attachment,
           expiresAt: stored.expiresAtMicros == null
               ? null
               : DateTime.fromMicrosecondsSinceEpoch(
@@ -1411,13 +1408,18 @@ class GroupChats {
   Future<void> sendMedia(
     String groupId,
     String localId,
-    pb.MessageMedia media, {
+    pb.MessageAttachment attachment, {
     String caption = '',
     String replyTo = '',
   }) => _queue(
     groupId,
-    (crypto, id) =>
-        crypto.queueText(groupId, id, caption, replyTo: replyTo, media: media),
+    (crypto, id) => crypto.queueText(
+      groupId,
+      id,
+      caption,
+      replyTo: replyTo,
+      attachment: attachment,
+    ),
     localId: localId,
   );
 
@@ -1471,7 +1473,7 @@ class GroupChats {
           GroupOutgoing(
             localId: r.localId,
             text: d.text,
-            media: d.media,
+            attachment: d.attachment,
             replyToMessageId: d.replyToMessageId,
             at: DateTime.fromMicrosecondsSinceEpoch(
               r.createdAtMicros,

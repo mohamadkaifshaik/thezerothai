@@ -168,7 +168,10 @@ void main() {
     expect(sends.of(_chat).map((s) => s.localId), ['local-2', 'local-0']);
     expect(sends.of(_group).single.state, MediaSendState.waiting);
     expect(sends.of(_chat).last.state, MediaSendState.sending);
-    expect(images.cached(sends.of(_group).single.shown), _photo(2).fullBytes);
+    expect(
+      images.cached(sends.of(_group).single.shown.media),
+      _photo(2).fullBytes,
+    );
 
     api.held!.complete();
     await settle();
@@ -180,15 +183,24 @@ void main() {
     ]);
     final content = delivered.first.$3;
     expect((content.text, content.replyToMessageId), ('look', 'm0'));
-    expect(content.media.objectId, 'c/conv/o-local-0');
-    expect(delivered[1].$3.media.objectId, 'g/grp/o-local-1');
+    expect(content.attachments.single.media.objectId, 'c/conv/o-local-0');
+    expect(
+      delivered[1].$3.attachments.single.media.objectId,
+      'g/grp/o-local-1',
+    );
     // Another device opens it with the key of the message alone.
     final other = ChatImages(api: api, engine: FakeCryptoEngine.new);
-    expect(await other.open(_chat, content.media), _photo(1).fullBytes);
+    expect(
+      await other.open(_chat, content.attachments.single.media),
+      _photo(1).fullBytes,
+    );
     // This one never asks the server for its own.
     images.clear();
     api.downloads = 0;
-    expect(await images.open(_chat, content.media), _photo(1).fullBytes);
+    expect(
+      await images.open(_chat, content.attachments.single.media),
+      _photo(1).fullBytes,
+    );
     expect(api.downloads, 0);
   });
 
@@ -328,7 +340,7 @@ void main() {
     final shown = sends.of(_chat).single.shown;
     sends.clearSession();
     expect(sends.rows.value, isEmpty);
-    expect(images.cached(shown), isNull);
+    expect(images.cached(shown.media), isNull);
     api.held!.complete();
     await settle();
     expect(delivered, isEmpty);

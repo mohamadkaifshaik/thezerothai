@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/chat_image.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
@@ -235,17 +236,21 @@ void main() {
             at: now,
             mine: false,
             text: 'look',
-            media: media,
+            attachment: imageAttachment(media),
           ),
           peerName: 'Sam',
           now: now,
           firstOfGroup: true,
           lastOfGroup: true,
           onOpenLink: (_) {},
-          photo: ChatImageView(
-            scope: const ChatScope.conversation('conv1'),
-            media: media,
-            autoLoad: false,
+          attachment: BubbleAttachment(
+            said: 'a photo',
+            framed: true,
+            child: ChatImageView(
+              scope: const ChatScope.conversation('conv1'),
+              media: media,
+              autoLoad: false,
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 
 import 'dart:typed_data';
@@ -132,7 +133,12 @@ void main() {
     );
     server.offline = true;
     for (var i = 0; i < 2; i++) {
-      await chats.sendMedia(gid, 'photo-1', media, caption: 'look');
+      await chats.sendMedia(
+        gid,
+        'photo-1',
+        imageAttachment(media),
+        caption: 'look',
+      );
     }
     await until(() async => !world.crypto('a1').isDraining(gid));
     final waiting = await world.crypto('a1').outbox(gid);

@@ -244,7 +244,7 @@ class EncryptedSender {
     required String conversationId,
     required String text,
     String sharedPostId = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
     String replyToMessageId = '',
     pb.MessageContent? control,
   }) async {
@@ -286,7 +286,7 @@ class EncryptedSender {
         content = encodeMessageContent(
           text: text,
           sharedPostId: sharedPostId,
-          media: media,
+          attachment: attachment,
           replyToMessageId: replyToMessageId,
           reportKey: reportKey,
           ttlSeconds: ttl,

@@ -651,7 +651,7 @@ class GroupCrypto {
     String groupId,
     String text, {
     String replyTo = '',
-    pb.MessageMedia? media,
+    pb.MessageAttachment? attachment,
   }) => _locks.run(groupId, () async {
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
     final ttl = await _store.disappearingTtl(groupId);
@@ -660,7 +660,7 @@ class GroupCrypto {
       reportKey: reportKey,
       replyToMessageId: replyTo,
       ttlSeconds: ttl,
-      media: media,
+      attachment: attachment,
     );
     return _sendLocked(groupId, content, control: false);
   });

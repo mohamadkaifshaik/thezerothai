@@ -168,7 +168,7 @@ class FakeGroupChats implements GroupChats {
   Future<void> sendMedia(
     String groupId,
     String localId,
-    pb.MessageMedia media, {
+    pb.MessageAttachment attachment, {
     String caption = '',
     String replyTo = '',
   }) => _do('sendMedia $localId $caption', () {});

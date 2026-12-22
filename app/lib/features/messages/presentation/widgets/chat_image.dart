@@ -167,7 +167,7 @@ class _ChatImageViewState extends State<ChatImageView> {
         messageId: widget.messageId,
       );
     } on ChatImageException catch (e) {
-      error = e.message == 'This photo has expired.'
+      error = e.message == kChatFileExpired
           ? ChatImageCopy.expired
           : ChatImageCopy.damaged;
     } on Object {

@@ -29,8 +29,11 @@ import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
+import '../../domain/e2ee/sender/message_attachment.dart' show attachmentLine;
+import '../../presentation/thread/attachment_view.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
 import '../../presentation/thread/media_send_rows.dart';
+import '../../presentation/thread/voice_composer.dart';
 import '../../presentation/thread/copy_message.dart';
 import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_selection.dart';
@@ -180,6 +183,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     _selection.dispose();
     _newest.dispose();
     _photo.dispose();
+    _voice.dispose();
     _sideColumn.dispose();
     _scroll.dispose();
     _composerFocus.dispose();
@@ -299,6 +303,27 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         cubit.noteInput();
         _jumpToNewest();
       },
+    );
+  }
+
+  late final VoiceComposer _voice = VoiceComposer();
+
+  void _sendVoice(GroupThreadCubit cubit) {
+    final group = cubit.state.thread?.group;
+    if (group == null) return;
+    unawaited(
+      sendVoice(
+        context,
+        _voice,
+        ChatScope.group(group.id),
+        replyTo: _replyTo?.id ?? '',
+        sent: () {
+          if (!mounted) return;
+          setState(() => _replyTo = null);
+          cubit.noteInput();
+          _jumpToNewest();
+        },
+      ),
     );
   }
 
@@ -689,6 +714,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                         ? () => unawaited(_sendPhoto(cubit))
                                         : null,
                                     attachBusy: _photo.busy,
+                                    voice:
+                                        _voice.stage != VoiceStage.idle ||
+                                            (thread.encrypted &&
+                                                !blocked &&
+                                                _editing == null &&
+                                                watchVoiceRecording(context))
+                                        ? _voice
+                                        : null,
+                                    onSendVoice: () => _sendVoice(cubit),
                                     header: [
                                       if (_photo.error case final photoError?)
                                         MessageInputErrorLine(text: photoError),
@@ -825,13 +859,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       lastOfGroup: row.lastOfRun,
       onOpenLink: (uri) => unawaited(_openLink(uri)),
       quote: _quote(context, thread, message.replyToMessageId, byId),
-      photo: message.media == null
-          ? null
-          : ChatImageView(
-              key: ValueKey('photo-${message.media!.objectId}'),
-              scope: ChatScope.group(thread.group.id),
-              media: message.media!,
-            ),
+      attachment: bubbleAttachment(
+        context,
+        scope: ChatScope.group(thread.group.id),
+        attachment: message.attachment,
+        own: true,
+      ),
       progress: message.progress,
       problem: message.problem,
       sendError: message.error,
@@ -938,12 +971,13 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           : null,
       warning: item.unverified ? kGroupMessageUnverified : null,
       reactions: item.reactions,
-      photo: item.media == null || placeholder
+      attachment: placeholder
           ? null
-          : ChatImageView(
-              key: ValueKey('photo-${item.media!.objectId}'),
+          : bubbleAttachment(
+              context,
               scope: ChatScope.group(group.id),
-              media: item.media!,
+              attachment: item.attachment,
+              own: item.mine,
               messageId: item.id,
             ),
       onToggleReaction: thread.encrypted && !placeholder && _canSend(thread)
@@ -1153,10 +1187,6 @@ class _UnreadDivider extends StatelessWidget {
   }
 }
 
-/// What a quote or the reply banner shows of [item]: its text, or "📷 Photo"
-/// (and its caption) for a photo.
-String groupItemSnippet(GroupThreadItem item) {
-  if (item.media == null) return item.text;
-  final caption = item.text.trim();
-  return '📷 ${caption.isEmpty ? ChatImageCopy.label : caption}';
-}
+/// What a quote or the reply banner shows of [item].
+String groupItemSnippet(GroupThreadItem item) =>
+    attachmentLine(item.attachment, item.text);

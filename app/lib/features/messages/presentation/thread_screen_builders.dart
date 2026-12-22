@@ -402,7 +402,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
                   _reveal(q.messageId, notReached: kReplyTooFarBack),
                 ),
               },
-              photo: _photoOf(
+              attachment: _attachmentOf(
                 cubit.conversationId,
                 item.message,
                 // A request's photo waits for a tap.

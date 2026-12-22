@@ -3,6 +3,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_media_sends.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,7 +14,12 @@ void main() {
   final content = pb.MessageContent(
     text: 'look',
     replyToMessageId: 'm0',
-    media: pb.MessageMedia(objectId: 'o'),
+    attachments: [
+      pb.MessageAttachment(
+        kind: kImageAttachment,
+        media: pb.MessageMedia(objectId: 'o'),
+      ),
+    ],
   );
   late FakeEncryptedMessaging chats;
   late FakeGroupChats groups;
@@ -30,7 +36,7 @@ void main() {
     expect(chats.sent.single.localId, 'local');
     expect(chats.sent.single.text, 'look');
     expect(chats.sentReplies, {'local': 'm0'});
-    expect(chats.sentMedia['local'], content.media);
+    expect(chats.sentAttachments['local'], content.attachments.single);
     await deliver(const ChatScope.group('g'));
     expect(groups.calls, ['sendMedia local look']);
   });
