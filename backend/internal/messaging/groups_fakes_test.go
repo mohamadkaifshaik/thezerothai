@@ -14,7 +14,7 @@ import (
 type fakeGroups struct {
 	groups   map[string]GroupDoc
 	msgs     map[string]map[string]GroupMsgDoc
-	commits  map[string]map[int64]GroupCommitDoc
+	commits  map[string]map[commitPair]GroupCommitDoc
 	welcomes map[string]map[string]GroupWelcomeRow // by owner uid, then pointer id
 	writes   int
 	err      error
@@ -22,7 +22,7 @@ type fakeGroups struct {
 
 func newFakeGroups() *fakeGroups {
 	return &fakeGroups{groups: map[string]GroupDoc{}, msgs: map[string]map[string]GroupMsgDoc{},
-		commits: map[string]map[int64]GroupCommitDoc{}, welcomes: map[string]map[string]GroupWelcomeRow{}}
+		commits: map[string]map[commitPair]GroupCommitDoc{}, welcomes: map[string]map[string]GroupWelcomeRow{}}
 }
 
 var _ GroupRepo = (*fakeGroups)(nil)
@@ -31,14 +31,19 @@ func cloneGroup(g GroupDoc) GroupDoc {
 	g.Members, g.Admins = slices.Clone(g.Members), slices.Clone(g.Admins)
 	g.JoinedAt, g.Unread = maps.Clone(g.JoinedAt), maps.Clone(g.Unread)
 	g.PendingDevices = slices.Clone(g.PendingDevices)
-	if g.Devices != nil {
-		d := make(map[string][]string, len(g.Devices))
-		for k, v := range g.Devices {
-			d[k] = slices.Clone(v)
-		}
-		g.Devices = d
-	}
+	g.Devices, g.Rejoin = cloneLists(g.Devices), cloneLists(g.Rejoin)
 	return g
+}
+
+func cloneLists(m map[string][]string) map[string][]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string][]string, len(m))
+	for k, v := range m {
+		out[k] = slices.Clone(v)
+	}
+	return out
 }
 
 func (f *fakeGroups) GetGroup(_ context.Context, gid string) (GroupDoc, bool, error) {
@@ -90,7 +95,7 @@ func (f *fakeGroups) UpdateGroupMLS(_ context.Context, gid string, w *groupMlsWr
 	stored, found := f.groups[gid]
 	g := cloneGroup(stored)
 	if w != nil {
-		if c, ok := f.commits[gid][w.Epoch]; ok && c.Hash == w.Commit.Hash {
+		if c, ok := f.commits[gid][commitPair{w.Gen, w.Epoch}]; ok && c.Hash == w.Commit.Hash {
 			return g, true, nil
 		}
 	}
@@ -106,9 +111,9 @@ func (f *fakeGroups) UpdateGroupMLS(_ context.Context, gid string, w *groupMlsWr
 		}
 		if w != nil {
 			if f.commits[gid] == nil {
-				f.commits[gid] = map[int64]GroupCommitDoc{}
+				f.commits[gid] = map[commitPair]GroupCommitDoc{}
 			}
-			f.commits[gid][w.Epoch] = w.Commit
+			f.commits[gid][commitPair{w.Gen, w.Epoch}] = w.Commit
 			for _, t := range w.Targets {
 				if f.welcomes[t.Owner] == nil {
 					f.welcomes[t.Owner] = map[string]GroupWelcomeRow{}
@@ -121,14 +126,19 @@ func (f *fakeGroups) UpdateGroupMLS(_ context.Context, gid string, w *groupMlsWr
 	return g, false, nil
 }
 
-func (f *fakeGroups) ListGroupCommits(_ context.Context, gid string, afterEpoch int64, limit int) ([]GroupCommitRow, error) {
+func (f *fakeGroups) GetGroupCommit(_ context.Context, gid string, gen, epoch int64) (GroupCommitDoc, bool, error) {
+	c, ok := f.commits[gid][commitPair{gen, epoch}]
+	return c, ok, f.err
+}
+
+func (f *fakeGroups) ListGroupCommits(_ context.Context, gid string, after *commitPair, limit int) ([]GroupCommitRow, error) {
 	var out []GroupCommitRow
-	for e, c := range f.commits[gid] {
-		if e > afterEpoch {
+	for _, c := range f.commits[gid] {
+		if after == nil || pairAfter(c.Gen, c.Epoch, after.Gen, after.Epoch) {
 			out = append(out, c)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Epoch < out[j].Epoch })
+	sort.Slice(out, func(i, j int) bool { return pairAfter(out[j].Gen, out[j].Epoch, out[i].Gen, out[i].Epoch) })
 	if len(out) > limit {
 		out = out[:limit]
 	}

@@ -74,14 +74,14 @@ func TestRejoinGroup_WelcomeClearsTheEntry(t *testing.T) {
 	if _, err := r.svc.RejoinGroup(verifiedCtx(), bob, rejoinReq(gid, devOf(bob, 1))); err != nil {
 		t.Fatalf("RejoinGroup: %v", err)
 	}
-	remove := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 1, Change: mlsChange(alice), RemovedDeviceIds: []string{devOf(bob, 1)}}
+	remove := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 1, Change: mlsChange(alice, 1), RemovedDeviceIds: []string{devOf(bob, 1)}}
 	if _, err := r.svc.CommitGroup(verifiedCtx(), alice, remove); err != nil {
 		t.Fatalf("removal commit: %v", err)
 	}
 	if g := r.groups.groups[gid]; len(g.PendingDevices) != 0 || len(g.Rejoin[bob]) != 1 {
 		t.Fatalf("after removal: pending = %v rejoin = %v, want none pending and bob still listed", g.PendingDevices, g.Rejoin)
 	}
-	add := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(alice, devOf(bob, 1))}
+	add := &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(alice, 2, devOf(bob, 1))}
 	if _, err := r.svc.CommitGroup(verifiedCtx(), alice, add); err != nil {
 		t.Fatalf("re-add commit: %v", err)
 	}

@@ -167,7 +167,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 		if err := s.guardFlag(ctx, uid, keys.FlagName); err != nil {
 			return nil, err
 		}
-		if mls, err = validateGroupMLS(init, uint64(groupGen), 0, true, true, nil); err != nil {
+		if mls, err = s.groupCommitOf(ctx, uid, gid, init, uint64(groupFirstGen), 0, true, true, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -187,7 +187,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 			}
 		}
 		if err := s.resolveGroupWelcome(ctx, uid, mls, append([]string{uid}, members...)); err != nil {
-			return nil, s.groupErr(ctx, uid, gid, err)
+			return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 		}
 		w = newGroupMlsWrite(uid, gid, mls, now)
 	}
@@ -206,7 +206,8 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 			g.Unread[m] = 0
 		}
 		if mls != nil {
-			g.Enc, g.MlsGen, g.MlsEpoch = groupEncMLS, groupGen, 0
+			g.Enc, g.MlsGen, g.MlsEpoch = groupEncMLS, groupFirstGen, 0
+			g.MlsGroupID = mls.GroupID
 			if err := applyGroupCommit(g, uid, mls, members); err != nil {
 				return nil, false, err
 			}
@@ -216,7 +217,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 		return lines, true, nil
 	})
 	if err != nil {
-		return nil, s.groupErr(ctx, uid, gid, err)
+		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
 	out, err := s.groupProto(ctx, uid, gid, g, true)
 	if err != nil {
@@ -278,7 +279,7 @@ func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagin
 	if err != nil {
 		return nil, err
 	}
-	mls, err := s.groupChangeMLS(pre, req.GetMls(), req.GetMlsGeneration(), req.GetMlsEpoch(), true)
+	mls, err := s.groupChangeMLS(ctx, uid, gid, pre, req.GetMls(), req.GetMlsGeneration(), req.GetMlsEpoch(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +298,7 @@ func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagin
 			}
 		}
 		if err := s.resolveGroupWelcome(ctx, uid, mls, append(slices.Clone(pre.Members), members...)); err != nil {
-			return nil, s.groupErr(ctx, uid, gid, err)
+			return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 		}
 		w = newGroupMlsWrite(uid, gid, mls, now)
 	}
@@ -339,7 +340,7 @@ func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagin
 		return lines, true, nil
 	})
 	if err != nil {
-		return nil, s.groupErr(ctx, uid, gid, err)
+		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
 	out, err := s.groupProto(ctx, uid, gid, g, true)
 	if err != nil {
@@ -370,7 +371,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 	case leaving && req.GetMls() != nil:
 		return nil, apierr.Validation("mls", "leaving takes no commit: the others remove your devices")
 	case !leaving:
-		if mls, err = s.groupChangeMLS(pre, req.GetMls(), req.GetMlsGeneration(), req.GetMlsEpoch(), false); err != nil {
+		if mls, err = s.groupChangeMLS(ctx, uid, gid, pre, req.GetMls(), req.GetMlsGeneration(), req.GetMlsEpoch(), false); err != nil {
 			return nil, err
 		}
 	}
@@ -379,7 +380,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 	if mls != nil {
 		others := slices.DeleteFunc(slices.Clone(pre.Members), func(m string) bool { return m == target })
 		if err := s.resolveGroupWelcome(ctx, uid, mls, others); err != nil {
-			return nil, s.groupErr(ctx, uid, gid, err)
+			return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 		}
 		w = newGroupMlsWrite(uid, gid, mls, now)
 	}
@@ -418,7 +419,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 		return lines, true, nil
 	})
 	if err != nil {
-		return nil, s.groupErr(ctx, uid, gid, err)
+		return nil, s.groupCommitErr(ctx, uid, gid, mls, err)
 	}
 	if len(g.Members) == 0 {
 		s.deleteEmptyGroup(ctx, gid)
@@ -733,14 +734,14 @@ func (s *service) groupSynced(ctx context.Context, uid, gid string, g GroupDoc, 
 
 // groupChangeMLS validates the MLS part of a membership change against the group as pre-read: required for an
 // encrypted group (needWelcome for an add), refused for a plaintext one.
-func (s *service) groupChangeMLS(pre GroupDoc, c *messagingv1.GroupMlsChange, gen, epoch uint64, needWelcome bool) (*groupMLS, error) {
+func (s *service) groupChangeMLS(ctx context.Context, uid, gid string, pre GroupDoc, c *messagingv1.GroupMlsChange, gen, epoch uint64, needWelcome bool) (*groupMLS, error) {
 	if pre.Enc != groupEncMLS {
 		if c != nil || gen != 0 || epoch != 0 {
 			return nil, apierr.Validation("mls", "this group is not end-to-end encrypted")
 		}
 		return nil, nil
 	}
-	return validateGroupMLS(c, gen, epoch, false, needWelcome, nil)
+	return s.groupCommitOf(ctx, uid, gid, c, gen, epoch, false, needWelcome, nil)
 }
 
 // groupCommitOrPlain applies the commit of a membership change: an encrypted group needs one (the pre-read said
@@ -786,8 +787,8 @@ func groupSendRule(g GroupDoc, enc *encSend) error {
 		return nil
 	case len(g.PendingDevices) > 0:
 		return errMembershipPending
-	case enc.Epoch != g.MlsEpoch:
-		return &groupStale{Epoch: g.MlsEpoch}
+	case enc.Gen != g.MlsGen || enc.Epoch != g.MlsEpoch:
+		return &groupStale{Gen: g.MlsGen, Epoch: g.MlsEpoch}
 	}
 	return nil
 }

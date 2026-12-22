@@ -423,6 +423,10 @@ type Config struct {
 	// FeatureGroups is the flag (wire name `groups`) gating plaintext group chats (the MessagingService group RPCs), checked
 	// after FEATURE_MESSAGING. FEATURE_GROUPS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureGroups flags.Spec
+	// FeatureGroupsReset is the flag (wire name `groups_reset`) gating ResetGroupEncryption alone: an admin starting an
+	// encrypted group's encryption again. Checked after FEATURE_GROUPS (and coupled to it). FEATURE_GROUPS_RESET[_ALLOWLIST|
+	// _PERCENT], default off in every environment: turn it on only once every app build in use follows a new generation.
+	FeatureGroupsReset flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1536,6 +1540,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureGroupsReset, err := flags.LoadSpec("GROUPS_RESET", "groups_reset", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1743,6 +1751,7 @@ func Load() (Config, error) {
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,
 		FeatureGroups:                featureGroups,
+		FeatureGroupsReset:           featureGroupsReset,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

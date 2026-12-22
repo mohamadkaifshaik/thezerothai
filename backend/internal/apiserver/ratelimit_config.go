@@ -365,6 +365,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceListGroupMessagesProcedure:           rlMessagesRead,
 			messagingv1connect.MessagingServiceCommitGroupProcedure:                 rlMessagesCommit,
 			messagingv1connect.MessagingServiceRejoinGroupProcedure:                 rlMessagesCommit,
+			messagingv1connect.MessagingServiceResetGroupEncryptionProcedure:        rlMessagesCommit,
 			messagingv1connect.MessagingServiceGetChatMediaDownloadProcedure:        rlMessagesRead,
 			messagingv1connect.MessagingServiceListGroupCommitsProcedure:            rlMessagesSync,
 			messagingv1connect.MessagingServiceListGroupWelcomesProcedure:           rlMessagesSync,
@@ -475,6 +476,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceUnsendGroupMessageProcedure:    {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceCommitGroupProcedure:           {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceRejoinGroupProcedure:           {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
+			messagingv1connect.MessagingServiceResetGroupEncryptionProcedure:  {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceCommitConversationProcedure:    {Name: messagesCommitsDailyName, Cap: messagesCommitsDailyCap},
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:        {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 

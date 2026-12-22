@@ -348,6 +348,8 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_INFO_LOCKED
 	case groupEvInfoUnlocked:
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_INFO_UNLOCKED
+	case groupEvReset:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ENCRYPTION_RESET
 	}
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
 }

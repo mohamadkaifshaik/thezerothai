@@ -1028,6 +1028,32 @@ extension type MessagingServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Starts the group's encryption again with new keys, when a commit no member can apply stopped it. Flag "groups_reset"
+  /// (FEATURE_GROUPS_RESET, default off), checked after "messaging" and "groups". Admins only (PERMISSION_DENIED; NOT_FOUND
+  /// for a non-member; VALIDATION for a plaintext group). expected_generation must be the group's current generation, else
+  /// STALE_EPOCH with the current pair. The group moves to (expected_generation + 1, 1): the commit is stored built on
+  /// (expected_generation + 1, 0), every pending removal is dropped, and a member's device that was in the group (or
+  /// waiting to rejoin) and is not welcomed by this commit is listed in rejoin_device_ids, so any member's app adds it.
+  /// At least one device of another member must be welcomed. Adds the system line ENCRYPTION_RESET. Messages of the old
+  /// generation that a device had not opened stay unreadable on it. A retry with the same bytes answers the group as it
+  /// is. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.ResetGroupEncryptionResponse> resetGroupEncryption(
+    dzerothmessagingv1messaging.ResetGroupEncryptionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.resetGroupEncryption,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
   /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members

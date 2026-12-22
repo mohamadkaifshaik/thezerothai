@@ -274,7 +274,7 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 	e, svc := groupIT(t)
 	ctx := verifiedCtx()
 	created, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Secret", MemberIds: []string{bob},
-		MlsInit: mlsChange(alice, devOf(bob, 1), devOf(alice, 2))})
+		MlsInit: mlsChange(alice, 0, devOf(bob, 1), devOf(alice, 2))})
 	if err != nil {
 		t.Fatalf("CreateGroup: %v", err)
 	}
@@ -298,7 +298,7 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 
 	e.tick(time.Second)
 	if _, err := svc.AddGroupMembers(ctx, alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: skey(3), GroupId: gid, MemberIds: []string{gCarol},
-		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1}); err != nil {
+		Mls: mlsChange(alice, 1, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1}); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	e.tick(time.Second)
@@ -308,7 +308,7 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 	if _, err := svc.SendGroupMessage(ctx, bob, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(5), GroupId: gid, Ciphertext: []byte("ct"), ReportCommitment: itCommitment, MlsGeneration: 1, MlsEpoch: 2}); err == nil {
 		t.Fatal("a send with carol's device still in the tree went through")
 	}
-	commit := &messagingv1.CommitGroupRequest{IdempotencyKey: skey(6), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(bob), RemovedDeviceIds: []string{devOf(gCarol, 1)}}
+	commit := &messagingv1.CommitGroupRequest{IdempotencyKey: skey(6), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(bob, 2), RemovedDeviceIds: []string{devOf(gCarol, 1)}}
 	if _, err := svc.CommitGroup(ctx, bob, commit); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
@@ -342,7 +342,7 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 
 	// Bob's account is erased: his devices wait for a removal commit, and his own welcome pointers go.
 	e.tick(time.Second)
-	if _, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(8), Name: "Two", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(bob, 1))}); err != nil {
+	if _, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(8), Name: "Two", MemberIds: []string{bob}, MlsInit: mlsChange(alice, 0, devOf(bob, 1))}); err != nil {
 		t.Fatal(err)
 	}
 	er := NewEraser(e.repo, nil)

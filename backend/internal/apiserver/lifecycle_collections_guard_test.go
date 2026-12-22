@@ -200,9 +200,9 @@ var lifecycleCollections = []collectionRow{
 	// name and join time with the user's own messages. Seeded proof: messaging/groups_integration_test.go.
 	{Name: "groups", Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
 	{Name: "groupMessages", Sub: true, Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
-	// Encrypted groups (groups_mls.go): groupCommits/{pair} {data, senderId} under the group, groupWelcomeData/{id} {data}
+	// Encrypted groups (groups_mls.go): groupCommits/{pair} {data, senderId, senderDevice} under the group, groupWelcomeData/{id} {data}
 	// under the group, and users/{uid}/groupWelcomes/{device+group} pointers. Commits and welcome data go with the group
-	// tree; the step deletes the user's own groupWelcomes; a commit's senderId of an erased user is opaque protocol
+	// tree; the step deletes the user's own groupWelcomes; a commit's senderId and senderDevice of an erased user are protocol
 	// history kept with the group until its 30-day expiry. Opaque MLS records the user cannot read: not exported.
 	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},

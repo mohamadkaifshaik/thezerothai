@@ -190,6 +190,7 @@ const GroupEventKind$json = {
     {'1': 'GROUP_EVENT_KIND_DESCRIPTION_CHANGED', '2': 9},
     {'1': 'GROUP_EVENT_KIND_INFO_LOCKED', '2': 10},
     {'1': 'GROUP_EVENT_KIND_INFO_UNLOCKED', '2': 11},
+    {'1': 'GROUP_EVENT_KIND_ENCRYPTION_RESET', '2': 12},
   ],
 };
 
@@ -202,7 +203,8 @@ final $typed_data.Uint8List groupEventKindDescriptor = $convert.base64Decode(
     'RU5UX0tJTkRfTUVNQkVSX0xFRlQQBhIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX0dSQU5URU'
     'QQBxIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX1JFVk9LRUQQCBIoCiRHUk9VUF9FVkVOVF9L'
     'SU5EX0RFU0NSSVBUSU9OX0NIQU5HRUQQCRIgChxHUk9VUF9FVkVOVF9LSU5EX0lORk9fTE9DS0'
-    'VEEAoSIgoeR1JPVVBfRVZFTlRfS0lORF9JTkZPX1VOTE9DS0VEEAs=');
+    'VEEAoSIgoeR1JPVVBfRVZFTlRfS0lORF9JTkZPX1VOTE9DS0VEEAsSJQohR1JPVVBfRVZFTlRf'
+    'S0lORF9FTkNSWVBUSU9OX1JFU0VUEAw=');
 
 @$core.Deprecated('Use groupEncryptionDescriptor instead')
 const GroupEncryption$json = {
@@ -2435,6 +2437,7 @@ const GroupCommit$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {'1': 'sender_device_id', '3': 6, '4': 1, '5': 9, '10': 'senderDeviceId'},
   ],
 };
 
@@ -2443,7 +2446,8 @@ final $typed_data.Uint8List groupCommitDescriptor = $convert.base64Decode(
     'CgtHcm91cENvbW1pdBIlCg5tbHNfZ2VuZXJhdGlvbhgBIAEoBFINbWxzR2VuZXJhdGlvbhIbCg'
     'ltbHNfZXBvY2gYAiABKARSCG1sc0Vwb2NoEhYKBmNvbW1pdBgDIAEoDFIGY29tbWl0EiEKCXNl'
     'bmRlcl9pZBgEIAEoCUIE6OAYAVIIc2VuZGVySWQSOQoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2'
-    'dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdA==');
+    'dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdBIoChBzZW5kZXJfZGV2aWNlX2lkGAYg'
+    'ASgJUg5zZW5kZXJEZXZpY2VJZA==');
 
 @$core.Deprecated('Use listGroupCommitsRequestDescriptor instead')
 const ListGroupCommitsRequest$json = {
@@ -2577,6 +2581,14 @@ const RejoinGroupRequest$json = {
     {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
     {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
     {'1': 'device_id', '3': 3, '4': 1, '5': 9, '10': 'deviceId'},
+    {
+      '1': 'bad_commit_generation',
+      '3': 4,
+      '4': 1,
+      '5': 4,
+      '10': 'badCommitGeneration'
+    },
+    {'1': 'bad_commit_epoch', '3': 5, '4': 1, '5': 4, '10': 'badCommitEpoch'},
   ],
 };
 
@@ -2584,7 +2596,8 @@ const RejoinGroupRequest$json = {
 final $typed_data.Uint8List rejoinGroupRequestDescriptor = $convert.base64Decode(
     'ChJSZWpvaW5Hcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
     '5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIbCglkZXZpY2VfaWQYAyABKAlSCGRl'
-    'dmljZUlk');
+    'dmljZUlkEjIKFWJhZF9jb21taXRfZ2VuZXJhdGlvbhgEIAEoBFITYmFkQ29tbWl0R2VuZXJhdG'
+    'lvbhIoChBiYWRfY29tbWl0X2Vwb2NoGAUgASgEUg5iYWRDb21taXRFcG9jaA==');
 
 @$core.Deprecated('Use rejoinGroupResponseDescriptor instead')
 const RejoinGroupResponse$json = {
@@ -2605,6 +2618,58 @@ const RejoinGroupResponse$json = {
 final $typed_data.Uint8List rejoinGroupResponseDescriptor = $convert.base64Decode(
     'ChNSZWpvaW5Hcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbm'
     'cudjEuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use resetGroupEncryptionRequestDescriptor instead')
+const ResetGroupEncryptionRequest$json = {
+  '1': 'ResetGroupEncryptionRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {
+      '1': 'expected_generation',
+      '3': 3,
+      '4': 1,
+      '5': 4,
+      '10': 'expectedGeneration'
+    },
+    {
+      '1': 'change',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMlsChange',
+      '10': 'change'
+    },
+  ],
+};
+
+/// Descriptor for `ResetGroupEncryptionRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resetGroupEncryptionRequestDescriptor = $convert.base64Decode(
+    'ChtSZXNldEdyb3VwRW5jcnlwdGlvblJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg'
+    '5pZGVtcG90ZW5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIvChNleHBlY3RlZF9n'
+    'ZW5lcmF0aW9uGAMgASgEUhJleHBlY3RlZEdlbmVyYXRpb24SPAoGY2hhbmdlGAQgASgLMiQuZH'
+    'plcm90aC5tZXNzYWdpbmcudjEuR3JvdXBNbHNDaGFuZ2VSBmNoYW5nZQ==');
+
+@$core.Deprecated('Use resetGroupEncryptionResponseDescriptor instead')
+const ResetGroupEncryptionResponse$json = {
+  '1': 'ResetGroupEncryptionResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `ResetGroupEncryptionResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resetGroupEncryptionResponseDescriptor =
+    $convert.base64Decode(
+        'ChxSZXNldEdyb3VwRW5jcnlwdGlvblJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC'
+        '5tZXNzYWdpbmcudjEuR3JvdXBSBWdyb3Vw');
 
 const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
   '1': 'MessagingService',
@@ -2798,6 +2863,11 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '3': '.dzeroth.messaging.v1.RejoinGroupResponse'
     },
     {
+      '1': 'ResetGroupEncryption',
+      '2': '.dzeroth.messaging.v1.ResetGroupEncryptionRequest',
+      '3': '.dzeroth.messaging.v1.ResetGroupEncryptionResponse'
+    },
+    {
       '1': 'UpdateGroupSettings',
       '2': '.dzeroth.messaging.v1.UpdateGroupSettingsRequest',
       '3': '.dzeroth.messaging.v1.UpdateGroupSettingsResponse'
@@ -2945,6 +3015,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       AckGroupWelcomesResponse$json,
   '.dzeroth.messaging.v1.RejoinGroupRequest': RejoinGroupRequest$json,
   '.dzeroth.messaging.v1.RejoinGroupResponse': RejoinGroupResponse$json,
+  '.dzeroth.messaging.v1.ResetGroupEncryptionRequest':
+      ResetGroupEncryptionRequest$json,
+  '.dzeroth.messaging.v1.ResetGroupEncryptionResponse':
+      ResetGroupEncryptionResponse$json,
   '.dzeroth.messaging.v1.UpdateGroupSettingsRequest':
       UpdateGroupSettingsRequest$json,
   '.dzeroth.messaging.v1.UpdateGroupSettingsResponse':
@@ -3035,11 +3109,14 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'oQQWNrR3JvdXBXZWxjb21lcxItLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkFja0dyb3VwV2VsY29t'
     'ZXNSZXF1ZXN0Gi4uZHplcm90aC5tZXNzYWdpbmcudjEuQWNrR3JvdXBXZWxjb21lc1Jlc3Bvbn'
     'NlEmIKC1Jlam9pbkdyb3VwEiguZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXF1'
-    'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZRJ6ChNVcGRhdG'
-    'VHcm91cFNldHRpbmdzEjAuZHplcm90aC5tZXNzYWdpbmcudjEuVXBkYXRlR3JvdXBTZXR0aW5n'
-    'c1JlcXVlc3QaMS5kemVyb3RoLm1lc3NhZ2luZy52MS5VcGRhdGVHcm91cFNldHRpbmdzUmVzcG'
-    '9uc2USgAEKFUNyZWF0ZUNoYXRNZWRpYVVwbG9hZBIyLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNy'
-    'ZWF0ZUNoYXRNZWRpYVVwbG9hZFJlcXVlc3QaMy5kemVyb3RoLm1lc3NhZ2luZy52MS5DcmVhdG'
-    'VDaGF0TWVkaWFVcGxvYWRSZXNwb25zZRKCAQoUR2V0Q2hhdE1lZGlhRG93bmxvYWQSMS5kemVy'
-    'b3RoLm1lc3NhZ2luZy52MS5HZXRDaGF0TWVkaWFEb3dubG9hZFJlcXVlc3QaMi5kemVyb3RoLm'
-    '1lc3NhZ2luZy52MS5HZXRDaGF0TWVkaWFEb3dubG9hZFJlc3BvbnNlIgOQAgE=');
+    'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZRJ9ChRSZXNldE'
+    'dyb3VwRW5jcnlwdGlvbhIxLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlJlc2V0R3JvdXBFbmNyeXB0'
+    'aW9uUmVxdWVzdBoyLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlJlc2V0R3JvdXBFbmNyeXB0aW9uUm'
+    'VzcG9uc2USegoTVXBkYXRlR3JvdXBTZXR0aW5ncxIwLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlVw'
+    'ZGF0ZUdyb3VwU2V0dGluZ3NSZXF1ZXN0GjEuZHplcm90aC5tZXNzYWdpbmcudjEuVXBkYXRlR3'
+    'JvdXBTZXR0aW5nc1Jlc3BvbnNlEoABChVDcmVhdGVDaGF0TWVkaWFVcGxvYWQSMi5kemVyb3Ro'
+    'Lm1lc3NhZ2luZy52MS5DcmVhdGVDaGF0TWVkaWFVcGxvYWRSZXF1ZXN0GjMuZHplcm90aC5tZX'
+    'NzYWdpbmcudjEuQ3JlYXRlQ2hhdE1lZGlhVXBsb2FkUmVzcG9uc2USggEKFEdldENoYXRNZWRp'
+    'YURvd25sb2FkEjEuZHplcm90aC5tZXNzYWdpbmcudjEuR2V0Q2hhdE1lZGlhRG93bmxvYWRSZX'
+    'F1ZXN0GjIuZHplcm90aC5tZXNzYWdpbmcudjEuR2V0Q2hhdE1lZGlhRG93bmxvYWRSZXNwb25z'
+    'ZSIDkAIB');

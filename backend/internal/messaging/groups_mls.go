@@ -5,6 +5,7 @@ package messaging
 // and the pure pair rules, shared by the service, the Firestore transaction and the unit tests' fake.
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,15 +22,15 @@ import (
 )
 
 // Group encryption limits. A Connect request is at most 256 KiB, so a commit and its welcome fit in one request; a
-// larger add is split by the client into several commits.
+// larger add is split by the client into several commits. Both byte limits are what a device's engine can process
+// (MAX_WIRE_LEN in crypto/dzmls): a larger commit would be stored and then stop every member.
 const (
-	MaxGroupCommitBytes    = 96 * 1024
-	MaxGroupWelcomeBytes   = 128 * 1024
+	MaxGroupCommitBytes    = 64 * 1024
+	MaxGroupWelcomeBytes   = 64 * 1024
 	MaxGroupWelcomeDevices = 50
 	groupEncMLS            = "mls"
-	// groupGen is the only MLS generation of a group: groups have no reset (a device that lost its state is removed and
-	// added again by another member's commit).
-	groupGen int64 = 1
+	// groupFirstGen is the generation a group is created at; each ResetGroupEncryption starts the next one.
+	groupFirstGen int64 = 1
 )
 
 // Collections of encrypted groups: the commit records and welcome bytes under the group, and one welcome pointer per
@@ -49,20 +50,22 @@ var (
 )
 
 // groupStale is the STALE_EPOCH of a group at its current pair.
-type groupStale struct{ Epoch int64 }
+type groupStale struct{ Gen, Epoch int64 }
 
 func (e *groupStale) Error() string { return "messaging: group pair moved on" }
 
 // GroupCommitDoc is groups/{gid}/groupCommits/{commitDocID(gen, epoch)}: the commit built on (Gen, Epoch). Hash binds the
 // request so a retry is recognised. ExpireAt is the TTL field (CommitRetention).
 type GroupCommitDoc struct {
-	Data      []byte    `firestore:"data"`
-	SenderID  string    `firestore:"senderId"`
-	Gen       int64     `firestore:"gen"`
-	Epoch     int64     `firestore:"epoch"`
-	Hash      string    `firestore:"hash"`
-	CreatedAt time.Time `firestore:"createdAt"`
-	ExpireAt  time.Time `firestore:"expireAt"`
+	Data     []byte `firestore:"data"`
+	SenderID string `firestore:"senderId"`
+	// SenderDevice is the sender's device that built the commit ("" on a record from before it was stored).
+	SenderDevice string    `firestore:"senderDevice,omitempty"`
+	Gen          int64     `firestore:"gen"`
+	Epoch        int64     `firestore:"epoch"`
+	Hash         string    `firestore:"hash"`
+	CreatedAt    time.Time `firestore:"createdAt"`
+	ExpireAt     time.Time `firestore:"expireAt"`
 }
 
 // GroupWelcomeDataDoc is groups/{gid}/groupWelcomeData/{commitDocID(gen, epoch)}: the welcome of one commit, stored once.
@@ -103,7 +106,9 @@ type groupMLS struct {
 	DeviceIDs       []string
 	SenderDevice    string
 	Removed         []string
-	Epoch           int64
+	// Gen and Epoch are the pair the commit is built on; GroupID is the MLS group id in its header.
+	Gen, Epoch int64
+	GroupID    []byte
 	// Targets is filled by the service (resolveGroupWelcome) before the transaction.
 	Targets []welcomeTarget
 }
@@ -121,14 +126,15 @@ func (m *groupMLS) hash(uid, gid string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// validateGroupMLS checks a GroupMlsChange and its pair (gen must be groupGen, epoch 0 for an init and >= 1 otherwise).
-// needWelcome: the change must add devices (create, add members).
+// validateGroupMLS checks a GroupMlsChange and its pair (gen >= 1; epoch 0 for an init and >= 1 otherwise). needWelcome:
+// the change must add devices (create, add members, reset). A commit refused from its header comes back with the error,
+// for the log line; every other refusal answers nil.
 func validateGroupMLS(c *messagingv1.GroupMlsChange, gen, epoch uint64, init, needWelcome bool, removed []string) (*groupMLS, error) {
 	if c == nil {
 		return nil, apierr.Validation("mls", "this group is end-to-end encrypted: send the MLS commit with the change")
 	}
-	if gen != uint64(groupGen) {
-		return nil, apierr.Validation("mls_generation", "mls_generation must be 1 for a group")
+	if gen < 1 || gen > maxGroupGeneration+1 {
+		return nil, apierr.Validation("mls_generation", "mls_generation is not valid for this request")
 	}
 	if epoch > math.MaxInt64 || (init && epoch != 0) || (!init && epoch < 1) {
 		return nil, apierr.Validation("mls_epoch", "mls_epoch is not valid for this request")
@@ -153,7 +159,13 @@ func validateGroupMLS(c *messagingv1.GroupMlsChange, gen, epoch uint64, init, ne
 	if len(removed) > MaxGroupMembers*keys.MaxDevicesPerUser || !distinctDeviceIDs(removed) {
 		return nil, apierr.Validation("removed_device_ids", "removed_device_ids must be distinct, valid device ids")
 	}
-	return &groupMLS{Commit: c.GetCommit(), Welcome: w, DeviceIDs: ids, SenderDevice: c.GetSenderDeviceId(), Removed: removed, Epoch: pair}, nil
+	m := &groupMLS{Commit: c.GetCommit(), Welcome: w, DeviceIDs: ids, SenderDevice: c.GetSenderDeviceId(), Removed: removed, Gen: int64(gen), Epoch: pair} //nolint:gosec // G115: checked against maxGroupGeneration above
+	h, err := checkCommitHeader(m.Commit, epoch)
+	if err != nil {
+		return m, err
+	}
+	m.GroupID = h.GroupID
+	return m, nil
 }
 
 func distinctDeviceIDs(ids []string) bool {
@@ -171,6 +183,12 @@ func distinctDeviceIDs(ids []string) bool {
 // members after the change), and the sender device a registered device of the caller. At most len(candidates) + 1
 // directory queries, stopping once every id is placed. errGroupWelcomeTarget for an id nobody owns.
 func (s *service) resolveGroupWelcome(ctx context.Context, uid string, m *groupMLS, candidates []string) error {
+	return s.resolveGroupDevices(ctx, uid, m, candidates, nil)
+}
+
+// resolveGroupDevices is resolveGroupWelcome; each (when set) sees every candidate's active devices and says whether to
+// go on once every id is placed.
+func (s *service) resolveGroupDevices(ctx context.Context, uid string, m *groupMLS, candidates []string, each func(owner string, active []string) bool) error {
 	if s.d.Devices == nil {
 		return errors.New("messaging: group encryption has no device directory configured")
 	}
@@ -183,13 +201,17 @@ func (s *service) resolveGroupWelcome(ctx context.Context, uid string, m *groupM
 	}
 	left := slices.Clone(m.DeviceIDs)
 	m.Targets = m.Targets[:0]
+	more := each != nil
 	for _, c := range candidates {
-		if len(left) == 0 {
+		if len(left) == 0 && !more {
 			break
 		}
 		active, err := s.d.Devices.ActiveDeviceIDs(ctx, c)
 		if err != nil {
 			return fmt.Errorf("messaging: member devices: %w", err)
+		}
+		if each != nil {
+			more = each(c, active)
 		}
 		left = slices.DeleteFunc(left, func(id string) bool {
 			if slices.Contains(active, id) {
@@ -205,11 +227,6 @@ func (s *service) resolveGroupWelcome(ctx context.Context, uid string, m *groupM
 	return nil
 }
 
-// applyGroupCommit is the pair rule of every commit to an encrypted group, run on the group as read inside the
-// transaction after the change function's own rules: encrypted, built on the current pair, every welcome target a
-// member, and (needEach) every member in needEach welcomed on at least one device. It records the sender device and the
-// welcomed devices per member, drops the removed devices from the record and from the pending removals, and moves the
-// group to epoch + 1.
 // commitRemovalsAllowed is who may take which device out of the tree with a CommitGroup (audit P0, PR 1.3). Before it,
 // any member could evict any other member's devices with a bare commit. An admin may remove any device (as an admin may
 // remove any member). Any other member may remove only:
@@ -235,12 +252,21 @@ func commitRemovalsAllowed(g *GroupDoc, uid string, removed []string) bool {
 	return true
 }
 
+// applyGroupCommit is the pair rule of every commit to an encrypted group, run on the group as read inside the
+// transaction after the change function's own rules: encrypted, built on the current pair, a commit of the group's own
+// MLS group (a group from before MlsGroupID was stored is not checked: its id is not known, and taking it from the next
+// commit would let one bad commit lock everyone out), every welcome target a member, and (needEach) every member in
+// needEach welcomed on at least one device. It records the sender device and the welcomed devices per member, drops the
+// removed devices from the record and from the pending removals, and moves the group to epoch + 1.
 func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) error {
 	if g.Enc != groupEncMLS {
 		return errGroupNotEncrypted
 	}
-	if m.Epoch != g.MlsEpoch {
-		return &groupStale{Epoch: g.MlsEpoch}
+	if m.Gen != g.MlsGen || m.Epoch != g.MlsEpoch {
+		return &groupStale{Gen: g.MlsGen, Epoch: g.MlsEpoch}
+	}
+	if len(g.MlsGroupID) > 0 && !bytes.Equal(m.GroupID, g.MlsGroupID) {
+		return errCommitGroupID
 	}
 	welcomed := map[string]bool{}
 	for _, t := range m.Targets {
@@ -289,8 +315,8 @@ type groupMlsWrite struct {
 
 func newGroupMlsWrite(uid, gid string, m *groupMLS, now time.Time) *groupMlsWrite {
 	return &groupMlsWrite{
-		Gen: groupGen, Epoch: m.Epoch, Welcome: m.Welcome, Targets: m.Targets, Now: now,
-		Commit: GroupCommitDoc{Data: m.Commit, SenderID: uid, Gen: groupGen, Epoch: m.Epoch, Hash: m.hash(uid, gid), CreatedAt: now, ExpireAt: now.Add(CommitRetention)},
+		Gen: m.Gen, Epoch: m.Epoch, Welcome: m.Welcome, Targets: m.Targets, Now: now,
+		Commit: GroupCommitDoc{Data: m.Commit, SenderID: uid, SenderDevice: m.SenderDevice, Gen: m.Gen, Epoch: m.Epoch, Hash: m.hash(uid, gid), CreatedAt: now, ExpireAt: now.Add(CommitRetention)},
 	}
 }
 
@@ -299,7 +325,10 @@ func groupMlsErr(err error) (error, bool) {
 	var stale *groupStale
 	switch {
 	case errors.As(err, &stale):
-		return staleEpoch(groupGen, stale.Epoch, ""), true
+		return staleEpoch(stale.Gen, stale.Epoch, ""), true
+	case errors.Is(err, errCommitNotMLS), errors.Is(err, errCommitWireFormat), errors.Is(err, errCommitContentType),
+		errors.Is(err, errCommitEpoch), errors.Is(err, errCommitGroupID):
+		return apierr.Validation("commit", "commit must be an MLS commit of this group, built on the stated epoch"), true
 	case errors.Is(err, errMembershipPending):
 		return pendingMembership(), true
 	case errors.Is(err, errRequiredPolicy):
@@ -316,7 +345,7 @@ func groupMlsErr(err error) (error, bool) {
 
 // pendingMembership is the STALE_EPOCH of a send while a removal commit is pending: metadata["membership"] = "pending".
 func pendingMembership() *apierr.Error {
-	return apierr.New(staleEpoch(groupGen, 0, "").Code, staleEpoch(groupGen, 0, "").Reason,
+	return apierr.New(staleEpoch(0, 0, "").Code, staleEpoch(0, 0, "").Reason,
 		"someone left the group: sync the group and commit their removal first").WithMeta("membership", "pending")
 }
 
@@ -334,13 +363,14 @@ func validateGroupCiphertext(req *messagingv1.SendGroupMessageRequest) (*encSend
 	if len(req.GetReportCommitment()) != CommitmentBytes {
 		return nil, apierr.Validation("report_commitment", "report_commitment must be exactly "+strconv.Itoa(CommitmentBytes)+" bytes")
 	}
-	if req.GetMlsGeneration() != uint64(groupGen) {
-		return nil, apierr.Validation("mls_generation", "mls_generation must be 1 for a group")
+	gen := req.GetMlsGeneration()
+	if gen < 1 || gen > maxGroupGeneration {
+		return nil, apierr.Validation("mls_generation", "mls_generation is not valid for this request")
 	}
 	e := req.GetMlsEpoch()
 	if e < 1 || e > math.MaxInt64 {
 		return nil, apierr.Validation("mls_epoch", "mls_epoch is not valid for this request")
 	}
 	epoch := int64(e) //nolint:gosec // G115: checked against math.MaxInt64 just above
-	return &encSend{Ciphertext: req.GetCiphertext(), Commitment: req.GetReportCommitment(), Gen: groupGen, Epoch: epoch, ControlMessage: req.GetControlMessage()}, nil
+	return &encSend{Ciphertext: req.GetCiphertext(), Commitment: req.GetReportCommitment(), Gen: int64(gen), Epoch: epoch, ControlMessage: req.GetControlMessage()}, nil
 }

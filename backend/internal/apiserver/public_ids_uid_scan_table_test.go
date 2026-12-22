@@ -717,7 +717,7 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Why: "the seeded group is plaintext, so an MLS commit is refused; the refusal is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.CommitGroupRequest{IdempotencyKey: uidScanKey("grpcommit"), GroupId: w.Group, MlsGeneration: 1, MlsEpoch: 1,
-					Change: &messagingv1.GroupMlsChange{Commit: []byte("scan"), SenderDeviceId: uidScanKeyDevice}}
+					Change: &messagingv1.GroupMlsChange{Commit: []byte(uidScanCommitHead + "\x01" + uidScanCommitTail), SenderDeviceId: uidScanKeyDevice}}
 			}},
 		messagingv1connect.MessagingServiceListGroupCommitsProcedure: {Phase: uidScanRead, Want: "any",
 			Why: "the seeded group is plaintext: an empty page or a refusal, both scanned",
@@ -738,6 +738,13 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Why: "the seeded group is plaintext, so a rejoin is refused (or the device refused before registration); the refusal is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.RejoinGroupRequest{IdempotencyKey: uidScanKey("grprejoin"), GroupId: w.Group, DeviceId: uidScanKeyDevice}
+			}},
+		messagingv1connect.MessagingServiceResetGroupEncryptionProcedure: {Phase: uidScanWrite, Want: "error",
+			Why: "the seeded group is plaintext (and the flag may be off), so a reset is refused; the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.ResetGroupEncryptionRequest{IdempotencyKey: uidScanKey("grpreset"), GroupId: w.Group, ExpectedGeneration: 1,
+					Change: &messagingv1.GroupMlsChange{Commit: []byte(uidScanCommitHead + "\x00" + uidScanCommitTail), Welcome: []byte("w"),
+						WelcomeDeviceIds: []string{uidScanKeyDevice}, SenderDeviceId: uidScanKeyDevice}}
 			}},
 		messagingv1connect.MessagingServiceMarkGroupReadProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.MarkGroupReadRequest{GroupId: w.Group}
@@ -1059,3 +1066,10 @@ func uidScanHandle(prefix string) string {
 	}
 	return prefix + string(suffix)
 }
+
+// uidScanCommitHead + the epoch's last byte + uidScanCommitTail is a commit the server accepts as framed (RFC 9420: an
+// MLS 1.0 private message of group "g", content type commit), so the scan reaches the rules behind the header check.
+const (
+	uidScanCommitHead = "\x00\x01\x00\x02\x01g\x00\x00\x00\x00\x00\x00\x00"
+	uidScanCommitTail = "\x03\x00\x01s\x01c"
+)

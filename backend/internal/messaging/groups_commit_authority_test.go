@@ -18,7 +18,7 @@ func TestCommitGroup_RemovalAuthority(t *testing.T) {
 
 	commit := func(uid string, epoch uint64, removed ...string) error {
 		_, err := r.svc.CommitGroup(verifiedCtx(), uid, &messagingv1.CommitGroupRequest{IdempotencyKey: groupKey(), GroupId: gid,
-			MlsGeneration: 1, MlsEpoch: epoch, Change: mlsChange(uid), RemovedDeviceIds: removed})
+			MlsGeneration: 1, MlsEpoch: epoch, Change: mlsChange(uid, epoch), RemovedDeviceIds: removed})
 		return err
 	}
 

@@ -1081,6 +1081,34 @@ variable "feature_groups_percent" {
   }
 }
 
+variable "feature_groups_reset" {
+  description = "FEATURE_GROUPS_RESET rollout mode for ResetGroupEncryption alone (an admin starts an encrypted group's encryption again; checked after, and coupled to, groups): off | allowlist | percent | on. Default off. Turn it on only once every app build in use follows a new generation (messaging P0.3). Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_groups_reset)
+    error_message = "feature_groups_reset must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_groups_reset_allowlist" {
+  description = "FEATURE_GROUPS_RESET_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_groups_reset_percent" {
+  description = "FEATURE_GROUPS_RESET_PERCENT: 0-100, only meaningful when feature_groups_reset = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_groups_reset_percent >= 0 && var.feature_groups_reset_percent <= 100 && floor(var.feature_groups_reset_percent) == var.feature_groups_reset_percent
+    error_message = "feature_groups_reset_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_chat_media" {
   description = "FEATURE_CHAT_MEDIA rollout mode for encrypted chat images (CreateChatMediaUpload / GetChatMediaDownload; checked after messaging): off | allowlist | percent | on. Default off. Needs the chat-media bucket (modules/media-buckets) applied first. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
   type        = string

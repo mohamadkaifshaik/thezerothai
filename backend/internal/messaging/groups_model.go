@@ -43,6 +43,7 @@ const (
 	groupEvDescription  = "description"
 	groupEvInfoLocked   = "info_locked"
 	groupEvInfoUnlocked = "info_unlocked"
+	groupEvReset        = "enc_reset"
 )
 
 // Operation names of the group key digests (keyDigest).
@@ -78,9 +79,12 @@ type GroupDoc struct {
 	// End-to-end encryption (groups_mls.go): Enc "mls" for good once set; the current pair; the device ids of people who
 	// left that a commit must remove before anyone sends; and the devices recorded per member (the commit senders and
 	// the welcomed devices, less the removed ones), so a leaver's devices are known.
-	Enc            string              `firestore:"enc,omitempty"`
-	MlsGen         int64               `firestore:"mlsGen,omitempty"`
-	MlsEpoch       int64               `firestore:"mlsEpoch,omitempty"`
+	Enc      string `firestore:"enc,omitempty"`
+	MlsGen   int64  `firestore:"mlsGen,omitempty"`
+	MlsEpoch int64  `firestore:"mlsEpoch,omitempty"`
+	// MlsGroupID is the MLS group id of the current generation, read from the commit that created or reset it; empty on a
+	// group from before it was stored. Every later commit must carry it.
+	MlsGroupID     []byte              `firestore:"mlsGroupId,omitempty"`
 	PendingDevices []string            `firestore:"pendingDevices,omitempty"`
 	Devices        map[string][]string `firestore:"devices,omitempty"`
 	// Rejoin is, per member, the devices that lost their group state and asked to be added again (RejoinGroup); a commit

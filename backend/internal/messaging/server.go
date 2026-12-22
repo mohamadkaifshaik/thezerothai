@@ -239,6 +239,11 @@ func (s *Server) RejoinGroup(ctx context.Context, req *connect.Request[messaging
 	return call(ctx, s.floor, req, s.svc.RejoinGroup)
 }
 
+// ResetGroupEncryption implements the RPC; the rules are Service.ResetGroupEncryption (groups_repair.go).
+func (s *Server) ResetGroupEncryption(ctx context.Context, req *connect.Request[messagingv1.ResetGroupEncryptionRequest]) (*connect.Response[messagingv1.ResetGroupEncryptionResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ResetGroupEncryption)
+}
+
 // UpdateGroupSettings implements the RPC; the rules are Service.UpdateGroupSettings (groups_settings.go).
 func (s *Server) UpdateGroupSettings(ctx context.Context, req *connect.Request[messagingv1.UpdateGroupSettingsRequest]) (*connect.Response[messagingv1.UpdateGroupSettingsResponse], error) {
 	return call(ctx, s.floor, req, s.svc.UpdateGroupSettings)
