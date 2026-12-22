@@ -38,7 +38,10 @@ void main() {
                             return GestureDetector(
                               onTap: () => tapped.add(i),
                               behavior: HitTestBehavior.opaque,
-                              child: SizedBox(height: 50, child: Text('row $i')),
+                              child: SizedBox(
+                                height: 50,
+                                child: Text('row $i'),
+                              ),
                             );
                           },
                         ),
