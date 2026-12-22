@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../../../core/feature_flags/service_feature_gate.dart';
@@ -50,10 +52,10 @@ class ChatImagesRepository implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body,
-  ) async {
-    final request = http.Request('PUT', Uri.parse(url))
-      ..bodyBytes = body
+    Uint8List body, {
+    void Function(double sent)? onProgress,
+  }) async {
+    final request = _Upload(Uri.parse(url), body, onProgress)
       ..headers.addAll(headers);
     final int status;
     try {
@@ -98,5 +100,32 @@ class ChatImagesRepository implements ChatImagesApi {
       }
     }
     return out.takeBytes();
+  }
+}
+
+/// A PUT that is read in pieces, so [onProgress] follows the socket. A browser
+/// takes the whole body at once: there it stays silent.
+class _Upload extends http.BaseRequest {
+  _Upload(Uri url, this._body, this._onProgress) : super('PUT', url) {
+    contentLength = _body.length;
+  }
+
+  static const _piece = 32 * 1024;
+
+  final Uint8List _body;
+  final void Function(double sent)? _onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(kIsWeb ? Stream.value(_body) : _pieces());
+  }
+
+  Stream<List<int>> _pieces() async* {
+    for (var at = 0; at < _body.length; at += _piece) {
+      _onProgress?.call(at / _body.length);
+      yield Uint8List.sublistView(_body, at, min(at + _piece, _body.length));
+    }
+    _onProgress?.call(1);
   }
 }

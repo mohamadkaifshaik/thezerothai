@@ -1,3 +1,7 @@
+import 'package:fixnum/fixnum.dart' show Int64;
+
+import 'dart:typed_data';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
@@ -114,6 +118,29 @@ void main() {
     expect(await world.crypto('a1').outboxGroups(), isEmpty);
     // Nor does the group open without the network, as before.
     await expectLater(chats.open(gid), throwsA(isA<NetworkException>()));
+  });
+
+  test('a photo always goes through the outbox, whatever the flag says, under '
+      'the id it had on its way; twice is once', () async {
+    flag = false;
+    final chats = chatsOf('a1', 'alice');
+    final media = pb.MessageMedia(
+      objectId: 'g/$gid/abc123',
+      mediaKey: Uint8List(32),
+      mimeType: 'image/jpeg',
+      sizeBytes: Int64(5028),
+    );
+    server.offline = true;
+    for (var i = 0; i < 2; i++) {
+      await chats.sendMedia(gid, 'photo-1', media, caption: 'look');
+    }
+    await until(() async => !world.crypto('a1').isDraining(gid));
+    final waiting = await world.crypto('a1').outbox(gid);
+    expect(waiting.rows.single.localId, 'photo-1');
+    server.offline = false;
+    await chats.drainAll();
+    await until(empty);
+    expect(await atBob(), ['look']);
   });
 
   test('turned off with messages waiting: they go out, new ones go behind '

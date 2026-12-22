@@ -8,9 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../media/data/image/image_picker_service.dart';
-import '../../../media/domain/image_processor.dart';
-import '../../../media/domain/processed_image.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 
@@ -22,7 +19,8 @@ ChatImages? watchChatImages(BuildContext context) {
   final images = maybeChatImages(context);
   if (images == null) return null;
   final on = context.select(
-    (OnboardingBloc b) => b.state.enabledFeatures.contains(kFeatureChatMedia),
+    (OnboardingBloc? b) =>
+        b?.state.enabledFeatures.contains(kFeatureChatMedia) ?? false,
   );
   return on ? images : null;
 }
@@ -41,7 +39,7 @@ ChatImages? maybeChatImages(BuildContext context) {
 
 /// Copy of the image flow.
 abstract final class ChatImageCopy {
-  static const attach = 'Send a photo';
+  static const attach = 'Send photos';
   static const sending = 'Sending photo…';
   static const failed = "Couldn't send the photo. Try again.";
   static const unsupported = "Can't use this photo.";
@@ -51,33 +49,6 @@ abstract final class ChatImageCopy {
   static const label = 'Photo';
   static const close = 'Close photo';
   static const tapToView = 'Tap to view';
-}
-
-/// Picks one photo, prepares it for a chat (re-encoded on the device, EXIF
-/// dropped) and uploads it encrypted for [scope]. Null when the user
-/// cancelled. Throws [ChatImageException] with a message to show.
-Future<pb.MessageMedia?> pickAndUploadChatImage(
-  BuildContext context,
-  ChatScope scope,
-) async {
-  final picker = context.read<ImagePickerService>();
-  final processor = context.read<ImageProcessor>();
-  final images = context.read<ChatImages>();
-  final picked = await picker.pickImages(limit: 1);
-  if (picked.isEmpty) return null;
-  final ProcessedImage prepared;
-  try {
-    prepared = await processor.process(picked.first, ImagePurpose.chat);
-  } on Object {
-    throw const ChatImageException(ChatImageCopy.unsupported);
-  }
-  try {
-    return await images.upload(scope, prepared);
-  } on ChatImageException {
-    rethrow;
-  } on Object {
-    throw const ChatImageException(ChatImageCopy.failed);
-  }
 }
 
 /// The edge box an image takes in a bubble: its own aspect ratio inside
@@ -120,6 +91,9 @@ class ChatImageView extends StatefulWidget {
     this.maxWidth = 260,
     this.maxHeight = 320,
     this.autoLoad = true,
+    this.messageId = '',
+    this.uploading = false,
+    this.progress,
   });
 
   final ChatScope scope;
@@ -129,6 +103,14 @@ class ChatImageView extends StatefulWidget {
 
   /// False: the photo loads only when tapped (a message request's).
   final bool autoLoad;
+
+  /// The message the photo belongs to: a download is kept on this device for
+  /// it. '' when it has none (yet).
+  final String messageId;
+
+  /// An own photo on its way up; [progress] from 0 to 1 where it is known.
+  final bool uploading;
+  final double? progress;
 
   static const imageKey = ValueKey('chat-image');
 
@@ -159,10 +141,10 @@ class _ChatImageViewState extends State<ChatImageView> {
   void didUpdateWidget(ChatImageView old) {
     super.didUpdateWidget(old);
     if (old.media.objectId != widget.media.objectId) {
-      _bytes = null;
+      _bytes = _images?.cached(widget.media);
       _error = null;
       _loading = false;
-      if (widget.autoLoad) _load();
+      if (_bytes == null && widget.autoLoad) _load();
     }
   }
 
@@ -179,7 +161,11 @@ class _ChatImageViewState extends State<ChatImageView> {
     Uint8List? bytes;
     String? error;
     try {
-      bytes = await images.open(widget.scope, media);
+      bytes = await images.open(
+        widget.scope,
+        media,
+        messageId: widget.messageId,
+      );
     } on ChatImageException catch (e) {
       error = e.message == 'This photo has expired.'
           ? ChatImageCopy.expired
@@ -234,6 +220,15 @@ class _ChatImageViewState extends State<ChatImageView> {
         width: box.width,
         height: box.height,
       );
+      if (widget.uploading) {
+        child = Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            _Uploading(progress: widget.progress),
+          ],
+        );
+      }
     } else {
       child = Stack(
         fit: StackFit.expand,
@@ -338,6 +333,38 @@ class _TapToView extends StatelessWidget {
       variant: AppButtonVariant.white,
       compact: true,
       onPressed: onTap,
+    );
+  }
+}
+
+/// How far an own photo is, over it.
+class _Uploading extends StatelessWidget {
+  const _Uploading({required this.progress});
+
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.photoBackground.withValues(alpha: 0.5),
+          shape: BoxShape.circle,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: SizedBox.square(
+            dimension: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              // All of it left, the answer has not come: it turns again.
+              value: progress == null || progress! >= 1 ? null : progress,
+              color: AppColors.onPhotoBackground,
+              semanticsLabel: ChatImageCopy.sending,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

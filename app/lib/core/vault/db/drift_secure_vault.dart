@@ -335,6 +335,43 @@ class _DriftSecureVault implements SecureVault {
   ]);
 
   @override
+  Future<Uint8List?> mediaPart(String objectId, int part) async {
+    _checkOpen();
+    final row =
+        await (_db.select(_db.vaultMedia)..where(
+              (t) => t.objectId.equals(objectId) & t.part.equals(part),
+            ))
+            .getSingleOrNull();
+    return row?.bytes;
+  }
+
+  @override
+  Future<List<StoredMediaSend>> mediaSends() async {
+    _checkOpen();
+    final rows = await (_db.select(
+      _db.vaultMediaSends,
+    )..orderBy([(t) => OrderingTerm.asc(t.sortKey)])).get();
+    final out = <StoredMediaSend>[];
+    for (final row in rows) {
+      try {
+        out.add(
+          StoredMediaSend(
+            localId: row.localId,
+            conversationId: row.conversationId,
+            createdAtMicros: vaultSortKeyMicrosOrNull(row.sortKey) ?? 0,
+            content: await _openOrCorrupt(_tMediaSends, 'content', [
+              row.localId,
+            ], row.content),
+          ),
+        );
+      } on VaultCorruptException {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  @override
   Future<List<({String conversationId, String messageId})>> expiredMessages(
     int nowMicros, {
     int limit = 100,

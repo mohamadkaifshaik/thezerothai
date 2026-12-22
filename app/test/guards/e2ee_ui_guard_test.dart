@@ -1995,6 +1995,10 @@ void main() {
           'hands the session to the group state store',
       'lib/features/messages/groups/data/vault_group_state_store.dart':
           'the group state store (data) writes through the session',
+      'lib/app/chat_media_wiring.dart':
+          'hands the session to the store of the chat photos',
+      'lib/features/messages/data/vault_chat_media_store.dart':
+          'the encrypted photo files (data) go through the session',
       _resetScreen: 'the one screen that may run the reset',
     };
 

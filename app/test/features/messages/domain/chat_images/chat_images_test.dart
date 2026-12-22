@@ -48,8 +48,9 @@ class _FakeApi implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body,
-  ) async {
+    Uint8List body, {
+    void Function(double sent)? onProgress,
+  }) async {
     expect(headers['Content-MD5'], base64.encode(md5.convert(body).bytes));
     objects[url.replaceFirst('https://storage.test/put/', '')] = body;
   }
@@ -72,25 +73,29 @@ ProcessedImage _image(Uint8List bytes) => ProcessedImage(
   blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
 );
 
+/// The photo sent as `ChatMediaSends` does it: sealed, uploaded, named.
+Future<pb.MessageMedia> send(
+  ChatImages images,
+  ChatScope scope,
+  Uint8List bytes, {
+  String key = 'k',
+}) async {
+  final sealed = await images.seal(_image(bytes));
+  final id = await images.upload(scope, sealed.sealed, idempotencyKey: key);
+  images.remember(id, bytes);
+  return sealed.media.deepCopy()..objectId = id;
+}
+
 void main() {
   final engine = FakeCryptoEngine();
   late _FakeApi api;
   late ChatImages sender;
   late ChatImages receiver;
-  var keys = 0;
 
   setUp(() {
     api = _FakeApi();
-    sender = ChatImages(
-      api: api,
-      engine: () => engine,
-      newKey: () => 'k${keys++}',
-    );
-    receiver = ChatImages(
-      api: api,
-      engine: () => engine,
-      newKey: () => 'r${keys++}',
-    );
+    sender = ChatImages(api: api, engine: () => engine);
+    receiver = ChatImages(api: api, engine: () => engine);
   });
 
   final photo = Uint8List.fromList(List.generate(5000, (i) => i % 251));
@@ -98,10 +103,7 @@ void main() {
   test(
     'upload stores only ciphertext and the message carries the key',
     () async {
-      final media = await sender.upload(
-        const ChatScope.group('g1'),
-        _image(photo),
-      );
+      final media = await send(sender, const ChatScope.group('g1'), photo);
       expect(media.objectId, startsWith('g/g1/'));
       expect(media.mediaKey, hasLength(32));
       expect(media.mimeType, 'image/jpeg');
@@ -116,6 +118,7 @@ void main() {
       expect(create.groupId, 'g1');
       expect(create.conversationId, isEmpty);
       expect(create.sizeBytes.toInt(), stored.length);
+      expect(create.idempotencyKey, 'k');
       // No plaintext run of the photo appears in what was stored.
       expect(_contains(stored, photo.sublist(100, 140)), isFalse);
       expect(validMessageMedia(media), isTrue);
@@ -123,9 +126,10 @@ void main() {
   );
 
   test('another device opens it with the message key, once', () async {
-    final media = await sender.upload(
+    final media = await send(
+      sender,
       const ChatScope.conversation('conv1'),
-      _image(photo),
+      photo,
     );
     expect(media.objectId, startsWith('c/conv1/'));
     expect(receiver.cached(media), isNull);
@@ -144,20 +148,14 @@ void main() {
   });
 
   test('the sender sees its own photo without a download', () async {
-    final media = await sender.upload(
-      const ChatScope.group('g1'),
-      _image(photo),
-    );
+    final media = await send(sender, const ChatScope.group('g1'), photo);
     expect(sender.cached(media), photo);
     expect(await sender.open(const ChatScope.group('g1'), media), photo);
     expect(api.downloads, isEmpty);
   });
 
   test('a wrong key, a changed file or a wrong size is damaged', () async {
-    final media = await sender.upload(
-      const ChatScope.group('g1'),
-      _image(photo),
-    );
+    final media = await send(sender, const ChatScope.group('g1'), photo);
     final wrongKey = media.deepCopy()..mediaKey = Uint8List(32);
     await expectLater(
       receiver.open(const ChatScope.group('g1'), wrongKey),
@@ -183,10 +181,7 @@ void main() {
   });
 
   test('an expired object says so', () async {
-    final media = await sender.upload(
-      const ChatScope.group('g1'),
-      _image(photo),
-    );
+    final media = await send(sender, const ChatScope.group('g1'), photo);
     api.objects.clear();
     await expectLater(
       receiver.open(const ChatScope.group('g1'), media),
@@ -202,9 +197,10 @@ void main() {
 
   test('a file over 1 MiB is refused before anything is sent', () async {
     await expectLater(
-      sender.upload(
+      send(
+        sender,
         const ChatScope.group('g1'),
-        _image(Uint8List(kMaxChatImageBytes + 1)),
+        Uint8List(kMaxChatImageBytes + 1),
       ),
       throwsA(isA<ChatImageException>()),
     );
@@ -212,15 +208,10 @@ void main() {
   });
 
   test('the memory cache drops the oldest past its budget', () async {
-    final small = ChatImages(
-      api: api,
-      engine: () => engine,
-      newKey: () => 's${keys++}',
-      cacheBytes: 12000,
-    );
-    final a = await small.upload(const ChatScope.group('g1'), _image(photo));
-    final b = await small.upload(const ChatScope.group('g1'), _image(photo));
-    final c = await small.upload(const ChatScope.group('g1'), _image(photo));
+    final small = ChatImages(api: api, engine: () => engine, cacheBytes: 12000);
+    final a = await send(small, const ChatScope.group('g1'), photo);
+    final b = await send(small, const ChatScope.group('g1'), photo);
+    final c = await send(small, const ChatScope.group('g1'), photo);
     expect(small.cached(a), isNull);
     expect(small.cached(b), isNotNull);
     expect(small.cached(c), isNotNull);

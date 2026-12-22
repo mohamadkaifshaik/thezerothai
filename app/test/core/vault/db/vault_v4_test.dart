@@ -97,7 +97,7 @@ void main() {
             as int,
   );
 
-  /// Every table, column and index, as SQLite describes them.
+  /// Every table, column, index and trigger, as SQLite describes them.
   List<String> schema() => readRaw(
     (db) => [
       for (final t in db.select(
@@ -107,7 +107,7 @@ void main() {
           '${t['name']}.${c['name']} ${c['type']} ${c['notnull']} '
               '${c['dflt_value']}',
       for (final i in db.select(
-        "SELECT name, sql FROM sqlite_master WHERE type = 'index' "
+        "SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') "
         'AND sql IS NOT NULL ORDER BY name',
       ))
         '${i['name']}: ${i['sql']}',
@@ -171,12 +171,12 @@ void main() {
         'from version 3',
       );
       await vault.close();
-      expect((userVersion(), stamp()), (4, 3));
+      expect((userVersion(), stamp()), (5, 3));
 
       final upgraded = schema();
       file.deleteSync();
       await (await open()).close();
-      expect((userVersion(), stamp()), (4, 3), reason: 'a new vault');
+      expect((userVersion(), stamp()), (5, 3), reason: 'a new vault');
       expect(upgraded, schema());
       for (final name in [..._columns, ..._indexes]) {
         expect(upgraded.where((s) => s.contains(name)), isNotEmpty);
@@ -224,7 +224,7 @@ void main() {
         final m2 = (await vault.message('c1', 'm2'))!;
         expect(String.fromCharCodes(m2.originalContent!), 'first');
         await vault.close();
-        expect(userVersion(), 4, reason: 'time $time');
+        expect(userVersion(), 5, reason: 'time $time');
         expect(schema(), before.$1, reason: 'time $time');
         expect(rows(), before.$2, reason: 'time $time');
       }
@@ -255,7 +255,7 @@ void main() {
         readRaw((db) => steps.take(done).forEach(db.execute));
         await (await open()).close();
         expect(schema(), whole, reason: 'stopped after $done');
-        expect(userVersion(), 4);
+        expect(userVersion(), 5);
       }
     });
   });

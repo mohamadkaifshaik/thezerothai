@@ -128,11 +128,22 @@ extension _ThreadViewBuilders on _ThreadViewState {
               if (state.encrypted && !noVault) {
                 // Nothing is drawn until the port's first thread arrived.
                 if (state.security == null) return const ThreadSkeleton();
-                return state.entries.isNotEmpty ||
-                        state.unreadableUnsent.isNotEmpty ||
-                        outgoing.isNotEmpty
-                    ? _messages(cubit, state, outgoing, reportsEnabled)
-                    : const _EncryptedEmpty();
+                return MediaSendsBuilder(
+                  scope: ChatScope.conversation(cubit.conversationId),
+                  builder: (context, photos) =>
+                      state.entries.isNotEmpty ||
+                          state.unreadableUnsent.isNotEmpty ||
+                          outgoing.isNotEmpty ||
+                          photos.isNotEmpty
+                      ? _messages(
+                          cubit,
+                          state,
+                          outgoing,
+                          reportsEnabled,
+                          photos: photos,
+                        )
+                      : const _EncryptedEmpty(),
+                );
               }
               return state.hasMessages || outgoing.isNotEmpty
                   ? _messages(
@@ -227,6 +238,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     ThreadState state,
     List<OutgoingMessage> outgoing,
     bool reportsEnabled, {
+    List<MediaSend> photos = const [],
     bool placeholders = false,
   }) {
     final items = state.encrypted && !placeholders
@@ -254,6 +266,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     }
 
     final keys = [
+      for (final p in photos) unique('photo-${p.localId}'),
       for (final m in outgoing) unique('outgoing-${m.localId}'),
       for (final i in items) unique(i.key),
     ];
@@ -268,6 +281,22 @@ extension _ThreadViewBuilders on _ThreadViewState {
       onNewest: () => _jumpToNewest(cubit),
       footer: _olderFooter(cubit, state),
       rowBuilder: (context, index) {
+        if (index < photos.length) {
+          final photo = photos[index];
+          return MediaSendBubble(
+            send: photo,
+            now: _now,
+            onOpenLink: _openLink,
+            quote: switch (replyTarget(
+              state.entries,
+              photo.content.replyToMessageId,
+            )) {
+              null => null,
+              final m => replyLines(quoteOfEntry(m), peerName: peerName),
+            },
+          );
+        }
+        index -= photos.length;
         if (index < outgoing.length) {
           final row = outgoing[index];
           // Own messages stack: the gap shows only above the

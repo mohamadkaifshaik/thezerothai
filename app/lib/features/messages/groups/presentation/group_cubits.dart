@@ -705,15 +705,6 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<bool> send(String text, {String replyTo = ''}) =>
       _runQueued((g) => _chats.send(g, text, replyTo: replyTo));
 
-  /// Sends the uploaded photo [media] with [caption] (encrypted groups only).
-  Future<bool> sendPhoto(
-    pb.MessageMedia media, {
-    String caption = '',
-    String replyTo = '',
-  }) => _runQueued(
-    (g) => _chats.send(g, caption, replyTo: replyTo, media: media),
-  );
-
   Future<bool> edit(String messageId, String text) =>
       _runQueued((g) => _chats.edit(g, messageId, text));
 

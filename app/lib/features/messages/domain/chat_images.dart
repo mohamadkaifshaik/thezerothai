@@ -9,7 +9,7 @@ import '../../../core/crypto/crypto_engine.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../media/domain/image_processor.dart' show kMaxChatImageBytes;
 import '../../media/domain/processed_image.dart';
-import 'e2ee/sender/message_content_codec.dart' show validMessageMedia;
+import 'chat_media_store.dart';
 
 /// The wire name of FEATURE_CHAT_MEDIA (encrypted chat images).
 const kFeatureChatMedia = 'chat_media';
@@ -17,6 +17,9 @@ const kFeatureChatMedia = 'chat_media';
 /// Shown when a photo is sent to a chat that is not end-to-end encrypted
 /// (photos go only inside encrypted messages).
 const kPhotosEncryptedOnly = 'Photos can be sent only in encrypted chats.';
+
+/// How many photos are picked at once.
+const kMaxPhotosAtOnce = 10;
 
 /// The longest caption sent with a photo, in UTF-8 bytes (the message,
 /// photo included, must stay under 4096 bytes).
@@ -36,6 +39,15 @@ class ChatScope {
 
   final String? conversationId;
   final String? groupId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatScope &&
+      other.conversationId == conversationId &&
+      other.groupId == groupId;
+
+  @override
+  int get hashCode => Object.hash(conversationId, groupId);
 }
 
 /// The server half of chat images (`MessagingService` and the signed URLs).
@@ -47,8 +59,14 @@ abstract interface class ChatImagesApi {
   /// A short-lived signed GET URL for one object.
   Future<String> downloadUrl(pb.GetChatMediaDownloadRequest request);
 
-  /// PUT [body] to a signed URL with exactly [headers].
-  Future<void> put(String url, Map<String, String> headers, Uint8List body);
+  /// PUT [body] to a signed URL with exactly [headers]. [onProgress] hears how
+  /// much of it left, from 0 to 1, where the platform can tell.
+  Future<void> put(
+    String url,
+    Map<String, String> headers,
+    Uint8List body, {
+    void Function(double sent)? onProgress,
+  });
 
   /// GET a signed URL; at most [maxBytes] bytes.
   Future<Uint8List> get(String url, {required int maxBytes});
@@ -63,33 +81,44 @@ class ChatImageException implements Exception {
   String toString() => message;
 }
 
+/// A photo sealed for a chat: what its message says of it (without an object
+/// id yet) and the ciphertext. Holds the key: no `toString`.
+class SealedChatImage {
+  const SealedChatImage(this.media, this.sealed);
+
+  final pb.MessageMedia media;
+  final Uint8List sealed;
+}
+
 /// Encrypted chat images (messaging phase 3.7).
 ///
 /// Sending: the picked photo is re-encoded on the device (EXIF and GPS
 /// dropped, at most 1600 px and 1 MiB), sealed with a fresh 32-byte
-/// AES-256-GCM key, and the ciphertext is PUT to a create-only signed URL.
-/// The returned [pb.MessageMedia] (object id, key, type, size, BlurHash,
+/// AES-256-GCM key ([seal]), and the ciphertext is PUT to a create-only signed
+/// URL ([upload]). The [pb.MessageMedia] (object id, key, type, size, BlurHash,
 /// size in pixels) goes inside the encrypted message, so only the chat's
 /// devices ever hold the key. The server sees the chat, the ciphertext size
 /// and the time; never the pixels, the key or the BlurHash.
 ///
-/// Showing: [open] fetches the ciphertext through a signed GET, checks its
-/// size, and opens it with the message's key. Opened images stay in a small
-/// memory cache (never on disk), so scrolling back does not fetch again.
+/// Showing: [open] takes the ciphertext from this device's store, else
+/// through a signed GET, checks its size, and opens it with the message's key.
+/// A downloaded file is kept as it came, encrypted, as long as its message is
+/// ([ChatMediaStore]), so it outlives the server's copy. Opened images are only
+/// ever in a small memory cache.
 class ChatImages {
   ChatImages({
     required ChatImagesApi api,
     required CryptoEngine Function() engine,
-    required String Function() newKey,
+    ChatMediaStore? store,
     int cacheBytes = 24 * 1024 * 1024,
   }) : _api = api,
        _engine = engine,
-       _newKey = newKey,
+       _store = store,
        _cacheBytes = cacheBytes;
 
   final ChatImagesApi _api;
   final CryptoEngine Function() _engine;
-  final String Function() _newKey;
+  final ChatMediaStore? _store;
   final int _cacheBytes;
 
   final _cache = <String, Uint8List>{};
@@ -101,9 +130,9 @@ class ChatImages {
   static Uint8List aad(String mimeType) =>
       Uint8List.fromList(utf8.encode('dzeroth/chat-media/v1|$mimeType'));
 
-  /// Encrypts and uploads [image] (already processed for a chat, see
-  /// `ImagePurpose.chat`) for [scope]; returns what the message carries.
-  Future<pb.MessageMedia> upload(ChatScope scope, ProcessedImage image) async {
+  /// Encrypts [image] (already processed for a chat, see `ImagePurpose.chat`)
+  /// under a new key.
+  Future<SealedChatImage> seal(ProcessedImage image) async {
     final plain = image.fullBytes;
     if (plain.isEmpty || plain.length > kMaxChatImageBytes) {
       throw const ChatImageException('This photo is too large to send.');
@@ -112,36 +141,54 @@ class ChatImages {
     final engine = _engine();
     final key = await engine.randomBytes(32);
     final sealed = await engine.seal(key, aad(mime), plain);
+    return SealedChatImage(
+      pb.MessageMedia(
+        mediaKey: key,
+        nonce: sealed.sublist(0, 12),
+        mimeType: mime,
+        sizeBytes: Int64(sealed.length),
+        blurhash: image.blurhash,
+        width: image.width,
+        height: image.height,
+      ),
+      sealed,
+    );
+  }
+
+  /// Uploads [sealed] for [scope] and answers its object id. The same
+  /// [idempotencyKey] gives the same object, and one that is there already is
+  /// not written again, so an upload cut short is simply repeated.
+  Future<String> upload(
+    ChatScope scope,
+    Uint8List sealed, {
+    required String idempotencyKey,
+    void Function(double sent)? onProgress,
+  }) async {
     final answer = await _api.createUpload(
       pb.CreateChatMediaUploadRequest(
-        idempotencyKey: _newKey(),
+        idempotencyKey: idempotencyKey,
         conversationId: scope.conversationId ?? '',
         groupId: scope.groupId ?? '',
         sizeBytes: Int64(sealed.length),
         contentMd5: base64.encode(md5.convert(sealed).bytes),
       ),
     );
-    await _api.put(answer.uploadUrl, answer.uploadHeaders, sealed);
-    final media = pb.MessageMedia(
-      objectId: answer.objectId,
-      mediaKey: key,
-      nonce: sealed.sublist(0, 12),
-      mimeType: mime,
-      sizeBytes: Int64(sealed.length),
-      blurhash: image.blurhash,
-      width: image.width,
-      height: image.height,
+    await _api.put(
+      answer.uploadUrl,
+      answer.uploadHeaders,
+      sealed,
+      onProgress: onProgress,
     );
-    if (!validMessageMedia(media)) {
-      throw const ChatImageException('The photo could not be sent.');
-    }
-    // The sender sees its own photo at once, without a download.
-    _remember(media.objectId, plain);
-    return media;
+    return answer.objectId;
   }
 
-  /// The opened image of [media], from memory or the network.
-  Future<Uint8List> open(ChatScope scope, pb.MessageMedia media) {
+  /// The opened image of [media], from memory, this device or the network.
+  /// [messageId] is the message it belongs to: a download is kept for it.
+  Future<Uint8List> open(
+    ChatScope scope,
+    pb.MessageMedia media, {
+    String messageId = '',
+  }) {
     final id = media.objectId;
     final hit = _cache.remove(id);
     if (hit != null) {
@@ -150,7 +197,7 @@ class ChatImages {
     }
     // The block form: an arrow would return the removed future itself, and
     // whenComplete would wait on it forever.
-    return _inFlight[id] ??= _fetch(scope, media).whenComplete(() {
+    return _inFlight[id] ??= _load(scope, media, messageId).whenComplete(() {
       _inFlight.remove(id);
     });
   }
@@ -158,17 +205,46 @@ class ChatImages {
   /// The opened image of [media] when it is in memory now.
   Uint8List? cached(pb.MessageMedia media) => _cache[media.objectId];
 
-  Future<Uint8List> _fetch(ChatScope scope, pb.MessageMedia media) async {
+  Future<Uint8List> _load(
+    ChatScope scope,
+    pb.MessageMedia media,
+    String messageId,
+  ) async {
+    final id = media.objectId;
+    Uint8List? kept;
+    try {
+      kept = await _store?.read(id);
+    } on Object {
+      kept = null; // the vault is closing: ask the server
+    }
+    if (kept != null) {
+      try {
+        return await _open(media, kept);
+      } on ChatImageException {
+        // Not the file it should be: the server's copy decides.
+      }
+    }
     final url = await _api.downloadUrl(
       pb.GetChatMediaDownloadRequest(
         conversationId: scope.conversationId ?? '',
         groupId: scope.groupId ?? '',
-        objectId: media.objectId,
+        objectId: id,
       ),
     );
-    final size = media.sizeBytes.toInt();
-    final sealed = await _api.get(url, maxBytes: size);
-    if (sealed.length != size) {
+    final sealed = await _api.get(url, maxBytes: media.sizeBytes.toInt());
+    final plain = await _open(media, sealed);
+    if (messageId.isNotEmpty) {
+      // No room, no vault: the photo shows all the same.
+      unawaited(
+        Future(() async => _store?.keep(scope, messageId, id, sealed))
+            .then((_) {}, onError: (Object _) {}),
+      );
+    }
+    return plain;
+  }
+
+  Future<Uint8List> _open(pb.MessageMedia media, Uint8List sealed) async {
+    if (sealed.length != media.sizeBytes.toInt()) {
       throw const ChatImageException('This photo is damaged.');
     }
     final Uint8List plain;
@@ -181,11 +257,13 @@ class ChatImages {
     } on Object {
       throw const ChatImageException('This photo is damaged.');
     }
-    _remember(media.objectId, plain);
+    remember(media.objectId, plain);
     return plain;
   }
 
-  void _remember(String id, Uint8List bytes) {
+  /// Keeps an opened image in memory under [id]: the sender sees its own photo
+  /// at once.
+  void remember(String id, Uint8List bytes) {
     if (bytes.length > _cacheBytes) return;
     final old = _cache.remove(id);
     if (old != null) _cachedBytes -= old.length;

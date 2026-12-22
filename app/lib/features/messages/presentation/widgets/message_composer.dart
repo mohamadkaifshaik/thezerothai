@@ -67,7 +67,12 @@ class _MessageComposerState extends State<MessageComposer> {
     final cubit = context.read<MessageComposerCubit>();
     final id = cubit.conversationId;
     if (id == null || !cubit.canSendPhoto) return;
-    await _photo.pick(context, ChatScope.conversation(id), cubit.sendPhoto);
+    await _photo.pick(
+      context,
+      ChatScope.conversation(id),
+      words: () => cubit.photoWords,
+      taken: cubit.photoTaken,
+    );
   }
 
   /// The message whose text the field holds, when it is an edit.

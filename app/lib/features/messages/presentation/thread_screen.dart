@@ -84,6 +84,8 @@ import 'thread_items.dart';
 import 'widgets/chat_image.dart';
 import 'widgets/message_bubble.dart';
 import '../domain/chat_images.dart';
+import '../domain/chat_media_sends.dart';
+import 'thread/media_send_rows.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
 import 'widgets/message_timer_sheet.dart';

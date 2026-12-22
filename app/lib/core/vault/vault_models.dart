@@ -206,6 +206,27 @@ class StoredMessage {
   String toString() => 'StoredMessage($conversationId, $messageId)';
 }
 
+/// A file whose message is not written yet: it still has to be uploaded
+/// (`vault_media_sends`). [toString] shows the local id only.
+class StoredMediaSend {
+  const StoredMediaSend({
+    required this.localId,
+    required this.conversationId,
+    required this.createdAtMicros,
+    required this.content,
+  });
+
+  final String localId;
+  final String conversationId;
+  final int createdAtMicros;
+
+  /// What the message will say, the file's key included.
+  final Uint8List content;
+
+  @override
+  String toString() => 'StoredMediaSend($localId)';
+}
+
 /// A message waiting to be sent and not yet accepted by the server: at
 /// stage `encrypted` its ciphertext, or at stage `plain` its content only,
 /// saved before it may be encrypted ([stage]).

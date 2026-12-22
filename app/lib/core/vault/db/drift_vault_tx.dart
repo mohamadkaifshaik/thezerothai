@@ -781,6 +781,15 @@ class _DriftVaultTx implements VaultTx {
       );
     }
     await query.go();
+    await (_db.delete(_db.vaultMediaSends)..where(
+          (t) => upToCreatedAtMicros == null
+              ? t.conversationId.equals(conversationId)
+              : t.conversationId.equals(conversationId) &
+                    t.sortKey.isSmallerThanValue(
+                      '${upToCreatedAtMicros.toString().padLeft(20, '0')}}',
+                    ),
+        ))
+        .go();
     // An edit sent after the bound whose message was before it.
     if (upToCreatedAtMicros != null) await wipeLeftoverEdits();
   }
@@ -932,5 +941,135 @@ class _DriftVaultTx implements VaultTx {
         .insertOnConflictUpdate(
           VaultSettingsCompanion.insert(settingKey: key, value: sealed),
         );
+  }
+
+  @override
+  Future<bool> putMediaPart(
+    String conversationId,
+    String messageId,
+    String objectId, {
+    required Uint8List bytes,
+    required int storedAtMicros,
+    int part = 0,
+  }) async {
+    _check();
+    final kept = await _db.customUpdate(
+      'INSERT OR REPLACE INTO vault_media '
+      '(object_id, part, conversation_id, message_id, stored_at, bytes) '
+      'SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM vault_messages '
+      'WHERE conversation_id = ? AND message_id = ? AND content IS NOT NULL)',
+      variables: [
+        Variable.withString(objectId),
+        Variable.withInt(part),
+        Variable.withString(conversationId),
+        Variable.withString(messageId),
+        Variable.withInt(storedAtMicros),
+        Variable.withBlob(bytes),
+        Variable.withString(conversationId),
+        Variable.withString(messageId),
+      ],
+      updates: {_db.vaultMedia},
+      updateKind: UpdateKind.insert,
+    );
+    return kept > 0;
+  }
+
+  @override
+  Future<void> putMediaSend(StoredMediaSend send, List<Uint8List> parts) async {
+    _check();
+    if (send.localId.isEmpty || parts.isEmpty) {
+      throw ArgumentError('A file to send needs a local id and its bytes.');
+    }
+    final content = await _vault._seal(_tMediaSends, 'content', [
+      send.localId,
+    ], send.content);
+    _check();
+    await _db
+        .into(_db.vaultMediaSends)
+        .insert(
+          VaultMediaSendsCompanion.insert(
+            localId: send.localId,
+            conversationId: send.conversationId,
+            sortKey: vaultSortKey(send.createdAtMicros, send.localId),
+            content: content,
+          ),
+        );
+    for (final (part, bytes) in parts.indexed) {
+      await _db
+          .into(_db.vaultMedia)
+          .insert(
+            VaultMediaCompanion.insert(
+              objectId: send.localId,
+              part: part,
+              conversationId: send.conversationId,
+              messageId: send.localId,
+              localId: Value(send.localId),
+              storedAt: send.createdAtMicros,
+              bytes: bytes,
+            ),
+          );
+    }
+  }
+
+  @override
+  Future<void> nameMediaSend(
+    String localId,
+    String objectId,
+    Uint8List content,
+  ) async {
+    _check();
+    final sealed = await _vault._seal(_tMediaSends, 'content', [
+      localId,
+    ], content);
+    _check();
+    final found =
+        await (_db.update(_db.vaultMediaSends)
+              ..where((t) => t.localId.equals(localId)))
+            .write(VaultMediaSendsCompanion(content: Value(sealed)));
+    if (found == 0) return;
+    await (_db.update(_db.vaultMedia)..where((t) => t.localId.equals(localId)))
+        .write(VaultMediaCompanion(objectId: Value(objectId)));
+  }
+
+  @override
+  Future<void> deleteMediaSend(String localId) async {
+    _check();
+    await (_db.delete(
+      _db.vaultMediaSends,
+    )..where((t) => t.localId.equals(localId))).go();
+  }
+
+  @override
+  Future<void> sweepMedia({required int maxBytes}) async {
+    _check();
+    await _db.customUpdate(
+      'DELETE FROM vault_media WHERE NOT EXISTS (SELECT 1 FROM vault_messages m '
+      'WHERE m.conversation_id = vault_media.conversation_id '
+      'AND m.message_id = vault_media.message_id AND m.content IS NOT NULL) '
+      'AND NOT EXISTS (SELECT 1 FROM vault_outbox o '
+      'WHERE o.local_id = vault_media.local_id) '
+      'AND NOT EXISTS (SELECT 1 FROM vault_media_sends s '
+      'WHERE s.local_id = vault_media.local_id)',
+      updates: {_db.vaultMedia},
+      updateKind: UpdateKind.delete,
+    );
+    // A length is read from the row's header, not from the file.
+    final files = await _db
+        .customSelect(
+          'SELECT object_id, message_id, sum(length(bytes)) AS size '
+          'FROM vault_media WHERE NOT EXISTS (SELECT 1 FROM vault_media_sends s '
+          'WHERE s.local_id = vault_media.local_id) '
+          'GROUP BY object_id ORDER BY max(stored_at) DESC',
+          readsFrom: {_db.vaultMedia},
+        )
+        .get();
+    var total = 0;
+    for (final file in files) {
+      total += file.read<int>('size');
+      if (total <= maxBytes) continue;
+      await (_db.delete(_db.vaultMedia)
+            ..where((t) => t.objectId.equals(file.read<String>('object_id'))))
+          .go();
+    }
   }
 }

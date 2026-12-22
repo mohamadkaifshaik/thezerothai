@@ -55,8 +55,9 @@ class _Api implements ChatImagesApi {
   Future<void> put(
     String url,
     Map<String, String> headers,
-    Uint8List body,
-  ) async {
+    Uint8List body, {
+    void Function(double sent)? onProgress,
+  }) async {
     objects['c/conv1/o${objects.length}'] = body;
   }
 
@@ -75,10 +76,9 @@ void main() {
   setUp(() async {
     api = _Api();
     final engine = FakeCryptoEngine();
-    uploader = ChatImages(api: api, engine: () => engine, newKey: () => 'k');
-    viewer = ChatImages(api: api, engine: () => engine, newKey: () => 'k');
-    media = await uploader.upload(
-      const ChatScope.conversation('conv1'),
+    uploader = ChatImages(api: api, engine: () => engine);
+    viewer = ChatImages(api: api, engine: () => engine);
+    final sealed = await uploader.seal(
       ProcessedImage(
         fullBytes: png,
         thumbBytes: Uint8List(0),
@@ -90,6 +90,13 @@ void main() {
         contentType: 'image/png',
       ),
     );
+    final id = await uploader.upload(
+      const ChatScope.conversation('conv1'),
+      sealed.sealed,
+      idempotencyKey: 'k',
+    );
+    uploader.remember(id, png);
+    media = sealed.media.deepCopy()..objectId = id;
   });
 
   Widget scoped(Widget child) =>

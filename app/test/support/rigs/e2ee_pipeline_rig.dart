@@ -1509,6 +1509,13 @@ class _RigVault implements SecureVault {
   final Future<void> Function() _beforeDeviceId;
 
   @override
+  Future<Uint8List?> mediaPart(String objectId, int part) =>
+      _inner.mediaPart(objectId, part);
+
+  @override
+  Future<List<StoredMediaSend>> mediaSends() => _inner.mediaSends();
+
+  @override
   Future<bool> confirmStored(String idempotencyKey) =>
       _confirm(idempotencyKey, () => _inner.confirmStored(idempotencyKey));
 
