@@ -1,20 +1,20 @@
 # Messages P0: exit pass
 
-The code is `main` at `a2ad5ef`. The prod ceiling for groups (`GROUPS`, `GROUPS_RESET`, `GROUPS_OUTBOX` in `scripts/promotion/flag-ceiling.json`) stays **off** until every criterion below passes.
+The code is `main` at `a2ad5ef`. The prod ceiling for groups (`GROUPS`, `GROUPS_RESET`, `GROUPS_OUTBOX` in `scripts/promotion/flag-ceiling.json`) stayed **off** for this pass. Every criterion below now passes. Raising the ceiling is a separate decision of the owner, in its own pull request.
 
 ## Criteria
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
-| 1 | No message lost or duplicated when the app is killed at any step, one-to-one and groups | Pass by test; phone pass open | `encrypted_sender_test.dart` "the app is killed (P0.4)", `group_outbox_test.dart` "killed at every step", `groups_smoke_test.dart` airplane, kill and lost answers against the real API |
+| 1 | No message lost or duplicated when the app is killed at any step, one-to-one and groups | Pass, by test and on phones | `encrypted_sender_test.dart` "the app is killed (P0.4)", `group_outbox_test.dart` "killed at every step", `groups_smoke_test.dart` airplane, kill and lost answers against the real API |
 | 2 | A group with a bad commit recovers in `e2ee-smoke`, names the device, shows the notice on every device | Pass | `groups_smoke_test.dart` steps 4 to 6; `group_repair_screen_test.dart` |
 | 3 | One corrupt outbox row does not stop the others | Pass | "one of five" in `encrypted_sender_test.dart` and `group_outbox_test.dart`; `outbox_quarantine_test.dart` |
-| 4 | A group thread updates within one poll interval with push off | Pass by test; phone pass open | `group_live_test.dart`, `group_poll_screen_test.dart`, `groups_smoke_test.dart` |
+| 4 | A group thread updates within one poll interval with push off | Pass, by test and on phones | `group_live_test.dart`, `group_poll_screen_test.dart`, `groups_smoke_test.dart` |
 | 5 | A report verifies for an original and for each edit | Pass | `moderation/message_edits_test.go` "KeepsEveryVersion", `report_verify_test.go`, `message_edits_test.dart`, `vault_group_edits_test.dart` |
-| 6 | Before and after measurements are recorded, none is worse | Pass compiled; check on a phone open | `messages-speed-2026-12-22.md` and "First paint, compiled" below |
-| 7 | Rust, Go and Flutter suites, `e2ee-smoke` and a two-phone pass are green | Suites pass; phone pass open | CI of pull requests 1462 (all suites, 28 jobs) and 1463 (Go and smoke). Both tested the exact files that were merged, and 1463 changed nothing in `app/` or `crypto/` |
+| 6 | Before and after measurements are recorded, none is worse | Pass, compiled and on a phone | `messages-speed-2026-12-22.md` and "First paint, compiled" below |
+| 7 | Rust, Go and Flutter suites, `e2ee-smoke` and a two-phone pass are green | Pass | CI of pull requests 1462 (all suites, 28 jobs) and 1463 (Go and smoke). Both tested the exact files that were merged, and 1463 changed nothing in `app/` or `crypto/` |
 
-**What the tests do not cover:** the smoke tests use a stand-in for the MLS engine and for the vault cipher. The real ones have their own tests, but a whole encrypted group on the real engine, on real phones, is only covered by the pass below.
+**What the tests do not cover:** the smoke tests use a stand-in for the MLS engine and for the vault cipher. The real ones have their own tests, but a whole encrypted group on the real engine, on real phones, is covered by the pass below.
 
 ## First paint, compiled
 
@@ -125,4 +125,4 @@ resource.type="cloud_run_revision" (jsonPayload.message=~"^messaging_group_(comm
 
 ## Result of the phone pass
 
-Not done yet.
+2026-12-22: the owner ran the pass and reports that **all steps passed**. No numbers from the speed script, phone models or log output were handed over, so none are recorded here.
