@@ -450,3 +450,36 @@ func TestReportError_ExportedForJobHandlers(t *testing.T) {
 		}
 	}
 }
+
+// The request line says why a call was refused (messages plan P0.6: log-based metrics count STALE_EPOCH by it), and only
+// for a refusal that names a reason. It never carries the message or the metadata.
+func TestLogging_ErrorReason(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"ok":                {nil, ""},
+		"a reason":          {apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_STALE_EPOCH, "private words").WithMeta("conversation_id", "secret-id"), "STALE_EPOCH"},
+		"no reason":         {connect.NewError(connect.CodeNotFound, errors.New("gone")), ""},
+		"an internal error": {errors.New("boom"), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			srv := newTestServer(t, testProcedure, func(context.Context, *connect.Request[commonv1.ErrorDetail]) (*connect.Response[commonv1.ErrorDetail], error) {
+				return connect.NewResponse(&commonv1.ErrorDetail{}), tc.err
+			}, mw.Logging(newCloudLoggingTestLogger(&buf), "demo-project"), mw.ErrorMapping(newCloudLoggingTestLogger(&buf)))
+			_, _ = connect.NewClient[commonv1.ErrorDetail, commonv1.ErrorDetail](srv.Client(), srv.URL+testProcedure).
+				CallUnary(context.Background(), connect.NewRequest(&commonv1.ErrorDetail{}))
+			out := buf.String()
+			if !strings.Contains(out, `"message":"request"`) {
+				t.Fatalf("no request line: %s", out)
+			}
+			if tc.want == "" && strings.Contains(out, "error_reason") || tc.want != "" && !strings.Contains(out, `"error_reason":"`+tc.want+`"`) {
+				t.Errorf("want error_reason %q in %s", tc.want, out)
+			}
+			if strings.Contains(out, "private words") || strings.Contains(out, "secret-id") {
+				t.Errorf("the line carries more than the reason: %s", out)
+			}
+		})
+	}
+}

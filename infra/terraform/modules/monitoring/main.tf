@@ -4,8 +4,8 @@
 // daily-maintenance heartbeat (founder-approved 2026-11-04), the media-screen saturation alert (KK, 2026-12-10), and the
 // creator insights staging budget alert (KK, 2026-12-12, prod), and the Firestore writes and deletes alerts (KK, 2026-12-20, audit
 // Milestone 1). The monthly spend budget (section 3c) is free. Pending the owner's cost approval: the session-revoke failure
-// alert (prod) and the E2EE epoch order fallback alert (dev and prod), sections 10 and 11. Each billable resource carries
-// a cost-approved marker.
+// alert (prod) and the E2EE epoch order fallback alert (dev and prod), sections 10 and 11, and the two message alerts (prod),
+// section 20. Each billable resource carries a cost-approved marker.
 
 resource "google_monitoring_notification_channel" "email" {
   for_each = toset(var.founder_emails)
@@ -1711,6 +1711,229 @@ resource "google_monitoring_alert_policy" "billing_webhook_failed" { # cost-appr
   documentation {
     mime_type = "text/markdown"
     content   = "RevenueCat webhook deliveries are failing, so subscription changes (refunds, renewals, cancellations) reach Dzeroth only when each user next opens the app. Logs Explorer: jsonPayload.message=\"billing_webhook\" shows the outcome. unauthorized: the Authorization value or HMAC signing secret no longer matches the RevenueCat dashboard (check the pinned Secret Manager versions). rejected: the event's app ID or environment is not in REVENUECAT_WEBHOOK_APP_IDS / REVENUECAT_PURCHASE_ENVIRONMENT. unavailable, or billing_webhook_recovery retry_pending: Firestore or the RevenueCat API is failing; work is kept and the 5-minute cron retries it. Runbook: docs/runbooks/GOOGLE_PLAY_BILLING_SETUP.md."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+
+// 20. Encrypted groups (messages plan P0.6). The api writes one line when it refuses a commit
+// (messaging_group_commit_refused, with the reason), when a device could not apply a stored one (messaging_group_bad_commit),
+// when a device asks to be added again (messaging_group_rejoin, bad_commit or state_lost) and when an admin starts the
+// encryption again (messaging_group_reset). One free label-extracting counter in every env. The labels are the line and an
+// enum: no group, person or device, not even as a hash. Runbook: docs/runbooks/group-encryption.md.
+resource "google_logging_metric" "messaging_group_repair" { # free log-based metric
+  project     = var.project_id
+  name        = "messaging_group_repair"
+  description = "Encrypted group commits refused or not applicable, devices asking to be added again, and resets, by log line and reason."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=(\"messaging_group_commit_refused\" OR \"messaging_group_bad_commit\" OR \"messaging_group_rejoin\" OR \"messaging_group_reset\")"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "event"
+      value_type  = "STRING"
+      description = "The log line (e.g. messaging_group_bad_commit)."
+    }
+    labels {
+      key         = "reason"
+      value_type  = "STRING"
+      description = "Why, on a refused commit (e.g. epoch_mismatch, stale_epoch) or a rejoin (bad_commit, state_lost); empty otherwise."
+    }
+  }
+
+  label_extractors = {
+    "event"  = "EXTRACT(jsonPayload.message)"
+    "reason" = "EXTRACT(jsonPayload.reason)"
+  }
+}
+
+// Every STALE_EPOCH answer, one-to-one and group, sends and commits: a device wrote with keys that had moved on (or before a
+// removal was committed), and tries again by itself. Some are normal (two members act at once); many mean that devices do not catch up.
+resource "google_logging_metric" "messaging_stale_epoch" { # free log-based metric
+  project     = var.project_id
+  name        = "messaging_stale_epoch"
+  description = "Encrypted sends and commits answered STALE_EPOCH, by RPC."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"request\" AND jsonPayload.error_reason=\"STALE_EPOCH\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "rpc"
+      value_type  = "STRING"
+      description = "The method (e.g. SendGroupMessage)."
+    }
+  }
+
+  label_extractors = {
+    "rpc" = "REGEXP_EXTRACT(jsonPayload.rpc, \"([A-Za-z]+)$\")"
+  }
+}
+
+// Reads refused by the caller's own per-minute bucket (RATE_LIMIT_MESSAGES_READ_PER_MIN, 30 a minute for each person on each
+// instance). Open chats and groups poll in it, up to 15 calls a minute each without push (P0.5). The methods are the ones
+// that share the bucket; a test keeps them equal to ratelimit_config.go. The address limit and the daily caps are not
+// counted (rate_limit="ip", limit_name).
+resource "google_logging_metric" "messaging_read_rate_limited" { # free log-based metric
+  project     = var.project_id
+  name        = "messaging_read_rate_limited"
+  description = "Message reads refused by the caller's per-minute read limit (429), by RPC."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"request\" AND jsonPayload.rate_limit=\"user\" AND jsonPayload.rpc=~\"^/dzeroth[.]messaging[.]v1[.]MessagingService/(GetChatMediaDownload|GetGroup|ListConversations|ListGroupMessages|ListGroups|ListMessages)$\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "rpc"
+      value_type  = "STRING"
+      description = "The method (e.g. ListGroupMessages)."
+    }
+  }
+
+  label_extractors = {
+    "rpc" = "REGEXP_EXTRACT(jsonPayload.rpc, \"([A-Za-z]+)$\")"
+  }
+}
+
+// Groups that stop or may stop. One stored commit that a device cannot apply is enough by default: it can be that device's own
+// state (its group adds it back), or a commit at which the whole group stops, and only the lines tell which. The other three
+// are about many at once.
+resource "google_monitoring_alert_policy" "messaging_group_repair" {
+  count        = var.enable_messaging_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Encrypted groups need attention (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "a device could not apply a stored commit, 1 h sum above ${var.messaging_bad_commits_per_hour}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_group_repair.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"messaging_group_bad_commit\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_bad_commits_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "commits refused as invalid, 1 h sum above ${var.messaging_commits_refused_per_hour}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_group_repair.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"messaging_group_commit_refused\" metric.label.reason!=\"stale_epoch\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_commits_refused_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "devices asking to be added again, 1 h sum above ${var.messaging_rejoins_per_hour}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_group_repair.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"messaging_group_rejoin\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_rejoins_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "encryption resets, 1 h sum above ${var.messaging_resets_per_hour}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_group_repair.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"messaging_group_reset\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_resets_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Encrypted groups are stopping or being repaired. Logs Explorer: jsonPayload.message=~\"^messaging_group_(bad_commit|commit_refused|rejoin|reset)$\". bad_commit: a device could not apply a stored commit. One device alone is added back by its group, nothing to do; several with the same group_hash, generation and epoch mean the group stopped until an admin uses \"Reset encryption\"; one sender_device_hash across groups is a faulty or hostile app. commit_refused: an app build sends malformed commits; the groups are safe. rejoin with state_lost in numbers: devices lose their vault, check the last app release. Runbook: docs/runbooks/group-encryption.md."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// Messages that the server refuses in numbers although nobody did anything wrong.
+resource "google_monitoring_alert_policy" "messaging_refusals" {
+  count        = var.enable_messaging_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Message calls refused in numbers (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "STALE_EPOCH answers, 1 h sum above ${var.messaging_stale_epoch_per_hour}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_stale_epoch.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_stale_epoch_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "message reads over the per-minute limit, 10 min sum above ${var.messaging_read_429_per_10min}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.messaging_read_rate_limited.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.messaging_read_429_per_10min
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "STALE_EPOCH: devices send with old keys and do not catch up; group the messaging_stale_epoch metric by rpc and compare it with the last app release. Read limit: chats update late, because polls of open chats and groups share RATE_LIMIT_MESSAGES_READ_PER_MIN (30 a minute for each person on each instance). Group messaging_read_rate_limited by rpc. A few people with many hits is a client that polls too often (jsonPayload.uid_hash on the request lines); many people is a limit that is too low. Runbook: docs/runbooks/group-encryption.md."
   }
 
   alert_strategy {

@@ -328,3 +328,25 @@ func TestInterceptor_DailyCapRoute(t *testing.T) {
 		t.Fatalf("spent main=%d alt=%d, want 1 and 2", main.Spent("uid-1"), alt.Spent("uid-1"))
 	}
 }
+
+// The request line tells the caller's own limit from the address's (messages plan P0.6: the read-limit metric counts "user").
+func TestInterceptor_SaysWhichRateLimitRefused(t *testing.T) {
+	for want, cfg := range map[string]ratelimit.Config{
+		"user": {Default: ratelimit.NewLimiter(1, time.Minute)},
+		"ip":   {IP: ratelimit.NewLimiter(1, time.Minute)},
+	} {
+		srv, info := newServerWithRequestInfo(t, "uid-1", cfg)
+		if err := call(t, srv, "1.2.3.4"); err != nil {
+			t.Fatalf("%s: first call: %v", want, err)
+		}
+		if v, ok := (*info).Get(ratelimit.FieldRateLimit); ok {
+			t.Errorf("%s: an allowed call says %v", want, v)
+		}
+		if err := call(t, srv, "1.2.3.4"); err == nil {
+			t.Fatalf("%s: the second call should be refused", want)
+		}
+		if v, _ := (*info).Get(ratelimit.FieldRateLimit); v != want {
+			t.Errorf("rate_limit = %v, want %s", v, want)
+		}
+	}
+}

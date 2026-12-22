@@ -27,6 +27,34 @@ Logs Explorer, groups that stopped:
 resource.type="cloud_run_revision" jsonPayload.message="messaging_group_bad_commit"
 ```
 
+## Metrics and alerts
+
+Terraform module `monitoring`, section 20. The metrics exist in every environment and are free. Their labels are a line name, a reason or a method: no person, group or device, not even a hash.
+
+| Metric (`logging.googleapis.com/user/…`) | Counts | Labels |
+|---|---|---|
+| `messaging_group_repair` | The four lines above | `event`, `reason` |
+| `messaging_stale_epoch` | Every `STALE_EPOCH` answer, one-to-one and group, sends and commits (request line, `error_reason`) | `rpc` |
+| `messaging_read_rate_limited` | Message reads refused by the caller's per-minute limit (request line, `rate_limit="user"`) | `rpc` |
+
+A refused group commit with `stale_epoch` is in the first two metrics. Do not add them up.
+
+The two alerts are behind `enable_messaging_alerts` (billable; prod only). Each threshold is a variable of the module.
+
+| Alert | Opens when |
+|---|---|
+| Encrypted groups need attention | In 1 hour: any `bad_commit`; more than 5 commits refused for a reason other than `stale_epoch`; more than 30 rejoins; more than 3 resets |
+| Message calls refused in numbers | More than 200 `STALE_EPOCH` in 1 hour, or more than 60 reads over the limit in 10 minutes |
+
+The thresholds are first guesses, made before there was traffic. Look at the metrics after a week and set them.
+
+What to do for the second alert:
+
+- `STALE_EPOCH`: see which `rpc` it is and whether it began with an app release. Single ones are normal: two members acted at once and the app tries again.
+- Read limit: open chats and groups poll when there is no push, up to 15 calls a minute each, and share 30 a minute for each person on each instance (`RATE_LIMIT_MESSAGES_READ_PER_MIN`). A few `uid_hash` with many hits: an app that polls too often. Many people: the limit is too low.
+
+**Not counted:** messages set aside on a device (see "The outbox"). Only the device knows, and the app sends no such number to the server.
+
 ## Reading them
 
 - One device reports a commit and nobody else does: that device's own state was the problem. A member's app adds it back; nothing to do.

@@ -122,6 +122,7 @@ func Interceptor(cfg Config) connect.UnaryInterceptorFunc {
 
 			if cfg.IP != nil && hasIP {
 				if ok, wait := cfg.IP.Allow(ipKey); !ok {
+					logger.SetRequestField(ctx, FieldRateLimit, "ip")
 					return nil, rateLimited(wait)
 				}
 			}
@@ -135,6 +136,7 @@ func Interceptor(cfg Config) connect.UnaryInterceptorFunc {
 			uid, hasUID := authn.UIDFromContext(ctx)
 			if limiter != nil && hasUID {
 				if allowed, wait := limiter.Allow(uid); !allowed {
+					logger.SetRequestField(ctx, FieldRateLimit, "user")
 					return nil, rateLimited(wait)
 				}
 			}
@@ -153,6 +155,10 @@ func Interceptor(cfg Config) connect.UnaryInterceptorFunc {
 	}
 	return connect.UnaryInterceptorFunc(interceptor)
 }
+
+// FieldRateLimit is the request-log field of a call this interceptor refused for its rate: "user" for the caller's own
+// per-minute bucket of the procedure, "ip" for the address's. A daily cap says limit_name instead.
+const FieldRateLimit = "rate_limit"
 
 func rateLimited(wait time.Duration) error {
 	return apierr.ToConnect(apierr.New(

@@ -7,6 +7,7 @@ package apierr
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -91,4 +92,22 @@ func ToConnect(err error) *connect.Error {
 		return cerr
 	}
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
+}
+
+// ReasonOf is the ErrorReason an error from ToConnect carries, without its ERROR_REASON_ prefix; "" for nil or an error
+// without one.
+func ReasonOf(err *connect.Error) string {
+	if err == nil {
+		return ""
+	}
+	for _, d := range err.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			continue
+		}
+		if detail, ok := v.(*commonv1.ErrorDetail); ok && detail.GetReason() != commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED {
+			return strings.TrimPrefix(detail.GetReason().String(), "ERROR_REASON_")
+		}
+	}
+	return ""
 }

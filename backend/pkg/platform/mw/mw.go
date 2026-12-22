@@ -167,6 +167,11 @@ func Logging(log *slog.Logger, projectID string) connect.UnaryInterceptorFunc {
 			if info.LimitName != "" {
 				attrs = append(attrs, "limit_name", info.LimitName)
 			}
+			if reason := apierr.ReasonOf(cerr); reason != "" {
+				// The ErrorReason of a refusal without its prefix (STALE_EPOCH, RATE_LIMITED): what the client was told,
+				// an enum. Log-based metrics count by it (infra/terraform/modules/monitoring).
+				attrs = append(attrs, "error_reason", reason)
+			}
 			for _, a := range info.Fields() {
 				attrs = append(attrs, a)
 			}
