@@ -499,12 +499,16 @@ abstract interface class EncryptedMessaging {
   /// C1, H1). The idempotency key on the wire is
   /// the pipeline's own, never [localId]. Throws ArgumentError for a text over the content limit or a [localId] that
   /// is already an unsent row (programming errors: the composer's own length limit keeps text under it).
+  ///
+  /// [replyToMessageId]: the delivered message this one replies to, '' for none (an ArgumentError when it is not a
+  /// message id). It travels only inside the encryption.
   Future<SendOutcome> send({
     required ThreadRef to,
     required String localId,
     required String text,
     String sharedPostId = '',
     pb.MessageMedia? media,
+    String replyToMessageId = '',
   });
 
   /// The user tapped a "Not sent. Tap to retry" row. An unknown id is a no-op.

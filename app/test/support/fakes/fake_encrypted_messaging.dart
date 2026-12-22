@@ -152,6 +152,9 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
 
   /// The image of each send that carried one, by local id.
   final Map<String, pb.MessageMedia> sentMedia = {};
+
+  /// What each send that was a reply replies to, by local id.
+  final Map<String, String> sentReplies = {};
   final List<String> removedDevices = [];
   final List<String> resetConversations = [];
   final List<String> retried = [];
@@ -380,9 +383,11 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     required String text,
     String sharedPostId = '',
     pb.MessageMedia? media,
+    String replyToMessageId = '',
   }) async {
     calls.add('send');
     if (media != null) sentMedia[localId] = media;
+    if (replyToMessageId.isNotEmpty) sentReplies[localId] = replyToMessageId;
     if (_isUnsentRow(localId)) {
       throw ArgumentError.value(localId, 'localId', 'is already an unsent row');
     }

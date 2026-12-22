@@ -73,6 +73,7 @@ extension _Route on GroupStarter {
     required String? conversationId,
     required String text,
     required String sharedPostId,
+    required String replyToMessageId,
     pb.MessageMedia? media,
   }) async {
     final vault = _session.vault;
@@ -132,6 +133,7 @@ extension _Route on GroupStarter {
         localId: localId,
         text: text,
         sharedPostId: sharedPostId,
+        replyToMessageId: replyToMessageId,
         media: media,
       );
       // Review F1 (c): a new send is an explicit trigger. When the vault
@@ -191,6 +193,7 @@ extension _Route on GroupStarter {
     final content = encodeMessageContent(
       text: text,
       sharedPostId: sharedPostId,
+      replyToMessageId: replyToMessageId,
       media: media,
       reportKey: await _random(kReportKeyBytes),
     );
@@ -201,6 +204,7 @@ extension _Route on GroupStarter {
         content: content,
         text: text,
         sharedPostId: sharedPostId,
+        replyToMessageId: replyToMessageId,
         media: media,
         recipient: conversationId == null ? peer : null,
         conversationId: conversationId,
@@ -223,6 +227,7 @@ extension _Route on GroupStarter {
     required String localId,
     required String text,
     required String sharedPostId,
+    required String replyToMessageId,
     pb.MessageMedia? media,
   }) async {
     if (_session.vault == null || _removedElsewhere() || _engineDown()) {
@@ -234,6 +239,7 @@ extension _Route on GroupStarter {
         conversationId: id,
         text: text,
         sharedPostId: sharedPostId,
+        replyToMessageId: replyToMessageId,
         media: media,
       );
     } on StateError {
@@ -276,6 +282,7 @@ class _Draft {
     required this.content,
     this.text,
     this.sharedPostId = '',
+    this.replyToMessageId = '',
     this.media,
     this.recipient,
     this.conversationId,
@@ -292,6 +299,9 @@ class _Draft {
   /// turns out to exist); null for a rebuild.
   final String? text;
   final String sharedPostId;
+
+  /// What a new draft replies to (with [text], for the sender).
+  final String replyToMessageId;
 
   /// The image of a new draft (with [text], for the sender).
   final pb.MessageMedia? media;
