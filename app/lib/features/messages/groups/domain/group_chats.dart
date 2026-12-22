@@ -416,25 +416,18 @@ class GroupChats {
     if (_encryptionRequired()) throw GroupCryptoException(failure);
   }
 
-  /// With no network and the outbox on: the encrypted groups this device has
-  /// opened, so that one with a waiting message can still be reached.
-  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) async {
-    try {
-      return await _repo.listGroups(pageToken: pageToken);
-    } on NetworkException {
-      if (pageToken.isNotEmpty) rethrow;
-      final known = await _snapshots();
-      if (known.isEmpty) rethrow;
-      return pb.ListGroupsResponse(
-        groups: known.values.toList()
-          ..sort(
-            (a, b) => b.lastMessageAt.toDateTime().compareTo(
-              a.lastMessageAt.toDateTime(),
-            ),
-          ),
+  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
+      _repo.listGroups(pageToken: pageToken);
+
+  /// The encrypted groups this device has opened, the newest activity first:
+  /// for an inbox started without a network, so that a group with a waiting
+  /// message can be reached. Empty with the outbox off.
+  Future<List<pb.Group>> storedGroups() async =>
+      (await _snapshots()).values.toList()..sort(
+        (a, b) => b.lastMessageAt.toDateTime().compareTo(
+          a.lastMessageAt.toDateTime(),
+        ),
       );
-    }
-  }
 
   Future<pb.Group> getGroup(String groupId) async =>
       _remember(await _repo.getGroup(groupId));
@@ -1139,11 +1132,16 @@ class GroupChats {
   }
 
   /// Sends what waits in [groupId], and again later while something is left
-  /// that may still go: after 30 s, then twice as long each time, up to 16
-  /// minutes. Never throws.
+  /// that may still go: when the server said so, else after 30 s and then
+  /// twice as long each time, up to 16 minutes. Never throws.
   Future<void> drain(String groupId) async {
     final crypto = _crypto;
     if (crypto == null) return;
+    if (crypto.isDraining(groupId)) {
+      // It takes the newest rows along, and its caller sees to the rest.
+      await crypto.drain(groupId).then((_) {}, onError: (Object _) {});
+      return;
+    }
     _drainTimers.remove(groupId)?.cancel();
     final session = _session;
     Duration? wait;
@@ -1169,8 +1167,11 @@ class GroupChats {
       _drainTries.remove(groupId);
       return;
     }
-    final tries = _drainTries[groupId] ?? 0;
-    _drainTries[groupId] = tries < 5 ? tries + 1 : tries;
+    var tries = 0;
+    if (wait == kGroupOutboxRetry) {
+      tries = _drainTries[groupId] ?? 0;
+      _drainTries[groupId] = tries < 5 ? tries + 1 : tries;
+    }
     _drainTimers.remove(groupId)?.cancel();
     _drainTimers[groupId] = Timer(
       wait * (1 << tries),

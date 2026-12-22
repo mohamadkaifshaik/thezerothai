@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/network/app_exception.dart' show NetworkException;
 import '../../../../core/vault/secure_vault.dart' show kVaultGroupChatPrefix;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -87,7 +88,20 @@ class GroupListCubit extends Cubit<GroupListState> {
       );
     } on Object catch (e) {
       if (isClosed || generation != _generation) return;
-      emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
+      // Nothing loaded in this run: what the device knows, with the error.
+      final stored = e is NetworkException && state.groups.isEmpty
+          ? await _chats.storedGroups()
+          : const <pb.Group>[];
+      final previews = await _previews(stored);
+      if (isClosed || generation != _generation) return;
+      emit(
+        state.copyWith(
+          loading: false,
+          error: groupErrorMessage(e),
+          groups: stored.isEmpty ? null : stored,
+          previews: stored.isEmpty ? null : previews,
+        ),
+      );
     }
   }
 

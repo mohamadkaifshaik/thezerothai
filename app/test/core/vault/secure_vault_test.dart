@@ -317,18 +317,21 @@ void main() {
     });
   });
 
-  test('checkKey: whether the key opens this vault, whatever its rows', () async {
-    final cipher = FakeVaultCipher();
-    final db = fileDb(newPath());
-    final vault = await open(db, cipher);
-    addTearDown(vault.close);
-    expect(await vault.checkKey(), isTrue);
-    cipher.unavailable = true;
-    await expectLater(vault.checkKey(), throwsA(isA<VaultKeyException>()));
-    cipher.unavailable = false;
-    cipher.switchToWrongKey();
-    expect(await vault.checkKey(), isFalse);
-  });
+  test(
+    'checkKey: whether the key opens this vault, whatever its rows',
+    () async {
+      final cipher = FakeVaultCipher();
+      final db = fileDb(newPath());
+      final vault = await open(db, cipher);
+      addTearDown(vault.close);
+      expect(await vault.checkKey(), isTrue);
+      cipher.unavailable = true;
+      await expectLater(vault.checkKey(), throwsA(isA<VaultKeyException>()));
+      cipher.unavailable = false;
+      cipher.switchToWrongKey();
+      expect(await vault.checkKey(), isFalse);
+    },
+  );
 
   test('settings(prefix): every value under it, without the damaged ones; a '
       'prefix is not a pattern', () async {

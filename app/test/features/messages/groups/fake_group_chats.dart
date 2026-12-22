@@ -130,6 +130,12 @@ class FakeGroupChats implements GroupChats {
         );
       });
 
+  /// What [storedGroups] answers.
+  List<pb.Group> stored = const [];
+
+  @override
+  Future<List<pb.Group>> storedGroups() async => stored;
+
   @override
   String? knownName(String userId) => names[userId];
 

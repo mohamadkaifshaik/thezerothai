@@ -33,11 +33,24 @@ class GroupDrain {
 }
 
 class _Drained {
-  const _Drained.sent() : again = true, sent = 1, retryAfter = null;
-  const _Drained.again() : again = true, sent = 0, retryAfter = null;
-  const _Drained.stop([this.retryAfter]) : again = false, sent = 0;
+  const _Drained.sent()
+    : again = true,
+      stale = false,
+      sent = 1,
+      retryAfter = null;
+  const _Drained.again({this.stale = false})
+    : again = true,
+      sent = 0,
+      retryAfter = null;
+  const _Drained.stop([this.retryAfter])
+    : again = false,
+      stale = false,
+      sent = 0;
 
   final bool again;
+
+  /// The server said that the group moved on: the row is plain again.
+  final bool stale;
   final int sent;
   final Duration? retryAfter;
 }
@@ -211,11 +224,17 @@ extension GroupOutbox on GroupCrypto {
 
   Future<GroupDrain> _drainAll(String groupId, int session) async {
     var sent = 0;
+    var stale = 0;
     while (session == _session) {
       _drainAgain.remove(groupId);
       // The lock is let go between two rows: an open thread's sync goes first.
       final one = await _locks.run(groupId, () => _drainOne(groupId, session));
       sent += one.sent;
+      stale = one.stale ? stale + 1 : 0;
+      if (stale >= kGroupStaleRetries) {
+        // A group that keeps moving: later, not in a loop.
+        return GroupDrain(sent: sent, retryAfter: kGroupOutboxRetry);
+      }
       if (one.again || _drainAgain.contains(groupId)) continue;
       return GroupDrain(sent: sent, retryAfter: one.retryAfter);
     }
@@ -353,7 +372,7 @@ extension GroupOutbox on GroupCrypto {
     } on StaleEpochException {
       if (session != _session) return const _Drained.stop();
       await _backToPlain(groupId, row);
-      return const _Drained.again();
+      return const _Drained.again(stale: true);
     } on AppException catch (e) {
       if (session != _session) return const _Drained.stop();
       if (!sendOutcomeUnknown(e)) return _refuse(groupId, row, e);

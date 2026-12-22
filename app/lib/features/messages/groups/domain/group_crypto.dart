@@ -843,7 +843,10 @@ class GroupCrypto {
     }
     final me = _ownUserId();
     if (!group.members.any((m) => m.user.userId == me)) {
-      await _store.write(() => _store.deleteGroup(groupId));
+      await _store.write(() async {
+        await _store.deleteGroup(groupId);
+        await _store.deleteSnapshot(groupId);
+      });
       return GroupSyncReport(joined: false, removed: true, group: group);
     }
 

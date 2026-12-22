@@ -145,7 +145,11 @@ void main() {
 
     await world.reopenVault('a1');
     chats = chatsOf('a1', 'alice');
-    expect((await chats.listGroups()).groups.single.name, 'Trip');
+    final inbox = GroupListCubit(chats);
+    await inbox.load();
+    expect(inbox.state.groups.single.name, 'Trip');
+    expect(inbox.state.error, isNotNull);
+    await inbox.close();
     final thread = await chats.open(gid);
     expect(thread.group.name, 'Trip');
     expect(thread.items.map((i) => (i.text, i.mine)), [('before', true)]);
@@ -208,6 +212,41 @@ void main() {
     );
     await until(empty);
     expect(await atBob(), ['two']);
+  });
+
+  test('a group that keeps moving on is tried a few times, then '
+      'later', () async {
+    final crypto = world.crypto('a1');
+    await crypto.sync(gid);
+    server.refuseSends.addAll(
+      List.filled(
+        50,
+        const StaleEpochException('moved', generation: 1, epoch: 9),
+      ),
+    );
+    await crypto.queueText(gid, 'l1', 'hello');
+    final done = await crypto.drain(gid);
+    expect((done.sent, done.retryAfter), (0, kGroupOutboxRetry));
+    expect(server.sends, hasLength(kGroupStaleRetries));
+    expect(
+      {for (final s in server.sends) s.idempotencyKey},
+      hasLength(kGroupStaleRetries),
+      reason: 'other bytes, other key',
+    );
+    server.refuseSends.clear();
+    await crypto.drain(gid);
+    expect(await atBob(), ['hello']);
+  });
+
+  test('a group this user left is not offered offline', () async {
+    final chats = chatsOf('a1', 'alice');
+    await chats.open(gid);
+    expect(await chats.storedGroups(), hasLength(1));
+    server.groups[gid]!
+      ..members.remove('alice')
+      ..devices.remove('alice');
+    await world.crypto('a1').sync(gid);
+    expect(await chats.storedGroups(), isEmpty);
   });
 
   test('signed out: a drain stops where it is', () async {

@@ -55,33 +55,31 @@ class VaultDrafts {
 
   /// Replaces each scope of [values] (null: removed) in one transaction.
   /// [dropPeople]: the people already stored go first.
-  Future<void> write(
-    Map<String, Object?> values, {
-    required bool dropPeople,
-  }) => _session.runWrite((v) async {
-    if (!identical(v, _read)) return;
-    final chats = {...values}..removeWhere((scope, _) => _isPerson(scope));
-    final touched = dropPeople || values.keys.any(_isPerson);
-    final record = touched && !dropPeople
-        ? await _people(v)
-        : <String, Object?>{};
-    for (final MapEntry(key: scope, :value) in values.entries) {
-      if (!_isPerson(scope)) continue;
-      record.remove(scope); // the newest last
-      if (value != null) record[scope] = value;
-    }
-    while (record.length > kNewDraftsKept) {
-      record.remove(record.keys.first);
-    }
-    await v.transaction((tx) async {
-      for (final MapEntry(key: scope, :value) in chats.entries) {
-        await _put(tx, '$kVaultDraftPrefix$scope', value);
-      }
-      if (touched) {
-        await _put(tx, kVaultNewDraftsKey, record.isEmpty ? null : record);
-      }
-    });
-  });
+  Future<void> write(Map<String, Object?> values, {required bool dropPeople}) =>
+      _session.runWrite((v) async {
+        if (!identical(v, _read)) return;
+        final chats = {...values}..removeWhere((scope, _) => _isPerson(scope));
+        final touched = dropPeople || values.keys.any(_isPerson);
+        final record = touched && !dropPeople
+            ? await _people(v)
+            : <String, Object?>{};
+        for (final MapEntry(key: scope, :value) in values.entries) {
+          if (!_isPerson(scope)) continue;
+          record.remove(scope); // the newest last
+          if (value != null) record[scope] = value;
+        }
+        while (record.length > kNewDraftsKept) {
+          record.remove(record.keys.first);
+        }
+        await v.transaction((tx) async {
+          for (final MapEntry(key: scope, :value) in chats.entries) {
+            await _put(tx, '$kVaultDraftPrefix$scope', value);
+          }
+          if (touched) {
+            await _put(tx, kVaultNewDraftsKey, record.isEmpty ? null : record);
+          }
+        });
+      });
 
   static Future<void> _put(VaultTx tx, String key, Object? value) async {
     final bytes = value == null
