@@ -126,7 +126,7 @@ void main() {
         expect(
           find.byKey(
             ValueKey(
-              'search-highlight-${rig.server.messages[inboxId(0)]!.firstWhere((m) => m.fromSelf).id}',
+              'message-revealed-${rig.server.messages[inboxId(0)]!.firstWhere((m) => m.fromSelf).id}',
             ),
           ),
           findsOneWidget,

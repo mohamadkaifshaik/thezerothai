@@ -38,14 +38,15 @@ DateTime _dayOf(DateTime utc) {
 bool _isUndecryptable(ThreadEntry e) =>
     e is DecryptedMessage && e.state == EncryptedMessageState.undecryptable;
 
-/// Whether [a] and [b] (adjacent, same day) belong to one group: two messages
-/// from the same side, neither undecryptable (its side is not reliable).
+/// Whether [a] and [b] (adjacent, same day, [a] the older) belong to one group:
+/// two messages from the same side within [kThreadRunGap], neither undecryptable (its side is not reliable).
 bool _sameGroup(ThreadEntry a, ThreadEntry b) =>
     a is DecryptedMessage &&
     b is DecryptedMessage &&
     !_isUndecryptable(a) &&
     !_isUndecryptable(b) &&
-    a.mine == b.mine;
+    a.mine == b.mine &&
+    b.at.difference(a.at) <= kThreadRunGap;
 
 /// Newest-first [newestFirst] entries into newest-first rows, grouped by `mine`
 /// within one local day with a day separator above the first row of each day,

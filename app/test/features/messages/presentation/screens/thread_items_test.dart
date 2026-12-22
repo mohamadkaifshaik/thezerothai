@@ -56,6 +56,16 @@ void main() {
     ]);
   });
 
+  test('more than five minutes apart starts a new run', () {
+    final items = buildThreadItems([
+      msg(3, secondsAgo: 0),
+      msg(2, secondsAgo: 301),
+      msg(1, secondsAgo: 601),
+    ]);
+
+    expect(shape(items), ['peer first last', 'peer last', 'peer first', 'day']);
+  });
+
   test('a new day starts a new group and a separator, even for one sender', () {
     const twoDays = 2 * 24 * 3600;
     final items = buildThreadItems([

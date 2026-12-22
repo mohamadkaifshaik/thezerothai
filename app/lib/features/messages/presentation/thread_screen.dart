@@ -96,6 +96,7 @@ import 'thread/message_menu.dart';
 import 'thread/message_reveal.dart';
 import 'thread/newest_button.dart';
 import 'thread/open_message_link.dart';
+import 'thread/thread_lines.dart';
 import 'thread/thread_list.dart';
 import 'thread/thread_visibility.dart';
 import 'thread/unsent_actions.dart';
@@ -442,7 +443,6 @@ class _ThreadViewState extends State<_ThreadView>
   /// The jump to a search hit or to a quote's original.
   late final MessageReveal _jump = MessageReveal(
     scroll: _controller,
-    tint: const Duration(seconds: 4),
     travel: Duration.zero,
   )..addListener(() => setState(() {}));
 

@@ -88,6 +88,16 @@ void main() {
     },
   );
 
+  test('more than five minutes apart starts a new run', () {
+    final items = buildEncryptedThreadItems([
+      _m(4, mine: false, minute: 17),
+      _m(3, mine: false, minute: 11),
+      _m(2, mine: false, minute: 6),
+      _m(1, mine: false, minute: 1),
+    ]);
+    expect(_shape(items), 'peer first last, peer last, peer, peer first, day');
+  });
+
   test('no entries, no rows', () {
     expect(buildEncryptedThreadItems(const []), isEmpty);
   });

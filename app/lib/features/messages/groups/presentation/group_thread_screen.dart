@@ -32,6 +32,7 @@ import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/thread/newest_button.dart';
 import '../../presentation/thread/open_message_link.dart';
+import '../../presentation/thread/thread_lines.dart';
 import '../../presentation/thread/thread_list.dart';
 import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
@@ -117,7 +118,6 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// The jump to a quote's original.
   late final MessageReveal _jump = MessageReveal(
     scroll: _scroll,
-    tint: const Duration(seconds: 2),
     travel: const Duration(milliseconds: 200),
   )..addListener(() => setState(() {}));
 
@@ -628,13 +628,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   ) {
     switch (row) {
       case GroupFeedDay():
-        return _Pill(text: formatDaySeparator(row.day, widget.now()));
+        return ThreadPill(text: formatDaySeparator(row.day, widget.now()));
       case GroupFeedUnread():
         return _UnreadDivider(count: row.count);
       case GroupFeedEncryptionNote():
-        return _EncryptionNote(encrypted: row.encrypted);
+        return ThreadEncryptionNote(
+          text: row.encrypted ? kGroupEncryptedNote : kGroupPlainNote,
+          encrypted: row.encrypted,
+        );
       case GroupFeedSystem():
-        return _Pill(
+        return ThreadPill(
           text: groupItemLine(
             thread.group,
             row.item,
@@ -655,15 +658,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           onReply: canReply ? () => _startReply(row.item) : null,
           child: _bubble(context, cubit, thread, row, byId),
         );
-        if (row.item.id != _jump.tinted) return bubble;
-        return KeyedSubtree(
-          key: _jump.targetKey,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            color: context.appColors.accentText.withValues(alpha: 0.12),
-            child: bubble,
-          ),
-        );
+        return RevealedMessage(jump: _jump, id: row.item.id, child: bubble);
     }
   }
 
@@ -983,39 +978,6 @@ class _RepairNotice extends StatelessWidget {
   }
 }
 
-/// A centred pill: a day, or a system line ("Ada added Sam").
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "N unread messages", full width, in the accent.
 class _UnreadDivider extends StatelessWidget {
   const _UnreadDivider({required this.count});
@@ -1039,52 +1001,6 @@ class _UnreadDivider extends StatelessWidget {
           style: theme.textTheme.labelMedium?.copyWith(
             color: accent,
             fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The group's encryption note above its oldest message.
-class _EncryptionNote extends StatelessWidget {
-  const _EncryptionNote({required this.encrypted});
-
-  final bool encrypted;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 12, 32, 8),
-      child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  encrypted ? Icons.lock_outline : Icons.lock_open_outlined,
-                  size: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    encrypted ? kGroupEncryptedNote : kGroupPlainNote,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

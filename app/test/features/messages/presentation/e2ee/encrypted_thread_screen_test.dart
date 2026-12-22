@@ -355,7 +355,7 @@ void main() {
       query: '?m=e1',
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const ValueKey('search-highlight-e1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('message-revealed-e1')), findsOneWidget);
     // A short list sits at its older end, so the scroll listener may ask
     // for one page itself; the reveal never pages when it holds the id.
     expect(r.port.calls.where((c) => c == 'loadOlder').length, lessThan(2));
@@ -455,7 +455,7 @@ void main() {
       query: '?m=gone',
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const ValueKey('search-highlight-gone')), findsNothing);
+    expect(find.byKey(const ValueKey('message-revealed-gone')), findsNothing);
     expect(r.port.calls, isNot(contains('loadOlder')));
     expect(find.text(olderText), findsOneWidget);
   });

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
+
 /// How a [MessageReveal.to] ended.
 enum RevealResult {
   /// The thread holds the message, which is tinted and on the screen. (The way
@@ -19,11 +21,11 @@ enum RevealResult {
 /// it for a while, for a one-to-one chat and a group alike.
 ///
 /// The thread is a lazy, reversed list on [scroll]. The screen puts [targetKey]
-/// on the row of [tinted] and rebuilds when this notifies. The last jump wins.
+/// on the row of [tinted] ([RevealedMessage]) and rebuilds when this notifies. The last jump wins.
 class MessageReveal extends ChangeNotifier {
   MessageReveal({
     required ScrollController scroll,
-    required Duration tint,
+    Duration tint = const Duration(seconds: 2),
     required Duration travel,
   }) : _scroll = scroll,
        _tint = tint,
@@ -105,5 +107,39 @@ class MessageReveal extends ChangeNotifier {
     _disposed = true;
     _end?.cancel();
     super.dispose();
+  }
+}
+
+/// The row of message [id], tinted while [jump] points at it.
+class RevealedMessage extends StatelessWidget {
+  const RevealedMessage({
+    super.key,
+    required this.jump,
+    required this.id,
+    required this.child,
+  });
+
+  final MessageReveal jump;
+  final String id;
+  final Widget child;
+
+  /// The key of the tint on message [id].
+  static ValueKey<String> tintKey(String id) =>
+      ValueKey('message-revealed-$id');
+
+  @override
+  Widget build(BuildContext context) {
+    if (jump.tinted != id) return child;
+    return KeyedSubtree(
+      key: jump.targetKey,
+      child: DecoratedBox(
+        key: tintKey(id),
+        decoration: BoxDecoration(
+          color: AppPalette.tealElectric.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: child,
+      ),
+    );
   }
 }

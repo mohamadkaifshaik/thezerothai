@@ -260,28 +260,6 @@ class _InfoSheetButton extends StatelessWidget {
   }
 }
 
-class _DaySeparator extends StatelessWidget {
-  const _DaySeparator({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 4),
-      child: Center(
-        child: Text(
-          label,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Replaces the composer on a conversation nobody can reply to (public since
 /// the draft thread uses it too).
 class ThreadReadOnlyLine extends StatelessWidget {

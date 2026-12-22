@@ -288,9 +288,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
         }
         final item = items[index - outgoing.length];
         return switch (item) {
-          MessageItem() => _highlighted(
-            item.message.id,
-            MessageBubble(
+          MessageItem() => RevealedMessage(
+            jump: _jump,
+            id: item.message.id,
+            child: MessageBubble(
               message: item.message,
               peerName: peerName,
               now: _now,
@@ -336,8 +337,8 @@ extension _ThreadViewBuilders on _ThreadViewState {
                   : null,
             ),
           ),
-          DaySeparatorItem() => _DaySeparator(
-            label: formatDaySeparator(item.day, _now),
+          DaySeparatorItem() => ThreadPill(
+            text: formatDaySeparator(item.day, _now),
           ),
           EncryptedMessageItem() => _replyable(
             state,
@@ -438,15 +439,8 @@ extension _ThreadViewBuilders on _ThreadViewState {
             onCheckDevices: () =>
                 unawaited(context.push<void>(AppRouter.encryptionSettingsPath)),
           ),
-          EncryptionNoteItem() => const Padding(
-            padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
-            child: Center(
-              child: ConversationEncryptionNote(
-                encrypted: true,
-                chatBanner: true,
-                textAlign: TextAlign.center,
-              ),
-            ),
+          EncryptionNoteItem() => const ThreadEncryptionNote(
+            text: kEncryptedNoteText,
           ),
           PlaintextBoundaryItem() => const _CentredRow(
             child: Text(kNotEncryptedAboveText, textAlign: TextAlign.center),
@@ -478,25 +472,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
     Widget Function(VoidCallback? reply) bubble,
   ) {
     final reply = _canReply(state, message) ? () => _startReply(message) : null;
-    return _highlighted(
-      message.id,
-      SwipeToReply(onReply: reply, child: bubble(reply)),
-    );
-  }
-
-  /// [bubble] of message [id], tinted while it is the search target.
-  Widget _highlighted(String id, Widget bubble) {
-    if (id != _jump.tinted) return bubble;
-    return KeyedSubtree(
-      key: _jump.targetKey,
-      child: DecoratedBox(
-        key: ValueKey('search-highlight-$id'),
-        decoration: BoxDecoration(
-          color: AppPalette.tealElectric.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: bubble,
-      ),
+    return RevealedMessage(
+      jump: _jump,
+      id: message.id,
+      child: SwipeToReply(onReply: reply, child: bubble(reply)),
     );
   }
 
