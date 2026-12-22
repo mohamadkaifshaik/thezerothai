@@ -122,8 +122,7 @@ class EncryptedSender {
     void Function(Duration delay, void Function() run)? schedule,
     OutboxQuarantine? quarantine,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
-  }) : _quarantine =
-           quarantine ?? OutboxQuarantine(session: session, now: now),
+  }) : _quarantine = quarantine ?? OutboxQuarantine(session: session, now: now),
        _crypto = crypto,
        _receiver = receiver,
        _session = session,

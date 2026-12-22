@@ -5,6 +5,7 @@ import '../receiver/deferred_record.dart' show DeferredView;
 import '../pipeline/e2ee_types.dart';
 import '../pipeline/encrypted_messaging.dart';
 import '../group_starter/group_starter.dart' show kStartErrorPeerHasNoDevice;
+import '../../conversation_id.dart';
 import '../../message_controls.dart' show kMessageNeedsUpdateText;
 import '../sender/message_content_codec.dart';
 
@@ -116,6 +117,7 @@ DecryptedMessage entryOfStored(
   var shared = '';
   pb.MessageMedia? media;
   var needsUpdate = false;
+  var replyTo = '';
   if (visible && detail == MessageCheckDetail.ok) {
     final decoded = content == null
         ? null
@@ -128,6 +130,7 @@ DecryptedMessage entryOfStored(
       text = decoded.text;
       shared = decoded.sharedPostId;
       media = decoded.media;
+      replyTo = _messageIdOrNone(decoded.replyToMessageId);
     }
   }
   return DecryptedMessage(
@@ -162,6 +165,50 @@ DecryptedMessage entryOfStored(
         : DateTime.fromMicrosecondsSinceEpoch(row.editedAtMicros!, isUtc: true),
     reactions: visible ? reactions : const [],
     needsUpdate: needsUpdate,
+    replyToMessageId: replyTo,
+  );
+}
+
+/// The sender's word: anything may stand there.
+String _messageIdOrNone(String id) => isConversationId(id) ? id : '';
+
+/// What a reply to [messageId] shows of [original], the row this device has
+/// under that id (null: none). `gone` whenever the thread itself would not
+/// show the original as a readable message of someone in it.
+ReplyQuote quoteOf(
+  String messageId,
+  StoredMessage? original, {
+  required int? clearedAtMicros,
+  required int nowMicros,
+}) {
+  final gone = ReplyQuote(messageId: messageId, kind: ReplyQuoteKind.gone);
+  if (original == null ||
+      original.deletedForMe ||
+      original.kind == StoredMessageKind.system ||
+      original.controlKind != StoredMessageControlKind.none ||
+      original.content == null ||
+      (clearedAtMicros != null &&
+          original.createdAtMicros <= clearedAtMicros) ||
+      (original.expiresAtMicros != null &&
+          original.expiresAtMicros! <= nowMicros)) {
+    return gone;
+  }
+  final e = entryOfStored(original);
+  if (e.state != EncryptedMessageState.visible || e.check != MessageCheck.ok) {
+    return gone;
+  }
+  if (e.sharedPostId.isNotEmpty) {
+    return ReplyQuote(
+      messageId: messageId,
+      kind: ReplyQuoteKind.sharedPost,
+      mine: e.mine,
+    );
+  }
+  return ReplyQuote(
+    messageId: messageId,
+    kind: ReplyQuoteKind.text,
+    mine: e.mine,
+    text: snippetOf(e),
   );
 }
 
@@ -326,13 +373,13 @@ ConversationPreview previewOf(
   if (kind != PreviewKind.text) {
     return ConversationPreview(kind: kind, mine: e.mine);
   }
-  if (e.needsUpdate) {
-    return ConversationPreview(
-      kind: kind,
-      text: kMessageNeedsUpdateText,
-      mine: e.mine,
-    );
-  }
+  return ConversationPreview(kind: kind, text: snippetOf(e), mine: e.mine);
+}
+
+/// One line of a readable message: its first line, cut to [kPreviewTextMax]
+/// characters (never inside a surrogate pair).
+String snippetOf(DecryptedMessage e) {
+  if (e.needsUpdate) return kMessageNeedsUpdateText;
   // Branch review n3: the first line that is not blank, trimmed ('' when
   // every line is blank).
   final typed = e.text
@@ -344,10 +391,9 @@ ConversationPreview previewOf(
       ? typed
       : '$kPhotoPreviewMark${typed.isEmpty ? kPhotoPreviewLabel : typed}';
   final runes = firstLine.runes;
-  final text = runes.length <= kPreviewTextMax
+  return runes.length <= kPreviewTextMax
       ? firstLine
       : String.fromCharCodes(runes.take(kPreviewTextMax));
-  return ConversationPreview(kind: kind, text: text, mine: e.mine);
 }
 
 /// One own unsent row (`EncryptedSender.outgoing`, or the starter's pending
@@ -385,6 +431,9 @@ DecryptedMessage entryOfOutgoing(
     text: content.wireOk ? content.text : '',
     sharedPostId: content.wireOk ? content.sharedPostId : '',
     media: content.wireOk ? content.media : null,
+    replyToMessageId: content.wireOk
+        ? _messageIdOrNone(content.replyToMessageId)
+        : '',
     progress: status.progress,
     problem: status.problem,
     error: status.error,

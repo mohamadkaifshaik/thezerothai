@@ -2459,11 +2459,9 @@ void main() {
                 when t.startsWith('round $round '))
               t,
         ];
-        expect(
-          texts.toSet(),
-          {for (var i = 1; i <= written; i++) 'round $round text $i'},
-          reason: 'write $at',
-        );
+        expect(texts.toSet(), {
+          for (var i = 1; i <= written; i++) 'round $round text $i',
+        }, reason: 'write $at');
         expect(texts, hasLength(written), reason: 'write $at: once each');
         for (final m in await stored()) {
           final content = decodeMessageContentLenient(m.content!);

@@ -3002,36 +3002,39 @@ class _Starts extends GroupStarterFixture {
         Future<List<UnreadableOutboxRow>> damaged() async =>
             (await rig.device.vault.outbox()).unreadable;
 
-        test('an unreadable init row is never set aside, however many launches: '
-            'the stored commit settles it, and what waited goes out', () async {
-          await unreadableInit(stored: true);
-          for (var i = 0; i < 4; i++) {
-            rig.clock.advance(const Duration(minutes: 1));
-            await rig.restart();
-            build();
-            await rig.sender.drain(c1);
-            expect((await damaged()).single.hasInit, isTrue);
-            expect(await rig.sender.unreadableRows(c1, peerRef: bobRef), [
-              (key: (await damaged()).single.key, aside: false),
-            ]);
-          }
-          await rig.sender.enqueue(
-            localId: 'local-2',
-            conversationId: c1,
-            text: 'behind it',
-          );
-          await done();
-          expect(rig.server.sends, hasLength(2), reason: 'nothing past it');
+        test(
+          'an unreadable init row is never set aside, however many launches: '
+          'the stored commit settles it, and what waited goes out',
+          () async {
+            await unreadableInit(stored: true);
+            for (var i = 0; i < 4; i++) {
+              rig.clock.advance(const Duration(minutes: 1));
+              await rig.restart();
+              build();
+              await rig.sender.drain(c1);
+              expect((await damaged()).single.hasInit, isTrue);
+              expect(await rig.sender.unreadableRows(c1, peerRef: bobRef), [
+                (key: (await damaged()).single.key, aside: false),
+              ]);
+            }
+            await rig.sender.enqueue(
+              localId: 'local-2',
+              conversationId: c1,
+              text: 'behind it',
+            );
+            await done();
+            expect(rig.server.sends, hasLength(2), reason: 'nothing past it');
 
-          rig.clock.advance(kProvisionalExpiry);
-          await starter.resumeProvisional();
-          await done();
-          expect((await groupOf())!.provisional, isFalse);
-          expect(await damaged(), isEmpty);
-          expect(await rows(), isEmpty);
-          expect(rig.server.sends, hasLength(3), reason: 'the row behind it');
-          rig.unexpected.clear();
-        });
+            rig.clock.advance(kProvisionalExpiry);
+            await starter.resumeProvisional();
+            await done();
+            expect((await groupOf())!.provisional, isFalse);
+            expect(await damaged(), isEmpty);
+            expect(await rows(), isEmpty);
+            expect(rig.server.sends, hasLength(3), reason: 'the row behind it');
+            rig.unexpected.clear();
+          },
+        );
 
         test('an unreadable init the server never got: its group goes, and the '
             'row stays for the user to delete', () async {

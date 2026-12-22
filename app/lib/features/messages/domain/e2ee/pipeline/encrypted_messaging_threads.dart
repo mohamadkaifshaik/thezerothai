@@ -47,6 +47,9 @@ class _Thread {
   final Map<String, (StoredMessage, List<ReactionSummary>, ThreadEntry)>
   _entries = {};
 
+  /// The replies among them, with what they quote.
+  final Map<String, (ThreadEntry, DecryptedMessage)> _replies = {};
+
   /// The conversation id of the last build (null: not known yet).
   String? _id;
 
@@ -110,8 +113,7 @@ class _Thread {
         if (_controller.isClosed) return;
         // m1: a build that ends after the last listener left keeps nothing.
         if (!_controller.hasListener) {
-          _rows.clear();
-          _entries.clear();
+          _forget();
           return;
         }
         if (thread != null) {
@@ -124,6 +126,12 @@ class _Thread {
     } finally {
       _building = null;
     }
+  }
+
+  void _forget() {
+    _rows.clear();
+    _entries.clear();
+    _replies.clear();
   }
 
   void _firstListener() => unawaited(refresh());
@@ -165,8 +173,7 @@ class _Thread {
     _opened = null;
     if (id != null) _impl._pipeline.closed(id);
     _latest = null;
-    _rows.clear();
-    _entries.clear();
+    _forget();
     _again = false;
     _clockAt = null;
     _cancelClock?.call();
@@ -280,12 +287,6 @@ class _Thread {
         security.state != ConversationEncryptionState.pendingRequest &&
         !security.sentRequest;
     final reactions = reactionsOfStored(reactionRows);
-    final shown = {
-      for (final r in rows) r.messageId,
-      for (final r in reactionRows) r.messageId,
-    };
-    _rows.retain(shown);
-    _entries.removeWhere((messageId, _) => !shown.contains(messageId));
     final entries = <ThreadEntry>[];
     final storedIds = <String>{};
     for (final r in page) {
@@ -319,6 +320,17 @@ class _Thread {
       }
     }
     final unreadable = await _unreadable(parts, id);
+    final quoted = await _quote(vault, id, entries, {
+      for (final r in rows) r.messageId: r,
+    }, cleared);
+    final kept = {
+      for (final r in rows) r.messageId,
+      for (final r in reactionRows) r.messageId,
+      ...quoted,
+    };
+    _rows.retain(kept);
+    _entries.removeWhere((messageId, _) => !kept.contains(messageId));
+    _replies.removeWhere((messageId, _) => !kept.contains(messageId));
     return EncryptedThread(
       conversationId: id,
       entries: _newestFirst(entries),
@@ -327,6 +339,49 @@ class _Thread {
       unreadableUnsent: unreadable.all,
       setAsideUnsent: unreadable.aside,
     );
+  }
+
+  /// Gives each reply among [entries] what it replies to: from [held], and
+  /// from the vault for a message further up. Answers the ids read there.
+  Future<Set<String>> _quote(
+    SecureVault vault,
+    String id,
+    List<ThreadEntry> entries,
+    Map<String, StoredMessage> held,
+    int? cleared,
+  ) async {
+    final further = {
+      for (final e in entries)
+        if (e is DecryptedMessage &&
+            e.replyToMessageId.isNotEmpty &&
+            !held.containsKey(e.replyToMessageId))
+          e.replyToMessageId,
+    };
+    final originals = {
+      ...held,
+      if (further.isNotEmpty)
+        for (final r in await vault.messagesById(id, further, cache: _rows))
+          r.messageId: r,
+    };
+    final now = _impl._pipeline.clockNow().microsecondsSinceEpoch;
+    for (var i = 0; i < entries.length; i++) {
+      final e = entries[i];
+      if (e is! DecryptedMessage || e.replyToMessageId.isEmpty) continue;
+      final quote = quoteOf(
+        e.replyToMessageId,
+        originals[e.replyToMessageId],
+        clearedAtMicros: cleared,
+        nowMicros: now,
+      );
+      final before = _replies[e.id];
+      final entry =
+          before != null && identical(before.$1, e) && before.$2.quote == quote
+          ? before.$2
+          : e.withQuote(quote);
+      _replies[e.id] = (e, entry);
+      entries[i] = entry;
+    }
+    return further;
   }
 
   /// The entry of [r], the last build's while neither the row nor its
