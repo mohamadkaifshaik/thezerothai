@@ -1,11 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/vault/secure_vault.dart' show kVaultGroupChatPrefix;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../data/message_outbox.dart' show OutboxLease;
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../../domain/message_disclosure.dart';
 import '../domain/group_chats.dart';
+import '../domain/group_crypto.dart' show GroupOutboxEvent;
 import 'group_copy.dart';
 
 /// The groups of the Messages inbox: every loaded `ListGroups` page (most
@@ -216,8 +221,60 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     this._chats,
     this.groupId, {
     DateTime Function() now = DateTime.now,
+    OutboxLease? drafts,
   }) : _now = now,
-       super(const GroupThreadState());
+       _drafts = drafts,
+       super(const GroupThreadState()) {
+    _outbox = _chats.outboxEvents
+        .where((e) => e.groupId == groupId)
+        .listen(_onOutbox);
+  }
+
+  /// Where the unsent text of the field is kept (null: nowhere).
+  final OutboxLease? _drafts;
+  late final String _draftScope = '$kVaultGroupChatPrefix$groupId';
+
+  String get draft => _drafts?.draftOf(_draftScope) ?? '';
+  void saveDraft(String text) =>
+      _drafts?.save(_draftScope, draft: text, rows: const []);
+
+  /// Tells that [draft] was read from the vault after this screen opened.
+  Listenable? get draftRestored => _drafts?.restored;
+
+  late final StreamSubscription<GroupOutboxEvent> _outbox;
+
+  /// Messages that left the outbox while a [refresh] or [load] ran: its
+  /// answer may be from before them.
+  final Map<String, GroupThreadItem> _sentMeanwhile = {};
+  Future<void> _outboxWork = Future<void>.value();
+
+  void _onOutbox(GroupOutboxEvent event) =>
+      _outboxWork = _outboxWork.then((_) => _showOutbox(event));
+
+  Future<void> _showOutbox(GroupOutboxEvent event) async {
+    try {
+      final sent = event.sent;
+      final item = sent == null ? null : await _chats.itemOf(sent);
+      final queue = await _chats.queue(groupId);
+      if (isClosed) return;
+      if (item != null) _sentMeanwhile[item.id] = item;
+      final dropped = event.dropped;
+      emit(
+        state.copyWith(
+          thread: state.thread?.withQueue(queue, sent: [?item]),
+          notice: dropped == null ? null : groupErrorMessage(dropped),
+        ),
+      );
+      // An edit, a reaction or a timer change: applied to what is shown.
+      if (sent != null && sent.controlMessage) await refresh();
+    } on Object {
+      // The next refresh shows it.
+    }
+  }
+
+  /// [fresh] with what left the outbox while it was read.
+  GroupThread _withSent(GroupThread fresh) =>
+      fresh.withQueue(fresh.queue, sent: _sentMeanwhile.values);
 
   final GroupChats _chats;
   final String groupId;
@@ -300,6 +357,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       return;
     }
     _refreshing = true;
+    _sentMeanwhile.clear();
     try {
       final next = await _chats.refresh(thread);
       if (isClosed) return;
@@ -312,7 +370,9 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       final arrived = next.items.any(
         (i) => !had.contains(i.id) && !i.mine && i.kind != GroupItemKind.system,
       );
-      emit(state.copyWith(thread: keepOlderPages(state.thread, next)));
+      emit(
+        state.copyWith(thread: keepOlderPages(state.thread, _withSent(next))),
+      );
       if (arrived) await _chats.markRead(groupId).catchError((Object _) {});
     } on Object {
       // Offline or refused: the next push, send or open tries again.
@@ -330,15 +390,17 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     _pushTimer?.cancel();
     _expiryTimer?.cancel();
     _retryTimer?.cancel();
+    unawaited(_outbox.cancel());
     return super.close();
   }
 
   Future<void> load() async {
     final gen = ++_loadGeneration;
+    _sentMeanwhile.clear();
     try {
       final fresh = await _chats.open(groupId);
       if (isClosed || gen != _loadGeneration) return;
-      final thread = keepOlderPages(state.thread, fresh);
+      final thread = keepOlderPages(state.thread, _withSent(fresh));
       emit(state.copyWith(loading: false, thread: thread));
       if (thread.group.unreadCount > 0) {
         await _chats.markRead(groupId).catchError((Object _) {});
@@ -381,7 +443,20 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     }
   }
 
-  Future<bool> _run(Future<void> Function(pb.Group group) action) async {
+  /// As [_run], for an [action] that answers whether it only stored something
+  /// to go out: the outbox then tells the rest, and nothing is read again.
+  Future<bool> _runQueued(Future<bool> Function(pb.Group group) action) async {
+    var queued = false;
+    return _run(
+      (g) async => queued = await action(g),
+      refreshAfter: () => !queued,
+    );
+  }
+
+  Future<bool> _run(
+    Future<void> Function(pb.Group group) action, {
+    bool Function()? refreshAfter,
+  }) async {
     final group = state.thread?.group;
     if (group == null || state.sending) return false;
     emit(state.copyWith(sending: true, clearNotice: true));
@@ -389,7 +464,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       await action(group);
       if (isClosed) return true;
       emit(state.copyWith(sending: false));
-      await refresh();
+      if (refreshAfter?.call() ?? true) await refresh();
       return true;
     } on Object catch (e) {
       if (isClosed) return false;
@@ -399,17 +474,39 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }
 
   Future<bool> send(String text, {String replyTo = ''}) =>
-      _run((g) => _chats.send(g, text, replyTo: replyTo));
+      _runQueued((g) => _chats.send(g, text, replyTo: replyTo));
 
   /// Sends the uploaded photo [media] with [caption] (encrypted groups only).
   Future<bool> sendPhoto(
     pb.MessageMedia media, {
     String caption = '',
     String replyTo = '',
-  }) => _run((g) => _chats.send(g, caption, replyTo: replyTo, media: media));
+  }) => _runQueued(
+    (g) => _chats.send(g, caption, replyTo: replyTo, media: media),
+  );
 
   Future<bool> edit(String messageId, String text) =>
-      _run((g) => _chats.edit(g, messageId, text));
+      _runQueued((g) => _chats.edit(g, messageId, text));
+
+  /// "Not sent. Tap to retry" on a message of the outbox.
+  Future<void> retryQueued(String localId) =>
+      _outboxCall(() => _chats.retryQueued(groupId, localId));
+
+  /// What became of it, or null when that failed (a notice says why).
+  Future<UnsentDiscard?> discardQueued(String localId) =>
+      _outboxCall(() => _chats.discardQueued(groupId, localId));
+
+  Future<void> deleteUnreadable(String handle) =>
+      _outboxCall(() => _chats.deleteUnreadable(groupId, handle));
+
+  Future<T?> _outboxCall<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on Object catch (e) {
+      if (!isClosed) emit(state.copyWith(notice: groupErrorMessage(e)));
+      return null;
+    }
+  }
 
   /// Sets or takes back the caller's reaction (no busy state: a reaction
   /// never blocks the composer). False when it failed (a notice says why).
@@ -421,8 +518,13 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     final group = state.thread?.group;
     if (group == null) return false;
     try {
-      await _chats.react(group, messageId, emoji, remove: remove);
-      if (isClosed) return true;
+      final queued = await _chats.react(
+        group,
+        messageId,
+        emoji,
+        remove: remove,
+      );
+      if (isClosed || queued) return true;
       await refresh();
       return true;
     } on Object catch (e) {
@@ -485,13 +587,15 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }
 
   Future<bool> setDisappearingTimer(int ttlSeconds) =>
-      _run((g) => _chats.setDisappearingTimer(g, ttlSeconds));
+      _runQueued((g) => _chats.setDisappearingTimer(g, ttlSeconds));
 
   /// An admin's reset of a stopped group's encryption.
   Future<bool> resetEncryption() => _run(_chats.resetEncryption);
 
-  Future<bool> leave(String ownUserId) =>
-      _run((g) => _chats.leave(g, ownUserId: ownUserId));
+  Future<bool> leave(String ownUserId) => _run((g) async {
+    await _chats.leave(g, ownUserId: ownUserId);
+    _drafts?.drop(_draftScope);
+  });
 
   void clearNotice() {
     if (isClosed) return;

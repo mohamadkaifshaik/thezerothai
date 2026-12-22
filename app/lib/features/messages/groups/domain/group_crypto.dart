@@ -20,12 +20,17 @@ import '../../../keys/domain/device_code.dart' show deviceCode;
 import '../../domain/e2ee/device/device_directory.dart'
     show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
 import '../../domain/e2ee/membership/group_claims.dart' show checkGroupClaims;
+import '../../domain/e2ee/pipeline/pipeline_support.dart' show retryAfterOf;
 import '../../domain/e2ee/receiver/deferred_record.dart' show kDeferredStrikes;
 import '../../domain/e2ee/receiver/mls_control_processor.dart'
     show kMaxEditAgeMicros;
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
+import '../../domain/e2ee/sender/encrypted_sender.dart'
+    show sendErrorName, sendOutcomeUnknown;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import 'group_crypto_ports.dart';
 
+part 'group_outbox.dart';
 part 'group_repair.dart';
 part 'welcome_inbox.dart';
 
@@ -169,6 +174,9 @@ class GroupSyncReport {
 ///   a removal commit goes first).
 /// - A message's sender device must be one of the sender's devices as the
 ///   server lists them, otherwise it is stored as `unverified`.
+/// - A message of the outbox ([GroupOutbox]) is stored before it is encrypted,
+///   and as encrypted before it is sent; every try sends the same bytes under
+///   the same key.
 /// - An engine failure that may pass never costs a message: what failed is
 ///   tried again, a few times ([kDeferredStrikes]) while the engine answers
 ///   otherwise and without limit while it does not.
@@ -226,7 +234,23 @@ class GroupCrypto {
     _welcomes.clearSession();
     _ownDevicesCache = null;
     _ownDevicesAt = null;
+    _session++;
+    _drains.clear();
+    _drainAgain.clear();
+    _sendErrors.clear();
   }
+
+  // What [GroupOutbox] keeps in memory.
+
+  /// Counts the sessions: a drain of an earlier one stops at its next step.
+  int _session = 0;
+  final Map<String, Future<GroupDrain>> _drains = {};
+  final Set<String> _drainAgain = {};
+
+  /// The typed refusal of a row, by its local id (its name is stored).
+  final Map<String, AppException> _sendErrors = {};
+  final StreamController<GroupOutboxEvent> _outboxEvents =
+      StreamController.broadcast();
 
   static const String _createLock = '\u0000create';
 
@@ -609,7 +633,11 @@ class GroupCrypto {
         ),
       ),
     );
-    await _store.write(() => _store.deleteGroup(groupId));
+    await _store.write(() async {
+      await _store.deleteGroup(groupId);
+      await _store.clearOutbox(groupId);
+      await _store.deleteSnapshot(groupId);
+    });
     return group;
   });
 
@@ -713,20 +741,9 @@ class GroupCrypto {
   }) async {
     final commitment = reportCommitment(content);
     for (var attempt = 0; attempt < kGroupStaleRetries; attempt++) {
-      final report = await _syncLocked(groupId);
-      if (!report.joined) {
-        throw const GroupCryptoException(GroupCryptoFailure.notJoined);
-      }
-      var group = report.group ?? await _api.getGroup(groupId);
-      if (group.pendingRemovalDeviceIds.isNotEmpty) {
-        await _commitRemovalsLocked(groupId, group);
-        group = await _api.getGroup(groupId);
-      }
+      final group = await _prepareToSend(groupId);
+      if (group == null) continue;
       final local = await _local(groupId);
-      if (!(await verify(group, state: local.state)).trusted) {
-        throw const GroupCryptoException(GroupCryptoFailure.untrusted);
-      }
-      if (!_isCurrent(group, local)) continue;
 
       // The ratchet moved: persist both the advanced MLS state and a durable
       // pending-send record in the same vault transaction so a dropped network
@@ -772,6 +789,26 @@ class GroupCrypto {
       return sent;
     }
     throw const GroupCryptoException(GroupCryptoFailure.busy);
+  }
+
+  /// Everything an encrypt needs: caught up, the devices of people who left
+  /// removed, no device that belongs to nobody. Answers the group; null when
+  /// it moved on meanwhile (try again).
+  Future<pb.Group?> _prepareToSend(String groupId) async {
+    final report = await _syncLocked(groupId);
+    if (!report.joined) {
+      throw const GroupCryptoException(GroupCryptoFailure.notJoined);
+    }
+    var group = report.group ?? await _api.getGroup(groupId);
+    if (group.pendingRemovalDeviceIds.isNotEmpty) {
+      await _commitRemovalsLocked(groupId, group);
+      group = await _api.getGroup(groupId);
+    }
+    final local = await _local(groupId);
+    if (!(await verify(group, state: local.state)).trusted) {
+      throw const GroupCryptoException(GroupCryptoFailure.untrusted);
+    }
+    return _isCurrent(group, local) ? group : null;
   }
 
   // ------------------------------------------------------------------ sync
@@ -1033,6 +1070,12 @@ class GroupCrypto {
         await _keepOwn(groupId, group, m, p);
         return _Opened.stored;
       }
+      for (final r in (await _store.outbox(groupId)).rows) {
+        final sent = r.ciphertext;
+        if (sent == null || _ciphertextDigest(sent) != digest) continue;
+        await _keepOwnRow(groupId, group, m, r);
+        return _Opened.stored;
+      }
     }
     final at = await _local(groupId);
     final pair = _pairOf(m);
@@ -1259,6 +1302,20 @@ class GroupCrypto {
   Future<List<GroupEdit>> edits(String groupId, String messageId) =>
       _store.edits(groupId, messageId);
 
+  /// [m], which the server no longer has the text of.
+  static GroupStoredMessage _removedRow(String groupId, pb.GroupMessage m) =>
+      GroupStoredMessage(
+        groupId: groupId,
+        messageId: m.id,
+        createdAtMicros: _micros(m.createdAt.toDateTime()),
+        mine: m.fromSelf,
+        epoch: m.mlsEpoch.toInt(),
+        generation: _pairOf(m).generation,
+        state: m.unsent
+            ? GroupMessageLocalState.removed
+            : GroupMessageLocalState.undecryptable,
+      );
+
   Future<bool> _tombstone(String groupId, pb.GroupMessage m) async {
     final old = await _store.message(groupId, m.id);
     if (old != null && old.state == GroupMessageLocalState.removed) {
@@ -1269,21 +1326,7 @@ class GroupCrypto {
         old.state == GroupMessageLocalState.visible) {
       return false; // the ciphertext expired on the server; the local copy stays
     }
-    await _store.write(
-      () => _store.putMessage(
-        GroupStoredMessage(
-          groupId: groupId,
-          messageId: m.id,
-          createdAtMicros: _micros(m.createdAt.toDateTime()),
-          mine: m.fromSelf,
-          epoch: m.mlsEpoch.toInt(),
-          generation: _pairOf(m).generation,
-          state: m.unsent
-              ? GroupMessageLocalState.removed
-              : GroupMessageLocalState.undecryptable,
-        ),
-      ),
-    );
+    await _store.write(() => _store.putMessage(_removedRow(groupId, m)));
     return true;
   }
 

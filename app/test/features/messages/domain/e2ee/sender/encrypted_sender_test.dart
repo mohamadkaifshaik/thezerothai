@@ -2369,6 +2369,118 @@ void main() {
     });
   });
 
+  group('the app is killed (P0.4)', () {
+    /// The messages the server holds, by the bytes that went out: a kept
+    /// answer or a lost one counts, a second try of the same key does not.
+    Set<String> storedKeys() => {for (final s in rig.server.sends) s.key};
+
+    test('before each write of three sends: nothing lost, nothing twice, and a '
+        'key never goes out with other bytes', () async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      var writes = 0;
+      Future<int> sendAll(int round, int? killAt) async {
+        writes = 0;
+        var dead = false;
+        rig.device.onWriteAsked = () {
+          if (writes++ == killAt) {
+            dead = true;
+            // Nothing leaves a dead app either.
+            rig.server.onCall = (_) async =>
+                throw const NetworkException('dead');
+          }
+          if (dead) rig.device.failNextWriteAsked = true;
+        };
+        var written = 0;
+        for (var i = 1; i <= 3; i++) {
+          try {
+            await rig.sender.enqueue(
+              localId: 'k$round-$i',
+              conversationId: _c1,
+              text: 'round $round text $i',
+            );
+            written++;
+          } on Object {
+            break;
+          }
+        }
+        await rig.sender.settled(_c1);
+        rig.device.onWriteAsked = null;
+        rig.device.failNextWriteAsked = false;
+        rig.server.onCall = null;
+        return written;
+      }
+
+      await sendAll(0, null);
+      final steps = writes;
+      expect(steps, greaterThanOrEqualTo(9), reason: 'three for each');
+      for (var at = 0; at < steps; at++) {
+        final round = at + 1;
+        final written = await sendAll(round, at);
+        await rig.restart();
+        await drain();
+        expect(await outbox(), isEmpty, reason: 'write $at');
+        final texts = [
+          for (final m in await stored())
+            if (textOf(m.content!) case final t
+                when t.startsWith('round $round '))
+              t,
+        ];
+        expect(
+          texts.toSet(),
+          {for (var i = 1; i <= written; i++) 'round $round text $i'},
+          reason: 'write $at',
+        );
+        expect(texts, hasLength(written), reason: 'write $at: once each');
+      }
+      final byKey = <String, RigSend>{};
+      for (final s in rig.server.sends) {
+        expect(
+          byKey.putIfAbsent(s.key, () => s).same(s),
+          isTrue,
+          reason: 'other bytes under a used key',
+        );
+      }
+      expect(storedKeys(), hasLength((await stored()).length));
+      rig.unexpected.clear();
+    });
+
+    test('the vault locks while the answer is on its way: the same bytes '
+        'again, and one message', () async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      // From the send on, no write is made any more.
+      rig.server.beforeSend = (_) async {
+        rig.device.onWriteAsked = () => rig.device.failNextWriteAsked = true;
+      };
+      await send('l1', 'hello');
+      rig.server.beforeSend = null;
+      rig.device.onWriteAsked = null;
+      rig.device.failNextWriteAsked = false;
+      expect((await outbox()).single.stage, OutboxStage.encrypted);
+      expect(await stored(), isEmpty);
+      await rig.restart();
+      await drain();
+      expect(await outbox(), isEmpty);
+      expect((await stored()).map((m) => textOf(m.content!)), ['hello']);
+      final sends = rig.server.sends;
+      expect(sends, hasLength(2));
+      expect(sends.last.same(sends.first), isTrue);
+      rig.unexpected.clear();
+    });
+
+    test('with the vault locked nothing is written, and the caller is '
+        'told', () async {
+      await setUpJoined();
+      rig.device.cipher.unavailable = true;
+      await expectLater(send('l1'), throwsA(anything));
+      rig.device.cipher.unavailable = false;
+      expect(await outbox(), isEmpty);
+      expect(rig.server.sends, isEmpty);
+      rig.unexpected.clear();
+    });
+  });
+
   group('an unreadable outbox row', () {
     test('stops the drain as unavailable, is reported once, and nothing is '
         'sent past it', () async {

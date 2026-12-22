@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:uuid/uuid.dart';
 
 import '../core/crypto/crypto_engine.dart';
@@ -28,6 +29,8 @@ import 'session_wiring.dart';
 /// - On each vault open, a create a killed launch left unanswered is sent
 ///   again and waiting welcomes are joined (after the device keys' and the
 ///   direct-message pipeline's hooks, registered before this one).
+/// - What waits in the groups' outbox goes out after that, and again when the
+///   network ([onlineChanges]) or the app comes back.
 /// - A group push or sync nudge pulls that group.
 GroupChats buildGroupChats({
   required ApiClient apiClient,
@@ -40,6 +43,7 @@ GroupChats buildGroupChats({
   bool Function()? encryptionRequired,
   void Function(Object error, StackTrace stack)? onUnexpectedError,
   void Function()? onExpiringStored,
+  Stream<bool>? onlineChanges,
 }) {
   const uuid = Uuid();
   Future<String> newKey() async => uuid.v4();
@@ -83,6 +87,10 @@ GroupChats buildGroupChats({
         onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm),
     encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
+    outboxOn: () => onboardingBloc.state.enabledFeatures.contains(
+      kFeatureGroupsOutbox,
+    ),
+    onUnexpectedError: onUnexpectedError,
   );
   var lastUserId = onboardingBloc.state.myUserId;
   final pushes = GroupPushRefresh(
@@ -128,9 +136,21 @@ GroupChats buildGroupChats({
           } on Object catch (e, s) {
             onUnexpectedError?.call(e, s);
           }
+          if (session != pushes.session) return;
+          // What an earlier launch wrote and did not send.
+          await chats.drainAll();
         }),
       );
     });
+    void drain() {
+      if (groupsOn()) unawaited(chats.drainAll());
+    }
+
+    // Both live as long as the app.
+    onlineChanges?.listen((online) {
+      if (online) drain();
+    });
+    AppLifecycleListener(onResume: drain);
     var previous = pushCubit.state.groupPushes;
     pushCubit.stream.listen((state) {
       final grew = state.groupPushes > previous;

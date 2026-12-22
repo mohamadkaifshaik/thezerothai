@@ -20,6 +20,8 @@ import '../../domain/message_controls.dart'
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
+import '../../presentation/e2ee/encryption_copy.dart' show unsentDiscardText;
+import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
@@ -124,6 +126,37 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    _cubit = context.read<GroupThreadCubit>();
+    _controller
+      ..text = _cubit.draft
+      ..addListener(_saveDraft);
+    _cubit.draftRestored?.addListener(_restoreDraft);
+  }
+
+  late final GroupThreadCubit _cubit;
+
+  /// The field is kept as this group's draft, except while it holds an edit.
+  void _saveDraft() {
+    if (_editing == null) _cubit.saveDraft(_controller.text);
+  }
+
+  /// The vault opened after this screen did. What was typed since stays.
+  void _restoreDraft() {
+    if (_editing == null && _controller.text.isEmpty) _showDraft();
+  }
+
+  void _showDraft() {
+    final text = _cubit.draft;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// Ends an edit: the field gets back the draft it held before.
+  void _endEdit() {
+    _editing = null;
+    _showDraft();
   }
 
   @override
@@ -138,6 +171,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     _sideColumn.dispose();
     _scroll.dispose();
     _composerFocus.dispose();
+    _cubit.draftRestored?.removeListener(_restoreDraft);
     _controller.dispose();
     super.dispose();
   }
@@ -250,9 +284,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         : await cubit.send(text, replyTo: _replyTo?.id ?? '');
     if (ok && mounted) {
       setState(() {
-        _controller.clear();
         _replyTo = null;
-        _editing = null;
+        if (editing != null) {
+          _endEdit();
+        } else {
+          _controller.clear();
+        }
       });
       _jumpToNewest();
     }
@@ -439,8 +476,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     if (item.kind != GroupItemKind.text) return;
     setState(() {
       _replyTo = item;
-      if (_editing != null) _controller.clear();
-      _editing = null;
+      if (_editing != null) _endEdit();
     });
     _composerFocus.requestFocus();
   }
@@ -533,14 +569,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
               final blocked =
                   thread.encrypted &&
                   (!thread.joined || !(thread.trust?.trusted ?? true));
+              final shown = thread.shown;
               final rows = buildGroupFeed(
-                thread.items,
+                shown,
+                queue: thread.queue,
                 unreadFromId: _unreadFrom,
                 unreadCount: _unreadCount,
                 historyComplete: thread.nextPageToken.isEmpty,
                 encrypted: thread.encrypted,
               );
-              final byId = {for (final i in thread.items) i.id: i};
+              final byId = {for (final i in shown) i.id: i};
               // A new message shifts every index: the keyed lookup lets each
               // row keep its element (and a loaded photo) instead of
               // rebuilding the whole visible feed.
@@ -653,10 +691,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                                 title: 'Editing message',
                                 text: _editing!.text,
                                 color: context.appColors.accentText,
-                                onClose: () => setState(() {
-                                  _controller.clear();
-                                  _editing = null;
-                                }),
+                                onClose: () => setState(_endEdit),
                               )
                             else if (_replyTo != null)
                               _ComposerBanner(
@@ -708,6 +743,13 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
             ownUserId: widget.ownUserId,
           ),
         );
+      case GroupFeedUnreadable():
+        return UnreadableUnsentRow(
+          setAside: row.aside,
+          onDelete: () => unawaited(cubit.deleteUnreadable(row.handle)),
+        );
+      case GroupFeedOutgoing():
+        return _outgoing(context, cubit, thread, row, byId);
       case GroupFeedMessage():
         final canReply =
             row.item.kind == GroupItemKind.text && _canSend(thread);
@@ -745,6 +787,88 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   static bool _canSend(GroupThread thread) =>
       !thread.encrypted || (thread.joined && (thread.trust?.trusted ?? true));
 
+  /// A message that waits in the outbox: the same bubble, dimmed, with its
+  /// state and what can be done about it.
+  Widget _outgoing(
+    BuildContext context,
+    GroupThreadCubit cubit,
+    GroupThread thread,
+    GroupFeedOutgoing row,
+    Map<String, GroupThreadItem> byId,
+  ) {
+    final message = row.message;
+    return MessageBubble.group(
+      id: message.localId,
+      own: true,
+      text: message.text,
+      at: message.at,
+      peerName: 'You',
+      now: widget.now(),
+      firstOfGroup: row.firstOfRun,
+      lastOfGroup: row.lastOfRun,
+      onOpenLink: (uri) => unawaited(_openLink(uri)),
+      quote: _quote(context, thread.group, message.replyToMessageId, byId),
+      photo: message.media == null
+          ? null
+          : ChatImageView(
+              key: ValueKey('photo-${message.media!.objectId}'),
+              scope: ChatScope.group(thread.group.id),
+              media: message.media!,
+            ),
+      progress: message.progress,
+      problem: message.problem,
+      sendError: message.error,
+      onRetry: (id) => unawaited(cubit.retryQueued(id)),
+      onDiscard: (id) => unawaited(_discard(cubit, id)),
+    );
+  }
+
+  /// One discard per message at a time: a double tap asks once.
+  final Set<String> _discarding = {};
+
+  Future<void> _discard(GroupThreadCubit cubit, String localId) async {
+    if (!_discarding.add(localId)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final answer = await cubit.discardQueued(localId);
+      final line = answer == null ? null : unsentDiscardText(answer);
+      if (line != null) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(line)));
+      }
+    } finally {
+      _discarding.remove(localId);
+    }
+  }
+
+  BubbleQuote? _quote(
+    BuildContext context,
+    pb.Group group,
+    String replyId,
+    Map<String, GroupThreadItem> byId,
+  ) {
+    if (replyId.isEmpty) return null;
+    final original = byId[replyId];
+    return BubbleQuote(
+      author: original == null
+          ? kGroupReplyEarlier
+          : groupNameOf(
+              group,
+              original.message.senderId,
+              ownUserId: widget.ownUserId,
+            ),
+      text: original == null
+          ? kGroupReplyNotLoaded
+          : original.kind == GroupItemKind.text
+          ? groupItemSnippet(original)
+          : kGroupMessageUnreadable,
+      color: original == null || original.mine
+          ? null
+          : groupSenderColor(context, original.message.senderId),
+    );
+  }
+
   Widget _bubble(
     BuildContext context,
     GroupThreadCubit cubit,
@@ -766,28 +890,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
       GroupItemKind.waiting => kGroupMessageWaiting,
       GroupItemKind.system => '',
     };
-    BubbleQuote? quote;
     final replyId = item.replyToMessageId;
-    if (replyId.isNotEmpty && !placeholder) {
-      final original = byId[replyId];
-      quote = BubbleQuote(
-        author: original == null
-            ? kGroupReplyEarlier
-            : groupNameOf(
-                group,
-                original.message.senderId,
-                ownUserId: widget.ownUserId,
-              ),
-        text: original == null
-            ? kGroupReplyNotLoaded
-            : original.kind == GroupItemKind.text
-            ? groupItemSnippet(original)
-            : kGroupMessageUnreadable,
-        color: original == null || original.mine
-            ? null
-            : groupSenderColor(context, original.message.senderId),
-      );
-    }
+    final quote = placeholder ? null : _quote(context, group, replyId, byId);
     final member = _member(group, senderId);
     return MessageBubble.group(
       id: item.id,

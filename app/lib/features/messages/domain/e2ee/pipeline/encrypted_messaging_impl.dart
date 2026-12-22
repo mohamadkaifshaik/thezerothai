@@ -26,6 +26,7 @@ import '../sender/mls_envelope.dart';
 import 'pipeline_support.dart' show hexOf, kServerRequestDeadline, randomOf;
 import '../conversation/thread_view.dart';
 import '../sync/receipt_coordinator.dart';
+import '../sync/vault_receipt_store.dart';
 
 part 'encrypted_messaging_controls.dart';
 part 'encrypted_messaging_reads.dart';
@@ -71,7 +72,9 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       sendReceipt: _sendReceipt,
       isReadReceiptsEnabled: (_) => _readReceiptsOn(),
       debounce: receiptDebounce,
+      store: VaultReceiptStore(_session),
     );
+    _pipeline.partsBuilt.listen((_) => unawaited(_receipts.restore()));
     _pipeline.onPeerMessageStored = (id, mid, at) => _receipts.noteDelivered(
       id,
       messageId: mid,
@@ -143,6 +146,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     final had = _vaultSeen != null;
     _vaultSeen = v;
     if (!had) return;
+    _receipts.reset();
     final threads = [..._threads.values];
     _threads.clear();
     _bound.clear();

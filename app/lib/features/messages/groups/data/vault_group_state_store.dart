@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../core/crypto/mls_derivations.dart'
+    show expectedGroupMessageId;
 import '../../../../core/crypto/mls_pair.dart';
 import '../../../../core/vault/secure_vault.dart';
 import '../../../../core/vault/vault_session.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../domain/e2ee/receiver/message_edits.dart';
+import '../../domain/e2ee/sender/outbox_quarantine.dart';
 import '../domain/group_crypto_ports.dart';
 
 /// The prefix of a group chat's id in the device's encrypted storage. One-to-one
@@ -36,6 +39,10 @@ const String kVaultSettingGroupRepairPrefix = 'messages.groups.repair.';
 const String kVaultSettingGroupRetriesPrefix = 'messages.groups.retries.';
 const String kVaultSettingGroupPendingResetPrefix =
     'messages.groups.pendingReset.';
+
+/// Prefix of the per-group vault setting with the group as last read (its name
+/// and members), so its thread opens while the server cannot be reached.
+const String kVaultSettingGroupSnapshotPrefix = 'messages.groups.snapshot.';
 
 /// Retry counts kept per group; past it the oldest go (their next failure
 /// counts from one again).
@@ -592,6 +599,133 @@ class VaultGroupStateStore implements GroupStateStore {
     if (next.length == existing.length) return;
     await _writePendingSends(groupId, next);
   }
+
+  late final OutboxQuarantine _quarantine = OutboxQuarantine(session: _session);
+
+  @override
+  Future<GroupOutboxRead> outbox(String groupId) async {
+    final v = _vault;
+    final read = await v.outbox(conversationId: groupVaultId(groupId));
+    final aside = read.unreadable.isEmpty
+        ? const <String>{}
+        : await _quarantine.setAside(v);
+    return GroupOutboxRead(
+      [
+        for (final r in read.items)
+          GroupOutboxRow(
+            key: r.idempotencyKey,
+            localId: r.localId,
+            content: r.content,
+            createdAtMicros: r.createdAtMicros,
+            generation: r.generation,
+            epoch: r.epoch,
+            ciphertext: r.stage == OutboxStage.groupEncrypted
+                ? r.ciphertext
+                : null,
+            reportCommitment: r.stage == OutboxStage.groupEncrypted
+                ? r.reportCommitment
+                : null,
+            attempts: r.attempts,
+            lastError: r.lastError,
+          ),
+      ],
+      [
+        for (final r in read.unreadable)
+          (key: r.key, aside: aside.contains(r.key)),
+      ],
+    );
+  }
+
+  @override
+  Future<void> reviewOutbox(String groupId) async {
+    final v = _vault;
+    final id = groupVaultId(groupId);
+    final read = await v.outbox(conversationId: id);
+    if (read.unreadable.isEmpty) return;
+    await _quarantine.review(v, id, read.unreadable);
+  }
+
+  @override
+  Future<List<String>> outboxGroups() async => [
+    for (final id in await _vault.outboxGroupChats())
+      id.substring(kGroupVaultPrefix.length),
+  ];
+
+  @override
+  Future<void> putOutbox(String groupId, GroupOutboxRow row) => _tx.putOutbox(
+    OutboxItem(
+      idempotencyKey: row.key,
+      localId: row.localId,
+      expectedMessageId: expectedGroupMessageId(_vault.uid, groupId, row.key),
+      conversationId: groupVaultId(groupId),
+      generation: row.generation,
+      epoch: row.epoch,
+      ciphertext: row.ciphertext ?? Uint8List(0),
+      reportCommitment: row.reportCommitment ?? Uint8List(0),
+      content: row.content,
+      createdAtMicros: row.createdAtMicros,
+      stage: row.encrypted
+          ? OutboxStage.groupEncrypted
+          : OutboxStage.groupPlain,
+      attempts: row.attempts,
+      lastError: row.lastError,
+    ),
+  );
+
+  @override
+  Future<void> deleteOutbox(String key) async {
+    await _tx.deleteOutbox(key);
+    await OutboxQuarantine.forgetIn(_vault, _tx, key);
+  }
+
+  @override
+  Future<void> clearOutbox(String groupId) async {
+    final read = await _vault.outbox(conversationId: groupVaultId(groupId));
+    for (final r in read.items) {
+      await deleteOutbox(r.idempotencyKey);
+    }
+    for (final r in read.unreadable) {
+      await deleteOutbox(r.key);
+    }
+  }
+
+  @override
+  Future<bool> confirmStored(String key) => _vault.confirmStored(key);
+
+  @override
+  Future<void> holdOutbox(String key, DateTime until, Duration delay) =>
+      _tx.holdOutbox(key, until, delay);
+
+  @override
+  Future<Duration?> outboxHold(String key, DateTime now) async =>
+      OutboxRetryHolds.decode(await _vault.setting(OutboxRetryHolds.settingKey))
+          .remaining(key, now);
+
+  @override
+  Future<Map<String, pb.Group>> snapshots() async {
+    final out = <String, pb.Group>{};
+    for (final e in (await _vault.settings(
+      kVaultSettingGroupSnapshotPrefix,
+    )).entries) {
+      try {
+        final group = pb.Group.fromBuffer(e.value);
+        if (group.id.isNotEmpty) out[group.id] = group;
+      } on Object {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> putSnapshot(pb.Group group) => _tx.putSetting(
+    '$kVaultSettingGroupSnapshotPrefix${group.id}',
+    group.writeToBuffer(),
+  );
+
+  @override
+  Future<void> deleteSnapshot(String groupId) =>
+      _tx.deleteSettings('$kVaultSettingGroupSnapshotPrefix$groupId');
 
   GroupStoredMessage _fromStored(String groupId, StoredMessage m) =>
       GroupStoredMessage(

@@ -162,17 +162,41 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
          _restore(
            outbox.lease(),
            conversationId ?? MessageOutbox.draftScope(recipientUserId!),
+           encrypted: encrypted != null && (encryptedChat?.call() ?? false),
          ),
-       );
+       ) {
+    _outbox.restored.addListener(_onRestored);
+  }
 
-  static MessageComposerState _restore(OutboxLease outbox, String scope) {
+  static MessageComposerState _restore(
+    OutboxLease outbox,
+    String scope, {
+    required bool encrypted,
+  }) {
     return MessageComposerState(
-      draft: analyzePostDraft(outbox.draftOf(scope)),
+      draft: analyzeMessageDraft(outbox.draftOf(scope), encrypted: encrypted),
       outgoing: outbox.rowsOf(scope),
     );
   }
 
   final OutboxLease _outbox;
+
+  /// The vault opened after this screen did, and brought back what an earlier
+  /// launch left here. The outbox restores nothing over what was typed since.
+  void _onRestored() {
+    if (isClosed || state.sendPending) return;
+    final draft = _outbox.draftOf(_scope);
+    final rows = _outbox.rowsOf(_scope);
+    if (state.draft.text.isNotEmpty || state.outgoing.isNotEmpty) return;
+    if (draft.isEmpty && rows.isEmpty) return;
+    emit(state.copyWith(draft: _analyze(draft), outgoing: rows));
+  }
+
+  @override
+  Future<void> close() {
+    _outbox.restored.removeListener(_onRestored);
+    return super.close();
+  }
 
   String get _scope =>
       _conversationId ?? MessageOutbox.draftScope(recipientUserId!);

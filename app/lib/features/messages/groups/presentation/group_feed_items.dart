@@ -33,6 +33,34 @@ class GroupFeedMessage extends GroupFeedRow {
   String get key => 'message-${item.id}';
 }
 
+/// A message of this device the server does not have yet, below everything
+/// else whatever its time.
+class GroupFeedOutgoing extends GroupFeedRow {
+  const GroupFeedOutgoing(
+    this.message, {
+    required this.firstOfRun,
+    required this.lastOfRun,
+  });
+
+  final GroupOutgoing message;
+  final bool firstOfRun;
+  final bool lastOfRun;
+
+  @override
+  String get key => 'outgoing-${message.localId}';
+}
+
+/// A message of this device that does not open any more and was not sent.
+class GroupFeedUnreadable extends GroupFeedRow {
+  const GroupFeedUnreadable(this.handle, {required this.aside});
+
+  final String handle;
+  final bool aside;
+
+  @override
+  String get key => handle;
+}
+
 /// A centred pill: created, renamed, added, removed, left, admin.
 class GroupFeedSystem extends GroupFeedRow {
   const GroupFeedSystem(this.item);
@@ -86,13 +114,15 @@ DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 /// each within [kGroupRunGap] of the one before, with no system line or
 /// unread divider between them. [unreadFromId] places the unread divider
 /// above that message ([unreadCount] is its number). [historyComplete] adds
-/// the encryption note at the top. Pure, for tests.
+/// the encryption note at the top; [queue] goes below the newest message.
+/// Pure, for tests.
 List<GroupFeedRow> buildGroupFeed(
   List<GroupThreadItem> oldestFirst, {
   String? unreadFromId,
   int unreadCount = 0,
   bool historyComplete = true,
   bool encrypted = false,
+  GroupQueue queue = const GroupQueue(),
 }) {
   final rows = <GroupFeedRow>[];
   if (historyComplete) rows.add(GroupFeedEncryptionNote(encrypted: encrypted));
@@ -132,6 +162,19 @@ List<GroupFeedRow> buildGroupFeed(
         lastOfRun: i == oldestFirst.length - 1 || breaks(i + 1),
       ),
     );
+  }
+  final waiting = queue.messages;
+  for (var i = 0; i < waiting.length; i++) {
+    rows.add(
+      GroupFeedOutgoing(
+        waiting[i],
+        firstOfRun: i == 0,
+        lastOfRun: i == waiting.length - 1,
+      ),
+    );
+  }
+  for (final u in queue.unreadable) {
+    rows.add(GroupFeedUnreadable(u.handle, aside: u.aside));
   }
   return rows.reversed.toList(growable: false);
 }

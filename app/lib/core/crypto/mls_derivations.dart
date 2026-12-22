@@ -65,6 +65,19 @@ String expectedMessageId(String authUid, String idempotencyKey) {
   return _hex(d.bytes).substring(0, 32);
 }
 
+/// The same for a group send (the server's `GroupMessageID`): the group's id
+/// is part of what is hashed.
+String expectedGroupMessageId(
+  String authUid,
+  String groupId,
+  String idempotencyKey,
+) {
+  final d = sha256.convert(
+    utf8.encode('$authUid|SendGroupMessage|$groupId|$idempotencyKey'),
+  );
+  return _hex(d.bytes).substring(0, 32);
+}
+
 /// SHA-256(ascii "dz-report-v1" || contentBytes); 32 bytes.
 Uint8List reportCommitment(Uint8List contentBytes) {
   final input = BytesBuilder(copy: false)

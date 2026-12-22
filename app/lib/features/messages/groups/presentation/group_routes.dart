@@ -10,6 +10,7 @@ import '../../../graph/data/graph_repository.dart';
 import '../../../notifications/presentation/bloc/push_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/following_people_source.dart';
+import '../../data/messaging_repository.dart';
 import '../../domain/conversation_id.dart';
 import '../../presentation/thread_route_page.dart';
 import '../domain/group_chats.dart';
@@ -114,8 +115,11 @@ class _GroupPage extends StatelessWidget {
     }
     final ownUserId = _ownUserId(context);
     return BlocProvider(
-      create: (context) =>
-          GroupThreadCubit(context.read<GroupChats>(), groupId)..load(),
+      create: (context) => GroupThreadCubit(
+        context.read<GroupChats>(),
+        groupId,
+        drafts: context.read<MessagingRepository?>()?.outbox.lease(),
+      )..load(),
       // A push or sync nudge for this group applies what changed (coalesced;
       // the sync is shared with GroupChats.onPush's).
       child: BlocListener<PushCubit, PushState>(
