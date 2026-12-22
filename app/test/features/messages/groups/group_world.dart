@@ -751,6 +751,9 @@ class FakeGroupServer {
   /// Thrown at the next lists of messages, one each.
   final List<AppException> refuseLists = [];
 
+  /// Whose messages the caller blocked.
+  String? hideSender;
+
   /// Since tokens are no longer taken (they expire).
   bool refuseSince = false;
 
@@ -1023,7 +1026,7 @@ class FakeGroupServer {
     final since = r.sinceToken.isEmpty ? 0 : int.parse(r.sinceToken);
     final rows = [
       for (final m in g.messages)
-        if (m.changedAt > since) m,
+        if (m.changedAt > since && m.sender != hideSender) m,
     ]..sort((a, b) => a.changedAt.compareTo(b.changedAt));
     final out = [for (final m in rows) _msgFor(g, m, uid)];
     return pb.ListGroupMessagesResponse(

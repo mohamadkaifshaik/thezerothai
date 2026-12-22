@@ -135,7 +135,7 @@ void main() {
     );
     final cubit = GroupThreadCubit(chats, kGroupId);
     addTearDown(cubit.close);
-    chats.refreshed = GroupThread(
+    chats.thread = GroupThread(
       group: aGroup(encrypted: true, unread: 1),
       items: [textItem('m1', 'from the vault'), textItem('m2', 'new')],
     );

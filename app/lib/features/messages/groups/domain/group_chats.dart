@@ -676,7 +676,9 @@ class GroupChats {
   /// The thread of [groupId] from this device's storage alone, with no call to
   /// the server: the page it last read, what arrived since (a push), and what
   /// waits to go out. Null when the group was never opened here, or the vault
-  /// is not open. [refresh] continues from it.
+  /// is not open. It is only for the first look: [open] follows, because what
+  /// the server shows may have changed in ways no list of changes tells (a
+  /// member was blocked meanwhile).
   Future<GroupThread?> openStored(String groupId) async {
     final crypto = _crypto;
     if (crypto == null) return null;
@@ -751,12 +753,12 @@ class GroupChats {
   /// arrived (or the sync brought it).
   ///
   /// Answers [current] itself when nothing changed, and null when a full
-  /// [open] is needed: no token or one the server no longer takes, or more
+  /// [open] is needed: a [GroupThread.stored] one, no token or one the server no longer takes, or more
   /// changes than one since page holds (a gap).
   Future<GroupThread?> refresh(GroupThread current) async {
     final source = current.source;
     final since = source?.page.sinceToken ?? current.sinceToken;
-    if (since.isEmpty) return null;
+    if (since.isEmpty || current.stored) return null;
     final groupId = current.group.id;
     final encrypted = current.encrypted;
     final crypto = encrypted ? _crypto : null;
@@ -812,7 +814,6 @@ class GroupChats {
     }
     if (crypto != null && joined && (groupFresh || !current.joined)) {
       trust = await crypto.verify(group);
-      if (current.stored) _upkeep(crypto, group, trust);
     }
     final byId = <String, GroupThreadItem>{
       for (final i in current.items) i.id: i,

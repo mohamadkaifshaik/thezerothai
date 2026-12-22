@@ -432,9 +432,13 @@ void _scenario() {
     () async {
       final line = _Groups(w, c1.device);
       await line.chats.open(gid);
-      var thread = (await line.chats.openStored(gid))!;
-      expect(thread.items, isNotEmpty);
-      thread = (await line.chats.refresh(thread))!;
+      final stored = (await line.chats.openStored(gid))!;
+      expect(stored.items, isNotEmpty);
+      var thread = await line.chats.open(gid);
+      expect(
+        [for (final i in stored.items) i.id],
+        [for (final i in thread.items) i.id],
+      );
       expect(thread.settled, isTrue);
 
       line.repository.lists = 0;

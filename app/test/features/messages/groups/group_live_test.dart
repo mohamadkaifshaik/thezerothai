@@ -238,6 +238,17 @@ void main() {
     await cubit.close();
   });
 
+  test('someone blocked while away: their messages are gone once the server '
+      'answered', () async {
+    await history(2);
+    await chats.open(gid);
+    server.hideSender = 'bob';
+    final cubit = open();
+    await cubit.load();
+    expect(cubit.state.thread!.items, isEmpty);
+    await cubit.close();
+  });
+
   test('a since token that is no longer taken, or a long absence: the thread '
       'is read anew', () async {
     await history(1);
@@ -253,6 +264,16 @@ void main() {
     }
     await poller.pull();
     expect(texts(cubit).last, 'many ${kGroupSincePage - 1}');
+    // More than a page came at once: older pages load on from the new one.
+    expect(cubit.state.thread!.items, hasLength(50));
+    while (cubit.state.thread!.nextPageToken.isNotEmpty) {
+      await cubit.loadOlder();
+    }
+    expect(texts(cubit), [
+      'message 0',
+      'after',
+      for (var i = 0; i < kGroupSincePage; i++) 'many $i',
+    ]);
     await cubit.close();
   });
 

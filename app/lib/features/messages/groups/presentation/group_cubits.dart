@@ -449,21 +449,13 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     try {
       final next = await _chats.refresh(thread);
       if (isClosed || identical(next, thread)) return false;
-      if (next == null) {
-        await _open();
-        return false;
-      }
+      if (next == null) return await _read();
       _loadGeneration++;
-      final had = {for (final i in thread.items) i.id};
-      final arrived = next.items.any(
-        (i) => !had.contains(i.id) && !i.mine && i.kind != GroupItemKind.system,
-      );
+      final arrived = _arrived(thread, next);
       emit(
         state.copyWith(thread: keepOlderPages(state.thread, _withSent(next))),
       );
-      if (arrived || (thread.stored && next.group.unreadCount > 0)) {
-        await _chats.markRead(groupId).catchError((Object _) {});
-      }
+      if (arrived) await _chats.markRead(groupId).catchError((Object _) {});
       return arrived;
     } finally {
       _refreshing = false;
@@ -493,9 +485,6 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       if (isClosed || gen != _loadGeneration) return;
       if (stored != null) {
         emit(state.copyWith(loading: false, thread: stored));
-        _poller?.start();
-        await refresh();
-        return;
       }
     }
     _poller?.start();
@@ -511,21 +500,42 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }
 
   Future<void> _open() async {
+    try {
+      await _read();
+    } on Object catch (e) {
+      // With something on screen the next poll or push tries again.
+      if (isClosed || state.thread != null) return;
+      emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
+    }
+  }
+
+  /// Reads the thread anew. Whether someone else's message arrived.
+  Future<bool> _read() async {
     final gen = ++_loadGeneration;
     _sentMeanwhile.clear();
     _lastSync = _now();
+    final GroupThread fresh;
     try {
-      final fresh = await _chats.open(groupId);
-      if (isClosed || gen != _loadGeneration) return;
-      final thread = keepOlderPages(state.thread, _withSent(fresh));
-      emit(state.copyWith(loading: false, thread: thread));
-      if (thread.group.unreadCount > 0) {
-        await _chats.markRead(groupId).catchError((Object _) {});
-      }
-    } on Object catch (e) {
-      if (isClosed || gen != _loadGeneration) return;
-      emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
+      fresh = await _chats.open(groupId);
+    } on Object {
+      if (isClosed || gen != _loadGeneration) return false;
+      rethrow;
     }
+    if (isClosed || gen != _loadGeneration) return false;
+    final before = state.thread;
+    final thread = keepOlderPages(before, _withSent(fresh));
+    emit(state.copyWith(loading: false, thread: thread));
+    if (thread.group.unreadCount > 0) {
+      await _chats.markRead(groupId).catchError((Object _) {});
+    }
+    return before != null && _arrived(before, thread);
+  }
+
+  static bool _arrived(GroupThread before, GroupThread after) {
+    final had = {for (final i in before.items) i.id};
+    return after.items.any(
+      (i) => !had.contains(i.id) && !i.mine && i.kind != GroupItemKind.system,
+    );
   }
 
   /// The next older page, when there is one and none is loading. A failure
@@ -727,12 +737,18 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
 
 /// [fresh] (the newest page again) with the older pages [previous] had
 /// loaded kept below it, so a refresh after a send or a push does not drop
-/// what the person scrolled back to. Pure, for tests.
+/// what the person scrolled back to. Nothing is kept of a page that was only
+/// [GroupThread.stored], or that [fresh] does not reach: messages between the
+/// two would be missing without a trace. Pure, for tests.
 GroupThread keepOlderPages(GroupThread? previous, GroupThread fresh) {
-  if (previous == null || previous.items.isEmpty || fresh.items.isEmpty) {
+  if (previous == null ||
+      previous.stored ||
+      previous.items.isEmpty ||
+      fresh.items.isEmpty) {
     return fresh;
   }
   final freshIds = {for (final i in fresh.items) i.id};
+  if (!previous.items.any((i) => freshIds.contains(i.id))) return fresh;
   final oldest = fresh.items.first.message.createdAt.toDateTime();
   final kept = [
     for (final i in previous.items)
