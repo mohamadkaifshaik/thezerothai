@@ -211,6 +211,27 @@ func (f *fakeRepo) List(_ context.Context, uid string) ([]Device, error) {
 	return out, nil
 }
 
+func (f *fakeRepo) PackageIDs(_ context.Context, uid, deviceID string) (PackageIDs, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.err != nil {
+		return PackageIDs{}, f.err
+	}
+	if f.find(uid, deviceID) < 0 || !f.live(uid, deviceID) {
+		return PackageIDs{}, ErrNotFound
+	}
+	k := devKey(uid, deviceID)
+	var out PackageIDs
+	for _, p := range f.pool[k] {
+		out.OneTime = append(out.OneTime, packageID(p))
+	}
+	if lr := f.lastResort[k]; len(lr) > 0 {
+		out.LastResort = packageID(lr)
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) Remove(_ context.Context, uid, deviceID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -397,7 +418,7 @@ func fakeConvID(callerUID, targetUID string) string { return "c-" + callerUID + 
 type fakeFlags struct {
 	on  map[string]bool
 	off bool
-	// hold is DeviceHoldFlag per uid (off unless set; off globally with off).
+	// hold is DeviceHoldFlag, and PruneFlagName, per uid (off unless set; off globally with off).
 	hold map[string]bool
 	// signed is SignedWritesFlag per uid (off unless set; off globally with off).
 	signed map[string]bool
@@ -407,7 +428,7 @@ func (f fakeFlags) Enabled(uid, name string) bool {
 	switch name {
 	case FlagName:
 		return !f.off && f.on[uid]
-	case DeviceHoldFlag:
+	case DeviceHoldFlag, PruneFlagName:
 		return !f.off && f.hold[uid]
 	case SignedWritesFlag:
 		return !f.off && f.signed[uid]

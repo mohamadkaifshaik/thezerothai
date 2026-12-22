@@ -436,6 +436,10 @@ type Config struct {
 	// a received reply whatever the flag says. Coupled to FEATURE_MESSAGING. FEATURE_DM_REPLIES[_ALLOWLIST|_PERCENT];
 	// default off.
 	FeatureDMReplies flags.Spec
+	// FeatureKeyPrune is the flag (wire name `key_prune`) of the app's clean-up of its private key packages: on for a user,
+	// ListMyKeyPackages serves and the app deletes the ones the directory has not listed for 45 days. Coupled to
+	// FEATURE_E2EE_DM. FEATURE_KEY_PRUNE[_ALLOWLIST|_PERCENT]; default off.
+	FeatureKeyPrune flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1561,6 +1565,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureKeyPrune, err := flags.LoadSpec("KEY_PRUNE", "key_prune", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1771,6 +1779,7 @@ func Load() (Config, error) {
 		FeatureGroupsReset:           featureGroupsReset,
 		FeatureGroupsOutbox:          featureGroupsOutbox,
 		FeatureDMReplies:             featureDMReplies,
+		FeatureKeyPrune:              featureKeyPrune,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

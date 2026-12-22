@@ -73,6 +73,22 @@ class RecordingKeyEngine implements CryptoEngine {
     return r;
   }
 
+  /// The hashes each prune was told to delete; an empty list only listed.
+  final List<List<Uint8List>> pruned = [];
+
+  @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) {
+    pruned.add(delete);
+    if (delete.isNotEmpty) afterPrune?.call();
+    return _inner.pruneKeyPackages(deviceState, delete: delete);
+  }
+
+  /// Runs in a prune that deletes (to fail it before anything is stored).
+  void Function()? afterPrune;
+
   /// Signs key writes (Keys audit K-2). Not logged, so the engine order the
   /// tests pin is the same with signing.
   @override
@@ -123,6 +139,10 @@ class DeviceKeysRig {
   /// (Keys audit K-3; set before [launch]).
   int stateSoftLimit = kDeviceStateSoftLimit;
   int stateHardLimit = kDeviceStateHardLimit;
+
+  /// `key_prune`, and the state size it starts at (set before [launch]).
+  bool pruneFlag = false;
+  int pruneFrom = kKeyPruneFrom;
 
   /// The service's client deadline on list/register/upload.
   Duration rpcTimeout = kDeviceKeysRpcTimeout;
@@ -210,6 +230,8 @@ class DeviceKeysRig {
       pendingRemovals: pendingRemovals,
       deviceStateSoftLimit: stateSoftLimit,
       deviceStateHardLimit: stateHardLimit,
+      pruneOn: () => pruneFlag,
+      pruneFrom: pruneFrom,
     );
     session
       ..addVaultReadyHook(service.onVaultReady)

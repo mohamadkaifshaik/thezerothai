@@ -35,6 +35,17 @@ pub struct KeyPackages {
     pub key_packages: Vec<Vec<u8>>,
 }
 
+/// A key package whose private part the device holds, by the SHA-256 of its bytes.
+pub struct HeldKeyPackage {
+    pub hash: Vec<u8>,
+    pub last_resort: bool,
+}
+
+pub struct HeldKeyPackages {
+    pub device_state: Vec<u8>,
+    pub key_packages: Vec<HeldKeyPackage>,
+}
+
 pub struct Commit {
     pub group_state: Vec<u8>,
     pub commit: Vec<u8>,
@@ -133,6 +144,26 @@ pub fn generate_key_packages(
     Ok(KeyPackages {
         device_state: k.device_state,
         key_packages: k.key_packages,
+    })
+}
+
+/// Deletes the packages named in `delete` (32-byte hashes, may be empty) and lists the ones left.
+pub fn prune_key_packages(
+    device_state: Vec<u8>,
+    delete: Vec<Vec<u8>>,
+) -> Result<HeldKeyPackages, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let h = dzmls::prune_key_packages(&device_state, &delete)?;
+    Ok(HeldKeyPackages {
+        device_state: h.device_state,
+        key_packages: h
+            .key_packages
+            .into_iter()
+            .map(|p| HeldKeyPackage {
+                hash: p.hash,
+                last_resort: p.last_resort,
+            })
+            .collect(),
     })
 }
 

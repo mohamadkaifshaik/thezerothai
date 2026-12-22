@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,6 +42,8 @@ type fakeService struct {
 	byUser   map[string][]Device
 	claimed  []Claimed
 	convID   string // the conversation id Claim answers
+	ids      PackageIDs
+	at       time.Time
 	pool     int
 	hasLR    bool
 	err      error
@@ -101,6 +104,12 @@ func (f *fakeService) Approve(ctx context.Context, uid, deviceID, approverDevice
 	return f.device, f.err
 }
 
+func (f *fakeService) ListMyPackages(ctx context.Context, uid, deviceID string) (PackageIDs, time.Time, error) {
+	f.note(ctx, "list_packages", uid)
+	f.deviceID = deviceID
+	return f.ids, f.at, f.err
+}
+
 var _ Service = (*fakeService)(nil)
 
 func srvCtx(uid string) context.Context {
@@ -123,6 +132,10 @@ var srvRPCs = []srvRPC{
 	}},
 	{"ListMyKeyDevices", false, true, func(ctx context.Context, s *Server, _ string) error {
 		_, err := s.ListMyKeyDevices(ctx, connect.NewRequest(&keysv1.ListMyKeyDevicesRequest{}))
+		return err
+	}},
+	{"ListMyKeyPackages", false, false, func(ctx context.Context, s *Server, _ string) error {
+		_, err := s.ListMyKeyPackages(ctx, connect.NewRequest(&keysv1.ListMyKeyPackagesRequest{DeviceId: srvDevice}))
 		return err
 	}},
 	{"RemoveKeyDevice", true, true, func(ctx context.Context, s *Server, key string) error {
@@ -316,6 +329,18 @@ func TestServer_Mapping(t *testing.T) {
 		}
 	})
 
+	t.Run("ListMyKeyPackages", func(t *testing.T) {
+		svc := &fakeService{ids: PackageIDs{OneTime: []string{"a", "b"}, LastResort: "c"}, at: t1}
+		res, err := NewServer(on, svc).ListMyKeyPackages(ctx, connect.NewRequest(&keysv1.ListMyKeyPackagesRequest{DeviceId: srvDevice}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := res.Msg
+		if svc.uid != srvCaller || svc.deviceID != srvDevice || !slices.Equal(m.GetKeyPackageIds(), svc.ids.OneTime) || m.GetLastResortId() != "c" || !wireTimeIs(m.GetServerTime(), t1) {
+			t.Fatalf("uid=%s device=%s answer=%v", svc.uid, svc.deviceID, m)
+		}
+	})
+
 	t.Run("RemoveKeyDevice", func(t *testing.T) {
 		svc := &fakeService{}
 		if _, err := NewServer(on, svc).RemoveKeyDevice(ctx, connect.NewRequest(&keysv1.RemoveKeyDeviceRequest{IdempotencyKey: srvKey, DeviceId: srvDevice})); err != nil {
@@ -461,5 +486,15 @@ func TestContract_K2K5Fields(t *testing.T) {
 	}
 	if (&keysv1.ClaimKeyPackagesResponse{ConversationId: "x"}).GetConversationId() != "x" {
 		t.Fatal("conversation_id")
+	}
+}
+
+// TestServer_KeyPruneGate: with e2ee_dm on and key_prune off ListMyKeyPackages is FEATURE_DISABLED feature=key_prune.
+func TestServer_KeyPruneGate(t *testing.T) {
+	svc := &fakeService{}
+	_, err := NewServer(fakeFlags{on: map[string]bool{srvCaller: true}}, svc).ListMyKeyPackages(srvCtx(srvCaller), connect.NewRequest(&keysv1.ListMyKeyPackagesRequest{DeviceId: srvDevice}))
+	wantErr(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "feature", PruneFlagName)
+	if len(svc.calls) != 0 {
+		t.Fatalf("a disabled call reached the service: %v", svc.calls)
 	}
 }

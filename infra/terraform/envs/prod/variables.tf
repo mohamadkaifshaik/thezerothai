@@ -2289,6 +2289,34 @@ variable "feature_dm_replies_percent" {
   }
 }
 
+variable "feature_key_prune" {
+  description = "FEATURE_KEY_PRUNE rollout mode for deleting private key packages nobody can use any more (the app does it; ListMyKeyPackages needs it, coupled to e2ee_dm): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_key_prune)
+    error_message = "feature_key_prune must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_key_prune_allowlist" {
+  description = "FEATURE_KEY_PRUNE_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_key_prune_percent" {
+  description = "FEATURE_KEY_PRUNE_PERCENT: 0-100, only meaningful when feature_key_prune = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_key_prune_percent >= 0 && var.feature_key_prune_percent <= 100 && floor(var.feature_key_prune_percent) == var.feature_key_prune_percent
+    error_message = "feature_key_prune_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist of at most 6."
   type        = string

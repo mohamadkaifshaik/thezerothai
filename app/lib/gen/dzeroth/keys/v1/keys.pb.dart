@@ -23,6 +23,153 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'keys.pbenum.dart';
 
+class ListMyKeyPackagesRequest extends $pb.GeneratedMessage {
+  factory ListMyKeyPackagesRequest({
+    $core.String? deviceId,
+  }) {
+    final result = ListMyKeyPackagesRequest._();
+    if (deviceId != null) result.deviceId = deviceId;
+    return result;
+  }
+
+  ListMyKeyPackagesRequest._();
+
+  factory ListMyKeyPackagesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyKeyPackagesRequest()..mergeFromBuffer(data, registry);
+  factory ListMyKeyPackagesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyKeyPackagesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMyKeyPackagesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.keys.v1'),
+      createEmptyInstance: ListMyKeyPackagesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyKeyPackagesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyKeyPackagesRequest copyWith(
+          void Function(ListMyKeyPackagesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListMyKeyPackagesRequest))
+          as ListMyKeyPackagesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMyKeyPackagesRequest() / ListMyKeyPackagesRequest.new instead')
+  static ListMyKeyPackagesRequest create() => ListMyKeyPackagesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListMyKeyPackagesRequest._();
+  @$core.override
+  ListMyKeyPackagesRequest createEmptyInstance() =>
+      ListMyKeyPackagesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMyKeyPackagesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMyKeyPackagesRequest>(
+          ListMyKeyPackagesRequest.$_createMessage);
+  static ListMyKeyPackagesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+}
+
+class ListMyKeyPackagesResponse extends $pb.GeneratedMessage {
+  factory ListMyKeyPackagesResponse({
+    $core.Iterable<$core.String>? keyPackageIds,
+    $core.String? lastResortId,
+    $0.Timestamp? serverTime,
+  }) {
+    final result = ListMyKeyPackagesResponse._();
+    if (keyPackageIds != null) result.keyPackageIds.addAll(keyPackageIds);
+    if (lastResortId != null) result.lastResortId = lastResortId;
+    if (serverTime != null) result.serverTime = serverTime;
+    return result;
+  }
+
+  ListMyKeyPackagesResponse._();
+
+  factory ListMyKeyPackagesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyKeyPackagesResponse()..mergeFromBuffer(data, registry);
+  factory ListMyKeyPackagesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMyKeyPackagesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMyKeyPackagesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.keys.v1'),
+      createEmptyInstance: ListMyKeyPackagesResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'keyPackageIds')
+    ..aOS(2, _omitFieldNames ? '' : 'lastResortId')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'serverTime',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyKeyPackagesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMyKeyPackagesResponse copyWith(
+          void Function(ListMyKeyPackagesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListMyKeyPackagesResponse))
+          as ListMyKeyPackagesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMyKeyPackagesResponse() / ListMyKeyPackagesResponse.new instead')
+  static ListMyKeyPackagesResponse create() => ListMyKeyPackagesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListMyKeyPackagesResponse._();
+  @$core.override
+  ListMyKeyPackagesResponse createEmptyInstance() =>
+      ListMyKeyPackagesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMyKeyPackagesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMyKeyPackagesResponse>(
+          ListMyKeyPackagesResponse.$_createMessage);
+  static ListMyKeyPackagesResponse? _defaultInstance;
+
+  /// One per stored one-time package: the first 32 hex characters of the SHA-256 of its bytes (the pool document id).
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get keyPackageIds => $_getList(0);
+
+  /// The same of the last-resort package; "" when none is stored.
+  @$pb.TagNumber(2)
+  $core.String get lastResortId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set lastResortId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLastResortId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLastResortId() => $_clearField(2);
+
+  /// The server's clock at the read.
+  @$pb.TagNumber(3)
+  $0.Timestamp get serverTime => $_getN(2);
+  @$pb.TagNumber(3)
+  set serverTime($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasServerTime() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearServerTime() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureServerTime() => $_ensure(2);
+}
+
 class KeyDevice extends $pb.GeneratedMessage {
   factory KeyDevice({
     $core.String? deviceId,
@@ -1566,6 +1713,20 @@ class KeyServiceApi {
           $pb.ClientContext? ctx, ApproveKeyDeviceRequest request) =>
       _client.invoke<ApproveKeyDeviceResponse>(ctx, 'KeyService',
           'ApproveKeyDevice', request, ApproveKeyDeviceResponse());
+
+  /// The key packages the directory holds for one of the caller's devices, by name only, so that the device can delete
+  /// the private parts of packages nobody can be given any more. Needs FEATURE_KEY_PRUNE (wire name "key_prune") on for
+  /// the caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "key_prune". Validation: device_id
+  /// format. A device the caller does not have (removed included) is NOT_FOUND. One device read, then at most 100 pool
+  /// document reads (names only, no key bytes leave the store). Clients call it rarely (at most once a day, and only
+  /// while their device state is large). Limited by RATE_LIMIT_KEYS_READ_PER_MIN.
+  /// A package that is not listed may have been claimed a moment ago, with its Welcome still on the way: a client MUST
+  /// wait well past the 30 days a Welcome is kept, counted from when it first saw the package missing (by server_time,
+  /// not by its own clock), before it deletes the private part.
+  $async.Future<ListMyKeyPackagesResponse> listMyKeyPackages(
+          $pb.ClientContext? ctx, ListMyKeyPackagesRequest request) =>
+      _client.invoke<ListMyKeyPackagesResponse>(ctx, 'KeyService',
+          'ListMyKeyPackages', request, ListMyKeyPackagesResponse());
 }
 
 const $core.bool _omitFieldNames =

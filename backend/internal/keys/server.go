@@ -29,6 +29,8 @@ const (
 	// from an allowlist can still see and remove their devices and look up a peer they share an encrypted
 	// conversation with.
 	gateNotOff
+	// gatePrune: ListMyKeyPackages needs PruneFlagName on for the caller (coupled to FlagName).
+	gatePrune
 	// gateHold: ApproveKeyDevice needs FlagName on for the caller (gateOn) and DeviceHoldFlag on too.
 	gateHold
 )
@@ -91,6 +93,8 @@ func (s *Server) entry(ctx context.Context, rpc string, class gateClass, key *st
 		err = GuardNotOff(ctx, s.flags, uid)
 	case gateHold:
 		err = GuardHold(ctx, s.flags, uid)
+	case gatePrune:
+		err = GuardPrune(ctx, s.flags, uid)
 	}
 	if err != nil {
 		return nil, nil, "", err
@@ -133,6 +137,22 @@ func (s *Server) ListMyKeyDevices(ctx context.Context, _ *connect.Request[keysv1
 		return nil, err
 	}
 	return connect.NewResponse(&keysv1.ListMyKeyDevicesResponse{Devices: toKeyDevices(ds)}), nil
+}
+
+// ListMyKeyPackages needs key_prune on for the caller.
+func (s *Server) ListMyKeyPackages(ctx context.Context, req *connect.Request[keysv1.ListMyKeyPackagesRequest]) (*connect.Response[keysv1.ListMyKeyPackagesResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "ListMyKeyPackages", gatePrune, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, now, err := s.svc.ListMyPackages(ctx, uid, req.Msg.GetDeviceId())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&keysv1.ListMyKeyPackagesResponse{
+		KeyPackageIds: ids.OneTime, LastResortId: ids.LastResort, ServerTime: ts(now),
+	}), nil
 }
 
 // RemoveKeyDevice needs the flag only not globally off. The wire reason becomes the service's: UNSPECIFIED (builds before

@@ -32,6 +32,7 @@ var keyFloorGated = map[string]bool{
 	"ClaimKeyPackages":  true,
 	"GetKeyDevices":     true,
 	"ListMyKeyDevices":  false,
+	"ListMyKeyPackages": true,
 	"RemoveKeyDevice":   false,
 	"ApproveKeyDevice":  true,
 }

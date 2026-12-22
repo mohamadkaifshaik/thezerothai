@@ -419,6 +419,36 @@ func (r *FirestoreRepo) listDocs(ctx context.Context, uid string) ([]Device, []P
 	return live, pending, nil
 }
 
+// PackageIDs implements Repo. The pool query selects no field: only document names are read.
+func (r *FirestoreRepo) PackageIDs(ctx context.Context, uid, deviceID string) (PackageIDs, error) {
+	snap, err := r.deviceRef(uid, deviceID).Get(ctx)
+	if status.Code(err) == codes.NotFound {
+		return PackageIDs{}, ErrNotFound
+	}
+	if err != nil {
+		return PackageIDs{}, logger.RedactErr(fmt.Errorf("keys: read device: %w", err), uid, deviceID)
+	}
+	var d deviceDoc
+	if err := snap.DataTo(&d); err != nil {
+		return PackageIDs{}, logger.RedactErr(fmt.Errorf("keys: decode device: %w", err), uid, deviceID)
+	}
+	if d.removed() {
+		return PackageIDs{}, ErrNotFound
+	}
+	snaps, err := r.poolCol(uid, deviceID).Select().Limit(MaxPoolSize).Documents(ctx).GetAll()
+	if err != nil {
+		return PackageIDs{}, logger.RedactErr(fmt.Errorf("keys: list pool: %w", err), uid, deviceID)
+	}
+	out := PackageIDs{OneTime: make([]string, 0, len(snaps))}
+	for _, s := range snaps {
+		out.OneTime = append(out.OneTime, s.Ref.ID)
+	}
+	if len(d.LastResort) > 0 {
+		out.LastResort = packageID(d.LastResort)
+	}
+	return out, nil
+}
+
 // Remove implements Repo. Each round deletes the whole pool in pages of removePageSize (each a query with Limit, the loop
 // bounded by MaxPoolSize), then runs one transaction that reads the device document and pool.Limit(1) and deletes the
 // device only when the pool is empty. An Upload that committed in between left pool documents, so the round repeats; one

@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -990218981;
+  int get rustContentHash => -740703739;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -146,6 +146,11 @@ abstract class RustLibApi extends BaseApi {
     required List<int> deviceState,
     required List<int> groupState,
     required List<int> wire,
+  });
+
+  Future<HeldKeyPackages> crateApiPruneKeyPackages({
+    required List<int> deviceState,
+    required List<Uint8List> delete,
   });
 
   Future<Uint8List> crateApiRandomBytes({required int length});
@@ -650,6 +655,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<HeldKeyPackages> crateApiPruneKeyPackages({
+    required List<int> deviceState,
+    required List<Uint8List> delete,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(deviceState, serializer);
+          sse_encode_list_list_prim_u_8_strict(delete, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_held_key_packages,
+          decodeErrorData: sse_decode_mls_error,
+        ),
+        constMeta: kCrateApiPruneKeyPackagesConstMeta,
+        argValues: [deviceState, delete],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPruneKeyPackagesConstMeta => const TaskConstMeta(
+    debugName: "prune_key_packages",
+    argNames: ["deviceState", "delete"],
+  );
+
+  @override
   Future<Uint8List> crateApiRandomBytes({required int length}) {
     return handler.executeNormal(
       NormalTask(
@@ -659,7 +698,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -693,7 +732,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -724,7 +763,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -756,7 +795,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 19,
             port: port_,
           );
         },
@@ -786,7 +825,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -904,6 +943,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HeldKeyPackage dco_decode_held_key_package(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return HeldKeyPackage(
+      hash: dco_decode_list_prim_u_8_strict(arr[0]),
+      lastResort: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
+  HeldKeyPackages dco_decode_held_key_packages(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return HeldKeyPackages(
+      deviceState: dco_decode_list_prim_u_8_strict(arr[0]),
+      keyPackages: dco_decode_list_held_key_package(arr[1]),
+    );
+  }
+
+  @protected
   Joined dco_decode_joined(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -939,6 +1002,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deviceState: dco_decode_list_prim_u_8_strict(arr[0]),
       keyPackages: dco_decode_list_list_prim_u_8_strict(arr[1]),
     );
+  }
+
+  @protected
+  List<HeldKeyPackage> dco_decode_list_held_key_package(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_held_key_package).toList();
   }
 
   @protected
@@ -1179,6 +1248,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HeldKeyPackage sse_decode_held_key_package(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_hash = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_lastResort = sse_decode_bool(deserializer);
+    return HeldKeyPackage(hash: var_hash, lastResort: var_lastResort);
+  }
+
+  @protected
+  HeldKeyPackages sse_decode_held_key_packages(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_deviceState = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_keyPackages = sse_decode_list_held_key_package(deserializer);
+    return HeldKeyPackages(
+      deviceState: var_deviceState,
+      keyPackages: var_keyPackages,
+    );
+  }
+
+  @protected
   Joined sse_decode_joined(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_deviceState = sse_decode_list_prim_u_8_strict(deserializer);
@@ -1213,6 +1301,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deviceState: var_deviceState,
       keyPackages: var_keyPackages,
     );
+  }
+
+  @protected
+  List<HeldKeyPackage> sse_decode_list_held_key_package(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HeldKeyPackage>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_held_key_package(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -1453,6 +1555,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_held_key_package(
+    HeldKeyPackage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_8_strict(self.hash, serializer);
+    sse_encode_bool(self.lastResort, serializer);
+  }
+
+  @protected
+  void sse_encode_held_key_packages(
+    HeldKeyPackages self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_8_strict(self.deviceState, serializer);
+    sse_encode_list_held_key_package(self.keyPackages, serializer);
+  }
+
+  @protected
   void sse_encode_joined(Joined self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(self.deviceState, serializer);
@@ -1476,6 +1598,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(self.deviceState, serializer);
     sse_encode_list_list_prim_u_8_strict(self.keyPackages, serializer);
+  }
+
+  @protected
+  void sse_encode_list_held_key_package(
+    List<HeldKeyPackage> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_held_key_package(item, serializer);
+    }
   }
 
   @protected

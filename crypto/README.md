@@ -137,7 +137,7 @@ snippet. See the proto header for the full list.
 
 iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`). Encryption covers 1:1 direct messages
 and, behind the server flag `groups`, group chats of up to 32 members (`app/lib/features/messages/groups/`,
-`backend/internal/messaging/groups_mls.go`). The core does not prune key packages. Firefox and Safari are not run.
+`backend/internal/messaging/groups_mls.go`). Firefox and Safari are not run.
 See the "Not yet proven" and stated-limit lists below.
 
 Operations (`dzmls`; the binding and the worker op use the camelCase name):
@@ -145,6 +145,7 @@ Operations (`dzmls`; the binding and the worker op use the camelCase name):
 | Operation | What it does |
 |---|---|
 | `create_device`, `generate_key_packages` | A device and its signature key; one-time and last-resort key packages. |
+| `prune_key_packages` | Lists the key packages whose private part the device holds, by the SHA-256 of their bytes, and deletes the ones named. |
 | `create_group` | A group with this device as its only member, at epoch 0. |
 | `commit_change` | A pending commit that adds and/or removes devices. |
 | `self_update` | A pending commit that replaces this device's own leaf keys (new encryption key, same device id and signature key), nothing else. |
@@ -576,13 +577,21 @@ that miss this device): a lying server can make a device stop. Nothing is delete
   stays visible as failed.
 - A device stuck in `failed(retryable: false)` receives nothing until it is set up again.
 
-**Key packages under a hostile server (Task 14 audit M1, code M-3).** There is no core prune of key packages yet (an
-open question of the plan). A server that keeps answering "too few packages" or "no last-resort package" makes a
+**Key packages under a hostile server (Task 14 audit M1, code M-3).** With `key_prune` off (or below
+256 KiB, `kKeyPruneFrom`) nothing deletes the private part of a package that was claimed and never joined with. A server that keeps answering "too few packages" or "no last-resort package" makes a
 device publish about 4 batches per IST day: about 204 packages, at most 228 (each `!hasLastResort` answer can add one
 counted package even at the cap, about 24 a day). The daily cap is never reset by a clock moved back; a clock set
 back a day keeps the forward day's count (fail closed, like `DailyLedger`). The other way round, about 10 accounts
 starting conversations can drain a device's one-time pool in a day, leaving only the last-resort package until the
 next IST day.
+
+**Pruning (flag `key_prune`).** A device whose state is 256 KiB or more asks `ListMyKeyPackages` once a week (daily past
+the 768 KiB soft limit) which of its packages the directory still holds. The private part of one that has not been listed
+for 45 days, by the server's clock **and** by the device's own, is deleted, the last-resort one included once it was
+replaced. The wait counts from when the package was first missed, not from its age: an old package can be claimed today,
+and its Welcome waits on the server for 30 days. A server that lies about the list can make a device delete packages it
+still hands out, 45 days later; a Welcome made with one then does not open, which is what the server could cause anyway
+by dropping it. One private package takes about 2 KiB, so a pool of 50 is about 100 KiB.
 
 **Other accepted limits.**
 

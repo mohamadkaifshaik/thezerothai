@@ -25,6 +25,10 @@ const kFeatureDmShareCheck = 'dm_share_check';
 /// flag says (`VaultSession`).
 const kFeatureE2eeDm = 'e2ee_dm';
 
+/// Server feature flag: this device deletes private key packages nobody can use
+/// any more (`DeviceKeysService`). Effective only with [kFeatureE2eeDm].
+const kFeatureKeyPrune = 'key_prune';
+
 /// Server feature flag (Plan 6 §1.1, Task 1.B): every NEW send must be
 /// end-to-end encrypted. The server lists the effective value, `e2ee_required
 /// && messaging`, which is NOT gated by [kFeatureE2eeDm] (PR 6-1 security

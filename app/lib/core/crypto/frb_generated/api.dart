@@ -22,6 +22,15 @@ Future<KeyPackages> generateKeyPackages({
   lastResort: lastResort,
 );
 
+/// Deletes the packages named in `delete` (32-byte hashes, may be empty) and lists the ones left.
+Future<HeldKeyPackages> pruneKeyPackages({
+  required List<int> deviceState,
+  required List<Uint8List> delete,
+}) => RustLib.instance.api.crateApiPruneKeyPackages(
+  deviceState: deviceState,
+  delete: delete,
+);
+
 /// Any failure is `bad_input`.
 Future<KeyPackageInfo> inspectKeyPackage({required List<int> keyPackage}) =>
     RustLib.instance.api.crateApiInspectKeyPackage(keyPackage: keyPackage);
@@ -282,6 +291,43 @@ class GroupInfo {
           epoch == other.epoch &&
           members == other.members &&
           hasPendingCommit == other.hasPendingCommit;
+}
+
+/// A key package whose private part the device holds, by the SHA-256 of its bytes.
+class HeldKeyPackage {
+  final Uint8List hash;
+  final bool lastResort;
+
+  const HeldKeyPackage({required this.hash, required this.lastResort});
+
+  @override
+  int get hashCode => hash.hashCode ^ lastResort.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HeldKeyPackage &&
+          runtimeType == other.runtimeType &&
+          hash == other.hash &&
+          lastResort == other.lastResort;
+}
+
+class HeldKeyPackages {
+  final Uint8List deviceState;
+  final List<HeldKeyPackage> keyPackages;
+
+  const HeldKeyPackages({required this.deviceState, required this.keyPackages});
+
+  @override
+  int get hashCode => deviceState.hashCode ^ keyPackages.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HeldKeyPackages &&
+          runtimeType == other.runtimeType &&
+          deviceState == other.deviceState &&
+          keyPackages == other.keyPackages;
 }
 
 class Joined {

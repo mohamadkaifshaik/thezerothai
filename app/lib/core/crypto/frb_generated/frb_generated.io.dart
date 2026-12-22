@@ -52,6 +52,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GroupInfo dco_decode_group_info(dynamic raw);
 
   @protected
+  HeldKeyPackage dco_decode_held_key_package(dynamic raw);
+
+  @protected
+  HeldKeyPackages dco_decode_held_key_packages(dynamic raw);
+
+  @protected
   Joined dco_decode_joined(dynamic raw);
 
   @protected
@@ -59,6 +65,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   KeyPackages dco_decode_key_packages(dynamic raw);
+
+  @protected
+  List<HeldKeyPackage> dco_decode_list_held_key_package(dynamic raw);
 
   @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
@@ -141,6 +150,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GroupInfo sse_decode_group_info(SseDeserializer deserializer);
 
   @protected
+  HeldKeyPackage sse_decode_held_key_package(SseDeserializer deserializer);
+
+  @protected
+  HeldKeyPackages sse_decode_held_key_packages(SseDeserializer deserializer);
+
+  @protected
   Joined sse_decode_joined(SseDeserializer deserializer);
 
   @protected
@@ -148,6 +163,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   KeyPackages sse_decode_key_packages(SseDeserializer deserializer);
+
+  @protected
+  List<HeldKeyPackage> sse_decode_list_held_key_package(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(
@@ -243,6 +263,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_group_info(GroupInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_held_key_package(
+    HeldKeyPackage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_held_key_packages(
+    HeldKeyPackages self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_joined(Joined self, SseSerializer serializer);
 
   @protected
@@ -253,6 +285,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_key_packages(KeyPackages self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_held_key_package(
+    List<HeldKeyPackage> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_list_prim_u_8_strict(

@@ -85,6 +85,8 @@ extension _Upkeep on DeviceKeysService {
       await _persistRegistered(vault, uid, nowMicros);
     }
 
+    if (!local.created) await _pruneKeyPackages(vault, uid, local.id, check);
+
     // 3. The pool.
     final oneTime = count < kKeyPackageTopUpBelow
         ? kKeyPackagePoolTarget - count

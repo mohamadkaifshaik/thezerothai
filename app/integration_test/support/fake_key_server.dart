@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/features/keys/domain/device_write_proof.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -119,6 +120,7 @@ class FakeKeyServer {
     'UploadKeyPackages' => 'upload',
     'GetKeyDevices' => 'get',
     'ClaimKeyPackages' => 'claim',
+    'ListMyKeyPackages' => 'packages',
     final other => other,
   };
 
@@ -147,6 +149,7 @@ class FakeKeyServer {
       pb.UploadKeyPackagesRequest r => _upload(r),
       pb.ClaimKeyPackagesRequest r => _claim(r),
       pb.GetKeyDevicesRequest r => _get(r),
+      pb.ListMyKeyPackagesRequest r => _packages(r),
       _ => throw UnimplementedError(name),
     };
     final late = failAfterApply[name];
@@ -214,6 +217,27 @@ class FakeKeyServer {
         if (!hiddenFromList.contains(d.id)) d.toProto(),
     ],
   );
+
+  static String packageId(List<int> bytes) =>
+      sha256.convert(bytes).toString().substring(0, 32);
+
+  /// Added to [now] in `server_time` (a server whose clock is wrong).
+  Duration serverClockAhead = Duration.zero;
+
+  pb.ListMyKeyPackagesResponse _packages(pb.ListMyKeyPackagesRequest r) {
+    _checkId(r.deviceId);
+    final device = devices[r.deviceId];
+    if (device == null) {
+      throw connect.ConnectException(connect.Code.notFound, 'not found');
+    }
+    return pb.ListMyKeyPackagesResponse(
+      keyPackageIds: device.pool.map(packageId),
+      lastResortId: device.lastResort == null
+          ? ''
+          : packageId(device.lastResort!),
+      serverTime: ts.Timestamp.fromDateTime(_now().add(serverClockAhead)),
+    );
+  }
 
   pb.RemoveKeyDeviceResponse _remove(pb.RemoveKeyDeviceRequest r) {
     _checkKey(r.idempotencyKey);

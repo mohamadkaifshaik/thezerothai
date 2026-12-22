@@ -818,3 +818,27 @@ func TestFeatureRegistry_DMRepliesNeedsMessaging(t *testing.T) {
 		})
 	}
 }
+
+// key_prune is effective only where e2ee_dm and messaging are: only such a device has key packages.
+func TestFeatureRegistry_KeyPruneNeedsE2EE(t *testing.T) {
+	for _, tc := range []struct {
+		messaging, e2ee, prune string
+		want                   bool
+	}{{"on", "on", "", false}, {"on", "on", "on", true}, {"on", "off", "on", false}, {"off", "on", "on", false}} {
+		t.Run(fmt.Sprintf("messaging=%s e2ee=%s prune=%q", tc.messaging, tc.e2ee, tc.prune), func(t *testing.T) {
+			for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_E2EE_DM": tc.e2ee, "FEATURE_KEY_PRUNE": tc.prune} {
+				t.Setenv(env, mode)
+				t.Setenv(env+"_ALLOWLIST", "")
+				t.Setenv(env+"_PERCENT", "")
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			reg := featureRegistry(cfg)
+			if got := reg.Enabled("uid-a", keys.PruneFlagName); got != tc.want || slices.Contains(reg.EnabledFeatures("uid-a"), keys.PruneFlagName) != tc.want {
+				t.Errorf("enabled %v, want %v (GetMe alike)", got, tc.want)
+			}
+		})
+	}
+}

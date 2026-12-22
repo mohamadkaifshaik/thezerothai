@@ -172,6 +172,17 @@ const DeviceHold = 24 * time.Hour
 // says, so turning the flag off never releases a device early (it only stops new holds).
 const DeviceHoldFlag = "device_hold"
 
+// PruneFlagName is the wire name of FEATURE_KEY_PRUNE: ListMyKeyPackages serves, and the app deletes private key packages
+// the directory has not listed for long enough.
+const PruneFlagName = "key_prune"
+
+// PackageIDs names what the directory holds for one device: the pool document ids (packageID) and the id the last-resort
+// package would have ("" = none stored).
+type PackageIDs struct {
+	OneTime    []string
+	LastResort string
+}
+
 // Approval errors (Approve). Neither names a device.
 var (
 	// ErrApproverInvalid is an approver id that is not a live, active, unheld device of the caller other than the one
@@ -229,6 +240,9 @@ type Service interface {
 	// the caller does not have (removed included); ErrApproverInvalid is VALIDATION "approver_device_id"; ErrBadApproval
 	// is VALIDATION "signature".
 	Approve(ctx context.Context, uid, deviceID, approverDeviceID string, signature []byte) (Device, error)
+	// ListMyPackages names the packages stored for the caller's device and the server's time of the read. A device the
+	// caller does not have (removed included) is NOT_FOUND.
+	ListMyPackages(ctx context.Context, uid, deviceID string) (PackageIDs, time.Time, error)
 }
 
 // Repo is the storage seam (repo_firestore.go).
@@ -282,6 +296,9 @@ type Repo interface {
 	// removed, inactive, held or the device itself is ErrApproverInvalid; verify(approverKey, approvedKey) false is
 	// ErrBadApproval. Else it deletes heldUntil (1 write) and returns the device.
 	Approve(ctx context.Context, uid, deviceID, approverDeviceID string, now time.Time, verify func(approverKey, approvedKey []byte) bool) (Device, error)
+	// PackageIDs names what is stored for a live device: 1 device read, then the pool by document name only (at most
+	// MaxPoolSize reads). A missing or removed device is ErrNotFound.
+	PackageIDs(ctx context.Context, uid, deviceID string) (PackageIDs, error)
 }
 
 // MarkState is the session-cut part of a removed mark (removal-server design 2.1): CutAt is the remover's auth_time the
