@@ -19,9 +19,9 @@ direct message actually moves through them.
 
 Dzeroth (see the root `README.md`) is a text-first social app: a Go backend, a Flutter client (web, Android, iOS
 deferred), protobuf contracts and Google Cloud. This crypto workspace exists for **one feature: end-to-end encrypted
-direct messages (DMs)**, behind the server flag `e2ee_dm` (default off). With it, a 1:1 conversation becomes one MLS
-(RFC 9420) group whose members are the *encryption devices* of both people. The server stores and routes ciphertext
-but can never read a message. Everything else in the app (posts, timeline, communities, lists, search) is not
+direct messages (DMs)**, behind the server flag `e2ee_dm` (default off); encrypted group chats build on it, behind
+`groups`. With `e2ee_dm`, a 1:1 conversation becomes one MLS (RFC 9420) group whose members are the *encryption
+devices* of both people. The server stores and routes ciphertext but can never read a message. Everything else in the app (posts, timeline, communities, lists, search) is not
 encrypted by this code.
 
 The threat model is "the server is the adversary": a device trusts only what it pinned in its own vault, and the
@@ -135,8 +135,9 @@ snippet. See the proto header for the full list.
 
 ### Not done yet
 
-iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`). Encryption covers 1:1 direct messages only.
-Nothing yet calls `self_update` periodically. The core does not prune key packages. Firefox and Safari are not run.
+iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`). Encryption covers 1:1 direct messages
+and, behind the server flag `groups`, group chats of up to 32 members (`app/lib/features/messages/groups/`,
+`backend/internal/messaging/groups_mls.go`). The core does not prune key packages. Firefox and Safari are not run.
 See the "Not yet proven" and stated-limit lists below.
 
 Operations (`dzmls`; the binding and the worker op use the camelCase name):
@@ -656,8 +657,9 @@ Consequences:
 - A device whose clock is more than one hour behind the clock of the device that made a key package (or created the
   group) refuses it as "not valid yet", so joins and adds fail between devices whose clocks are that far apart.
 - A conversation whose members never commit with an update path stops accepting joins five years after its oldest
-  leaf was made. `self_update` exists to prevent that; calling it periodically (about every 30 days per active
-  conversation) is a later plan, so until then nothing calls it.
+  leaf was made. `self_update` prevents that: a device renews its leaf when it is 30 days old, when a 1:1 conversation
+  is opened (`MembershipUpkeep.selfUpdateIfDue`) and when a group is opened or sent to (`GroupCrypto.selfUpdateIfDue`).
+  There is no timer, so a conversation nobody opens is not renewed.
 
 ## Test vectors (frozen)
 

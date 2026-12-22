@@ -12,6 +12,7 @@ class DraftProblemHint extends StatelessWidget {
     required this.problem,
     this.noun = 'Posts',
     this.limit,
+    this.maxLines = kMaxPostLines,
   });
 
   final PostDraftProblem? problem;
@@ -25,13 +26,17 @@ class DraftProblemHint extends StatelessWidget {
   /// conversation). The rules are the same; only the copy differs.
   final String noun;
 
+  /// The line limit the hint names.
+  final int maxLines;
+
   @override
   Widget build(BuildContext context) {
     if (problem == PostDraftProblem.tooLong && limit != null) {
       return PostLimitHint(problem: problem, limit: limit!);
     }
     final message = switch (problem) {
-      PostDraftProblem.tooManyLines => '$noun can have at most 10 lines.',
+      PostDraftProblem.tooManyLines =>
+        '$noun can have at most $maxLines lines.',
       PostDraftProblem.forbiddenCharacter =>
         'Remove the unsupported characters.',
       _ => null,

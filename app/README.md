@@ -55,7 +55,7 @@ Most folders have `data/` (repositories, stores), `domain/` (models, flags, rule
 | `posts`, `media` | Composer, drafts, scheduled posts, threads, post detail; upload pipeline and the photo and video editor |
 | `timeline`, `home` | Cached feeds (`TimelineRepository`, `TimelineStore`, `TimelineCubit`, `FeedKey`) and the Home screen and tabs |
 | `graph`, `engagement` | Follows and requests; likes, reposts, bookmarks, polls |
-| `messages`, `keys` | Direct messages, outbox, realtime, and the E2EE pipeline; device keys (no UI of its own) |
+| `messages`, `keys` | Direct messages, group chats, outbox, push and polling, and the E2EE pipeline; device keys (no UI of its own) |
 | `communities`, `lists`, `articles`, `beacons`, `location` | Communities, lists and Home tabs, articles, Plans, area and consent |
 | `search`, `rankings`, `notifications`, `moderation`, `premium`, `creator_insights` | Search and explore, rankings, notification list and push, reports, subscriptions, analytics |
 | `advertise`, `calls`, `creator_studio` | Read-only shell pages behind the `shells` client flag |

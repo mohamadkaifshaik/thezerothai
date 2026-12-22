@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/domain/processed_image.dart';
@@ -20,6 +21,15 @@ class _Api implements ChatImagesApi {
   final objects = <String, Uint8List>{};
   var downloads = 0;
 
+  /// The next downloads that fail (a dropped connection).
+  var failures = 0;
+
+  /// Thrown by every download while set.
+  ChatImageException? refusal;
+
+  /// Downloads of an object listed here wait for its completer.
+  final held = <String, Completer<void>>{};
+
   @override
   Future<pb.CreateChatMediaUploadResponse> createUpload(
     pb.CreateChatMediaUploadRequest request,
@@ -31,6 +41,13 @@ class _Api implements ChatImagesApi {
   @override
   Future<String> downloadUrl(pb.GetChatMediaDownloadRequest request) async {
     downloads++;
+    final refused = refusal;
+    if (refused != null) throw refused;
+    if (failures > 0) {
+      failures--;
+      throw Exception('offline');
+    }
+    await held[request.objectId]?.future;
     return request.objectId;
   }
 
@@ -121,6 +138,82 @@ void main() {
     await tester.pump();
     expect(api.downloads, 1);
     expect(find.byKey(ChatImageView.imageKey), findsOneWidget);
+  });
+
+  Widget view(pb.MessageMedia media, {bool autoLoad = true}) => scoped(
+    ChatImageView(
+      scope: const ChatScope.conversation('conv1'),
+      media: media,
+      autoLoad: autoLoad,
+    ),
+  );
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+
+  testWidgets('a photo that failed to load loads on a tap', (tester) async {
+    api.failures = 2;
+    await tester.runAsync(() => pumpThemed(tester, view(media)));
+    await settle(tester);
+    expect(find.text(ChatImageCopy.damaged), findsOneWidget);
+    expect(api.downloads, 1);
+
+    // Still offline: the retry runs, fails, and can be tried again.
+    await tester.tap(find.byType(ChatImageView));
+    await settle(tester);
+    expect(api.downloads, 2);
+    expect(find.text(ChatImageCopy.damaged), findsOneWidget);
+
+    await tester.tap(find.byType(ChatImageView));
+    await settle(tester);
+    expect(api.downloads, 3);
+    expect(find.byKey(ChatImageView.imageKey), findsOneWidget);
+    expect(find.text(ChatImageCopy.damaged), findsNothing);
+  });
+
+  testWidgets('a failed photo is a button; an expired one is not and is not '
+      'asked for again', (tester) async {
+    final handle = tester.ensureSemantics();
+    api.failures = 1;
+    await tester.runAsync(() => pumpThemed(tester, view(media)));
+    await settle(tester);
+    bool isButton() => tester
+        .getSemantics(find.byType(ChatImageView))
+        .flagsCollection
+        .isButton;
+    expect(isButton(), isTrue);
+
+    api.refusal = const ChatImageException('This photo has expired.');
+    await tester.tap(find.byType(ChatImageView));
+    await settle(tester);
+    expect(find.text(ChatImageCopy.expired), findsOneWidget);
+    expect(isButton(), isFalse);
+    expect(api.downloads, 2);
+    await tester.tap(find.byType(ChatImageView));
+    await settle(tester);
+    expect(api.downloads, 2);
+    handle.dispose();
+  });
+
+  testWidgets('a slow answer for the previous photo never shows on the next', (
+    tester,
+  ) async {
+    final first = media;
+    final second = first.deepCopy()..objectId = 'c/conv1/missing';
+    final hold = api.held[first.objectId] = Completer<void>();
+    // The spinner never settles while the first download waits.
+    Widget app(pb.MessageMedia m) => MaterialApp(home: view(m));
+    await tester.pumpWidget(app(first));
+    await tester.pumpWidget(app(second));
+    await settle(tester);
+    expect(find.text(ChatImageCopy.damaged), findsOneWidget);
+
+    hold.complete();
+    await settle(tester);
+    expect(find.byKey(ChatImageView.imageKey), findsNothing);
+    expect(find.text(ChatImageCopy.damaged), findsOneWidget);
   });
 
   testWidgets('a bubble with a photo reads as a photo', (tester) async {

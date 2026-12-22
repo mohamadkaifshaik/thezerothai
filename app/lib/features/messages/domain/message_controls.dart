@@ -16,6 +16,10 @@ const kMessageDeleteForEveryoneLabel = 'Delete for everyone';
 const kMessageDeleteForMeLabel = 'Delete for me';
 const kMessageOptionsLabel = 'Message options';
 const kMessageEditedLabel = 'Edited';
+
+/// Said in the edit dialog when a text is over the encrypted size cap although
+/// its character count is not.
+const kMessageEditTooLong = 'This message is too long. Shorten it to save.';
 const kMessageUnsentOwnText = 'You deleted this message';
 const kMessageUnsentPeerText = 'This message was deleted';
 const kMessageTimerTitle = 'Disappearing messages';

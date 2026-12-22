@@ -13,6 +13,13 @@ import '../../../posts/presentation/drafts/draft_problem_hint.dart';
 /// a problem, so 281 reads -1 in red).
 const kMessageCounterThreshold = 20;
 
+/// Whether the counter line of [draft] shows: near or over the limit, or for a
+/// problem the counter alone does not explain.
+bool messageCounterShown(PostDraft draft) =>
+    draft.remaining <= kMessageCounterThreshold ||
+    draft.problem == PostDraftProblem.forbiddenCharacter ||
+    draft.problem == PostDraftProblem.tooManyLines;
+
 /// Whether Enter sends (and Shift+Enter adds a line): on the web and on
 /// desktop, where there is a hardware keyboard. On a phone Enter adds a line
 /// and the Send button sends.
@@ -151,10 +158,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final draft = widget.draft;
-    final showCounter =
-        draft.remaining <= kMessageCounterThreshold ||
-        draft.problem == PostDraftProblem.forbiddenCharacter ||
-        draft.problem == PostDraftProblem.tooManyLines;
+    final showCounter = messageCounterShown(draft);
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     final height = wide ? AppMessagesLayout.composerWide : 44.0;
     return DecoratedBox(
