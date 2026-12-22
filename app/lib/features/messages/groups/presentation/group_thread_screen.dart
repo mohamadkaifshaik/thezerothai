@@ -22,6 +22,7 @@ import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/encryption_copy.dart' show unsentDiscardText;
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
+import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
@@ -119,10 +120,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   int _newWhileAway = 0;
   bool _away = false;
 
-  /// The message a reply quote pointed at, tinted briefly.
-  String? _highlightId;
-  final GlobalKey _highlightKey = GlobalKey(debugLabel: 'group-highlight');
-  Timer? _highlightTimer;
+  /// The jump to a quote's original.
+  late final MessageReveal _jump = MessageReveal(
+    scroll: _scroll,
+    tint: const Duration(seconds: 2),
+    travel: const Duration(milliseconds: 200),
+  )..addListener(() => setState(() {}));
 
   @override
   void initState() {
@@ -187,7 +190,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _highlightTimer?.cancel();
+    _jump.dispose();
     _sideColumn.dispose();
     _scroll.dispose();
     _composerFocus.dispose();
@@ -247,49 +250,19 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     );
   }
 
-  /// Scrolls to [id] (a reply's original) and tints it: loads older pages
-  /// until it is held, then steps the lazy, reversed list toward the older
-  /// end until the row is built.
+  /// Goes to [id] (a reply's original) and tints it.
   Future<void> _reveal(GroupThreadCubit cubit, String id) async {
-    bool held() => cubit.state.thread?.items.any((i) => i.id == id) ?? false;
-    for (var i = 0; i < 10 && !held(); i++) {
-      final token = cubit.state.thread?.nextPageToken ?? '';
-      if (token.isEmpty) break;
-      await cubit.loadOlder();
-      if (!mounted) return;
-    }
-    if (!held()) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(kGroupReplyOriginalGone)));
-      return;
-    }
-    setState(() => _highlightId = id);
-    _highlightTimer?.cancel();
-    _highlightTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _highlightId = null);
-    });
-    for (var step = 0; step < 60; step++) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || !_scroll.hasClients) return;
-      final target = _highlightKey.currentContext;
-      if (target != null && target.mounted) {
-        await Scrollable.ensureVisible(
-          target,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 200),
-        );
-        return;
-      }
-      final position = _scroll.position;
-      if (position.pixels >= position.maxScrollExtent) return;
-      _scroll.jumpTo(
-        (position.pixels + position.viewportDimension * 0.8).clamp(
-          0.0,
-          position.maxScrollExtent,
-        ),
-      );
-    }
+    final result = await _jump.to(
+      id,
+      held: () => cubit.state.thread?.items.any((i) => i.id == id) ?? false,
+      more: () => (cubit.state.thread?.nextPageToken ?? '').isNotEmpty,
+      loadOlder: cubit.loadOlder,
+      pages: 10,
+    );
+    if (result != RevealResult.notReached || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(kGroupReplyOriginalGone)));
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {
@@ -789,9 +762,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           onReply: canReply ? () => _startReply(row.item) : null,
           child: _bubble(context, cubit, thread, row, byId),
         );
-        if (row.item.id != _highlightId) return bubble;
+        if (row.item.id != _jump.tinted) return bubble;
         return KeyedSubtree(
-          key: _highlightKey,
+          key: _jump.targetKey,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             color: context.appColors.accentText.withValues(alpha: 0.12),

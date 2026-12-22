@@ -103,6 +103,7 @@ import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread/message_reveal.dart';
 import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -438,76 +439,44 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   bool _routeVisible = true;
   RelationshipCubit? _relationship;
 
-  /// The message a search result pointed at, tinted until [_highlightTimer].
-  String? _highlightId;
-  final GlobalKey _highlightKey = GlobalKey(debugLabel: 'search-highlight');
-  Timer? _highlightTimer;
   StreamSubscription<ThreadState>? _readyWait;
-  bool _revealing = false;
 
-  /// Scrolls to [id] and highlights it. Pages back while the thread does not
-  /// hold it (bounded); a message older than the 200 this device keeps for the
-  /// chat cannot be reached, which is said ([notReached]), not hidden.
+  /// The jump to a search hit or to a quote's original.
+  late final MessageReveal _jump = MessageReveal(
+    scroll: _controller,
+    tint: const Duration(seconds: 4),
+    travel: Duration.zero,
+  )..addListener(() => setState(() {}));
+
+  /// Goes to [id] and tints it. Pages back while the thread does not hold it
+  /// (bounded); a message older than the 200 this device keeps for the chat
+  /// cannot be reached, which is said ([notReached]), not hidden.
   Future<void> _reveal(
     String id, {
     String notReached =
         'That message is older than this device keeps for the chat.',
   }) async {
-    if (_revealing || !mounted) return;
-    _revealing = true;
-    try {
-      final cubit = context.read<ThreadCubit>();
+    if (!mounted) return;
+    final cubit = context.read<ThreadCubit>();
+    final result = await _jump.to(
+      id,
       // An encrypted thread holds its rows as port entries, under the same
-      // message id the vault search reports (plan 5b Task 14, carried item
-      // 5); without this the reveal paged back 12 times and said the message
-      // was too old.
-      bool held() => cubit.state.encrypted
+      // message id the vault search reports (plan 5b Task 14, carried item 5);
+      // without this the reveal paged back 12 times and said the message was
+      // too old.
+      held: () => cubit.state.encrypted
           ? cubit.state.entries.any((e) => e.id == id)
-          : cubit.state.messages.any((m) => m.id == id);
-      bool more() => cubit.state.encrypted
+          : cubit.state.messages.any((m) => m.id == id),
+      more: () => cubit.state.encrypted
           ? cubit.state.encryptedHasMore
-          : cubit.state.hasMore;
-      for (var i = 0; i < 12 && !held() && more(); i++) {
-        await cubit.loadMore();
-        if (!mounted) return;
-      }
-      if (!held()) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notReached)));
-        return;
-      }
-      setState(() => _highlightId = id);
-      _highlightTimer?.cancel();
-      _highlightTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) setState(() => _highlightId = null);
-      });
-      // The list is lazy and reversed: step toward the older end until the
-      // keyed row is built, then centre it.
-      for (var step = 0; step < 60; step++) {
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted || !_controller.hasClients) return;
-        final target = _highlightKey.currentContext;
-        if (target != null && target.mounted) {
-          await Scrollable.ensureVisible(
-            target,
-            alignment: 0.5,
-            duration: Duration.zero,
-          );
-          return;
-        }
-        final position = _controller.position;
-        if (position.pixels >= position.maxScrollExtent) return;
-        _controller.jumpTo(
-          (position.pixels + position.viewportDimension * 0.8).clamp(
-            0.0,
-            position.maxScrollExtent,
-          ),
-        );
-      }
-    } finally {
-      _revealing = false;
-    }
+          : cubit.state.hasMore,
+      loadOlder: cubit.loadMore,
+      pages: 12,
+    );
+    if (result != RevealResult.notReached || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(notReached)));
   }
 
   /// The in-chat search: this conversation only (sheet on a phone, dialog on
@@ -682,7 +651,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   @override
   void dispose() {
     _vaultStatus?.removeListener(_onVaultChanged);
-    _highlightTimer?.cancel();
+    _jump.dispose();
     unawaited(_readyWait?.cancel());
     _sideColumn.dispose();
     WidgetsBinding.instance.removeObserver(this);
