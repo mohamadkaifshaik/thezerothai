@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/plan_day.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacons_cubit.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacons_state.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
@@ -11,6 +12,8 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    show Timestamp;
 
 class _MockBeacons extends Mock implements BeaconsRepository {}
 
@@ -567,6 +570,103 @@ void main() {
     expect(cubit.state.status, BeaconsLoad.ready);
   });
 
+  group('day filter', () {
+    // Wednesday 4 March 2020, three in the afternoon.
+    final now = DateTime(2020, 3, 4, 15);
+    late List<({DateTime? from, DateTime? before, String token})> asked;
+
+    pb.BeaconView on(String id, DateTime start) =>
+        _view(id)..beacon.startAt = Timestamp.fromDateTime(start.toUtc());
+
+    void stubDays(BeaconsPage Function(String token) answer) {
+      asked = [];
+      when(
+        () => beacons.listBeacons(
+          communityId: any(named: 'communityId'),
+          limit: any(named: 'limit'),
+          pageToken: any(named: 'pageToken'),
+          activity: any(named: 'activity'),
+          from: any(named: 'from'),
+          before: any(named: 'before'),
+        ),
+      ).thenAnswer((inv) async {
+        final token = inv.namedArguments[#pageToken] as String;
+        asked.add((
+          from: inv.namedArguments[#from] as DateTime?,
+          before: inv.namedArguments[#before] as DateTime?,
+          token: token,
+        ));
+        return answer(token);
+      });
+    }
+
+    setUpAll(
+      () =>
+          registerFallbackValue(pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED),
+    );
+
+    test(
+      'asks for the days of the chip, and keeps them on every page',
+      () async {
+        var clock = now;
+        stubDays(
+          (token) => BeaconsPage(
+            views: [on('sat$token', DateTime(2020, 3, 7, 9))],
+            nextPageToken: token.isEmpty ? 't1' : '',
+          ),
+        );
+        final cubit = BeaconsCubit(
+          repository: beacons,
+          debounce: Duration.zero,
+          now: () => clock,
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(asked.single, (from: null, before: null, token: ''));
+
+        await cubit.selectDay(PlanDay.weekend);
+        expect(cubit.state.filtered, isTrue);
+        // Past midnight before the next page: the same two ends.
+        clock = DateTime(2020, 3, 9, 1);
+        await cubit.loadMore();
+        final weekend = (
+          from: DateTime(2020, 3, 7),
+          before: DateTime(2020, 3, 9),
+        );
+        expect(asked.skip(1), [
+          (from: weekend.from, before: weekend.before, token: ''),
+          (from: weekend.from, before: weekend.before, token: 't1'),
+        ]);
+        expect(cubit.state.views, hasLength(2));
+      },
+    );
+
+    test('a server that ignores it: other days are left out here', () async {
+      stubDays(
+        (_) => BeaconsPage(
+          views: [
+            on('today', DateTime(2020, 3, 4, 18)),
+            on('later', DateTime(2020, 3, 5, 9)),
+          ],
+        ),
+      );
+      final cubit = BeaconsCubit(
+        repository: beacons,
+        debounce: Duration.zero,
+        now: () => now,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.selectDay(PlanDay.today);
+      expect(cubit.state.views.single.beacon.beaconId, 'today');
+      final sent = asked.length;
+      await cubit.selectDay(PlanDay.today);
+      expect(asked, hasLength(sent), reason: 'the same chip again');
+      await cubit.selectDay(PlanDay.any);
+      expect(cubit.state.views, hasLength(2));
+    });
+  });
+
   group('Near my area (audit P1-2)', () {
     const alpha = AreaRef(
       id: 'in.x.a',
@@ -576,19 +676,30 @@ void main() {
       cityName: 'Xcity',
     );
     late List<String> nearbyTokens;
+    late List<(pb.BeaconActivity, DateTime?, DateTime?)> nearbyAsked;
     late List<AppException> nearbyRefusals;
 
     setUp(() {
       registerFallbackValue(pb.NearbyScope.NEARBY_SCOPE_AREA);
+      registerFallbackValue(pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED);
       nearbyTokens = [];
+      nearbyAsked = [];
       nearbyRefusals = [];
       when(
         () => beacons.listNearby(
           scope: any(named: 'scope'),
           limit: any(named: 'limit'),
           pageToken: any(named: 'pageToken'),
+          activity: any(named: 'activity'),
+          from: any(named: 'from'),
+          before: any(named: 'before'),
         ),
       ).thenAnswer((inv) async {
+        nearbyAsked.add((
+          inv.namedArguments[#activity] as pb.BeaconActivity,
+          inv.namedArguments[#from] as DateTime?,
+          inv.namedArguments[#before] as DateTime?,
+        ));
         nearbyTokens.add(inv.namedArguments[#pageToken] as String);
         expect(inv.namedArguments[#scope], pb.NearbyScope.NEARBY_SCOPE_AREA);
         if (nearbyRefusals.isNotEmpty) throw nearbyRefusals.removeAt(0);
@@ -694,19 +805,23 @@ void main() {
       expect(s.areaPrompt, isFalse);
     });
 
-    test('the activity filter applies to Near rows on the device', () async {
-      final cubit = BeaconsCubit(
-        repository: beacons,
-        debounce: Duration.zero,
-        savedArea: () async =>
-            const SavedAreaLookup(enabled: true, area: alpha),
-      );
-      addTearDown(cubit.close);
-      await cubit.load();
-      await cubit.selectActivity(pb.BeaconActivity.BEACON_ACTIVITY_WALK);
-      // n1 is not a walk (UNSPECIFIED activity): filtered out on the device.
-      expect(cubit.state.views, isEmpty);
-      expect(cubit.state.selected.isNearby, isTrue);
-    });
+    test(
+      'the activity and the day are asked for, and hold on the device too',
+      () async {
+        final cubit = BeaconsCubit(
+          repository: beacons,
+          debounce: Duration.zero,
+          savedArea: () async =>
+              const SavedAreaLookup(enabled: true, area: alpha),
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.selectActivity(pb.BeaconActivity.BEACON_ACTIVITY_WALK);
+        expect(nearbyAsked.last.$1, pb.BeaconActivity.BEACON_ACTIVITY_WALK);
+        // An older server ignores the filter: n1 is not a walk.
+        expect(cubit.state.views, isEmpty);
+        expect(cubit.state.selected.isNearby, isTrue);
+      },
+    );
   });
 }

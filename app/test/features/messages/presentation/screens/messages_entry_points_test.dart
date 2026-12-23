@@ -7,7 +7,6 @@ import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
-import 'package:dzeroth/features/beacons/presentation/plans_list_detail.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
 import 'package:dzeroth/features/messages/presentation/draft_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart';
@@ -354,7 +353,7 @@ void main() {
 
   group('the plan\'s "Message organiser"', () {
     testWidgets('1024: the draft opens in the split page with the Messages '
-        'list, never the Plans list; back returns to the plan', (tester) async {
+        'list; back returns to the plan', (tester) async {
       final beacons = FakeBeaconsServer()
         ..public.add(
           beaconView(
@@ -376,7 +375,6 @@ void main() {
         ],
       );
       expect(find.byType(BeaconScreen), findsOneWidget);
-      expect(find.byType(PlansListPane), findsOneWidget);
 
       await tester.tap(find.widgetWithText(AppPillButton, 'Message organiser'));
       await tester.pumpAndSettle();
@@ -388,23 +386,11 @@ void main() {
       expect(rig.shellPages, 1);
       expect(find.byType(DraftThreadScreen), findsOneWidget);
       expect(findMessagesPane(), findsOneWidget);
-      // The shell under the split page is on a plan: its Plans list pane
-      // must not leak into the split page.
-      expect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.byType(DraftThreadScreen),
-            matching: find.byType(MainShell),
-          ),
-          matching: find.byType(PlansListPane),
-        ),
-        findsNothing,
-      );
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(rig.stack, [AppRouter.planPath(kBeaconIdA)]);
-      expect(find.byType(PlansListPane), findsOneWidget);
+      expect(find.byType(BeaconScreen), findsOneWidget);
       await done(tester);
     });
   });

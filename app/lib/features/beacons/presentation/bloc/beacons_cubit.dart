@@ -9,6 +9,7 @@ import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../../location/domain/location_models.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/page_merge.dart';
+import '../../domain/plan_day.dart';
 import 'beacons_state.dart';
 import 'nearby_plans_cubit.dart' show kAreaNotSetReason;
 
@@ -24,10 +25,13 @@ import 'nearby_plans_cubit.dart' show kAreaNotSetReason;
 ///   counter drops a stale answer (a load that finished after a later select).
 /// - **Activity (F29).** [selectActivity] filters on the server; the
 ///   audience chips and every load and Load more keep it. "All" sends none.
+/// - **Day.** [selectDay] does the same with a window in the viewer's own
+///   days, fixed when the first page is asked for, so every page of one list
+///   has the same ends (the server binds the token to them).
 /// - **Near my area (audit P1-2).** With [savedArea] answering an area, a
 ///   "Near <area>" chip comes first and is the default until the user picks
 ///   another chip: public plans in and around that area (ListNearbyBeacons,
-///   Area scope; the activity filter applies on the device there). With
+///   Area scope). With
 ///   location on but no area, [BeaconsState.areaPrompt] asks for one over the
 ///   Public list. Nearby refused (area gone, flag off) falls back to Public.
 ///   [areaChanges] rebuilds the chips whenever the saved area changes.
@@ -40,7 +44,9 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     Future<SavedAreaLookup> Function()? savedArea,
     Stream<Object?>? areaChanges,
     Stream<RelationshipChange>? relationshipChanges,
-  }) : _repository = repository,
+    DateTime Function() now = DateTime.now,
+  }) : _now = now,
+       _repository = repository,
        _communities = communitiesEnabled ? communities : null,
        _savedArea = savedArea,
        super(const BeaconsState()) {
@@ -99,16 +105,14 @@ class BeaconsCubit extends Cubit<BeaconsState> {
 
   bool _stale(int generation) => isClosed || generation != _generation;
 
-  /// Whether a first page was ever asked for (tablet T5: the hoisted list
-  /// is shared by two placements, see [ensureLoaded]).
+  /// Whether a first page was ever asked for (the hoisted list
+  /// is shared by the page and the cards of others, see [ensureLoaded]).
   bool get started => _generation > 0;
 
-  /// [load] unless one was already started: the band B list pane, which
-  /// shows the list the route already opened.
+  /// [load] unless one was already started.
   Future<void> ensureLoaded() => started ? Future.value() : load();
 
-  /// [load] unless a first page is already on its way (the list pane and the
-  /// route open together in band B: one ListBeacons, not two).
+  /// [load] unless a first page is already on its way.
   Future<void> refresh() => _inFlight > 0 ? Future.value() : load();
 
   /// Loads the chips (once per [load]) and the selected audience's first page.
@@ -169,24 +173,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     if (audience == state.selected && state.status == BeaconsLoad.ready) {
       return;
     }
-    final generation = ++_generation;
-    _inFlight++;
-    try {
-      emit(
-        state.copyWith(
-          selected: audience,
-          status: BeaconsLoad.loading,
-          views: const [],
-          nextPageToken: '',
-          loadingMore: false,
-          clearError: true,
-        ),
-      );
-      if (!await _settled(generation)) return;
-      await _loadFirstPage(generation);
-    } finally {
-      _inFlight--;
-    }
+    await _narrow(state.copyWith(selected: audience));
   }
 
   /// Switches the activity chip (F29; UNSPECIFIED is "All") and loads its
@@ -196,17 +183,40 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     if (activity == state.activity && state.status == BeaconsLoad.ready) {
       return;
     }
+    await _narrow(state.copyWith(activity: activity));
+  }
+
+  /// Switches the day chip and loads its first page, in the selected audience
+  /// and activity. The same chip again sends nothing once its page is shown.
+  Future<void> selectDay(PlanDay day) async {
+    if (day == state.day && state.status == BeaconsLoad.ready) return;
+    await _narrow(state.copyWith(day: day));
+  }
+
+  /// Every day and every activity again, in the selected audience.
+  Future<void> clearFilters() async {
+    if (!state.filtered) return;
+    await _narrow(
+      state.copyWith(
+        day: PlanDay.any,
+        activity: pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+      ),
+    );
+  }
+
+  /// Shows [next]'s chips over a skeleton and loads their first page.
+  Future<void> _narrow(BeaconsState next) async {
     final generation = ++_generation;
     _inFlight++;
     try {
       emit(
-        state.copyWith(
-          activity: activity,
+        next.copyWith(
           status: BeaconsLoad.loading,
           views: const [],
           nextPageToken: '',
           loadingMore: false,
           clearError: true,
+          clearCount: true,
         ),
       );
       if (!await _settled(generation)) return;
@@ -283,19 +293,32 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     }
   }
 
-  /// The rows of the selected activity. The server filters; one from before
-  /// F29 ignores the filter and answers every activity, and those rows are
+  /// The rows of the selected activity and day. The server filters; an older
+  /// one ignores a filter it does not know, and the rows outside it are
   /// dropped here (the page keeps its token, so Load more still shows).
   List<pb.BeaconView> _kept(List<pb.BeaconView> views) {
-    final activity = state.activity;
     if (!state.filtered) return views;
+    final activity = state.activity;
+    const all = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED;
     return [
       for (final v in views)
-        if (v.beacon.activity == activity) v,
+        if ((activity == all || v.beacon.activity == activity) &&
+            state.day.holds(v.beacon.startAt.toDateTime(), _asked))
+          v,
     ];
   }
 
+  final DateTime Function() _now;
+
+  /// When the first page was asked for: the day chips count from it.
+  late DateTime _asked = _now();
+
+  /// What the first near page of this load counted.
+  pb.NearbyCount? _count;
+
   Future<void> _loadFirstPage(int generation) async {
+    _asked = _now();
+    _count = null;
     try {
       final page = await _page('');
       if (_stale(generation)) return;
@@ -306,6 +329,8 @@ class BeaconsCubit extends Cubit<BeaconsState> {
           nextPageToken: page.nextPageToken,
           loadingMore: false,
           clearError: true,
+          nearbyCount: _count,
+          clearCount: _count == null,
         ),
       );
     } on AppException catch (error) {
@@ -353,29 +378,42 @@ class BeaconsCubit extends Cubit<BeaconsState> {
   /// One page of the selected audience and activity after [token], following
   /// pages the server emptied (hidden, blocked or ended rows are dropped
   /// after paging).
-  Future<BeaconsPage> _page(String token) => followEmptyPages(
-    token,
-    (t) => state.selected.isNearby
-        ? _nearbyPage(t)
-        : _repository.listBeacons(
-            communityId: state.selected.id,
-            limit: _pageSize,
-            pageToken: t,
-            activity: state.activity,
-          ),
-    isEmpty: (p) => _kept(p.views).isEmpty,
-    nextToken: (p) => p.nextPageToken,
-  );
+  Future<BeaconsPage> _page(String token) {
+    final (:from, :before) = state.day.window(_asked);
+    return followEmptyPages(
+      token,
+      (t) => state.selected.isNearby
+          ? _nearbyPage(t, from: from, before: before)
+          : _repository.listBeacons(
+              communityId: state.selected.id,
+              limit: _pageSize,
+              pageToken: t,
+              activity: state.activity,
+              from: from,
+              before: before,
+            ),
+      isEmpty: (p) => _kept(p.views).isEmpty,
+      nextToken: (p) => p.nextPageToken,
+    );
+  }
 
   static String _id(pb.BeaconView v) => v.beacon.beaconId;
 
   /// One Nearby page (the caller's saved area, Area scope) as list rows.
-  Future<BeaconsPage> _nearbyPage(String token) async {
+  Future<BeaconsPage> _nearbyPage(
+    String token, {
+    DateTime? from,
+    DateTime? before,
+  }) async {
     final p = await _repository.listNearby(
       scope: pb.NearbyScope.NEARBY_SCOPE_AREA,
       limit: _pageSize,
       pageToken: token,
+      activity: state.activity,
+      from: from,
+      before: before,
     );
+    _count ??= p.count;
     return BeaconsPage(
       views: [for (final i in p.items) i.view],
       nextPageToken: p.nextPageToken,

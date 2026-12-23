@@ -16,7 +16,7 @@ import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../beacons/data/beacons_repository.dart';
-import '../../../beacons/presentation/widgets/cards/beacon_row.dart';
+import '../../../beacons/presentation/widgets/cards/plan_line.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../../graph/presentation/bloc/relationship_state.dart';
@@ -339,10 +339,9 @@ class _SharedPlansState extends State<_SharedPlans> {
       child: Column(
         children: [
           for (final view in _views)
-            BeaconRow(
+            PlanLine(
               key: ValueKey('shared-plan-${view.beacon.beaconId}'),
               view: view,
-              dense: true,
               onTap: () =>
                   context.push(AppRouter.planPath(view.beacon.beaconId)),
             ),

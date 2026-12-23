@@ -21,6 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'features/beacons/domain/plan_day_test.dart':
+      'the window is computed from the now the test passes in; no other clock '
+      'is read',
+  'features/beacons/presentation/bloc/beacons_cubit_test.dart':
+      'the day filter tests give the cubit their own clock, and the answers are '
+      'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
   'looks/notifications_look_test.dart':

@@ -14,6 +14,7 @@ class DesktopColumnSlots {
     this.master = false,
     this.side = true,
     this.sideBesideMaster = false,
+    this.wide = false,
     this.railWidth = AppSize.railExtended,
   });
 
@@ -28,6 +29,9 @@ class DesktopColumnSlots {
   /// The side column is drawn beside the [master] pane too (Messages on a
   /// window of [ShellGeometry.desktopFourColumnsMin] or more).
   final bool sideBesideMaster;
+
+  /// The page takes the side column's room too ([AppSize.widePage]).
+  final bool wide;
 
   /// The extended rail's laid-out width: [AppSize.railExtended], or more
   /// when its labels need it (large text).
@@ -44,6 +48,7 @@ class DesktopColumnSlots {
     master: master,
     side: side,
     sideBesideMaster: sideBesideMaster,
+    wide: wide,
     railWidth: railWidth,
     textDirection: textDirection,
   );
@@ -54,10 +59,17 @@ class DesktopColumnSlots {
       other.master == master &&
       other.side == side &&
       other.sideBesideMaster == sideBesideMaster &&
+      other.wide == wide &&
       other.railWidth == railWidth;
 
   @override
-  int get hashCode => Object.hash(master, side, sideBesideMaster, railWidth);
+  int get hashCode => Object.hash(
+    master,
+    side,
+    sideBesideMaster,
+    wide,
+    railWidth,
+  );
 }
 
 /// The live panes of the desktop shell, kept per root navigator: the shell

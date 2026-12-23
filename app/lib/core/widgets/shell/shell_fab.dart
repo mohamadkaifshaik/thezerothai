@@ -4,8 +4,8 @@ import '../../icons/dz_icon_data.dart';
 import '../../router/page_location.dart';
 import '../../theme/app_theme.dart';
 
-/// The phone shell's floating button for one page: Home's New post, Plans'
-/// New plan, Messages' New message, Lists' New List, Communities' New
+/// The phone shell's floating button for one page: Home's New post, My
+/// plans' New plan, Messages' New message, Lists' New List, Communities' New
 /// community, a community's Post. Pages without one show no button.
 @immutable
 class ShellFabAction {

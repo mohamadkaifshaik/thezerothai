@@ -221,24 +221,23 @@ void main() {
     expect(_rowTitled('Study group'), findsNothing);
   });
 
-  testWidgets('band B: the chips are in the list pane; the filter survives '
-      '1024 -> 839 -> 1024 with no new ListBeacons', (tester) async {
+  testWidgets('the filter survives 1024 -> 839 -> 1024 with no new '
+      'ListBeacons', (tester) async {
     final rig = _rig();
     await rig.pump(tester, width: 1024);
-    expect(inPlansPane(_row()), findsOneWidget);
+    expect(_row(), findsOneWidget);
 
     await _tap(tester, 'Walk');
     final sent = rig.server.listActivities.length;
 
     tester.view.physicalSize = const Size(839, 900);
     await tester.pumpAndSettle();
-    expect(findPlansPane(), findsNothing);
     expect(_selected(tester, 'Walk'), isTrue);
     expect(_rowTitled('Coffee at noon'), findsNothing);
 
     tester.view.physicalSize = const Size(1024, 900);
     await tester.pumpAndSettle();
-    expect(inPlansPane(_row()), findsOneWidget);
+    expect(_row(), findsOneWidget);
     expect(_selected(tester, 'Walk'), isTrue);
     expect(rig.server.listActivities, hasLength(sent));
   });

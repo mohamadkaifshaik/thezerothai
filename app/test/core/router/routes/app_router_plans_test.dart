@@ -16,7 +16,6 @@ import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/my_beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
-import 'package:dzeroth/features/beacons/presentation/plans_list_detail.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -192,8 +191,7 @@ void main() {
     tester,
   ) async {
     for (final location in everyPlansRoute) {
-      final (path, beacons) = await openAt(tester, const {
-      }, location);
+      final (path, beacons) = await openAt(tester, const {}, location);
       expect(path, AppRouter.plansPath, reason: location);
       expect(find.byType(BeaconsScreen), findsOneWidget, reason: location);
       expect(find.text('Plans are paused'), findsOneWidget, reason: location);
@@ -249,9 +247,7 @@ void main() {
 
   testWidgets('beacons on: no route redirects', (tester) async {
     for (final location in everyPlansRoute) {
-      final (path, _) = await openAt(tester, const {
-        'beacons',
-      }, location);
+      final (path, _) = await openAt(tester, const {'beacons'}, location);
       expect(path, location);
       expect(find.text('Plans are paused'), findsNothing, reason: location);
     }
@@ -324,47 +320,45 @@ void main() {
     expect(beacons.calls, ['get']);
   });
 
-  // Tablet T5: the routes are unchanged; on the tablet layout in band B the
-  // real router's shell puts the Plans list beside `/plans` and `/plans/:id`
-  // only (cold deep links included), with the app-level list.
-  group('tablet layout, band B (1024)', () {
+  // The real router at 1024: the Plans page and a plan are pages of their own.
+  group('tablet (1024)', () {
     const tablet = {'beacons'};
+    const size = Size(1024, 900);
 
-    testWidgets('a cold /plans/<id>: the list pane beside the plan; one list '
-        'and one "Your plans" call', (tester) async {
+    testWidgets('a cold /plans/<id>: the plan alone, one call', (tester) async {
       final (path, beacons) = await openAt(
         tester,
         tablet,
         '/plans/$kBeaconIdA',
-        size: const Size(1024, 900),
+        size: size,
         hoisted: true,
       );
       expect(path, '/plans/$kBeaconIdA');
-      expect(find.byType(PlansListPane), findsOneWidget);
       expect(find.byType(BeaconScreen), findsOneWidget);
-      expect(beacons.calls.where((c) => c == 'list:'), hasLength(1));
-      expect(beacons.mineLimits, [2]);
-      expect(beacons.calls.where((c) => c == 'get'), hasLength(1));
+      expect(beacons.calls, ['get']);
     });
 
-    // Leaving `/plans` for another destination drops the list pane while
-    // the outgoing Plans page is still mounted; this used to spin the build
-    // forever (the web app froze at 840-1199dp).
-    for (final target in ['/home', '/plans/mine']) {
-      testWidgets('/plans then $target: the pane goes, no freeze', (
+    testWidgets('/plans: one list and one call for the next plans', (
+      tester,
+    ) async {
+      final (_, beacons) = await openAt(
         tester,
-      ) async {
-        await openAt(
-          tester,
-          tablet,
-          '/plans',
-          size: const Size(1024, 900),
-          hoisted: true,
-        );
-        expect(find.byType(PlansListPane), findsOneWidget);
+        tablet,
+        '/plans',
+        size: size,
+        hoisted: true,
+      );
+      expect(find.byType(BeaconsScreen), findsOneWidget);
+      expect(beacons.calls.where((c) => c == 'list:'), hasLength(1));
+      expect(beacons.mineLimits, [2]);
+    });
+
+    // Leaving `/plans` used to spin the build forever at 840-1199dp.
+    for (final target in ['/home', '/plans/mine']) {
+      testWidgets('/plans then $target: no freeze', (tester) async {
+        await openAt(tester, tablet, '/plans', size: size, hoisted: true);
         lastRouter.router.go(target);
         await tester.pumpAndSettle();
-        expect(find.byType(PlansListPane), findsNothing);
         expect(
           lastRouter.router.routeInformationProvider.value.uri.path,
           target,
@@ -372,35 +366,21 @@ void main() {
       });
     }
 
-    testWidgets('/plans: the pane and the placeholder', (tester) async {
-      final (_, beacons) = await openAt(
-        tester,
-        tablet,
-        '/plans',
-        size: const Size(1024, 900),
-        hoisted: true,
-      );
-      expect(find.byType(PlansListPane), findsOneWidget);
-      expect(find.text(kPickAPlan), findsOneWidget);
-      expect(beacons.calls.where((c) => c == 'list:'), hasLength(1));
-    });
-
     for (final location in [
       '/plans/mine',
       '/plans/new',
       '/plans/$kBeaconIdA/people',
       '/plans/$kBeaconIdA/edit',
     ]) {
-      testWidgets('$location: no list pane', (tester) async {
+      testWidgets('$location: no list is asked for', (tester) async {
         final (path, beacons) = await openAt(
           tester,
           tablet,
           location,
-          size: const Size(1024, 900),
+          size: size,
           hoisted: true,
         );
         expect(path, location);
-        expect(find.byType(PlansListPane), findsNothing);
         expect(beacons.calls.where((c) => c == 'list:'), isEmpty);
       });
     }
@@ -408,31 +388,17 @@ void main() {
     // A cold or typed form link draws no context pane (the tablet layout
     // has none): the form keeps its own preview inline.
     for (final location in ['/plans/new', '/plans/$kBeaconIdA/edit']) {
-      testWidgets('$location (cold): no context pane, the preview inline', (
-        tester,
-      ) async {
+      testWidgets('$location (cold): the preview inline', (tester) async {
         final (path, _) = await openAt(
           tester,
           tablet,
           location,
-          size: const Size(1024, 900),
+          size: size,
           hoisted: true,
         );
         expect(path, location);
         expect(find.text('Preview'), findsOneWidget);
       });
     }
-
-    testWidgets('the same cold /plans/<id> on a phone: no pane, no extra '
-        'call', (tester) async {
-      final (_, beacons) = await openAt(
-        tester,
-        tablet,
-        '/plans/$kBeaconIdA',
-        hoisted: true,
-      );
-      expect(find.byType(PlansListPane), findsNothing);
-      expect(beacons.calls, ['get']);
-    });
   });
 }
