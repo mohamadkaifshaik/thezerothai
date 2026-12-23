@@ -59,6 +59,73 @@ class DraftPoll {
   int get hashCode => Object.hash(durationMinutes, Object.hashAll(choices));
 }
 
+/// The plan a draft shares, as plain Dart: what its card shows while the post
+/// is written. The server puts the live plan on the post.
+class DraftPlan {
+  const DraftPlan({
+    required this.id,
+    this.title = '',
+    this.activity = 0,
+    this.startAt,
+    this.communityId = '',
+  });
+
+  final String id;
+
+  /// Empty when only the id is known (a page reload of a share link).
+  final String title;
+
+  /// The number of the generated `BeaconActivity`.
+  final int activity;
+  final DateTime? startAt;
+
+  /// The plan's community, or empty for a public plan.
+  final String communityId;
+
+  Map<String, Object?> toJson() => {
+    'i': id,
+    't': title,
+    'a': activity,
+    if (startAt case final at?) 's': at.toUtc().millisecondsSinceEpoch,
+    if (communityId.isNotEmpty) 'c': communityId,
+  };
+
+  /// Null when [json] is not a well-formed plan (a damaged row is shown
+  /// without it).
+  static DraftPlan? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['i'];
+    final title = json['t'];
+    final activity = json['a'];
+    final start = json['s'];
+    final community = json['c'];
+    if (id is! String || id.isEmpty || title is! String || activity is! int) {
+      return null;
+    }
+    return DraftPlan(
+      id: id,
+      title: title,
+      activity: activity,
+      startAt: start is int
+          ? DateTime.fromMillisecondsSinceEpoch(start, isUtc: true)
+          : null,
+      communityId: community is String ? community : '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DraftPlan &&
+      other.id == id &&
+      other.title == title &&
+      other.activity == activity &&
+      other.startAt == startAt &&
+      other.communityId == communityId;
+
+  @override
+  int get hashCode => Object.hash(id, title, activity, startAt, communityId);
+}
+
 bool _sameChoices(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
@@ -77,6 +144,7 @@ class ComposerDraft {
     required this.createdAt,
     required this.updatedAt,
     this.poll,
+    this.plan,
     this.replyAudience = ReplyAudience.everyone,
     this.paidPartnership = false,
     this.madeWithAi = false,
@@ -89,6 +157,9 @@ class ComposerDraft {
   final String uid;
   final String text;
   final DraftPoll? poll;
+
+  /// Never together with a [poll] (the server refuses it).
+  final DraftPlan? plan;
   final ReplyAudience replyAudience;
   final bool paidPartnership;
   final bool madeWithAi;
@@ -109,6 +180,8 @@ class ComposerDraft {
     String? text,
     DraftPoll? poll,
     bool clearPoll = false,
+    DraftPlan? plan,
+    bool clearPlan = false,
     ReplyAudience? replyAudience,
     bool? paidPartnership,
     bool? madeWithAi,
@@ -119,6 +192,7 @@ class ComposerDraft {
     uid: uid,
     text: text ?? this.text,
     poll: clearPoll ? null : (poll ?? this.poll),
+    plan: clearPlan ? null : (plan ?? this.plan),
     replyAudience: replyAudience ?? this.replyAudience,
     paidPartnership: paidPartnership ?? this.paidPartnership,
     madeWithAi: madeWithAi ?? this.madeWithAi,
@@ -134,6 +208,7 @@ class ComposerDraft {
       other.uid == uid &&
       other.text == text &&
       other.poll == poll &&
+      other.plan == plan &&
       other.replyAudience == replyAudience &&
       other.paidPartnership == paidPartnership &&
       other.madeWithAi == madeWithAi &&
@@ -147,6 +222,7 @@ class ComposerDraft {
     uid,
     text,
     poll,
+    plan,
     replyAudience,
     paidPartnership,
     madeWithAi,

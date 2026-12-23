@@ -1,7 +1,11 @@
+import 'package:drift/native.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
+import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
@@ -40,12 +44,19 @@ void main() {
     String quote = '',
     bool polls = true,
     bool schedule = true,
+    bool plans = true,
+    DraftsRepository? drafts,
+    ComposerDraft? draft,
   }) {
     final c = ComposerCubit(
       postsRepository: repo,
       pending: pending,
       author: common.AuthorSnapshot(userId: 'me', handle: 'me'),
-      beaconId: beaconId,
+      plan: beaconId.isEmpty ? null : DraftPlan(id: beaconId),
+      planFlag: plans,
+      drafts: drafts,
+      uid: drafts == null ? '' : 'u1',
+      initialDraft: draft,
       quoteOfPostId: quote,
       pollsFlag: polls,
       engagementOn: polls,
@@ -192,6 +203,123 @@ void main() {
         expect(cubit.state.error, isA<NotFoundException>());
       },
     );
+  });
+
+  group('choosing a plan in the composer', () {
+    const ride = DraftPlan(id: '2234567890123456789', title: 'Ride');
+
+    test('puts it on the post, in place of another, and it is sent', () async {
+      stubCreate().thenAnswer((_) async => postView(9));
+      final cubit = make(beaconId: '')..textChanged('come along');
+      expect(cubit.rules.showPlan, isTrue);
+      expect(cubit.rules.plan, ComposerBlock.none);
+      cubit.planAdded(const DraftPlan(id: _plan, title: 'Walk'));
+      cubit.planAdded(ride);
+      expect(cubit.state.plan, ride);
+      expect(cubit.state.draft.text, 'come along');
+
+      await cubit.submit();
+
+      expect(sentBeaconIds(), [ride.id]);
+    });
+
+    test('a poll or a schedule rules it out, with the reason', () {
+      final poll = make(beaconId: '')..pollAdded();
+      expect(poll.rules.plan, ComposerBlock.hasPoll);
+      expect(poll.rules.plan.planTooltip, "A plan can't go with a poll");
+      poll.planAdded(ride);
+      expect(poll.state.hasPlan, isFalse);
+      expect(
+        ComposerBlock.scheduled.planTooltip,
+        "A post with a plan can't be scheduled",
+      );
+    });
+
+    test('not offered on a quote, or with the flags off', () {
+      expect(make(beaconId: '', quote: postId(5)).rules.showPlan, isFalse);
+      final off = make(beaconId: '', plans: false)..planAdded(ride);
+      expect(off.rules.showPlan, isFalse);
+      expect(off.state.hasPlan, isFalse);
+    });
+
+    test('not offered again once the server said it is off', () {
+      when(() => repo.subFeatureEnabled(kFeaturePostBeaconEmbed))
+          .thenReturn(false);
+      expect(make(beaconId: '').rules.showPlan, isFalse);
+    });
+  });
+
+  group('a draft keeps its plan', () {
+    final ride = DraftPlan(
+      id: '2234567890123456789',
+      title: 'Ride',
+      activity: 1,
+      startAt: DateTime.fromMillisecondsSinceEpoch(90 * 60000, isUtc: true),
+    );
+    late AppDatabase db;
+    late DraftsRepository drafts;
+
+    setUp(() {
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+      drafts = DraftsRepository(db);
+    });
+    tearDown(() => db.close());
+
+    test('saved with the text, and back when the draft opens', () async {
+      final cubit = make(beaconId: '', drafts: drafts)
+        ..textChanged('come along')
+        ..planAdded(ride);
+      expect(cubit.hasUnsavedDraftChanges, isTrue);
+      await cubit.saveDraft();
+      final kept = (await drafts.read('u1', cubit.draftId))!;
+      expect(kept.plan, ride);
+
+      final opened = make(beaconId: '', drafts: drafts, draft: kept);
+      expect(opened.state.plan, ride);
+      expect(opened.hasUnsavedDraftChanges, isFalse);
+      opened.removePlan();
+      expect(opened.hasUnsavedDraftChanges, isTrue);
+
+      final other = make(beaconId: '', drafts: drafts);
+      expect(other.loadDraft(kept), DraftLoadResult.loaded);
+      expect(other.state.plan, ride);
+    });
+
+    test('left out while plans cannot be shared', () async {
+      final kept = ComposerDraft(
+        id: 'a',
+        uid: 'u1',
+        text: 'come along',
+        plan: ride,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final cubit = make(
+        beaconId: '',
+        plans: false,
+        drafts: drafts,
+        draft: kept,
+      );
+      expect(cubit.state.hasPlan, isFalse);
+    });
+
+    test('a plan with nothing written is not a draft', () {
+      final cubit = make(beaconId: '', drafts: drafts)..planAdded(ride);
+      expect(cubit.leaveAction, LeaveAction.none);
+    });
+
+    test('a damaged plan leaves the rest of the draft', () async {
+      final cubit = make(beaconId: '', drafts: drafts)
+        ..textChanged('come along')
+        ..planAdded(ride);
+      await cubit.saveDraft();
+      await db.customStatement(
+        "UPDATE composer_draft_entries SET plan_json = '{not json'",
+      );
+      final kept = (await drafts.read('u1', cubit.draftId))!;
+      expect(kept.text, 'come along');
+      expect(kept.plan, isNull);
+    });
   });
 
   group('plan error copy', () {

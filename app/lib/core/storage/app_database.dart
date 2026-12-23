@@ -314,6 +314,9 @@ class ComposerDraftEntries extends Table {
   /// JSON `{"c": [choices], "d": minutes}`; '' = no poll.
   TextColumn get pollJson => text().withDefault(const Constant(''))();
 
+  /// JSON of the plan the post shares (`DraftPlan`); '' = none.
+  TextColumn get planJson => text().withDefault(const Constant(''))();
+
   /// `ReplyAudience.name`.
   TextColumn get replyPolicy =>
       text().withDefault(const Constant('everyone'))();
@@ -546,7 +549,7 @@ class AppDatabase extends _$AppDatabase {
   final SessionEpoch sessionEpoch = SessionEpoch();
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -627,6 +630,16 @@ class AppDatabase extends _$AppDatabase {
           m,
           composerDraftEntries,
           composerDraftEntries.communityId,
+        );
+      }
+      // v17 -> v18: a draft keeps the plan it shares. A database older than
+      // v9 got the table above, already with the column. Before the rebuild
+      // below, which copies every column.
+      if (from >= 9 && from < 18) {
+        await _addColumnIfMissing(
+          m,
+          composerDraftEntries,
+          composerDraftEntries.planJson,
         );
       }
       // v10 -> v11 (I-1): the drafts key becomes {uid, draftId}. The

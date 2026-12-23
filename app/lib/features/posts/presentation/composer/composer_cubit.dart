@@ -82,7 +82,8 @@ class ComposerCubit extends Cubit<ComposerState>
     ({String key, DateTime startedAt})? resumeKey,
     required common.AuthorSnapshot author,
     this.quoteOfPostId = '',
-    String beaconId = '',
+    DraftPlan? plan,
+    this.planFlag = false,
     AttachmentsCubit? attachments,
     this.replyAudienceEnabled = false,
     this.contentLabelsEnabled = false,
@@ -122,11 +123,7 @@ class ComposerCubit extends Cubit<ComposerState>
        _clock = clock ?? DateTime.now,
        // Unsent posts are for a new root post only: never a quote, and a
        // reply has its own constructor.
-       // A plan attached at open is not kept in a draft either: the draft
-       // would reopen without it.
-       _drafts = quoteOfPostId.isEmpty && beaconId.isEmpty && uid.isNotEmpty
-           ? drafts
-           : null,
+       _drafts = quoteOfPostId.isEmpty && uid.isNotEmpty ? drafts : null,
        _draftUid = uid,
        _base = _baseDraft(uid, initialDraft, clock ?? DateTime.now),
        super(
@@ -135,7 +132,8 @@ class ComposerCubit extends Cubit<ComposerState>
            pollsOffered: pollsFlag && engagementOn,
            audienceEnabled: replyAudienceEnabled,
            // A plan rides on a root post, never on a quote.
-           beaconId: quoteOfPostId.isEmpty ? beaconId : '',
+           plan: quoteOfPostId.isEmpty ? plan : null,
+           plansOffered: planFlag && quoteOfPostId.isEmpty,
          ),
        ) {
     _baseline = _base;
@@ -198,6 +196,7 @@ class ComposerCubit extends Cubit<ComposerState>
        _pendingCommunityId = '',
        scheduleEnabled = false,
        pollsFlag = false,
+       planFlag = false,
        engagementOn = false,
        _drafts = null,
        _draftUid = '',
@@ -256,13 +255,15 @@ class ComposerCubit extends Cubit<ComposerState>
     ComposerDraft? d, {
     required bool pollsOffered,
     required bool audienceEnabled,
-    String beaconId = '',
+    bool plansOffered = false,
+    DraftPlan? plan,
   }) => d == null
-      ? ComposerState(draft: analyzePostDraft(''), beaconId: beaconId)
+      ? ComposerState(draft: analyzePostDraft(''), plan: plan)
       : ComposerState(
-          beaconId: beaconId,
+          plan: plan ?? (plansOffered ? d.plan : null),
           draft: analyzePostDraft(d.text),
-          // A poll or an audience the flags no longer offer is not loaded.
+          // A poll, a plan or an audience the flags no longer offer is not
+          // loaded.
           poll: pollsOffered ? d.poll : null,
           replyAudience: audienceEnabled
               ? d.replyAudience
@@ -364,6 +365,9 @@ class ComposerCubit extends Cubit<ComposerState>
   final bool gifFlag;
   final bool mediaOn;
 
+  /// `beacons` and `post_beacon_embed` are both on for this viewer.
+  final bool planFlag;
+
   /// The one answer to "which toolbar buttons are on": the screen and
   /// every cubit guard read it, none restates a rule. Reads the gate live, so
   /// a `FEATURE_DISABLED feature=polls` hides the button for the session.
@@ -384,6 +388,8 @@ class ComposerCubit extends Cubit<ComposerState>
     scheduled: state.isScheduling && canSchedule,
     inCommunity: state.audience.isCommunity,
     hasPlan: state.hasPlan,
+    flagPlan:
+        planFlag && _repository.subFeatureEnabled(kFeaturePostBeaconEmbed),
   );
 
   /// Takes the attached plan off the post (the preview's remove button). The

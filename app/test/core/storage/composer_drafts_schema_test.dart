@@ -157,10 +157,10 @@ void main() {
     },
   );
 
-  test('a fresh database is at schema version 15', () async {
+  test('a fresh database is at schema version 18', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 17);
+    expect(db.schemaVersion, 18);
   });
 
   test('migrates a v10 database to v11: same rows and send-key values, key '
@@ -287,6 +287,29 @@ void main() {
     expect(old.communityId, '');
     await repo.upsert(old.copyWith(communityId: '1234567890123456789'));
     expect((await repo.read('u1', 'a'))!.communityId, '1234567890123456789');
+  });
+
+  test('a v17 database gets the plan column, and keeps its drafts', () async {
+    final s = kBase.millisecondsSinceEpoch ~/ 1000;
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute(kLegacyDraftsTableSql);
+        raw.execute(
+          "INSERT INTO composer_draft_entries (draft_id, uid, draft_text, "
+          "created_at, updated_at) VALUES ('a', 'u1', 'kept', $s, $s)",
+        );
+        raw.execute('PRAGMA user_version = 17');
+      },
+    );
+    final db = AppDatabase.forTesting(executor);
+    addTearDown(db.close);
+    final repo = DraftsRepository(db);
+    final old = (await repo.read('u1', 'a'))!;
+    expect(old.text, 'kept');
+    expect(old.plan, isNull);
+    const plan = DraftPlan(id: '1234567890123456789', title: 'Ride');
+    await repo.upsert(old.copyWith(plan: plan));
+    expect((await repo.read('u1', 'a'))!.plan, plan);
   });
 
   test('a v9 database reaches v11 with its rows and the new key', () async {

@@ -42,9 +42,9 @@ class AddPhotoButton extends StatelessWidget {
 /// ([PostBeaconEmbed] in preview mode: no tap, no Join) with a remove button,
 /// or a plain line after a page reload (the plan is still sent by id).
 class _PlanPreview extends StatelessWidget {
-  const _PlanPreview({required this.preview, required this.onRemove});
+  const _PlanPreview({required this.plan, required this.onRemove});
 
-  final pb.BeaconPreview? preview;
+  final DraftPlan plan;
 
   /// Null while the post is being sent.
   final VoidCallback? onRemove;
@@ -52,7 +52,6 @@ class _PlanPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final plan = preview;
     return Padding(
       key: const ValueKey('composer-plan-preview'),
       padding: const EdgeInsets.only(top: AppSpacing.smd),
@@ -60,7 +59,7 @@ class _PlanPreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: plan == null
+            child: plan.title.isEmpty
                 ? Text(
                     'Sharing a plan',
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -68,7 +67,7 @@ class _PlanPreview extends StatelessWidget {
                     ),
                   )
                 : PostBeaconEmbed(
-                    beacon: plan,
+                    beacon: previewOfDraftPlan(plan),
                     authorIsViewer: true,
                     preview: true,
                   ),

@@ -12,6 +12,8 @@ import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fixtures/legacy_profile_cache.dart';
+
 ProcessedImage _image(int bytes, String tag) => ProcessedImage(
   fullBytes: Uint8List(bytes)..fillRange(0, bytes, tag.codeUnitAt(0)),
   thumbBytes: Uint8List.fromList([1, 2, 3]),
@@ -60,6 +62,7 @@ void main() {
             PRIMARY KEY (setting_key)
           )''');
         raw.execute("INSERT INTO app_setting_entries VALUES ('theme', 'dark')");
+        raw.execute(kLegacyDraftsTableSql);
         raw.execute('PRAGMA user_version = 14');
       },
     );
@@ -68,7 +71,7 @@ void main() {
 
     expect(await db.readSetting('theme'), 'dark');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 17);
+    expect(version.read<int>('user_version'), 18);
 
     final store = UnsentPostsStore(db, keepsPhotoBytes: true);
     await store.save(_post('u1', 'p1'), epoch: db.sessionEpoch.value);
@@ -99,6 +102,9 @@ void main() {
           final columns = raw.select('PRAGMA table_info(unsent_post_entries)');
           if (columns.any((c) => c['name'] == 'is_video')) {
             raw.execute('ALTER TABLE unsent_post_entries DROP COLUMN is_video');
+            raw.execute(
+              'ALTER TABLE composer_draft_entries DROP COLUMN plan_json',
+            );
             raw.execute('PRAGMA user_version = 16');
             downgraded = true;
           }
@@ -107,7 +113,7 @@ void main() {
     );
     addTearDown(db.close);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 17);
+    expect(version.read<int>('user_version'), 18);
     expect(downgraded, isTrue);
 
     final store = UnsentPostsStore(db, keepsPhotoBytes: true);
@@ -154,7 +160,7 @@ void main() {
       final db = AppDatabase.forTesting(NativeDatabase(file));
       addTearDown(db.close);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 17);
+      expect(version.read<int>('user_version'), 18);
       expect(await db.readSetting('theme'), 'dark');
       final kept = (await UnsentPostsStore(
         db,

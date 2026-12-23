@@ -80,6 +80,7 @@ void main() {
       initialDraft: draft,
       replyAudienceEnabled: replyAudience,
       scheduleEnabled: true,
+      planFlag: true,
     );
     addTearDown(cubit.close);
     return cubit;
@@ -136,6 +137,37 @@ void main() {
       communityId: captured[1] as String,
     );
   }
+
+  group("a community's plan", () {
+    final ride = DraftPlan(
+      id: '1234567890123456789',
+      title: 'Ride',
+      communityId: a.communityId,
+    );
+
+    test(
+      'goes to its own community, and leaves when another is chosen',
+      () async {
+        final cubit = make();
+        await cubit.loadAudiences();
+        cubit.planAdded(ride);
+        expect(cubit.state.audience.communityId, a.communityId);
+
+        cubit.audienceChanged(b.composeAudience);
+        expect(cubit.state.audience.communityId, b.communityId);
+        expect(cubit.state.hasPlan, isFalse);
+      },
+    );
+
+    test('a public plan may go in any of them', () async {
+      final cubit = make();
+      await cubit.loadAudiences();
+      cubit.planAdded(const DraftPlan(id: '1234567890123456780'));
+      expect(cubit.state.audience.isCommunity, isFalse);
+      cubit.audienceChanged(b.composeAudience);
+      expect(cubit.state.hasPlan, isTrue);
+    });
+  });
 
   group('offer', () {
     test(

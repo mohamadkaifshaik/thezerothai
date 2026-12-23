@@ -68,6 +68,7 @@ import 'audience_sheet.dart';
 import 'composer_extras_buttons.dart';
 import 'composer_frame.dart';
 import 'composer_panel.dart';
+import 'plan_picker.dart';
 import 'composer_poll_builder.dart';
 import '../drafts/draft_dialogs.dart';
 import '../drafts/draft_problem_hint.dart';
@@ -184,7 +185,6 @@ class ComposerScreen extends StatelessWidget {
     // act as off there.
     final uid =
         quoteOfPostId.isEmpty &&
-            !_planAttached(context) &&
             featureEnabledSnapshot(context, kFeatureDrafts) &&
             !(context.read<AppDatabase?>()?.keepsNothing ?? false)
         ? (context.read<AuthBloc>().state.user?.uid ?? '')
@@ -209,12 +209,17 @@ class ComposerScreen extends StatelessWidget {
     return _composer(context, uid: uid);
   }
 
-  /// A plan is attached: asked for, no quote, and both flags on.
-  bool _planAttached(BuildContext context) =>
-      planId.isNotEmpty &&
-      quoteOfPostId.isEmpty &&
+  /// Plans may be shared on posts: both flags are on.
+  bool _plansOn(BuildContext context) =>
       featureEnabledSnapshot(context, kFeatureBeacons) &&
       featureEnabledSnapshot(context, kFeaturePostBeaconEmbed);
+
+  /// The plan the route asks for. Only its id is known without the preview.
+  DraftPlan? get _askedPlan => planId.isEmpty
+      ? null
+      : planPreview?.beaconId == planId
+      ? draftPlanOf(planPreview!)
+      : DraftPlan(id: planId);
 
   Widget _composer(
     BuildContext context, {
@@ -296,7 +301,8 @@ class ComposerScreen extends StatelessWidget {
                   ),
             author: viewerAuthorSnapshot(profile),
             quoteOfPostId: quoteOfPostId,
-            beaconId: _planAttached(context) ? planId : '',
+            plan: _plansOn(context) ? _askedPlan : null,
+            planFlag: _plansOn(context),
             attachments: mediaEnabled ? context.read<AttachmentsCubit>() : null,
             // Setting an audience needs the flag; a quote is a root post, so
             // it may (a reply never uses this screen).
@@ -349,7 +355,6 @@ class ComposerScreen extends StatelessWidget {
               child: _ComposerView(
                 mediaEnabled: mediaEnabled,
                 quotePreview: quotePreview,
-                planPreview: planPreview,
                 avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
                 avatarName: profile?.displayName ?? '',
                 scheduleClock: scheduleClock,
@@ -359,7 +364,6 @@ class ComposerScreen extends StatelessWidget {
           : _ComposerView(
               mediaEnabled: mediaEnabled,
               quotePreview: quotePreview,
-              planPreview: planPreview,
               avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
               avatarName: profile?.displayName ?? '',
               scheduleClock: scheduleClock,
@@ -419,7 +423,6 @@ class _ComposerView extends StatefulWidget {
     required this.avatarUrl,
     required this.avatarName,
     this.quotePreview,
-    this.planPreview,
     this.scheduleClock,
     this.initialText = '',
   });
@@ -429,7 +432,6 @@ class _ComposerView extends StatefulWidget {
 
   final bool mediaEnabled;
   final pb.EmbeddedPost? quotePreview;
-  final pb.BeaconPreview? planPreview;
 
   /// The viewer's avatar and its initials fallback.
   final String avatarUrl;
@@ -849,7 +851,26 @@ class _ComposerViewState extends State<_ComposerView>
       communities: state.communityChoices,
       anchor: anchor,
     );
-    if (picked != null && !cubit.isClosed) cubit.audienceChanged(picked);
+    if (picked == null || cubit.isClosed) return;
+    final plan = cubit.state.plan;
+    cubit.audienceChanged(picked);
+    if (plan != null && !cubit.state.hasPlan && context.mounted) {
+      showAppSnack(
+        context,
+        'The plan was taken off: it belongs to another community.',
+      );
+    }
+  }
+
+  /// The viewer's own plans; picking one shares it on the post.
+  Future<void> _choosePlan(BuildContext context, BuildContext anchor) async {
+    final cubit = context.read<ComposerCubit>();
+    final picked = await showPlanPicker(
+      context,
+      anchor: anchor,
+      communities: cubit.canChooseCommunity,
+    );
+    if (picked != null && !cubit.isClosed) cubit.planAdded(picked);
   }
 
   bool _promptOpen = false;
@@ -1112,7 +1133,7 @@ class _ComposerViewState extends State<_ComposerView>
             ),
           if (state.hasPlan)
             _PlanPreview(
-              preview: widget.planPreview,
+              plan: state.plan!,
               onRemove: submitting ? null : cubit.removePlan,
             ),
         ],
@@ -1120,7 +1141,8 @@ class _ComposerViewState extends State<_ComposerView>
     ];
   }
 
-  /// The one row of tools: what a post can carry, then when it goes out.
+  /// The one row of tools: what a post can carry (a plan early: it is what
+  /// the app is for), then when it goes out.
   List<Widget> _tools(
     BuildContext context,
     ComposerState state,
@@ -1150,6 +1172,24 @@ class _ComposerViewState extends State<_ComposerView>
           AddPhotoButton(
             block: rules.photo,
             onPressed: recent ? () => togglePanel(ComposerPanel.photos) : null,
+          ),
+        ),
+      if (rules.showPlan)
+        tool(
+          rules.plan,
+          rules.plan.planTooltip,
+          Builder(
+            builder: (anchor) => IconButton(
+              tooltip: state.hasPlan
+                  ? 'Change the plan'
+                  : rules.plan.planTooltip,
+              isSelected: state.hasPlan,
+              icon: const Icon(Icons.track_changes),
+              selectedIcon: const Icon(Icons.adjust),
+              onPressed: !submitting && rules.plan == ComposerBlock.none
+                  ? () => _choosePlan(context, anchor)
+                  : null,
+            ),
           ),
         ),
       if (media)
