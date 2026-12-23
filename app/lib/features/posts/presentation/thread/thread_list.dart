@@ -600,8 +600,10 @@ class _RepliesHeading extends StatelessWidget {
                         color: AppPostDetail.controlBorder(context),
                       ),
                       shape: const StadiumBorder(),
-                      textStyle: AppTextStyles.dzMeta(theme)
-                          .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                      textStyle: AppTextStyles.dzMeta(theme).copyWith(
+                        fontSize: AppFontSize.small,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

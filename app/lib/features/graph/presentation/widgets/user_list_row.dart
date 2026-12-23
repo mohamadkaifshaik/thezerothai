@@ -288,7 +288,7 @@ class UserListRow extends StatelessWidget {
                         style: exploreSuggestion
                             ? TextStyle(
                                 fontFamily: AppFonts.body,
-                                fontSize: 13,
+                                fontSize: AppFontSize.small,
                                 height: 16 / 13,
                                 color: theme.colorScheme.onSurfaceVariant,
                               )

@@ -265,7 +265,7 @@ class CreateProfilePhoneView extends StatelessWidget {
                     child: Container(
                       height: 5,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                         color: step < _step.position
                             ? AppPalette.teal
                             : colors.surfaceContainerHighest,
@@ -389,7 +389,7 @@ class _ProfileField extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final muted = colors.onSurfaceVariant;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       borderSide: BorderSide(color: hasError ? colors.error : colors.outline),
     );
     return Column(

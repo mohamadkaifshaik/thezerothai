@@ -91,7 +91,7 @@ class FeedReasonChip extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: muted,
-                  fontSize: 11,
+                  fontSize: AppFontSize.badge,
                 ),
               ),
               const SizedBox(width: 2),

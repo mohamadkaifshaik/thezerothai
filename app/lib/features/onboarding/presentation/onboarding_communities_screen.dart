@@ -311,7 +311,7 @@ class _OnboardingCommunitiesScreenState
                                       color: i < step.position
                                           ? AppPalette.teal
                                           : colors.outlineVariant,
-                                      borderRadius: BorderRadius.circular(3),
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
                                     ),
                                   ),
                                 ),

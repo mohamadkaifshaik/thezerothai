@@ -87,7 +87,7 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                 child: Material(
                   color: colors.surfaceContainerHigh,
                   elevation: 4,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl,

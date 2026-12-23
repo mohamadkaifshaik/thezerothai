@@ -8,7 +8,7 @@ Color unsentRule(BuildContext context) =>
     : context.appColors.hairline;
 
 TextStyle unsentMetadataStyle(BuildContext context) => TextStyle(
-  fontSize: 13,
+  fontSize: AppFontSize.small,
   height: 16 / 13,
   fontWeight: FontWeight.w400,
   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -43,7 +43,7 @@ class UnsentEmpty extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: AppFontSize.heading,
               height: 24 / 20,
               fontWeight: FontWeight.w800,
             ),
@@ -54,7 +54,7 @@ class UnsentEmpty extends StatelessWidget {
           body,
           textAlign: TextAlign.center,
           style: unsentMetadataStyle(context)
-              .copyWith(fontSize: 15, height: 19 / 15),
+              .copyWith(fontSize: AppFontSize.body, height: 19 / 15),
         ),
       ],
     ),
@@ -143,7 +143,7 @@ class UnsentCard extends StatelessWidget {
             : theme.colorScheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           side: BorderSide(
             width: 1.5,
             color: checked == true
@@ -184,7 +184,7 @@ class UnsentPreview extends StatelessWidget {
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       height: 21 / 15,
       fontWeight: FontWeight.w400,
       color: Theme.of(context).colorScheme.onSurface,
@@ -215,7 +215,7 @@ class UnsentSelectionBar extends StatelessWidget {
     const shape = StadiumBorder();
     const textStyle = TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       fontWeight: FontWeight.w700,
     );
     return Column(

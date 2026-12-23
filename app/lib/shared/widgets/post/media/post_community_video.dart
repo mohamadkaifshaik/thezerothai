@@ -69,7 +69,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scrim,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

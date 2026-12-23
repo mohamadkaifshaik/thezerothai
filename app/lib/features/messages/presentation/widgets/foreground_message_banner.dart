@@ -1,3 +1,5 @@
+import '../../../../core/theme/app_theme.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -142,7 +144,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                 child: Material(
                   elevation: 6,
                   color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: const ValueKey('foreground-message-banner'),

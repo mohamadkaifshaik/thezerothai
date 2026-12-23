@@ -8,7 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 /// The light palette of the phone Settings artboard, with theme colors in
 /// dark mode so the screen responds to its own appearance controls.
 abstract final class SettingsPhoneStyle {
-  static const radius = BorderRadius.all(Radius.circular(22));
+  static const radius = BorderRadius.all(Radius.circular(AppRadius.panel));
   static const rowPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
   static const teal = AppPalette.tealText;
 
@@ -33,7 +33,7 @@ abstract final class SettingsPhoneStyle {
 
   static TextStyle title(BuildContext context, {Color? color}) => TextStyle(
     fontFamily: AppFonts.body,
-    fontSize: 16,
+    fontSize: AppFontSize.row,
     height: 19 / 16,
     fontWeight: FontWeight.w700,
     color: color ?? ink(context),
@@ -41,7 +41,7 @@ abstract final class SettingsPhoneStyle {
 
   static TextStyle subtitle(BuildContext context) => TextStyle(
     fontFamily: AppFonts.body,
-    fontSize: 14,
+    fontSize: AppFontSize.label,
     height: 19 / 14,
     color: muted(context),
   );
@@ -98,7 +98,7 @@ class SettingsPhoneIconTile extends StatelessWidget {
             : dark
             ? colors.primaryContainer
             : AppPalette.drawerTileTeal,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: icon == Icons.delete_forever_outlined
           ? DzIcon(DzIcons.trash, size: 20, color: tint)
@@ -155,7 +155,7 @@ class SettingsPhoneSwitch extends StatelessWidget {
             decoration: BoxDecoration(
               color: fill,
               border: Border.all(color: track, width: 2),
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(

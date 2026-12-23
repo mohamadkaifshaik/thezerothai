@@ -137,7 +137,7 @@ class InboxChatRow extends StatelessWidget {
     // The name's style, which its verified tick follows.
     final nameStyle = phoneInbox
         ? theme.textTheme.bodyLarge?.copyWith(
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             fontWeight: FontWeight.w700,
             color: ink,
           )

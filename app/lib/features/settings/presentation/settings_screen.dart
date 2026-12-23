@@ -305,7 +305,7 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   color: SettingsPhoneStyle.muted(context),
                 ),
               );

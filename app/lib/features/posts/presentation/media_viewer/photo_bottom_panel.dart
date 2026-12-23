@@ -214,7 +214,7 @@ class _AuthorRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         fontWeight: FontWeight.w700,
         color: AppColors.onPhotoBackground,
       ),
@@ -224,7 +224,7 @@ class _AuthorRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         color: AppPhotoPanel.muted,
       ),
     );
@@ -509,7 +509,7 @@ class _ReplyBar extends StatelessWidget {
     final media = pickers.photo;
     final gif = pickers.gif;
     final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(fontSize: 15, color: AppPhotoPanel.muted);
+        ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
     Widget icon(IconData data, String label, ReplyStart start) => IconButton(
       tooltip: label,
       icon: Icon(data, color: AppPhotoPanel.accent),
@@ -602,7 +602,7 @@ class _PhoneReplyBar extends StatelessWidget {
       gifSub: posts.subFeatureEnabled(kFeatureGif),
     ).photo;
     final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(fontSize: 15, color: AppPhotoPanel.muted);
+        ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
     Widget icon(IconData data, String label, ReplyStart start) => IconButton(
       tooltip: label,
       icon: Icon(data, color: AppPhotoPanel.accent),

@@ -119,7 +119,7 @@ class _Pill extends StatelessWidget {
                   maxLines: 1,
                   style: const TextStyle(
                     color: EditorColors.background,
-                    fontSize: 16,
+                    fontSize: AppFontSize.row,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -212,7 +212,7 @@ class EditorToolButton extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           onTap: onPressed,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -222,7 +222,7 @@ class EditorToolButton extends StatelessWidget {
                 height: 52,
                 decoration: BoxDecoration(
                   color: selected ? EditorColors.onButton : EditorColors.button,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
                 ),
                 child: Icon(
                   icon,
@@ -241,7 +241,7 @@ class EditorToolButton extends StatelessWidget {
                 overflow: TextOverflow.fade,
                 style: TextStyle(
                   color: EditorColors.label.withValues(alpha: alpha),
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                 ),
               ),
             ],

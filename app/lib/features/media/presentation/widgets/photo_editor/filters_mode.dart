@@ -1,3 +1,5 @@
+import '../../../../../core/theme/app_theme.dart';
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -144,7 +146,10 @@ class _FiltersModeState extends State<FiltersMode> {
           children: [
             const Text(
               'Intensity',
-              style: TextStyle(color: EditorColors.onButton, fontSize: 15),
+              style: TextStyle(
+                color: EditorColors.onButton,
+                fontSize: AppFontSize.body,
+              ),
             ),
             Expanded(
               child: Slider(
@@ -192,7 +197,7 @@ class _FiltersModeState extends State<FiltersMode> {
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
                     child: thumb == null
                         ? const ColoredBox(color: EditorColors.button)
                         : ColorFiltered(
@@ -219,7 +224,7 @@ class _FiltersModeState extends State<FiltersMode> {
                     color: selected
                         ? EditorColors.onButton
                         : EditorColors.label.withValues(alpha: 0.8),
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                   ),
                 ),
               ],

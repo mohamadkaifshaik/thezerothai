@@ -41,6 +41,21 @@ abstract final class AppTypeTokens {
   static const FontWeight weightBody = FontWeight.w500;
 }
 
+/// The text sizes (sp) of a style written out in a widget. Prefer a role of
+/// the text theme or an [AppTextStyles] style; a size of its own is for a
+/// widget that needs a weight or a line height no role has.
+abstract final class AppFontSize {
+  static const double badge = 11;
+  static const double caption = 12;
+  static const double small = 13;
+  static const double label = 14;
+  static const double body = 15;
+  static const double row = 16;
+  static const double title = 17;
+  static const double heading = 20;
+  static const double pageTitle = 22;
+}
+
 /// The brand families: Inter Display for headings and display text, Inter
 /// for body and UI text.
 ///

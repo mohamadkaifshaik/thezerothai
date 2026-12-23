@@ -279,7 +279,7 @@ class AuthPageLayout extends StatelessWidget {
         titleTextStyle: TextStyle(
           fontFamily: AppFonts.body,
           color: colors.onSurface,
-          fontSize: 22,
+          fontSize: AppFontSize.pageTitle,
           fontWeight: FontWeight.w800,
           letterSpacing: -.4,
         ),
@@ -326,7 +326,7 @@ class AuthPageLayout extends StatelessWidget {
                   'Sign in with the email you used to join.',
                   style: TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 15,
+                    fontSize: AppFontSize.body,
                     height: 19 / 15,
                     fontWeight: FontWeight.w400,
                     color: colors.onSurfaceVariant,

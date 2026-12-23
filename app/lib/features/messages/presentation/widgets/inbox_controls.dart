@@ -176,7 +176,7 @@ class PhoneInboxRequests extends StatelessWidget {
                 child: Text(
                   'Message requests',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 15,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w700,
                     color: theme.colorScheme.onSurface,
                   ),

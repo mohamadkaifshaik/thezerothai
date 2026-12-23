@@ -138,7 +138,7 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                               shadowColor: colors.shadow.withValues(alpha: 0.25),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
-                                  AppRadius.lg,
+                                  AppRadius.field,
                                 ),
                                 side: BorderSide(
                                   color: colors.outlineVariant.withValues(

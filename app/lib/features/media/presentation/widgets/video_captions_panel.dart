@@ -53,7 +53,7 @@ class _VideoCaptionsPanel extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: EditorColors.onButton,
-                  fontSize: 16,
+                  fontSize: AppFontSize.row,
                 ),
               ),
             ),

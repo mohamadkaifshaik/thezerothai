@@ -164,7 +164,9 @@ class SearchResultsPhonePeople extends StatelessWidget {
                           ? AppPalette.white
                           : theme.colorScheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(
+                          AppRadius.cardSmall,
+                        ),
                         side: BorderSide(color: AppPostDetail.rule(context)),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -185,7 +187,7 @@ class SearchResultsPhonePeople extends StatelessWidget {
                                   url: user.avatarUrl,
                                   name: user.displayName,
                                   diameter: 48,
-                                  fontSize: 16,
+                                  fontSize: AppFontSize.row,
                                 ),
                                 _cardName(theme, light, user),
                                 Text(
@@ -312,7 +314,7 @@ class SearchResultsPhonePost extends StatelessWidget {
                 url: author.avatarUrl,
                 name: name,
                 diameter: 40,
-                fontSize: 14,
+                fontSize: AppFontSize.label,
               ),
               const SizedBox(width: 12),
               Expanded(

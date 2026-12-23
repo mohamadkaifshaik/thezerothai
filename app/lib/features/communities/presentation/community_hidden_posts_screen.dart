@@ -331,7 +331,7 @@ class HiddenPostRow extends StatelessWidget {
                           color: theme.colorScheme.onSurface.withValues(
                             alpha: 0.06,
                           ),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.tile),
                         ),
                         child: Icon(
                           post.isReply

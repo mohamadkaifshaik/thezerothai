@@ -37,7 +37,7 @@ class PlansPhoneCard extends StatelessWidget {
   final VoidCallback onJoined;
   final Widget Function(Widget) spokenAs;
 
-  static const _radius = BorderRadius.all(Radius.circular(20));
+  static const _radius = BorderRadius.all(Radius.circular(AppRadius.cardSmall));
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +62,7 @@ class PlansPhoneCard extends StatelessWidget {
               '${plan.acceptedCount}/${plan.openSpots} going',
               style: body.copyWith(
                 color: bodyInk,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 fontWeight: FontWeight.w600,
                 height: 1.25,
               ),
@@ -157,7 +157,7 @@ class PlansPhoneCard extends StatelessWidget {
     );
     final metadata = body.copyWith(
       color: colors.onSurfaceVariant,
-      fontSize: 13,
+      fontSize: AppFontSize.small,
       fontWeight: FontWeight.w400,
       height: 1.3,
     );
@@ -184,13 +184,13 @@ class PlansPhoneCard extends StatelessWidget {
                       color: light
                           ? AppPalette.lightContainerHigh
                           : colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       '${activityLabel(plan.activity)} · $scope',
                       style: body.copyWith(
                         color: bodyInk,
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w700,
                         height: 1.35,
                       ),
@@ -205,7 +205,7 @@ class PlansPhoneCard extends StatelessWidget {
                 plan.title,
                 style: body.copyWith(
                   color: colors.onSurface,
-                  fontSize: 16,
+                  fontSize: AppFontSize.row,
                   fontWeight: FontWeight.w700,
                   height: 1.25,
                 ),
@@ -240,14 +240,17 @@ class PlansPhoneCard extends StatelessWidget {
         color: light
             ? AppPalette.drawerTileTeal
             : AppPalette.drawerTileTealDark,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             DateFormat.MMM(locale).format(start).toUpperCase(),
-            style: date.copyWith(fontSize: 11, fontWeight: FontWeight.w700),
+            style: date.copyWith(
+              fontSize: AppFontSize.badge,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Text(
             DateFormat('dd', locale).format(start),

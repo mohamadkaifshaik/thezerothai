@@ -277,7 +277,7 @@ class _UnsentHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: AppFontSize.pageTitle,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -291,7 +291,7 @@ class _UnsentHeader extends StatelessWidget {
                         foregroundColor: context.appColors.accentText,
                         textStyle: const TextStyle(
                           fontFamily: AppFonts.body,
-                          fontSize: 15,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

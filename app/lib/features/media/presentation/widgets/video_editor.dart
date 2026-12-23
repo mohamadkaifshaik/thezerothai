@@ -774,7 +774,10 @@ class _VideoEditorViewState extends State<VideoEditorView> {
               child: const Text(
                 'Trim the video to 5 minutes or less to post it.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: EditorColors.label, fontSize: 14),
+                style: TextStyle(
+                  color: EditorColors.label,
+                  fontSize: AppFontSize.label,
+                ),
               ),
             ),
           ),
@@ -791,7 +794,10 @@ class _VideoEditorViewState extends State<VideoEditorView> {
           child: Text(
             'This video could not be opened for editing.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: EditorColors.onButton, fontSize: 16),
+            style: TextStyle(
+              color: EditorColors.onButton,
+              fontSize: AppFontSize.row,
+            ),
           ),
         ),
       );
@@ -987,7 +993,10 @@ class _VideoEditorViewState extends State<VideoEditorView> {
           liveRegion: true,
           child: Text(
             text,
-            style: const TextStyle(color: EditorColors.label, fontSize: 14),
+            style: const TextStyle(
+              color: EditorColors.label,
+              fontSize: AppFontSize.label,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -1036,7 +1045,7 @@ class _DarkPill extends StatelessWidget {
           maxLines: 1,
           style: TextStyle(
             color: colour,
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1137,9 +1146,9 @@ class _UploadCoverButton extends StatelessWidget {
         excludeSemantics: true,
         child: Material(
           color: EditorColors.onButton,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
             onTap: onPressed,
             child: const SizedBox(
               width: kFilmstripHeight,

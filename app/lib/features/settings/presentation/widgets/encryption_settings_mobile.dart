@@ -18,7 +18,7 @@ class EncryptionSettingsHero extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Material(
           color: AppPalette.navy,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => context.push(AppRouter.encryptionAboutPath),
@@ -42,7 +42,7 @@ class EncryptionSettingsHero extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: AppPalette.phoneNavSelection,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(AppRadius.tile),
                           ),
                           child: const DzIcon(
                             DzIcons.lock,
@@ -59,7 +59,7 @@ class EncryptionSettingsHero extends StatelessWidget {
                               ? 'Your messages are locked to your devices'
                               : 'Manage your encrypted messages',
                           style: const TextStyle(
-                            fontSize: 20,
+                            fontSize: AppFontSize.heading,
                             fontWeight: FontWeight.w800,
                             height: 1.2,
                             color: AppPalette.white,
@@ -72,7 +72,7 @@ class EncryptionSettingsHero extends StatelessWidget {
                             ? 'Only the devices below can read your chats. Not even Dzeroth can.'
                             : 'See which devices are set up and learn how encrypted messages work.',
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: AppFontSize.label,
                           height: 20 / 14,
                           color: AppPalette.mutedOnDark,
                         ),
@@ -139,7 +139,7 @@ class EncryptionSettingsDeviceGroup extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: light ? AppPalette.white : theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(AppRadius.panel),
               boxShadow: const [
                 BoxShadow(
                   color: AppShadows.navy5,
@@ -174,7 +174,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppRadius.panel),
       side: BorderSide(
         color: light
             ? AppPalette.settingsSignOutBorder
@@ -204,7 +204,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
                           Text(
                             kResetTitle,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: AppFontSize.row,
                               fontWeight: FontWeight.w700,
                               color: light
                                   ? AppPalette.danger
@@ -252,7 +252,7 @@ class _SectionLabel extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w700,
             letterSpacing: 2.5,
             color: theme.brightness == Brightness.light
@@ -276,7 +276,7 @@ class _DetailText extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 13,
+        fontSize: AppFontSize.small,
         height: 19 / 13,
         color: theme.colorScheme.onSurfaceVariant,
       ),

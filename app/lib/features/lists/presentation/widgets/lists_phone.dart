@@ -246,7 +246,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                   sliver: DecoratedSliver(
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(AppRadius.panel),
                       border: Border.fromBorderSide(_rule(context)),
                     ),
                     sliver: SliverPadding(
@@ -648,7 +648,7 @@ class _DirectoryRow extends StatelessWidget {
                         height: 48,
                         decoration: BoxDecoration(
                           color: background,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.tile),
                         ),
                         child: Center(
                           child: DzIcon(

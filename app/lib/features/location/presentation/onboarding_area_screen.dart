@@ -135,7 +135,7 @@ class _AreaStepState extends State<_AreaStep> {
         : matches.take(30);
     final area = selected;
     final searchBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       borderSide: BorderSide(color: outline),
     );
 
@@ -166,7 +166,9 @@ class _AreaStepState extends State<_AreaStep> {
                                       color: i < step.position
                                           ? AppPalette.teal
                                           : colors.outlineVariant,
-                                      borderRadius: BorderRadius.circular(3),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.pill,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -296,7 +298,7 @@ class _AreaStepState extends State<_AreaStep> {
                           color: dark
                               ? colors.primaryContainer
                               : AppThread.highlight,
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppRadius.field),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -458,7 +460,7 @@ class _AreaMap extends StatelessWidget {
     image: true,
     excludeSemantics: true,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       child: SizedBox(
         height: 190,
         child: CustomPaint(
@@ -470,7 +472,7 @@ class _AreaMap extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: AppPalette.white,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

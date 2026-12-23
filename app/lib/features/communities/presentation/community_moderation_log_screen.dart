@@ -199,7 +199,7 @@ class _CommunityModerationLogScreenState
                   'Removed posts, bans and role changes are listed here. '
                   'Owners and moderators can see this log.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
+                    fontSize: AppFontSize.small,
                     height: 19 / 13,
                     letterSpacing: 0,
                     color: theme.colorScheme.onSurfaceVariant,

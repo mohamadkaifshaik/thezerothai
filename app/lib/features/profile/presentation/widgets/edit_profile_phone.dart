@@ -100,7 +100,7 @@ Widget _editProfileHandle(
   return Material(
     color: light ? AppPalette.white : colors.surfaceContainer,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       side: BorderSide(color: rule),
     ),
     clipBehavior: Clip.antiAlias,
@@ -139,7 +139,7 @@ Widget _editProfileNotice(BuildContext context) {
   return DecoratedBox(
     decoration: BoxDecoration(
       color: colors.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

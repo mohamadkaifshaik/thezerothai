@@ -489,7 +489,7 @@ class _FieldSurfaceState extends State<_FieldSurface> {
       builder: (context, child) => Material(
         color: colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           side: BorderSide(
             color: _focus.hasFocus ? colors.teal : colors.outline,
           ),
@@ -639,7 +639,7 @@ class _OpenSpots extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: colors.outline),
       ),
       child: Padding(

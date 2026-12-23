@@ -469,7 +469,10 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
         content: Text(
           'Removed from Bookmarks',
           style: widget.phone
-              ? const TextStyle(color: AppPalette.white, fontSize: 14)
+              ? const TextStyle(
+                  color: AppPalette.white,
+                  fontSize: AppFontSize.label,
+                )
               : null,
         ),
         backgroundColor: widget.phone ? AppPalette.navy : null,
@@ -479,7 +482,9 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
             ? const EdgeInsetsDirectional.fromSTEB(16, 2, 8, 2)
             : null,
         shape: widget.phone
-            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.field),
+              )
             : null,
         // An Undo has no use after a few seconds: do not keep it.
         persist: false,

@@ -693,7 +693,7 @@ class _PhonePlansEmpty extends StatelessWidget {
               'Create one and invite people along.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
+                fontSize: AppFontSize.body,
                 color: muted,
               ),
             ),

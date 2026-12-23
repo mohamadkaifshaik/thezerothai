@@ -87,7 +87,7 @@ class _PrivacyNotice extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: light ? AppFollowRequests.noticeLight : colors.primaryContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

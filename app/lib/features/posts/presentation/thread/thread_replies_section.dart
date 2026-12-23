@@ -180,7 +180,7 @@ class _ReplyPrompt extends StatelessWidget {
     final blocked = blockedHint != null;
     final style = AppTextStyles.dzBody(theme)
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final radius = BorderRadius.circular(22);
+    final radius = BorderRadius.circular(AppRadius.panel);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Row(

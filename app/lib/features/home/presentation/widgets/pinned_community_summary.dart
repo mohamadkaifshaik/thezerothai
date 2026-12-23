@@ -71,7 +71,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   ? AppPalette.lightContainerHighest
                   : colors.outlineVariant,
             ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Row(
             children: [
@@ -83,7 +83,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   color: light
                       ? AppPalette.communityIconTileLight
                       : colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: ExcludeSemantics(
                   child: Text(

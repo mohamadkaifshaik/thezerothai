@@ -136,7 +136,9 @@ class OwnDeviceRow extends StatelessWidget {
                               height: 40,
                               decoration: BoxDecoration(
                                 color: AppPalette.drawerTileTeal,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: DzIcon(
@@ -153,7 +155,7 @@ class OwnDeviceRow extends StatelessWidget {
                                   Text(
                                     title,
                                     style: TextStyle(
-                                      fontSize: 15,
+                                      fontSize: AppFontSize.body,
                                       fontWeight: FontWeight.w700,
                                       color: theme.colorScheme.onSurface,
                                     ),
@@ -162,7 +164,7 @@ class OwnDeviceRow extends StatelessWidget {
                                     Text(
                                       subtitle,
                                       style: TextStyle(
-                                        fontSize: 13,
+                                        fontSize: AppFontSize.small,
                                         color: light
                                             ? AppPalette.mutedOnLight
                                             : theme
@@ -257,7 +259,7 @@ class OwnDeviceRow extends StatelessWidget {
                                         ),
                                         textStyle: const TextStyle(
                                           fontFamily: AppFonts.body,
-                                          fontSize: 13,
+                                          fontSize: AppFontSize.small,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       )

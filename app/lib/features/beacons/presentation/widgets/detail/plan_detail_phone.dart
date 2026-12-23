@@ -67,7 +67,7 @@ class PlanDetailPhone extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLowest,
             border: border,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
@@ -218,7 +218,7 @@ class _Overview extends StatelessWidget {
             ? AppPalette.planOverviewLight
             : theme.colorScheme.surfaceContainerHigh,
         border: Border.all(color: planDetailDivider(context)),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -555,14 +555,14 @@ class PlanDetailPhoneNote extends StatelessWidget {
     final label = requiredNote ? 'Note' : 'Note (optional)';
     final issue = beaconNoteIssue(controller.text);
     OutlineInputBorder fieldBorder(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.tile),
       borderSide: BorderSide(color: color),
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
         border: Border.all(color: AppPalette.teal),
       ),
       child: Column(

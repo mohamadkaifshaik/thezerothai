@@ -233,7 +233,7 @@ class InsightsUpdatedLine extends StatelessWidget {
     return Text(
       InsightsPanel.updatedLine(at),
       style: TextStyle(
-        fontSize: 12,
+        fontSize: AppFontSize.caption,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
@@ -292,7 +292,7 @@ class _WindowSelector extends StatelessWidget {
           color: theme.brightness == Brightness.light
               ? AppPalette.segmentedTrackLight
               : colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadius.panel),
         ),
         child: Padding(
           padding: const EdgeInsets.all(4),
@@ -331,7 +331,7 @@ class _WindowSelector extends StatelessWidget {
                         shadowColor: AppShadows.navy12,
                         textStyle: theme.textTheme.bodyMedium?.copyWith(
                           letterSpacing: 0,
-                          fontSize: 14,
+                          fontSize: AppFontSize.label,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -445,7 +445,7 @@ class _Ready extends StatelessWidget {
             child: Text(
               InsightsPanel.topPostsTitle,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 letterSpacing: 1,
                 fontWeight: FontWeight.w700,
                 color: colors.onSurfaceVariant,
@@ -495,7 +495,7 @@ class _DailyImpressions extends StatelessWidget {
                     child: const Text(
                       'Impressions',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -504,7 +504,7 @@ class _DailyImpressions extends StatelessWidget {
                 Text(
                   'Daily',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -598,7 +598,7 @@ class _DailyImpressions extends StatelessWidget {
           softWrap: false,
           overflow: TextOverflow.visible,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: AppFontSize.badge,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
@@ -631,7 +631,7 @@ class _TopPostRow extends StatelessWidget {
                 child: Text(
                   '$rank',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppFontSize.row,
                     fontWeight: FontWeight.w800,
                     color: context.appColors.accentText,
                   ),
@@ -640,7 +640,7 @@ class _TopPostRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   post.text.isEmpty ? 'Media post' : post.text,
-                  style: const TextStyle(fontSize: 14),
+                  style: const TextStyle(fontSize: AppFontSize.label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -649,7 +649,7 @@ class _TopPostRow extends StatelessWidget {
                 formatCompactCount(views),
                 semanticsLabel: viewsSemanticsLabel(views),
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                   fontWeight: FontWeight.w700,
                 ),
               ),

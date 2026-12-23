@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/challenges.pb.dart'
     as mod_proto;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart' as posts_proto;
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 
 /// Bottom sheet showing a post's user-visible open moderation log and any active
@@ -106,7 +107,7 @@ class _ActiveChallengeCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(

@@ -113,7 +113,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                 'Notifications',
                 style: TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 22,
+                  fontSize: AppFontSize.pageTitle,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.4,
                 ),
@@ -389,7 +389,7 @@ class _DevicePermissionBanner extends StatelessWidget {
         color: dark
             ? theme.colorScheme.surfaceContainerHigh
             : AppPalette.warningSurfaceLight,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,13 +408,13 @@ class _DevicePermissionBanner extends StatelessWidget {
                 Text(
                   'Notifications are off in your device settings',
                   style: SettingsPhoneStyle.title(context)
-                      .copyWith(fontSize: 15),
+                      .copyWith(fontSize: AppFontSize.body),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Turn them on to hear about plan requests and replies.',
                   style: SettingsPhoneStyle.subtitle(context).copyWith(
-                    fontSize: 13,
+                    fontSize: AppFontSize.small,
                     color: dark
                         ? theme.colorScheme.onSurfaceVariant
                         : AppPalette.settingsSectionInk,
@@ -430,7 +430,7 @@ class _DevicePermissionBanner extends StatelessWidget {
                       foregroundColor: SettingsPhoneStyle.background(context),
                       textStyle: const TextStyle(
                         fontFamily: AppFonts.body,
-                        fontSize: 14,
+                        fontSize: AppFontSize.label,
                         fontWeight: FontWeight.w700,
                       ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

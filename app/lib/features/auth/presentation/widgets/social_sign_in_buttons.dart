@@ -186,7 +186,7 @@ class _SocialPill extends StatelessWidget {
               : welcomeStyle
               ? const TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 16,
+                  fontSize: AppFontSize.row,
                   fontWeight: FontWeight.w700,
                 )
               : theme.textTheme.labelLarge,

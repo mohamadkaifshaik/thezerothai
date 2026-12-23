@@ -108,7 +108,7 @@ class CommunitiesPhoneHeading extends StatelessWidget {
     child: Text(
       label.toUpperCase(),
       style: const TextStyle(
-        fontSize: 13,
+        fontSize: AppFontSize.small,
         height: 16 / 13,
         fontWeight: FontWeight.w700,
         letterSpacing: 1,
@@ -177,7 +177,7 @@ class JoinedCommunityCard extends StatelessWidget {
                   Text(
                     members,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                       height: 15 / 12,
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0,
@@ -441,7 +441,7 @@ class ExploreCommunityRow extends StatelessWidget {
                       Text(
                         description,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: AppFontSize.label,
                           height: 19 / 14,
                           fontWeight: FontWeight.w400,
                           letterSpacing: 0,
@@ -495,7 +495,7 @@ String _members(pb.Community community) {
 }
 
 const _nameStyle = TextStyle(
-  fontSize: 15,
+  fontSize: AppFontSize.body,
   height: 18 / 15,
   fontWeight: FontWeight.w700,
   letterSpacing: 0,
@@ -511,7 +511,7 @@ class _Metadata extends StatelessWidget {
     label,
     style: TextStyle(
       color: context.appColors.secondaryOnRaised,
-      fontSize: 13,
+      fontSize: AppFontSize.small,
       height: 16 / 13,
       fontWeight: FontWeight.w400,
       letterSpacing: 0,
@@ -619,7 +619,7 @@ class _Pill extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: filled ? scheme.surfaceContainerLowest : ink,
-                    fontSize: 14,
+                    fontSize: AppFontSize.label,
                     fontWeight: weight,
                     letterSpacing: 0,
                   ),

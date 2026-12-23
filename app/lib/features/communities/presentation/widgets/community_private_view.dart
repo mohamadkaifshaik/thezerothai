@@ -60,7 +60,9 @@ class CommunityPrivateView extends StatelessWidget {
               child: Text(
                 'This community is private',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(fontSize: 17),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: AppFontSize.title,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -120,10 +122,10 @@ class CommunityRequestsBanner extends StatelessWidget {
         onTap: onReview,
         child: Material(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           child: InkWell(
             key: const ValueKey('community-requests-banner'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.field),
             onTap: onReview,
             child: ConstrainedBox(
               constraints: const BoxConstraints(

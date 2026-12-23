@@ -112,7 +112,7 @@ class EditProfilePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final radius = BorderRadius.circular(AppRadius.lg);
+    final radius = BorderRadius.circular(AppRadius.field);
     return DecoratedBox(
       key: const ValueKey('edit-profile-preview'),
       position: DecorationPosition.foreground,

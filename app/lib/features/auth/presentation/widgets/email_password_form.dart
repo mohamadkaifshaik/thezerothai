@@ -147,7 +147,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     final theme = Theme.of(context);
     final inputStyle = _phoneSignIn
         ? theme.textTheme.bodyLarge?.copyWith(
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             fontWeight: FontWeight.w400,
             height: 1.25,
           )

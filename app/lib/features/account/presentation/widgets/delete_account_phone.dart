@@ -97,7 +97,7 @@ class DeleteAccountPhone extends StatelessWidget {
                         color: dark
                             ? colors.errorContainer
                             : AppPalette.dangerSurfaceLight,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.field),
                       ),
                       child: DzIcon(DzIcons.trash, size: 26, color: danger),
                     ),
@@ -222,7 +222,7 @@ class _ExportCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       side: BorderSide(color: AppPostDetail.rule(context)),
     );
     return Material(
@@ -243,7 +243,7 @@ class _ExportCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: DzIcon(
                   DzIcons.download,

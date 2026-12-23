@@ -1,3 +1,5 @@
+import '../../../../../core/theme/app_theme.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -104,7 +106,7 @@ class _VideoStageState extends State<VideoStage> {
                   rect: rect,
                   child: ClipRRect(
                     key: kVideoStageFrameKey,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppRadius.field),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -226,7 +228,7 @@ class _VideoStageState extends State<VideoStage> {
                 border: _moving == null
                     ? null
                     : Border.all(color: EditorColors.accent, width: 1.5),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadius.xs),
               ),
             ),
           ),

@@ -366,7 +366,7 @@ class _ArchiveCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: SettingsPhoneStyle.card(context),
             border: Border.all(color: AppPostDetail.rule(context)),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Row(
             children: [
@@ -378,7 +378,7 @@ class _ArchiveCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: DzIcon(
                   _document,

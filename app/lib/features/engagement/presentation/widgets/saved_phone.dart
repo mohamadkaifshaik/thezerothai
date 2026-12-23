@@ -57,7 +57,7 @@ class SavedPhoneHeader extends StatelessWidget {
                     style: TextStyle(
                       color: colors.onSurface,
                       fontFamily: AppFonts.body,
-                      fontSize: 22,
+                      fontSize: AppFontSize.pageTitle,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.4,
                     ),
@@ -112,7 +112,7 @@ class SavedPhoneTabs extends StatelessWidget {
           color: theme.brightness == Brightness.light
               ? AppPalette.segmentedTrackLight
               : colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadius.panel),
         ),
         child: Row(
           spacing: 6,
@@ -150,7 +150,7 @@ class SavedPhoneTabs extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: AppFonts.body,
-                              fontSize: 14,
+                              fontSize: AppFontSize.label,
                               fontWeight: FontWeight.w700,
                               color: index == selectedIndex
                                   ? colors.onSurface
@@ -183,7 +183,7 @@ class SavedPhoneHint extends StatelessWidget {
         text,
         style: TextStyle(
           fontFamily: AppFonts.body,
-          fontSize: 13,
+          fontSize: AppFontSize.small,
           height: 16 / 13,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
@@ -211,7 +211,7 @@ class SavedPhoneEmpty extends StatelessWidget {
             style: TextStyle(
               color: colors.onSurface,
               fontFamily: AppFonts.body,
-              fontSize: 20,
+              fontSize: AppFontSize.heading,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -222,7 +222,7 @@ class SavedPhoneEmpty extends StatelessWidget {
             style: TextStyle(
               color: colors.onSurfaceVariant,
               fontFamily: AppFonts.body,
-              fontSize: 15,
+              fontSize: AppFontSize.body,
             ),
           ),
         ],
@@ -291,7 +291,7 @@ class SavedPhoneRow extends StatelessWidget {
     final textStyle = TextStyle(
       color: colors.onSurface,
       fontFamily: AppFonts.body,
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       height: 19 / 15,
       letterSpacing: 0,
     );

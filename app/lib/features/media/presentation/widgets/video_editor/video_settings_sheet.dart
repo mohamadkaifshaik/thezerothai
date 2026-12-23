@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
@@ -127,7 +128,10 @@ class _VideoSettings extends StatelessWidget {
       leading: Icon(icon, color: EditorColors.onButton, size: 26),
       title: Text(
         label,
-        style: const TextStyle(color: EditorColors.onButton, fontSize: 17),
+        style: const TextStyle(
+          color: EditorColors.onButton,
+          fontSize: AppFontSize.title,
+        ),
       ),
       trailing: Switch(
         value: value,

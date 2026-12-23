@@ -52,7 +52,7 @@ class ParticipantRow extends StatelessWidget {
     final nameStyle = phoneStyle
         ? TextStyle(
             fontFamily: AppFonts.body,
-            fontSize: 15,
+            fontSize: AppFontSize.body,
             height: 18 / 15,
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurface,
@@ -160,7 +160,7 @@ class ParticipantRow extends StatelessWidget {
                               style: phoneStyle
                                   ? TextStyle(
                                       fontFamily: AppFonts.body,
-                                      fontSize: 13,
+                                      fontSize: AppFontSize.small,
                                       height: 16 / 13,
                                       color: muted,
                                     )
@@ -196,7 +196,7 @@ class ParticipantRow extends StatelessWidget {
         child: Material(
           color: light ? AppPalette.white : theme.colorScheme.surfaceContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
             side: BorderSide(color: divider),
           ),
           clipBehavior: Clip.antiAlias,
@@ -214,7 +214,7 @@ class ParticipantRow extends StatelessWidget {
                         color: light
                             ? AppPalette.lightContainerHigh
                             : theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppRadius.tile),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -225,7 +225,7 @@ class ParticipantRow extends StatelessWidget {
                           '“$note”',
                           style: TextStyle(
                             fontFamily: AppFonts.body,
-                            fontSize: 14,
+                            fontSize: AppFontSize.label,
                             height: 20 / 14,
                             color: context.appColors.text2,
                           ),

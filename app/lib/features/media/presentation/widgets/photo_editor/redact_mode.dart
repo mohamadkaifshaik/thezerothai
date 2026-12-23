@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
@@ -224,7 +225,7 @@ class _StyleSwitch extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               color: selected ? EditorColors.background : EditorColors.onButton,
-              fontSize: 16,
+              fontSize: AppFontSize.row,
               fontWeight: FontWeight.w600,
             ),
           ),

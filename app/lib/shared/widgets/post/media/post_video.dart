@@ -646,7 +646,7 @@ class _PostVideoState extends State<PostVideo>
             child: IgnorePointer(
               child: Material(
                 color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(Radius.circular(6)),
+                borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Text(
@@ -846,7 +846,7 @@ class _PostVideoState extends State<PostVideo>
     final muted = autoplay?.muted;
     const chip = BoxDecoration(
       color: AppColors.mediaDisclosureBackground,
-      borderRadius: BorderRadius.all(Radius.circular(6)),
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
     );
     return Stack(
       fit: StackFit.expand,

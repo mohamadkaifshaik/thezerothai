@@ -367,7 +367,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ),
                               ],
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
+                                fontSize: AppFontSize.body,
                               ),
                               decoration: InputDecoration(
                                 hintText: widget.hintText,
@@ -377,7 +377,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ),
                                 hintStyle: theme.textTheme.bodyLarge?.copyWith(
                                   color: colors.onSurfaceVariant,
-                                  fontSize: 15,
+                                  fontSize: AppFontSize.body,
                                 ),
                                 filled: false,
                                 border: InputBorder.none,

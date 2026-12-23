@@ -132,7 +132,9 @@ class _WelcomeActions extends StatelessWidget {
                   side: _outline,
                   shape: const StadiumBorder(),
                   foregroundColor: AppPalette.white,
-                  textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 16),
+                  textStyle: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: AppFontSize.row,
+                  ),
                 ),
                 child: const Text('Sign in'),
               )
@@ -241,7 +243,10 @@ class _PhoneWelcome extends StatelessWidget {
           ),
         );
 
-    const legal = TextStyle(fontSize: 12, color: AppPalette.mutedOnDark);
+    const legal = TextStyle(
+      fontSize: AppFontSize.caption,
+      color: AppPalette.mutedOnDark,
+    );
     const legalLink = TextStyle(
       color: AppPalette.white,
       decoration: TextDecoration.underline,
@@ -298,7 +303,7 @@ class _PhoneWelcome extends StatelessWidget {
                                 style: AppTextStyles.eyebrow(darkTheme)
                                     .copyWith(
                                       color: AppPalette.welcomeEyebrow,
-                                      fontSize: 13,
+                                      fontSize: AppFontSize.small,
                                     ),
                               ),
                               const SizedBox(height: 8),
@@ -323,7 +328,7 @@ class _PhoneWelcome extends StatelessWidget {
                                 'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
                                 style: darkTheme.textTheme.bodyLarge?.copyWith(
                                   color: _muted,
-                                  fontSize: 16,
+                                  fontSize: AppFontSize.row,
                                   height: 23 / 16,
                                 ),
                               ),
@@ -383,7 +388,7 @@ class _WelcomeWordmark extends StatelessWidget {
         'DZEROTH',
         style: AppTextStyles.wordmark(Theme.of(context)).copyWith(
           color: AppPalette.white,
-          fontSize: 14,
+          fontSize: AppFontSize.label,
           fontWeight: FontWeight.w800,
           letterSpacing: 5,
         ),
@@ -460,7 +465,7 @@ class _PlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: coffee ? AppPalette.welcomePlanSlate : _green,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
         boxShadow: const [
           BoxShadow(
             color: AppPalette.welcomePlanShadow,
@@ -490,7 +495,7 @@ class _PlanCard extends StatelessWidget {
                       ? 'Coffee \u00b7 Today 5:30 PM'
                       : 'Coworking \u00b7 Sat 10 AM',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     fontWeight: coffee ? FontWeight.w400 : FontWeight.w600,
                     color: coffee
                         ? AppPalette.welcomePlanMeta
@@ -505,7 +510,7 @@ class _PlanCard extends StatelessWidget {
             coffee ? 'Founder coffee & teardown' : 'Weekend build sprint',
             style: TextStyle(
               color: coffee ? AppPalette.white : _navy,
-              fontSize: 16,
+              fontSize: AppFontSize.row,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -513,7 +518,10 @@ class _PlanCard extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Indiranagar \u00b7 2 spots left',
-              style: TextStyle(color: AppPalette.welcomePlanMeta, fontSize: 13),
+              style: TextStyle(
+                color: AppPalette.welcomePlanMeta,
+                fontSize: AppFontSize.small,
+              ),
             ),
           ] else ...[
             const SizedBox(height: 10),

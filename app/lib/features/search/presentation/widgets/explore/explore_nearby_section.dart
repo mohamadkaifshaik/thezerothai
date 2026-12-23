@@ -199,7 +199,7 @@ class _NearbyPreview extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: ColoredBox(
           color: AppPalette.navy,
           child: CustomPaint(
@@ -296,7 +296,7 @@ class _NearbyPreviewPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(16);
+    final shape = BorderRadius.circular(AppRadius.field);
     return Material(
       color: AppPalette.welcomePlanSlate,
       borderRadius: shape,

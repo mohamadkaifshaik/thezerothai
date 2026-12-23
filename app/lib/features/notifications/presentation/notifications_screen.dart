@@ -836,8 +836,11 @@ class _NotificationsViewState extends State<_NotificationsView>
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.dzScreenTitleZ(theme)
-                    .copyWith(fontSize: 20, height: 1.2, letterSpacing: 0),
+                style: AppTextStyles.dzScreenTitleZ(theme).copyWith(
+                  fontSize: AppFontSize.heading,
+                  height: 1.2,
+                  letterSpacing: 0,
+                ),
               ),
               const SizedBox(height: 6),
               Text(

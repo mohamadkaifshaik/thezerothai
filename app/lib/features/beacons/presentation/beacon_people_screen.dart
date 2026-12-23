@@ -480,7 +480,7 @@ class _RequestsHeader extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontFamily: AppFonts.body,
-        fontSize: 22,
+        fontSize: AppFontSize.pageTitle,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.4,
       ),
@@ -526,7 +526,7 @@ class _RequestsSummary extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppPalette.navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -537,7 +537,7 @@ class _RequestsSummary extends StatelessWidget {
               'You’re organising',
               style: TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 color: AppPalette.mutedOnDark,
               ),
@@ -547,7 +547,7 @@ class _RequestsSummary extends StatelessWidget {
               plan.title,
               style: const TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 17,
+                fontSize: AppFontSize.title,
                 height: 20 / 17,
                 fontWeight: FontWeight.w800,
                 color: AppPalette.white,
@@ -585,7 +585,7 @@ class _SummaryChip extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: highlighted ? AppPalette.phoneNavSelection : AppPalette.navy2,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -593,7 +593,7 @@ class _SummaryChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: AppFonts.body,
-          fontSize: 13,
+          fontSize: AppFontSize.small,
           height: 16 / 13,
           fontWeight: highlighted ? FontWeight.w700 : FontWeight.w600,
           color: highlighted ? AppPalette.tealElectric : AppPalette.white,
@@ -629,7 +629,7 @@ class _NoRequests extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 14,
+              fontSize: AppFontSize.label,
               color: colors.onSurfaceVariant,
             ),
           ),

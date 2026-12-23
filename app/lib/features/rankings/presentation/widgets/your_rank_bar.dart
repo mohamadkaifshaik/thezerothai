@@ -72,7 +72,7 @@ class YourRankBar extends StatelessWidget {
         Text(
           subtitle,
           style: AppTextStyles.dzMeta(theme)
-              .copyWith(fontSize: 15, color: colors.text2),
+              .copyWith(fontSize: AppFontSize.body, color: colors.text2),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -101,7 +101,7 @@ class YourRankBar extends StatelessWidget {
         width: double.infinity,
         decoration: BoxDecoration(
           color: cs.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: colors.uiBorder),
         ),
         padding: const EdgeInsets.symmetric(

@@ -147,7 +147,7 @@ class _ComposerHeader extends StatelessWidget {
                           ? AppPostDetail.authorInkLight
                           : theme.colorScheme.onSecondaryContainer,
                       textStyle: const TextStyle(
-                        fontSize: 15,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

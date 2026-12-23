@@ -37,7 +37,7 @@ extension _ArticlesReader on _ArticlesScreenState {
               ].join(' · '),
               style: TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1,
@@ -280,7 +280,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 14,
+                    fontSize: AppFontSize.label,
                     height: 17 / 14,
                     fontWeight: FontWeight.w700,
                     color: _readerInk(context),
@@ -297,7 +297,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                 ].join(' · '),
                 style: TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   height: 15 / 12,
                   color: _lightReader(context)
                       ? AppPalette.mutedOnLight

@@ -129,7 +129,7 @@ class RecipientPickerDialog extends StatelessWidget {
           host?.dialogInsets(context, maxWidth: AppLayout.mainColumnMaxWidth) ??
           const EdgeInsets.all(AppSpacing.lg),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

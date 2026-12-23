@@ -76,7 +76,7 @@ class CommunitySearchField extends StatelessWidget {
         enableSuggestions: false,
         style: filled
             ? theme.textTheme.bodyLarge?.copyWith(
-                fontSize: 15,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w400,
                 height: 19 / 15,
                 letterSpacing: 0,

@@ -803,7 +803,7 @@ class CommunityPrivateSwitch extends StatelessWidget {
     return MergeSemantics(
       child: InkWell(
         key: const ValueKey('community-private-switch'),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: enabled ? () => onChanged(!value) : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

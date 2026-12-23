@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/media_feature_flag.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
@@ -78,7 +79,7 @@ class _AltTextModeState extends State<AltTextMode> {
                         textCapitalization: TextCapitalization.sentences,
                         style: const TextStyle(
                           color: EditorColors.onButton,
-                          fontSize: 17,
+                          fontSize: AppFontSize.title,
                         ),
                         cursorColor: EditorColors.onButton,
                         decoration: const InputDecoration(
@@ -102,7 +103,7 @@ class _AltTextModeState extends State<AltTextMode> {
                               'have low vision.',
                               style: TextStyle(
                                 color: EditorColors.disabledPill,
-                                fontSize: 13,
+                                fontSize: AppFontSize.small,
                               ),
                             ),
                           ),
@@ -115,7 +116,7 @@ class _AltTextModeState extends State<AltTextMode> {
                                 color: over
                                     ? EditorColors.danger
                                     : EditorColors.disabledPill,
-                                fontSize: 13,
+                                fontSize: AppFontSize.small,
                               ),
                             ),
                           ),

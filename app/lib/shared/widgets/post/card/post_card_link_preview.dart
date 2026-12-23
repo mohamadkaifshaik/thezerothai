@@ -209,8 +209,10 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
                   child: _appLink
                       ? Text(
                           'D0',
-                          style: AppTextStyles.dzMonogram(theme)
-                              .copyWith(fontSize: 22, color: AppPalette.white),
+                          style: AppTextStyles.dzMonogram(theme).copyWith(
+                            fontSize: AppFontSize.pageTitle,
+                            color: AppPalette.white,
+                          ),
                         )
                       : const Icon(Icons.link, color: AppPalette.white),
                 ),

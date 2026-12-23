@@ -48,7 +48,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
       title: const Text('Article'),
       titleTextStyle: TextStyle(
         fontFamily: AppFonts.body,
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         fontWeight: FontWeight.w700,
         color: ink,
       ),

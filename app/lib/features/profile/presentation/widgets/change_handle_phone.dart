@@ -53,7 +53,7 @@ class _ChangeHandlePhone extends StatelessWidget {
           },
         };
     final outline = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       borderSide: BorderSide(
         color: rejected ? error : context.appColors.uiBorder,
         width: 1,
@@ -117,7 +117,9 @@ class _ChangeHandlePhone extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: context.appColors.sunkenFill,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(
+                          AppRadius.cardSmall,
+                        ),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
@@ -242,7 +244,7 @@ class _ChangeHandlePhone extends StatelessWidget {
                         color: light
                             ? AppPalette.warningSurfaceLight
                             : colors.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.field),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

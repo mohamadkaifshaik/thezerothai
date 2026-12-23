@@ -45,7 +45,7 @@ class MyPlansPhoneCard extends StatefulWidget {
 }
 
 class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
-  static const _radius = BorderRadius.all(Radius.circular(20));
+  static const _radius = BorderRadius.all(Radius.circular(AppRadius.cardSmall));
   Future<int?>? _requestCount;
 
   @override
@@ -134,7 +134,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
         ? time
         : '$time · ${plan.venue}';
     final badgeStyle = text.copyWith(
-      fontSize: 12,
+      fontSize: AppFontSize.caption,
       fontWeight: FontWeight.w700,
       height: 1.25,
     );
@@ -195,7 +195,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
                                     overflow: TextOverflow.ellipsis,
                                     style: text.copyWith(
                                       color: ink,
-                                      fontSize: 16,
+                                      fontSize: AppFontSize.row,
                                       fontWeight: FontWeight.w700,
                                       height: 1.25,
                                     ),
@@ -209,7 +209,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
                                       color: light
                                           ? AppPalette.mutedOnLight
                                           : secondary,
-                                      fontSize: 13,
+                                      fontSize: AppFontSize.small,
                                       height: 16 / 13,
                                     ),
                                   ),
@@ -275,7 +275,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: tile,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -284,7 +284,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             DateFormat.MMM(locale).format(start).toUpperCase(),
             style: text.copyWith(
               color: secondary,
-              fontSize: 11,
+              fontSize: AppFontSize.badge,
               fontWeight: FontWeight.w700,
               height: 1,
             ),
@@ -293,7 +293,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             DateFormat('dd', locale).format(start),
             style: text.copyWith(
               color: ink,
-              fontSize: 20,
+              fontSize: AppFontSize.heading,
               fontWeight: FontWeight.w800,
               height: 1,
             ),
@@ -325,7 +325,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             AppTapArea(
               child: InkWell(
                 onTap: widget.onRequests,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: _pill(
                   count == 1 ? '1 request' : '$count requests',
                   style,
@@ -342,7 +342,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(
       color: fill,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Text(label, style: style),
   );

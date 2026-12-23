@@ -67,7 +67,7 @@ class SettingsGroup extends StatelessWidget {
       style: style == SettingsGroupStyle.phone
           ? TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 12,
+              fontSize: AppFontSize.caption,
               height: 15 / 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 2.5,

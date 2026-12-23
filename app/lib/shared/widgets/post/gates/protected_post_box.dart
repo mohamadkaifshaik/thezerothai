@@ -135,7 +135,7 @@ class ProtectedPostBox extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border.all(color: theme.colorScheme.outline),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.field),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),

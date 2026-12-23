@@ -377,7 +377,7 @@ class _LayoutButton extends StatelessWidget {
             height: 60,
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected ? EditorColors.onButton : EditorColors.button,
                 width: selected ? 3 : 2,

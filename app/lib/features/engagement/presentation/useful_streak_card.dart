@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 /// Displays a user's calm useful-action streak (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
 /// Tracks meaningful contributions (context notes, verified sources, resolved challenges)
 /// with weekly grace days and graceful repair—never punitive app-open streaks.
@@ -27,7 +29,7 @@ class UsefulStreakCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(

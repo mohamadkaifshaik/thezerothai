@@ -525,7 +525,7 @@ class MessageBubble extends StatelessWidget {
                           text: text,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: foreground,
-                            fontSize: 15,
+                            fontSize: AppFontSize.body,
                             height: 1.4,
                             fontWeight:
                                 onAccent && theme.brightness == Brightness.dark
@@ -670,7 +670,7 @@ class MessageBubble extends StatelessWidget {
                     child: Text(
                       warning!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
+                        fontSize: AppFontSize.badge,
                         color: colors.error,
                       ),
                     ),
@@ -698,7 +698,7 @@ class MessageBubble extends StatelessWidget {
                               kMessageEditedLabel,
                               key: editedKey,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11,
+                                fontSize: AppFontSize.badge,
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
@@ -720,7 +720,7 @@ class MessageBubble extends StatelessWidget {
                                   : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
                               key: timeKey,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11,
+                                fontSize: AppFontSize.badge,
                                 color: colors.onSurfaceVariant,
                               ),
                             ),

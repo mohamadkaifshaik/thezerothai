@@ -90,7 +90,7 @@ class CreatorBreakdownPanel extends StatelessWidget {
                   Text(
                     '${_ptsFmt.format(entry.totalPoints)} pts',
                     style: AppTextStyles.dzCount(theme).copyWith(
-                      fontSize: 16,
+                      fontSize: AppFontSize.row,
                       fontWeight: FontWeight.w800,
                       color: colors.accentText,
                     ),

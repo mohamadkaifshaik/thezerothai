@@ -293,7 +293,7 @@ class PostCard extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final style = TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       fontWeight: FontWeight.w400,
       letterSpacing: 0,
       color: ink,
@@ -732,7 +732,7 @@ class PostCard extends StatelessWidget {
                       color: lightThread
                           ? AppPostDetail.disabledLight
                           : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: ExcludeSemantics(
                       child: Text(

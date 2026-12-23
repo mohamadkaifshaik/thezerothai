@@ -528,11 +528,12 @@ void main() {
       expect(AppRadius.field, 16);
       expect(AppRadius.tile, 14);
       expect(AppRadius.bubble, 22);
+      expect(AppRadius.panel, 22);
       expect(AppRadius.bubbleTail, 6);
       expect(AppRadius.sheetTop, 32);
       expect(
-        [AppRadius.sm, AppRadius.md, AppRadius.lg, AppRadius.pill],
-        [8, 12, 16, 999],
+        [AppRadius.xs, AppRadius.sm, AppRadius.md, AppRadius.pill],
+        [6, 8, 12, 999],
       );
       expect(AppSize.buttonHeight, 52);
       expect(AppSize.buttonHeightLarge, 56);

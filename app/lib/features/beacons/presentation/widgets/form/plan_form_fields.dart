@@ -188,7 +188,7 @@ class PlanWhenFields extends StatelessWidget {
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.field),
               ),
             ),
             onPressed: enabled ? tap : null,

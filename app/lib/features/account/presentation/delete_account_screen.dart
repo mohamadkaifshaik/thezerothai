@@ -375,7 +375,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final danger = colors.error;
     OutlineInputBorder border(Color color, {double width = 1}) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           borderSide: BorderSide(color: color, width: width),
         );
     final field = TextField(
@@ -390,7 +390,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       style: phone
           ? TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 16,
+              fontSize: AppFontSize.row,
               height: 20 / 16,
               color: ink,
               letterSpacing: password ? 0 : 2,
@@ -428,7 +428,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             style: TextStyle(
               fontFamily: AppFonts.body,
               color: ink,
-              fontSize: 14,
+              fontSize: AppFontSize.label,
               height: 17 / 14,
               fontWeight: FontWeight.w700,
             ),

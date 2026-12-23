@@ -83,7 +83,7 @@ class CommunityDirectoryHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
+                          fontSize: AppFontSize.pageTitle,
                           height: 1.2,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
@@ -134,7 +134,7 @@ class CommunityDirectoryHeading extends StatelessWidget {
             color: theme.brightness == Brightness.light
                 ? AppPalette.text2
                 : theme.colorScheme.onSurfaceVariant,
-            fontSize: 12,
+            fontSize: AppFontSize.caption,
             height: 15 / 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 2,
@@ -229,7 +229,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
               shape: const StadiumBorder(),
               tapTargetSize: MaterialTapTargetSize.padded,
               textStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0,
@@ -291,7 +291,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 15,
+                            fontSize: AppFontSize.body,
                             height: 18 / 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0,
@@ -303,7 +303,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                         VerifiedBadge(
                           kind: verified,
                           nameStyle: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 15,
+                            fontSize: AppFontSize.body,
                             height: 18 / 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0,
@@ -319,7 +319,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                         color: light
                             ? AppPalette.dangerSurfaceLight
                             : scheme.errorContainer,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -332,7 +332,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                             color: light
                                 ? AppPalette.danger
                                 : scheme.onErrorContainer,
-                            fontSize: 11,
+                            fontSize: AppFontSize.badge,
                             height: 13 / 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0,
@@ -348,7 +348,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                   height: 16 / 13,
                   letterSpacing: 0,
                 ),

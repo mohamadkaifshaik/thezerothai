@@ -377,7 +377,11 @@ class _LoadingNotes extends StatelessWidget {
                   child: AppSkeletonBlock(height: 14),
                 ),
                 SizedBox(height: AppSpacing.sm),
-                AppSkeletonBlock(width: 120, height: 28, radius: AppRadius.lg),
+                AppSkeletonBlock(
+                  width: 120,
+                  height: 28,
+                  radius: AppRadius.field,
+                ),
               ],
             ),
           ),

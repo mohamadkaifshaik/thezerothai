@@ -79,7 +79,7 @@ class RankRowCard extends StatelessWidget {
           ptsLabel,
           style: AppTextStyles.dzCount(theme).copyWith(
             fontWeight: FontWeight.w400,
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             color: cs.onSurface,
           ),
         ),
@@ -127,9 +127,10 @@ class RankRowCard extends StatelessWidget {
                     children: [
                       Text(
                         entry.displayName,
-                        style: AppTextStyles.dzRowTitleS(
-                          theme,
-                        ).copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+                        style: AppTextStyles.dzRowTitleS(theme).copyWith(
+                          fontSize: AppFontSize.title,
+                          fontWeight: FontWeight.w700,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

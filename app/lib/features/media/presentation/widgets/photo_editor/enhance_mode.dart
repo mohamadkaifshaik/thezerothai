@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
@@ -82,9 +83,9 @@ class _EnhanceModeState extends State<EnhanceMode> {
     return MergeSemantics(
       child: Material(
         color: EditorColors.card,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: () => setState(() => _enhance = !_enhance),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
@@ -98,7 +99,7 @@ class _EnhanceModeState extends State<EnhanceMode> {
                         'Auto-enhance',
                         style: TextStyle(
                           color: EditorColors.onButton,
-                          fontSize: 17,
+                          fontSize: AppFontSize.title,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -108,7 +109,7 @@ class _EnhanceModeState extends State<EnhanceMode> {
                         'colour.',
                         style: TextStyle(
                           color: EditorColors.disabledPill,
-                          fontSize: 14,
+                          fontSize: AppFontSize.label,
                         ),
                       ),
                     ],

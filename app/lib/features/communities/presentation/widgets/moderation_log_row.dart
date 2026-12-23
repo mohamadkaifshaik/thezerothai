@@ -187,7 +187,7 @@ class ModerationLogRow extends StatelessWidget {
                 height: kModerationLogTileSize,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
                 ),
                 child: Icon(
                   moderationLogIcon(entry.action),
@@ -320,7 +320,7 @@ class ModerationLogRow extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 color: light ? fill : scheme.surfaceContainerHighest,
               ),
               alignment: Alignment.center,
@@ -355,7 +355,7 @@ class ModerationLogRow extends StatelessWidget {
                       ],
                     ),
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 14,
+                      fontSize: AppFontSize.label,
                       height: 20 / 14,
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0,
@@ -366,7 +366,7 @@ class ModerationLogRow extends StatelessWidget {
                     Text(
                       timestamp,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         height: 15 / 12,
                         letterSpacing: 0,
                         color: scheme.onSurfaceVariant,

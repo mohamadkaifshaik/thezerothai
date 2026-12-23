@@ -374,7 +374,7 @@ class UnsentScheduledRow extends StatelessWidget {
         : DecoratedBox(
             decoration: BoxDecoration(
               color: context.appColors.tealTint,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -452,7 +452,7 @@ class UnsentScheduledRow extends StatelessWidget {
                   shape: const StadiumBorder(),
                   textStyle: const TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 13,
+                    fontSize: AppFontSize.small,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

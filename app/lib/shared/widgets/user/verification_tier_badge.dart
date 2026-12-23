@@ -44,7 +44,7 @@ class VerificationTierBadge extends StatelessWidget {
               label,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: cs.onSurfaceVariant,
-                fontSize: 11,
+                fontSize: AppFontSize.badge,
                 fontWeight: FontWeight.w500,
               ),
             ),

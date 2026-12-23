@@ -187,7 +187,7 @@ class _DataSaverCard extends StatelessWidget {
         : AppPalette.lightContainerHigh;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         color: value ? AppPalette.navy : SettingsPhoneStyle.card(context),
       ),
       child: Padding(
@@ -220,7 +220,7 @@ class _DataSaverCard extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   onTap: onPressed,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(AppRadius.panel),
                   child: SizedBox(
                     width: 52,
                     height: 44,
@@ -235,7 +235,7 @@ class _DataSaverCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: fill,
                           border: Border.all(color: track, width: 2),
-                          borderRadius: BorderRadius.circular(15),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -328,7 +328,7 @@ class _SegmentRow extends StatelessWidget {
     final ink = SettingsPhoneStyle.ink(context);
     final muted = SettingsPhoneStyle.muted(context);
     final selectedFill = dark ? colors.surfaceContainerHigh : AppPalette.white;
-    final segmentRadius = BorderRadius.circular(16);
+    final segmentRadius = BorderRadius.circular(AppRadius.field);
 
     Widget segment(String title, bool selected, VoidCallback? onPressed) {
       final label = selected ? ink : muted;
@@ -393,7 +393,7 @@ class _SegmentRow extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadius.cardSmall),
                 color: dark
                     ? colors.surfaceContainerHighest
                     : AppPalette.segmentedTrackLight,

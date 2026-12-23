@@ -23,7 +23,7 @@ class ThreadSkeleton extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: fill,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.field),
             ),
             child: const SizedBox(height: AppSpacing.xl + AppSpacing.xs),
           ),

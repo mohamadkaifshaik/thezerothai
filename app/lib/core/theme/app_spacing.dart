@@ -303,16 +303,12 @@ abstract final class AppRadius {
   /// A tile in the several-images row (X: 8).
   static const double postMediaTile = 8;
 
-  /// Legacy, migrate in sections.
+  /// Small tags and thumbnails.
+  static const double xs = 6;
   static const double sm = 8;
 
-  /// Legacy, migrate in sections.
+  /// Compact boxes inside a card: a tile, a thumbnail, a chip with corners.
   static const double md = 12;
-
-  /// Legacy, migrate in sections.
-  static const double lg = 16;
-
-  /// Legacy, migrate in sections.
   static const double pill = 999;
 
   // Redesign tokens (ADR-0033).
@@ -321,6 +317,9 @@ abstract final class AppRadius {
   static const double field = 16;
   static const double tile = 14;
   static const double bubble = 22;
+
+  /// A settings group on a phone, and the track of a segmented control.
+  static const double panel = 22;
   static const double bubbleTail = 6;
   static const double sheetTop = 32;
 

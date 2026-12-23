@@ -34,7 +34,7 @@ const TextStyle kNavyHeroTitleStyle = TextStyle(
 const TextStyle kNavyHeroMetadataStyle = TextStyle(
   fontFamily: AppFonts.body,
   color: AppPalette.mutedOnDark,
-  fontSize: 14,
+  fontSize: AppFontSize.label,
   fontWeight: FontWeight.w400,
   height: 17 / 14,
   letterSpacing: 0,

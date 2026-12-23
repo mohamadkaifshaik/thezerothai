@@ -61,7 +61,7 @@ class _ReplyDiscardSheet extends StatelessWidget {
               minimumSize: const Size.fromHeight(AppReplyPage.actionHeight),
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
-                fontSize: 16,
+                fontSize: AppFontSize.row,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -81,7 +81,7 @@ class _ReplyDiscardSheet extends StatelessWidget {
                     : theme.colorScheme.outline,
               ),
               textStyle: const TextStyle(
-                fontSize: 16,
+                fontSize: AppFontSize.row,
                 fontWeight: FontWeight.w700,
               ),
             ),

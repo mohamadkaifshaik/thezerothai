@@ -1,3 +1,5 @@
+import '../../../../../core/theme/app_theme.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -74,7 +76,7 @@ class _Badge extends StatelessWidget {
   Widget _box() => DecoratedBox(
     decoration: BoxDecoration(
       color: EditorColors.background.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.xs),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -83,7 +85,7 @@ class _Badge extends StatelessWidget {
         textScaler: TextScaler.noScaling,
         style: const TextStyle(
           color: EditorColors.onButton,
-          fontSize: 13,
+          fontSize: AppFontSize.small,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -136,7 +138,7 @@ class PlaybackStrip extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       child: Filmstrip(frames: frames),
                     ),
                   ),
@@ -287,8 +289,12 @@ class _TrimStripState extends State<TrimStrip> {
                   decoration: BoxDecoration(
                     color: EditorColors.onButton,
                     borderRadius: BorderRadius.horizontal(
-                      left: start ? const Radius.circular(12) : Radius.zero,
-                      right: start ? Radius.zero : const Radius.circular(12),
+                      left: start
+                          ? const Radius.circular(AppRadius.md)
+                          : Radius.zero,
+                      right: start
+                          ? Radius.zero
+                          : const Radius.circular(AppRadius.md),
                     ),
                   ),
                   child: Icon(
@@ -325,7 +331,7 @@ class _TrimStripState extends State<TrimStrip> {
                       textScaler: TextScaler.noScaling,
                       style: const TextStyle(
                         color: EditorColors.onButton,
-                        fontSize: 15,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -338,7 +344,7 @@ class _TrimStripState extends State<TrimStrip> {
                 top: 28,
                 height: kFilmstripHeight,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Filmstrip(frames: widget.frames),
                 ),
               ),
@@ -476,7 +482,7 @@ class CoverStrip extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       child: Filmstrip(frames: frames),
                     ),
                   ),
@@ -491,7 +497,7 @@ class CoverStrip extends StatelessWidget {
                           color: EditorColors.onButton,
                           width: 3,
                         ),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
                     ),
                   ),
