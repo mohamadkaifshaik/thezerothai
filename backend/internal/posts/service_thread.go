@@ -24,6 +24,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/snowflake"
@@ -134,14 +135,7 @@ func (s *service) releaseParent(ctx context.Context, p *Post) {
 }
 
 func threadPageSize(requested int32) int {
-	switch {
-	case requested <= 0:
-		return ThreadDefaultPageSize
-	case requested > ThreadMaxPageSize:
-		return ThreadMaxPageSize
-	default:
-		return int(requested)
-	}
+	return limits.Clamp(requested, ThreadDefaultPageSize, ThreadMaxPageSize)
 }
 
 func threadBinding(caller, focal string) string { return "thread|" + caller + "|" + focal }

@@ -534,7 +534,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	// moderation: ReportContent behind FEATURE_REPORTS. It reuses posts.GetForViewer and
 	// identity.GetProfile for target visibility and writes only reports/* and the reports quota.
-	moderationRepo := moderation.NewFirestoreRepo(fsClient, quota.New(fsClient))
+	moderationRepo := moderation.NewFirestoreRepo(fsClient, quota.New(fsClient)).WithCursorKey(cfg.CursorHMACKey)
 	if err := apilifecycle.RegisterContentLifecycle(lifecycle, fsClient, postsRepo, graphRepo, mediaMod.purger, notifRepo, engagementRepo, moderationRepo, identityRepo); err != nil {
 		return nil, nil, err
 	}

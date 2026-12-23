@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 )
 
 // hiddenPageMax is the most rows one page of the platform's hidden-post listing reads (Limit <= 50).
@@ -41,9 +43,7 @@ type hiddenDoc struct {
 // A hidden root keeps conversationCommunityId and every reply carries it, so one query covers both. Two equalities and the
 // document id order is served by merging the automatic single-field indexes; the dev proof of this shape is recorded in the ticket.
 func (m *firestoreModerator) hiddenQuery(cid, after string, limit int) firestore.Query {
-	if limit <= 0 || limit > hiddenPageMax {
-		limit = hiddenPageMax
-	}
+	limit = limits.Clamp(limit, hiddenPageMax, hiddenPageMax)
 	q := m.client.Collection(postsCollection).
 		Where("conversationCommunityId", "==", cid).
 		Where("communityHidden", "==", true).

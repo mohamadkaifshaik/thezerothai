@@ -7,16 +7,12 @@ package communities
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
-	"strings"
-	"time"
 
 	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/namekey"
 )
@@ -25,8 +21,6 @@ const (
 	// SearchPageDefault and SearchPageMax bound one SearchCommunities page (page_size 0 => 20, clamped to 20).
 	SearchPageDefault = 20
 	SearchPageMax     = 20
-
-	searchTokenVersion = "v1"
 )
 
 // NameAnchor is the position after which a SearchCommunities page starts: the last community of the previous page.
@@ -43,41 +37,7 @@ type SearchPage struct {
 
 // SearchPageSize clamps a page size: anything below 1 => SearchPageDefault, above SearchPageMax => SearchPageMax.
 func SearchPageSize(n int32) int {
-	switch {
-	case n <= 0:
-		return SearchPageDefault
-	case n > SearchPageMax:
-		return SearchPageMax
-	}
-	return int(n)
-}
-
-func searchBinding(uid, prefix string) string {
-	sum := sha256.Sum256([]byte(prefix))
-	return "communities|search|" + uid + "|" + hex.EncodeToString(sum[:16])
-}
-
-func searchTokenDoc(a NameAnchor) string {
-	return searchTokenVersion + ":" + base64.RawURLEncoding.EncodeToString([]byte(a.NameLower)) + ":" + a.CommunityID
-}
-
-func decodeNameAnchor(key []byte, binding, token string, now func() time.Time) (*NameAnchor, error) {
-	if token == "" {
-		return nil, nil
-	}
-	cur, err := cursor.DecodeAt(key, binding, token, now())
-	if err != nil || cursor.IsFirstPage(cur) {
-		return nil, errPageToken()
-	}
-	parts := strings.Split(cur.DocID, ":")
-	if len(parts) != 3 || parts[0] != searchTokenVersion || !ids.ValidPostID(parts[2]) {
-		return nil, errPageToken()
-	}
-	name, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, errPageToken()
-	}
-	return &NameAnchor{NameLower: string(name), CommunityID: parts[2]}, nil
+	return limits.Clamp(n, SearchPageDefault, SearchPageMax)
 }
 
 // SearchCommunities implements Service. Order: the sealed token (before any read), one query of at most SearchPageSize ACTIVE
@@ -93,10 +53,14 @@ func (s *service) SearchCommunities(ctx context.Context, uid, prefix string, pag
 	if prefix == "" || prefix != namekey.Fold(prefix) {
 		return SearchPage{}, mapErr(ctx, "search", uid, "", errors.New("communities: search prefix is not a folded, non-empty query"))
 	}
-	binding := searchBinding(uid, prefix)
-	anchor, err := decodeNameAnchor(s.d.CursorKey, binding, token, s.now)
+	binding := cursor.NameBinding("communities", uid, prefix)
+	at, ok, err := cursor.DecodeNameAt(s.d.CursorKey, binding, token, s.now(), ids.ValidPostID)
 	if err != nil {
-		return SearchPage{}, mapErr(ctx, "search", uid, "", err)
+		return SearchPage{}, mapErr(ctx, "search", uid, "", errPageToken())
+	}
+	var anchor *NameAnchor
+	if ok {
+		anchor = &NameAnchor{NameLower: at.Lower, CommunityID: at.ID}
 	}
 	limit := SearchPageSize(pageSize)
 	rows, err := s.d.Repo.SearchByName(ctx, prefix, anchor, limit)
@@ -120,12 +84,11 @@ func (s *service) SearchCommunities(ctx context.Context, uid, prefix string, pag
 	logger.SetRequestField(ctx, "rows", len(page.Views))
 	if len(rows) == limit {
 		last := rows[len(rows)-1]
-		a := NameAnchor{NameLower: last.NameLower, CommunityID: last.ID}
-		if a.NameLower == "" {
-			a.NameLower = namekey.Fold(last.Name)
+		next := cursor.Name{Lower: last.NameLower, ID: last.ID}
+		if next.Lower == "" {
+			next.Lower = namekey.Fold(last.Name)
 		}
-		now := s.now()
-		page.NextPageToken = cursor.EncodeAt(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: now, DocID: searchTokenDoc(a)}, now)
+		page.NextPageToken = cursor.EncodeNameAt(s.d.CursorKey, binding, next, s.now())
 	}
 	return page, nil
 }

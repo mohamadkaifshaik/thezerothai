@@ -12,8 +12,6 @@ package moderation
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -21,6 +19,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -312,28 +311,19 @@ type AppealPage struct {
 	Next    string
 }
 
-type appealCursor struct {
-	At int64  `json:"a"`
-	ID string `json:"i"`
-}
+const appealsBinding = "moderation|appeals"
 
 // ListAppeals returns PENDING appeals, oldest first.
 func (r *FirestoreRepo) ListAppeals(ctx context.Context, pageSize int, token string) (AppealPage, error) {
-	if pageSize <= 0 {
-		pageSize = DefaultAppealPage
-	}
-	if pageSize > MaxAppealPage {
-		pageSize = MaxAppealPage
-	}
+	pageSize = limits.Clamp(pageSize, DefaultAppealPage, MaxAppealPage)
 	q := r.client.Collection(enforcementsCollection).Where("appealState", "==", string(AppealPending)).
 		OrderBy("appealedAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
 	if token != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(token)
-		var cur appealCursor
-		if err != nil || json.Unmarshal(raw, &cur) != nil || cur.ID == "" {
-			return AppealPage{}, ErrBadPageToken
+		cur, err := r.openPage(appealsBinding, token)
+		if err != nil {
+			return AppealPage{}, err
 		}
-		q = q.StartAfter(time.Unix(0, cur.At).UTC(), cur.ID)
+		q = q.StartAfter(cur.CreatedAt, cur.DocID)
 	}
 	docs, err := q.Limit(pageSize).Documents(ctx).GetAll()
 	if err != nil {
@@ -349,8 +339,7 @@ func (r *FirestoreRepo) ListAppeals(ctx context.Context, pageSize int, token str
 	}
 	if len(docs) == pageSize {
 		last := out.Appeals[len(out.Appeals)-1]
-		raw, _ := json.Marshal(appealCursor{At: last.AppealedAt.UnixNano(), ID: last.ID})
-		out.Next = base64.RawURLEncoding.EncodeToString(raw)
+		out.Next = r.sealPage(appealsBinding, last.AppealedAt, last.ID)
 	}
 	return out, nil
 }

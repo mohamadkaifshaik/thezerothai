@@ -12,16 +12,17 @@ package moderation
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -177,23 +178,12 @@ type CasePage struct {
 	Next  string
 }
 
-type caseCursor struct {
-	P  int64  `json:"p"`
-	F  int64  `json:"f"`
-	ID string `json:"i"`
-}
-
 // ErrBadPageToken: the page token is not one ListCases issued.
 var ErrBadPageToken = errors.New("moderation: bad page token")
 
 // ListCases returns one page of the queue, highest priority first, then oldest first.
 func (r *FirestoreRepo) ListCases(ctx context.Context, f CaseFilter, pageSize int, token string) (CasePage, error) {
-	if pageSize <= 0 {
-		pageSize = DefaultCasePage
-	}
-	if pageSize > MaxCasePage {
-		pageSize = MaxCasePage
-	}
+	pageSize = limits.Clamp(pageSize, DefaultCasePage, MaxCasePage)
 	q := r.client.Collection(casesCollection).Where("state", "==", string(f.State))
 	if f.TargetType != "" {
 		q = q.Where("targetType", "==", string(f.TargetType))
@@ -202,13 +192,18 @@ func (r *FirestoreRepo) ListCases(ctx context.Context, f CaseFilter, pageSize in
 		q = q.Where("severity", "==", string(f.Severity))
 	}
 	q = q.OrderBy("priority", firestore.Desc).OrderBy("firstReportedAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
+	binding := "moderation|cases|" + string(f.State) + "|" + string(f.TargetType) + "|" + string(f.Severity)
 	if token != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(token)
-		var cur caseCursor
-		if err != nil || json.Unmarshal(raw, &cur) != nil || cur.ID == "" {
+		cur, err := r.openPage(binding, token)
+		if err != nil {
+			return CasePage{}, err
+		}
+		p, id, _ := strings.Cut(cur.DocID, ":")
+		priority, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id == "" {
 			return CasePage{}, ErrBadPageToken
 		}
-		q = q.StartAfter(cur.P, time.Unix(0, cur.F).UTC(), cur.ID)
+		q = q.StartAfter(priority, cur.CreatedAt, id)
 	}
 	docs, err := q.Limit(pageSize).Documents(ctx).GetAll()
 	if err != nil {
@@ -224,8 +219,7 @@ func (r *FirestoreRepo) ListCases(ctx context.Context, f CaseFilter, pageSize in
 	}
 	if len(docs) == pageSize {
 		last := out.Cases[len(out.Cases)-1]
-		raw, _ := json.Marshal(caseCursor{P: last.Priority, F: last.FirstReportedAt.UnixNano(), ID: last.ID})
-		out.Next = base64.RawURLEncoding.EncodeToString(raw)
+		out.Next = r.sealPage(binding, last.FirstReportedAt, strconv.FormatInt(last.Priority, 10)+":"+last.ID)
 	}
 	return out, nil
 }

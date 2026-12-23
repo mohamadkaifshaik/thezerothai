@@ -15,6 +15,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -207,10 +208,7 @@ func (s *service) ListModerationLog(ctx context.Context, uid string, in LogInput
 	if err := ValidateCommunityID(cid); err != nil {
 		return LogPage{}, mapErr(ctx, op, uid, cid, err)
 	}
-	size := int(in.PageSize)
-	if size <= 0 || size > LogPageMax {
-		size = LogPageMax
-	}
+	size := limits.Clamp(in.PageSize, LogPageMax, LogPageMax)
 	binding := logBinding(uid, cid)
 	lastSeq := int64(-1)
 	if in.PageToken != "" {

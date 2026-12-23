@@ -9,6 +9,8 @@ import (
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 )
 
 // Post approval (communities Phase 6d): a root post or quote created while its community's setting holds the author waits with
@@ -42,9 +44,7 @@ type pendingDoc struct {
 // pendingQuery is `posts where pendingCommunityId == cid ORDER BY __name__ LIMIT n` after the post `after`: one equality and the document
 // id order, served by the automatic single-field index (no composite index).
 func (m *firestoreModerator) pendingQuery(cid, after string, limit int) firestore.Query {
-	if limit <= 0 || limit > pendingPageMax {
-		limit = pendingPageMax
-	}
+	limit = limits.Clamp(limit, pendingPageMax, pendingPageMax)
 	q := m.client.Collection(postsCollection).Where("pendingCommunityId", "==", cid).OrderBy(firestore.DocumentID, firestore.Asc)
 	if after != "" {
 		q = q.StartAfter(after)

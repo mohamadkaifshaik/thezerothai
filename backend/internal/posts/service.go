@@ -149,14 +149,7 @@ var _ Service = (*service)(nil)
 
 // clampLimit maps a requested query Limit onto 1..MaxLimit (0 or negative means the default page size).
 func clampLimit(n int) int {
-	switch {
-	case n <= 0:
-		return limits.DefaultPageSize
-	case n > limits.MaxPageSize:
-		return limits.MaxPageSize
-	default:
-		return n
-	}
+	return limits.Clamp(n, limits.DefaultPageSize, limits.MaxPageSize)
 }
 
 // Get implements Reader.
@@ -338,13 +331,7 @@ func (s *service) CreatedAfter(ctx context.Context, after Position, limit int) (
 	if after.CreatedAt.IsZero() {
 		return nil, fmt.Errorf("posts: CreatedAfter needs a watermark time")
 	}
-	if limit <= 0 {
-		limit = limits.DefaultPageSize
-	}
-	if limit > MaxCreatedAfterLimit {
-		limit = MaxCreatedAfterLimit
-	}
-	return s.repo.CreatedAfter(ctx, after, limit)
+	return s.repo.CreatedAfter(ctx, after, limits.Clamp(limit, limits.DefaultPageSize, MaxCreatedAfterLimit))
 }
 
 // recentRepo is the newest-first query; FirestoreRepo has it. A Repo without it refuses Recent.
@@ -358,13 +345,7 @@ func (s *service) Recent(ctx context.Context, limit int) ([]*Post, error) {
 	if !ok {
 		return nil, fmt.Errorf("posts: Recent needs the newest-first query")
 	}
-	if limit <= 0 {
-		limit = MaxRecentLimit
-	}
-	if limit > MaxRecentLimit {
-		limit = MaxRecentLimit
-	}
-	return r.Recent(ctx, limit)
+	return r.Recent(ctx, limits.Clamp(limit, MaxRecentLimit, MaxRecentLimit))
 }
 
 // fill puts results of a read that started at readAt in the posts cache (every read path fills it),
