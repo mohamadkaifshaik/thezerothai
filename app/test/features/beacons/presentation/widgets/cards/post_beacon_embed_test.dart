@@ -387,31 +387,38 @@ void main() {
       });
     }
 
-    for (final scale in const [1.0, 2.0]) {
-      testWidgets('at 360 x$scale the summary keeps at least 140 dp, else Join '
-          'goes under it', (tester) async {
-        await pump(tester, view: post(), textScale: scale);
+    for (final (width, scale) in const [
+      (360.0, 1.0),
+      (360.0, 2.0),
+      (320.0, 2.0),
+    ]) {
+      testWidgets(
+        'at $width x$scale the summary keeps at least 140 dp, else Join '
+        'goes under it',
+        (tester) async {
+          await pump(tester, view: post(), width: width, textScale: scale);
 
-        expectNoOverflow(tester);
-        final summary = tester.getRect(
-          find.byKey(const ValueKey('post-plan-summary')),
-        );
-        final join = tester.getRect(
-          find.ancestor(
-            of: find.text(kPlanAskToJoin),
-            matching: find.byType(AppPillButton),
-          ),
-        );
-        expect(
-          summary.width >= 140 || join.top >= summary.bottom,
-          isTrue,
-          reason: 'summary $summary, join $join',
-        );
-        if (scale == 2.0) {
-          // Too narrow beside Join at 2.0: Join moves under the summary.
-          expect(join.top, greaterThanOrEqualTo(summary.bottom));
-        }
-      });
+          expectNoOverflow(tester);
+          final summary = tester.getRect(
+            find.byKey(const ValueKey('post-plan-summary')),
+          );
+          final join = tester.getRect(
+            find.ancestor(
+              of: find.text(kPlanAskToJoin),
+              matching: find.byType(AppPillButton),
+            ),
+          );
+          expect(
+            summary.width >= 140 || join.top >= summary.bottom,
+            isTrue,
+            reason: 'summary $summary, join $join',
+          );
+          if (width == 320.0) {
+            // Too narrow beside Join: Join moves under the summary.
+            expect(join.top, greaterThanOrEqualTo(summary.bottom));
+          }
+        },
+      );
     }
 
     testWidgets('the time drops the year in the current year', (tester) async {
@@ -450,12 +457,13 @@ void main() {
       expectNoOverflow(tester);
     });
 
-    testWidgets('RTL, under the summary (360 x2.0): Join starts at the start '
+    testWidgets('RTL, under the summary (320 x2.0): Join starts at the start '
         'edge', (tester) async {
       await pump(
         tester,
         view: post(),
         direction: TextDirection.rtl,
+        width: 320,
         textScale: 2.0,
       );
 
