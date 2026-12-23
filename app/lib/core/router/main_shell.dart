@@ -66,8 +66,9 @@ import 'back_to_home.dart';
 import 'compose_gate.dart';
 import 'page_below.dart';
 
-/// The Plans pages with a side of their own: the list, New plan, Edit plan.
-final _planPagesWithASide = RegExp(r'^/plans(?:/new|/[^/]+/edit)?$');
+/// The Plans pages with a side of their own: the list, a plan, New plan and
+/// Edit plan. Not My plans.
+final _planPagesWithASide = RegExp(r'^/plans(?!/mine)(?:/[^/]+(?:/edit)?)?$');
 
 /// The navigation chrome around the authenticated top-level destinations.
 ///

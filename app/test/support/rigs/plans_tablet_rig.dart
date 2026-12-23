@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/share/calendar_share.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -132,6 +133,9 @@ class PlansTabletRig {
 
   /// The clock of the real forms; null: the device's.
   DateTime Function()? clock;
+
+  /// What the plan page hands its calendar file to (null: the device).
+  ShareCalendarFile? shareCalendar;
 
   /// Emits a new `enabled_features` set (a fresh `GetMe`).
   final flagChanges = StreamController<Set<String>>.broadcast();
@@ -274,8 +278,10 @@ class PlansTabletRig {
             ),
             GoRoute(
               path: '/plans/:id',
-              builder: (context, state) =>
-                  BeaconScreen(beaconId: state.pathParameters['id']!),
+              builder: (context, state) => BeaconScreen(
+                beaconId: state.pathParameters['id']!,
+                shareCalendar: shareCalendar ?? shareCalendarFile,
+              ),
             ),
             GoRoute(
               path: '/plans/:id/people',

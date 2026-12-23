@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import 'plan_summary.dart';
+import 'plan_overview.dart';
 
 /// The title of the preview: the header action and its dialog (one label for
 /// one thing).
@@ -15,7 +15,7 @@ const kPlanPreviewUntitled = 'Your plan';
 const kPlanPreviewNoVenue = 'Add a meeting point';
 
 /// How a plan being created or edited will read on its page (the forms'
-/// Preview dialog): the page's own [PlanSummary] of [beacon], with stand-ins
+/// Preview dialog): the page's own [PlanOverview] of [beacon], with stand-ins
 /// for an empty title or meeting point. Built from the form only; no call.
 /// The dialog pads its title and body already, so the summary lines up with
 /// the title above it.
@@ -34,7 +34,7 @@ class PlanPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-    child: PlanSummary(
+    child: PlanOverview(
       beacon: beacon,
       showOrganiser: showOrganiser,
       titlePlaceholder: kPlanPreviewUntitled,

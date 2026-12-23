@@ -3,6 +3,11 @@ import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dzeroth/core/share/share_links.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
+import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
+import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fakes/fake_location_repository.dart';
@@ -27,6 +32,7 @@ void main() {
     bool organiser = false,
     bool near = false,
     bool forms = false,
+    bool walk = false,
   }) async {
     final rig = PlansTabletRig()..clock = () => DateTime(2099, 6, 4, 11);
     var hour = 9;
@@ -76,6 +82,33 @@ void main() {
       }
     }
     final id = kRigPlans.first.$1;
+    if (walk) {
+      rig.server.public[0] =
+          beaconView(
+              startAt: _start(6),
+              id: id,
+              title: 'Sunrise walk',
+              venue: 'Cubbon Park, main gate',
+              details:
+                  'Easy pace around the park, about 4 km. We stop for coffee '
+                  'after. Come even if you’ve never walked this early.',
+              activity: BeaconActivity.BEACON_ACTIVITY_WALK,
+              durationMinutes: 90,
+              openSpots: 5,
+              accepted: 2,
+              organiserName: 'Ananya Rao',
+            )
+            ..viewer = pb.ViewerState(canRequest: true)
+            ..beacon.area = AreaSummary(
+              areaId: 'a1',
+              name: 'Shivajinagar',
+              cityName: 'Bengaluru',
+            );
+      rig.server.hosted = HostedPlans(
+        views: rig.server.public.take(3).toList(),
+        hosted: 14,
+      );
+    }
     rig.server.going[id] = [
       participant(userId: 'sana', name: 'Sana Iyer'),
       participant(userId: 'kabir', name: 'Kabir Rao'),
@@ -97,6 +130,10 @@ void main() {
       textScale: look.textScale,
       textDirection: look.direction,
       realForms: forms,
+      flags: walk
+          ? {...kPlansTabletFlags, kFeatureLocation, kFeatureMessaging}
+          : kPlansTabletFlags,
+      shareLinks: walk ? const ShareLinks(origin: 'https://example.com') : null,
     );
   }
 
@@ -120,7 +157,16 @@ void main() {
     'plans_mine',
     (tester, look) => open(tester, look, location: '/plans/mine'),
   );
-  pictureScreen('plan', (tester, look) => open(tester, look, location: plan));
+  pictureScreen(
+    'plan',
+    (tester, look) => open(tester, look, location: plan, walk: true),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen(
+    'plan_host',
+    (tester, look) => open(tester, look, location: plan, organiser: true),
+    looks: kOverlayLooks,
+  );
   pictureScreen(
     'plan_people',
     (tester, look) =>

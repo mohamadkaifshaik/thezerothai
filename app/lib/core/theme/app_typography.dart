@@ -318,11 +318,6 @@ abstract final class AppTextStyles {
   static TextStyle dzEyebrow(ThemeData t) =>
       _dz(t, _b, 13, FontWeight.w700, line: 18, spacing: 2, muted: true);
 
-  /// Field label caps (ZPlanDetail "WHEN", ZChangeHandle "CURRENT"): Inter
-  /// 12/700, 0.5 px spacing.
-  static TextStyle dzFieldLabel(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 0.5, muted: true);
-
   /// Row title: Inter 16/700.
   static TextStyle dzRowTitle(ThemeData t) =>
       _dz(t, _b, 16, FontWeight.w700, line: 22);

@@ -186,6 +186,14 @@ Everyone who can see the profile can see it. Community plans are never in it, no
   it at its next edit.
 - It is erased by the `beacons` step and exported in the `beacons` section (`hostedCount`).
 - No new index: both reads use (`organiserId`, `status`, `endAt`).
+- The plan page asks for it once, after the plan itself. Without an answer the page only leaves the number out. A join
+  from a card or a post does not ask.
+
+## Add to calendar
+
+The plan page builds an iCalendar file on the device (`app/lib/features/beacons/domain/plan_calendar.dart`) and hands it
+to the share sheet, or downloads it in a browser. No server call. It holds the title, time, venue name, details and the
+plan's link, and never a person's name. A later change of the plan does not reach a calendar entry already made.
 
 ## Verdict
 

@@ -3,6 +3,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/display/app_seats.dart'
+    show kAppSeatsMax;
 import '../../data/beacons_repository.dart';
 import '../beacons_error_messages.dart';
 import 'beacon_detail_state.dart';
@@ -61,6 +63,20 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     }
   }
 
+  /// The plan's own page: [load], then the organiser's other plans. A join
+  /// from a card or a post needs only [load].
+  Future<void> open() async {
+    await load();
+    final organiser = state.view?.beacon.organiser.userId ?? '';
+    if (isClosed || organiser.isEmpty) return;
+    try {
+      final hosted = await _repository.listHosted(organiser);
+      if (!isClosed) emit(state.copyWith(hosted: hosted));
+    } on AppException {
+      // The page is whole without them.
+    }
+  }
+
   /// The first 3 people going, only for a viewer who may list participants
   /// (the organiser, or accepted); anyone else keeps the count alone with no
   /// read. A refusal (NOT_FOUND, FORBIDDEN, a paused service, anything else)
@@ -74,7 +90,8 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
       final page = await _repository.listParticipants(
         beaconId: _beaconId,
         filter: pb.ParticipantFilter.PARTICIPANT_FILTER_ACCEPTED,
-        limit: 3,
+        // The seats drawn beside the organiser's.
+        limit: kAppSeatsMax - 1,
       );
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(faces: page.participants));

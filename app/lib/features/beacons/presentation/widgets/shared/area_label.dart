@@ -42,20 +42,13 @@ String areaLabelText(loc.AreaSummary area, [pb.AreaProximity? proximity]) {
   };
 }
 
-/// A small place icon and the plan's area (plan cards, the plan page).
+/// A small place icon and the plan's area (plan cards).
 /// Draws nothing, not even a gap, when [area] is unset or `location` is off.
-/// [onDark] is for the navy hero of the plan page.
 class AreaLabel extends StatelessWidget {
-  const AreaLabel({
-    super.key,
-    required this.area,
-    this.proximity,
-    this.onDark = false,
-  });
+  const AreaLabel({super.key, required this.area, this.proximity});
 
   final loc.AreaSummary? area;
   final pb.AreaProximity? proximity;
-  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -64,17 +57,11 @@ class AreaLabel extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
-    final color = onDark
-        ? AppPalette.pearl
-        : theme.colorScheme.onSurfaceVariant;
+    final color = theme.colorScheme.onSurfaceVariant;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.place_outlined,
-          size: AppIconSize.sm,
-          color: onDark ? AppPalette.tealElectric : color,
-        ),
+        Icon(Icons.place_outlined, size: AppIconSize.sm, color: color),
         const SizedBox(width: AppSpacing.xs),
         Flexible(
           child: Text(

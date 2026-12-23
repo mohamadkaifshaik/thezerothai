@@ -27,6 +27,14 @@ AreaRef? planAreaRef(AreaSummary area) => area.areaId.isEmpty
         cityName: area.cityName,
       );
 
+/// What [BeaconsRepository.listHosted] answers.
+class HostedPlans {
+  const HostedPlans({required this.views, this.hosted = 0});
+
+  final List<pb.BeaconView> views;
+  final int hosted;
+}
+
 /// One page of [BeaconsRepository.listBeacons].
 class BeaconsPage {
   const BeaconsPage({required this.views, this.nextPageToken = ''});
@@ -202,6 +210,22 @@ class BeaconsRepository {
         ),
       ),
     );
+  }
+
+  /// The public plans [userId] hosts, to come or [past], and (to come only)
+  /// how many they have hosted to the end.
+  Future<HostedPlans> listHosted(String userId, {bool past = false}) async {
+    final r = await _call(
+      () => _apiClient.beacons.listHostedBeacons(
+        pb.ListHostedBeaconsRequest(
+          userId: userId,
+          window: past
+              ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
+              : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
+        ),
+      ),
+    );
+    return HostedPlans(views: r.views.toList(), hosted: r.hostedCount);
   }
 
   /// The caller's own plans: organised, requested or accepted (role), UPCOMING

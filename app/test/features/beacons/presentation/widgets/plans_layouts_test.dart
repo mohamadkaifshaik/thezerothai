@@ -5,6 +5,7 @@ import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_tips.dart';
@@ -168,15 +169,14 @@ void main() {
       group('PlanDetail', () {
         testWidgets('the look', (tester) async {
           await _open(tester, size, _planPath);
-          // Screen 14 puts the facts card below a fixed phone header.
-          final hero = tester.getRect(find.byKey(const ValueKey('plan-hero')));
-          expect(hero.top, phone ? 81 : 0);
-          final back = find.byTooltip('Back');
+          // The buttons are on the drawing, at the top of the page.
+          final cover = tester.getRect(find.byType(PlanCover));
+          expect(cover.top, 0);
+          final back = find.byUiTooltip('Back');
           expect(back, findsOneWidget);
-          expect(hero.contains(tester.getCenter(back)), !phone);
+          expect(cover.contains(tester.getCenter(back)), isTrue);
           expect(find.text('Organiser'), findsOneWidget);
           expect(_askOnThePlan, findsOneWidget);
-          expect(find.text('Plan'), phone ? findsOneWidget : findsNothing);
           expect(tester.takeException(), isNull);
         });
 
@@ -187,8 +187,13 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(askToJoin);
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Send request'));
-          await tester.pumpAndSettle();
+          // Beside the page the note is already there; on a narrower one
+          // the first tap opens it.
+          final send = find.text('Send request');
+          if (size.width < 1024) {
+            await tester.tap(send);
+            await tester.pumpAndSettle();
+          }
           expect(rig.count('request'), 1);
         });
       });

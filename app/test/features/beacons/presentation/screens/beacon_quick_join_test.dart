@@ -3,7 +3,7 @@ import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/join_note_sheet.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_detail_phone.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_next_step.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/quick_join.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -200,10 +200,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(server.notes, ['']);
         expect(find.byType(JoinNoteSheet), findsNothing);
-        expect(
-          find.text(name == 'phone' ? 'Cancel request' : 'Withdraw request'),
-          findsOneWidget,
-        );
+        expect(find.text('Cancel request'), findsOneWidget);
       });
     }
 
@@ -240,8 +237,8 @@ void main() {
         expect(find.text(kPlanImIn), findsNothing);
         await tester.tap(find.text('Ask to join'));
         await tester.pumpAndSettle();
-        expect(find.text('Note (optional)'), findsOneWidget);
-        expect(find.text('Note'), findsNothing);
+        expect(find.text('Note for Orla, optional'), findsOneWidget);
+        expect(find.textContaining(kJoinNoteRequiredLine), findsNothing);
         expect(tester.widget<AppPillButton>(inlineSend).onPressed, isNotNull);
         await tester.tap(inlineSend);
         await tester.pumpAndSettle();
@@ -257,7 +254,7 @@ void main() {
         await openDetail(tester, flagOn);
         await tester.tap(find.text(kPlanImIn));
         await tester.pumpAndSettle();
-        expect(find.byType(PlanDetailPhoneNote), findsOneWidget);
+        expect(find.byType(PlanNoteField), findsOneWidget);
         expect(find.textContaining(kJoinNoteRequiredLine), findsOneWidget);
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,

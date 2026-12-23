@@ -246,12 +246,6 @@ abstract final class AppPostsLayout {
 /// PlanPeople, PlanCreate, PlanEdit and MyPlans). Colours come from the
 /// theme, shadows from [AppShadows].
 abstract final class AppPlansLayout {
-  // The plan page's hero: full width, rounded under, with the back and menu
-  // circles in it.
-  static const double heroRadius = 34;
-  static const double heroButton = 44;
-  static const double heroGutter = 24;
-
   // The list cards: the phone's 20 dp page gutter, the wide layouts' 16 dp.
   static const double phoneGutter = 20;
   static const double wideGutter = 16;
@@ -372,10 +366,7 @@ abstract final class AppCommunitiesPhone {
   static const navyTile = (AppPalette.navy, AppPalette.tealElectric);
   static const blueTile = (Color(0xFFE2EFFB), Color(0xFF1D4ED8));
   static const greenTile = (Color(0xFFDDF0DA), Color(0xFF2B8A3E));
-  static const amberTile = (
-    AppPalette.planOverviewLight,
-    AppPalette.amberOnLight,
-  );
+  static const amberTile = (AppPalette.amberTileLight, AppPalette.amberOnLight);
 }
 
 /// Communities geometry from the directory and detail mocks.

@@ -8,7 +8,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.d
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart'
     show kPlanPreviewTitle;
 import 'package:dzeroth/features/beacons/presentation/widgets/shared/plan_skeletons.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_summary.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/shared/plans_activity_filter.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/notifications/domain/notifications_feature_flag.dart';
@@ -25,12 +25,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200, 1440];
-final _hero = find.byKey(const ValueKey('plan-hero'));
 final _peopleCard = find.byKey(const ValueKey('plan-people-card'));
 
 /// The rig's first plan as the caller's own (Organising, Edit, Cancel).
@@ -277,7 +277,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('PlanDetail loading: a hero-shaped skeleton', (tester) async {
+    testWidgets('PlanDetail loading: the page\'s own shape', (tester) async {
       final rig = PlansTabletRig();
       final hold = rig.server.holdGet = Completer<void>();
       await rig.pump(
@@ -289,13 +289,10 @@ void main() {
       );
       expect(find.byType(PlanDetailSkeleton), findsOneWidget);
       expect(find.byType(UserListSkeleton), findsNothing);
-      final hero = tester.widget<DecoratedBox>(
-        find.byKey(kPlanHeroSkeletonKey),
-      );
-      expect(
-        (hero.decoration as BoxDecoration).borderRadius,
-        BorderRadius.circular(24),
-      );
+      // Where the drawing comes, with the way back already on it.
+      final cover = tester.getRect(find.byKey(kPlanHeroSkeletonKey));
+      expect((cover.top, cover.height), (0, 180));
+      expect(find.byUiTooltip('Back'), findsOneWidget);
       expectNoOverflow(tester);
       hold.complete();
       await tester.pumpAndSettle();
@@ -303,10 +300,10 @@ void main() {
     });
   });
 
-  group('PlanDetail: the hero, the People card and the actions', () {
+  group('PlanDetail: the drawing, the seats and the actions', () {
     for (final w in _widths) {
-      testWidgets('organiser at ${w.toInt()}: hero, Edit on the organiser '
-          'row, People card, Cancel plan with its note', (tester) async {
+      testWidgets('organiser at ${w.toInt()}: drawing, Edit on the '
+          'organiser row, seats, Cancel plan', (tester) async {
         final rig = PlansTabletRig();
         _organise(rig);
         await rig.pump(
@@ -317,42 +314,23 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expectNoOverflow(tester);
-        expect(_hero, findsOneWidget);
+        expect(find.byType(PlanCover), findsOneWidget);
         expect(
           find.descendant(
-            of: _hero,
-            matching: find.text(w < 600 ? 'Coffee' : 'PLAN · COFFEE'),
+            of: find.byKey(const ValueKey('plan-title')),
+            matching: find.text('Coffee at noon'),
           ),
           findsOneWidget,
         );
-        expect(
-          find.descendant(of: _hero, matching: find.text('Coffee at noon')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: _hero, matching: find.text(kMeetingPointNote)),
-          w < 600 ? findsNothing : findsOneWidget,
-        );
-        expect(
-          find.text(w < 600 ? 'Going · 1' : 'People · 1 going'),
-          findsOneWidget,
-        );
-        expect(
-          find.text(w < 600 ? '2 of 3 open' : '2 open spots left'),
-          findsOneWidget,
-        );
+        expect(find.text('Coffee'), findsOneWidget);
+        expect(find.text(kMeetingPointNote), findsOneWidget);
+        expect(find.text('2 spots left of 4'), findsOneWidget);
         expect(find.text('Edit'), findsOneWidget);
         expect(
           find.widgetWithText(AppPillButton, 'Cancel plan'),
           findsOneWidget,
         );
-        expect(
-          find.text(
-            'You approve each request. Cancel plan asks first; people who '
-            'joined get a notification.',
-          ),
-          w < 600 ? findsNothing : findsOneWidget,
-        );
+        expect(find.text('You approve each request'), findsOneWidget);
         expectMinTarget(tester, _peopleCard);
       });
     }
@@ -402,27 +380,21 @@ void main() {
       expect(find.text('Leave plan'), findsOneWidget);
     });
 
-    testWidgets(
-      'RTL at 360: the activity starts at the right of the overview',
-      (tester) async {
-        final rig = PlansTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.planPath(kBeaconIdA),
-          width: 360,
-          height: 1400,
-          textDirection: TextDirection.rtl,
-        );
-        expect(tester.takeException(), isNull);
-        final hero = tester.getRect(_hero);
-        final eyebrow = tester.getRect(
-          find.descendant(of: _hero, matching: find.text('Coffee')),
-        );
-        expect(hero.right - eyebrow.right, lessThan(hero.width / 3));
-      },
-    );
+    testWidgets('RTL at 360: the lines start at the right', (tester) async {
+      final rig = PlansTabletRig();
+      await rig.pump(
+        tester,
+        location: AppRouter.planPath(kBeaconIdA),
+        width: 360,
+        height: 1400,
+        textDirection: TextDirection.rtl,
+      );
+      expect(tester.takeException(), isNull);
+      final when = tester.getRect(find.byKey(const ValueKey('plan-when')));
+      expect(when.right, 360 - 16);
+    });
 
-    testWidgets('the preview draws the same hero', (tester) async {
+    testWidgets('the preview draws the same page', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
@@ -437,11 +409,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.descendant(
-            of: find.byType(Dialog),
-            matching: find.byType(PlanSummary),
-          ),
-          matching: _hero,
+          of: find.byType(Dialog),
+          matching: find.byType(PlanOverview),
         ),
         findsOneWidget,
       );

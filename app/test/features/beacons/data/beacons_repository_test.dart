@@ -345,6 +345,27 @@ void main() {
     },
   );
 
+  test(
+    "listHosted sends the person and which plans, and has their number",
+    () async {
+      answer = (_) =>
+          pb.ListHostedBeaconsResponse(views: [_view()], hostedCount: 14);
+
+      final hosted = await repo.listHosted('u1');
+      await repo.listHosted('u1', past: true);
+
+      expect(lastProcedure(), 'ListHostedBeacons');
+      expect(hosted.hosted, 14);
+      expect(hosted.views.single.beacon.beaconId, _bid);
+      final sent = requests.cast<pb.ListHostedBeaconsRequest>();
+      expect(sent.map((r) => r.userId), ['u1', 'u1']);
+      expect(sent.map((r) => r.window), [
+        pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
+        pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST,
+      ]);
+    },
+  );
+
   test('listMyBeacons sends the role, window and limit', () async {
     answer = (_) => pb.ListMyBeaconsResponse(views: [_view()]);
 

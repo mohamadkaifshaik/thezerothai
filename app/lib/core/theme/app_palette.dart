@@ -130,7 +130,7 @@ abstract final class AppPalette {
   static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
-  static const Color planOverviewLight = Color(0xFFFAF7EA);
+  static const Color amberTileLight = Color(0xFFFAF7EA);
   static const Color segmentedTrackLight = lightContainerHigh;
   static const Color communityIconTileLight = Color(0xFFCCFBF1);
   static const Color communityAvatarBlue = Color(0xFF0369A1);
@@ -282,7 +282,6 @@ abstract final class AppDrawerGlow {
 
 /// Redesign shadows (outer parts only; Flutter has no inset shadow).
 abstract final class AppShadows {
-  static const navy10 = Color(0x1A0D1528);
   static const navy12 = Color(0x1F0D1528);
   static const navy5 = Color(0x0D0D1528);
 

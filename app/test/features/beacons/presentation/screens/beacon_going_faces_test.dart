@@ -6,6 +6,7 @@ import 'package:dzeroth/features/beacons/presentation/bloc/beacon_detail_state.d
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -65,29 +66,21 @@ void main() {
   );
 
   forEachThemeAndWidth(
-    'a lister sees 3 faces and the going count',
+    'a lister sees the faces on the seats and the going line',
     (tester, env) async {
       server.public.add(plan(lister: true));
       goers();
       await open(tester, env);
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      expect(find.byKey(const ValueKey('plan-going-faces')), findsOneWidget);
-      final phone = env.size.width < 600;
-      expect(
-        find.text('Riya and 3 others are going'),
-        phone ? findsNothing : findsOneWidget,
-      );
-      expect(
-        find.text(phone ? 'Going · 4' : 'People · 4 going'),
-        findsOneWidget,
-      );
+      expect(find.text('Riya and 3 others are going'), findsOneWidget);
+      expect(find.text('2 spots left of 7'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('plan-going-faces')),
+          of: find.byType(AppSeats),
           matching: find.byType(AppAvatar),
         ),
-        findsNWidgets(3), // the +1 bubble is not an avatar
+        findsNWidgets(5), // the organiser and the four going
       );
     },
     heights: kRedesignHeights,
@@ -109,13 +102,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(server.calls, isNot(contains('people:accepted')));
-    final stack = find.byKey(const ValueKey('plan-going-faces'));
-    expect(stack, findsOneWidget);
+    // The organiser alone has a face; the others are filled seats.
+    final seats = find.byType(AppSeats);
     expect(
-      find.descendant(of: stack, matching: find.byType(AppAvatar)),
-      findsNothing,
+      find.descendant(of: seats, matching: find.byType(AppAvatar)),
+      findsOneWidget,
     );
-    expect(find.text('Going · 4'), findsOneWidget);
+    expect(find.textContaining('others are going'), findsNothing);
+    expect(find.text('2 spots left of 7'), findsOneWidget);
   });
 
   group('cubit', () {
@@ -127,7 +121,7 @@ void main() {
         () => repo.listParticipants(
           beaconId: kBeaconIdA,
           filter: pb.ParticipantFilter.PARTICIPANT_FILTER_ACCEPTED,
-          limit: 3,
+          limit: 7,
         ),
       ).thenAnswer((_) async {
         if (answer is Exception) throw answer;
@@ -135,7 +129,7 @@ void main() {
       });
     }
 
-    test('a lister loads the first 3 people going', () async {
+    test('a lister loads the first people going', () async {
       when(() => repo.getBeacon(kBeaconIdA))
           .thenAnswer((_) async => plan(lister: true));
       await stubFaces(
@@ -180,7 +174,7 @@ void main() {
         () => repo.listParticipants(
           beaconId: kBeaconIdA,
           filter: pb.ParticipantFilter.PARTICIPANT_FILTER_ACCEPTED,
-          limit: 3,
+          limit: 7,
         ),
       );
       expect(cubit.state.faces, isEmpty);

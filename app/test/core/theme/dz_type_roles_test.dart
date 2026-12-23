@@ -93,14 +93,6 @@ void main() {
           2,
           18,
         ),
-        'fieldLabel (ZPlanDetail)': (
-          AppTextStyles.dzFieldLabel,
-          'Inter',
-          12,
-          FontWeight.w700,
-          0.5,
-          16,
-        ),
         // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
         // brand system sets them in Inter Display and the font is not bundled.
         'screenTitle (DzPlans)': (
