@@ -245,6 +245,39 @@ func TestIntegrationNearby_ScopesOrderPagingAndFilters(t *testing.T) {
 	}
 }
 
+// TestIntegrationNearby_WindowAndActivity: from <= start_at < before in both list calls, and one activity of an area.
+func TestIntegrationNearby_WindowAndActivity(t *testing.T) {
+	const org, viewer = "it-nw-org", "it-nw-viewer"
+	e := newNearbyEnv(t, org, viewer)
+	today := e.plan(t, org, "", itIndiranagar, 1)
+	first := e.plan(t, org, "", itIndiranagar, 24)
+	second := e.plan(t, org, "", itIndiranagar, 30)
+	e.plan(t, org, "", itIndiranagar, 48)
+	e.setField(t, second.ID, firestore.Update{Path: "activity", Value: string(ActivityMeal)})
+	from, before := e.now.Add(24*time.Hour), e.now.Add(48*time.Hour)
+
+	day := NearbyInput{AreaID: itIndiranagar, From: from, Before: before}
+	if got := nearbyIDs(e.nearby(t, viewer, day)); fmt.Sprint(got) != fmt.Sprint([]string{first.ID, second.ID}) {
+		t.Errorf("one day = %v", got)
+	}
+	day.Scope = NearbyScopeCity
+	if got := nearbyIDs(e.nearby(t, viewer, day)); fmt.Sprint(got) != fmt.Sprint([]string{first.ID, second.ID}) {
+		t.Errorf("one day in the city = %v", got)
+	}
+	meals := e.nearby(t, viewer, NearbyInput{AreaID: itIndiranagar, Activity: ActivityMeal})
+	if got := nearbyIDs(meals); fmt.Sprint(got) != fmt.Sprint([]string{second.ID}) || meals.Count == nil || !meals.Count.Few {
+		t.Errorf("meals = %v count %+v", got, meals.Count)
+	}
+
+	page, err := e.svc.ListBeacons(context.Background(), viewer, ListInput{Public: true, Before: from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Views) != 1 || page.Views[0].Beacon.ID != today.ID {
+		t.Errorf("public until tomorrow = %d plans", len(page.Views))
+	}
+}
+
 func containsID(ids []string, id string) bool {
 	for _, x := range ids {
 		if x == id {

@@ -219,6 +219,29 @@ func (s *service) decodeAfter(binding, token string) (time.Time, string, error) 
 	return cur.CreatedAt, id, nil
 }
 
+// windowBinding ties a page token to the time window a list was asked for; "" without one, so a token issued before
+// windows existed still resumes.
+func windowBinding(from, before time.Time) string {
+	if from.IsZero() && before.IsZero() {
+		return ""
+	}
+	unix := func(t time.Time) int64 {
+		if t.IsZero() {
+			return 0
+		}
+		return t.Unix()
+	}
+	return fmt.Sprintf("|w%d-%d", unix(from), unix(before))
+}
+
+// validateBefore: a window ends after it starts.
+func validateBefore(from, before time.Time) error {
+	if !before.IsZero() && !before.After(from) {
+		return apierr.Validation("before", "before must be after from")
+	}
+	return nil
+}
+
 func (s *service) encodeAfter(binding string, b Beacon) string {
 	return cursor.EncodeAt(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: b.StartAt, DocID: tokenVersion + ":" + b.ID}, s.now())
 }
@@ -246,7 +269,7 @@ func (s *service) ListBeacons(ctx context.Context, viewer string, in ListInput) 
 	if err := validateListActivity(in.Activity); err != nil {
 		return Page{}, mapErr(ctx, "list", viewer, "", err)
 	}
-	binding := listBinding(viewer, in.CommunityID, in.Activity)
+	binding := listBinding(viewer, in.CommunityID, in.Activity) + windowBinding(time.Time{}, in.Before)
 	afterStart, afterID, err := s.decodeAfter(binding, in.PageToken)
 	if err != nil {
 		return Page{}, mapErr(ctx, "list", viewer, "", err)
@@ -258,8 +281,11 @@ func (s *service) ListBeacons(ctx context.Context, viewer string, in ListInput) 
 	if floor := listFloor(now); from.Before(floor) {
 		from = floor
 	}
+	if err := validateBefore(from, in.Before); err != nil {
+		return Page{}, mapErr(ctx, "list", viewer, "", err)
+	}
 	size := limits.ClampPageSize(in.Limit)
-	rows, err := s.d.Repo.ListByAudience(ctx, ListQuery{CommunityID: in.CommunityID, Activity: in.Activity, From: from, AfterStartAt: afterStart, AfterID: afterID, Limit: size + 1})
+	rows, err := s.d.Repo.ListByAudience(ctx, ListQuery{CommunityID: in.CommunityID, Activity: in.Activity, From: from, Before: in.Before, AfterStartAt: afterStart, AfterID: afterID, Limit: size + 1})
 	if err != nil {
 		return Page{}, mapErr(ctx, "list", viewer, "", err)
 	}
