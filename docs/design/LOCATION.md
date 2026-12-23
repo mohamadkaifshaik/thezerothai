@@ -61,6 +61,13 @@ default 5: fewer reads "a few"). No area id is logged. `from` and `before` keep 
 of 51 plans per call: a page can be short while a next token is set, and the count is sent only when the reads reached
 the end.
 
+`ListAreaPlanCounts` (`backend/internal/beacons/service_area_counts.go`) answers the same count for every place of the
+catalogue, for the area picker: whole cities first, then the neighbourhoods of the cities that have plans, one count
+aggregation each (133 cities and 91 areas today). It is one answer for everyone, kept by each instance for 10 minutes, so a
+full refresh costs at most about 220 reads whatever the number of callers. Under `LOCATION_NEARBY_K_MIN` an area reads "a
+few", and 20 or more is rounded to tens. It is counted before blocks and hidden plans apply, so "a few" can open on an
+empty list; it names a place, never a person or a plan.
+
 A missing composite index makes Nearby fail with "index not ready"; the `beacons_nearby_index_not_ready` alert in
 `infra/terraform/modules/monitoring/main.tf` reports it.
 

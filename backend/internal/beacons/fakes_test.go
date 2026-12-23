@@ -68,9 +68,11 @@ type fakeRepo struct {
 	nearby    []Beacon
 	nearbyErr error
 	countN    int64
-	countErr  error
-	nqueries  []NearbyQuery
-	cqueries  []NearbyQuery
+	// countBy answers CountNearby per area or city id (nil: countN for every query).
+	countBy  map[string]int64
+	countErr error
+	nqueries []NearbyQuery
+	cqueries []NearbyQuery
 }
 
 func (f *fakeRepo) ListNearby(_ context.Context, q NearbyQuery) ([]Beacon, error) {
@@ -88,6 +90,9 @@ func (f *fakeRepo) CountNearby(_ context.Context, q NearbyQuery) (int64, error) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cqueries = append(f.cqueries, q)
+	if f.countBy != nil {
+		return f.countBy[q.AreaID+q.CityID], f.countErr
+	}
 	return f.countN, f.countErr
 }
 

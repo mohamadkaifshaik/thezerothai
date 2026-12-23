@@ -1312,6 +1312,57 @@ final $typed_data.Uint8List listNearbyBeaconsResponseDescriptor = $convert.base6
     '1tYXJ5UgRhcmVhEjUKBWNvdW50GAQgASgLMh8uZHplcm90aC5iZWFjb25zLnYxLk5lYXJieUNv'
     'dW50UgVjb3VudA==');
 
+@$core.Deprecated('Use listAreaPlanCountsRequestDescriptor instead')
+const ListAreaPlanCountsRequest$json = {
+  '1': 'ListAreaPlanCountsRequest',
+};
+
+/// Descriptor for `ListAreaPlanCountsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listAreaPlanCountsRequestDescriptor =
+    $convert.base64Decode('ChlMaXN0QXJlYVBsYW5Db3VudHNSZXF1ZXN0');
+
+@$core.Deprecated('Use areaPlanCountDescriptor instead')
+const AreaPlanCount$json = {
+  '1': 'AreaPlanCount',
+  '2': [
+    {'1': 'area_id', '3': 1, '4': 1, '5': 9, '10': 'areaId'},
+    {
+      '1': 'count',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.beacons.v1.NearbyCount',
+      '10': 'count'
+    },
+  ],
+};
+
+/// Descriptor for `AreaPlanCount`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List areaPlanCountDescriptor = $convert.base64Decode(
+    'Cg1BcmVhUGxhbkNvdW50EhcKB2FyZWFfaWQYASABKAlSBmFyZWFJZBI1CgVjb3VudBgCIAEoCz'
+    'IfLmR6ZXJvdGguYmVhY29ucy52MS5OZWFyYnlDb3VudFIFY291bnQ=');
+
+@$core.Deprecated('Use listAreaPlanCountsResponseDescriptor instead')
+const ListAreaPlanCountsResponse$json = {
+  '1': 'ListAreaPlanCountsResponse',
+  '2': [
+    {
+      '1': 'counts',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.beacons.v1.AreaPlanCount',
+      '10': 'counts'
+    },
+  ],
+};
+
+/// Descriptor for `ListAreaPlanCountsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listAreaPlanCountsResponseDescriptor =
+    $convert.base64Decode(
+        'ChpMaXN0QXJlYVBsYW5Db3VudHNSZXNwb25zZRI5CgZjb3VudHMYASADKAsyIS5kemVyb3RoLm'
+        'JlYWNvbnMudjEuQXJlYVBsYW5Db3VudFIGY291bnRz');
+
 @$core.Deprecated('Use checkInBeaconRequestDescriptor instead')
 const CheckInBeaconRequest$json = {
   '1': 'CheckInBeaconRequest',
@@ -1428,6 +1479,12 @@ const $core.Map<$core.String, $core.dynamic> BeaconServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'ListAreaPlanCounts',
+      '2': '.dzeroth.beacons.v1.ListAreaPlanCountsRequest',
+      '3': '.dzeroth.beacons.v1.ListAreaPlanCountsResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'CheckInBeacon',
       '2': '.dzeroth.beacons.v1.CheckInBeaconRequest',
       '3': '.dzeroth.beacons.v1.CheckInBeaconResponse'
@@ -1484,6 +1541,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       ListNearbyBeaconsResponse$json,
   '.dzeroth.beacons.v1.NearbyBeacon': NearbyBeacon$json,
   '.dzeroth.beacons.v1.NearbyCount': NearbyCount$json,
+  '.dzeroth.beacons.v1.ListAreaPlanCountsRequest':
+      ListAreaPlanCountsRequest$json,
+  '.dzeroth.beacons.v1.ListAreaPlanCountsResponse':
+      ListAreaPlanCountsResponse$json,
+  '.dzeroth.beacons.v1.AreaPlanCount': AreaPlanCount$json,
   '.dzeroth.beacons.v1.CheckInBeaconRequest': CheckInBeaconRequest$json,
   '.dzeroth.beacons.v1.CheckInBeaconResponse': CheckInBeaconResponse$json,
 };
@@ -1517,6 +1579,8 @@ final $typed_data.Uint8List beaconServiceDescriptor = $convert.base64Decode(
     'dFNoYXJlZEJlYWNvbnNSZXF1ZXN0Gi0uZHplcm90aC5iZWFjb25zLnYxLkxpc3RTaGFyZWRCZW'
     'Fjb25zUmVzcG9uc2UiA5ACARJ1ChFMaXN0TmVhcmJ5QmVhY29ucxIsLmR6ZXJvdGguYmVhY29u'
     'cy52MS5MaXN0TmVhcmJ5QmVhY29uc1JlcXVlc3QaLS5kemVyb3RoLmJlYWNvbnMudjEuTGlzdE'
-    '5lYXJieUJlYWNvbnNSZXNwb25zZSIDkAIBEmQKDUNoZWNrSW5CZWFjb24SKC5kemVyb3RoLmJl'
-    'YWNvbnMudjEuQ2hlY2tJbkJlYWNvblJlcXVlc3QaKS5kemVyb3RoLmJlYWNvbnMudjEuQ2hlY2'
-    'tJbkJlYWNvblJlc3BvbnNl');
+    '5lYXJieUJlYWNvbnNSZXNwb25zZSIDkAIBEngKEkxpc3RBcmVhUGxhbkNvdW50cxItLmR6ZXJv'
+    'dGguYmVhY29ucy52MS5MaXN0QXJlYVBsYW5Db3VudHNSZXF1ZXN0Gi4uZHplcm90aC5iZWFjb2'
+    '5zLnYxLkxpc3RBcmVhUGxhbkNvdW50c1Jlc3BvbnNlIgOQAgESZAoNQ2hlY2tJbkJlYWNvbhIo'
+    'LmR6ZXJvdGguYmVhY29ucy52MS5DaGVja0luQmVhY29uUmVxdWVzdBopLmR6ZXJvdGguYmVhY2'
+    '9ucy52MS5DaGVja0luQmVhY29uUmVzcG9uc2U=');

@@ -3454,6 +3454,185 @@ class ListNearbyBeaconsResponse extends $pb.GeneratedMessage {
   NearbyCount ensureCount() => $_ensure(3);
 }
 
+class ListAreaPlanCountsRequest extends $pb.GeneratedMessage {
+  factory ListAreaPlanCountsRequest() => ListAreaPlanCountsRequest._();
+
+  ListAreaPlanCountsRequest._();
+
+  factory ListAreaPlanCountsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAreaPlanCountsRequest()..mergeFromBuffer(data, registry);
+  factory ListAreaPlanCountsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAreaPlanCountsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAreaPlanCountsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListAreaPlanCountsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAreaPlanCountsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAreaPlanCountsRequest copyWith(
+          void Function(ListAreaPlanCountsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListAreaPlanCountsRequest))
+          as ListAreaPlanCountsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAreaPlanCountsRequest() / ListAreaPlanCountsRequest.new instead')
+  static ListAreaPlanCountsRequest create() => ListAreaPlanCountsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAreaPlanCountsRequest._();
+  @$core.override
+  ListAreaPlanCountsRequest createEmptyInstance() =>
+      ListAreaPlanCountsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListAreaPlanCountsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAreaPlanCountsRequest>(
+          ListAreaPlanCountsRequest.$_createMessage);
+  static ListAreaPlanCountsRequest? _defaultInstance;
+}
+
+class AreaPlanCount extends $pb.GeneratedMessage {
+  factory AreaPlanCount({
+    $core.String? areaId,
+    NearbyCount? count,
+  }) {
+    final result = AreaPlanCount._();
+    if (areaId != null) result.areaId = areaId;
+    if (count != null) result.count = count;
+    return result;
+  }
+
+  AreaPlanCount._();
+
+  factory AreaPlanCount.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AreaPlanCount()..mergeFromBuffer(data, registry);
+  factory AreaPlanCount.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AreaPlanCount()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AreaPlanCount',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: AreaPlanCount.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'areaId')
+    ..aOM<NearbyCount>(2, _omitFieldNames ? '' : 'count',
+        subBuilder: NearbyCount.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AreaPlanCount clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AreaPlanCount copyWith(void Function(AreaPlanCount) updates) =>
+      super.copyWith((message) => updates(message as AreaPlanCount))
+          as AreaPlanCount;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AreaPlanCount() / AreaPlanCount.new instead')
+  static AreaPlanCount create() => AreaPlanCount._();
+  static $pb.GeneratedMessage $_createMessage() => AreaPlanCount._();
+  @$core.override
+  AreaPlanCount createEmptyInstance() => AreaPlanCount._();
+  @$core.pragma('dart2js:noInline')
+  static AreaPlanCount getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AreaPlanCount>(
+          AreaPlanCount.$_createMessage);
+  static AreaPlanCount? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get areaId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set areaId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAreaId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAreaId() => $_clearField(1);
+
+  /// Never empty: an area without plans is left out.
+  @$pb.TagNumber(2)
+  NearbyCount get count => $_getN(1);
+  @$pb.TagNumber(2)
+  set count(NearbyCount value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCount() => $_clearField(2);
+  @$pb.TagNumber(2)
+  NearbyCount ensureCount() => $_ensure(1);
+}
+
+class ListAreaPlanCountsResponse extends $pb.GeneratedMessage {
+  factory ListAreaPlanCountsResponse({
+    $core.Iterable<AreaPlanCount>? counts,
+  }) {
+    final result = ListAreaPlanCountsResponse._();
+    if (counts != null) result.counts.addAll(counts);
+    return result;
+  }
+
+  ListAreaPlanCountsResponse._();
+
+  factory ListAreaPlanCountsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAreaPlanCountsResponse()..mergeFromBuffer(data, registry);
+  factory ListAreaPlanCountsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAreaPlanCountsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAreaPlanCountsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListAreaPlanCountsResponse.$_createMessage)
+    ..pPM<AreaPlanCount>(1, _omitFieldNames ? '' : 'counts',
+        subBuilder: AreaPlanCount.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAreaPlanCountsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAreaPlanCountsResponse copyWith(
+          void Function(ListAreaPlanCountsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListAreaPlanCountsResponse))
+          as ListAreaPlanCountsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAreaPlanCountsResponse() / ListAreaPlanCountsResponse.new instead')
+  static ListAreaPlanCountsResponse create() => ListAreaPlanCountsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAreaPlanCountsResponse._();
+  @$core.override
+  ListAreaPlanCountsResponse createEmptyInstance() =>
+      ListAreaPlanCountsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListAreaPlanCountsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAreaPlanCountsResponse>(
+          ListAreaPlanCountsResponse.$_createMessage);
+  static ListAreaPlanCountsResponse? _defaultInstance;
+
+  /// By area_id.
+  @$pb.TagNumber(1)
+  $pb.PbList<AreaPlanCount> get counts => $_getList(0);
+}
+
 class CheckInBeaconRequest extends $pb.GeneratedMessage {
   factory CheckInBeaconRequest({
     $core.String? beaconId,
@@ -3780,6 +3959,16 @@ class BeaconServiceApi {
           $pb.ClientContext? ctx, ListNearbyBeaconsRequest request) =>
       _client.invoke<ListNearbyBeaconsResponse>(ctx, 'BeaconService',
           'ListNearbyBeacons', request, ListNearbyBeaconsResponse());
+
+  /// How many public plans every place of the area catalogue has, for the area picker: a CITY's own whole city, an AREA with
+  /// its neighbours, the same plans ListNearbyBeacons finds with no filter. Needs FEATURE_LOCATION on for the caller, as
+  /// ListNearbyBeacons. K-anonymous (NearbyCount); a number of 20 or more is rounded to tens (render as "about"). The answer
+  /// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
+  /// that reads "a few" can list nothing for this caller.
+  $async.Future<ListAreaPlanCountsResponse> listAreaPlanCounts(
+          $pb.ClientContext? ctx, ListAreaPlanCountsRequest request) =>
+      _client.invoke<ListAreaPlanCountsResponse>(ctx, 'BeaconService',
+          'ListAreaPlanCounts', request, ListAreaPlanCountsResponse());
 
   /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
