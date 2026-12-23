@@ -35,6 +35,7 @@ var beaconReadProcedures = []string{
 	beaconsv1connect.BeaconServiceListSharedBeaconsProcedure,
 	beaconsv1connect.BeaconServiceListNearbyBeaconsProcedure,
 	beaconsv1connect.BeaconServiceListAreaPlanCountsProcedure,
+	beaconsv1connect.BeaconServiceListHostedBeaconsProcedure,
 }
 
 // beaconsRateLimitViolations asserts the wiring: each group shares one limiter, the three limiters are three different

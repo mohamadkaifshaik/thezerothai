@@ -3,6 +3,7 @@ package beacons
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"connectrpc.com/connect"
@@ -344,6 +345,22 @@ func (s *Server) ListAreaPlanCounts(ctx context.Context, _ *connect.Request[beac
 		out.Counts = append(out.Counts, &beaconsv1.AreaPlanCount{AreaId: c.AreaID, Count: toNearbyCount(c.Count)})
 	}
 	return connect.NewResponse(out), nil
+}
+
+// ListHostedBeacons is read class (FEATURE_BEACONS not globally off).
+func (s *Server) ListHostedBeacons(ctx context.Context, req *connect.Request[beaconsv1.ListHostedBeaconsRequest]) (*connect.Response[beaconsv1.ListHostedBeaconsResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "ListHostedBeacons", false)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	page, err := s.svc.ListHosted(ctx, uid, HostedInput{UserID: req.Msg.GetUserId(), Past: req.Msg.GetWindow() == beaconsv1.MyBeaconsWindow_MY_BEACONS_WINDOW_PAST})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&beaconsv1.ListHostedBeaconsResponse{
+		Views: renderViews(page.Views), HostedCount: int32(min(page.Hosted, math.MaxInt32)), //nolint:gosec // bounded above
+	}), nil
 }
 
 // CheckInBeacon verifies an accepted participant's attendance during the plan window.

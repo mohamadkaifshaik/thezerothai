@@ -535,6 +535,8 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	// beacons/service_participation.go + repo_participation.go: no participant row is the state conflict of the RPC.
 	"/dzeroth.beacons.v1.BeaconService/RespondToJoinRequest user_id": {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, metaReason: "not_requested"},
 	"/dzeroth.beacons.v1.BeaconService/RemoveParticipant user_id":    {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, metaReason: "not_participant"},
+	// beacons/service_hosted.go ListHosted: the one NOT_FOUND.
+	"/dzeroth.beacons.v1.BeaconService/ListHostedBeacons user_id": pubNotFound,
 	// beacons/service_shared.go ListShared: a missing peer is an empty page.
 	"/dzeroth.beacons.v1.BeaconService/ListSharedBeacons peer_user_id": pubOK,
 	// messaging/service_send.go: a recipient without an ACTIVE profile is the one CANNOT_MESSAGE refusal.

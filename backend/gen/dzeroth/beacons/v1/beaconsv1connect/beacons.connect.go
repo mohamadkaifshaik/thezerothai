@@ -76,7 +76,7 @@
 //     that rewrites them); nothing is written.
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_BEACONS_WRITE_PER_MIN (10: Create, Update, Cancel),
 //     RATE_LIMIT_BEACONS_ACTION_PER_MIN (20: Request, Withdraw, Respond, Leave, Remove), RATE_LIMIT_BEACONS_READ_PER_MIN
-//     (30: Get, List*, ListSharedBeacons, ListNearbyBeacons, ListAreaPlanCounts) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
+//     (30: Get, List*, ListSharedBeacons, ListNearbyBeacons, ListAreaPlanCounts, ListHostedBeacons) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
 //     "beacons_created_daily"); honour retry_after.
 //   - DEGRADED_MODE=readonly refuses every mutation through the existing interceptor; the reads still answer.
 package beaconsv1connect
@@ -154,6 +154,9 @@ const (
 	// BeaconServiceListAreaPlanCountsProcedure is the fully-qualified name of the BeaconService's
 	// ListAreaPlanCounts RPC.
 	BeaconServiceListAreaPlanCountsProcedure = "/dzeroth.beacons.v1.BeaconService/ListAreaPlanCounts"
+	// BeaconServiceListHostedBeaconsProcedure is the fully-qualified name of the BeaconService's
+	// ListHostedBeacons RPC.
+	BeaconServiceListHostedBeaconsProcedure = "/dzeroth.beacons.v1.BeaconService/ListHostedBeacons"
 	// BeaconServiceCheckInBeaconProcedure is the fully-qualified name of the BeaconService's
 	// CheckInBeacon RPC.
 	BeaconServiceCheckInBeaconProcedure = "/dzeroth.beacons.v1.BeaconService/CheckInBeacon"
@@ -288,6 +291,12 @@ type BeaconServiceClient interface {
 	// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
 	// that reads "a few" can list nothing for this caller.
 	ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error)
+	// The public plans one user hosts, for their profile and for the host of a plan: UPCOMING (soonest first) with how many
+	// they have hosted, or PAST (most recent first, the last 30 days: older plans are deleted). Community plans are never
+	// listed or counted here, not even for their members or for the host. user_id may be the caller. A user who is missing,
+	// not ACTIVE, or across a block with the caller => NOT_FOUND; a muted host is listed (this is their own page). A
+	// cancelled or hidden plan is neither listed nor counted.
+	ListHostedBeacons(context.Context, *connect.Request[v1.ListHostedBeaconsRequest]) (*connect.Response[v1.ListHostedBeaconsResponse], error)
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
@@ -401,6 +410,13 @@ func NewBeaconServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listHostedBeacons: connect.NewClient[v1.ListHostedBeaconsRequest, v1.ListHostedBeaconsResponse](
+			httpClient,
+			baseURL+BeaconServiceListHostedBeaconsProcedure,
+			connect.WithSchema(beaconServiceMethods.ByName("ListHostedBeacons")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		checkInBeacon: connect.NewClient[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse](
 			httpClient,
 			baseURL+BeaconServiceCheckInBeaconProcedure,
@@ -427,6 +443,7 @@ type beaconServiceClient struct {
 	listSharedBeacons    *connect.Client[v1.ListSharedBeaconsRequest, v1.ListSharedBeaconsResponse]
 	listNearbyBeacons    *connect.Client[v1.ListNearbyBeaconsRequest, v1.ListNearbyBeaconsResponse]
 	listAreaPlanCounts   *connect.Client[v1.ListAreaPlanCountsRequest, v1.ListAreaPlanCountsResponse]
+	listHostedBeacons    *connect.Client[v1.ListHostedBeaconsRequest, v1.ListHostedBeaconsResponse]
 	checkInBeacon        *connect.Client[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse]
 }
 
@@ -503,6 +520,11 @@ func (c *beaconServiceClient) ListNearbyBeacons(ctx context.Context, req *connec
 // ListAreaPlanCounts calls dzeroth.beacons.v1.BeaconService.ListAreaPlanCounts.
 func (c *beaconServiceClient) ListAreaPlanCounts(ctx context.Context, req *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error) {
 	return c.listAreaPlanCounts.CallUnary(ctx, req)
+}
+
+// ListHostedBeacons calls dzeroth.beacons.v1.BeaconService.ListHostedBeacons.
+func (c *beaconServiceClient) ListHostedBeacons(ctx context.Context, req *connect.Request[v1.ListHostedBeaconsRequest]) (*connect.Response[v1.ListHostedBeaconsResponse], error) {
+	return c.listHostedBeacons.CallUnary(ctx, req)
 }
 
 // CheckInBeacon calls dzeroth.beacons.v1.BeaconService.CheckInBeacon.
@@ -639,6 +661,12 @@ type BeaconServiceHandler interface {
 	// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
 	// that reads "a few" can list nothing for this caller.
 	ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error)
+	// The public plans one user hosts, for their profile and for the host of a plan: UPCOMING (soonest first) with how many
+	// they have hosted, or PAST (most recent first, the last 30 days: older plans are deleted). Community plans are never
+	// listed or counted here, not even for their members or for the host. user_id may be the caller. A user who is missing,
+	// not ACTIVE, or across a block with the caller => NOT_FOUND; a muted host is listed (this is their own page). A
+	// cancelled or hidden plan is neither listed nor counted.
+	ListHostedBeacons(context.Context, *connect.Request[v1.ListHostedBeaconsRequest]) (*connect.Response[v1.ListHostedBeaconsResponse], error)
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
@@ -748,6 +776,13 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	beaconServiceListHostedBeaconsHandler := connect.NewUnaryHandler(
+		BeaconServiceListHostedBeaconsProcedure,
+		svc.ListHostedBeacons,
+		connect.WithSchema(beaconServiceMethods.ByName("ListHostedBeacons")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	beaconServiceCheckInBeaconHandler := connect.NewUnaryHandler(
 		BeaconServiceCheckInBeaconProcedure,
 		svc.CheckInBeacon,
@@ -786,6 +821,8 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 			beaconServiceListNearbyBeaconsHandler.ServeHTTP(w, r)
 		case BeaconServiceListAreaPlanCountsProcedure:
 			beaconServiceListAreaPlanCountsHandler.ServeHTTP(w, r)
+		case BeaconServiceListHostedBeaconsProcedure:
+			beaconServiceListHostedBeaconsHandler.ServeHTTP(w, r)
 		case BeaconServiceCheckInBeaconProcedure:
 			beaconServiceCheckInBeaconHandler.ServeHTTP(w, r)
 		default:
@@ -855,6 +892,10 @@ func (UnimplementedBeaconServiceHandler) ListNearbyBeacons(context.Context, *con
 
 func (UnimplementedBeaconServiceHandler) ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListAreaPlanCounts is not implemented"))
+}
+
+func (UnimplementedBeaconServiceHandler) ListHostedBeacons(context.Context, *connect.Request[v1.ListHostedBeaconsRequest]) (*connect.Response[v1.ListHostedBeaconsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListHostedBeacons is not implemented"))
 }
 
 func (UnimplementedBeaconServiceHandler) CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {

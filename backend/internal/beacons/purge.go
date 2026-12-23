@@ -88,8 +88,18 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 	if err != nil {
 		return 0, logger.RedactErr(fmt.Errorf("beacons: purge memberships %s: query: %w", logger.HashUID(uid), err), uid)
 	}
+	// The step ends on a short page, and the hosted number goes with it.
+	last := func() error {
+		if len(rows) == purgeMembershipPage {
+			return nil
+		}
+		if _, err := r.hostedRef(uid).Delete(ctx); err != nil {
+			return logger.RedactErr(fmt.Errorf("beacons: purge hosted number %s: %w", logger.HashUID(uid), err), uid)
+		}
+		return nil
+	}
 	if len(rows) == 0 {
-		return 0, nil
+		return 0, last()
 	}
 	b := store.NewFirestoreBatch(r.client)
 	batched := 0
@@ -116,7 +126,7 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 			return 0, logger.RedactErr(fmt.Errorf("beacons: purge memberships %s: %w", logger.HashUID(uid), err), uid)
 		}
 	}
-	return len(rows), nil
+	return len(rows), last()
 }
 
 // releaseSeat is one transaction of the erasure: the beacon (when it still exists) loses one accepted seat and

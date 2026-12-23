@@ -3454,6 +3454,154 @@ class ListNearbyBeaconsResponse extends $pb.GeneratedMessage {
   NearbyCount ensureCount() => $_ensure(3);
 }
 
+class ListHostedBeaconsRequest extends $pb.GeneratedMessage {
+  factory ListHostedBeaconsRequest({
+    $core.String? userId,
+    MyBeaconsWindow? window,
+  }) {
+    final result = ListHostedBeaconsRequest._();
+    if (userId != null) result.userId = userId;
+    if (window != null) result.window = window;
+    return result;
+  }
+
+  ListHostedBeaconsRequest._();
+
+  factory ListHostedBeaconsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedBeaconsRequest()..mergeFromBuffer(data, registry);
+  factory ListHostedBeaconsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedBeaconsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHostedBeaconsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListHostedBeaconsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userId')
+    ..aE<MyBeaconsWindow>(2, _omitFieldNames ? '' : 'window',
+        enumValues: MyBeaconsWindow.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedBeaconsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedBeaconsRequest copyWith(
+          void Function(ListHostedBeaconsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListHostedBeaconsRequest))
+          as ListHostedBeaconsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListHostedBeaconsRequest() / ListHostedBeaconsRequest.new instead')
+  static ListHostedBeaconsRequest create() => ListHostedBeaconsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListHostedBeaconsRequest._();
+  @$core.override
+  ListHostedBeaconsRequest createEmptyInstance() =>
+      ListHostedBeaconsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostedBeaconsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHostedBeaconsRequest>(
+          ListHostedBeaconsRequest.$_createMessage);
+  static ListHostedBeaconsRequest? _defaultInstance;
+
+  /// [A-Za-z0-9-]{1,128}, else VALIDATION "user_id".
+  @$pb.TagNumber(1)
+  $core.String get userId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  /// UNSPECIFIED = UPCOMING.
+  @$pb.TagNumber(2)
+  MyBeaconsWindow get window => $_getN(1);
+  @$pb.TagNumber(2)
+  set window(MyBeaconsWindow value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWindow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWindow() => $_clearField(2);
+}
+
+class ListHostedBeaconsResponse extends $pb.GeneratedMessage {
+  factory ListHostedBeaconsResponse({
+    $core.Iterable<BeaconView>? views,
+    $core.int? hostedCount,
+  }) {
+    final result = ListHostedBeaconsResponse._();
+    if (views != null) result.views.addAll(views);
+    if (hostedCount != null) result.hostedCount = hostedCount;
+    return result;
+  }
+
+  ListHostedBeaconsResponse._();
+
+  factory ListHostedBeaconsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedBeaconsResponse()..mergeFromBuffer(data, registry);
+  factory ListHostedBeaconsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedBeaconsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHostedBeaconsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListHostedBeaconsResponse.$_createMessage)
+    ..pPM<BeaconView>(1, _omitFieldNames ? '' : 'views',
+        subBuilder: BeaconView.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'hostedCount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedBeaconsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedBeaconsResponse copyWith(
+          void Function(ListHostedBeaconsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListHostedBeaconsResponse))
+          as ListHostedBeaconsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListHostedBeaconsResponse() / ListHostedBeaconsResponse.new instead')
+  static ListHostedBeaconsResponse create() => ListHostedBeaconsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListHostedBeaconsResponse._();
+  @$core.override
+  ListHostedBeaconsResponse createEmptyInstance() =>
+      ListHostedBeaconsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostedBeaconsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHostedBeaconsResponse>(
+          ListHostedBeaconsResponse.$_createMessage);
+  static ListHostedBeaconsResponse? _defaultInstance;
+
+  /// At most 20 (UPCOMING) or 50 (PAST).
+  @$pb.TagNumber(1)
+  $pb.PbList<BeaconView> get views => $_getList(0);
+
+  /// Public plans this user has hosted to the end, UPCOMING only (0 in PAST). Counted from the day this shipped: a plan that
+  /// ended before then is not in it. It outlives the plans, which are deleted 30 days after their start.
+  @$pb.TagNumber(2)
+  $core.int get hostedCount => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set hostedCount($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHostedCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHostedCount() => $_clearField(2);
+}
+
 class ListAreaPlanCountsRequest extends $pb.GeneratedMessage {
   factory ListAreaPlanCountsRequest() => ListAreaPlanCountsRequest._();
 
@@ -3969,6 +4117,16 @@ class BeaconServiceApi {
           $pb.ClientContext? ctx, ListAreaPlanCountsRequest request) =>
       _client.invoke<ListAreaPlanCountsResponse>(ctx, 'BeaconService',
           'ListAreaPlanCounts', request, ListAreaPlanCountsResponse());
+
+  /// The public plans one user hosts, for their profile and for the host of a plan: UPCOMING (soonest first) with how many
+  /// they have hosted, or PAST (most recent first, the last 30 days: older plans are deleted). Community plans are never
+  /// listed or counted here, not even for their members or for the host. user_id may be the caller. A user who is missing,
+  /// not ACTIVE, or across a block with the caller => NOT_FOUND; a muted host is listed (this is their own page). A
+  /// cancelled or hidden plan is neither listed nor counted.
+  $async.Future<ListHostedBeaconsResponse> listHostedBeacons(
+          $pb.ClientContext? ctx, ListHostedBeaconsRequest request) =>
+      _client.invoke<ListHostedBeaconsResponse>(ctx, 'BeaconService',
+          'ListHostedBeacons', request, ListHostedBeaconsResponse());
 
   /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.

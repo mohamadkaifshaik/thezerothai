@@ -107,7 +107,9 @@ type Beacon struct {
 	// Status is the stored status; read it through EffectiveStatus.
 	Status Status
 	// Hidden is the platform hide (opsctl): absent in storage means false. The organiser still sees a hidden beacon.
-	Hidden    bool
+	Hidden bool
+	// Counted: the plan is in its organiser's hosted number.
+	Counted   bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	ExpireAt  time.Time
@@ -544,6 +546,11 @@ type Repo interface {
 	// CountNearby counts NearbyQuery's matches (From only; no cursor), at most q.Limit: one aggregation read per 1,000
 	// index entries. ErrNearbyIndex as ListNearby.
 	CountNearby(ctx context.Context, q NearbyQuery) (int64, error)
+	// ListHosted runs HostedQuery (reads = docs returned, minimum 1), upcoming by end, past newest first; community and
+	// hidden beacons are returned.
+	ListHosted(ctx context.Context, q HostedQuery) ([]Beacon, error)
+	// HostedCount is how many counted beacons uid has, live ones included (1 read).
+	HostedCount(ctx context.Context, uid string) (int64, error)
 
 	// Participation (PR 3): one transaction each, idempotency first, the beacon and the participant row read before any
 	// write, acceptedCount and status kept on the beacon.
@@ -610,6 +617,9 @@ type Service interface {
 	// ListAreaPlanCounts returns the K-anonymous count of every catalogue area that has plans, by id, at most areaCountsTTL
 	// old. FEATURE_LOCATION on for viewer is checked here, before any read.
 	ListAreaPlanCounts(ctx context.Context, viewer string) ([]AreaPlanCount, error)
+	// ListHosted returns the public plans of one user and, UPCOMING, how many they have hosted. NOT_FOUND for a user who is
+	// missing, not ACTIVE or across a block.
+	ListHosted(ctx context.Context, viewer string, in HostedInput) (HostedPage, error)
 	// CheckInBeacon verifies that uid is an ACCEPTED participant during the plan window and records attendance.
 	CheckInBeacon(ctx context.Context, uid, key, beaconID string) (time.Time, error)
 }

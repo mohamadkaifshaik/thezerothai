@@ -57,9 +57,11 @@ type beaconDoc struct {
 	Eligibility   string      `firestore:"eligibility"`
 	Status        string      `firestore:"status"`
 	Hidden        bool        `firestore:"hidden,omitempty"`
-	CreatedAt     time.Time   `firestore:"createdAt"`
-	UpdatedAt     time.Time   `firestore:"updatedAt"`
-	ExpireAt      time.Time   `firestore:"expireAt"`
+	// Counted: the plan is in its organiser's hosted number (repo_hosted.go).
+	Counted   bool      `firestore:"counted,omitempty"`
+	CreatedAt time.Time `firestore:"createdAt"`
+	UpdatedAt time.Time `firestore:"updatedAt"`
+	ExpireAt  time.Time `firestore:"expireAt"`
 	// The optional plan area (Location P2, area.go): absent on a plan without one. nearAreaIds backs the Nearby AREA
 	// query (array-contains), cityId the CITY one.
 	AreaID      string   `firestore:"areaId,omitempty"`
@@ -72,7 +74,7 @@ func (d beaconDoc) beacon(id string) Beacon {
 		ID: id, SeriesID: d.SeriesID, Recurrence: d.Recurrence, OrganiserID: d.OrganiserID, CommunityID: d.CommunityID, Activity: Activity(d.Activity), Title: d.Title,
 		Details: d.Details, Venue: d.Venue, StartAt: d.StartAt, EndAt: d.EndAt, DurationMin: d.DurationMin,
 		OpenSpots: d.OpenSpots, AcceptedCount: d.AcceptedCount, Cost: Cost(d.Cost), ChatPref: ChatPref(d.ChatPref),
-		Revision: d.Revision, Status: Status(d.Status), Hidden: d.Hidden, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpireAt: d.ExpireAt,
+		Revision: d.Revision, Status: Status(d.Status), Hidden: d.Hidden, Counted: d.Counted, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpireAt: d.ExpireAt,
 		Area: AreaFields{AreaID: d.AreaID, CityID: d.CityID, NearAreaIDs: d.NearAreaIDs},
 	}
 }
@@ -304,6 +306,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		if clearPrevious {
 			b.Update(r.ref(p.previousID), []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}})
 		}
+		r.recount(b, &doc) // sets doc.Counted
 		b.Create(r.ref(p.ID), doc)
 		b.Set(r.membershipRef(p.UID, p.ID), membershipDoc{
 			BeaconID: p.ID, Role: RoleOrganiser, State: string(StatusOpen), CommunityID: in.CommunityID, StartAt: doc.StartAt, EndAt: doc.EndAt,
@@ -425,7 +428,7 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 			updates = append(updates, firestore.Update{Path: "revision", Value: d.Revision})
 			d.UpdatedAt = p.Now.UTC() // the service's clock, the same one that decided ENDED
 			updates = append(updates, firestore.Update{Path: "updatedAt", Value: d.UpdatedAt})
-			b.Update(r.ref(p.BeaconID), updates)
+			b.Update(r.ref(p.BeaconID), append(updates, r.recount(b, &d)...))
 			plan.stage(b)
 			outcome = Written
 		}
@@ -487,10 +490,10 @@ func (r *FirestoreRepo) Cancel(ctx context.Context, p CancelParams) (CancelResul
 		}
 		now := p.Now.UTC() // the service's clock, the same one that decided ENDED
 		d.Status, d.UpdatedAt = string(StatusCancelled), now
-		b.Update(r.ref(p.BeaconID), []firestore.Update{
+		b.Update(r.ref(p.BeaconID), append([]firestore.Update{
 			{Path: "status", Value: d.Status},
 			{Path: "updatedAt", Value: now}, {Path: "recurrenceDue", Value: firestore.Delete},
-		})
+		}, r.recount(b, &d)...))
 		b.Set(r.membershipRef(p.UID, p.BeaconID), map[string]any{"state": d.Status}, firestore.MergeAll)
 		if p.Stage != nil {
 			p.Stage(b, d.beacon(p.BeaconID)) // the cancellation outbox item (B07): after every read, in this commit
