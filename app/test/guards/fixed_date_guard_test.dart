@@ -21,6 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'shared/widgets/post/card/post_card_name_line_test.dart':
+      'the card is given its own now, so the age of the post is fixed too',
   'looks/feed_posts_look_test.dart':
       'the posts are from 2020, so a post is always old enough to print the '
       'full date; the plan card only prints its date',

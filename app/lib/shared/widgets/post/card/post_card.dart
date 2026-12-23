@@ -65,6 +65,7 @@ import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
 import '../../primitives/overlays/app_alert_confirm.dart';
 import '../../primitives/layout/app_menu_item_row.dart';
+import '../../primitives/layout/fair_row.dart';
 import '../../primitives/display/app_status_pill.dart';
 import 'embedded_post_card.dart';
 import 'post_action_bar.dart';
