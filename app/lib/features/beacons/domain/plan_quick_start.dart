@@ -5,22 +5,19 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'beacons_feature_flag.dart';
 
 /// The quick "when" choices of the create form. Each maps to a start inside
-/// the server's window (5 minutes to 30 days ahead); [custom] opens the date
-/// and time pickers.
+/// the server's window (5 minutes to 30 days ahead).
 enum PlanQuickStart {
   now('Now'),
   tonight('Tonight'),
   tomorrow('Tomorrow'),
-  weekend('Weekend'),
-  custom('Custom');
+  weekend('Weekend');
 
   const PlanQuickStart(this.label);
   final String label;
 }
 
-/// The start a quick choice means at [now]; null for [PlanQuickStart.custom]
-/// and for a choice that has no sensible start right now (Tonight after
-/// 18:45).
+/// The start a quick choice means at [now]; null for a choice that has no
+/// sensible start right now (Tonight after 18:45).
 DateTime? quickStartFor(PlanQuickStart quick, DateTime now) {
   switch (quick) {
     case PlanQuickStart.now:
@@ -42,8 +39,6 @@ DateTime? quickStartFor(PlanQuickStart quick, DateTime now) {
           return start;
         }
       }
-      return null;
-    case PlanQuickStart.custom:
       return null;
   }
 }

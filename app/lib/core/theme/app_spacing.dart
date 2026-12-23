@@ -9,7 +9,6 @@ abstract final class AppFollowRequests {
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);
-  static const repliesBackgroundLight = Color(0xFFEEF1F4);
   static const inkLight = Color(0xFF0D1528);
   static const mutedLight = Color(0xFF5B6475);
   static const authorFillLight = Color(0xFFCCFBF1);

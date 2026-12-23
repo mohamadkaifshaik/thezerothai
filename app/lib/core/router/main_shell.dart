@@ -66,6 +66,9 @@ import 'back_to_home.dart';
 import 'compose_gate.dart';
 import 'page_below.dart';
 
+/// The Plans pages with a side of their own: the list, New plan, Edit plan.
+final _planPagesWithASide = RegExp(r'^/plans(?:/new|/[^/]+/edit)?$');
+
 /// The navigation chrome around the authenticated top-level destinations.
 ///
 /// ADR-0034: Home, Explore, Plans, Notifications and Messages (each behind
@@ -658,9 +661,9 @@ class MainShell extends StatelessWidget {
           // The thread lends the peer's boxes to the side column; keep it
           // beside the Messages list where the window fits both.
           sideBesideMaster: messagesMaster != null,
-          // Plans fills the side column's room with its own: the area and the
-          // viewer's next plans.
-          widePage: sidePaneLocation == AppRouter.plansPath,
+          // Plans and its forms fill the side column's room themselves: the
+          // area and the next plans, the card of the plan being written.
+          widePage: _planPagesWithASide.hasMatch(sidePaneLocation),
           masterPane: masterDetail
               // The desktop mock: the categories beside the open one (Your
               // account when none is chosen) or its leaf page.

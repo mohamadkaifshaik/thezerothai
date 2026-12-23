@@ -18,6 +18,7 @@ class EditBeaconState {
     this.busy = false,
     this.saveError,
     this.saved,
+    this.cancelled = false,
   });
 
   /// The plan is being read for the form.
@@ -39,6 +40,9 @@ class EditBeaconState {
   /// goes back.
   final pb.BeaconView? saved;
 
+  /// The plan was cancelled from the form: the screen goes back.
+  final bool cancelled;
+
   EditBeaconState copyWith({
     bool? loading,
     pb.BeaconView? view,
@@ -48,6 +52,7 @@ class EditBeaconState {
     String? saveError,
     bool clearSaveError = false,
     pb.BeaconView? saved,
+    bool? cancelled,
   }) => EditBeaconState(
     loading: loading ?? this.loading,
     view: view ?? this.view,
@@ -55,6 +60,7 @@ class EditBeaconState {
     busy: busy ?? this.busy,
     saveError: clearSaveError ? null : (saveError ?? this.saveError),
     saved: saved ?? this.saved,
+    cancelled: cancelled ?? this.cancelled,
   );
 }
 
@@ -80,6 +86,9 @@ class EditBeaconCubit extends Cubit<EditBeaconState> {
   final String _beaconId;
   String? _key;
   List<int>? _payload;
+
+  /// One key for the cancel, kept for a retry.
+  final _cancelKey = _uuid.v4();
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, clearError: true));
@@ -179,6 +188,22 @@ class EditBeaconCubit extends Cubit<EditBeaconState> {
         return;
       }
       emit(state.copyWith(busy: false, view: saved, saved: saved));
+    } on AppException catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(busy: false, saveError: beaconsErrorMessage(error)));
+    }
+  }
+
+  /// Cancels the plan; its edits are not saved.
+  Future<void> cancelPlan() async {
+    if (state.busy || state.view == null) return;
+    emit(state.copyWith(busy: true, clearSaveError: true));
+    try {
+      await _repository.cancelBeacon(
+        idempotencyKey: _cancelKey,
+        beaconId: _beaconId,
+      );
+      if (!isClosed) emit(state.copyWith(busy: false, cancelled: true));
     } on AppException catch (error) {
       if (isClosed) return;
       emit(state.copyWith(busy: false, saveError: beaconsErrorMessage(error)));

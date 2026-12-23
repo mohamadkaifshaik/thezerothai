@@ -4,15 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
-import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../lists/domain/list_text_rules.dart' show normalizeListText;
@@ -28,9 +22,10 @@ import 'create_beacon_screen.dart'
     show platformPickPlanDate, platformPickPlanTime;
 import 'widgets/shared/area_label.dart';
 import 'widgets/form/discard_plan_dialog.dart';
+import 'widgets/form/plan_choice_field.dart';
+import 'widgets/form/plan_form.dart';
 import 'widgets/form/plan_form_fields.dart';
-import 'widgets/detail/plan_preview.dart';
-import 'widgets/detail/plan_tips.dart';
+import 'widgets/form/plan_form_page.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// Why the form is not offered (a deep link by someone who is not the
@@ -60,13 +55,8 @@ const kPlanEditEnded = 'This plan has ended';
 /// and open spots cover the people already going. [now], [pickDate] and
 /// [pickTime] are seams for tests.
 ///
-/// Once the plan is loaded, at every width the header has a Preview action
-/// that opens the plan page's own `PlanSummary` with the edits in a dialog,
-/// and the tips ("Tips for a good plan") sit inline at the top of the form,
-/// collapsed. Cost and Open spots share a row where the column has room for
-/// both. The meeting point's privacy note shows at every width as on the
-/// create form (owner, 2026-11-11). The date and time pickers are dialogs on
-/// the content area on the tablet layout.
+/// The fields and their order are [PlanForm]'s, as on New plan. Beside them,
+/// or under them on a phone, the plan can be cancelled.
 class EditBeaconScreen extends StatefulWidget {
   const EditBeaconScreen({
     super.key,
@@ -119,11 +109,9 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
   /// "Community").
   String? _communityName;
 
-  /// The plan with the edits, for the preview; null until it is loaded.
+  /// The plan with the edits, for the card beside the form and the Preview;
+  /// null until it is loaded.
   final _draft = ValueNotifier<pb.Beacon?>(null);
-
-  /// The inline tips, open or closed.
-  var _tipsOpen = false;
 
   @override
   void initState() {
@@ -293,30 +281,6 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
     });
   }
 
-  /// The Preview dialog: it follows the form while it is open.
-  void _openPreview() => showAppDialog<void>(
-    context: context,
-    maxWidth: AppSize.dialogMax,
-    builder: (dialogContext) => AppDialog(
-      title: kPlanPreviewTitle,
-      body: ValueListenableBuilder<pb.Beacon?>(
-        valueListenable: _draft,
-        // The dialog pads its title and body already: the preview's lines
-        // start where the title does.
-        builder: (context, draft, _) => draft == null
-            ? const SizedBox.shrink()
-            : PlanPreview(beacon: draft),
-      ),
-      actions: [
-        AppPillButton(
-          label: 'Close',
-          variant: AppButtonVariant.text,
-          onPressed: () => Navigator.of(dialogContext).pop(),
-        ),
-      ],
-    ),
-  );
-
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -413,311 +377,174 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
     });
   }
 
-  int _left(TextEditingController c, int max) => max - beaconTextLength(c.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        // The floating bar overlays the page: the content scrolls behind it and
-        // ends with the bar's inset.
-        bottom: false,
-        child: AppMainColumn(
-          child: BlocConsumer<EditBeaconCubit, EditBeaconState>(
-            bloc: _cubit,
-            listenWhen: (a, b) =>
-                (a.saved != b.saved && b.saved != null) ||
-                (a.view == null && b.view != null),
-            listener: (context, state) {
-              // The controllers are filled here, outside build (their listeners
-              // call setState).
-              if (state.view != null && !_filled) {
-                _update(() => _fill(state.view!.beacon));
-              }
-              if (state.saved != null) _back();
-            },
-            builder: (context, state) {
-              final b = _filled ? state.view?.beacon : null;
-              final loaded = state.view;
-              final blocked = loaded == null
-                  ? null
-                  : planEditBlock(
-                      loaded.beacon,
-                      canManage: loaded.viewer.canManage,
-                    );
-              final busy = state.busy;
-              final minSpots = b == null
-                  ? kBeaconMinSpots
-                  : b.acceptedCount.clamp(kBeaconMinSpots, kBeaconMaxSpots);
-              final spots = PlanSpotsStepper(
-                value: _openSpots ?? 0,
-                min: minSpots,
-                max: kBeaconMaxSpots,
-                enabled: !busy,
-                onChanged: (n) => _update(() => _openSpots = n),
-                helper: b != null && b.acceptedCount > 0
-                    ? '${b.acceptedCount} already going; '
-                          'the spots cannot go below that.'
-                    : null,
-              );
-              return PopScope(
-                canPop:
-                    state.saved != null ||
-                    _discarded ||
-                    blocked != null ||
-                    (!busy && (b == null || !_dirty(b))),
-                onPopInvokedWithResult: (didPop, _) {
-                  if (!didPop) _requestExit();
-                },
-                child: Column(
-                  children: [
-                    if (blocked != null)
-                      AppBackHeader(title: 'Edit plan', onBack: _back)
-                    else
-                      AppFormHeader(
-                        title: 'Edit plan',
-                        actionLabel: 'Save',
-                        busy: busy,
-                        busySemanticsLabel: 'Saving plan',
-                        onCancel: _requestExit,
-                        onAction: b != null && !busy && _dirty(b) && _valid(b)
-                            ? _save
-                            : null,
-                        secondaryLabel: b == null ? null : kPlanPreviewTitle,
-                        onSecondary: b == null ? null : _openPreview,
-                      ),
-                    Expanded(
-                      child: state.loading
-                          ? const UserListSkeleton(
-                              rows: 2,
-                              semanticsLabel: 'Loading plan',
-                            )
-                          : blocked != null
-                          ? Center(
-                              child: AppEmptyView(
-                                icon: Icons.lock_outline,
-                                title: blocked,
-                                action: AppPillButton(
-                                  label: 'Back',
-                                  variant: AppButtonVariant.text,
-                                  onPressed: _back,
-                                ),
-                              ),
-                            )
-                          : state.error != null
-                          ? Center(
-                              child: AppEmptyView(
-                                icon: Icons.error_outline,
-                                title: beaconsErrorMessage(state.error!),
-                                action: AppPillButton(
-                                  label: 'Retry',
-                                  compact: true,
-                                  onPressed: _cubit.load,
-                                ),
-                              ),
-                            )
-                          : SingleChildScrollView(
-                              padding:
-                                  const EdgeInsets.all(AppSpacing.md) +
-                                  shellBottomInsets(context),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (b != null)
-                                    PlanTipsSection(
-                                      expanded: _tipsOpen,
-                                      onToggle: () => setState(
-                                        () => _tipsOpen = !_tipsOpen,
-                                      ),
-                                    ),
-                                  AppLabeledField(
-                                    label: 'Title',
-                                    controller: _title,
-                                    enabled: !busy,
-                                    textInputAction: TextInputAction.next,
-                                    remaining: _left(
-                                      _title,
-                                      kBeaconTitleMaxLength,
-                                    ),
-                                    error: beaconFieldError(
-                                      beaconTitleIssue(_title.text),
-                                      max: kBeaconTitleMaxLength,
-                                    ),
-                                  ),
-                                  AppLabeledField(
-                                    label: 'Details',
-                                    controller: _details,
-                                    enabled: !busy,
-                                    minLines: 2,
-                                    maxLines: 4,
-                                    remaining: _left(
-                                      _details,
-                                      kBeaconDetailsMaxLength,
-                                    ),
-                                    error: beaconFieldError(
-                                      beaconDetailsIssue(_details.text),
-                                      max: kBeaconDetailsMaxLength,
-                                    ),
-                                  ),
-                                  if (b != null && _scheduleEditable(b)) ...[
-                                    PlanWhenFields(
-                                      start: _start!,
-                                      enabled: !busy,
-                                      onPickDate: _pickDate,
-                                      onPickTime: _pickTime,
-                                      helper: kPlanEditNotifyHelper,
-                                      error: beaconTimeError(_timeIssue(b)),
-                                    ),
-                                    PlanFormSection(
-                                      title: 'Duration',
-                                      child: PlanChoiceChips<int>(
-                                        values: _durationChoices(),
-                                        selected: _duration!,
-                                        label: (m) => '$m min',
-                                        enabled: !busy,
-                                        onSelected: (m) =>
-                                            _update(() => _duration = m),
-                                      ),
-                                    ),
-                                  ],
-                                  AppLabeledField(
-                                    label: 'Meeting point',
-                                    controller: _venue,
-                                    enabled: !busy,
-                                    textInputAction: TextInputAction.done,
-                                    remaining: _left(
-                                      _venue,
-                                      kBeaconVenueMaxLength,
-                                    ),
-                                    helper: kMeetingPointNote,
-                                    error: beaconFieldError(
-                                      beaconVenueIssue(_venue.text),
-                                      max: kBeaconVenueMaxLength,
-                                    ),
-                                  ),
-                                  if (areaLabelsEnabled(context))
-                                    PlanAreaField(
-                                      label: _areaLabel(b),
-                                      enabled: !busy,
-                                      onPick: _pickArea,
-                                      onClear: () => _update(() {
-                                        _areaTouched = true;
-                                        _pickedArea = null;
-                                      }),
-                                    ),
-                                  if (b != null && _scheduleEditable(b))
-                                    PlanPair(
-                                      first: PlanFormSection(
-                                        title: 'Cost',
-                                        child: PlanChoiceChips<pb.BeaconCost>(
-                                          values: kPlanCosts,
-                                          selected: _cost!,
-                                          label: costLabel,
-                                          enabled: !busy,
-                                          onSelected: (c) =>
-                                              _update(() => _cost = c),
-                                        ),
-                                      ),
-                                      second: spots,
-                                    )
-                                  else
-                                    spots,
-                                  if (b != null && _audienceOpen)
-                                    _AudienceField(
-                                      community: b.communityId.isNotEmpty,
-                                      communityName: _communityName,
-                                      makePublic: _makePublic,
-                                      enabled: !busy,
-                                      onChanged: (p) =>
-                                          _update(() => _makePublic = p),
-                                    ),
-                                  if (b != null) ...[
-                                    const SizedBox(height: AppSpacing.lg),
-                                    _ReadOnly(
-                                      beacon: b,
-                                      started: !_scheduleEditable(b),
-                                      showAudience: !_audienceOpen,
-                                      communityName: _communityName,
-                                    ),
-                                  ],
-                                  if (state.saveError != null) ...[
-                                    const SizedBox(height: AppSpacing.md),
-                                    Semantics(
-                                      liveRegion: true,
-                                      child: Text(
-                                        state.saveError!,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color: theme.colorScheme.error,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: AppSpacing.lg),
-                                ],
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
+  Future<void> _cancelPlan() async {
+    if (!await confirmCancelPlan(context) || !mounted) return;
+    await _cubit.cancelPlan();
   }
-}
-
-/// "Who can see it" (F28b): only the plan's audience and wider ones. A
-/// community plan offers Community (as it is) and Public; a public plan
-/// offers Public alone. The note says why nothing narrower is there.
-class _AudienceField extends StatelessWidget {
-  const _AudienceField({
-    required this.community,
-    required this.communityName,
-    required this.makePublic,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  /// Whether the plan as stored is scoped to a community.
-  final bool community;
-
-  /// The community's name, when known.
-  final String? communityName;
-
-  /// Whether the form makes the community plan public.
-  final bool makePublic;
-  final bool enabled;
-  final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return PlanFormSection(
-      title: 'Who can see it',
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<EditBeaconCubit, EditBeaconState>(
+    bloc: _cubit,
+    listenWhen: (a, b) =>
+        (a.saved != b.saved && b.saved != null) ||
+        a.cancelled != b.cancelled ||
+        (a.view == null && b.view != null),
+    listener: (context, state) {
+      // The controllers are filled here, outside build (their listeners
+      // call setState).
+      if (state.view != null && !_filled) {
+        _update(() => _fill(state.view!.beacon));
+      }
+      if (state.saved != null || state.cancelled) _back();
+    },
+    builder: (context, state) {
+      final b = _filled ? state.view?.beacon : null;
+      final loaded = state.view;
+      final blocked = loaded == null
+          ? null
+          : planEditBlock(loaded.beacon, canManage: loaded.viewer.canManage);
+      if (blocked != null) return _blocked(blocked);
+      final busy = state.busy;
+      return PopScope(
+        canPop:
+            state.saved != null ||
+            state.cancelled ||
+            _discarded ||
+            (!busy && (b == null || !_dirty(b))),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _requestExit();
+        },
+        child: PlanFormPage(
+          title: 'Edit plan',
+          onClose: _requestExit,
+          actionLabel: 'Save changes',
+          onAction: b != null && !busy && _dirty(b) && _valid(b) ? _save : null,
+          busy: busy,
+          busyLabel: 'Saving plan',
+          draft: _draft,
+          form: b == null ? _unready(state) : _form(context, state, b),
+          side: [PlanCancelCard(onCancel: busy ? null : _cancelPlan)],
+        ),
+      );
+    },
+  );
+
+  Widget _blocked(String title) => Scaffold(
+    body: SafeArea(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PlanChoiceChips<bool>(
-            values: community ? const [false, true] : const [true],
-            selected: !community || makePublic,
-            label: (public) =>
-                public ? 'Public' : (communityName ?? 'Community'),
-            enabled: enabled,
-            onSelected: (public) => onChanged(community && public),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            kPlanAudienceWidenNote,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          AppBackHeader(title: 'Edit plan', onBack: _back),
+          Expanded(
+            child: Center(
+              child: AppEmptyView(
+                icon: Icons.lock_outline,
+                title: title,
+                action: AppPillButton(
+                  label: 'Back',
+                  variant: AppButtonVariant.text,
+                  onPressed: _back,
+                ),
+              ),
             ),
           ),
         ],
       ),
+    ),
+  );
+
+  Widget _unready(EditBeaconState state) => state.error == null
+      ? const UserListSkeleton(rows: 2, semanticsLabel: 'Loading plan')
+      : Center(
+          child: AppEmptyView(
+            icon: Icons.error_outline,
+            title: beaconsErrorMessage(state.error!),
+            action: AppPillButton(
+              label: 'Retry',
+              compact: true,
+              onPressed: _cubit.load,
+            ),
+          ),
+        );
+
+  Widget _form(BuildContext context, EditBeaconState state, pb.Beacon b) {
+    final enabled = !state.busy;
+    final schedule = _scheduleEditable(b);
+    final community = b.communityId.isNotEmpty;
+    return PlanForm(
+      enabled: enabled,
+      title: _title,
+      venue: _venue,
+      details: _details,
+      when: schedule
+          ? PlanFormWhen(
+              start: _start!,
+              minutes: _duration!,
+              lengths: _durationChoices(),
+              onPickDate: _pickDate,
+              onPickTime: _pickTime,
+              onLength: (m) => _update(() => _duration = m),
+              error: beaconTimeError(_timeIssue(b)),
+            )
+          : null,
+      area: areaLabelsEnabled(context)
+          ? PlanAreaField(
+              label: _areaLabel(b),
+              enabled: enabled,
+              onPick: _pickArea,
+              onClear: () => _update(() {
+                _areaTouched = true;
+                _pickedArea = null;
+              }),
+            )
+          : null,
+      spots: _openSpots ?? b.openSpots,
+      minSpots: b.acceptedCount.clamp(kBeaconMinSpots, kBeaconMaxSpots),
+      onSpots: (n) => _update(() => _openSpots = n),
+      going: b.acceptedCount,
+      host: b.organiser,
+      choices: [
+        // F28b: only the plan's audience and wider ones.
+        if (_audienceOpen)
+          ({required row}) => PlanChoiceField<bool>(
+            label: 'Who can see it',
+            icon: Icons.visibility_outlined,
+            values: community ? const [false, true] : const [true],
+            selected: !community || _makePublic,
+            text: (public) =>
+                public ? 'Everyone' : (_communityName ?? 'Community'),
+            enabled: enabled,
+            onSelected: (public) =>
+                _update(() => _makePublic = community && public),
+            row: row,
+            note: kPlanAudienceWidenNote,
+          ),
+        if (schedule)
+          ({required row}) => PlanChoiceField<pb.BeaconCost>(
+            label: 'Cost',
+            icon: Icons.payments_outlined,
+            values: kPlanCosts,
+            selected: _cost!,
+            text: costLabel,
+            enabled: enabled,
+            onSelected: (c) => _update(() => _cost = c),
+            row: row,
+          ),
+      ],
+      lead: [
+        if (schedule && b.acceptedCount > 0)
+          PlanFormNotice(planEditNotice(b.acceptedCount)),
+      ],
+      trail: [
+        _ReadOnly(
+          beacon: b,
+          started: !schedule,
+          showAudience: !_audienceOpen,
+          communityName: _communityName,
+        ),
+        if (state.saveError case final error?) PlanFormError(error),
+      ],
     );
   }
 }

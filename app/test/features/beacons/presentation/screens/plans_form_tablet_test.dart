@@ -7,11 +7,11 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_form_page.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_form_fields.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_summary.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_tips.dart';
@@ -21,6 +21,8 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 
+import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -55,27 +57,18 @@ Finder _inDialogPreview(Finder f) => find.descendant(
 
 final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
-const _tipsToggle = ValueKey('plan-tips-toggle');
+final _tips = find.text(kPlanTipsTitle);
+final _cancelCard = find.text("Can't make it?");
 
 final String _editPath = AppRouter.planEditPath(kBeaconIdA);
 
 /// Fills the create form's text fields.
 Future<void> _fillCreate(WidgetTester tester) async {
   await tester.enterText(_inForm(_field('Title')), ('  Board games '));
-  // Details sit under "More options".
-  final more = _inForm(find.byKey(const ValueKey('plan-more-toggle')));
-  await tester.ensureVisible(more);
-  await tester.pumpAndSettle();
-  await tester.tap(more);
-  await tester.pumpAndSettle();
   await tester.enterText(_inForm(_field('Details')), 'Bring snacks');
   await tester.enterText(_inForm(_field('Meeting point')), 'Library hall');
   await tester.pumpAndSettle();
 }
-
-/// Create: "Custom" reveals the Date and Time fields.
-Future<void> _openCustomWhen(WidgetTester tester) =>
-    _tapInForm(tester, _inForm(find.widgetWithText(ChoiceChip, 'Custom')));
 
 /// Scrolls [f] into view in the form, then taps it.
 Future<void> _tapInForm(WidgetTester tester, Finder f) async {
@@ -102,8 +95,7 @@ double _contentCentre(double width) =>
 /// Opens the Preview dialog from the header action, runs [check] inside it,
 /// and closes it again (the form is behind a scrim while it is open).
 Future<void> _peek(WidgetTester tester, Future<void> Function() check) async {
-  await tester.tap(_previewAction);
-  await tester.pumpAndSettle();
+  await _tapInForm(tester, _previewAction);
   expect(find.byType(Dialog), findsOneWidget);
   await check();
   await tester.tap(find.text('Close'));
@@ -114,7 +106,7 @@ Future<void> _peek(WidgetTester tester, Future<void> Function() check) async {
 void main() {
   group('the forms at every width', () {
     testWidgets('PlanEdit: a plan that has not started takes a date, time, '
-        'duration and cost, with the notify helper (F28)', (tester) async {
+        'length and cost (F28)', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
@@ -125,12 +117,8 @@ void main() {
       expect(find.text('Edit plan'), findsOneWidget);
       expect(_inForm(find.byUiTooltip('Pick a date')), findsOneWidget);
       expect(_inForm(find.byUiTooltip('Pick a time')), findsOneWidget);
-      expect(_inForm(find.text(kPlanEditNotifyHelper)), findsOneWidget);
-      expect(
-        _inForm(find.widgetWithText(ChoiceChip, '60 min')),
-        findsOneWidget,
-      );
-      expect(_inForm(find.widgetWithText(ChoiceChip, 'Free')), findsOne);
+      expect(planAnswer('Length', '1 hr'), findsOneWidget);
+      expect(planAnswer('Cost', 'Free'), findsOneWidget);
       expect(rig.server.calls, ['get']);
     });
 
@@ -150,13 +138,7 @@ void main() {
             realForms: true,
           );
           expect(tester.takeException(), isNull);
-          final guidance = w == 360 && location == AppRouter.planNewPath
-              ? find.text('Meeting point · pick a public, named place')
-              : find.descendant(
-                  of: _inForm(_field('Meeting point')),
-                  matching: find.text(kMeetingPointNote),
-                );
-          expect(guidance, findsOneWidget);
+          expect(_inForm(find.text(kMeetingPointNote)), findsOneWidget);
         });
       }
     }
@@ -174,7 +156,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsNothing);
       expect(_previewAction, findsOneWidget);
-      expect(find.byKey(_tipsToggle), findsOneWidget);
+      expect(_tips, findsOneWidget);
       expectTabletPanes(tester, _formPage(), 1024);
 
       rig.router.pop();
@@ -182,7 +164,7 @@ void main() {
       expect(find.byType(BeaconRow), findsWidgets);
     });
 
-    testWidgets('Edit from a plan: no Preview action and no tips while it '
+    testWidgets('Edit from a plan: no Preview action and no cancel box while it '
         'loads, both once it has', (tester) async {
       final rig = PlansTabletRig();
       _organise(rig);
@@ -196,31 +178,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Loading plan'), findsOneWidget);
       expect(_previewAction, findsNothing);
-      expect(find.byKey(_tipsToggle), findsNothing);
+      expect(_cancelCard, findsNothing);
 
       hold.complete();
       await tester.pumpAndSettle();
       expect(_previewAction, findsOneWidget);
-      expect(find.byKey(_tipsToggle), findsOneWidget);
+      expect(_cancelCard, findsOneWidget);
 
       rig.router.pop();
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
     });
 
-    testWidgets('a failed load: no preview and no tips over the error, both '
+    testWidgets('a failed load: no preview and no cancel box over the error, both '
         'after Retry', (tester) async {
       final rig = PlansTabletRig();
       rig.server.refusals.add(const NetworkException('down'));
       await rig.pump(tester, location: _editPath, realForms: true);
       expect(find.text('Retry'), findsOneWidget);
       expect(_previewAction, findsNothing);
-      expect(find.byKey(_tipsToggle), findsNothing);
+      expect(_cancelCard, findsNothing);
 
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(_previewAction, findsOneWidget);
-      expect(find.byKey(_tipsToggle), findsOneWidget);
+      expect(_cancelCard, findsOneWidget);
     });
 
     testWidgets('a plan that does not exist: nothing over not-found', (
@@ -233,7 +215,7 @@ void main() {
         realForms: true,
       );
       expect(_previewAction, findsNothing);
-      expect(find.byKey(_tipsToggle), findsNothing);
+      expect(_cancelCard, findsNothing);
     });
   });
 
@@ -276,10 +258,7 @@ void main() {
         expect(_inDialogPreview(find.text(kMeetingPointNote)), findsOne);
       });
 
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, 'Walk')),
-      );
+      await _tapInForm(tester, planPill('Walk'));
       await _peek(tester, () async {
         expect(
           _inDialogPreview(find.byIcon(Icons.directions_walk)),
@@ -287,15 +266,16 @@ void main() {
         );
       });
 
-      await _openCustomWhen(tester);
       await _tapInForm(tester, find.byUiTooltip('Pick a date'));
       await _tapInForm(tester, find.byUiTooltip('Pick a time'));
       String label(String tooltip) => tester
           .widget<Text>(
-            find.descendant(
-              of: find.byUiTooltip(tooltip),
-              matching: find.byType(Text),
-            ),
+            find
+                .descendant(
+                  of: find.byUiTooltip(tooltip),
+                  matching: find.byType(Text),
+                )
+                .last,
           )
           .data!;
       expect(label('Pick a time'), contains('9:30'));
@@ -310,10 +290,7 @@ void main() {
         );
       });
 
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, '90 min')),
-      );
+      await choosePlan(tester, 'Length', '1 hr 30 min');
       await _peek(tester, () async {
         expect(
           _inDialogPreview(find.textContaining(RegExp(r' · 90 min$'))),
@@ -326,18 +303,12 @@ void main() {
         expect(_inDialogPreview(find.text('0 of 4 seats taken')), findsOne);
       });
 
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, 'Split evenly')),
-      );
+      await choosePlan(tester, 'Cost', 'Split evenly');
       await _peek(tester, () async {
         expect(_inDialogPreview(find.text('Cost: Split evenly')), findsOne);
       });
 
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, 'Open to chat')),
-      );
+      await choosePlan(tester, 'Chat', 'Open to chat');
       await _peek(tester, () async {
         expect(_inDialogPreview(find.text('Chat: Open to chat')), findsOne);
       });
@@ -457,10 +428,12 @@ void main() {
       await _tapInForm(tester, find.byUiTooltip('Pick a time'));
       String label(String tooltip) => tester
           .widget<Text>(
-            find.descendant(
-              of: find.byUiTooltip(tooltip),
-              matching: find.byType(Text),
-            ),
+            find
+                .descendant(
+                  of: find.byUiTooltip(tooltip),
+                  matching: find.byType(Text),
+                )
+                .last,
           )
           .data!;
       expect(label('Pick a time'), contains('9:15'));
@@ -475,20 +448,14 @@ void main() {
         );
       });
 
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, '120 min')),
-      );
+      await choosePlan(tester, 'Length', '2 hr');
       await _peek(tester, () async {
         expect(
           _inDialogPreview(find.textContaining(RegExp(r' · 120 min$'))),
           findsOneWidget,
         );
       });
-      await _tapInForm(
-        tester,
-        _inForm(find.widgetWithText(ChoiceChip, 'Everyone pays their own')),
-      );
+      await choosePlan(tester, 'Cost', 'Everyone pays their own');
       await _peek(tester, () async {
         expect(
           _inDialogPreview(find.text('Cost: Everyone pays their own')),
@@ -615,8 +582,7 @@ void main() {
           realForms: true,
         );
         await _fillCreate(tester);
-        await tester.tap(_previewAction);
-        await tester.pumpAndSettle();
+        await _tapInForm(tester, _previewAction);
 
         expect(find.byType(Dialog), findsOneWidget);
         expect(_inDialogPreview(find.text('Board games')), findsOneWidget);
@@ -669,8 +635,7 @@ void main() {
         );
         await tester.enterText(_inForm(_field('Title')), 'Tea at four');
         await tester.pumpAndSettle();
-        await tester.tap(_previewAction);
-        await tester.pumpAndSettle();
+        await _tapInForm(tester, _previewAction);
         expect(_inDialogPreview(find.text('Tea at four')), findsOneWidget);
         expect(_inDialogPreview(find.text(kMeetingPointNote)), findsOne);
         expect(openDialogRect(tester).center.dx, closeTo(_contentCentre(w), 1));
@@ -678,16 +643,16 @@ void main() {
       });
 
       testWidgets('edit at ${w.toInt()} while loading and after a failure: '
-          'no Preview action and no tips', (tester) async {
+          'no Preview action and no cancel box', (tester) async {
         final rig = PlansTabletRig();
         final hold = rig.server.holdGet = Completer<void>();
         await rig.pump(tester, location: _editPath, width: w, realForms: true);
         expect(_previewAction, findsNothing);
-        expect(find.byKey(_tipsToggle), findsNothing);
+        expect(_cancelCard, findsNothing);
         hold.complete();
         await tester.pumpAndSettle();
         expect(_previewAction, findsOneWidget);
-        expect(find.byKey(_tipsToggle), findsOneWidget);
+        expect(_cancelCard, findsOneWidget);
 
         final failed = PlansTabletRig();
         failed.server.refusals.add(const NetworkException('down'));
@@ -699,80 +664,96 @@ void main() {
         );
         expect(find.text('Retry'), findsOneWidget);
         expect(_previewAction, findsNothing);
-        expect(find.byKey(_tipsToggle), findsNothing);
+        expect(_cancelCard, findsNothing);
       });
     }
   });
 
-  // UX review of T8d: the Preview dialog must not outlive the tablet layout.
-  // Across 840 it stays (the same layout, no pane to take over); at 1200 and
-  // below 600 there is no preview at all.
-  group('Tips for a good plan, inline and collapsible', () {
-    for (final location in [AppRouter.planNewPath, _editPath]) {
-      for (final w in <double>[744, 1024]) {
-        testWidgets('$location at ${w.toInt()}: collapsed, a real 48 dp '
-            'toggle with its expanded state, at the top of the form', (
-          tester,
-        ) async {
-          final semantics = tester.ensureSemantics();
-          final rig = PlansTabletRig();
-          await rig.pump(tester, location: location, width: w, realForms: true);
-          final toggle = find.byKey(_tipsToggle);
-          expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
-          expect(
-            tester.getSemantics(toggle),
-            isSemantics(
-              isButton: true,
-              hasExpandedState: true,
-              isExpanded: false,
-            ),
-          );
-          expect(find.text(kPlanTips.first), findsNothing);
-          // Above the first field.
-          if (location == AppRouter.planNewPath) {
-            // The create form is quick: the tips close it, below "More
-            // options".
-            expect(
-              tester.getTopLeft(toggle).dy,
-              greaterThan(
-                tester
-                    .getBottomLeft(
-                      find.byKey(const ValueKey('plan-more-toggle')),
-                    )
-                    .dy,
-              ),
-            );
-          } else {
-            expect(
-              tester.getBottomLeft(toggle).dy,
-              lessThan(
-                tester.getTopLeft(_inForm(find.byType(TextField)).first).dy,
-              ),
-            );
-          }
+  group('beside the form', () {
+    Finder card() => find.byType(PlanDraftCard);
 
-          // The hit area is the row, not only its label: tap near its corner.
-          final rect = tester.getRect(toggle);
-          await tester.tapAt(rect.topLeft + const Offset(3, 3));
-          await tester.pumpAndSettle();
-          expect(
-            tester.getSemantics(toggle),
-            isSemantics(
-              isButton: true,
-              hasExpandedState: true,
-              isExpanded: true,
-            ),
+    for (final (w, beside) in const <(double, bool)>[
+      (360, false),
+      (744, false),
+      (919, false),
+      (920, true),
+      (1024, true),
+      (1200, true),
+      (1440, true),
+    ]) {
+      testWidgets(
+        'New plan at ${w.toInt()}: ${beside ? 'the finished card on the right' : 'no card, Preview after the form'}, and the tips',
+        (tester) async {
+          final rig = PlansTabletRig();
+          await rig.pump(
+            tester,
+            location: AppRouter.planNewPath,
+            width: w,
+            height: 1100,
+            realForms: true,
           );
+          expect(card(), beside ? findsOneWidget : findsNothing);
+          expect(_previewAction, findsOneWidget);
           for (final tip in kPlanTips) {
             expect(_inForm(find.text(tip)), findsOneWidget);
           }
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
-          expect(find.text(kPlanTips.first), findsNothing);
-          semantics.dispose();
-        });
-      }
+          final field = tester.getRect(_inForm(_field('Title')));
+          if (beside) {
+            expect(
+              tester.getRect(card()).left,
+              greaterThanOrEqualTo(field.right),
+            );
+          }
+          expect(field.width, lessThanOrEqualTo(AppSize.readableMax));
+          expectNoOverflow(tester);
+        },
+      );
     }
+
+    testWidgets('the card follows the form, and nothing in it can be pressed', (
+      tester,
+    ) async {
+      final rig = PlansTabletRig();
+      await rig.pump(
+        tester,
+        location: AppRouter.planNewPath,
+        height: 1100,
+        realForms: true,
+      );
+      Finder onCard(String text) =>
+          find.descendant(of: card(), matching: find.text(text));
+      expect(onCard(kPlanPreviewUntitled), findsOneWidget);
+      expect(onCard('3 spots left'), findsOneWidget);
+
+      await tester.enterText(_inForm(_field('Title')), 'Board games');
+      await tester.enterText(_inForm(_field('Meeting point')), 'Library hall');
+      await _tapInForm(tester, find.byUiTooltip('More spots'));
+      expect(onCard('Board games'), findsOneWidget);
+      expect(onCard('Library hall'), findsOneWidget);
+      expect(onCard('4 spots left'), findsOneWidget);
+
+      await tester.tap(onCard('Board games'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(rig.uri.path, AppRouter.planNewPath);
+      expect(rig.server.calls, isEmpty);
+    });
+
+    testWidgets('across 919 and 920 what was typed stays', (tester) async {
+      final rig = PlansTabletRig();
+      await rig.pump(
+        tester,
+        location: AppRouter.planNewPath,
+        width: 919,
+        height: 1100,
+        realForms: true,
+      );
+      await tester.enterText(_inForm(_field('Title')), 'Board games');
+      for (final w in const <double>[920, 1300, 700, 390]) {
+        await rig.resize(tester, w);
+        expect(_inForm(find.text('Board games')), findsWidgets);
+        expectNoOverflow(tester);
+      }
+    });
   });
 
   group('date and time pickers (T2 deferred them here)', () {
@@ -798,7 +779,6 @@ void main() {
             height: 1100,
             realForms: true,
           );
-          await _openCustomWhen(tester);
           await _tapInForm(tester, find.byUiTooltip(tooltip));
           expect(
             find.byType(name == 'date' ? DatePickerDialog : TimePickerDialog),
@@ -816,7 +796,8 @@ void main() {
                       Size(w, 1100),
                       EdgeInsets.zero,
                       master: false,
-                      side: true,
+                      side: false,
+                      wide: true,
                       railWidth: tester
                           .getSize(find.byType(NavigationRail))
                           .width,
@@ -875,7 +856,6 @@ void main() {
         realForms: true,
       );
       final start = DateTime.now().add(const Duration(hours: 1));
-      await _openCustomWhen(tester);
       await _tapInForm(tester, find.byUiTooltip('Pick a date'));
       // Switch to typing the date and pick the day after the default start.
       await tester.tap(find.byIcon(Icons.edit_outlined).last);
@@ -893,10 +873,12 @@ void main() {
       expect(
         tester
             .widget<Text>(
-              find.descendant(
-                of: find.byUiTooltip('Pick a date'),
-                matching: find.byType(Text),
-              ),
+              find
+                  .descendant(
+                    of: find.byUiTooltip('Pick a date'),
+                    matching: find.byType(Text),
+                  )
+                  .last,
             )
             .data,
         formatScheduledDate(next),
@@ -955,9 +937,7 @@ void main() {
             'Changed',
           );
           await tester.pumpAndSettle();
-          await tester.tap(
-            _inForm(find.widgetWithText(AppPillButton, 'Cancel')),
-          );
+          await tester.tap(_inForm(find.byTooltip('Close')));
           await tester.pumpAndSettle();
           expect(find.text(title), findsOneWidget);
           final rect = openDialogRect(tester);
@@ -1038,8 +1018,6 @@ void main() {
       expect(page.right, rail.left);
       expect(page.left, 0);
       // The tips' check marks sit at the start (right) of each line.
-      await tester.tap(find.byKey(_tipsToggle));
-      await tester.pumpAndSettle();
       final tip = _inForm(find.text(kPlanTips.first));
       final mark = find.descendant(
         of: find.ancestor(of: tip, matching: find.byType(Row)).first,
@@ -1049,7 +1027,7 @@ void main() {
     });
 
     for (final w in <double>[744, 1024]) {
-      testWidgets('at ${w.toInt()}: Cancel, Preview, then the form', (
+      testWidgets('at ${w.toInt()}: Close, then the first field', (
         tester,
       ) async {
         final rig = PlansTabletRig();
@@ -1060,24 +1038,20 @@ void main() {
           realForms: true,
         );
         bool focused(Finder f) => Focus.of(tester.element(f)).hasPrimaryFocus;
-        final cancel = _inForm(find.text('Cancel'));
-        Focus.of(tester.element(cancel)).requestFocus();
+        final close = _inForm(find.byIcon(Icons.close));
+        Focus.of(tester.element(close)).requestFocus();
         await tester.pump();
-        expect(focused(cancel), isTrue);
+        expect(focused(close), isTrue);
+        // Post plan is disabled until the form is valid: it takes no focus.
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(
-          focused(find.text(kPlanPreviewTitle)),
-          isTrue,
-          reason: 'Preview',
+        final title = tester.widget<EditableText>(
+          find.descendant(
+            of: _field('Title'),
+            matching: find.byType(EditableText),
+          ),
         );
-        // Create is disabled until the form is valid, so it takes no focus.
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-        // The tips close the form now (after "More options"), so the third
-        // stop is a field, not the tips.
-        expect(focused(find.text(kPlanTipsTitle)), isFalse);
-        expect(find.text(kPlanTipsTitle), findsOneWidget, reason: 'tips');
+        expect(title.focusNode.hasFocus, isTrue);
       });
     }
   });
@@ -1088,7 +1062,7 @@ void main() {
       ('PlanEdit', AppRouter.planEditPath(kBeaconIdA)),
     ]) {
       forEachThemeAndWidth(
-        '$name: no overflow, the rail pinned at 0, no side column',
+        '$name: no overflow, the rail pinned at 0',
         (tester, env) async {
           final rig = PlansTabletRig();
           await rig.pump(
@@ -1107,7 +1081,10 @@ void main() {
           );
           expectTabletPanes(tester, _formPage(), env.size.width);
           expect(_previewAction, findsOneWidget);
-          expect(find.byKey(_tipsToggle), findsOneWidget);
+          expect(
+            location == AppRouter.planNewPath ? _tips : _cancelCard,
+            findsOneWidget,
+          );
           expect(
             ShellGeometry.maybeOf(tester.element(_formPage()))?.tablet,
             isTrue,

@@ -260,7 +260,6 @@ abstract final class AppPlansLayout {
   static const double tileSize = 52;
 
   // A form lays Cost beside Open spots from this content width.
-  static const double formPairMin = 480;
 }
 
 /// Lists geometry per screen size (dp): the phone mocks' 20 dp page gutter

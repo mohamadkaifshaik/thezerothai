@@ -147,8 +147,8 @@ void main() {
     ) async {
       await open(tester, const {'beacons', 'location'});
       // The create form's area field is compact: no title, a one-line hint.
-      await tester.ensureVisible(find.text(kPlanAreaHintShort));
-      expect(find.text(kPlanAreaHintShort), findsOneWidget);
+      await tester.ensureVisible(find.text(kPlanAreaHint));
+      expect(find.text(kPlanAreaHint), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('plan-area-field')));
       await tester.tap(find.text('pick alpha'));
       await tester.pumpAndSettle();
@@ -225,7 +225,7 @@ void main() {
 
     bool saveEnabled(WidgetTester tester) =>
         tester
-            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'))
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save changes'))
             .onPressed !=
         null;
 
@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(saveEnabled(tester), isTrue);
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
 
       final sent = server.lastUpdate!;
       expect(sent.areaId, 'in.tcity.beta');
@@ -258,7 +258,7 @@ void main() {
       await tapVisible(tester, find.byKey(const ValueKey('plan-area-clear')));
       expect(saveEnabled(tester), isTrue);
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
 
       final sent = server.lastUpdate!;
       expect(sent.hasAreaId(), isTrue);
@@ -270,7 +270,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('field-Title')), 'Tea');
       await tester.pump();
 
-      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(AppPillButton, 'Save changes'));
 
       expect(server.lastUpdate!.hasAreaId(), isFalse);
     });
