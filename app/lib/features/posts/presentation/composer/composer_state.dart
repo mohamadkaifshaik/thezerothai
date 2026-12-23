@@ -85,7 +85,7 @@ class ComposerState {
     this.audienceNotice,
     this.communityNotApplied = false,
     this.sessionEnded = false,
-    this.beaconId = '',
+    this.plan,
   });
 
   final PostDraft draft;
@@ -177,9 +177,12 @@ class ComposerState {
   /// The plan attached to the post (`CreatePost.beacon_id`), empty for none.
   /// The user may remove it ([ComposerCubit.removePlan]); the server drops it
   /// (FEATURE_DISABLED `post_beacon_embed`) the same way.
-  final String beaconId;
+  final DraftPlan? plan;
 
-  bool get hasPlan => beaconId.isNotEmpty;
+  bool get hasPlan => plan != null;
+
+  /// [plan]'s id, empty for none.
+  String get beaconId => plan?.id ?? '';
   bool get hasPoll => poll != null;
   bool get isScheduling => scheduledAt != null;
   bool get isSubmitting => status == ComposerStatus.submitting;
@@ -220,7 +223,7 @@ class ComposerState {
     bool clearAudienceNotice = false,
     bool? communityNotApplied,
     bool? sessionEnded,
-    String? beaconId,
+    DraftPlan? plan,
     bool clearPlan = false,
     bool clearSendConflict = false,
     bool clearPoll = false,
@@ -256,6 +259,6 @@ class ComposerState {
         : (audienceNotice ?? this.audienceNotice),
     communityNotApplied: communityNotApplied ?? this.communityNotApplied,
     sessionEnded: sessionEnded ?? this.sessionEnded,
-    beaconId: clearPlan ? '' : (beaconId ?? this.beaconId),
+    plan: clearPlan ? null : (plan ?? this.plan),
   );
 }

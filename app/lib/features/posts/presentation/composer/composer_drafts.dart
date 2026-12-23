@@ -15,6 +15,8 @@ mixin _ComposerDrafts on _ComposerHost {
     text: state.draft.text,
     poll: state.poll,
     clearPoll: state.poll == null,
+    plan: state.plan,
+    clearPlan: state.plan == null,
     replyAudience: state.replyAudience,
     communityId: _draftCommunity(state),
   );
@@ -50,6 +52,7 @@ mixin _ComposerDrafts on _ComposerHost {
     return !draft.isEmpty &&
         (draft.text != _baseline.text ||
             draft.poll != _baseline.poll ||
+            draft.plan != _baseline.plan ||
             draft.replyAudience != _baseline.replyAudience ||
             draft.communityId != _baseline.communityId);
   }
@@ -77,13 +80,14 @@ mixin _ComposerDrafts on _ComposerHost {
     }
   }
 
-  /// Puts [draft] into the composer (picked from the Drafts list): text, poll
-  /// and audience, under the draft's own id. Nothing is saved by this.
+  /// Puts [draft] into the composer (picked from the Drafts list): text, poll,
+  /// plan and audience, under the draft's own id. Nothing is saved by this.
   ///
   /// The same exclusions as the toolbar apply: a poll is loaded only
   /// when the rules offer one now (flags, gate memory, a root post), is
   /// refused while photos or a GIF are attached, and clears a schedule time
-  /// (a schedule is never part of a draft, and a scheduled post has no poll).
+  /// (a schedule is never part of a draft, and a scheduled post has no poll
+  /// and no plan).
   /// Ignored while the post is being sent.
   DraftLoadResult loadDraft(ComposerDraft draft) {
     if (state.isSubmitting ||
@@ -93,6 +97,7 @@ mixin _ComposerDrafts on _ComposerHost {
       return DraftLoadResult.gone;
     }
     final loadsPoll = draft.poll != null && rules.showPoll;
+    final loadsPlan = draft.plan != null && !loadsPoll && rules.showPlan;
     if (loadsPoll && state.hasAttachments) {
       return DraftLoadResult.blockedByMedia;
     }
@@ -106,10 +111,12 @@ mixin _ComposerDrafts on _ComposerHost {
         poll: loadsPoll ? draft.poll : null,
         clearPoll: !loadsPoll,
         pollDurationClamped: false,
+        plan: loadsPlan ? draft.plan : null,
+        clearPlan: !loadsPlan,
         replyAudience: canChooseReplyAudience
             ? draft.replyAudience
             : ReplyAudience.everyone,
-        clearScheduledAt: loadsPoll,
+        clearScheduledAt: loadsPoll || loadsPlan,
         clearError: true,
         audience: ComposeAudience.everyone,
       ),
@@ -192,6 +199,7 @@ mixin _ComposerDrafts on _ComposerHost {
     }
     if (a.draft.text == b.draft.text &&
         a.poll == b.poll &&
+        a.plan == b.plan &&
         a.replyAudience == b.replyAudience &&
         a.audience == b.audience) {
       return;
@@ -201,6 +209,8 @@ mixin _ComposerDrafts on _ComposerHost {
         text: b.draft.text,
         poll: b.poll,
         clearPoll: b.poll == null,
+        plan: b.plan,
+        clearPlan: b.plan == null,
         replyAudience: b.replyAudience,
         communityId: _draftCommunity(b),
       ),

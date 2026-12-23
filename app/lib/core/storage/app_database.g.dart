@@ -4291,6 +4291,18 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _planJsonMeta = const VerificationMeta(
+    'planJson',
+  );
+  @override
+  late final GeneratedColumn<String> planJson = GeneratedColumn<String>(
+    'plan_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _replyPolicyMeta = const VerificationMeta(
     'replyPolicy',
   );
@@ -4419,6 +4431,7 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
     uid,
     draftText,
     pollJson,
+    planJson,
     replyPolicy,
     paidPartnership,
     madeWithAi,
@@ -4470,6 +4483,12 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
       context.handle(
         _pollJsonMeta,
         pollJson.isAcceptableOrUnknown(data['poll_json']!, _pollJsonMeta),
+      );
+    }
+    if (data.containsKey('plan_json')) {
+      context.handle(
+        _planJsonMeta,
+        planJson.isAcceptableOrUnknown(data['plan_json']!, _planJsonMeta),
       );
     }
     if (data.containsKey('reply_policy')) {
@@ -4579,6 +4598,10 @@ class $ComposerDraftEntriesTable extends ComposerDraftEntries
         DriftSqlType.string,
         data['${effectivePrefix}poll_json'],
       )!,
+      planJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plan_json'],
+      )!,
       replyPolicy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}reply_policy'],
@@ -4643,6 +4666,9 @@ class ComposerDraftRow extends DataClass
   /// JSON `{"c": [choices], "d": minutes}`; '' = no poll.
   final String pollJson;
 
+  /// JSON of the plan the post shares (`DraftPlan`); '' = none.
+  final String planJson;
+
   /// `ReplyAudience.name`.
   final String replyPolicy;
   final bool paidPartnership;
@@ -4675,6 +4701,7 @@ class ComposerDraftRow extends DataClass
     required this.uid,
     required this.draftText,
     required this.pollJson,
+    required this.planJson,
     required this.replyPolicy,
     required this.paidPartnership,
     required this.madeWithAi,
@@ -4693,6 +4720,7 @@ class ComposerDraftRow extends DataClass
     map['uid'] = Variable<String>(uid);
     map['draft_text'] = Variable<String>(draftText);
     map['poll_json'] = Variable<String>(pollJson);
+    map['plan_json'] = Variable<String>(planJson);
     map['reply_policy'] = Variable<String>(replyPolicy);
     map['paid_partnership'] = Variable<bool>(paidPartnership);
     map['made_with_ai'] = Variable<bool>(madeWithAi);
@@ -4720,6 +4748,7 @@ class ComposerDraftRow extends DataClass
       uid: Value(uid),
       draftText: Value(draftText),
       pollJson: Value(pollJson),
+      planJson: Value(planJson),
       replyPolicy: Value(replyPolicy),
       paidPartnership: Value(paidPartnership),
       madeWithAi: Value(madeWithAi),
@@ -4751,6 +4780,7 @@ class ComposerDraftRow extends DataClass
       uid: serializer.fromJson<String>(json['uid']),
       draftText: serializer.fromJson<String>(json['draftText']),
       pollJson: serializer.fromJson<String>(json['pollJson']),
+      planJson: serializer.fromJson<String>(json['planJson']),
       replyPolicy: serializer.fromJson<String>(json['replyPolicy']),
       paidPartnership: serializer.fromJson<bool>(json['paidPartnership']),
       madeWithAi: serializer.fromJson<bool>(json['madeWithAi']),
@@ -4771,6 +4801,7 @@ class ComposerDraftRow extends DataClass
       'uid': serializer.toJson<String>(uid),
       'draftText': serializer.toJson<String>(draftText),
       'pollJson': serializer.toJson<String>(pollJson),
+      'planJson': serializer.toJson<String>(planJson),
       'replyPolicy': serializer.toJson<String>(replyPolicy),
       'paidPartnership': serializer.toJson<bool>(paidPartnership),
       'madeWithAi': serializer.toJson<bool>(madeWithAi),
@@ -4789,6 +4820,7 @@ class ComposerDraftRow extends DataClass
     String? uid,
     String? draftText,
     String? pollJson,
+    String? planJson,
     String? replyPolicy,
     bool? paidPartnership,
     bool? madeWithAi,
@@ -4804,6 +4836,7 @@ class ComposerDraftRow extends DataClass
     uid: uid ?? this.uid,
     draftText: draftText ?? this.draftText,
     pollJson: pollJson ?? this.pollJson,
+    planJson: planJson ?? this.planJson,
     replyPolicy: replyPolicy ?? this.replyPolicy,
     paidPartnership: paidPartnership ?? this.paidPartnership,
     madeWithAi: madeWithAi ?? this.madeWithAi,
@@ -4825,6 +4858,7 @@ class ComposerDraftRow extends DataClass
       uid: data.uid.present ? data.uid.value : this.uid,
       draftText: data.draftText.present ? data.draftText.value : this.draftText,
       pollJson: data.pollJson.present ? data.pollJson.value : this.pollJson,
+      planJson: data.planJson.present ? data.planJson.value : this.planJson,
       replyPolicy: data.replyPolicy.present
           ? data.replyPolicy.value
           : this.replyPolicy,
@@ -4857,6 +4891,7 @@ class ComposerDraftRow extends DataClass
           ..write('uid: $uid, ')
           ..write('draftText: $draftText, ')
           ..write('pollJson: $pollJson, ')
+          ..write('planJson: $planJson, ')
           ..write('replyPolicy: $replyPolicy, ')
           ..write('paidPartnership: $paidPartnership, ')
           ..write('madeWithAi: $madeWithAi, ')
@@ -4877,6 +4912,7 @@ class ComposerDraftRow extends DataClass
     uid,
     draftText,
     pollJson,
+    planJson,
     replyPolicy,
     paidPartnership,
     madeWithAi,
@@ -4896,6 +4932,7 @@ class ComposerDraftRow extends DataClass
           other.uid == this.uid &&
           other.draftText == this.draftText &&
           other.pollJson == this.pollJson &&
+          other.planJson == this.planJson &&
           other.replyPolicy == this.replyPolicy &&
           other.paidPartnership == this.paidPartnership &&
           other.madeWithAi == this.madeWithAi &&
@@ -4913,6 +4950,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
   final Value<String> uid;
   final Value<String> draftText;
   final Value<String> pollJson;
+  final Value<String> planJson;
   final Value<String> replyPolicy;
   final Value<bool> paidPartnership;
   final Value<bool> madeWithAi;
@@ -4929,6 +4967,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     this.uid = const Value.absent(),
     this.draftText = const Value.absent(),
     this.pollJson = const Value.absent(),
+    this.planJson = const Value.absent(),
     this.replyPolicy = const Value.absent(),
     this.paidPartnership = const Value.absent(),
     this.madeWithAi = const Value.absent(),
@@ -4946,6 +4985,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     required String uid,
     required String draftText,
     this.pollJson = const Value.absent(),
+    this.planJson = const Value.absent(),
     this.replyPolicy = const Value.absent(),
     this.paidPartnership = const Value.absent(),
     this.madeWithAi = const Value.absent(),
@@ -4967,6 +5007,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     Expression<String>? uid,
     Expression<String>? draftText,
     Expression<String>? pollJson,
+    Expression<String>? planJson,
     Expression<String>? replyPolicy,
     Expression<bool>? paidPartnership,
     Expression<bool>? madeWithAi,
@@ -4984,6 +5025,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
       if (uid != null) 'uid': uid,
       if (draftText != null) 'draft_text': draftText,
       if (pollJson != null) 'poll_json': pollJson,
+      if (planJson != null) 'plan_json': planJson,
       if (replyPolicy != null) 'reply_policy': replyPolicy,
       if (paidPartnership != null) 'paid_partnership': paidPartnership,
       if (madeWithAi != null) 'made_with_ai': madeWithAi,
@@ -5003,6 +5045,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     Value<String>? uid,
     Value<String>? draftText,
     Value<String>? pollJson,
+    Value<String>? planJson,
     Value<String>? replyPolicy,
     Value<bool>? paidPartnership,
     Value<bool>? madeWithAi,
@@ -5020,6 +5063,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
       uid: uid ?? this.uid,
       draftText: draftText ?? this.draftText,
       pollJson: pollJson ?? this.pollJson,
+      planJson: planJson ?? this.planJson,
       replyPolicy: replyPolicy ?? this.replyPolicy,
       paidPartnership: paidPartnership ?? this.paidPartnership,
       madeWithAi: madeWithAi ?? this.madeWithAi,
@@ -5048,6 +5092,9 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
     }
     if (pollJson.present) {
       map['poll_json'] = Variable<String>(pollJson.value);
+    }
+    if (planJson.present) {
+      map['plan_json'] = Variable<String>(planJson.value);
     }
     if (replyPolicy.present) {
       map['reply_policy'] = Variable<String>(replyPolicy.value);
@@ -5092,6 +5139,7 @@ class ComposerDraftEntriesCompanion extends UpdateCompanion<ComposerDraftRow> {
           ..write('uid: $uid, ')
           ..write('draftText: $draftText, ')
           ..write('pollJson: $pollJson, ')
+          ..write('planJson: $planJson, ')
           ..write('replyPolicy: $replyPolicy, ')
           ..write('paidPartnership: $paidPartnership, ')
           ..write('madeWithAi: $madeWithAi, ')
@@ -10237,6 +10285,7 @@ typedef $$ComposerDraftEntriesTableCreateCompanionBuilder =
       required String uid,
       required String draftText,
       Value<String> pollJson,
+      Value<String> planJson,
       Value<String> replyPolicy,
       Value<bool> paidPartnership,
       Value<bool> madeWithAi,
@@ -10255,6 +10304,7 @@ typedef $$ComposerDraftEntriesTableUpdateCompanionBuilder =
       Value<String> uid,
       Value<String> draftText,
       Value<String> pollJson,
+      Value<String> planJson,
       Value<String> replyPolicy,
       Value<bool> paidPartnership,
       Value<bool> madeWithAi,
@@ -10294,6 +10344,11 @@ class $$ComposerDraftEntriesTableFilterComposer
 
   ColumnFilters<String> get pollJson => $composableBuilder(
     column: $table.pollJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get planJson => $composableBuilder(
+    column: $table.planJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10377,6 +10432,11 @@ class $$ComposerDraftEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get planJson => $composableBuilder(
+    column: $table.planJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get replyPolicy => $composableBuilder(
     column: $table.replyPolicy,
     builder: (column) => ColumnOrderings(column),
@@ -10448,6 +10508,9 @@ class $$ComposerDraftEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get pollJson =>
       $composableBuilder(column: $table.pollJson, builder: (column) => column);
+
+  GeneratedColumn<String> get planJson =>
+      $composableBuilder(column: $table.planJson, builder: (column) => column);
 
   GeneratedColumn<String> get replyPolicy => $composableBuilder(
     column: $table.replyPolicy,
@@ -10539,6 +10602,7 @@ class $$ComposerDraftEntriesTableTableManager
                 Value<String> uid = const Value.absent(),
                 Value<String> draftText = const Value.absent(),
                 Value<String> pollJson = const Value.absent(),
+                Value<String> planJson = const Value.absent(),
                 Value<String> replyPolicy = const Value.absent(),
                 Value<bool> paidPartnership = const Value.absent(),
                 Value<bool> madeWithAi = const Value.absent(),
@@ -10555,6 +10619,7 @@ class $$ComposerDraftEntriesTableTableManager
                 uid: uid,
                 draftText: draftText,
                 pollJson: pollJson,
+                planJson: planJson,
                 replyPolicy: replyPolicy,
                 paidPartnership: paidPartnership,
                 madeWithAi: madeWithAi,
@@ -10573,6 +10638,7 @@ class $$ComposerDraftEntriesTableTableManager
                 required String uid,
                 required String draftText,
                 Value<String> pollJson = const Value.absent(),
+                Value<String> planJson = const Value.absent(),
                 Value<String> replyPolicy = const Value.absent(),
                 Value<bool> paidPartnership = const Value.absent(),
                 Value<bool> madeWithAi = const Value.absent(),
@@ -10589,6 +10655,7 @@ class $$ComposerDraftEntriesTableTableManager
                 uid: uid,
                 draftText: draftText,
                 pollJson: pollJson,
+                planJson: planJson,
                 replyPolicy: replyPolicy,
                 paidPartnership: paidPartnership,
                 madeWithAi: madeWithAi,

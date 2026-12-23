@@ -9,6 +9,7 @@ import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
@@ -35,8 +36,8 @@ import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
-import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +136,28 @@ Future<ComposerTabletRig> _pumpComposer(
     ..displayName = 'Ananya Rao'
     ..handle = 'ananya';
   parent.post.text = 'Anyone up for a sunrise walk this Sunday? Easy pace.';
+  final plans = _MockBeacons();
+  when(
+    () => plans.listMyBeacons(
+      role: beacons.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER,
+      window: beacons.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
+      limit: any(named: 'limit'),
+      pageToken: any(named: 'pageToken'),
+    ),
+  ).thenAnswer(
+    (_) async => BeaconsPage(
+      views: [
+        for (final (i, title) in ['Filter coffee', 'Sunrise walk'].indexed)
+          beaconView(
+            id: '${i + 1}',
+            title: title,
+            startAt: DateTime(2099, 3, 14 + i, 9),
+            canManage: true,
+          ),
+      ],
+      nextPageToken: '',
+    ),
+  );
   await rig.pump(
     tester,
     width: look.width,
@@ -150,8 +173,11 @@ Future<ComposerTabletRig> _pumpComposer(
       kFeatureReplyAudience,
       kFeatureContentLabels,
       kFeatureDrafts,
+      kFeatureBeacons,
+      kFeaturePostBeaconEmbed,
     },
     services: [
+      RepositoryProvider<BeaconsRepository>.value(value: plans),
       RepositoryProvider<MediaRepository>.value(value: MockMediaRepository()),
       RepositoryProvider<ImagePickerService>.value(value: FakeImagePicker()),
       RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
@@ -429,6 +455,18 @@ void main() {
     await tester.tap(find.byTooltip('Add photos'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Recent photo 1'));
+    await tester.pumpAndSettle();
+  }, looks: kOverlayLooks);
+  pictureScreen('composer_plan_picker', (tester, look) async {
+    await _openComposer(tester, look);
+    await tester.tap(find.byTooltip('Add a plan'));
+    await tester.pumpAndSettle();
+  }, looks: [...kOverlayLooks, kTabletLight]);
+  pictureScreen('composer_plan', (tester, look) async {
+    await _openComposer(tester, look);
+    await tester.tap(find.byTooltip('Add a plan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filter coffee'));
     await tester.pumpAndSettle();
   }, looks: kOverlayLooks);
   pictureScreen('reply_composer', _openReplyComposer);

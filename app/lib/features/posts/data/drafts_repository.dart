@@ -403,9 +403,13 @@ class DraftsRepository {
       final pollJson = draft.poll == null
           ? ''
           : jsonEncode(draft.poll!.toJson());
+      final planJson = draft.plan == null
+          ? ''
+          : jsonEncode(draft.plan!.toJson());
       if (existing != null &&
           existing.draftText == clamped &&
           existing.pollJson == pollJson &&
+          existing.planJson == planJson &&
           existing.replyPolicy == draft.replyAudience.name &&
           existing.paidPartnership == draft.paidPartnership &&
           existing.madeWithAi == draft.madeWithAi &&
@@ -421,6 +425,7 @@ class DraftsRepository {
               uid: draft.uid,
               draftText: clamped,
               pollJson: Value(pollJson),
+              planJson: Value(planJson),
               replyPolicy: Value(draft.replyAudience.name),
               paidPartnership: Value(draft.paidPartnership),
               madeWithAi: Value(draft.madeWithAi),
@@ -458,19 +463,21 @@ class DraftsRepository {
   }
 
   static ComposerDraft _fromRow(ComposerDraftRow row) {
-    Object? poll;
-    if (row.pollJson.isNotEmpty) {
+    Object? decoded(String json) {
+      if (json.isEmpty) return null;
       try {
-        poll = jsonDecode(row.pollJson);
+        return jsonDecode(json);
       } on FormatException {
-        poll = null;
+        return null;
       }
     }
+
     return ComposerDraft(
       id: row.draftId,
       uid: row.uid,
       text: row.draftText,
-      poll: DraftPoll.fromJson(poll),
+      poll: DraftPoll.fromJson(decoded(row.pollJson)),
+      plan: DraftPlan.fromJson(decoded(row.planJson)),
       replyAudience: ReplyAudience.values.firstWhere(
         (a) => a.name == row.replyPolicy,
         orElse: () => ReplyAudience.everyone,

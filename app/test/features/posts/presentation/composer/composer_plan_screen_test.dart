@@ -7,6 +7,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -14,7 +15,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
-import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart' as beacons;
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -24,9 +25,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
+
+class _MockBeacons extends Mock implements BeaconsRepository {}
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -43,6 +47,7 @@ const _flags = {
 
 void main() {
   late _MockPosts repo;
+  late _MockBeacons plans;
   late _MockAuth auth;
   late _MockOnboarding onboarding;
   late PendingPostsCubit pending;
@@ -54,8 +59,14 @@ void main() {
     status: beacons.BeaconStatus.BEACON_STATUS_OPEN,
   );
 
+  setUpAll(() {
+    registerFallbackValue(beacons.MyBeaconsRole.MY_BEACONS_ROLE_ALL);
+    registerFallbackValue(beacons.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING);
+  });
+
   setUp(() {
     repo = _MockPosts();
+    plans = _MockBeacons();
     auth = _MockAuth();
     onboarding = _MockOnboarding();
     pending = PendingPostsCubit();
@@ -109,6 +120,10 @@ void main() {
           builder: (_, _) =>
               ComposerScreen(planId: plan, planPreview: withPreview),
         ),
+        GoRoute(
+          path: '/plans/new',
+          builder: (_, _) => const Scaffold(body: Text('new plan')),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -119,6 +134,7 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<PostsRepository>.value(value: repo),
+          RepositoryProvider<BeaconsRepository>.value(value: plans),
           RepositoryProvider<UnexpectedErrorReporter>.value(
             value: (error, stack) {},
           ),
@@ -288,4 +304,127 @@ void main() {
       );
     }
   }
+
+  group('Add a plan', () {
+    final tool = find.byTooltip('Add a plan');
+    final day = DateTime.now().add(const Duration(days: 3));
+
+    void mine(Future<BeaconsPage> Function() answer) => when(
+      () => plans.listMyBeacons(
+        role: any(named: 'role'),
+        window: any(named: 'window'),
+        limit: any(named: 'limit'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer((_) => answer());
+
+    BeaconsPage page(List<beacons.BeaconView> views) =>
+        BeaconsPage(views: views, nextPageToken: '');
+
+    Future<void> tapTool(WidgetTester tester) async {
+      await tester.ensureVisible(tool);
+      await tester.tap(tool);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in const [Size(400, 800), Size(1000, 800)]) {
+      testWidgets('${size.width.toInt()}: two taps put my plan on the post', (
+        tester,
+      ) async {
+        stubCreate(() async => postView(9));
+        mine(
+          () async => page([
+            beaconView(
+              id: _plan,
+              startAt: day,
+              title: 'Sunrise walk',
+              canManage: true,
+            ),
+          ]),
+        );
+        await open(tester, plan: '', size: size);
+        await tapTool(tester);
+        await tester.tap(find.text('Sunrise walk'));
+        await tester.pumpAndSettle();
+        expect(previewCard, findsOneWidget);
+        expect(find.text('Sunrise walk'), findsOneWidget);
+        // The tool now changes it.
+        expect(find.byTooltip('Change the plan'), findsOneWidget);
+        await post(tester, 'come along');
+        expect(sentBeaconIds(), [_plan]);
+      });
+    }
+
+    testWidgets('only plans that can be shared: mine, on, and public without '
+        'communities', (tester) async {
+      mine(
+        () async => page([
+          beaconView(id: '1', startAt: day, title: 'Mine', canManage: true),
+          beaconView(id: '2', startAt: day, title: 'Not mine'),
+          beaconView(
+            id: '3',
+            startAt: day,
+            title: 'Called off',
+            canManage: true,
+            status: beacons.BeaconStatus.BEACON_STATUS_CANCELLED,
+          ),
+          beaconView(
+            id: '4',
+            startAt: day,
+            title: 'Club night',
+            canManage: true,
+            communityId: '7',
+          ),
+        ]),
+      );
+      await open(tester, plan: '');
+      await tapTool(tester);
+      expect(find.text('Mine'), findsOneWidget);
+      for (final other in ['Not mine', 'Called off', 'Club night']) {
+        expect(find.text(other), findsNothing, reason: other);
+      }
+    });
+
+    testWidgets('no plans: says so and offers to make one', (tester) async {
+      mine(() async => page([]));
+      await open(tester, plan: '');
+      await tapTool(tester);
+      expect(find.textContaining('no plans coming up'), findsOneWidget);
+      await tester.tap(find.text('Make a plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('new plan'), findsOneWidget);
+    });
+
+    testWidgets('a failed load says why; Retry loads again', (tester) async {
+      mine(() async => throw const NetworkException('offline'));
+      await open(tester, plan: '');
+      await tapTool(tester);
+      mine(
+        () async => page([
+          beaconView(id: '1', startAt: day, title: 'Mine', canManage: true),
+        ]),
+      );
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mine'), findsOneWidget);
+    });
+
+    testWidgets('a poll switches it off, with the reason; no flag, no tool', (
+      tester,
+    ) async {
+      await open(tester, plan: '');
+      await tester.ensureVisible(find.byTooltip('Add poll'));
+      await tester.tap(find.byTooltip('Add poll'));
+      await tester.pumpAndSettle();
+      final off = find.byTooltip("A plan can't go with a poll");
+      expect(off, findsOneWidget);
+      await tester.ensureVisible(off);
+      await tester.tap(off, warnIfMissed: false);
+      await tester.pump();
+      expect(find.byType(SnackBar), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, plan: '', features: const {kFeatureBeacons});
+      expect(tool, findsNothing);
+    });
+  });
 }
