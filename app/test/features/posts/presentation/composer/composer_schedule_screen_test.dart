@@ -267,19 +267,10 @@ void main() {
       }
     });
 
-    testWidgets('shown on a new post as a labelled 48dp pill', (tester) async {
+    testWidgets('shown on a new post as a 48dp tool', (tester) async {
       await open(tester);
       expect(scheduleIcon(), findsOneWidget);
-      final pill = find.byTooltip('Schedule post');
-      expect(
-        find.descendant(of: pill, matching: find.text('Schedule')),
-        findsOneWidget,
-      );
-      // The visible pill is 40 high; the button pads its target to 48.
-      expect(tester.getSize(pill).height, 40);
-      final target = tester.getSize(
-        find.ancestor(of: pill, matching: find.byType(IconButton)),
-      );
+      final target = tester.getSize(find.byTooltip('Schedule post'));
       expect(target.height, greaterThanOrEqualTo(48));
       expect(target.width, greaterThanOrEqualTo(48));
     });

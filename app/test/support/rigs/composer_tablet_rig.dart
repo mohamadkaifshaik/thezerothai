@@ -110,7 +110,8 @@ class ComposerTabletRig {
   /// The location of the top page.
   Uri get uri => router.state.uri;
 
-  /// Opens the app at [location] (default Home) and settles.
+  /// Opens the app at [location] (default Home) and settles. [services] are
+  /// what the app lends the editors above the router (media, a camera).
   Future<void> pump(
     WidgetTester tester, {
     String location = AppRouter.homePath,
@@ -121,6 +122,7 @@ class ComposerTabletRig {
     Brightness brightness = Brightness.light,
     TextDirection textDirection = TextDirection.ltr,
     EdgeInsets padding = EdgeInsets.zero,
+    List<RepositoryProvider<Object>> services = const [],
   }) async {
     addTearDown(pending.close);
     final onboarding = _MockOnboardingBloc();
@@ -251,6 +253,7 @@ class ComposerTabletRig {
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
           if (drafts case final d?)
             RepositoryProvider<DraftsRepository>.value(value: d),
+          ...services,
         ],
         child: MultiBlocProvider(
           providers: [

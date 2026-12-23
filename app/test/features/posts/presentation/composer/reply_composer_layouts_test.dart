@@ -8,6 +8,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/post/card/conversation_row.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/character_counter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,34 +146,15 @@ void main() {
         expect(find.text('Replying to @bob'), findsOneWidget);
         final reply = tester.getRect(_reply);
         final field = tester.getRect(find.byType(TextField));
-        if (c.width < AppBreakpoints.mobile) {
-          // The phone page (screen 42) has its own tests
-          // (reply_composer_phone_test.dart).
-          expect(_ring, findsOneWidget);
-          expect(
-            reply.bottom,
-            lessThanOrEqualTo(
-              tester.getRect(find.byKey(const ValueKey('reply-target'))).top,
-            ),
-          );
-          return;
-        }
-        expect(_ring, findsOneWidget);
+        // One look: Reply in the header, above the post, on Close's line;
+        // the ring at the bottom, under the words.
         final card = tester.getRect(find.byType(PostCard));
-        if (c.expected == ComposerPresentation.fullScreen) {
-          // The header: above the post, at the end, Close at the start.
-          expect(reply.bottom, lessThanOrEqualTo(card.top));
-          expect(
-            tester.getCenter(find.byTooltip('Close')).dy,
-            closeTo(reply.center.dy, 1),
-          );
-          expect(tester.widget<CharacterCounter>(_ring).ringSize, 26);
-        } else {
-          // The footer: below the field, on the ring's line.
-          expect(reply.top, greaterThan(field.bottom));
-          expect(tester.getCenter(_ring).dy, closeTo(reply.center.dy, 1));
-          expect(tester.widget<CharacterCounter>(_ring).ringSize, 24);
-        }
+        expect(reply.bottom, lessThanOrEqualTo(card.top));
+        expect(
+          tester.getCenter(find.byTooltip('Close')).dy,
+          closeTo(reply.center.dy, 1),
+        );
+        expect(tester.getRect(_ring).top, greaterThan(field.bottom));
       });
 
       testWidgets('the functions: counter, Reply enables, sends once', (
@@ -318,9 +300,7 @@ void main() {
     );
   });
 
-  testWidgets('the rail runs past "Replying to" (tablet dialog)', (
-    tester,
-  ) async {
+  testWidgets('the rail runs to the photo (tablet dialog)', (tester) async {
     await _open(
       tester,
       width: 1024,
@@ -332,9 +312,12 @@ void main() {
       of: find.byType(ConversationRow),
       matching: find.byType(ColoredBox),
     );
+    // "Replying to" stands beside the photo the rail reaches.
+    final photo = tester.getRect(find.byType(AppAvatar).last);
+    expect(photo.top - tester.getRect(rail.last).bottom, closeTo(8, 1));
     expect(
-      tester.getRect(rail.last).bottom,
-      greaterThan(tester.getRect(find.text('Replying to @bob')).bottom),
+      tester.getRect(find.text('Replying to @bob')).center.dy,
+      inInclusiveRange(photo.top, photo.bottom),
     );
   });
 
@@ -352,10 +335,10 @@ void main() {
     await rig.push(tester, AppRouter.composeReplyPath(rig.parent.post.postId));
     expect(_presentation(tester), ComposerPresentation.legacyDialog);
     final dialog = tester.getRect(findReplyComposer());
-    // The footer: 8 + 48 + 8 above the dialog's bottom edge, no more.
+    // The tools: 6 + 48 + 6 above the dialog's bottom edge, no more.
     expect(
-      dialog.bottom - tester.getCenter(_reply).dy,
-      closeTo(AppSpacing.sm + AppSpacing.minTapTarget / 2, 1),
+      dialog.bottom - tester.getCenter(_ring).dy,
+      closeTo(6 + AppSpacing.minTapTarget / 2, 1),
     );
   });
 

@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
@@ -17,10 +18,20 @@ import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.da
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
 import 'package:dzeroth/features/engagement/presentation/opened_posts_tab.dart';
+import 'package:dzeroth/features/media/data/image/gif_source.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/image/recent_photos_source.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/domain/image_processor.dart';
+import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
+import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/domain/content_label.dart';
+import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
+import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
@@ -37,10 +48,12 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 
 import '../support/fakes/fake_beacons_server.dart';
 import '../support/fakes/fake_drafts_repository.dart';
+import '../support/fakes/fake_recent_photos.dart';
 import '../support/fakes/fake_transport.dart';
 import '../support/fakes/scheduled_flags.dart';
 import '../support/fixtures/beacons_fixtures.dart';
 import '../support/fixtures/bookmarks_fixtures.dart';
+import '../support/fixtures/media_fixtures.dart';
 import '../support/fixtures/posts_fixtures.dart';
 import '../support/fixtures/scheduled_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
@@ -110,17 +123,63 @@ Future<void> _openPost(WidgetTester tester, ScreenLook look) async {
   );
 }
 
-Future<void> _openComposer(WidgetTester tester, ScreenLook look) async {
+/// The composer with all it offers: the photo library is the phone's.
+Future<ComposerTabletRig> _pumpComposer(
+  WidgetTester tester,
+  ScreenLook look,
+) async {
+  stubPhotoGallery();
   final rig = ComposerTabletRig();
+  final parent = rig.parent;
+  parent.post.author
+    ..displayName = 'Ananya Rao'
+    ..handle = 'ananya';
+  parent.post.text = 'Anyone up for a sunrise walk this Sunday? Easy pace.';
   await rig.pump(
     tester,
     width: look.width,
     height: look.height,
     brightness: look.brightness,
     textScale: look.textScale,
+    flags: const {
+      ...kComposerTabletFlags,
+      kFeatureMedia,
+      kFeaturePolls,
+      kFeatureGif,
+      kFeatureScheduledPosts,
+      kFeatureReplyAudience,
+      kFeatureContentLabels,
+      kFeatureDrafts,
+    },
+    services: [
+      RepositoryProvider<MediaRepository>.value(value: MockMediaRepository()),
+      RepositoryProvider<ImagePickerService>.value(value: FakeImagePicker()),
+      RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
+      RepositoryProvider<GifSource>.value(value: FakeGifSource()),
+      RepositoryProvider<GifPreparer>.value(value: FakeGifPreparer()),
+      if (look.width < 600) ...[
+        RepositoryProvider<RecentPhotosSource>.value(value: FakeRecentPhotos()),
+        RepositoryProvider<CameraPhotoService>.value(value: FakeCamera()),
+      ],
+    ],
   );
-  await rig.push(tester, '/compose');
+  return rig;
+}
+
+Future<void> _openComposer(WidgetTester tester, ScreenLook look) async {
+  final rig = await _pumpComposer(tester, look);
+  await rig.push(tester, AppRouter.composePath);
   await tester.enterText(find.byType(EditableText), 'Coffee tomorrow?');
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openReplyComposer(WidgetTester tester, ScreenLook look) async {
+  final rig = await _pumpComposer(tester, look);
+  await rig.push(tester, AppRouter.composeReplyPath(rig.parent.post.postId));
+  await tester.enterText(
+    find.byType(EditableText),
+    'Yes! I’ll bring a spare sketchbook for the coffee part.',
+  );
   await tester.pumpAndSettle();
 }
 
@@ -360,7 +419,19 @@ void main() {
       ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
     ],
   );
-  pictureScreen('composer', _openComposer);
+  pictureScreen(
+    'composer',
+    _openComposer,
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen('composer_photos', (tester, look) async {
+    await _openComposer(tester, look);
+    await tester.tap(find.byTooltip('Add photos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Recent photo 1'));
+    await tester.pumpAndSettle();
+  }, looks: kOverlayLooks);
+  pictureScreen('reply_composer', _openReplyComposer);
   pictureScreen('saved', _openSaved, looks: [...kScreenLooks, kPhoneLargeText]);
   pictureScreen(
     'saved_history',

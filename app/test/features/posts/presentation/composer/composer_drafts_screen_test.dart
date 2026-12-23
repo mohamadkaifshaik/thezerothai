@@ -255,7 +255,7 @@ void main() {
       ];
       expect(xs, orderedEquals([...xs]..sort()));
       final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(tester.getTopRight(post).dx, closeTo(390 - 14, 1));
+      expect(tester.getTopRight(post).dx, closeTo(390 - 12, 1));
     });
 
     testWidgets('a quote has no Drafts button', (tester) async {
@@ -502,10 +502,10 @@ void main() {
         textScale: env.textScale,
       );
       expect(tester.takeException(), isNull);
-      for (final finder in [
-        draftsButton(),
-        find.byTooltip('Close'),
-      ]) {
+      // Its icon on a phone at large text, where the word has no room.
+      final word = env.size.width >= 600 || env.textScale < 1.5;
+      final drafts = word ? draftsButton() : find.byTooltip('Drafts');
+      for (final finder in [drafts, find.byTooltip('Close')]) {
         expect(
           tester.getSize(finder).height,
           greaterThanOrEqualTo(40),

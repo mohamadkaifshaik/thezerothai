@@ -1,174 +1,15 @@
 part of 'composer_screen.dart';
 
-/// Close at the start; Drafts (when kept) and, full screen, the Post pill at
-/// the end. The dialogs carry Post in the footer and announce the title.
-class _ComposerHeader extends StatelessWidget {
-  const _ComposerHeader({
-    required this.title,
-    required this.mobilePost,
-    required this.onClose,
-    required this.onDrafts,
-    required this.post,
-  });
-
-  final String title;
-  final bool mobilePost;
-  final VoidCallback? onClose;
-  final VoidCallback? onDrafts;
-  final Widget? post;
-
-  @override
-  Widget build(BuildContext context) =>
-      mobilePost ? _mobileHeader(context) : _standardHeader(context);
-
-  Widget _standardHeader(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(
-      AppSpacing.sm,
-      0,
-      AppSpacing.md,
-      0,
-    ),
-    // Grows with the pill at large text instead of clipping it.
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSize.headerRow),
-      child: Row(
-        children: [
-          AppIconButton(
-            icon: Icons.close,
-            tooltip: 'Close',
-            onPressed: onClose,
-          ),
-          if (post == null)
-            Semantics(
-              header: true,
-              label: title,
-              child: const SizedBox.shrink(),
-            )
-          else
-            Expanded(
-              child: Semantics(
-                header: true,
-                label: title,
-                excludeSemantics: true,
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.dzComposeTitle(Theme.of(context)),
-                ),
-              ),
-            ),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (onDrafts != null)
-                    Flexible(
-                      child: AppPillButton(
-                        label: 'Drafts',
-                        variant: AppButtonVariant.text,
-                        singleLine: true,
-                        compact: true,
-                        onPressed: onDrafts,
-                      ),
-                    ),
-                  if (post case final post?) Flexible(child: post),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _mobileHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
-      ),
-      child: ConstrainedBox(
-        // The artboard's 56px content box renders at 73px with its
-        // vertical padding and bottom rule.
-        constraints: const BoxConstraints(minHeight: 73),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
-          child: Row(
-            children: [
-              AppTapArea(
-                child: IconButton(
-                  tooltip: 'Close',
-                  onPressed: onClose,
-                  icon: const DzIcon(DzIcons.back, size: 24),
-                  style: IconButton.styleFrom(
-                    foregroundColor: ink,
-                    minimumSize: const Size.square(44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.dzComposeTitle(theme)
-                        .copyWith(color: ink),
-                  ),
-                ),
-              ),
-              if (onDrafts != null) ...[
-                const SizedBox(width: 6),
-                Flexible(
-                  fit: FlexFit.loose,
-                  child: AppPillButton(
-                    label: 'Drafts',
-                    variant: AppButtonVariant.text,
-                    singleLine: true,
-                    compact: true,
-                    onPressed: onDrafts,
-                  ),
-                ),
-              ],
-              const SizedBox(width: 6),
-              if (post case final post?)
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.6,
-                  ),
-                  child: post,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The "Add photos" action in the composer's bottom bar. Disabled while the
+/// The "Add photos" action in the composer's tool row. Disabled while the
 /// post is sending or when the photo limit is reached.
 class AddPhotoButton extends StatelessWidget {
-  const AddPhotoButton({
-    super.key,
-    required this.block,
-    this.outlineIcon,
-    this.style,
-  });
+  const AddPhotoButton({super.key, required this.block, this.onPressed});
 
   /// Why photos are off for a rule (a poll or a GIF), or none.
   final ComposerBlock block;
-  final Widget? outlineIcon;
 
-  /// See [ComposerGifButton.style].
-  final ButtonStyle? style;
+  /// Null opens the device's picker.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -187,88 +28,12 @@ class AddPhotoButton extends StatelessWidget {
               : full
               ? '$kMaxPostImages photos is the limit'
               : 'Add photos',
-          style: style,
-          icon: outlineIcon ?? const Icon(Icons.image_outlined),
+          icon: const Icon(Icons.image_outlined),
           onPressed: submitting || full || busy || block != ComposerBlock.none
               ? null
-              : () => context.read<AttachmentsCubit>().pick(),
+              : onPressed ?? () => context.read<AttachmentsCubit>().pick(),
         );
       },
-    );
-  }
-}
-
-/// "Everyone can reply" under the text: the current audience in
-/// the accent colour with its icon, opening the "Who can reply?" sheet. A
-/// 48dp-high target; the label follows the choice.
-class _ReplyAudienceLink extends StatelessWidget {
-  const _ReplyAudienceLink({
-    required this.audience,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final ReplyAudience audience;
-  final bool enabled;
-  final ValueChanged<ReplyAudience> onChanged;
-
-  /// [anchor] is the link's own context (the tablet menu hangs from it).
-  Future<void> _open(BuildContext anchor) async {
-    final picked = await showReplyAudienceSheet(
-      anchor,
-      selected: audience,
-      anchor: anchor,
-    );
-    if (picked != null) onChanged(picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = enabled
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurfaceVariant;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Builder(
-        builder: (link) => Semantics(
-          button: true,
-          enabled: enabled,
-          label: audience.linkLabel,
-          hint: 'Choose who can reply',
-          excludeSemantics: true,
-          onTap: enabled ? () => _open(link) : null,
-          child: InkWell(
-            onTap: enabled ? () => _open(link) : null,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      replyAudienceIcon(audience),
-                      size: AppIconSize.sm,
-                      color: color,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        audience.linkLabel,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -290,12 +55,7 @@ class _PlanPreview extends StatelessWidget {
     final plan = preview;
     return Padding(
       key: const ValueKey('composer-plan-preview'),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        0,
-        AppSpacing.xs,
-        AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.smd),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -328,26 +88,16 @@ class _PlanPreview extends StatelessWidget {
 /// passed, or a plain line after a page reload (the server still embeds the
 /// original). It lives in the scroll area under the input, never above it.
 class _QuotePreview extends StatelessWidget {
-  const _QuotePreview({required this.preview, this.inTextColumn = false});
+  const _QuotePreview({required this.preview});
 
   final pb.EmbeddedPost? preview;
-
-  /// The phone page: inside the text column (already inset), in its colours.
-  final bool inTextColumn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final quoted = preview;
     return Padding(
-      padding: inTextColumn
-          ? const EdgeInsets.only(top: AppSpacing.sm)
-          : const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
+      padding: const EdgeInsets.only(top: AppSpacing.smd),
       child: quoted == null
           ? Text(
               'Quoting a post',
@@ -361,19 +111,9 @@ class _QuotePreview extends StatelessWidget {
 }
 
 class _AddVideoButton extends StatelessWidget {
-  const _AddVideoButton({
-    required this.enabled,
-    this.mobileColor,
-    this.icon,
-    this.style,
-  });
+  const _AddVideoButton({required this.enabled});
 
   final bool enabled;
-  final Color? mobileColor;
-
-  /// With [style]: the tray's look (its own glyph and circle).
-  final Widget? icon;
-  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -393,20 +133,10 @@ class _AddVideoButton extends StatelessWidget {
             )
           : null,
     );
-    final color = mobileColor;
-    final icon =
-        this.icon ??
-        (color == null
-            ? const Icon(Icons.video_library_outlined)
-            : DzIcon(
-                DzIcons.video,
-                size: 22,
-                color: enabled ? color : Theme.of(context).disabledColor,
-              ));
+    const icon = Icon(Icons.video_library_outlined);
     if (kIsWeb) {
       return IconButton(
         tooltip: 'Add video',
-        style: style,
         icon: icon,
         onPressed: enabled ? () => pick(true) : null,
       );
@@ -414,16 +144,13 @@ class _AddVideoButton extends StatelessWidget {
     return PopupMenuButton<bool>(
       tooltip: 'Add video',
       icon: icon,
-      style:
-          style ??
-          (color == null
-              ? null
-              : IconButton.styleFrom(
-                  fixedSize: const Size.square(_mobileToolSize),
-                  minimumSize: const Size.square(_mobileToolSize),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                )),
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(ComposerFrame.toolSize),
+        minimumSize: const Size.square(ComposerFrame.toolSize),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: context.appColors.accentText,
+      ),
       enabled: enabled,
       onSelected: pick,
       itemBuilder: (_) => const [

@@ -155,55 +155,29 @@ void main() {
       matching: find.widgetWithText(AppPillButton, 'Post'),
     );
 
-    // The phone /compose is full screen: the header Post.
-    testWidgets('phone: Post sits in the header, above the editor', (
-      tester,
-    ) async {
-      final size = _sizes['phone']!;
-      final rig = ComposerTabletRig();
-      await rig.pump(
+    // One place at every size, full screen and in the dialog over Home.
+    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+      testWidgets('$name: Post sits in the header, above the editor', (
         tester,
-        width: size.width,
-        height: size.height,
-        location: AppRouter.composePath,
-      );
-      expect(post(), findsOneWidget);
-      expect(
-        tester.getRect(post()).bottom,
-        lessThan(tester.getRect(find.byType(EditableText)).top),
-      );
-    });
-
-    // A typed /compose on the desktop opens as the dialog over Home, so Post
-    // is in the dialog's footer, as on the tablet.
-    testWidgets('desktop: a typed /compose puts Post in the footer', (
-      tester,
-    ) async {
-      final size = _sizes['desktop']!;
-      final rig = ComposerTabletRig();
-      await rig.pump(
-        tester,
-        width: size.width,
-        height: size.height,
-        location: AppRouter.composePath,
-      );
-      expect(post(), findsOneWidget);
-      expect(
-        tester.getRect(post()).top,
-        greaterThan(tester.getRect(find.byType(EditableText)).bottom),
-      );
-    });
-
-    testWidgets('tablet: Post sits in the footer, by the ring', (tester) async {
-      final rig = ComposerTabletRig();
-      await rig.pump(tester, width: 1024, height: 768);
-      await rig.push(tester, AppRouter.composePath);
-      expect(post(), findsOneWidget);
-      expect(
-        tester.getRect(post()).top,
-        greaterThan(tester.getRect(find.byType(EditableText)).bottom),
-      );
-    });
+      ) async {
+        final rig = ComposerTabletRig();
+        await rig.pump(
+          tester,
+          width: size.width,
+          height: size.height,
+          location: AppRouter.composePath,
+        );
+        expect(post(), findsOneWidget);
+        expect(
+          tester.getRect(post()).bottom,
+          lessThan(tester.getRect(find.byType(EditableText)).top),
+        );
+        expect(
+          tester.getCenter(post()).dy,
+          closeTo(tester.getCenter(find.byTooltip('Close')).dy, 1),
+        );
+      });
+    }
 
     for (final MapEntry(key: name, value: size) in _sizes.entries) {
       testWidgets('$name: typing enables Post, Close leaves', (tester) async {
