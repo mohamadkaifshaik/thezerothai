@@ -15,7 +15,7 @@ func TestIntegration_CityNames_OldDataReadsAndMigrates(t *testing.T) {
 	r, client := newIntegrationRepo(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
-	uid := itUID("city")
+	uid, leaver := itUID("city"), itUID("leaver")
 
 	set := func(col, id string, doc map[string]any) {
 		t.Helper()
@@ -34,8 +34,8 @@ func TestIntegration_CityNames_OldDataReadsAndMigrates(t *testing.T) {
 	oldKey := "district_in.hyd_week_all"
 	set(colSnapshots, "r0_"+oldKey, map[string]any{
 		"generation": "old", "boardKey": oldKey, "scope": "district", "geoCode": "in.hyd", "regionLabel": "Hyderabad",
-		"window": "week", "category": "all", "updatedAt": now, "scoredCreators": 1,
-		"entries": []map[string]any{{"uid": uid, "rank": 4, "totalPoints": 7}},
+		"window": "week", "category": "all", "updatedAt": now, "scoredCreators": 2,
+		"entries": []map[string]any{{"uid": uid, "rank": 4, "totalPoints": 7}, {"uid": leaver, "rank": 5, "totalPoints": 6}},
 	})
 	set(colUserRanks, "r0_"+uid, map[string]any{
 		"generation": "old", "uid": uid, "updatedAt": now, "expireAt": now.Add(UserRankTTL),
@@ -51,7 +51,7 @@ func TestIntegration_CityNames_OldDataReadsAndMigrates(t *testing.T) {
 	if b, err := r.GetCreatorWindowScore(ctx, uid, []string{ISTDay(now)}); err != nil || b.TotalPoints != 7 {
 		t.Fatalf("old daily score = %+v, %v", b, err)
 	}
-	if b, err := r.GetSnapshot(ctx, key); err != nil || b == nil || b.Scope != ScopeCity || b.BoardKey != key || len(b.Entries) != 1 {
+	if b, err := r.GetSnapshot(ctx, key); err != nil || b == nil || b.Scope != ScopeCity || b.BoardKey != key || len(b.Entries) != 2 {
 		t.Fatalf("old board = %+v, %v", b, err)
 	}
 	if ranks, ok, err := r.GetUserRanks(ctx, uid); err != nil || !ok || ranks[key].Rank != 4 || ranks[key].Scope != ScopeCity {
@@ -61,6 +61,14 @@ func TestIntegration_CityNames_OldDataReadsAndMigrates(t *testing.T) {
 	move := RankingProfile{UID: uid, CountryCode: "IN", StateCode: "IN-MH", CityCode: "in.pune"}
 	if _, _, err := r.SetProfile(ctx, uid, itKey(t), "move", move, now); err == nil {
 		t.Fatal("an old profile moved city inside its cooldown")
+	}
+
+	// Someone leaves before the first new rollup: only the entries change, so the cleanup below still finds the board.
+	if err := r.RemoveFromSnapshot(ctx, key, leaver); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := r.GetSnapshot(ctx, key); err != nil || b == nil || len(b.Entries) != 1 || b.Entries[0].UID != uid {
+		t.Fatalf("old board after a removal = %+v, %v", b, err)
 	}
 
 	dry, err := r.MigrateCityNames(ctx, true)

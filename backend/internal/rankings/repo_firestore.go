@@ -623,7 +623,9 @@ func (r *FirestoreRepo) RemoveFromSnapshot(ctx context.Context, boardKey, uid st
 		}
 		b.Entries = kept
 		b.ContentHash = snapshotHash(b)
-		return tx.Set(ref, b)
+		// Only what changed: writing all of b would put the new scope on a board stored under its old key, and
+		// MigrateCityNames finds the old boards by their old scope.
+		return tx.Update(ref, []firestore.Update{{Path: "entries", Value: b.Entries}, {Path: "contentHash", Value: b.ContentHash}})
 	})
 }
 
