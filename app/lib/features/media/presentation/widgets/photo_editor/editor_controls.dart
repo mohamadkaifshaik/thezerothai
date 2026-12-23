@@ -106,6 +106,42 @@ class EditorHint extends StatelessWidget {
   );
 }
 
+/// A framed note beside the picture: what it is about, and the facts.
+class EditorNote extends StatelessWidget {
+  const EditorNote({super.key, required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    decoration: BoxDecoration(
+      border: Border.all(color: EditorColors.line),
+      borderRadius: BorderRadius.circular(AppRadius.field),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: _style.copyWith(
+            color: EditorColors.onButton,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(text, style: _style),
+      ],
+    ),
+  );
+
+  static const _style = TextStyle(
+    color: EditorColors.hint,
+    fontSize: AppFontSize.label,
+    height: 20 / AppFontSize.label,
+  );
+}
+
 /// One of a few choices, drawn as itself ([child]): a crop shape, a font, a
 /// collage layout. The chosen one has the teal edge.
 class EditorChoice extends StatelessWidget {

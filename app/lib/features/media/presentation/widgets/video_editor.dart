@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -12,9 +11,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
-import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
-import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
-import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
 import '../../data/image/image_processor_factory.dart';
@@ -27,14 +23,16 @@ import '../../domain/photo_edit.dart';
 import '../../domain/processing_cancellation.dart';
 import '../../domain/video_edit.dart';
 import 'photo_editor/editor_chrome.dart';
+import 'photo_editor/editor_controls.dart';
+import 'photo_editor/editor_frame.dart';
 import 'photo_editor/editor_shell.dart' show confirmDiscardEdits;
 import 'photo_editor.dart';
 import 'photo_editor/text_mode.dart';
+import 'video_editor/captions_panel.dart';
+import 'video_editor/cover_panel.dart';
 import 'video_editor/video_settings_sheet.dart';
 import 'video_editor/video_stage.dart';
 import 'video_editor/video_timeline.dart';
-
-part 'video_captions_panel.dart';
 
 /// A cover picture after the photo editor: the flattened [image] and the
 /// [edit] that made it.
@@ -74,8 +72,9 @@ Future<EditedCover?> editCoverInPhotoEditor(
 /// The longest clip that can be posted.
 const kMaxPostedVideo = Duration(minutes: 5);
 
-/// Opens X's `Edit video` screen on the clip at [path]: a full-screen sheet
-/// on a phone, a dialog on the tablet and desktop layouts.
+/// Opens the `Edit video` screen on the clip at [path]: a full-height sheet
+/// on a phone, the whole window on the tablet and desktop layouts
+/// ([showEditorWindow]).
 ///
 /// [initial] restores an earlier edit (its times refer to the same clip).
 /// Next returns the project. When [opening] (the editor opened right after
@@ -96,7 +95,25 @@ Future<VideoProject?> showVideoEditor(
   Future<Uint8List?> Function(String path, Duration at)? frameAt,
   CoverEditor? editCover,
 }) {
-  final inDialog = TabletModalHost.of(context) != null;
+  Widget editor(BuildContext _) => VideoEditorView(
+    path: path,
+    initial: initial,
+    opening: opening,
+    savedLabels: savedLabels,
+    transcribe: transcribe,
+    onSaveCopy: onSaveCopy,
+    player: player ?? pickedVideoController,
+    filmstrip: filmstrip ?? videoFilmstrip,
+    frameAt: frameAt ?? videoFrameAt,
+    editCover: editCover ?? editCoverInPhotoEditor,
+  );
+  if (TabletModalHost.of(context) != null) {
+    return showEditorWindow(
+      context,
+      semanticLabel: 'Edit video',
+      builder: editor,
+    );
+  }
   return showAppSheet<VideoProject>(
     context: context,
     semanticLabel: 'Edit video',
@@ -108,29 +125,17 @@ Future<VideoProject?> showVideoEditor(
       useSafeArea: true,
       useRootNavigator: true,
     ),
-    tabletDialogMaxWidth: 720,
-    builder: (_) => VideoEditorView(
-      path: path,
-      initial: initial,
-      opening: opening,
-      savedLabels: savedLabels,
-      transcribe: transcribe,
-      onSaveCopy: onSaveCopy,
-      player: player ?? pickedVideoController,
-      filmstrip: filmstrip ?? videoFilmstrip,
-      frameAt: frameAt ?? videoFrameAt,
-      editCover: editCover ?? editCoverInPhotoEditor,
-      expand: !inDialog,
-    ),
+    builder: editor,
   );
 }
 
-/// The tools that take over the screen.
+/// The tools. On a phone Settings is a sheet of its own.
 enum _Tool {
   trim('Trim'),
   captions('Captions'),
   text('Text'),
-  cover('Cover');
+  cover('Cover'),
+  settings('Settings');
 
   const _Tool(this.title);
   final String title;
@@ -150,7 +155,6 @@ class VideoEditorView extends StatefulWidget {
     required this.filmstrip,
     required this.frameAt,
     required this.editCover,
-    this.expand = false,
   });
 
   final String path;
@@ -167,9 +171,6 @@ class VideoEditorView extends StatefulWidget {
   final Future<Uint8List?> Function(String path, Duration at) frameAt;
   final CoverEditor editCover;
 
-  /// Fill the height the host gives (the phone sheet); else a fixed height.
-  final bool expand;
-
   @override
   State<VideoEditorView> createState() => _VideoEditorViewState();
 }
@@ -184,6 +185,12 @@ class _VideoEditorViewState extends State<VideoEditorView> {
 
   /// The edit as the editor opened it: Next or ✕ compare against it.
   VideoProject? _opened;
+
+  /// Keeps the picture's own state as the frame around it changes.
+  final _stageKey = GlobalKey();
+
+  /// The caption open for correction.
+  int? _caption;
 
   /// The open tool, and the edit as it was when the tool opened (Cancel).
   _Tool? _tool;
@@ -365,6 +372,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   }
 
   void _doneTool() {
+    _closeCaption();
     setState(() {
       _tool = null;
       _toolStart = null;
@@ -378,6 +386,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     final start = _toolStart;
     setState(() {
       if (start != null) _project = start;
+      _caption = null;
       _tool = null;
       _toolStart = null;
     });
@@ -467,6 +476,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   // ---- Captions ----------------------------------------------------------
 
   Future<void> _generateCaptions() async {
+    _closeCaption();
     final project = _project;
     final transcribe = widget.transcribe;
     if (project == null || transcribe == null || _busy) return;
@@ -529,6 +539,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   }
 
   Future<void> _importCaptions() async {
+    _closeCaption();
     await _run(() async {
       final file = await openFile(
         acceptedTypeGroups: const [
@@ -562,29 +573,52 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     }, failure: 'Could not import the captions.');
   }
 
-  Future<void> _reviewCaptions() async {
-    await _player.pause();
-    final captions = _project?.captions;
-    if (!mounted || captions == null || captions.isEmpty) return;
-    final edit = await _editCaption(context, captions);
-    if (!mounted || edit == null) return;
-    final (:index, :text) = edit;
-    final cue = captions[index];
+  void _setCaptions(List<VideoCaption> captions) {
     final current = _project;
-    if (current == null ||
-        index >= current.captions.length ||
-        current.captions[index] != cue) {
-      return;
-    }
-    final updated = [...current.captions];
-    if (text.isEmpty) {
-      updated.removeAt(index);
-    } else {
-      updated[index] = (start: cue.start, end: cue.end, text: text);
-    }
+    if (current == null) return;
     setState(
-      () => _project = current.copyWith(captions: List.unmodifiable(updated)),
+      () => _project = current.copyWith(captions: List.unmodifiable(captions)),
     );
+  }
+
+  /// Opens a caption for correction and shows its moment.
+  void _openCaption(int index) {
+    final captions = _project?.captions;
+    if (captions == null || _busy || index >= captions.length) return;
+    final cue = captions[index];
+    if (_tool != _Tool.captions) _open(_Tool.captions);
+    _closeCaption();
+    unawaited(_player.pause());
+    final at = _project!.captions.indexOf(cue);
+    setState(() => _caption = at < 0 ? null : at);
+    unawaited(_player.seekTo(cue.start));
+  }
+
+  void _typeCaption(String text) {
+    final index = _caption;
+    final captions = _project?.captions;
+    if (index == null || captions == null) return;
+    final cue = captions[index];
+    _setCaptions(
+      [...captions]..[index] = (start: cue.start, end: cue.end, text: text),
+    );
+  }
+
+  /// Ends a correction; a caption left empty goes.
+  void _closeCaption({bool remove = false}) {
+    final index = _caption;
+    final captions = _project?.captions;
+    if (index == null || captions == null) return;
+    final cue = captions[index];
+    final text = cue.text.trim();
+    final corrected = [...captions];
+    if (remove || text.isEmpty) {
+      corrected.removeAt(index);
+    } else {
+      corrected[index] = (start: cue.start, end: cue.end, text: text);
+    }
+    _caption = null;
+    _setCaptions(corrected);
   }
 
   // ---- Cover -------------------------------------------------------------
@@ -686,8 +720,8 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   // ---- Layout ------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
-    final body = PopScope<Object?>(
+  Widget build(BuildContext context) => EditorSurface(
+    child: PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
@@ -697,29 +731,119 @@ class _VideoEditorViewState extends State<VideoEditorView> {
         child: Scaffold(
           backgroundColor: EditorColors.background,
           resizeToAvoidBottomInset: false,
-          body: _tool == _Tool.text ? _textMode() : _screen(context),
+          body: EditorHost(
+            title: 'Edit video',
+            onClose: (finish) {
+              finish?.call();
+              unawaited(_close());
+            },
+            toolsWith: _rail,
+            onSave: !_canSave
+                ? null
+                : (finish) {
+                    finish();
+                    unawaited(_save());
+                  },
+            timeline: _project == null ? null : _timeline,
+            child: switch (_tool) {
+              null => _main(),
+              _Tool.text => _textMode(),
+              final tool => _toolFrame(tool),
+            },
+          ),
         ),
       ),
+    ),
+  );
+
+  Widget _main() {
+    final project = _project;
+    final canNext =
+        !_busy &&
+        ((project != null && !_tooLong) || (_failed && widget.opening));
+    return EditorLayout(
+      bar: (wide) => EditorTopBar(
+        leading: [
+          EditorRoundButton(
+            icon: Icons.close,
+            label: 'Cancel',
+            onPressed: _close,
+          ),
+        ],
+        title: 'Edit video',
+        saveAction: wide && _canSave ? _save : null,
+        saveEnabled: !_busy && project != null,
+        actionLabel: 'Next',
+        onAction: canNext ? _next : null,
+      ),
+      tools: _rail(() {}),
+      timeline: project == null ? null : _timeline,
+      stage: _stage(project),
+      panelTitle: 'This video',
+      panel: (context, wide) => project == null
+          ? const SizedBox.shrink()
+          : wide
+          ? _about(project)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._news(wide: false),
+                _phonePlayback(project),
+                EditorToolGrid(tools: _phoneTools()),
+              ],
+            ),
     );
-    final themed = Theme(
-      data: buildAppTheme(brightness: Brightness.dark),
-      child: Material(type: MaterialType.transparency, child: body),
-    );
-    final media = MediaQuery.sizeOf(context);
-    return ColoredBox(
-      color: EditorColors.background,
-      child: widget.expand
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
+  }
+
+  Widget _toolFrame(_Tool tool) {
+    final project = _project!;
+    return EditorFrame(
+      title: tool.title,
+      onCancel: _cancelTool,
+      onDone: _busy ? null : _doneTool,
+      timelineAcross: tool == _Tool.trim,
+      stage: _stage(project),
+      panel: (context, wide) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ..._news(wide: wide),
+          if (!wide && tool != _Tool.cover) _phonePlayback(project),
+          switch (tool) {
+            _Tool.trim => _trim(project, wide),
+            _Tool.captions => CaptionsPanel(
+              wide: wide,
+              captions: project.captions,
+              open: _caption,
+              languageCode: _language,
+              busy: _busy,
+              onLanguage: (code) => setState(() => _language = code),
+              onGenerate: widget.transcribe == null ? null : _generateCaptions,
+              onImport: _importCaptions,
+              onRemoveAll: () {
+                _caption = null;
+                _setCaptions(const []);
+              },
+              onOpen: _openCaption,
+              onText: _typeCaption,
+              onClose: _closeCaption,
+              onRemove: () => _closeCaption(remove: true),
+            ),
+            _Tool.cover => _cover(project, wide),
+            _Tool.settings => EditorSection(
+              wide: wide,
+              child: VideoContentSettings(
+                bits: project.labels,
+                onToggle: (bit) => setState(
+                  () => _project = _project!.copyWith(
+                    labels: _project!.labels ^ bit,
+                  ),
+                ),
               ),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: SizedBox(height: media.height, child: themed),
-              ),
-            )
-          : SizedBox(height: math.min(760, media.height * 0.9), child: themed),
+            ),
+            _Tool.text => const SizedBox.shrink(),
+          },
+        ],
+      ),
     );
   }
 
@@ -728,6 +852,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     return TextMode.over(
       initial: project.overlay,
       canvas: (context, field) => VideoStage(
+        key: _stageKey,
         player: _player,
         captions: project.captions,
         controls: field,
@@ -737,54 +862,6 @@ class _VideoEditorViewState extends State<VideoEditorView> {
         _doneTool();
       },
       onCancel: _cancelTool,
-    );
-  }
-
-  Widget _screen(BuildContext context) {
-    final project = _project;
-    final tool = _tool;
-    final changedInTool = tool != null && project != _toolStart;
-    final canNext =
-        !_busy &&
-        ((project != null && !_tooLong) || (_failed && widget.opening));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EditorTopBar(
-          leading: [
-            if (tool == null)
-              EditorRoundButton(
-                icon: Icons.close,
-                label: 'Cancel',
-                onPressed: _close,
-              )
-            else if (changedInTool)
-              _DarkPill(label: 'Cancel', onPressed: _cancelTool),
-          ],
-          title: tool?.title ?? 'Edit video',
-          actionLabel: tool == null ? 'Next' : 'Done',
-          onAction: tool == null
-              ? (canNext ? _next : null)
-              : (_busy ? null : _doneTool),
-        ),
-        Expanded(child: _stage(project)),
-        if (project != null && _tooLong)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Semantics(
-              liveRegion: true,
-              child: const Text(
-                'Trim the video to 5 minutes or less to post it.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: EditorColors.label,
-                  fontSize: AppFontSize.label,
-                ),
-              ),
-            ),
-          ),
-        if (project != null) ..._controls(project, tool),
-      ],
     );
   }
 
@@ -810,360 +887,464 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       );
     }
     final onMain = _tool == null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: VideoStage(
-        player: _player,
-        overlay: project.overlay,
-        captions: project.captions,
-        cover: _tool == _Tool.cover ? project.coverImage : null,
-        onOverlayChanged: onMain && !_busy ? _setOverlay : null,
-        onEditOverlay: onMain && !_busy ? () => _open(_Tool.text) : null,
-      ),
+    return VideoStage(
+      key: _stageKey,
+      player: _player,
+      overlay: project.overlay,
+      captions: project.captions,
+      cover: _tool == _Tool.cover ? project.coverImage : null,
+      onOverlayChanged: onMain && !_busy ? _setOverlay : null,
+      onEditOverlay: onMain && !_busy ? () => _open(_Tool.text) : null,
     );
   }
 
-  List<Widget> _controls(VideoProject project, _Tool? tool) {
-    final duration = _duration;
-    return [
-      if (tool != _Tool.cover) _playbackRow(project),
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-          tool == _Tool.trim ? 16 : 36,
-          4,
-          tool == _Tool.trim || tool == _Tool.cover ? 16 : 36,
-          8,
-        ),
-        child: switch (tool) {
-          _Tool.trim => TrimStrip(
-            frames: _frames,
-            range: project.range,
-            duration: duration,
-            onChanged: _setRange,
-            onChangeStart: () => unawaited(_player.pause()),
-            onChangeEnd: (_) =>
-                unawaited(_player.seekTo(_project!.range.start)),
-          ),
-          _Tool.cover => Row(
-            children: [
-              Expanded(
-                child: CoverStrip(
-                  frames: _frames,
-                  frame: project.coverFrame ?? project.range.start,
-                  range: project.range,
-                  duration: duration,
-                  onChanged: _busy ? null : _chooseCoverFrame,
-                ),
-              ),
-              const SizedBox(width: 12),
-              _UploadCoverButton(onPressed: _busy ? null : _uploadCover),
-            ],
-          ),
-          _ => ValueListenableBuilder<VideoPlayerValue>(
-            valueListenable: _player,
-            builder: (context, value, _) => PlaybackStrip(
-              frames: _frames,
-              position: value.position,
-              duration: duration,
-              onSeek: _busy ? null : (at) => unawaited(_player.seekTo(at)),
-            ),
-          ),
-        },
-      ),
-      if (tool == _Tool.cover)
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            _DarkPill(
-              label: 'Edit cover',
-              onPressed: _busy ? null : _editCover,
-            ),
-            if (project.coverImage != null)
-              _DarkPill(
-                label: 'Use a video frame',
-                onPressed: _busy
-                    ? null
-                    : () => _chooseCoverFrame(
-                        project.coverFrame ?? project.range.start,
-                      ),
-              ),
-          ],
-        ),
-      if (tool == _Tool.captions)
-        _VideoCaptionsPanel(
-          count: project.captions.length,
-          languageCode: _language,
-          onLanguage: (code) => setState(() => _language = code),
-          busy: _busy,
-          progress: _progress == null ? null : _progressLine(_progress!),
-          canGenerate: widget.transcribe != null,
-          onGenerate: _generateCaptions,
-          onImport: _importCaptions,
-          onReview: _reviewCaptions,
-          onRemove: () =>
-              setState(() => _project = project.copyWith(captions: const [])),
-        )
-      else if (tool != _Tool.cover)
-        _toolRow(tool),
-      if (_progress case final progress? when tool != _Tool.captions)
-        _progressLine(progress),
-      const SizedBox(height: 8),
-    ];
-  }
+  // ---- Tool buttons ------------------------------------------------------
 
-  Widget _playbackRow(VideoProject project) =>
-      ValueListenableBuilder<VideoPlayerValue>(
-        valueListenable: _player,
-        builder: (context, value, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              tooltip: value.isPlaying ? 'Pause' : 'Play',
-              iconSize: 32,
-              color: EditorColors.onButton,
-              icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
-              onPressed: _busy ? null : _togglePlayback,
-            ),
-            const SizedBox(width: 24),
-            IconButton(
-              tooltip: project.range.muted ? 'Unmute' : 'Mute',
-              iconSize: 28,
-              color: EditorColors.onButton,
-              icon: Icon(
-                project.range.muted
-                    ? Icons.volume_off_outlined
-                    : Icons.volume_up_outlined,
-              ),
-              onPressed: _busy ? null : _toggleMute,
-            ),
-          ],
-        ),
-      );
+  static const _icons = {
+    _Tool.trim: Icons.content_cut,
+    _Tool.captions: Icons.closed_caption_outlined,
+    _Tool.text: Icons.text_fields,
+    _Tool.cover: Icons.add_photo_alternate_outlined,
+    _Tool.settings: Icons.sell_outlined,
+  };
 
-  Widget _toolRow(_Tool? open) {
-    final enabled = !_busy;
-    Widget button(
-      IconData icon,
-      String label,
-      VoidCallback onPressed, {
-      bool selected = false,
-    }) => Expanded(
-      child: Center(
-        child: EditorToolButton(
-          icon: icon,
-          label: label,
-          selected: selected,
-          onPressed: enabled && (open == null || selected) ? onPressed : null,
-        ),
+  /// The tools beside the picture; choosing one keeps the open one's changes
+  /// ([finish]; null when they cannot be kept yet).
+  List<EditorTool> _rail(VoidCallback? finish) => [
+    for (final tool in _Tool.values)
+      EditorTool(
+        icon: _icons[tool]!,
+        label: tool.title,
+        selected: tool == _tool,
+        onPressed: _project == null || _busy || finish == null || tool == _tool
+            ? null
+            : () {
+                finish();
+                _open(tool);
+              },
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-      child: Row(
-        children: [
-          button(
-            Icons.content_cut,
-            'Trim',
-            open == _Tool.trim ? _doneTool : () => _open(_Tool.trim),
-            selected: open == _Tool.trim,
-          ),
-          button(
-            Icons.closed_caption_outlined,
-            'Captions',
-            () => _open(_Tool.captions),
-          ),
-          button(Icons.text_fields, 'Text', () => _open(_Tool.text)),
-          button(
-            Icons.add_photo_alternate_outlined,
-            'Cover',
-            () => _open(_Tool.cover),
-          ),
-          button(Icons.sell_outlined, 'Settings', _settings),
-          if (_canSave) button(Icons.download_outlined, 'Save', _save),
-        ],
-      ),
-    );
-  }
+  ];
 
-  Widget _progressLine(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-    child: Column(
-      children: [
-        Semantics(
+  List<EditorTool> _phoneTools() => [
+    for (final tool in _Tool.values)
+      EditorTool(
+        icon: _icons[tool]!,
+        label: tool.title,
+        onPressed: _busy
+            ? null
+            : tool == _Tool.settings
+            ? _settings
+            : () => _open(tool),
+      ),
+    if (_canSave)
+      EditorTool(
+        icon: Icons.download_outlined,
+        label: 'Save',
+        onPressed: _busy ? null : _save,
+      ),
+  ];
+
+  // ---- Panels ------------------------------------------------------------
+
+  /// What must be known whatever is open: a clip too long to post, and work
+  /// that is running.
+  List<Widget> _news({required bool wide}) => [
+    if (_tooLong)
+      EditorSection(
+        wide: wide,
+        child: Semantics(
           liveRegion: true,
           child: Text(
-            text,
+            'Trim the video to 5 minutes or less to post it.',
+            textAlign: wide ? TextAlign.start : TextAlign.center,
             style: const TextStyle(
               color: EditorColors.label,
               fontSize: AppFontSize.label,
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        const LinearProgressIndicator(
-          color: EditorColors.onButton,
-          backgroundColor: EditorColors.button,
-        ),
-      ],
-    ),
-  );
-}
-
-/// A dark grey pill (X's Cancel and the secondary actions).
-class _DarkPill extends StatelessWidget {
-  const _DarkPill({
-    required this.label,
-    this.onPressed,
-    this.icon,
-    this.trailingIcon = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData? icon;
-
-  /// The icon after the label (a menu's arrow); a pill with an icon after
-  /// it and no [onPressed] is a menu's face, drawn enabled.
-  final bool trailingIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null || trailingIcon;
-    final colour = EditorColors.onButton.withValues(alpha: enabled ? 1 : 0.4);
-    final iconWidget = icon == null
-        ? null
-        : Icon(icon, size: 20, color: colour);
-    final content = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (iconWidget != null && !trailingIcon) ...[
-          iconWidget,
-          const SizedBox(width: 6),
-        ],
-        Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            color: colour,
-            fontSize: AppFontSize.row,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (iconWidget != null && trailingIcon) ...[
-          const SizedBox(width: 2),
-          iconWidget,
-        ],
-      ],
-    );
-    final pill = Material(
-      color: EditorColors.button,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onPressed,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 72),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Center(widthFactor: 1, child: content),
-          ),
+      ),
+    if (_progress case final progress?)
+      EditorSection(
+        wide: wide,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                progress,
+                textAlign: wide ? TextAlign.start : TextAlign.center,
+                style: const TextStyle(
+                  color: EditorColors.label,
+                  fontSize: AppFontSize.label,
+                ),
+              ),
+            ),
+            const LinearProgressIndicator(
+              color: EditorColors.accent,
+              backgroundColor: EditorColors.button,
+            ),
+          ],
         ),
       ),
-    );
-    // A menu's face takes its semantics from the menu button around it.
-    if (trailingIcon && onPressed == null) return pill;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: pill,
-    );
-  }
-}
+  ];
 
-/// X's wide white action (`Generate captions`).
-class _WhitePill extends StatelessWidget {
-  const _WhitePill({required this.label, required this.icon, this.onPressed});
+  String _kept(VideoEdit range) => range.end - range.start == _duration
+      ? 'The whole video, ${videoLength(_duration)}.'
+      : '${videoLength(range.end - range.start)}, from '
+            '${videoMinutes(range.start)} to ${videoMinutes(range.end)}.';
 
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: enabled ? EditorColors.onButton : EditorColors.disabledPill,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+  /// Beside the video between tools: what will be posted.
+  Widget _about(VideoProject project) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ..._news(wide: true),
+      EditorNote(
+        title: 'Kept',
+        text: '${_kept(project.range)} A video can be up to 5 minutes.',
+      ),
+      const SizedBox(height: AppSpacing.md),
+      Row(
+        spacing: 14,
+        children: [
+          SizedBox(
+            width: 116,
+            height: 66,
+            child: CoverPreview(
+              image: project.coverImage,
+              at: project.coverFrame ?? project.range.start,
+              duration: _duration,
+              frames: _frames,
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: EditorColors.background),
-                const SizedBox(width: 10),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: EditorColors.background,
-                    fontSize: 18,
+                const Text(
+                  'Cover',
+                  style: TextStyle(
+                    color: EditorColors.onButton,
+                    fontSize: AppFontSize.label,
                     fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  project.coverImage != null && project.coverFrame == null
+                      ? 'Your picture'
+                      : 'Frame at ${videoMinutes(project.coverFrame ?? project.range.start)}',
+                  style: const TextStyle(
+                    color: EditorColors.hint,
+                    fontSize: AppFontSize.label,
                   ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
+      if (project.overlay != null) ...[
+        const SizedBox(height: AppSpacing.md),
+        const EditorNote(
+          title: 'Text on the video',
+          text:
+              'Drag it to move it, pinch or scroll to resize it. Drop it on '
+              'the bin to remove it.',
+        ),
+      ],
+    ],
+  );
+
+  Widget _trim(VideoProject project, bool wide) {
+    final range = project.range;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EditorSection(
+          wide: wide,
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final (name, value) in [
+                ('Starts', videoClock(range.start)),
+                ('Ends', videoClock(range.end)),
+                ('Length', videoLength(range.end - range.start)),
+              ])
+                Expanded(
+                  child: _Reading(name: name, value: value),
+                ),
+            ],
+          ),
+        ),
+        EditorHint(
+          'Drag either end to choose what to keep. A video can be up to 5 '
+          'minutes.',
+          wide: wide,
+        ),
+      ],
+    );
+  }
+
+  Widget _cover(VideoProject project, bool wide) {
+    final at = project.coverFrame ?? project.range.start;
+    final edit = EditorPill(
+      label: 'Edit cover',
+      icon: Icons.edit_outlined,
+      light: true,
+      onPressed: _busy ? null : _editCover,
+    );
+    final upload = EditorPill(
+      label: 'Upload new',
+      icon: Icons.upload_outlined,
+      onPressed: _busy ? null : _uploadCover,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide)
+          EditorSection(
+            wide: wide,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.sm,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CoverPreview(
+                        image: project.coverImage,
+                        at: at,
+                        duration: _duration,
+                        frames: _frames,
+                        frameAt: (at) => widget.frameAt(widget.path, at),
+                      ),
+                      const Center(child: _PlayMark()),
+                    ],
+                  ),
+                ),
+                const Text(
+                  'How it looks before the video plays',
+                  style: TextStyle(
+                    color: EditorColors.hint,
+                    fontSize: AppFontSize.caption,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          EditorSection(
+            wide: wide,
+            child: Padding(
+              padding: const EdgeInsets.only(top: CoverStrip.labelRoom),
+              child: _coverStrip(project),
+            ),
+          ),
+        EditorSection(
+          wide: wide,
+          child: wide
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.sm,
+                  children: [edit, upload, ?_backToFrame(project)],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Row(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        Expanded(child: edit),
+                        Expanded(child: upload),
+                      ],
+                    ),
+                    ?_backToFrame(project),
+                  ],
+                ),
+        ),
+        EditorHint(
+          'Drag along the ${wide ? 'timeline' : 'strip'} to choose a frame.',
+          wide: wide,
+        ),
+      ],
+    );
+  }
+
+  Widget? _backToFrame(VideoProject project) => project.coverImage == null
+      ? null
+      : EditorPill(
+          label: 'Use a video frame',
+          icon: Icons.movie_outlined,
+          onPressed: _busy
+              ? null
+              : () => _chooseCoverFrame(
+                  project.coverFrame ?? project.range.start,
+                ),
+        );
+
+  // ---- Strips ------------------------------------------------------------
+
+  VideoPlaybackRow _playback(VideoProject project, {String? keeping}) =>
+      VideoPlaybackRow(
+        player: _player,
+        duration: _duration,
+        muted: project.range.muted,
+        onPlay: _busy ? null : _togglePlayback,
+        onMute: _busy ? null : _toggleMute,
+        keeping: keeping,
+      );
+
+  void _seek(Duration at) => unawaited(_player.seekTo(at));
+
+  Widget _coverStrip(VideoProject project) => CoverStrip(
+    frames: _frames,
+    frame: project.coverFrame ?? project.range.start,
+    range: project.range,
+    duration: _duration,
+    onChanged: _busy ? null : _chooseCoverFrame,
+  );
+
+  Widget _trimStrip(VideoProject project, Duration position) => TrimStrip(
+    frames: _frames,
+    position: position,
+    range: project.range,
+    duration: _duration,
+    onSeek: _busy ? null : _seek,
+    onChanged: _busy ? null : _setRange,
+    onChangeStart: () => unawaited(_player.pause()),
+    onChangeEnd: () => _seek(_project!.range.start),
+  );
+
+  /// The clip under the picture on a phone: playback, and the strip (with
+  /// Trim's handles).
+  Widget _phonePlayback(VideoProject project) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      0,
+      AppSpacing.md,
+      AppSpacing.md,
+    ),
+    child: Column(
+      spacing: AppSpacing.sm,
+      children: [
+        _playback(project),
+        ValueListenableBuilder(
+          valueListenable: _player,
+          builder: (context, value, _) => _tool == _Tool.trim
+              ? _trimStrip(project, value.position)
+              : PlaybackStrip(
+                  frames: _frames,
+                  position: value.position,
+                  duration: _duration,
+                  onSeek: _busy ? null : _seek,
+                ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _timeline(BuildContext context, {required bool short}) {
+    final project = _project!;
+    final range = project.range;
+    final kept = range.end - range.start;
+    final onMain = _tool == null;
+    return VideoTimeline(
+      player: _player,
+      playback: _playback(
+        project,
+        keeping: kept == _duration
+            ? 'Keeping the whole video'
+            : 'Keeping ${videoLength(kept)} of ${videoLength(_duration)}',
+      ),
+      strip: (position) => _tool == _Tool.cover
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: TrimStrip.handle),
+              child: _coverStrip(project),
+            )
+          : _trimStrip(project, position),
+      project: project,
+      duration: _duration,
+      short: short,
+      selectedCaption: _caption,
+      textOpen: _tool == _Tool.text,
+      // An open tool stays open: its own bars open, the others wait.
+      onCaption: !_busy && (onMain || _tool == _Tool.captions)
+          ? _openCaption
+          : null,
+      onText: !_busy && onMain ? () => _open(_Tool.text) : null,
     );
   }
 }
 
-/// Cover's `Upload new` square beside the strip.
-class _UploadCoverButton extends StatelessWidget {
-  const _UploadCoverButton({required this.onPressed});
+/// One of Trim's times.
+class _Reading extends StatelessWidget {
+  const _Reading({required this.name, required this.value});
 
-  final VoidCallback? onPressed;
+  final String name;
+  final String value;
 
   @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Upload new',
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        enabled: onPressed != null,
-        label: 'Upload new cover',
-        excludeSemantics: true,
-        child: Material(
-          color: EditorColors.onButton,
-          borderRadius: BorderRadius.circular(AppRadius.thumb),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.thumb),
-            onTap: onPressed,
-            child: const SizedBox(
-              width: kFilmstripHeight,
-              height: kFilmstripHeight,
-              child: Icon(
-                Icons.add_photo_alternate_outlined,
-                color: EditorColors.background,
-                size: 28,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smd,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: EditorColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name,
+            style: const TextStyle(
+              color: EditorColors.hint,
+              fontSize: AppFontSize.caption,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: EditorColors.onButton,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
+
+/// The play button a post shows over its cover.
+class _PlayMark extends StatelessWidget {
+  const _PlayMark();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: EditorColors.background.withValues(alpha: 0.66),
+      ),
+      child: const Icon(
+        Icons.play_arrow,
+        size: 28,
+        color: EditorColors.onButton,
+      ),
+    ),
+  );
 }

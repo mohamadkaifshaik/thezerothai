@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
@@ -12,44 +11,8 @@ import 'package:dzeroth/features/media/presentation/widgets/video_editor/video_s
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
-/// A player that never reaches the platform: it "loads" a 16:9 clip of
-/// [length] and keeps position, play state and volume in its value.
-class FakeVideoController extends VideoPlayerController {
-  FakeVideoController(this.length)
-    : super.networkUrl(Uri.parse('https://example.invalid/clip.mp4'));
-
-  final Duration length;
-
-  @override
-  Future<void> initialize() async {
-    value = value.copyWith(
-      isInitialized: true,
-      duration: length,
-      size: const Size(1920, 1080),
-    );
-  }
-
-  @override
-  Future<void> play() async => value = value.copyWith(isPlaying: true);
-
-  @override
-  Future<void> pause() async => value = value.copyWith(isPlaying: false);
-
-  @override
-  Future<void> seekTo(Duration position) async =>
-      value = value.copyWith(position: position);
-
-  @override
-  Future<void> setVolume(double volume) async =>
-      value = value.copyWith(volume: volume);
-
-  @override
-  Future<Duration?> get position async => value.position;
-}
+import '../../../../support/fakes/fake_video_controller.dart';
 
 class _Harness {
   VideoProject? result;
@@ -65,9 +28,13 @@ Future<_Harness> _open(
   Future<void> Function(VideoProject)? onSaveCopy,
   Future<Uint8List?> Function(String, Duration)? frameAt,
   CoverEditor? editCover,
+  Size size = const Size(400, 860),
+  double textScale = 1,
 }) async {
   final harness = _Harness();
-  tester.view.physicalSize = const Size(400, 860);
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -92,7 +59,10 @@ Future<_Harness> _open(
                   initial,
                   opening: opening,
                   onSaveCopy: onSaveCopy,
-                  player: (_) => FakeVideoController(length),
+                  player: (_) => FakeVideoController(
+                    Uri.parse('https://example.invalid/clip.mp4'),
+                    length: length,
+                  ),
                   filmstrip: (_, _, _) async => const <Uint8List>[],
                   frameAt: frameAt ?? (_, _) async => Uint8List(4),
                   editCover: editCover ?? (_, _, _) async => null,
@@ -141,14 +111,14 @@ void main() {
     expect(harness.closed, isFalse);
   });
 
-  testWidgets('shows X\'s Edit video screen: ✕, Next, strip and tools', (
+  testWidgets('the Edit video screen: ✕, Next, time, strip and tools', (
     tester,
   ) async {
     await _open(tester);
     expect(find.text('Edit video'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     expect(find.bySemanticsLabel('Cancel'), findsOneWidget);
-    expect(find.text('0.0s/10s'), findsOneWidget);
+    expect(find.text('0:00.0 / 0:10'), findsOneWidget);
     for (final label in ['Trim', 'Captions', 'Text', 'Cover', 'Settings']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -207,7 +177,7 @@ void main() {
       ),
     );
     var h = await _open(tester, initial: initial, opening: false);
-    expect(find.text('1.0s/10s'), findsOneWidget);
+    expect(find.text('0:01.0 / 0:10'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(h.closed, isTrue);
@@ -223,8 +193,7 @@ void main() {
     await _tap(tester, 'Trim');
     expect(find.text('Done'), findsOneWidget);
     expect(find.text('10s'), findsOneWidget);
-    // Nothing changed yet: no Cancel.
-    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('0:10.0'), findsOneWidget);
 
     tester.semantics.increase(find.semantics.byLabel('Trim start'));
     await tester.pumpAndSettle();
@@ -325,12 +294,12 @@ void main() {
     final h = await _open(tester);
     await _tap(tester, 'Cover');
     expect(find.text('Cover'), findsWidgets);
-    expect(find.bySemanticsLabel('Upload new cover'), findsOneWidget);
+    expect(find.text('Upload new'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       tester.semantics.increase(find.semantics.byLabel('Cover frame'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('1.5s/10s'), findsOneWidget);
+    expect(find.text('0:01.5'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
@@ -417,47 +386,120 @@ void main() {
     expect(find.text("Couldn't open this frame. Try another."), findsOneWidget);
   });
 
-  testWidgets('cancel caption input across a keyboard resize preserves trim', (
-    tester,
-  ) async {
-    const initial = VideoProject(
-      range: (
-        start: Duration(seconds: 1),
-        end: Duration(seconds: 8),
-        muted: false,
-      ),
-      captions: [
-        (
-          start: Duration(seconds: 2),
-          end: Duration(seconds: 4),
-          text: 'Original',
-        ),
-      ],
-    );
-    final h = await _open(tester, initial: initial);
+  const captioned = VideoProject(
+    range: (
+      start: Duration(seconds: 1),
+      end: Duration(seconds: 8),
+      muted: false,
+    ),
+    captions: [
+      (start: Duration(seconds: 2), end: Duration(seconds: 4), text: 'First'),
+      (start: Duration(seconds: 5), end: Duration(seconds: 6), text: 'Second'),
+    ],
+  );
+
+  testWidgets('Cancel in Captions across a keyboard resize drops the '
+      'correction and keeps the trim', (tester) async {
+    final h = await _open(tester, initial: captioned);
     await _tap(tester, 'Captions');
-    await _tap(tester, 'Review');
-    await tester.tap(find.text('Original'));
+    await tester.tap(find.text('First'));
     await tester.pumpAndSettle();
     addTearDown(tester.view.resetViewInsets);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AppDialog),
-        matching: find.byType(TextField),
-      ),
-      'Discard this',
-    );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(TextField)).bottom,
+      lessThanOrEqualTo(860 - 280),
+    );
+    await tester.enterText(find.byType(TextField), 'Discard this');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(h.result!.range, captioned.range);
+    expect(h.result!.captions, captioned.captions);
+  });
+
+  testWidgets('Captions are corrected in the list, one after another', (
+    tester,
+  ) async {
+    final h = await _open(tester, initial: captioned);
+    await _tap(tester, 'Captions');
+    expect(find.text('2 captions'), findsOneWidget);
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    // The video shows the caption's moment.
+    expect(find.text('0:02.0 / 0:10'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), ' First, corrected ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect(find.text('First, corrected'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Second, corrected');
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(h.result!.range, initial.range);
-    expect(h.result!.captions, initial.captions);
+    expect(h.result!.captions.map((c) => c.text), [
+      'First, corrected',
+      'Second, corrected',
+    ]);
+    expect(h.result!.captions.first.start, const Duration(seconds: 2));
+  });
+
+  testWidgets('a caption goes when emptied, or with its bin', (tester) async {
+    final h = await _open(tester, initial: captioned);
+    await _tap(tester, 'Captions');
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  ');
+    // Opening the next one drops the emptied one before it.
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 caption'), findsOneWidget);
+    expect(find.text('0:05.0 / 0:10'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove this caption'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import file'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(h.result!.captions, isEmpty);
+  });
+
+  testWidgets('Remove takes every caption', (tester) async {
+    final h = await _open(tester, initial: captioned);
+    await _tap(tester, 'Captions');
+    await _tap(tester, 'Remove all captions');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(h.result!.captions, isEmpty);
+  });
+
+  testWidgets('every tool fits a 320 x 568 phone at 2x text', (tester) async {
+    await _open(
+      tester,
+      initial: captioned,
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    for (final tool in ['Trim', 'Captions', 'Text', 'Cover']) {
+      final button = find.widgetWithText(EditorToolButton, tool);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tool);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Captions without a transcriber offers the file import', (
@@ -466,7 +508,7 @@ void main() {
     await _open(tester);
     await _tap(tester, 'Captions');
     expect(find.text('Import a caption file (SRT or WebVTT).'), findsOneWidget);
-    expect(find.text('Generate captions'), findsNothing);
+    expect(find.text('Generate'), findsNothing);
     expect(find.bySemanticsLabel('Import file'), findsOneWidget);
   });
 }

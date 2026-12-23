@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
@@ -49,14 +48,7 @@ Future<PhotoEditResult?> showPhotoEditor(
     picker: picker ?? PlatformImagePickerService(),
   );
   if (TabletModalHost.of(context) != null) {
-    return showEditorWindow(
-      context,
-      semanticLabel: label,
-      builder: (context) => ColoredBox(
-        color: AppColors.photoBackground,
-        child: SafeArea(child: editor(context)),
-      ),
-    );
+    return showEditorWindow(context, semanticLabel: label, builder: editor);
   }
   return showAppSheet<PhotoEditResult>(
     context: context,
@@ -154,26 +146,6 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
             onSaveToGallery: widget.onSaveToGallery,
             picker: widget.picker,
           );
-    final themed = Theme(
-      data: buildAppTheme(brightness: Brightness.dark),
-      child: Material(type: MaterialType.transparency, child: content),
-    );
-    // Neither the sheet nor the window lifts for the keyboard by itself.
-    return ColoredBox(
-      color: AppColors.photoBackground,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: MediaQuery.removeViewInsets(
-          context: context,
-          removeBottom: true,
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height,
-            child: themed,
-          ),
-        ),
-      ),
-    );
+    return EditorSurface(child: content);
   }
 }

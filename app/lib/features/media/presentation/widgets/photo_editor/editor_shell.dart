@@ -490,42 +490,15 @@ class _EditorShellState extends State<EditorShell> {
           },
         ),
       ),
-      Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          border: Border.all(color: EditorColors.line),
-          borderRadius: BorderRadius.circular(AppRadius.field),
-        ),
-        child: const Text.rich(
-          TextSpan(
-            style: TextStyle(
-              color: EditorColors.hint,
-              fontSize: AppFontSize.label,
-              height: 20 / AppFontSize.label,
-            ),
-            children: [
-              TextSpan(
-                text: 'Moving things\n',
-                style: TextStyle(
-                  color: EditorColors.onButton,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              TextSpan(
-                text:
-                    'Drag text or an added photo to move it, pinch or scroll '
-                    'to resize it. Drop it on the bin to remove it. Click '
-                    'text to change it.',
-              ),
-            ],
-          ),
-        ),
+      const EditorNote(
+        title: 'Moving things',
+        text:
+            'Drag text or an added photo to move it, pinch or scroll to '
+            'resize it. Drop it on the bin to remove it. Click text to '
+            'change it.',
       ),
     ],
   );
-
-  /// The room a tool's name needs.
-  static const double _nameWidth = 58;
 
   /// Under the photo on a phone: how to move what is on it while there is
   /// something, and every tool.
@@ -540,29 +513,7 @@ class _EditorShellState extends State<EditorShell> {
             wide: false,
           ),
         ),
-      LayoutBuilder(
-        builder: (context, box) {
-          // Six across, fewer where larger text would cut the names.
-          final name = MediaQuery.textScalerOf(context).scale(_nameWidth);
-          final across = (box.maxWidth / name).floor().clamp(3, 6);
-          return Wrap(
-            runSpacing: AppSpacing.smd,
-            children: [
-              for (final tool in _tools(save: true))
-                SizedBox(
-                  width: box.maxWidth / across - 0.01,
-                  child: Center(
-                    child: EditorToolButton(
-                      icon: tool.icon,
-                      label: tool.label,
-                      onPressed: tool.onPressed,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+      EditorToolGrid(tools: _tools(save: true)),
     ],
   );
 }

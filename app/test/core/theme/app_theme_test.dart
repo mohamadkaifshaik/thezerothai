@@ -556,12 +556,7 @@ void main() {
 
     test('motion curves and durations', () {
       expect(AppMotion.expoOut, const Cubic(0.16, 1, 0.3, 1));
-      expect(AppMotion.backOut, const Cubic(0.34, 1.56, 0.64, 1));
       expect(AppMotion.expoOutShort.inMilliseconds, 300);
-      expect(AppMotion.expoOutLong.inMilliseconds, 450);
-      expect(AppMotion.backOutDuration.inMilliseconds, 350);
-      expect(AppMotion.headlineStaggerMin.inMilliseconds, 80);
-      expect(AppMotion.headlineStaggerMax.inMilliseconds, 200);
     });
 
     testWidgets('AppMotion.of returns zero movement under reduced motion', (

@@ -1,32 +1,37 @@
-import '../../../../../core/theme/app_theme.dart';
-
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
-
-/// The strip's height, as X's.
-const double kFilmstripHeight = 64;
 
 /// The shortest selection Trim allows (the whole clip when shorter).
 const kMinimumTrim = Duration(milliseconds: 100);
 
-/// `5.0s/10s`: the position to a tenth, the length to the second.
-String videoCounter(Duration position, Duration length) =>
-    '${(position.inMilliseconds / 1000).toStringAsFixed(1)}s/'
-    '${(length.inMilliseconds / 1000).round()}s';
+/// How far a strip's screen-reader action moves.
+const _step = Duration(milliseconds: 500);
 
-/// A length as Trim's badge shows it: `7s`, or `7.4s` under a minute when
-/// not whole, `1:05` from a minute.
+/// A place in the clip, to a tenth: `0:12.0`.
+String videoClock(Duration at) {
+  final tenths = (at.inMilliseconds / 100).round();
+  return '${tenths ~/ 600}:${(tenths ~/ 10 % 60).toString().padLeft(2, '0')}'
+      '.${tenths % 10}';
+}
+
+/// A place in the clip, to the second: `0:42`.
+String videoMinutes(Duration at) {
+  final seconds = (at.inMilliseconds / 1000).round();
+  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// A length in words: `7s`, or `7.4s` under a minute when not whole, `1:05`
+/// from a minute.
 String videoLength(Duration length) {
-  if (length >= const Duration(minutes: 1)) {
-    final seconds = (length.inMilliseconds / 1000).round();
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  }
   final tenths = (length.inMilliseconds / 100).round();
+  if (tenths >= 600) return videoMinutes(length);
   return tenths % 10 == 0 ? '${tenths ~/ 10}s' : '${tenths / 10}s';
 }
 
@@ -40,61 +45,71 @@ class Filmstrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: ColoredBox(
-        color: EditorColors.button,
-        child: frames.isEmpty
-            ? const SizedBox.expand()
-            : Row(
-                children: [
-                  for (final frame in frames)
-                    Expanded(
-                      child: Image.memory(
-                        frame,
-                        fit: BoxFit.cover,
-                        height: kFilmstripHeight,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
+        child: ColoredBox(
+          color: EditorColors.button,
+          child: frames.isEmpty
+              ? const SizedBox.expand()
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final frame in frames)
+                      Expanded(
+                        child: Image.memory(
+                          frame,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }
 }
 
-/// The time badge in a strip's corner.
-class _Badge extends StatelessWidget {
-  const _Badge(this.text);
+/// Where a place in a clip of [duration] is on a strip [width] wide.
+class _Scale {
+  _Scale(this.width, Duration duration)
+    : _total = math.max(1, duration.inMilliseconds);
 
-  final String text;
+  final double width;
+  final int _total;
 
-  // The strip's own semantics value says the same.
+  double at(Duration time) =>
+      (time.inMilliseconds / _total).clamp(0.0, 1.0) * width;
+
+  Duration time(double x) => Duration(
+    milliseconds: (width <= 0 ? 0 : (x / width).clamp(0.0, 1.0) * _total)
+        .round(),
+  );
+}
+
+/// The white line at the shown moment, over a strip.
+class _Playhead extends StatelessWidget {
+  const _Playhead();
+
+  static const double width = 4;
+
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: _box());
-
-  Widget _box() => DecoratedBox(
-    decoration: BoxDecoration(
-      color: EditorColors.background.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(AppRadius.tag),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Text(
-        text,
-        textScaler: TextScaler.noScaling,
-        style: const TextStyle(
-          color: EditorColors.onButton,
-          fontSize: AppFontSize.small,
-          fontWeight: FontWeight.w700,
-        ),
+  Widget build(BuildContext context) => const IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: EditorColors.onButton,
+        borderRadius: BorderRadius.all(Radius.circular(2)),
+        boxShadow: [
+          BoxShadow(color: EditorColors.background, spreadRadius: 1.5),
+        ],
       ),
     ),
   );
 }
 
-/// The main screen's strip: the frames, a white playhead at [position] and
-/// the `5.0s/10s` counter. A drag or tap seeks ([onSeek]).
+/// A strip that shows [position] and moves it on a drag or a tap
+/// ([onSeek]).
 class PlaybackStrip extends StatelessWidget {
   const PlaybackStrip({
     super.key,
@@ -111,53 +126,42 @@ class PlaybackStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onSeek = this.onSeek;
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final total = math.max(1, duration.inMilliseconds);
-        final t = (position.inMilliseconds / total).clamp(0.0, 1.0);
-        void seek(double dx) => onSeek?.call(
-          Duration(
-            milliseconds: ((dx / width).clamp(0.0, 1.0) * total).round(),
-          ),
-        );
+      builder: (context, box) {
+        final scale = _Scale(box.maxWidth, duration);
+        String clock(Duration at) =>
+            '${videoClock(at)} of ${videoMinutes(duration)}';
+        final later = _within(position + _step, Duration.zero, duration);
+        final earlier = _within(position - _step, Duration.zero, duration);
         return Semantics(
           slider: true,
           label: 'Video position',
-          value: videoCounter(position, duration),
+          value: clock(position),
+          increasedValue: clock(later),
+          decreasedValue: clock(earlier),
+          onIncrease: onSeek == null ? null : () => onSeek(later),
+          onDecrease: onSeek == null ? null : () => onSeek(earlier),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: onSeek == null ? null : (d) => seek(d.localPosition.dx),
+            onTapDown: onSeek == null
+                ? null
+                : (d) => onSeek(scale.time(d.localPosition.dx)),
             onHorizontalDragUpdate: onSeek == null
                 ? null
-                : (d) => seek(d.localPosition.dx),
+                : (d) => onSeek(scale.time(d.localPosition.dx)),
             child: SizedBox(
-              height: kFilmstripHeight,
+              height: AppPhotoEditor.timelineStrip,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.thumb),
-                      child: Filmstrip(frames: frames),
-                    ),
-                  ),
+                  Positioned.fill(child: Filmstrip(frames: frames)),
                   Positioned(
-                    left: 6,
-                    top: 6,
-                    child: _Badge(videoCounter(position, duration)),
-                  ),
-                  Positioned(
-                    left: (t * width - 2).clamp(0.0, math.max(0, width - 4)),
+                    left: scale.at(position) - _Playhead.width / 2,
                     top: -4,
                     bottom: -4,
-                    width: 4,
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: EditorColors.onButton,
-                        borderRadius: BorderRadius.all(Radius.circular(2)),
-                      ),
-                    ),
+                    width: _Playhead.width,
+                    child: const _Playhead(),
                   ),
                 ],
               ),
@@ -169,232 +173,129 @@ class PlaybackStrip extends StatelessWidget {
   }
 }
 
-/// Trim's strip: a white frame with ‹ › handles round the kept part of the
-/// clip, the rest dimmed, and its length above. Dragging a handle calls
-/// [onChanged] (start or end); [onChangeEnd] when it is let go.
-class TrimStrip extends StatefulWidget {
+Duration _within(Duration at, Duration first, Duration last) => at < first
+    ? first
+    : at > last
+    ? last
+    : at;
+
+/// A [PlaybackStrip] in a teal frame with ‹ › handles round the kept part of
+/// the clip, the rest dimmed. Dragging a handle calls [onChanged] (start or
+/// end); [onChangeEnd] when it is let go.
+class TrimStrip extends StatelessWidget {
   const TrimStrip({
     super.key,
     required this.frames,
+    required this.position,
     required this.range,
     required this.duration,
+    required this.onSeek,
     required this.onChanged,
     this.onChangeStart,
     this.onChangeEnd,
   });
 
   final List<Uint8List> frames;
+  final Duration position;
   final VideoEdit range;
   final Duration duration;
-  final ValueChanged<VideoEdit> onChanged;
+  final ValueChanged<Duration>? onSeek;
+  final ValueChanged<VideoEdit>? onChanged;
   final VoidCallback? onChangeStart;
-
-  /// Called with true when the start moved, false for the end.
-  final ValueChanged<bool>? onChangeEnd;
+  final VoidCallback? onChangeEnd;
 
   /// Each handle's width; the frames sit between the handles' outer edges.
   static const double handle = 20;
 
-  @override
-  State<TrimStrip> createState() => _TrimStripState();
-}
-
-class _TrimStripState extends State<TrimStrip> {
-  /// The handle being dragged: true for the start.
-  bool? _dragging;
-
-  Duration get _minimum =>
-      widget.duration < kMinimumTrim ? widget.duration : kMinimumTrim;
-
   void _set({Duration? start, Duration? end}) {
-    final r = widget.range;
-    var s = start ?? r.start;
-    var e = end ?? r.end;
-    if (start != null) {
-      s = Duration(
-        milliseconds: s.inMilliseconds.clamp(
-          0,
-          math.max(0, (e - _minimum).inMilliseconds),
-        ),
-      );
-    }
-    if (end != null) {
-      e = Duration(
-        milliseconds: e.inMilliseconds.clamp(
-          (s + _minimum).inMilliseconds,
-          widget.duration.inMilliseconds,
-        ),
-      );
-    }
-    if (s == r.start && e == r.end) return;
-    widget.onChanged((start: s, end: e, muted: r.muted));
+    final minimum = duration < kMinimumTrim ? duration : kMinimumTrim;
+    final next = (
+      start: start == null
+          ? range.start
+          : _within(start, Duration.zero, range.end - minimum),
+      end: end == null
+          ? range.end
+          : _within(end, range.start + minimum, duration),
+      muted: range.muted,
+    );
+    if (next != range) onChanged?.call(next);
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) {
-        const h = TrimStrip.handle;
-        final strip = math.max(1.0, constraints.maxWidth - 2 * h);
-        final total = math.max(1, widget.duration.inMilliseconds);
-        double xOf(Duration d) => h + d.inMilliseconds / total * strip;
-        Duration timeAt(double x) => Duration(
-          milliseconds: (((x - h) / strip).clamp(0.0, 1.0) * total).round(),
+      builder: (context, box) {
+        const h = handle;
+        final scale = _Scale(math.max(1, box.maxWidth - 2 * h), duration);
+        final left = scale.at(range.start);
+        final right = scale.at(range.end);
+        final dim = ColoredBox(
+          color: EditorColors.background.withValues(alpha: 0.65),
         );
-        final left = xOf(widget.range.start);
-        final right = xOf(widget.range.end);
-        final length = widget.range.end - widget.range.start;
-        const step = Duration(milliseconds: 500);
-
-        Widget handleAt({required bool start}) {
-          final at = start ? widget.range.start : widget.range.end;
-          return Positioned(
-            left: start ? left - h : right,
-            top: 0,
-            bottom: 0,
-            width: h,
-            child: Semantics(
-              slider: true,
-              label: start ? 'Trim start' : 'Trim end',
-              value: videoCounter(at, widget.duration),
-              increasedValue: videoCounter(at + step, widget.duration),
-              decreasedValue: videoCounter(
-                at > step ? at - step : Duration.zero,
-                widget.duration,
-              ),
-              onIncrease: () => start
-                  ? _set(start: widget.range.start + step)
-                  : _set(end: widget.range.end + step),
-              onDecrease: () => start
-                  ? _set(start: widget.range.start - step)
-                  : _set(end: widget.range.end - step),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (_) {
-                  setState(() => _dragging = start);
-                  widget.onChangeStart?.call();
-                },
-                onHorizontalDragUpdate: (d) {
-                  final box = context.findRenderObject() as RenderBox?;
-                  if (box == null) return;
-                  final x = box.globalToLocal(d.globalPosition).dx;
-                  final t = timeAt(start ? x + h / 2 : x - h / 2);
-                  start ? _set(start: t) : _set(end: t);
-                },
-                onHorizontalDragEnd: (_) {
-                  setState(() => _dragging = null);
-                  widget.onChangeEnd?.call(start);
-                },
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: EditorColors.onButton,
-                    borderRadius: BorderRadius.horizontal(
-                      left: start
-                          ? const Radius.circular(AppRadius.thumb)
-                          : Radius.zero,
-                      right: start
-                          ? Radius.zero
-                          : const Radius.circular(AppRadius.thumb),
-                    ),
-                  ),
-                  child: Icon(
-                    start ? Icons.chevron_left : Icons.chevron_right,
-                    size: 20,
-                    color: EditorColors.background,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
         return SizedBox(
-          height: kFilmstripHeight + 28,
+          height: AppPhotoEditor.timelineStrip,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // The kept length, over the middle of the selection.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 24,
-                child: Align(
-                  alignment: Alignment(
-                    ((left + right) / 2) / constraints.maxWidth * 2 - 1,
-                    0,
-                  ),
-                  child: Semantics(
-                    liveRegion: _dragging != null,
-                    child: Text(
-                      videoLength(length),
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(
-                        color: EditorColors.onButton,
-                        fontSize: AppFontSize.body,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
+              Positioned.fill(
                 left: h,
                 right: h,
-                top: 28,
-                height: kFilmstripHeight,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.tag),
-                  child: Filmstrip(frames: widget.frames),
+                child: PlaybackStrip(
+                  frames: frames,
+                  position: position,
+                  duration: duration,
+                  onSeek: onSeek,
                 ),
               ),
-              // The dimmed parts outside the selection.
-              Positioned(
+              Positioned.fill(
                 left: h,
-                width: math.max(0, left - h),
-                top: 28,
-                height: kFilmstripHeight,
-                child: ColoredBox(
-                  color: EditorColors.background.withValues(alpha: 0.65),
-                ),
-              ),
-              Positioned(
-                left: right,
-                width: math.max(0, h + strip - right),
-                top: 28,
-                height: kFilmstripHeight,
-                child: ColoredBox(
-                  color: EditorColors.background.withValues(alpha: 0.65),
-                ),
-              ),
-              // The selection's top and bottom edges.
-              Positioned(
-                left: left,
-                width: math.max(0, right - left),
-                top: 28,
-                height: kFilmstripHeight,
-                child: const IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.symmetric(
-                        horizontal: BorderSide(
-                          color: EditorColors.onButton,
-                          width: 3,
+                right: h,
+                child: IgnorePointer(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        width: left,
+                        top: 0,
+                        bottom: 0,
+                        child: dim,
+                      ),
+                      Positioned(
+                        left: right,
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: dim,
+                      ),
+                      Positioned(
+                        left: left,
+                        width: math.max(0, right - left),
+                        top: 0,
+                        bottom: 0,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.symmetric(
+                              horizontal: BorderSide(
+                                color: EditorColors.accent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
+              _handle(context, scale, start: true),
+              _handle(context, scale, start: false),
+              // Again over the dimmed parts and the frame.
               Positioned(
-                left: 0,
-                right: 0,
-                top: 28,
-                height: kFilmstripHeight,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [handleAt(start: true), handleAt(start: false)],
-                ),
+                left: h + scale.at(position) - _Playhead.width / 2,
+                top: -4,
+                bottom: -4,
+                width: _Playhead.width,
+                child: const _Playhead(),
               ),
             ],
           ),
@@ -402,11 +303,69 @@ class _TrimStripState extends State<TrimStrip> {
       },
     );
   }
+
+  Widget _handle(BuildContext context, _Scale scale, {required bool start}) {
+    const h = handle;
+    final at = start ? range.start : range.end;
+    final enabled = onChanged != null;
+    void move(Duration to) => start ? _set(start: to) : _set(end: to);
+    String clock(Duration at) =>
+        videoClock(_within(at, Duration.zero, duration));
+    return Positioned(
+      left: start ? scale.at(at) : h + scale.at(at),
+      top: 0,
+      bottom: 0,
+      width: h,
+      child: Semantics(
+        slider: true,
+        label: start ? 'Trim start' : 'Trim end',
+        value: clock(at),
+        increasedValue: clock(at + _step),
+        decreasedValue: clock(at - _step),
+        onIncrease: enabled ? () => move(at + _step) : null,
+        onDecrease: enabled ? () => move(at - _step) : null,
+        child: MouseRegion(
+          cursor: enabled
+              ? SystemMouseCursors.resizeLeftRight
+              : MouseCursor.defer,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: enabled
+                ? (_) => onChangeStart?.call()
+                : null,
+            onHorizontalDragUpdate: !enabled
+                ? null
+                : (d) {
+                    final box = context.findRenderObject() as RenderBox?;
+                    if (box == null) return;
+                    final x = box.globalToLocal(d.globalPosition).dx - h;
+                    move(scale.time(start ? x + h / 2 : x - h / 2));
+                  },
+            onHorizontalDragEnd: enabled ? (_) => onChangeEnd?.call() : null,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: EditorColors.accent,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(start ? AppRadius.thumb : 0),
+                  right: Radius.circular(start ? 0 : AppRadius.thumb),
+                ),
+              ),
+              child: Icon(
+                start ? Icons.chevron_left : Icons.chevron_right,
+                size: 20,
+                color: EditorColors.background,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-/// Cover's strip: the frames with a white box round the chosen frame
-/// ([frame]) showing its time; a drag or tap chooses another, kept inside
-/// [range] (the trimmed clip).
+/// Cover's strip: the frames with a teal box round the chosen frame
+/// ([frame]), its time above it ([labelRoom] over the strip); a drag or tap
+/// chooses another, kept inside [range] (the trimmed clip).
 class CoverStrip extends StatelessWidget {
   const CoverStrip({
     super.key,
@@ -423,50 +382,30 @@ class CoverStrip extends StatelessWidget {
   final Duration duration;
   final ValueChanged<Duration>? onChanged;
 
+  static const double labelRoom = 26;
   static const double _box = 56;
 
   @override
   Widget build(BuildContext context) {
+    final onChanged = this.onChanged;
+    Duration kept(Duration at) => _within(at, range.start, range.end);
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final total = math.max(1, duration.inMilliseconds);
-        final t = frame.inMilliseconds / total;
-        final double boxLeft = (t * width - _box / 2).clamp(
-          0.0,
-          math.max(0.0, width - _box),
-        );
-        void choose(double dx) {
-          final at = Duration(
-            milliseconds: ((dx / width).clamp(0.0, 1.0) * total).round(),
-          );
-          onChanged?.call(
-            at < range.start
-                ? range.start
-                : at > range.end
-                ? range.end
-                : at,
-          );
-        }
-
-        const step = Duration(milliseconds: 500);
-        Duration clamp(Duration d) => d < range.start
-            ? range.start
-            : d > range.end
-            ? range.end
-            : d;
+      builder: (context, box) {
+        final width = box.maxWidth;
+        final scale = _Scale(width, duration);
+        void choose(double dx) => onChanged?.call(kept(scale.time(dx)));
         return Semantics(
           slider: true,
           label: 'Cover frame',
-          value: videoCounter(frame, duration),
-          increasedValue: videoCounter(clamp(frame + step), duration),
-          decreasedValue: videoCounter(clamp(frame - step), duration),
+          value: videoClock(frame),
+          increasedValue: videoClock(kept(frame + _step)),
+          decreasedValue: videoClock(kept(frame - _step)),
           onIncrease: onChanged == null
               ? null
-              : () => onChanged!(clamp(frame + step)),
+              : () => onChanged(kept(frame + _step)),
           onDecrease: onChanged == null
               ? null
-              : () => onChanged!(clamp(frame - step)),
+              : () => onChanged(kept(frame - _step)),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: onChanged == null
@@ -476,38 +415,41 @@ class CoverStrip extends StatelessWidget {
                 ? null
                 : (d) => choose(d.localPosition.dx),
             child: SizedBox(
-              height: kFilmstripHeight,
+              height: AppPhotoEditor.timelineStrip,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.thumb),
-                      child: Filmstrip(frames: frames),
-                    ),
-                  ),
+                  Positioned.fill(child: Filmstrip(frames: frames)),
                   Positioned(
-                    left: boxLeft,
-                    top: -4,
+                    left: (scale.at(frame) - _box / 2).clamp(
+                      0.0,
+                      math.max(0.0, width - _box),
+                    ),
+                    top: -labelRoom,
                     bottom: -4,
                     width: _box,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: EditorColors.onButton,
-                          width: 3,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: labelRoom - 4,
+                          child: Center(child: _Time(videoClock(frame))),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.thumb),
-                      ),
+                        Expanded(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: EditorColors.accent,
+                                width: 3,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.thumb,
+                              ),
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  // On the box, as X's.
-                  Positioned(
-                    left: (boxLeft + 4)
-                        .clamp(4.0, math.max(4.0, width - 84))
-                        .toDouble(),
-                    top: 6,
-                    child: _Badge(videoCounter(frame, duration)),
                   ),
                 ],
               ),
@@ -517,4 +459,345 @@ class CoverStrip extends StatelessWidget {
       },
     );
   }
+}
+
+/// The time on a white tag; the strip's own semantics value says the same.
+class _Time extends StatelessWidget {
+  const _Time(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: EditorColors.onButton,
+        borderRadius: BorderRadius.circular(AppRadius.tag),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text(
+          text,
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            color: EditorColors.background,
+            fontSize: AppFontSize.small,
+            height: 18 / AppFontSize.small,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Play, Mute and the time; with [keeping] (how much is kept) at the end on
+/// a wide window.
+class VideoPlaybackRow extends StatelessWidget {
+  const VideoPlaybackRow({
+    super.key,
+    required this.player,
+    required this.duration,
+    required this.muted,
+    required this.onPlay,
+    required this.onMute,
+    this.keeping,
+  });
+
+  final VideoPlayerController player;
+  final Duration duration;
+  final bool muted;
+  final VoidCallback? onPlay;
+  final VoidCallback? onMute;
+  final String? keeping;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: player,
+    builder: (context, value, _) {
+      final time = Text.rich(
+        TextSpan(
+          text: videoClock(value.position),
+          children: [
+            TextSpan(
+              text: ' / ${videoMinutes(duration)}',
+              style: const TextStyle(
+                color: EditorColors.hint,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        style: const TextStyle(
+          color: EditorColors.onButton,
+          fontSize: AppFontSize.row,
+          fontWeight: FontWeight.w600,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      );
+      final fitted = FittedBox(fit: BoxFit.scaleDown, child: time);
+      return Row(
+        children: [
+          IconButton(
+            tooltip: value.isPlaying ? 'Pause' : 'Play',
+            iconSize: 28,
+            color: EditorColors.onButton,
+            icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+            onPressed: onPlay,
+          ),
+          IconButton(
+            tooltip: muted ? 'Unmute' : 'Mute',
+            iconSize: 24,
+            color: EditorColors.onButton,
+            icon: Icon(
+              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            ),
+            onPressed: onMute,
+          ),
+          if (keeping case final keeping?) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: AppSpacing.md,
+                children: [
+                  Flexible(child: fitted),
+                  Flexible(
+                    child: Text(
+                      keeping,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EditorColors.hint,
+                        fontSize: AppFontSize.label,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            Expanded(
+              child: Align(alignment: Alignment.centerRight, child: fitted),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+/// The timeline under the video on a wide window: playback, the strip with
+/// its trim handles (or the cover's box), each caption and the text at their
+/// times. [short] leaves the captions and the text out. The callbacks are
+/// null while the editor is busy.
+class VideoTimeline extends StatelessWidget {
+  const VideoTimeline({
+    super.key,
+    required this.player,
+    required this.playback,
+    required this.strip,
+    required this.project,
+    required this.duration,
+    required this.short,
+    this.selectedCaption,
+    this.textOpen = false,
+    required this.onCaption,
+    required this.onText,
+  });
+
+  final VideoPlayerController player;
+  final Widget playback;
+
+  /// The strip at the player's position.
+  final Widget Function(Duration position) strip;
+  final VideoProject project;
+  final Duration duration;
+  final bool short;
+  final int? selectedCaption;
+  final bool textOpen;
+  final ValueChanged<int>? onCaption;
+  final VoidCallback? onText;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = project.overlay?.text;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: EditorColors.sheet,
+        border: Border(top: BorderSide(color: EditorColors.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.smd,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppPhotoEditor.timelineNames + AppSpacing.sm,
+                right: TrimStrip.handle,
+              ),
+              child: playback,
+            ),
+            _row(
+              'Video',
+              ValueListenableBuilder(
+                valueListenable: player,
+                builder: (context, value, _) => strip(value.position),
+              ),
+            ),
+            if (!short) ...[
+              _bars('Captions', 'No captions yet', [
+                for (final (i, cue) in project.captions.indexed)
+                  _Bar(
+                    start: cue.start,
+                    end: cue.end,
+                    text: cue.text,
+                    label:
+                        'Caption ${videoClock(cue.start)} to '
+                        '${videoClock(cue.end)}: ${cue.text}',
+                    selected: i == selectedCaption,
+                    onTap: onCaption == null ? null : () => onCaption!(i),
+                  ),
+              ]),
+              _bars('Text', 'No text yet', [
+                if (text != null || textOpen)
+                  _Bar(
+                    start: project.range.start,
+                    end: project.range.end,
+                    text: text ?? 'New text',
+                    label: 'Text: ${text ?? 'New text'}',
+                    selected: textOpen,
+                    onTap: onText,
+                  ),
+              ]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String name, Widget child) => Row(
+    children: [
+      SizedBox(
+        width: AppPhotoEditor.timelineNames,
+        child: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _small.copyWith(
+            color: EditorColors.hint,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      Expanded(child: child),
+    ],
+  );
+
+  Widget _bars(String name, String none, List<_Bar> bars) => _row(
+    name,
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: TrimStrip.handle),
+      child: SizedBox(
+        height: AppPhotoEditor.timelineBar,
+        child: bars.isEmpty
+            ? Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  none,
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: _small.copyWith(color: EditorColors.hint),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, box) {
+                  final scale = _Scale(box.maxWidth, duration);
+                  return Stack(
+                    children: [
+                      for (final bar in bars)
+                        Positioned(
+                          left: scale.at(bar.start),
+                          width: math.max(
+                            8,
+                            scale.at(bar.end) - scale.at(bar.start),
+                          ),
+                          top: 0,
+                          bottom: 0,
+                          child: bar,
+                        ),
+                    ],
+                  );
+                },
+              ),
+      ),
+    ),
+  );
+
+  static const _small = TextStyle(fontSize: AppFontSize.caption);
+}
+
+/// A caption or the text on the timeline, as long as it is shown.
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.start,
+    required this.end,
+    required this.text,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Duration start;
+  final Duration end;
+  final String text;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    selected: selected,
+    label: label,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Material(
+      color: selected ? EditorColors.onButton : EditorColors.button,
+      borderRadius: BorderRadius.circular(AppRadius.tag),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: Text(
+              text,
+              maxLines: 1,
+              // Dots alone would fill a short bar.
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: selected ? EditorColors.background : EditorColors.label,
+                fontSize: AppFontSize.small,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

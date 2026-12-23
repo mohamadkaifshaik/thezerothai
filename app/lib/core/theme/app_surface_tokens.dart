@@ -176,6 +176,13 @@ abstract final class AppPhotoEditor {
   static const double panelDesktop = 368;
   static const double panelMaxShare = 0.55;
 
+  /// The video editor's timeline: the names of its rows, its film strip and
+  /// its caption and text bars. Under [shortWindow] only the strip shows.
+  static const double timelineNames = 76;
+  static const double timelineStrip = 64;
+  static const double timelineBar = 26;
+  static const double shortWindow = 560;
+
   /// A collage's empty cell, its `+`, and an unselected layout icon.
   static const Color emptyCell = Color(0xff151515);
   static const Color emptyCellIcon = Color(0xffa0a0a0);

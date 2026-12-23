@@ -32,6 +32,68 @@ class _VideoSettings extends StatelessWidget {
 
   final ValueNotifier<int> labels;
 
+  @override
+  Widget build(BuildContext context) => Material(
+    color: EditorColors.sheet,
+    child: SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: const Text(
+                      'Content settings',
+                      style: TextStyle(
+                        color: EditorColors.onButton,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                AppIconButton(
+                  icon: Icons.close,
+                  tooltip: 'Close',
+                  color: EditorColors.onButton,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ValueListenableBuilder(
+              valueListenable: labels,
+              builder: (context, bits, _) => VideoContentSettings(
+                bits: bits,
+                // The latest bits: two quick taps may share one frame.
+                onToggle: (bit) => labels.value ^= bit,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The content flags and the download permission of [bits], each a switch
+/// ([onToggle] with its bit).
+class VideoContentSettings extends StatelessWidget {
+  const VideoContentSettings({
+    super.key,
+    required this.bits,
+    required this.onToggle,
+  });
+
+  final int bits;
+  final ValueChanged<int> onToggle;
+
   static const _flags = [
     (VideoLabel.nudity, 'Nudity', Icons.checkroom_outlined),
     (VideoLabel.violence, 'Violence', Icons.sentiment_dissatisfied_outlined),
@@ -40,95 +102,40 @@ class _VideoSettings extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    const heading = TextStyle(
-      color: EditorColors.onButton,
-      fontSize: 19,
-      fontWeight: FontWeight.w800,
-    );
-    return Material(
-      color: EditorColors.sheet,
-      child: SafeArea(
-        top: false,
-        child: ValueListenableBuilder<int>(
-          valueListenable: labels,
-          builder: (context, bits, _) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: const Text(
-                          'Content settings',
-                          style: TextStyle(
-                            color: EditorColors.onButton,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    AppIconButton(
-                      icon: Icons.close,
-                      tooltip: 'Close',
-                      color: EditorColors.onButton,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const Divider(color: EditorColors.button, height: 16),
-                const SizedBox(height: 12),
-                Semantics(
-                  header: true,
-                  child: const Text('Content Flags', style: heading),
-                ),
-                const SizedBox(height: 4),
-                for (final (label, name, icon) in _flags)
-                  _row(name, icon, bits & label.bit != 0, (on) {
-                    // The latest bits: two quick taps may share one frame.
-                    final now = labels.value;
-                    labels.value = on ? now | label.bit : now & ~label.bit;
-                  }),
-                const SizedBox(height: 12),
-                Semantics(
-                  header: true,
-                  child: const Text('Permissions', style: heading),
-                ),
-                const SizedBox(height: 4),
-                _row(
-                  'Allow downloads',
-                  Icons.download_outlined,
-                  bits & kAllowVideoDownload != 0,
-                  (on) => labels.value = on
-                      ? labels.value | kAllowVideoDownload
-                      : labels.value & ~kAllowVideoDownload,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _heading('Content flags'),
+      for (final (label, name, icon) in _flags) _row(name, icon, label.bit),
+      const Divider(color: EditorColors.line, height: AppSpacing.xl),
+      _heading('Permissions'),
+      _row('Allow downloads', Icons.download_outlined, kAllowVideoDownload),
+    ],
+  );
 
-  Widget _row(
-    String label,
-    IconData icon,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) => Theme(
+  Widget _heading(String text) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: const TextStyle(
+        color: EditorColors.hint,
+        fontSize: AppFontSize.row,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
+  Widget _row(String label, IconData icon, int bit) => Theme(
     data: appViewerTheme,
-    child: SettingsRow(
-      icon: icon,
-      title: label,
-      toggled: value,
-      onTap: () => onChanged(!value),
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    child: Material(
+      type: MaterialType.transparency,
+      child: SettingsRow(
+        icon: icon,
+        title: label,
+        toggled: bits & bit != 0,
+        onTap: () => onToggle(bit),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      ),
     ),
   );
 }
