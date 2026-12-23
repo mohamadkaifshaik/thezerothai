@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../domain/edit_layer.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The editor's own colours ([AppPhotoEditor]): X's dark chrome over the
 /// photo.
@@ -20,12 +20,18 @@ abstract final class EditorColors {
   /// every sheet in the photo and video viewers.
   static const sheet = AppPhotoPanel.menu;
 
-  /// X's blue: the selected font chip and a dragged item's outline.
+  /// What is chosen, and a dragged item's outline.
   static const accent = AppPhotoEditor.accent;
+  static const chosen = AppPhotoEditor.chosen;
+  static const line = AppPhotoEditor.line;
+  static const edge = AppPhotoEditor.edge;
+  static const fieldEdge = AppPhotoEditor.fieldEdge;
+  static const hint = AppPhotoEditor.hint;
 }
 
-/// X's top bar: [leading] buttons, the centred [title] and the action pill
-/// (white; greyed when [onAction] is null).
+/// The editors' top bar: [leading] buttons, the centred [title], `Save to
+/// gallery` (with [saveAction]) and the action (teal; greyed when [onAction]
+/// is null).
 class EditorTopBar extends StatelessWidget {
   const EditorTopBar({
     super.key,
@@ -33,12 +39,16 @@ class EditorTopBar extends StatelessWidget {
     required this.title,
     this.actionLabel,
     this.onAction,
+    this.saveAction,
+    this.saveEnabled = true,
   });
 
   final List<Widget> leading;
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? saveAction;
+  final bool saveEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +59,7 @@ class EditorTopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         // The title stays centred on the bar whatever sits either side.
         child: SizedBox(
-          height: 60,
+          height: AppSpacing.minTapTarget,
           child: NavigationToolbar(
             centerMiddle: true,
             middleSpacing: 12,
@@ -80,7 +90,23 @@ class EditorTopBar extends StatelessWidget {
             ),
             trailing: label == null
                 ? null
-                : _Pill(label: label, onPressed: onAction),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpacing.sm,
+                    children: [
+                      if (saveAction != null)
+                        EditorPill(
+                          label: 'Save to gallery',
+                          icon: Icons.download_outlined,
+                          onPressed: saveEnabled ? saveAction : null,
+                        ),
+                      EditorPill(
+                        label: label,
+                        primary: true,
+                        onPressed: onAction,
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -88,52 +114,45 @@ class EditorTopBar extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.onPressed});
+/// The editors' pill: teal for the main action, the tools' grey for any
+/// other ([primary] false), white while [selected].
+class EditorPill extends StatelessWidget {
+  const EditorPill({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.primary = false,
+    this.selected = false,
+    this.stretch = false,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool primary;
+  final bool selected;
+  final bool stretch;
 
   @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: enabled ? EditorColors.onButton : EditorColors.disabledPill,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 72),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: EditorColors.background,
-                    fontSize: AppFontSize.row,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppPillButton(
+    label: label,
+    icon: icon,
+    variant: primary
+        ? AppButtonVariant.primary
+        : selected
+        ? AppButtonVariant.white
+        : AppButtonVariant.dark,
+    fill: primary || selected ? null : EditorColors.button,
+    disabledFill: EditorColors.button,
+    singleLine: true,
+    stretch: stretch,
+    onPressed: onPressed,
+  );
 }
 
-/// A 56 dp round button (the ✕, Undo, Eraser…): dark grey, or white with a
-/// black icon when [selected].
+/// A round button (the ✕): dark grey, or white with a black
+/// icon when [selected].
 class EditorRoundButton extends StatelessWidget {
   const EditorRoundButton({
     super.key,
@@ -160,7 +179,7 @@ class EditorRoundButton extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         child: SizedBox.square(
-          dimension: 56,
+          dimension: AppSpacing.minTapTarget,
           child: Material(
             color: selected ? EditorColors.onButton : EditorColors.button,
             shape: const CircleBorder(),
@@ -234,14 +253,15 @@ class EditorToolButton extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: TextStyle(
-                  color: EditorColors.label.withValues(alpha: alpha),
-                  fontSize: AppFontSize.small,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: EditorColors.label.withValues(alpha: alpha),
+                    fontSize: AppFontSize.small,
+                  ),
                 ),
               ),
             ],
@@ -250,225 +270,6 @@ class EditorToolButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// X's colour rail down the left of the photo: the ✕ first, then the 11
-/// swatches of [kEditorPalette]; the [selected] one ringed white.
-class PaletteRail extends StatelessWidget {
-  const PaletteRail({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-    required this.onClose,
-  });
-
-  final int? selected;
-  final ValueChanged<int> onSelected;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Dot(
-            label: 'Close',
-            color: EditorColors.button,
-            ringed: false,
-            onTap: onClose,
-            child: const Icon(
-              Icons.close,
-              size: 18,
-              color: EditorColors.onButton,
-            ),
-          ),
-          for (final (i, colour) in kEditorPalette.indexed)
-            _Dot(
-              label: colour.name,
-              color: Color(colour.argb),
-              ringed: i == selected,
-              onTap: () => onSelected(i),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({
-    required this.label,
-    required this.color,
-    required this.ringed,
-    required this.onTap,
-    this.child,
-  });
-
-  final String label;
-  final Color color;
-  final bool ringed;
-  final VoidCallback onTap;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final dot = Semantics(
-      button: true,
-      selected: ringed,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: ringed
-                      ? EditorColors.onButton
-                      : EditorColors.onButton.withValues(alpha: 0.3),
-                  width: ringed ? 3 : 1,
-                ),
-              ),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-    return child == null
-        ? dot
-        : Tooltip(message: label, excludeFromSemantics: true, child: dot);
-  }
-}
-
-/// A vertical slider, [max] at the top. When [tapered] the track widens
-/// towards the top and the thumb grows with the value (X's brush and text
-/// size).
-class EditorSizeSlider extends StatelessWidget {
-  const EditorSizeSlider({
-    super.key,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-    required this.label,
-    this.tapered = false,
-  });
-
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-  final String label;
-  final bool tapered;
-
-  static const double _width = 36;
-
-  /// Space above and below the track (the thumb's room).
-  static const double _inset = 14;
-
-  /// The height used when the parent leaves it unbounded.
-  static const double _fallbackHeight = 240;
-
-  double get _t => max <= min ? 0 : ((value - min) / (max - min)).clamp(0, 1);
-
-  @override
-  Widget build(BuildContext context) {
-    final step = (max - min) / 10;
-    String percent(double v) => max <= min
-        ? '0%'
-        : '${((v - min) / (max - min) * 100).clamp(0, 100).round()}%';
-    final up = (value + step).clamp(min, max);
-    final down = (value - step).clamp(min, max);
-    return Semantics(
-      slider: true,
-      label: label,
-      value: percent(value),
-      increasedValue: percent(up),
-      decreasedValue: percent(down),
-      onIncrease: () => onChanged(up),
-      onDecrease: () => onChanged(down),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final height = constraints.maxHeight.isFinite
-              ? constraints.maxHeight
-              : _fallbackHeight;
-          final track = height - 2 * _inset;
-          void at(double dy) {
-            final t = track <= 0
-                ? 0.0
-                : (1 - (dy - _inset) / track).clamp(0.0, 1.0);
-            onChanged(min + t * (max - min));
-          }
-
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragStart: (d) => at(d.localPosition.dy),
-            onVerticalDragUpdate: (d) => at(d.localPosition.dy),
-            onTapDown: (d) => at(d.localPosition.dy),
-            child: SizedBox(
-              width: _width,
-              height: height,
-              child: CustomPaint(
-                painter: _SliderPainter(t: _t, tapered: tapered),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _SliderPainter extends CustomPainter {
-  const _SliderPainter({required this.t, required this.tapered});
-
-  final double t;
-  final bool tapered;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    const top = EditorSizeSlider._inset;
-    final bottom = size.height - EditorSizeSlider._inset;
-    final track = Paint()..color = EditorColors.onButton.withValues(alpha: 0.5);
-    if (tapered) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(cx - 6, top)
-          ..lineTo(cx + 6, top)
-          ..lineTo(cx + 1, bottom)
-          ..lineTo(cx - 1, bottom)
-          ..close(),
-        track,
-      );
-    } else {
-      canvas.drawRRect(
-        RRect.fromLTRBR(cx - 2, top, cx + 2, bottom, const Radius.circular(2)),
-        track,
-      );
-    }
-    final y = bottom - t * (bottom - top);
-    final radius = tapered ? 7 + 7 * t : 10.0;
-    canvas.drawCircle(
-      Offset(cx, y),
-      radius,
-      Paint()..color = EditorColors.onButton,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SliderPainter old) =>
-      old.t != t || old.tapered != tapered;
 }
 
 /// The round bin at the bottom centre while an item is dragged; red when

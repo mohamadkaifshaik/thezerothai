@@ -60,8 +60,7 @@ void main() {
     final h = await openText(tester);
     expect(find.text('Text'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
-    // X has no ✕ in Text mode.
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.text('Cancel'), findsOneWidget);
     await tester.enterText(field(), 'Hello');
     await tester.pump();
     final layer = onlyText(await doneAndNext(tester, h));
@@ -80,7 +79,7 @@ void main() {
     expect(h.result!.edit.markup, isNotNull);
   });
 
-  testWidgets('Text style cycles filled, plain, inverse, filled', (
+  testWidgets('the three styles are side by side: Filled, Plain, Inverse', (
     tester,
   ) async {
     final h = await openText(tester);
@@ -89,11 +88,11 @@ void main() {
     TextLook look() =>
         tester.state<TextModeState>(find.byType(TextMode)).layer.look;
     expect(look(), TextLook.filled);
-    await tapLabel(tester, 'Text style');
+    await tapLabel(tester, 'Plain');
     expect(look(), TextLook.plain);
-    await tapLabel(tester, 'Text style');
+    await tapLabel(tester, 'Inverse');
     expect(look(), TextLook.inverse);
-    await tapLabel(tester, 'Text style');
+    await tapLabel(tester, 'Filled');
     expect(look(), TextLook.filled);
     expect(onlyText(await doneAndNext(tester, h)).look, TextLook.filled);
     semantics.dispose();
@@ -105,7 +104,7 @@ void main() {
     final h = await openText(tester);
     final semantics = tester.ensureSemantics();
     await tester.enterText(field(), 'Hi');
-    await tapLabel(tester, 'Text colour');
+    expect(find.bySemanticsLabel('Text colour'), findsOneWidget);
     for (final colour in kEditorPalette) {
       expect(find.bySemanticsLabel(colour.name), findsOneWidget);
     }
@@ -114,12 +113,13 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the font chips show Aa; Poster sets the font', (tester) async {
+  testWidgets('the fonts have their names; Poster sets the font', (
+    tester,
+  ) async {
     final h = await openText(tester);
     final semantics = tester.ensureSemantics();
-    expect(find.text('Aa'), findsNWidgets(4));
     for (final font in TextFont.values) {
-      expect(find.bySemanticsLabel(font.label), findsOneWidget);
+      expect(find.text(font.label), findsOneWidget);
     }
     await tester.enterText(field(), 'Hi');
     await tapLabel(tester, 'Poster');
@@ -191,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(field(), 'Hey');
     final semantics = tester.ensureSemantics();
-    await tapLabel(tester, 'Text style');
+    await tapLabel(tester, 'Plain');
     semantics.dispose();
     final layer = onlyText(await doneAndNext(tester, h));
     expect(layer.text, 'Hey');
@@ -385,7 +385,7 @@ void main() {
           .focusNode
           .hasFocus;
       expect(focused(), isTrue);
-      for (final label in ['Text style', 'Poster', 'Text colour', 'Green']) {
+      for (final label in ['Plain', 'Poster', 'Green']) {
         await tapLabel(tester, label);
         expect(focused(), isTrue, reason: label);
       }

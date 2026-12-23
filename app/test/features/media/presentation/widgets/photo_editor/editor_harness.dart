@@ -4,8 +4,10 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_shell.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -136,3 +138,20 @@ Future<void> tapAndSettle(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
   await settleEditor(tester);
 }
+
+/// Opens a tool from the main screen by its name (the grid scrolls on a
+/// small phone).
+Future<void> openTool(WidgetTester tester, String label) async {
+  final tool = find.widgetWithText(EditorToolButton, label);
+  await tester.ensureVisible(tool);
+  await tester.pumpAndSettle();
+  await tester.tap(tool);
+  await tester.pumpAndSettle();
+}
+
+/// Whether the pill named [label] can be pressed.
+bool pillEnabled(WidgetTester tester, String label) =>
+    tester
+        .widget<AppPillButton>(find.widgetWithText(AppPillButton, label))
+        .onPressed !=
+    null;

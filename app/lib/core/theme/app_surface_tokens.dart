@@ -156,8 +156,25 @@ abstract final class AppPhotoEditor {
   /// The panels over the photo (Enhance's card, the filter strip).
   static const Color card = Color(0xff16181c);
 
-  /// X's blue: the selected font chip and a dragged item's outline.
-  static const Color accent = Color(0xff1d9bf0);
+  /// What is chosen and how far a slider is: the dark theme's teal, and the
+  /// mint under a chosen tile.
+  static const Color accent = AppPalette.tealElectric;
+  static const Color chosen = Color(0xff0e3b38);
+
+  /// Lines between the parts, the edge of a tile and of a field (3:1), and
+  /// the lines that explain.
+  static const Color line = Color(0xff2f3336);
+  static const Color edge = Color(0xff3e4347);
+  static const Color fieldEdge = Color(0xff7d848b);
+  static const Color hint = Color(0xffa3a8ae);
+
+  /// The tools at the picture's start and the settings at its end; the most
+  /// of the height the settings take under it.
+  static const double railTablet = 84;
+  static const double railDesktop = 96;
+  static const double panelTablet = 320;
+  static const double panelDesktop = 368;
+  static const double panelMaxShare = 0.55;
 
   /// A collage's empty cell, its `+`, and an unselected layout icon.
   static const Color emptyCell = Color(0xff151515);

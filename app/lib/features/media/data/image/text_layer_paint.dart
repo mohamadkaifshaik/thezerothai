@@ -19,7 +19,7 @@ const _black = AppPhotoEditor.black;
     TextLook.plain => (text: color, background: null),
     TextLook.inverse =>
       isWhite
-          ? (text: _white, background: _black)
+          ? (text: _black, background: _white)
           : (text: color, background: _white),
   };
 }

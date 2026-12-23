@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show DragStartBehavior, PointerScrollEvent, PointerSignalEvent;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/edit_layer.dart';
@@ -12,8 +14,9 @@ import 'layer_painter.dart';
 
 /// The main screen's canvas, whose texts and added photos are items: a tap
 /// on a text edits it ([onEditText] with its index in the layers); one
-/// finger drags an item, two pinch and turn it. While an item moves, the
-/// trash shows; let go over it to remove the item.
+/// finger drags an item, two pinch and turn it, and the mouse wheel over it
+/// resizes it. While an item moves, the trash shows; let go over it to
+/// remove the item.
 ///
 /// The moving item is drawn over the canvas (the original hidden) and goes
 /// into the session once, when the last finger lifts.
@@ -53,6 +56,9 @@ class _Move {
   EditLayer layer;
   Offset anchor = Offset.zero;
   bool overTrash = false;
+
+  /// The mouse wheel resizes it: it stays where it is, so there is no trash.
+  bool wheel = false;
 }
 
 class _CanvasItemsState extends State<CanvasItems> {
@@ -92,6 +98,11 @@ class _CanvasItemsState extends State<CanvasItems> {
   }
 
   void _down(PointerDownEvent event) {
+    // A press takes over from the wheel.
+    if (_move?.wheel ?? false) {
+      _wheelRest?.cancel();
+      _finish();
+    }
     _pointers.add(event.pointer);
     if (_move == null && _pressed == null) {
       _pressed = _itemAt(event.localPosition);
@@ -103,6 +114,38 @@ class _CanvasItemsState extends State<CanvasItems> {
     if (_pointers.isNotEmpty) return;
     _pressed = null;
     _finish();
+  }
+
+  /// The end of the wheel's turning: the size goes into the session then, not
+  /// at every notch.
+  Timer? _wheelRest;
+
+  @override
+  void dispose() {
+    _wheelRest?.cancel();
+    super.dispose();
+  }
+
+  void _wheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    if (_pointers.isNotEmpty) return;
+    var move = _move;
+    if (move == null) {
+      final item = _itemAt(event.localPosition);
+      if (item == null) return;
+      move = _Move(item)..wheel = true;
+    }
+    final factor = event.scrollDelta.dy < 0 ? 1.05 : 1 / 1.05;
+    final next = switch (move.layer) {
+      final TextLayer t => t.copyWith(scale: t.scale * factor),
+      final PhotoLayer p => p.copyWith(size: p.size * factor),
+      final other => other,
+    };
+    setState(() => _move = move!..layer = next);
+    _wheelRest?.cancel();
+    _wheelRest = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _finish();
+    });
   }
 
   void _tap(TapUpDetails details) {
@@ -258,6 +301,7 @@ class _CanvasItemsState extends State<CanvasItems> {
       key: const ValueKey('input'),
       child: Listener(
         onPointerDown: _down,
+        onPointerSignal: _wheel,
         onPointerUp: _up,
         onPointerCancel: _up,
         child: GestureDetector(
@@ -330,25 +374,26 @@ class _CanvasItemsState extends State<CanvasItems> {
             ),
           ),
         input,
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: CanvasItems.trashLift,
-          child: IgnorePointer(
-            child: Center(
-              child: SizedBox.square(
-                dimension: 64,
-                child: Center(child: TrashTarget(active: move.overTrash)),
+        if (!move.wheel)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: CanvasItems.trashLift,
+            child: IgnorePointer(
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: Center(child: TrashTarget(active: move.overTrash)),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
 }
 
-/// X's dashed blue frame round a moving item.
+/// The dashed frame round a moving item.
 class _DashedOutline extends CustomPainter {
   const _DashedOutline({
     required this.centre,

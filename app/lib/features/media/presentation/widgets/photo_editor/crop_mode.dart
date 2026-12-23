@@ -7,6 +7,8 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 import 'layer_painter.dart';
 
@@ -19,10 +21,10 @@ Key cropHandleKey(CropHandle handle) => ValueKey(('crop-handle', handle));
 /// Finds an edge handle (tests).
 Key cropEdgeKey(CropEdge edge) => ValueKey(('crop-edge', edge));
 
-/// X's Crop screen: the uncropped photo with the crop box, the presets
+/// The Crop tool: the uncropped photo with the crop box, the shapes
 /// `Original`, `Wide` and `Square`, and `Rotate`.
 ///
-/// Changes stay in the mode's working edit until Done ([onDone]); the ✕ and
+/// Changes stay in the mode's working edit until Done ([onDone]); Cancel and
 /// system back ([onCancel], called by the host's `PopScope`) drop them. Drag
 /// inside the box to pan the photo under it, pinch to zoom; drag a corner or
 /// edge handle to resize (keeping the selected preset's shape). When a handle
@@ -151,57 +153,84 @@ class _CropModeState extends State<CropMode>
   @override
   Widget build(BuildContext context) {
     final ready = widget.session.photo != null;
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
+    return EditorFrame(
+      title: 'Crop',
+      onCancel: widget.onCancel,
+      onDone: () => widget.onDone(_edit),
+      padStage: false,
+      stage: ColoredBox(
+        color: AppColors.photoBackground,
+        child: LayoutBuilder(
+          builder: (context, constraints) => _canvas(constraints.biggest),
+        ),
+      ),
+      panel: (context, wide) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EditorTopBar(
-            leading: [
-              EditorRoundButton(
-                icon: Icons.close,
-                label: 'Cancel',
-                onPressed: widget.onCancel,
-              ),
-            ],
-            title: 'Crop',
-            actionLabel: 'Done',
-            onAction: () => widget.onDone(_edit),
-          ),
-          Expanded(
-            child: ColoredBox(
-              color: AppColors.photoBackground,
-              child: LayoutBuilder(
-                builder: (context, constraints) => _canvas(constraints.biggest),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+          EditorSection(
+            wide: wide,
+            label: 'Shape',
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              spacing: AppSpacing.sm,
               children: [
-                for (final (preset, icon) in const [
-                  (CropPreset.original, Icons.crop_landscape),
-                  (CropPreset.wide, Icons.crop_16_9),
-                  (CropPreset.square, Icons.crop_square),
+                for (final (preset, size) in const [
+                  (CropPreset.original, Size(30, 22)),
+                  (CropPreset.wide, Size(34, 19)),
+                  (CropPreset.square, Size(24, 24)),
                 ])
-                  EditorRoundButton(
-                    icon: icon,
-                    label: preset.label,
-                    selected: preset == _preset,
-                    onPressed: ready ? () => _select(preset) : null,
+                  Expanded(
+                    child: EditorChoice(
+                      label: preset.label,
+                      selected: preset == _preset,
+                      onTap: ready ? () => _select(preset) : null,
+                      height: 76,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: AppSpacing.sm,
+                        children: [
+                          Container(
+                            width: size.width,
+                            height: size.height,
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: EditorColors.onButton,
+                                width: 2,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          Text(
+                            preset.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EditorColors.onButton,
+                              fontSize: AppFontSize.caption,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                EditorRoundButton(
-                  icon: Icons.rotate_90_degrees_ccw,
-                  label: 'Rotate',
-                  // Not under a collage: its cells would be laid out again
-                  // and every layer would leave what it covers (see
-                  // PhotoEdit.rotatedLeft).
-                  onPressed: ready && !_collage ? _rotate : null,
-                ),
               ],
             ),
+          ),
+          EditorSection(
+            wide: wide,
+            child: EditorPill(
+              label: 'Rotate',
+              icon: Icons.rotate_90_degrees_ccw,
+              stretch: true,
+              // Not under a collage: its cells would be laid out again and
+              // every layer would leave what it covers (see
+              // PhotoEdit.rotatedLeft).
+              onPressed: ready && !_collage ? _rotate : null,
+            ),
+          ),
+          EditorHint(
+            'Drag the photo to place it. Drag a corner to resize.',
+            wide: wide,
           ),
         ],
       ),

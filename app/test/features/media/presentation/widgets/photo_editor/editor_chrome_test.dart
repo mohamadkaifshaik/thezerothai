@@ -1,5 +1,6 @@
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,36 +15,40 @@ void main() {
     ),
   );
 
-  testWidgets('the palette rail: ✕ first, then 11 swatches', (tester) async {
-    int? picked;
-    var closed = false;
-    await pump(
+  for (final (wide, width) in [(false, 390.0), (true, 280.0)]) {
+    testWidgets('the 11 swatches, ${wide ? 'six across' : 'in one row'}', (
       tester,
-      SizedBox(
-        height: 800,
-        child: PaletteRail(
-          selected: 2,
-          onSelected: (i) => picked = i,
-          onClose: () => closed = true,
+    ) async {
+      int? picked;
+      await pump(
+        tester,
+        SizedBox(
+          width: width,
+          child: EditorSwatches(
+            label: 'Brush colour',
+            wide: wide,
+            selected: kEditorPalette[2].argb,
+            onSelected: (argb) => picked = argb,
+          ),
         ),
-      ),
-    );
-    for (final colour in kEditorPalette) {
-      expect(find.bySemanticsLabel(colour.name), findsOneWidget);
-    }
-    await tester.tap(find.bySemanticsLabel('Blue'));
-    expect(picked, 8);
-    await tester.tap(find.bySemanticsLabel('Close'));
-    expect(closed, isTrue);
-  });
+      );
+      final tops = {
+        for (final colour in kEditorPalette)
+          tester.getTopLeft(find.bySemanticsLabel(colour.name)).dy,
+      };
+      expect(tops, hasLength(wide ? 2 : 1));
+      await tester.tap(find.bySemanticsLabel('Blue'));
+      expect(picked, 0xff007aff);
+    });
+  }
 
-  testWidgets('the size slider: up is bigger', (tester) async {
+  testWidgets('the size slider: towards the end is bigger', (tester) async {
     var value = 5.0;
     await pump(
       tester,
       StatefulBuilder(
         builder: (context, setState) => SizedBox(
-          height: 240,
+          width: 240,
           child: EditorSizeSlider(
             value: value,
             min: 0,
@@ -55,10 +60,10 @@ void main() {
         ),
       ),
     );
-    await tester.drag(find.byType(EditorSizeSlider), const Offset(0, -60));
+    await tester.drag(find.byType(EditorSizeSlider), const Offset(60, 0));
     await tester.pump();
     expect(value, greaterThan(5));
-    await tester.drag(find.byType(EditorSizeSlider), const Offset(0, 400));
+    await tester.drag(find.byType(EditorSizeSlider), const Offset(-400, 0));
     await tester.pump();
     expect(value, 0);
     expect(find.bySemanticsLabel('Brush size'), findsOneWidget);
@@ -71,7 +76,7 @@ void main() {
     await pump(
       tester,
       SizedBox(
-        height: 240,
+        width: 240,
         child: EditorSizeSlider(
           value: value,
           min: 0,
@@ -82,30 +87,13 @@ void main() {
       ),
     );
     final rect = tester.getRect(find.byType(EditorSizeSlider));
-    // The painted track runs from 14 below the top to 14 above the bottom.
-    await tester.tapAt(Offset(rect.center.dx, rect.top + 14));
+    // The painted track starts and ends 14 inside.
+    await tester.tapAt(Offset(rect.right - 14, rect.center.dy));
     expect(value, closeTo(10, 1e-9));
-    await tester.tapAt(Offset(rect.center.dx, rect.bottom - 14));
+    await tester.tapAt(Offset(rect.left + 14, rect.center.dy));
     expect(value, closeTo(0, 1e-9));
     await tester.tapAt(rect.center);
     expect(value, closeTo(5, 1e-9));
-  });
-
-  testWidgets('the size slider fits an unbounded height', (tester) async {
-    await pump(
-      tester,
-      SingleChildScrollView(
-        child: EditorSizeSlider(
-          value: 1,
-          min: 0,
-          max: 2,
-          label: 'Text size',
-          onChanged: (_) {},
-        ),
-      ),
-    );
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(EditorSizeSlider)).height, 240);
   });
 
   testWidgets('the top bar centres the title without leading buttons', (
@@ -141,7 +129,7 @@ void main() {
     );
     final icon = tester.widget<Icon>(find.byIcon(Icons.undo));
     expect(icon.color, Colors.black);
-    expect(tester.getSize(find.byType(EditorRoundButton)), const Size(56, 56));
+    expect(tester.getSize(find.byType(EditorRoundButton)), const Size(48, 48));
   });
 
   testWidgets('the trash target reads Drag here to delete', (tester) async {

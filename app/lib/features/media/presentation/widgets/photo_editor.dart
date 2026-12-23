@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
 import '../../domain/photo_edit.dart';
 import 'photo_editor/alt_text_mode.dart';
+import 'photo_editor/editor_frame.dart';
 import 'photo_editor/editor_session.dart';
 import 'photo_editor/editor_shell.dart';
 
@@ -20,8 +20,8 @@ class PhotoEditResult {
   final String altText;
 }
 
-/// Opens X's photo editor: a full-screen sheet on a phone, a dialog on the
-/// tablet and desktop layouts (the app's sheet mapping, `showAppSheet`).
+/// Opens the photo editor: a full-height sheet on a phone, the whole window
+/// on the tablet and desktop layouts ([showEditorWindow]).
 /// Returns the edit and alt text on Next, or null on ✕, Discard or dismiss.
 ///
 /// [source] is the unedited, oriented photo (the cubit's `previewOf`, at most
@@ -38,10 +38,29 @@ Future<PhotoEditResult?> showPhotoEditor(
   Future<void> Function(PhotoEdit)? onSaveToGallery,
   ImagePickerService? picker,
 }) {
-  final inDialog = TabletModalHost.of(context) != null;
+  final label = isGif ? 'Edit GIF' : 'Edit image';
+  Widget editor(BuildContext context) => PhotoEditorView(
+    source: isGif ? null : source,
+    preview: preview,
+    initialEdit: initialEdit,
+    initialAlt: initialAlt,
+    warning: warning,
+    onSaveToGallery: onSaveToGallery,
+    picker: picker ?? PlatformImagePickerService(),
+  );
+  if (TabletModalHost.of(context) != null) {
+    return showEditorWindow(
+      context,
+      semanticLabel: label,
+      builder: (context) => ColoredBox(
+        color: AppColors.photoBackground,
+        child: SafeArea(child: editor(context)),
+      ),
+    );
+  }
   return showAppSheet<PhotoEditResult>(
     context: context,
-    semanticLabel: isGif ? 'Edit GIF' : 'Edit image',
+    semanticLabel: label,
     // A drag on the photo must never pull the sheet down.
     enableDrag: false,
     material: const MaterialSheetOptions(
@@ -50,17 +69,7 @@ Future<PhotoEditResult?> showPhotoEditor(
       useSafeArea: true,
       useRootNavigator: true,
     ),
-    tabletDialogMaxWidth: 720,
-    builder: (context) => PhotoEditorView(
-      source: isGif ? null : source,
-      preview: preview,
-      initialEdit: initialEdit,
-      initialAlt: initialAlt,
-      warning: warning,
-      onSaveToGallery: onSaveToGallery,
-      picker: picker ?? PlatformImagePickerService(),
-      expand: !inDialog,
-    ),
+    builder: editor,
   );
 }
 
@@ -77,7 +86,6 @@ class PhotoEditorView extends StatefulWidget {
     this.warning,
     this.onSaveToGallery,
     required this.picker,
-    this.expand = false,
   });
 
   final Uint8List? source;
@@ -87,10 +95,6 @@ class PhotoEditorView extends StatefulWidget {
   final String? warning;
   final Future<void> Function(PhotoEdit)? onSaveToGallery;
   final ImagePickerService picker;
-
-  /// Fill the height the host gives (the phone sheet); else a fixed height
-  /// (dialogs size to their content).
-  final bool expand;
 
   @override
   State<PhotoEditorView> createState() => _PhotoEditorViewState();
@@ -154,23 +158,22 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
       data: buildAppTheme(brightness: Brightness.dark),
       child: Material(type: MaterialType.transparency, child: content),
     );
-    final media = MediaQuery.sizeOf(context);
+    // Neither the sheet nor the window lifts for the keyboard by itself.
     return ColoredBox(
       color: AppColors.photoBackground,
-      child: widget.expand
-          // The sheet does not lift for the keyboard by itself. Lifted, the
-          // keyboard no longer covers it: Text mode must not lift again.
-          ? Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: MediaQuery.removeViewInsets(
-                context: context,
-                removeBottom: true,
-                child: SizedBox(height: media.height, child: themed),
-              ),
-            )
-          : SizedBox(height: math.min(720, media.height * 0.85), child: themed),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: true,
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height,
+            child: themed,
+          ),
+        ),
+      ),
     );
   }
 }

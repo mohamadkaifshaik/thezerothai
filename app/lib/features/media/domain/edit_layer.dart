@@ -29,14 +29,7 @@ enum TextFont {
 }
 
 /// How text is drawn: on a filled pill, plain, or with the colours swapped.
-enum TextLook {
-  filled,
-  plain,
-  inverse;
-
-  /// The look after a tap on `Text style`: filled → plain → inverse → filled.
-  TextLook get next => values[(index + 1) % values.length];
-}
+enum TextLook { filled, plain, inverse }
 
 /// How a redaction is drawn: a coarse mosaic or an opaque black box.
 enum RedactStyle { blur, box }

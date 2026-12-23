@@ -1,19 +1,20 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 
 /// Which brush [BrushMode] is: X's Draw or Blur.
 enum BrushKind { draw, blur }
 
-/// X's Draw and Blur screens: the photo, drawn on with one finger, and the
-/// brush controls down the left.
+/// The Draw and Blur tools: the photo, drawn on with one finger or the mouse,
+/// and the brush's settings.
 ///
 /// Draw paints [StrokeLayer]s in the `Brush colour` (Red at first) or, with
 /// `Eraser` on, erases earlier strokes; Blur paints [PixelateStroke]s.
@@ -21,9 +22,8 @@ enum BrushKind { draw, blur }
 /// (Draw's newest [StrokeLayer], Blur's newest [PixelateStroke]), earlier
 /// visits' included: strokes stay editable after Done, as in X. The changes
 /// paint live, through the same painter as the flattened PNG, and join the
-/// edit only on Done ([onDone]). X has no ✕ here: system back ([onCancel],
-/// called by the host's `PopScope`) drops them, leaving the edit as it was
-/// on entry.
+/// edit only on Done ([onDone]). Cancel and system back ([onCancel], called
+/// by the host's `PopScope`) drop them, leaving the edit as it was on entry.
 class BrushMode extends StatefulWidget {
   const BrushMode({
     super.key,
@@ -54,7 +54,6 @@ class _BrushModeState extends State<BrushMode> {
   Offset _last = Offset.zero;
 
   bool _eraser = false;
-  bool _palette = false;
   int _color = _red;
   late double _width = _sizes.initial;
 
@@ -63,11 +62,15 @@ class _BrushModeState extends State<BrushMode> {
   /// Points closer than this to the last one (logical px) are skipped.
   static const double _spacing = 1.5;
 
-  /// The rail's width and its top button.
-  static const double _rail = 44;
+  /// The photo's shorter side as it is on screen, for the dot that shows the
+  /// brush's real size.
+  final _shortSide = ValueNotifier<double>(0);
 
-  /// The slider's longest length.
-  static const double _sliderMax = 240;
+  @override
+  void dispose() {
+    _shortSide.dispose();
+    super.dispose();
+  }
 
   bool get _draw => widget.kind == BrushKind.draw;
 
@@ -149,55 +152,121 @@ class _BrushModeState extends State<BrushMode> {
       widget.onDone(widget.session.edit.withLook(layers: [..._layers]));
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EditorTopBar(
-            leading: [
-              if (_layers.any(_ownStroke))
-                EditorRoundButton(
-                  icon: Icons.undo,
-                  label: 'Undo',
-                  onPressed: _undo,
-                ),
-              if (_draw)
-                EditorRoundButton(
-                  icon: Icons.auto_fix_normal,
-                  label: 'Eraser',
-                  selected: _eraser,
-                  onPressed: () => setState(() => _eraser = !_eraser),
-                ),
-            ],
-            title: _draw ? 'Draw' : 'Blur',
-            actionLabel: 'Done',
-            onAction: _done,
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final rail = math.max(0.0, constraints.maxHeight - 16);
-                return Stack(
-                  children: [
-                    Positioned.fill(child: _canvas()),
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      width: _rail,
-                      height: rail,
-                      child: _palette ? _colours() : _controls(),
-                    ),
-                  ],
-                );
-              },
+  Widget build(BuildContext context) => EditorFrame(
+    title: _draw ? 'Draw' : 'Blur',
+    onCancel: widget.onCancel,
+    onDone: _done,
+    stage: _canvas(),
+    panel: _panel,
+  );
+
+  /// Draw's colours, the brush's size beside a dot of that size, then Undo
+  /// and Eraser.
+  Widget _panel(BuildContext context, bool wide) {
+    final sizes = _sizes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_draw)
+          EditorSection(
+            wide: wide,
+            label: 'Colour',
+            labelSpoken: false,
+            inset: false,
+            child: EditorSwatches(
+              label: 'Brush colour',
+              wide: wide,
+              selected: _color,
+              onSelected: (argb) => setState(() {
+                _color = argb;
+                // Picking a colour is to draw with it.
+                _eraser = false;
+              }),
             ),
           ),
-        ],
-      ),
+        EditorSection(
+          wide: wide,
+          label: 'Brush size',
+          labelSpoken: false,
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              SizedBox.square(
+                dimension: _dotBox,
+                child: Center(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _shortSide,
+                    builder: (context, side, _) {
+                      final size = (_width * side).clamp(2.0, _dotBox);
+                      return Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _draw && !_eraser ? Color(_color) : null,
+                          border: _draw && !_eraser && _color != _black
+                              ? null
+                              : Border.all(
+                                  color: EditorColors.onButton,
+                                  width: _draw && !_eraser ? 1 : 2,
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Expanded(
+                child: EditorSizeSlider(
+                  value: _width,
+                  min: sizes.min,
+                  max: sizes.max,
+                  label: 'Brush size',
+                  tapered: _draw,
+                  onChanged: (v) => setState(() => _width = v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        EditorSection(
+          wide: wide,
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(
+                child: EditorPill(
+                  label: 'Undo',
+                  icon: Icons.undo,
+                  onPressed: _layers.any(_ownStroke) ? _undo : null,
+                ),
+              ),
+              if (_draw)
+                Expanded(
+                  child: MergeSemantics(
+                    child: Semantics(
+                      selected: _eraser,
+                      child: EditorPill(
+                        label: 'Eraser',
+                        icon: Icons.auto_fix_normal,
+                        selected: _eraser,
+                        onPressed: () => setState(() => _eraser = !_eraser),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (!_draw)
+          EditorHint('Draw over anything you want pixelated.', wide: wide),
+      ],
     );
   }
+
+  /// The box the size dot is drawn in, and the most it shows.
+  static const double _dotBox = 44;
+  static const _black = 0xff000000;
 
   /// The photo with the strokes, taking one finger anywhere on the visible
   /// photo.
@@ -205,98 +274,27 @@ class _BrushModeState extends State<BrushMode> {
     final canvas = EditorCanvas(
       session: widget.session,
       edit: _working(),
-      overlay: (context, viewport) => Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) => _down(e, viewport),
-        onPointerMove: (e) => _move(e, viewport),
-        onPointerUp: (e) => _up(e, keep: true),
-        onPointerCancel: (e) => _up(e, keep: false),
-      ),
+      overlay: (context, viewport) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _shortSide.value = viewport.shortSide;
+        });
+        return MouseRegion(
+          cursor: SystemMouseCursors.precise,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => _down(e, viewport),
+            onPointerMove: (e) => _move(e, viewport),
+            onPointerUp: (e) => _up(e, keep: true),
+            onPointerCancel: (e) => _up(e, keep: false),
+          ),
+        );
+      },
     );
     if (_draw) return canvas;
     return Semantics(
       container: true,
       hint: 'Draw over areas to pixelate them',
       child: canvas,
-    );
-  }
-
-  Widget _colours() {
-    final i = kEditorPalette.indexWhere((c) => c.argb == _color);
-    return PaletteRail(
-      selected: i < 0 ? null : i,
-      onSelected: (i) => setState(() => _color = kEditorPalette[i].argb),
-      onClose: () => setState(() => _palette = false),
-    );
-  }
-
-  /// Draw's `Brush colour` above the tapered size; Blur's plain size.
-  Widget _controls() {
-    final sizes = _sizes;
-    return Column(
-      children: [
-        if (_draw) ...[
-          _ColourButton(
-            color: Color(_color),
-            onTap: () => setState(() => _palette = true),
-          ),
-          const SizedBox(height: 16),
-        ] else
-          const SizedBox(height: _rail + 16),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: _sliderMax),
-            child: EditorSizeSlider(
-              value: _width,
-              min: sizes.min,
-              max: sizes.max,
-              label: 'Brush size',
-              tapered: _draw,
-              onChanged: (v) => setState(() => _width = v),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// `Brush colour`: a 44 dp touch target round a 34 dp circle of the current
-/// colour.
-class _ColourButton extends StatelessWidget {
-  const _ColourButton({required this.color, required this.onTap});
-
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Brush colour',
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        label: 'Brush colour',
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Center(
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: color,
-                  border: Border.all(color: EditorColors.onButton, width: 2),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

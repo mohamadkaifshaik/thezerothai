@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -18,9 +19,10 @@ import 'collage_mode.dart';
 import 'crop_mode.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'enhance_mode.dart';
 import 'filters_mode.dart';
-import 'more_sheet.dart';
 import 'redact_mode.dart';
 import 'text_mode.dart';
 
@@ -50,14 +52,15 @@ enum EditorMode {
   collage,
 }
 
-/// X's editor around [session]: the main screen (✕, `Edit image`, Next, the
-/// photo and the tool row) and the tool modes over it.
+/// The editor around [session]: the main screen (✕, `Edit image`, Next, the
+/// photo and all its tools) and the tool modes over it.
 ///
 /// Each mode widget takes a required `session`, `onDone` (the new
-/// [PhotoEdit]) and `onCancel`; its Done goes through [EditorSession.apply] back to the main screen. Only Crop
-/// and Collage show a ✕; in every mode system back cancels the mode. On the
-/// main screen the ✕ and system back close at once when nothing changed, and
-/// otherwise ask `Discard edits?`.
+/// [PhotoEdit]) and `onCancel`; its Done goes through [EditorSession.apply]
+/// back to the main screen, and system back cancels it. On a wide window the
+/// tools stay beside an open one ([EditorHost]): choosing another keeps the
+/// open one's changes first. On the main screen the ✕ and system back close
+/// at once when nothing changed, and otherwise ask `Discard edits?`.
 class EditorShell extends StatefulWidget {
   const EditorShell({
     super.key,
@@ -72,7 +75,7 @@ class EditorShell extends StatefulWidget {
   /// The unusual-shape line, shown under the top bar.
   final String? warning;
 
-  /// Saves a copy (the More sheet's `Save to gallery`).
+  /// Saves a copy; null where the device cannot.
   final Future<void> Function(PhotoEdit)? onSaveToGallery;
 
   /// Picks the images of Add photo and Collage.
@@ -89,13 +92,16 @@ class _EditorShellState extends State<EditorShell> {
   /// Save to gallery is running; another tap is ignored.
   bool _saving = false;
 
-  /// The More sheet is open.
-  bool _moreOpen = false;
-
   /// A pick for Add photo or Collage is running; another is ignored. On the
   /// main screen the tools are off meanwhile, so Add photo's result always
   /// lands there.
   bool _picking = false;
+
+  /// The description as typed on the main screen is too long to keep.
+  bool _altTooLong = false;
+
+  /// The description on the main screen of a wide window.
+  late final _alt = TextEditingController(text: _session.alt);
 
   /// The text Text mode edits (its index in the layers); null adds one.
   int? _editingText;
@@ -106,10 +112,22 @@ class _EditorShellState extends State<EditorShell> {
 
   EditorSession get _session => widget.session;
 
+  @override
+  void dispose() {
+    _alt.dispose();
+    super.dispose();
+  }
+
   void _toMain() => setState(() {
     _mode = EditorMode.main;
     _editingText = null;
   });
+
+  void _setAlt(String text) {
+    _session.setAlt(text);
+    _alt.text = text;
+    _altTooLong = false;
+  }
 
   void _open(EditorMode mode) {
     if (_picking) return;
@@ -137,9 +155,11 @@ class _EditorShellState extends State<EditorShell> {
     _cancelOf(_mode)();
   }
 
-  Future<void> _close() async {
+  /// [ask] even when the photo itself is unchanged: an open tool has changes
+  /// that could not be kept.
+  Future<void> _close({bool ask = false}) async {
     if (_finishing) return;
-    if (!_session.changed) {
+    if (!_session.changed && !_altTooLong && !ask) {
       Navigator.of(context).pop();
       return;
     }
@@ -166,38 +186,51 @@ class _EditorShellState extends State<EditorShell> {
     }
   }
 
-  Future<void> _more(BuildContext context) async {
-    // Two quick taps on More open one sheet.
-    if (_moreOpen) return;
-    _moreOpen = true;
-    final MoreAction? action;
-    try {
-      action = await showMoreSheet(
-        context,
-        canSaveToGallery: widget.onSaveToGallery != null,
-      );
-    } finally {
-      _moreOpen = false;
-    }
-    if (!mounted || _mode != EditorMode.main || _finishing) return;
-    switch (action) {
-      case MoreAction.redact:
-        _open(EditorMode.redact);
-      case MoreAction.enhance:
-        _open(EditorMode.enhance);
-      case MoreAction.filters:
-        _open(EditorMode.filters);
-      case MoreAction.altText:
-        _open(EditorMode.altText);
-      case MoreAction.addPhoto:
-        await _addPhoto();
-      case MoreAction.collage:
-        _open(EditorMode.collage);
-      case MoreAction.saveToGallery:
-        await _saveToGallery();
-      case null:
-        break;
-    }
+  /// The tools, for the phone's grid and the wide window's rail. While one is
+  /// open the others first keep its changes ([finish]; null when they cannot
+  /// be kept yet).
+  List<EditorTool> _tools({VoidCallback? finish, required bool save}) {
+    final main = _mode == EditorMode.main;
+    final usable =
+        !_finishing && !_picking && _session.ready && (main || finish != null);
+    EditorTool tool(IconData icon, String label, EditorMode mode) => EditorTool(
+      icon: icon,
+      label: label,
+      selected: _mode == mode,
+      onPressed: usable && _mode != mode
+          ? () {
+              finish?.call();
+              _open(mode);
+            }
+          : null,
+    );
+    return [
+      tool(Icons.crop, 'Crop', EditorMode.crop),
+      tool(Icons.text_fields, 'Text', EditorMode.text),
+      tool(Icons.draw_outlined, 'Draw', EditorMode.draw),
+      tool(Icons.blur_on, 'Blur', EditorMode.blur),
+      tool(Icons.visibility_off_outlined, 'Redact', EditorMode.redact),
+      tool(Icons.auto_awesome, 'Enhance', EditorMode.enhance),
+      tool(Icons.tune, 'Filters', EditorMode.filters),
+      tool(Icons.closed_caption_outlined, 'Alt text', EditorMode.altText),
+      EditorTool(
+        icon: Icons.add_photo_alternate_outlined,
+        label: 'Add photo',
+        onPressed: usable
+            ? () {
+                finish?.call();
+                unawaited(_addPhoto());
+              }
+            : null,
+      ),
+      tool(Icons.grid_view, 'Collage', EditorMode.collage),
+      if (save && widget.onSaveToGallery != null)
+        EditorTool(
+          icon: Icons.download_outlined,
+          label: 'Save',
+          onPressed: usable ? _saveToGallery : null,
+        ),
+    ];
   }
 
   /// One image from the picker, shrunk to embed (Add photo, a collage cell).
@@ -227,7 +260,7 @@ class _EditorShellState extends State<EditorShell> {
     _messenger.currentState?.showAppSnack("Can't use that photo.");
   }
 
-  /// X's Add photo: the picked image, 0.4 of the photo's shorter side, in
+  /// Add photo: the picked image, 0.4 of the photo's shorter side, in
   /// the middle of what the crop shows.
   Future<void> _addPhoto() async {
     final bytes = await _pickEmbedded();
@@ -283,7 +316,26 @@ class _EditorShellState extends State<EditorShell> {
           resizeToAvoidBottomInset: false,
           body: ListenableBuilder(
             listenable: _session,
-            builder: (context, _) => _modeView(context),
+            builder: (context, _) => EditorHost(
+              title: 'Edit image',
+              onClose: (finish) {
+                finish?.call();
+                unawaited(_close(ask: finish == null));
+              },
+              toolsWith: (finish) => _tools(finish: finish, save: false),
+              onSave: widget.onSaveToGallery == null
+                  ? null
+                  : (finish) {
+                      finish();
+                      unawaited(_saveToGallery());
+                    },
+              // Each opening of a tool starts it afresh, also Blur right
+              // after Draw.
+              child: KeyedSubtree(
+                key: ValueKey((_mode, _editingText)),
+                child: _modeView(context),
+              ),
+            ),
           ),
         ),
       ),
@@ -343,7 +395,7 @@ class _EditorShellState extends State<EditorShell> {
         return AltTextMode(
           session: _session,
           onDone: (text) {
-            _session.setAlt(text);
+            _setAlt(text);
             _toMain();
           },
           onCancel: _cancelOf(EditorMode.altText),
@@ -374,79 +426,143 @@ class _EditorShellState extends State<EditorShell> {
   }
 
   Widget _main(BuildContext context) {
-    final canFinish = !_finishing && (_session.ready || _session.failed);
+    final canFinish =
+        !_finishing && !_altTooLong && (_session.ready || _session.failed);
     final canEdit = !_finishing && !_picking && _session.ready;
     final warning = widget.warning;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EditorTopBar(
-          leading: [
-            EditorRoundButton(
-              icon: Icons.close,
-              label: 'Cancel',
-              onPressed: _finishing ? null : _close,
-            ),
-          ],
-          title: 'Edit image',
-          actionLabel: 'Next',
-          onAction: canFinish ? _next : null,
-        ),
-        if (warning != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                warning,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: context.appColors.warning),
+    return EditorLayout(
+      bar: (wide) => EditorTopBar(
+        leading: [
+          EditorRoundButton(
+            icon: Icons.close,
+            label: 'Cancel',
+            onPressed: _finishing ? null : _close,
+          ),
+        ],
+        title: 'Edit image',
+        saveAction: wide && widget.onSaveToGallery != null
+            ? _saveToGallery
+            : null,
+        saveEnabled: canEdit,
+        actionLabel: 'Next',
+        onAction: canFinish ? _next : null,
+      ),
+      notice: warning == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  warning,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.appColors.warning),
+                ),
               ),
             ),
-          ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: CanvasItems(
-              session: _session,
-              enabled: canEdit,
-              onEditText: _editText,
-            ),
-          ),
+      tools: _tools(save: false),
+      stage: CanvasItems(
+        session: _session,
+        enabled: canEdit,
+        onEditText: _editText,
+      ),
+      panelTitle: 'This photo',
+      panel: (context, wide) => wide ? _photoPanel() : _toolGrid(),
+    );
+  }
+
+  /// Beside the photo: its description, and how to move what is on it.
+  Widget _photoPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      EditorSection(
+        wide: true,
+        label: 'Alt text',
+        labelSpoken: false,
+        child: EditorAltField(
+          label: 'Alt text',
+          controller: _alt,
+          onChanged: (text) {
+            final fits = EditorAltField.fits(text);
+            if (fits) _session.setAlt(text);
+            if (fits == _altTooLong) setState(() => _altTooLong = !fits);
+          },
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-          child: Row(
+      ),
+      Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          border: Border.all(color: EditorColors.line),
+          borderRadius: BorderRadius.circular(AppRadius.field),
+        ),
+        child: const Text.rich(
+          TextSpan(
+            style: TextStyle(
+              color: EditorColors.hint,
+              fontSize: AppFontSize.label,
+              height: 20 / AppFontSize.label,
+            ),
             children: [
-              for (final (icon, label, mode) in const [
-                (Icons.crop, 'Crop', EditorMode.crop),
-                (Icons.text_fields, 'Text', EditorMode.text),
-                (Icons.draw_outlined, 'Draw', EditorMode.draw),
-                (Icons.blur_on, 'Blur', EditorMode.blur),
-              ])
-                Expanded(
-                  child: Center(
-                    child: EditorToolButton(
-                      icon: icon,
-                      label: label,
-                      onPressed: canEdit ? () => _open(mode) : null,
-                    ),
-                  ),
+              TextSpan(
+                text: 'Moving things\n',
+                style: TextStyle(
+                  color: EditorColors.onButton,
+                  fontWeight: FontWeight.w700,
                 ),
-              Expanded(
-                child: Center(
-                  child: EditorToolButton(
-                    icon: Icons.more_horiz,
-                    label: 'More',
-                    onPressed: canEdit ? () => _more(context) : null,
-                  ),
-                ),
+              ),
+              TextSpan(
+                text:
+                    'Drag text or an added photo to move it, pinch or scroll '
+                    'to resize it. Drop it on the bin to remove it. Click '
+                    'text to change it.',
               ),
             ],
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+
+  /// The room a tool's name needs.
+  static const double _nameWidth = 58;
+
+  /// Under the photo on a phone: how to move what is on it while there is
+  /// something, and every tool.
+  Widget _toolGrid() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_session.edit.layers.any((l) => l is TextLayer || l is PhotoLayer))
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.smd),
+          child: EditorHint(
+            'Drag text or an added photo to move it. Tap text to change it.',
+            wide: false,
+          ),
+        ),
+      LayoutBuilder(
+        builder: (context, box) {
+          // Six across, fewer where larger text would cut the names.
+          final name = MediaQuery.textScalerOf(context).scale(_nameWidth);
+          final across = (box.maxWidth / name).floor().clamp(3, 6);
+          return Wrap(
+            runSpacing: AppSpacing.smd,
+            children: [
+              for (final tool in _tools(save: true))
+                SizedBox(
+                  width: box.maxWidth / across - 0.01,
+                  child: Center(
+                    child: EditorToolButton(
+                      icon: tool.icon,
+                      label: tool.label,
+                      onPressed: tool.onPressed,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
 }

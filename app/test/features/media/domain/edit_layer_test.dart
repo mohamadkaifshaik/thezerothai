@@ -44,12 +44,6 @@ void main() {
     });
   });
 
-  test('TextLook cycles filled -> plain -> inverse -> filled', () {
-    expect(TextLook.filled.next, TextLook.plain);
-    expect(TextLook.plain.next, TextLook.inverse);
-    expect(TextLook.filled.next.next.next, TextLook.filled);
-  });
-
   test('TextFont labels', () {
     expect(TextFont.values.map((f) => f.label), [
       'Basic',

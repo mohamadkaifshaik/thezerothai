@@ -4,30 +4,28 @@ import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/photo_look.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'editor_harness.dart';
 
-/// X's More sheet and what it opens: Enhance, Filters, Write alt text and
-/// Save to gallery.
+/// Every tool in view under the photo, and Enhance, Filters, Alt text and
+/// Save.
 void main() {
   const labels = [
+    'Crop',
+    'Text',
+    'Draw',
+    'Blur',
     'Redact',
-    'Enhance Image',
-    'Show all filters',
-    'Write alt text',
+    'Enhance',
+    'Filters',
+    'Alt text',
     'Add photo',
     'Collage',
-    'Save to gallery',
+    'Save',
   ];
-
-  Future<void> more(WidgetTester tester, String item) async {
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(item));
-    await tester.pumpAndSettle();
-  }
 
   /// The edit the canvas shows (a mode's working edit, else the session's).
   PhotoEdit? previewed(WidgetTester tester) =>
@@ -43,64 +41,59 @@ void main() {
 
   Future<void> noSave(PhotoEdit _) async {}
 
-  group('More sheet', () {
-    testWidgets('lists X\'s seven items in order', (tester) async {
+  group('the tools', () {
+    testWidgets('all 11 in view, six across, with no More', (tester) async {
       await openEditor(tester, onSaveToGallery: noSave);
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      final tops = [
-        for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+      expect(find.text('More'), findsNothing);
+      final boxes = [
+        for (final label in labels)
+          tester.getRect(find.widgetWithText(EditorToolButton, label)),
       ];
-      for (var i = 1; i < tops.length; i++) {
-        expect(tops[i], greaterThan(tops[i - 1]), reason: labels[i]);
+      for (final (i, box) in boxes.indexed) {
+        expect(box.bottom, lessThanOrEqualTo(800), reason: labels[i]);
+        expect(box.top, boxes[i < 6 ? 0 : 6].top, reason: labels[i]);
+        if (i % 6 > 0) expect(box.left, greaterThan(boxes[i - 1].left));
       }
-      expect(find.text('Content settings'), findsNothing);
-      expect(find.text('Grok'), findsNothing);
+      expect(boxes[6].top, greaterThan(boxes[0].bottom));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('has no Save to gallery without a saver', (tester) async {
+    testWidgets('larger text: fewer across, every name whole', (tester) async {
+      await openEditor(tester, width: 390, scale: 2, onSaveToGallery: noSave);
+      final rows = <double>{};
+      for (final label in labels) {
+        final tool = find.widgetWithText(EditorToolButton, label);
+        rows.add(tester.getTopLeft(tool).dy);
+        final name = tester.renderObject<RenderBox>(find.text(label));
+        final shown = MatrixUtils.transformRect(
+          name.getTransformTo(null),
+          Offset.zero & name.size,
+        );
+        // The test font is a little wider than the app's.
+        expect(shown.width / name.size.width, greaterThan(0.8), reason: label);
+      }
+      expect(rows, hasLength(4));
+    });
+
+    testWidgets('no Save without a saver', (tester) async {
       await openEditor(tester);
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      for (final label in labels.take(6)) {
+      for (final label in labels.take(10)) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Save to gallery'), findsNothing);
+      expect(find.text('Save'), findsNothing);
     });
 
-    testWidgets('a quick second tap does not close the editor', (tester) async {
+    testWidgets('two quick taps open one tool', (tester) async {
       final h = await openEditor(tester);
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      final row = tester.getCenter(find.text('Redact'));
-      await tester.tapAt(row);
-      // Again a frame later, while the sheet slides away.
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.tapAt(row);
-      await tester.pumpAndSettle();
-      expect(h.closed, isFalse);
-      // Redact opened once; the second tap landed in it.
-      expect(find.text('Redact'), findsOneWidget);
-      expect(find.text('Edit image'), findsNothing);
-    });
-
-    testWidgets('two quick taps on More open one sheet', (tester) async {
-      final h = await openEditor(tester);
-      // Straight to the handler: a second pointer tap in the same frame is
-      // absorbed by the Navigator, but a tablet host or assistive input can
-      // still deliver one.
-      final more = tester.widget<EditorToolButton>(
-        find.widgetWithText(EditorToolButton, 'More'),
+      final redact = tester.widget<EditorToolButton>(
+        find.widgetWithText(EditorToolButton, 'Redact'),
       );
-      more.onPressed!();
-      more.onPressed!();
+      redact.onPressed!();
+      redact.onPressed!();
       await tester.pumpAndSettle();
-      expect(find.text('Collage'), findsOneWidget);
-      // One dismissal leaves the main screen, not a second sheet.
+      expect(find.text('Black box'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Collage'), findsNothing);
       expect(find.text('Edit image'), findsOneWidget);
       expect(h.closed, isFalse);
     });
@@ -109,15 +102,14 @@ void main() {
   group('Enhance', () {
     testWidgets('the switch previews live and Done applies it', (tester) async {
       final h = await openEditor(tester);
-      await more(tester, 'Enhance Image');
+      await openTool(tester, 'Enhance');
       expect(find.text('Enhance'), findsOneWidget);
       expect(find.text('Auto-enhance'), findsOneWidget);
       expect(
         find.text('Automatically adjust brightness, contrast, and colour.'),
         findsOneWidget,
       );
-      // X has no ✕ here.
-      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.text('Cancel'), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
       final semantics = tester.ensureSemantics();
       // One control: the switch, named by the card's text.
@@ -135,7 +127,7 @@ void main() {
 
     testWidgets('system back drops the change', (tester) async {
       final h = await openEditor(tester);
-      await more(tester, 'Enhance Image');
+      await openTool(tester, 'Enhance');
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
@@ -148,14 +140,14 @@ void main() {
 
   group('Filters', () {
     double intensity(WidgetTester tester) =>
-        tester.widget<Slider>(find.byType(Slider)).value;
+        tester.widget<EditorSizeSlider>(find.byType(EditorSizeSlider)).value;
 
     Future<void> dragToMiddle(WidgetTester tester) async {
-      final track = tester.getRect(find.byType(Slider));
+      final track = tester.getRect(find.byType(EditorSizeSlider));
       // From the thumb at 1 (the track's end) to the middle.
       await tester.dragFrom(
-        Offset(track.right - 24, track.center.dy),
-        Offset(-(track.width / 2 - 24), 0),
+        Offset(track.right - 14, track.center.dy),
+        Offset(-(track.width / 2 - 14), 0),
       );
       await tester.pumpAndSettle();
     }
@@ -164,10 +156,9 @@ void main() {
       tester,
     ) async {
       final h = await openEditor(tester);
-      await more(tester, 'Show all filters');
+      await openTool(tester, 'Filters');
       final semantics = tester.ensureSemantics();
       expect(find.text('Filters'), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsNothing);
       for (final filter in PhotoFilter.values) {
         expect(find.text(filter.label), findsOneWidget, reason: filter.label);
       }
@@ -205,7 +196,7 @@ void main() {
       tester,
     ) async {
       await openEditor(tester);
-      await more(tester, 'Show all filters');
+      await openTool(tester, 'Filters');
       await tester.tap(find.text('Warm'));
       await tester.pumpAndSettle();
       await dragToMiddle(tester);
@@ -219,7 +210,7 @@ void main() {
 
     testWidgets('None hides Intensity', (tester) async {
       final h = await openEditor(tester);
-      await more(tester, 'Show all filters');
+      await openTool(tester, 'Filters');
       await tester.tap(find.text('Warm'));
       await tester.pumpAndSettle();
       expect(find.text('Intensity'), findsOneWidget);
@@ -231,7 +222,7 @@ void main() {
 
     testWidgets('system back drops the filter', (tester) async {
       final h = await openEditor(tester);
-      await more(tester, 'Show all filters');
+      await openTool(tester, 'Filters');
       await tester.tap(find.text('Warm'));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
@@ -242,11 +233,9 @@ void main() {
     });
   });
 
-  testWidgets('Write alt text counts, and Done then Next returns it', (
-    tester,
-  ) async {
+  testWidgets('Alt text counts, and Done then Next returns it', (tester) async {
     final h = await openEditor(tester);
-    await more(tester, 'Write alt text');
+    await openTool(tester, 'Alt text');
     expect(find.text('Alt text'), findsOneWidget);
     expect(find.text('0 / 1000'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'cat');
@@ -258,7 +247,7 @@ void main() {
     expect(h.result!.altText, 'cat');
   });
 
-  testWidgets('the sheet and modes fit a 320 x 568 phone at 2x text', (
+  testWidgets('the tools and modes fit a 320 x 568 phone at 2x text', (
     tester,
   ) async {
     await openEditor(
@@ -268,14 +257,11 @@ void main() {
       scale: 2,
       onSaveToGallery: noSave,
     );
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Enhance Image'));
-    await tester.pumpAndSettle();
+    await openTool(tester, 'Enhance');
     expect(tester.takeException(), isNull);
     await tapAndSettle(tester, 'Done');
-    await more(tester, 'Show all filters');
+    await openTool(tester, 'Filters');
     await tester.tap(find.text('Warm'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -292,18 +278,15 @@ void main() {
           return pending.future;
         },
       );
-      await more(tester, 'Enhance Image');
+      await openTool(tester, 'Enhance');
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       await tapAndSettle(tester, 'Done');
 
-      await tester.tap(find.text('More'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save to gallery'));
-      expect(find.text('Save to gallery').hitTestable(), findsNothing);
+      await openTool(tester, 'Save');
       await settleEditor(tester);
       // Again while the first save runs.
-      await more(tester, 'Save to gallery');
+      await openTool(tester, 'Save');
       await settleEditor(tester);
       expect(saved, hasLength(1));
       expect(saved.single.enhance, isTrue);
@@ -320,7 +303,7 @@ void main() {
         tester,
         onSaveToGallery: (_) async => throw Exception('no gallery'),
       );
-      await more(tester, 'Save to gallery');
+      await openTool(tester, 'Save');
       await settleEditor(tester);
       expect(
         find.text('Could not save the photo to your gallery.'),
