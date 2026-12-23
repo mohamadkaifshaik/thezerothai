@@ -441,6 +441,11 @@ abstract final class AppSize {
   /// The side column (cards: who to follow, trends) on wide screens.
   static const double sideColumn = 350;
 
+  /// The side column of a tablet on its side: the least room it takes beside
+  /// a page, and the space on each side of it.
+  static const double tabletSideMin = 344;
+  static const double tabletSideGutter = 20;
+
   /// Width of the avatar drawer (capped at 85 % of the screen).
   static const double drawerWidth = 320;
 

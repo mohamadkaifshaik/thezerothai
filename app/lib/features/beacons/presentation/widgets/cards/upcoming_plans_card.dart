@@ -8,13 +8,12 @@ import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../bloc/beacons_cubit.dart';
 import '../../bloc/beacons_state.dart';
 import '../../bloc/plans_session.dart';
-import 'beacon_row.dart';
+import 'plan_line.dart';
 
 /// How many plans the card shows.
 const kUpcomingPlansRows = 3;
@@ -26,7 +25,7 @@ const kUpcomingPlansTitle = 'Upcoming plans';
 
 /// The desktop side column's "Upcoming plans" card (the Explore, Post detail
 /// and My plans mocks): the first public plans of the app's hoisted `/plans`
-/// list ([PlansSession.list]) as dense [BeaconRow]s and "See all plans" to
+/// list ([PlansSession.list]) as [PlanLine]s and "See plans" to
 /// `/plans`. It sends at most the one `ListBeacons` the Plans page sends too
 /// (`ensureLoaded`: nothing when the list was loaded already).
 ///
@@ -77,27 +76,21 @@ class _UpcomingPlansCardState extends State<UpcomingPlansCard> {
             return ContextPaneCard(
               key: const ValueKey('upcoming-plans'),
               title: kUpcomingPlansTitle,
+              actionLabel: 'See plans',
+              onAction: () => context.go(AppRouter.plansPath),
               margin: widget.margin,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final view in state.views.take(kUpcomingPlansRows))
-                    BeaconRow(
+                    PlanLine(
                       key: ValueKey(view.beacon.beaconId),
                       view: view,
-                      dense: true,
                       onTap: () => context.push(
                         AppRouter.planPath(view.beacon.beaconId),
                       ),
                     ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppPillButton(
-                      label: 'See all plans',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => context.go(AppRouter.plansPath),
-                    ),
-                  ),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
               ),
             );

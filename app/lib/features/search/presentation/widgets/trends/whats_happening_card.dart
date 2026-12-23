@@ -4,8 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../domain/search_feature_flags.dart';
 import '../../bloc/trends_cubit.dart';
 import '../../bloc/trends_state.dart';
@@ -14,23 +13,21 @@ import 'trend_row.dart';
 import 'trends_loader.dart';
 import 'trends_status_views.dart';
 
-/// How many trends the card shows.
+/// How many trends the card shows beside a desktop page, and beside a tablet's.
 const kWhatsHappeningRows = 5;
+const kWhatsHappeningTabletRows = 3;
 
-/// The desktop side column's "Talked about today" card: an outlined
-/// [AppSurface] with the top 5 trends and "Show more" to Explore. Reads the
+/// The side column's "Talked about today" card: the top [rows] trends and
+/// "See all" to Explore. Reads the
 /// shared [TrendsCubit], so it never adds a call of its own.
 ///
 /// Renders nothing unless `search` and `trends` are both on; nothing too while
 /// loading, empty or unavailable. A failure with nothing to show says so once,
 /// with Retry. Needs [TrendsCubit] in scope (only once the flag check passes).
 class WhatsHappeningCard extends StatelessWidget {
-  const WhatsHappeningCard({
-    super.key,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
-  });
+  const WhatsHappeningCard({super.key, this.rows = kWhatsHappeningRows});
 
-  final EdgeInsetsGeometry margin;
+  final int rows;
 
   @override
   Widget build(BuildContext context) {
@@ -60,21 +57,15 @@ class WhatsHappeningCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final trend in trends.take(kWhatsHappeningRows))
+                for (final trend in trends.take(rows))
                   TrendRow(
                     key: ValueKey(trend.tag),
                     trend: trend,
+                    last: true,
                     onTap: () =>
                         context.push(searchResultsLocation('#${trend.tag}')),
                   ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppPillButton(
-                    label: 'Show more',
-                    variant: AppButtonVariant.text,
-                    onPressed: () => context.go(exploreForYouLocation),
-                  ),
-                ),
+                const SizedBox(height: AppSpacing.sm),
               ],
             ),
           );
@@ -83,31 +74,10 @@ class WhatsHappeningCard extends StatelessWidget {
     );
   }
 
-  Widget _frame(BuildContext context, Widget body) {
-    return AppSurface(
-      margin: margin,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(
-                "Talked about today",
-                style: AppTextStyles.cardTitleFor(context),
-              ),
-            ),
-          ),
-          body,
-        ],
-      ),
-    );
-  }
+  Widget _frame(BuildContext context, Widget body) => ContextPaneCard(
+    title: 'Talked about today',
+    actionLabel: 'See all',
+    onAction: () => context.go(exploreForYouLocation),
+    child: body,
+  );
 }

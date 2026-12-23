@@ -9,13 +9,7 @@ void main() {
       AppSideColumn(
         header: header,
         sections: sections,
-        links: [
-          AppSideLink(
-            icon: Icons.settings_outlined,
-            label: 'Settings',
-            onTap: () {},
-          ),
-        ],
+        links: [AppSideLink(label: 'Settings', onTap: () {})],
       );
 
   testWidgets('the header, then the sections in order, then the links', (

@@ -16,7 +16,6 @@ void main() {
       tester,
       TrendRow(
         trend: Trend(tag: 'fresh', rank: 0),
-        ranked: true,
         last: true,
         kicker: 'Latest',
         onTap: () => taps++,
@@ -37,7 +36,6 @@ void main() {
       tester,
       TrendRow(
         trend: Trend(tag: 'new'),
-        ranked: true,
         last: true,
         kicker: 'Just posted',
         onTap: () {},
@@ -54,7 +52,6 @@ void main() {
       tester,
       TrendRow(
         trend: Trend(tag: 'go', rank: 2, postCount: Int64(5)),
-        ranked: true,
         onTap: () {},
       ),
     );

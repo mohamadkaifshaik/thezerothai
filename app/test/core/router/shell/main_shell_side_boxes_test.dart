@@ -200,7 +200,7 @@ void main() {
           expect(find.text(upcoming), findsOneWidget);
           expect(find.text('Flat white before work'), findsOneWidget);
           expect(find.text('Sunrise walk'), findsOneWidget);
-          expect(find.text('See all plans'), findsOneWidget);
+          expect(find.text('See plans'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 

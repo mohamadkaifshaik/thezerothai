@@ -1,17 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import 'app_surface.dart';
 
 /// One quick link in the [AppSideColumn]; only for destinations that exist.
 class AppSideLink {
-  const AppSideLink({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const AppSideLink({required this.label, required this.onTap});
 
-  final IconData icon;
   final String label;
   final VoidCallback onTap;
 }
@@ -60,8 +54,8 @@ class AppSideColumn extends StatelessWidget {
   }
 }
 
-/// The quick links of the [AppSideColumn] and the tablet context pane's
-/// footer: one outlined surface with a row per link (48 dp each).
+/// The quick links under the [AppSideColumn]'s cards: small muted words on
+/// one line, wrapping when they do not fit (48 dp each).
 class AppSideLinks extends StatelessWidget {
   const AppSideLinks({super.key, required this.links});
 
@@ -69,34 +63,43 @@ class AppSideLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppSurface(
-      padding: const EdgeInsets.all(AppSpacing.xs),
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       child: Material(
         type: MaterialType.transparency,
-        child: Column(
-          children: [for (final link in links) _LinkRow(link: link)],
+        child: Wrap(
+          children: [
+            for (final link in links)
+              Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: link.onTap,
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.minTapTarget,
+                      minWidth: AppSpacing.minTapTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(link.label, style: style),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.link});
-
-  final AppSideLink link;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      minTileHeight: AppSpacing.minTapTarget,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.thumb),
-      ),
-      leading: Icon(link.icon, color: colors.onSurfaceVariant),
-      title: Text(link.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: link.onTap,
     );
   }
 }

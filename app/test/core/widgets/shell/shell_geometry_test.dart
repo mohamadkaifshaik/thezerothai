@@ -27,6 +27,24 @@ void main() {
     });
   });
 
+  test('tabletFeedWidthFor: 600 dp from a 1024 dp window, at most 680, none '
+      'below', () {
+    for (final (window, feed) in const [
+      (840.0, null),
+      (1023.0, null),
+      (1024.0, 600.0),
+      (1080.0, 610.0),
+      (1150.0, 680.0),
+      (1199.0, 680.0),
+    ]) {
+      expect(
+        ShellGeometry.tabletFeedWidthFor(window - AppSize.railCompact),
+        feed,
+        reason: '$window',
+      );
+    }
+  });
+
   group('ShellGeometry.listPaneWidthFor (band B, code LD, T4)', () {
     // The list is clamp(0.4 * C, 320, 400) in whole dp, detail =
     // the rest after the 1 dp hairline (840: 320 / 439; 1024: 377 / 566;

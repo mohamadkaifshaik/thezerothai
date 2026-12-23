@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
@@ -14,14 +15,18 @@ import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.d
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../support/fakes/fake_beacons_server.dart';
 import '../support/fakes/fake_push_messaging.dart';
 import '../support/fakes/fake_push_opt_in_store.dart';
+import '../support/fixtures/beacons_fixtures.dart';
 import '../support/fixtures/timeline_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
@@ -54,6 +59,7 @@ Future<void> _open(
   WidgetTester tester,
   ScreenLook look, {
   required bool pinned,
+  bool beside = false,
 }) async {
   const feed = FeedKey.home();
   final timeline = MockTimelineRepository();
@@ -124,6 +130,27 @@ Future<void> _open(
   when(() => saved.events).thenAnswer((_) => const Stream.empty());
   final bookmarks = BookmarksCubit(repository: saved, viewRoute: '/home');
   addTearDown(bookmarks.close);
+  // The side column: two plans far ahead of the real clock, and the trends.
+  final server = FakeBeaconsServer();
+  if (beside) {
+    server.mine.addAll([
+      beaconView(
+        startAt: DateTime(2099, 12, 26, 7),
+        id: 'b1',
+        title: 'Doubles, all levels',
+      )..viewer.participantState =
+          ParticipantState.PARTICIPANT_STATE_ACCEPTED,
+      beaconView(
+        startAt: DateTime(2099, 12, 27, 6, 30),
+        id: 'b2',
+        title: 'Weekend loop around Ulsoor Lake',
+        organiserName: 'Rahul Nair',
+      )..viewer.participantState =
+          ParticipantState.PARTICIPANT_STATE_REQUESTED,
+    ]);
+  }
+  final plans = PlansSession(repository: server);
+  addTearDown(plans.dispose);
   await ContextPaneRig().pump(
     tester,
     width: look.width,
@@ -132,7 +159,8 @@ Future<void> _open(
     textScale: look.textScale,
     unreadAlerts: 3,
     unreadMessages: 2,
-    flags: const {
+    flags: {
+      if (beside) ...const {'trends', 'graph', 'follow_suggestions'},
       'posts',
       'search',
       'beacons',
@@ -150,6 +178,7 @@ Future<void> _open(
         RepositoryProvider<PostsRepository>.value(value: posts),
         RepositoryProvider<HomeTabsRepository>.value(value: tabs),
         RepositoryProvider<ListsRepository>.value(value: _MockLists()),
+        RepositoryProvider<PlansSession>.value(value: plans),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -181,5 +210,14 @@ void main() {
     'home_one_feed',
     (tester, look) => _open(tester, look, pinned: false),
     looks: const [kPhoneLight, kTabletLight],
+  );
+  pictureScreen(
+    'home_beside',
+    (tester, look) => _open(tester, look, pinned: true, beside: true),
+    looks: const [
+      ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
+      ScreenLook('tablet_wide_dark', Size(1180, 820), Brightness.dark),
+      ScreenLook('desktop_light', Size(1440, 900), Brightness.light),
+    ],
   );
 }

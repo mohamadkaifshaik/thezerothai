@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/widgets/shell/home_retap_signal.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
@@ -676,8 +677,12 @@ void main() {
   });
 
   group('side column (desktop)', () {
-    testWidgets('absent below 1200dp', (tester) async {
+    testWidgets('below 1200dp only a wide tablet has it, on Home', (
+      tester,
+    ) async {
       await pump(tester, width: 1199);
+      expect(find.byType(AppSideColumn), findsOneWidget);
+      await pump(tester, width: 1023);
       expect(find.byType(AppSideColumn), findsNothing);
       expect(find.text('@alice'), findsNothing);
     });
@@ -803,12 +808,11 @@ void main() {
       });
     }
 
-    testWidgets('below 1200dp there is no column and nothing is asked', (
+    testWidgets('below 1200dp the box is not there and nothing is asked', (
       tester,
     ) async {
       await pump(tester, width: 1199, flags: flags, suggestions: cubit);
 
-      expect(find.byType(AppSideColumn), findsNothing);
       expect(find.text('You might like'), findsNothing);
       expect(repo.calls, 0);
     });
@@ -2109,8 +2113,13 @@ void main() {
           final header = tester.getRect(find.byType(AppTopBar));
           expect(rail.left, 0);
           expect(header.left, rail.right);
-          // No context pane in either band: the page keeps the content.
-          expect(rail.width + header.width, env.size.width);
+          // The page keeps the content, or shares a wide tablet's with the
+          // side column.
+          final content = env.size.width - rail.width;
+          expect(
+            header.width,
+            ShellGeometry.tabletFeedWidthFor(content) ?? content,
+          );
           expectMinTarget(tester, inRail(find.byUiTooltip('New post')));
           expectMinTarget(tester, find.byType(AppAccountChip));
           // No rail label is clipped.
