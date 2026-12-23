@@ -8,6 +8,7 @@ import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../support/helpers/app_fonts.dart';
 import 'editor_harness.dart';
 
 /// Every tool in view under the photo, and Enhance, Filters, Alt text and
@@ -59,6 +60,8 @@ void main() {
     });
 
     testWidgets('larger text: fewer across, every name whole', (tester) async {
+      // The stand-in font draws every letter as a full square.
+      await tester.runAsync(loadAppFonts);
       await openEditor(tester, width: 390, scale: 2, onSaveToGallery: noSave);
       final rows = <double>{};
       for (final label in labels) {
@@ -69,8 +72,7 @@ void main() {
           name.getTransformTo(null),
           Offset.zero & name.size,
         );
-        // The test font is a little wider than the app's.
-        expect(shown.width / name.size.width, greaterThan(0.8), reason: label);
+        expect(shown.width / name.size.width, greaterThan(0.95), reason: label);
       }
       expect(rows, hasLength(4));
     });
