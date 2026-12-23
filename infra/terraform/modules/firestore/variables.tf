@@ -26,6 +26,12 @@ variable "ttl_fields" {
       collection = "handles"
       field      = "expireAt"
     }
+    # A device or network risk counter (riskSignals/{hash}, identity.RecordRiskSignal, FEATURE_ACCOUNT_RISK); expireAt = the
+    # last signal + 7 days. It keeps up to 10 uids, so it must not outlive its purpose. The code never reads expireAt.
+    risk_signals_expire_at = {
+      collection = "riskSignals"
+      field      = "expireAt"
+    }
     idempotency_expire_at = {
       collection = "idempotency"
       field      = "expireAt"

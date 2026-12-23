@@ -430,5 +430,6 @@ expect_msg "ios gate: a missing ceiling entry fails closed" 1 "cannot judge the 
 expect "ios gate: a missing factory fails closed" 1 "$IC" "$tmp/nope.dart" "$ceil"
 expect "billing candidate configuration" 0 "$here/billing-config-test.sh"
 expect "media-screen deploy" 0 "$here/media-screen-deploy-test.sh"
+expect "wait for composite and single-field indexes" 0 "$here/wait-indexes-test.sh"
 echo "promotion fixture tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]

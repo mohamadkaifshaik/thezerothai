@@ -466,6 +466,65 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "posts", "fieldPath": "likeCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "repostCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "replyCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "quoteCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "shareCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "viewCount", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "visibility", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "snapshotVersion", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "article", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "beacon", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "community", "indexes": [] },
+
+    { "collectionGroup": "users", "fieldPath": "followersCount", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "followingCount", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "postsCount", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "notificationsSeenAt", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "updatedAt", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "snapshotVersion", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "socialLinks", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "homeTabs", "indexes": [] },
+    { "collectionGroup": "users", "fieldPath": "authBaseline", "indexes": [] },
+
+    { "collectionGroup": "communities", "fieldPath": "modlog", "indexes": [] },
+    { "collectionGroup": "communities", "fieldPath": "recentRemovals", "indexes": [] },
+    { "collectionGroup": "communities", "fieldPath": "rules", "indexes": [] },
+    { "collectionGroup": "communities", "fieldPath": "description", "indexes": [] },
+    { "collectionGroup": "communities", "fieldPath": "moderatorIds", "indexes": [] },
+    { "collectionGroup": "communities", "fieldPath": "pinnedPostIds", "indexes": [] },
+
+    { "collectionGroup": "communityMemberships", "fieldPath": "joined", "indexes": [] },
+    { "collectionGroup": "communityMemberships", "fieldPath": "owned", "indexes": [] },
+    { "collectionGroup": "communityMemberships", "fieldPath": "banned", "indexes": [] },
+    { "collectionGroup": "communityMemberships", "fieldPath": "modlogged", "indexes": [] },
+    { "collectionGroup": "communityMemberships", "fieldPath": "requested", "indexes": [] },
+
+    { "collectionGroup": "groups", "fieldPath": "rejoin", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "mutedUntil", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "muted", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "admins", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "description", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "mlsGroupId", "indexes": [] },
+
+    { "collectionGroup": "messageArchives", "fieldPath": "welcome", "indexes": [] },
+    { "collectionGroup": "messageArchives", "fieldPath": "header", "indexes": [] },
+
+    { "collectionGroup": "outbox", "fieldPath": "payload", "indexes": [] },
+
+    { "collectionGroup": "idempotency", "fieldPath": "uid", "indexes": [] },
+    { "collectionGroup": "idempotency", "fieldPath": "rpc", "indexes": [] },
+    { "collectionGroup": "idempotency", "fieldPath": "requestHash", "indexes": [] },
+
+    { "collectionGroup": "quotas", "fieldPath": "recentPostKeys", "indexes": [] },
+
+    { "collectionGroup": "media", "fieldPath": "partMd5s", "indexes": [] },
+    { "collectionGroup": "media", "fieldPath": "fullMd5", "indexes": [] },
+    { "collectionGroup": "media", "fieldPath": "thumbMd5", "indexes": [] },
+    { "collectionGroup": "media", "fieldPath": "uploadPath", "indexes": [] },
+    { "collectionGroup": "media", "fieldPath": "thumbUploadPath", "indexes": [] },
+
     { "collectionGroup": "articles", "fieldPath": "body", "indexes": [] },
     { "collectionGroup": "articles", "fieldPath": "title", "indexes": [] },
     { "collectionGroup": "articles", "fieldPath": "caption", "indexes": [] },
