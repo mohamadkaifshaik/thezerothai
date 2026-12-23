@@ -3,7 +3,7 @@
 `app/lib/core/storage/app_database.dart` opens the local cache with `driftDatabase()`. On web, drift loads two static
 files from `app/web/`, and both are **checked in** because `pubspec.lock` does not update them:
 
-- `drift_worker.js`: drift's web worker, **built from source** for the drift in `app/pubspec.lock` (now 2.35.4) with
+- `drift_worker.js`: drift's web worker, **built from source** for the drift in `app/pubspec.lock` (now 2.36.0) with
   `make drift-worker`. Entry point: `app/tool/drift_worker.dart` (`WasmDatabase.workerMainForOpen()`), compiled by
   `dart compile js -O4 --no-source-maps` in the `app` package, so it uses the locked `drift` and `sqlite3` sources
   from the pub cache. Nothing is downloaded. Last built with Dart 3.14.0 (bundled with Flutter 3.50.0), on Windows;
