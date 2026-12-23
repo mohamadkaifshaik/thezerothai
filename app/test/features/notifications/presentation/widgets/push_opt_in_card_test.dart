@@ -383,9 +383,7 @@ void main() {
           label: 'Not now',
           isButton: true,
           isEnabled: true,
-          isFocusable: true,
           hasTapAction: true,
-          hasFocusAction: true,
           hasEnabledState: true,
         ),
       );
@@ -395,7 +393,9 @@ void main() {
     testWidgets('both actions have a 48dp target', (tester) async {
       await open(tester);
 
-      final pill = tester.getSize(find.byType(AppPillButton));
+      final pill = tester.getSize(
+        find.widgetWithText(AppPillButton, 'Turn on'),
+      );
       expect(pill.height, greaterThanOrEqualTo(48));
       expect(
         tester.getSize(find.widgetWithText(AppPillButton, 'Not now')).height,

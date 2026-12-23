@@ -24,6 +24,7 @@ class PersonRow extends StatelessWidget {
     super.key,
     required this.name,
     this.avatarUrl = '',
+    this.avatarName,
     this.detail,
     this.verified,
     this.isPrivate = false,
@@ -40,6 +41,10 @@ class PersonRow extends StatelessWidget {
 
   final String name;
   final String avatarUrl;
+
+  /// Whose initials the avatar shows without a picture, when [name] is not a
+  /// name ("You").
+  final String? avatarName;
 
   /// The line under the name: "@handle", "@handle · Moderator".
   final String? detail;
@@ -89,7 +94,7 @@ class PersonRow extends StatelessWidget {
         child: ExcludeSemantics(
           child: AppAvatar(
             url: avatarUrl,
-            name: name,
+            name: avatarName ?? name,
             radius: avatarSize / 2,
             fallbackTint: avatarTint,
           ),

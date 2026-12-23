@@ -19,7 +19,9 @@ class RequestsEntryRow extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final int count;
+
+  /// The count as shown ("3", "99+").
+  final String count;
   final String semanticsLabel;
   final VoidCallback onTap;
 
@@ -33,10 +35,7 @@ class RequestsEntryRow extends StatelessWidget {
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppTintBadge(
-          label: count > 99 ? '99+' : '$count',
-          excludeSemantics: true,
-        ),
+        AppTintBadge(label: count, excludeSemantics: true),
         const SizedBox(width: AppSpacing.sm),
         Icon(
           Icons.chevron_right,

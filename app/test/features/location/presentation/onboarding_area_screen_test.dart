@@ -169,7 +169,7 @@ void main() {
       isNull,
     );
     expect(tester.getSize(chips.first).height, 48);
-    expect(tester.getTopLeft(chips.first).dy, closeTo(449, 1));
+    expect(tester.getTopLeft(chips.first).dy, closeTo(443, 1));
     expect(
       tester.getRect(find.byType(TextField)),
       const Rect.fromLTWH(20, 383, 350, 48),

@@ -13,6 +13,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -395,10 +396,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                         _SortPills(sort: state.sort, onChanged: _setSort),
                         const _PillDivider(),
                         for (final t in CommunityTopic.values)
-                          CommunityTopicPill(
-                            topic: t,
+                          AppFilterPill(
+                            label: t.label,
                             selected: topic == t,
-                            onTap: () => _setCategory(t),
+                            onPressed: () => _setCategory(t),
                           ),
                       ],
                     ),
@@ -904,10 +905,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
             _SortPills(sort: state.sort, onChanged: _setSort),
             const _PillDivider(),
             for (final t in CommunityTopic.values)
-              CommunityTopicPill(
-                topic: t,
+              AppFilterPill(
+                label: t.label,
                 selected: state.category == t,
-                onTap: () => _setCategory(t),
+                onPressed: () => _setCategory(t),
               ),
           ],
         ),
@@ -969,14 +970,14 @@ class _SortPills extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         for (final s in CommunitiesSort.values)
-          CommunityChoicePill(
+          AppFilterPill(
             key: ValueKey('sort-${s.name}'),
             label: s.label,
-            semanticLabel: s == CommunitiesSort.top
+            semanticsLabel: s == CommunitiesSort.top
                 ? 'Top: most members first'
                 : 'New: newest first',
             selected: s == sort,
-            onTap: () => onChanged(s),
+            onPressed: () => onChanged(s),
           ),
       ],
     ),

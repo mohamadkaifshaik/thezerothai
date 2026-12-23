@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/shared/widgets/post/card/post_card.dart' show postCardGutter;
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -403,18 +402,18 @@ void main() {
       await open(tester, env: reference);
 
       expect(find.text(notice), findsOneWidget);
-      expect(find.text('2 pending'), findsNothing);
+      expect(find.text('2 pending'), findsOneWidget);
       expect(find.text('@user1 · Profile context'), findsOneWidget);
       expect(find.text('@user2'), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(ListView)).dy, 77);
+      expect(tester.getTopLeft(find.byType(ListView)).dy, 65);
       final avatar = tester.getRect(find.byType(AppAvatar).first);
       expect(avatar.left, 16);
-      expect(avatar.size, const Size.square(48));
+      expect(avatar.size, const Size.square(40));
       expect(
         tester.getTopLeft(find.byType(AppAvatar).at(1)).dy - avatar.top,
         73,
       );
-      expect(tester.getTopLeft(find.text('User 1')).dx, 76);
+      expect(tester.getTopLeft(find.text('User 1')).dx, 68);
       expect(find.byType(Divider), findsNWidgets(3));
     });
 
@@ -536,10 +535,7 @@ void main() {
           );
 
           expectNoOverflow(tester);
-          expect(
-            find.text('1000 or more pending'),
-            width < 600 ? findsNothing : findsOneWidget,
-          );
+          expect(find.text('1000 or more pending'), findsOneWidget);
           for (final label in ['Accept', 'Decline']) {
             final pill = answer(label);
             expectMinTarget(tester, pill);
@@ -587,8 +583,8 @@ void main() {
 
   group('rows follow the FollowRequests design', () {
     for (final width in const [600.0, 1024.0]) {
-      testWidgets('at ${width.toInt()}: the post gutter, 12 dp above and '
-          'below, a 46 dp avatar, a 12 dp gap, no dividers', (tester) async {
+      testWidgets('at ${width.toInt()}: a 16 dp gutter, 12 dp above and '
+          'below, a 40 dp avatar, a 12 dp gap, no dividers', (tester) async {
         stubList([
           page([request(1), request(2)]),
         ]);
@@ -603,11 +599,11 @@ void main() {
 
         final avatars = find.byType(AppAvatar);
         final first = tester.getRect(avatars.at(0));
-        expect(first.size, const Size.square(46));
+        expect(first.size, const Size.square(40));
         final column = tester.getRect(find.byType(UserListRow).first);
-        expect(first.left - column.left, postCardGutter(width));
-        // Centred on the 48 dp pills, so 12 dp plus the 1 dp the pills add.
-        expect(first.top - column.top, closeTo(12, 1.5));
+        expect(first.left - column.left, AppSpacing.md);
+        // Centred on the 48 dp pills: 12 dp plus the 4 dp the pills add.
+        expect(first.top - column.top, closeTo(16, 0.5));
         expect(
           tester.getRect(find.text('User 1')).left - first.right,
           closeTo(12, 0.5),

@@ -124,6 +124,11 @@ class AppPillButton extends StatelessWidget {
     final look = _resolve(theme, colors, enabled);
     final labelColor = look.label;
     final pillHeight = compact ? AppSize.pillCompact : size.height;
+    // A text button has no edge to keep in proportion: only the tap target.
+    final bare =
+        variant == AppButtonVariant.text ||
+        variant == AppButtonVariant.dangerText;
+    final minWidth = bare ? AppSpacing.minTapTarget : AppSpacing.minButtonWidth;
     final borderInset = look.border == null ? 0.0 : 2 * _borderWidth;
     final textStyle = theme.textTheme.labelLarge?.copyWith(
       color: labelColor,
@@ -160,9 +165,9 @@ class AppPillButton extends StatelessWidget {
       excludeSemantics: true,
       child: ConstrainedBox(
         // The tap target is 48dp even when the pill is 36dp.
-        constraints: const BoxConstraints(
+        constraints: BoxConstraints(
           minHeight: AppSpacing.minTapTarget,
-          minWidth: AppSpacing.minButtonWidth,
+          minWidth: minWidth,
         ),
         child: wrap(
           child: Material(
@@ -188,13 +193,11 @@ class AppPillButton extends StatelessWidget {
                     // The Ink pads its child by the border, so a bordered
                     // pill is as tall as a filled one.
                     minHeight: pillHeight - borderInset,
-                    minWidth: AppSpacing.minButtonWidth - borderInset,
+                    minWidth: minWidth - borderInset,
                   ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal:
-                          variant == AppButtonVariant.text ||
-                              variant == AppButtonVariant.dangerText
+                      horizontal: bare
                           ? AppSpacing.sm
                           : compact
                           ? AppSpacing.md

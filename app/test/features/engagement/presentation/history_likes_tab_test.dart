@@ -1106,7 +1106,7 @@ void main() {
       expect(tester.getTopLeft(rows().first).dx, 0);
       expect(
         tester.getRect(find.byType(AppTabBar)),
-        const Rect.fromLTWH(0, 65, 390, 64),
+        const Rect.fromLTWH(0, 77, 390, 48),
       );
       final hint = tester.getRect(find.byType(SavedPhoneHint));
       expect(hint.top, 129);

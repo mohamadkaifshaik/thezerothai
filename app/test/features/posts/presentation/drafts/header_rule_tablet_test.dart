@@ -218,18 +218,17 @@ void main() {
         tester,
       ) async {
         await open(tester, '/drafts', width: width, flags: flags);
-        final phone = width < AppBreakpoints.mobile;
         expect(
           back(tester).left,
           moreOrLessEquals(
-            legacyColumnLeft(width) + (phone ? AppSpacing.sm : AppSpacing.xs),
+            legacyColumnLeft(width) + AppSpacing.xs,
           ),
         );
         final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
         final columnRight = width < 600 ? width : (width + 600) / 2;
         expect(
           edit.right,
-          moreOrLessEquals(columnRight - (phone ? 12 : AppSpacing.xs)),
+          moreOrLessEquals(columnRight - AppSpacing.xs),
         );
       });
     }

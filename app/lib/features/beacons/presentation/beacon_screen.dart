@@ -516,10 +516,10 @@ class _BeaconScreenState extends State<BeaconScreen> {
                 faces: state.faces,
                 showGoingNote: !viewer.canManage,
                 organiserAction: canMessage || canEdit
-                    ? PlanDetailPhoneButton(
+                    ? AppPillButton(
                         label: canMessage ? 'Message' : 'Edit',
+                        variant: AppButtonVariant.outline,
                         compact: true,
-                        outline: true,
                         onPressed: canMessage
                             ? message
                             : () => _open(
@@ -654,12 +654,16 @@ class _BeaconScreenState extends State<BeaconScreen> {
                 constraints: BoxConstraints(
                   maxWidth: constraints.maxWidth * .6,
                 ),
-                child: PlanDetailPhoneButton(
+                child: AppPillButton(
                   label: label,
-                  outline:
+                  variant:
                       viewer.canWithdraw ||
-                      (viewer.canLeave && onMessage == null),
-                  teal: viewer.canLeave && onMessage != null,
+                          (viewer.canLeave && onMessage == null)
+                      ? AppButtonVariant.outline
+                      : viewer.canLeave && onMessage != null
+                      ? AppButtonVariant.primary
+                      : AppButtonVariant.navy,
+                  size: AppButtonSize.large,
                   onPressed: state.busy == null ? action : null,
                 ),
               ),

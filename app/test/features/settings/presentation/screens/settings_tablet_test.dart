@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -1009,7 +1010,10 @@ void main() {
             expect(
               tester
                   .getRect(
-                    find.descendant(of: _page(), matching: find.byType(AppBar)),
+                    find.descendant(
+                      of: _page(),
+                      matching: find.byType(AppPageBar),
+                    ),
                   )
                   .width,
               page.width,

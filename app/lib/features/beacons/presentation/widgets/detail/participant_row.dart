@@ -62,6 +62,7 @@ class ParticipantRow extends StatelessWidget {
     final row = PersonRow(
       name: title,
       avatarUrl: u.avatarUrl,
+      avatarName: name,
       detail: detail,
       verified: verified,
       nameMaxLines: 2,

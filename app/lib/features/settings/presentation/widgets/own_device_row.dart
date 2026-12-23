@@ -149,7 +149,7 @@ class OwnDeviceRow extends StatelessWidget {
                                 color: AppPalette.tealText,
                               ),
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: AppSpacing.smd),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,7 +209,7 @@ class OwnDeviceRow extends StatelessWidget {
                 if (canRemove)
                   Padding(
                     padding: phone
-                        ? const EdgeInsetsDirectional.only(start: 14)
+                        ? const EdgeInsetsDirectional.only(start: AppSpacing.sm)
                         : const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                     child: removing
                         ? Semantics(

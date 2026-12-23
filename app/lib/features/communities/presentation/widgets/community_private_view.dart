@@ -112,7 +112,7 @@ class CommunityRequestsBanner extends StatelessWidget {
       key: const ValueKey('community-requests-banner'),
       icon: Icons.how_to_reg_outlined,
       title: 'Requests to join',
-      count: count,
+      count: '$count',
       semanticsLabel: '$asked, review requests',
       onTap: onReview,
     );

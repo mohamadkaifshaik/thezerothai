@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/shell/app_drawer.dart'
-    show followRequestBadgeSpoken, followRequestsEntryVisible;
+    show
+        followRequestBadgeSpoken,
+        followRequestBadgeText,
+        followRequestsEntryVisible;
 import '../../../../shared/widgets/user/requests_entry_row.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'follow_requests_card.dart';
@@ -37,7 +40,7 @@ class FollowRequestsRow extends StatelessWidget {
       child: RequestsEntryRow(
         icon: Icons.person_add_alt_outlined,
         title: kFollowRequestsTitle,
-        count: count,
+        count: followRequestBadgeText(count),
         semanticsLabel:
             '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
         onTap: () => context.push(AppRouter.followRequestsPath),

@@ -926,7 +926,7 @@ abstract final class AppProfilePhone {
   static const double countsSize = 13;
   static const double countsGap = 16;
   static const double actionsTop = 6;
-  static const double buttonHeight = 38;
+  static const double buttonHeight = 36;
   static const double buttonGap = 8;
   static const double buttonSize = 14;
 

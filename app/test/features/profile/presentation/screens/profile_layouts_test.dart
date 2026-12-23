@@ -172,7 +172,10 @@ void main() {
           expect(
             find.descendant(
               of: _hero,
-              matching: find.widgetWithText(AppPillButton, 'Edit profile'),
+              matching: find.widgetWithText(
+                phone ? AppPillButton : FilledButton,
+                'Edit profile',
+              ),
             ),
             findsOneWidget,
           );
@@ -306,7 +309,9 @@ void main() {
           final message = _inHero(find.byTooltip('Message @$kRigOtherHandle'));
           final messageButton = find.descendant(
             of: message,
-            matching: find.byType(AppPillButton),
+            matching: find.byType(
+              width < AppBreakpoints.mobile ? AppPillButton : OutlinedButton,
+            ),
           );
           expect(messageButton, findsOneWidget);
           expect(

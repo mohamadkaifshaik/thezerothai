@@ -1,4 +1,5 @@
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -28,7 +29,6 @@ import '../data/communities_repository.dart';
 import '../domain/communities_feature_flag.dart';
 import '../domain/community_search.dart';
 import '../domain/community_text_rules.dart';
-import 'widgets/communities_phone.dart';
 import 'bloc/create_community_cubit.dart';
 import 'widgets/community_avatar_editor.dart';
 import 'widgets/community_preview.dart';
@@ -595,12 +595,12 @@ class CommunityCategoryPicker extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [
             for (final c in kCommunityCategoryChoices)
-              CommunityChoicePill(
+              AppFilterPill(
                 key: ValueKey('category-${c.name}'),
                 label: communityCategoryLabel(c)!,
-                semanticLabel: 'Category ${communityCategoryLabel(c)}',
+                semanticsLabel: 'Category ${communityCategoryLabel(c)}',
                 selected: c == selected,
-                onTap: enabled ? () => onChanged(c) : null,
+                onPressed: enabled ? () => onChanged(c) : null,
               ),
           ],
         ),
@@ -668,12 +668,12 @@ class CommunityPostApprovalPicker extends StatelessWidget {
           spacing: AppSpacing.sm,
           children: [
             for (final (value, label) in kCommunityPostApprovalChoices)
-              CommunityChoicePill(
+              AppFilterPill(
                 key: ValueKey('post-approval-${value.name}'),
                 label: label,
-                semanticLabel: 'Post approval $label',
+                semanticsLabel: 'Post approval $label',
                 selected: value == selected,
-                onTap: enabled ? () => onChanged(value) : null,
+                onPressed: enabled ? () => onChanged(value) : null,
               ),
           ],
         ),

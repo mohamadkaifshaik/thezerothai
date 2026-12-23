@@ -13,7 +13,7 @@ void main() {
         cooldownUntil: DateTime(2027, 1, 10, 9),
         now: now,
       );
-      expect(msg, 'You can change your city again on 10 Jan.');
+      expect(msg, 'You can change your city again on Jan 10.');
     });
 
     test('cooldown without a known end states the rule', () {

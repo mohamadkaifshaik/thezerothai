@@ -118,6 +118,7 @@ class _MemberRow extends StatelessWidget {
     return PersonRow(
       name: own ? 'You' : groupMemberName(member),
       avatarUrl: user.avatarUrl,
+      avatarName: groupMemberName(member),
       avatarTint: groupSenderColor(context, user.userId),
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       trailing: member.admin ? const AppTintBadge(label: 'Admin') : null,

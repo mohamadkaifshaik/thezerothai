@@ -78,6 +78,9 @@ class PlanQuickJoinPill extends StatefulWidget {
 class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
   BeaconDetailCubit? _cubit;
   bool _busy = false;
+
+  /// The note sheet is open: the button waits, but nothing is being sent.
+  bool _asking = false;
   bool _requested = false;
 
   @override
@@ -112,19 +115,23 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
         cubit,
         title: title,
         // Keep the list control disabled while its fallback sheet is open.
-        onBusy: widget.onJoined != null
-            ? null
-            : (busy) {
-                if (mounted) setState(() => _busy = busy);
-              },
+        onBusy: (busy) {
+          if (!mounted) return;
+          setState(() {
+            if (widget.onJoined == null) _busy = busy;
+            _asking = !busy;
+          });
+        },
       );
     } else {
+      setState(() => _asking = true);
       final note = await showJoinNoteSheet(
         context,
         title: title,
         noteRequired: quickEnabled,
       );
       if (!mounted) return;
+      setState(() => _asking = false);
       if (note == null) {
         setState(() => _busy = false);
         return;
@@ -134,6 +141,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _asking = false;
       _requested = ok;
     });
     if (ok) {
@@ -158,7 +166,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
       label: list ? 'Join' : kPlanImIn,
       variant: list ? AppButtonVariant.navy : AppButtonVariant.primary,
       compact: true,
-      busy: _busy,
+      busy: _busy && !_asking,
       busySemanticsLabel: 'Sending request',
       onPressed: _busy ? null : _tap,
     );

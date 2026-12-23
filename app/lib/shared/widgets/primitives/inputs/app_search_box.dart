@@ -95,8 +95,9 @@ class AppSearchBox extends StatefulWidget {
       contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       prefixIcon: Padding(
         padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
-        child: Center(
+        child: Align(
           widthFactor: 1,
+          heightFactor: 1,
           child: DzIcon(
             DzIcons.search,
             size: AppHeaderTokens.searchIcon,

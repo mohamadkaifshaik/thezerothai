@@ -4,7 +4,6 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_detail_phone.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart'
     show kPlanPreviewTitle;
@@ -118,19 +117,23 @@ void main() {
       expect(rect.left, 16);
       expect(rect.right, 374);
       expect(shape.borderRadius, BorderRadius.circular(20));
-      expect(shape.side, const BorderSide(color: Color(0xFFE6EAEE)));
+      expect(
+        shape.side.color,
+        Theme.of(tester.element(row)).colorScheme.outlineVariant,
+      );
       final tile = find.byKey(const ValueKey('plans-date-tile')).first;
-      expect(tester.getSize(tile), const Size.square(48));
+      expect(tester.getSize(tile), const Size(52, 56));
       final avatars = find.byKey(const ValueKey('plans-attendee-avatars'));
-      expect(tester.getSize(avatars), const Size(56, 32));
+      expect(tester.getSize(avatars), const Size(49, 28));
       final faces = find.descendant(
         of: avatars,
         matching: find.byType(AppAvatar),
       );
-      expect(tester.getSize(faces.first), const Size.square(28));
+      expect(tester.getSize(faces.first), const Size.square(24));
       expect(
-        tester.getTopLeft(faces.last).dx - tester.getTopLeft(faces.first).dx,
-        24,
+        (tester.getTopLeft(faces.last).dx - tester.getTopLeft(faces.first).dx)
+            .abs(),
+        21,
       );
       expect(find.text('AR'), findsOneWidget);
       expect(find.text('KM'), findsOneWidget);
@@ -366,7 +369,7 @@ void main() {
         height: 1400,
       );
       expect(
-        find.widgetWithText(PlanDetailPhoneButton, 'Ask to join'),
+        find.widgetWithText(AppPillButton, 'Ask to join'),
         findsOne,
       );
       expect(find.text(kPeopleListNote), findsOneWidget);

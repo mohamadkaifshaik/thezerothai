@@ -497,7 +497,7 @@ void main() {
           if (phone) {
             final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
             expect(
-              tester.widget<AppPillButton>(appleButton).onPressed,
+              tester.widget<OutlinedButton>(appleButton).onPressed,
               isNull,
             );
             expect(google.width, (submit.width - 10) / 2);
@@ -693,7 +693,7 @@ void main() {
     await tester.ensureVisible(find.byTooltip('Appearance'));
     await tester.tap(find.byTooltip('Appearance'));
     await tester.pumpAndSettle();
-    final light = find.widgetWithText(CheckedPopupMenuItem<ThemeMode>, 'Light');
+    final light = find.widgetWithText(PopupMenuItem<ThemeMode>, 'Light');
     await tester.ensureVisible(light);
     await tester.pumpAndSettle();
     await tester.tap(light.hitTestable());

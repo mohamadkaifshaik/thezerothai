@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/community_search.dart';
 import 'community_join_control.dart';
 
@@ -194,61 +195,6 @@ class _CreateBorder extends CustomPainter {
   bool shouldRepaint(_CreateBorder oldDelegate) => color != oldDelegate.color;
 }
 
-class CommunityTopicPill extends StatelessWidget {
-  const CommunityTopicPill({
-    super.key,
-    required this.topic,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final CommunityTopic topic;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => _Pill(
-    label: topic.label,
-    selected: selected,
-    filled: selected,
-    onTap: onTap,
-    padding: 14,
-    weight: FontWeight.w600,
-    topHitPadding: 4,
-  );
-}
-
-/// One choice pill of the communities pages (the topic pills' look): filled
-/// when [selected], a 48 dp hit area.
-class CommunityChoicePill extends StatelessWidget {
-  const CommunityChoicePill({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.semanticLabel,
-  });
-
-  final String label;
-  final String? semanticLabel;
-  final bool selected;
-
-  /// Null: disabled.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => _Pill(
-    label: label,
-    semanticLabel: semanticLabel,
-    selected: selected,
-    filled: selected,
-    onTap: onTap,
-    padding: 14,
-    weight: FontWeight.w600,
-    topHitPadding: 4,
-  );
-}
-
 class ExploreCommunityRow extends StatelessWidget {
   const ExploreCommunityRow({
     super.key,
@@ -281,6 +227,9 @@ class ExploreCommunityRow extends StatelessWidget {
       CommunityJoinState.joined => ('Joined', 'Joined ${community.name}'),
       CommunityJoinState.banned => ('Banned', kCommunityBannedText),
     };
+    final joins =
+        joinState == CommunityJoinState.join ||
+        joinState == CommunityJoinState.request;
     final join = joinState == CommunityJoinState.banned
         ? Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -290,20 +239,12 @@ class ExploreCommunityRow extends StatelessWidget {
               compact: true,
             ),
           )
-        : _Pill(
+        : AppPillButton(
             label: label,
-            semanticLabel: hint,
-            filled:
-                joinState == CommunityJoinState.join ||
-                joinState == CommunityJoinState.request,
-            onTap:
-                joinState == CommunityJoinState.join ||
-                    joinState == CommunityJoinState.request
-                ? onJoin
-                : null,
-            padding: 16,
-            weight: FontWeight.w700,
-            topHitPadding: 6,
+            semanticsLabel: hint,
+            compact: true,
+            variant: joins ? AppButtonVariant.navy : AppButtonVariant.outline,
+            onPressed: joins ? onJoin : null,
           );
     final colors = switch (topic) {
       CommunityTopic.sports ||
@@ -467,79 +408,4 @@ class _InitialTile extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    this.semanticLabel,
-    this.selected,
-    required this.filled,
-    required this.onTap,
-    required this.padding,
-    required this.weight,
-    this.topHitPadding = 0,
-  });
-
-  final String label;
-  final String? semanticLabel;
-  final bool? selected;
-  final bool filled;
-  final VoidCallback? onTap;
-  final double padding;
-  final FontWeight weight;
-  final double topHitPadding;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final ink = scheme.onSurface;
-    final border = selected == false
-        ? (dark ? AppPalette.uiBorderOnDark : AppPalette.uiBorderOnLight)
-        : ink;
-    const shape = StadiumBorder();
-    return Semantics(
-      label: semanticLabel ?? label,
-      button: onTap != null,
-      selected: selected,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: shape,
-        child: Padding(
-          // Keep the 36 dp pill and give it an additional 12 dp to receive
-          // touches. The paint stays aligned with the top of the row.
-          padding: EdgeInsets.only(
-            top: topHitPadding,
-            bottom: 12 - topHitPadding,
-          ),
-          child: Ink(
-            decoration: ShapeDecoration(
-              shape: StadiumBorder(side: BorderSide(color: border)),
-              color: filled ? ink : scheme.surfaceContainerLowest,
-            ),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 34),
-              padding: EdgeInsets.symmetric(horizontal: padding),
-              child: Align(
-                widthFactor: 1,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: filled ? scheme.surfaceContainerLowest : ink,
-                    fontSize: AppFontSize.label,
-                    fontWeight: weight,
-                    letterSpacing: 0,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

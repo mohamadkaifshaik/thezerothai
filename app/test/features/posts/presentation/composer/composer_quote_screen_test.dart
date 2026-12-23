@@ -157,7 +157,7 @@ void main() {
     expect(find.text('Original Author'), findsOneWidget);
     expect(find.text('the quoted words'), findsOneWidget);
     // The phone page's counter, like a new post's.
-    expect(find.text('0/280'), findsOneWidget);
+    expect(find.text('280'), findsOneWidget);
     handle.dispose();
   });
 
@@ -277,7 +277,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'a' * 281);
     await tester.pump();
 
-    expect(find.text('281/280'), findsOneWidget);
+    expect(find.text('-1'), findsOneWidget);
     expect(
       tester
           .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Post'))

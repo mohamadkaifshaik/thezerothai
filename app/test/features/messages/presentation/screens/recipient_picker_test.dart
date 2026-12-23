@@ -160,12 +160,6 @@ void main() {
             );
 
             expect(find.text('New message'), findsOneWidget);
-            // The dialog's pill leads with "To:"; the phone's raised pill
-            // only with the search glyph (the mocks).
-            expect(
-              find.text('To:'),
-              width < 600 ? findsNothing : findsOneWidget,
-            );
             expect(
               find.text(width < 600 ? 'Suggested' : 'SUGGESTED'),
               findsOne,

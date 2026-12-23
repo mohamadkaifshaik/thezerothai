@@ -4,8 +4,6 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
 Widget _host(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
 );
@@ -30,7 +28,7 @@ void main() {
     );
     expect(find.text('4 new posts'), findsOneWidget);
     expect(find.byType(AppAvatar), findsNWidgets(3));
-    await tester.tap(find.byType(AppPillButton));
+    await tester.tap(find.byType(FilledButton));
     expect(taps, 1);
   });
 

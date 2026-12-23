@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Report @sam'), findsOneWidget);
     await tester.tap(find.text('Delete conversation'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete').last);
     await tester.pumpAndSettle();
 
     expect(server.count('${rpc}DeleteConversation'), 1);
@@ -149,7 +149,7 @@ void main() {
 
     await tester.tap(find.byKey(RequestBanner.deleteKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete').last);
     await tester.pumpAndSettle();
     expect(server.count('${rpc}DeleteConversation'), 1);
     expect(server.count('${rpc}AcceptMessageRequest'), 0);

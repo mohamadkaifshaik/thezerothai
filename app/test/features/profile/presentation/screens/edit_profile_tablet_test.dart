@@ -325,7 +325,7 @@ void main() {
     ) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 1024);
-      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(SettingsCategoriesPane), findsNothing);
@@ -343,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(AppSearchField), findsNothing);

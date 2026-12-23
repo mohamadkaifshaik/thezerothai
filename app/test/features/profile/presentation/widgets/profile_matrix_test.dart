@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -32,6 +33,12 @@ import '../../../../support/rigs/profile_rig.dart';
 /// At 2.0 the header is taller than the screen, so the tab bar sliver is not
 /// built until a user scrolls to it; `W3ProfileRig.pinTabBar` scrolls as a
 /// user does (it never raises the view height to hide that).
+/// The phone's pill, or the cover's own button on the wide hero.
+Finder _editProfile(double width) => find.widgetWithText(
+  width < AppBreakpoints.mobile ? AppPillButton : FilledButton,
+  'Edit profile',
+);
+
 void main() {
   late W3ProfileRig rig;
 
@@ -473,23 +480,23 @@ void main() {
       await openCell(tester, env);
 
       expect(tester.takeException(), isNull);
-      expect(find.widgetWithText(AppPillButton, 'Edit profile'), findsOneWidget);
+      expect(_editProfile(env.size.width), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       expect(find.widgetWithText(FollowPill, 'Follow'), findsNothing);
       expectMinTarget(
         tester,
-        find.widgetWithText(AppPillButton, 'Edit profile'),
+        _editProfile(env.size.width),
         reason: 'Edit profile',
       );
       expectInsideHorizontally(
         tester,
-        find.widgetWithText(AppPillButton, 'Edit profile'),
+        _editProfile(env.size.width),
         env.size.width,
       );
       if (!isD1Cell(env)) {
         expect(
           tester
-              .getRect(find.widgetWithText(AppPillButton, 'Edit profile'))
+              .getRect(_editProfile(env.size.width))
               .overlaps(tester.getRect(headerName())),
           isFalse,
           reason: 'Edit profile over the display name',
@@ -660,7 +667,7 @@ void main() {
             );
             final action = tester.getRect(
               own
-                  ? find.widgetWithText(AppPillButton, 'Edit profile')
+                  ? _editProfile(360)
                   : find.widgetWithText(FollowPill, 'Follow back'),
             );
             expect(

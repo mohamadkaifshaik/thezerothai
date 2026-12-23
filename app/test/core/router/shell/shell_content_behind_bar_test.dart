@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
@@ -36,6 +37,7 @@ void expectPageHeight(WidgetTester tester, {required bool hasBar}) {
         .isNotEmpty;
     if (under(bar) ||
         under(find.byType(AppBar)) ||
+        under(find.byType(AppPageBar)) ||
         under(find.byType(AppTopBar))) {
       continue;
     }

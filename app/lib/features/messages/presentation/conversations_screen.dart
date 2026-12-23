@@ -26,6 +26,7 @@ import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../shared/format/view_count.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -662,7 +663,9 @@ class _ConversationsViewState extends State<ConversationsList>
                                     child: RequestsEntryRow(
                                       icon: Icons.mark_email_unread_outlined,
                                       title: 'Message requests',
-                                      count: state.requestCount!,
+                                      count: formatCompactCount(
+                                        state.requestCount!,
+                                      ),
                                       semanticsLabel:
                                           'Message requests (${state.requestCount!})',
                                       onTap:

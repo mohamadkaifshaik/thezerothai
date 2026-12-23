@@ -416,6 +416,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ? 'You'
                     : groupMemberName(m),
                 avatarUrl: m.user.avatarUrl,
+                avatarName: groupMemberName(m),
                 avatarTint: groupSenderColor(context, m.user.userId),
                 detail: m.user.handle.isEmpty ? null : '@${m.user.handle}',
                 trailing: m.admin ? const AppTintBadge(label: 'Admin') : null,

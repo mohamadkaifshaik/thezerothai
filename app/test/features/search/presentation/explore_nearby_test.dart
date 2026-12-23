@@ -195,7 +195,7 @@ void main() {
     expect(find.text('8 plans in Alpha'), findsOneWidget);
     expect(find.text('Plan 2'), findsOneWidget);
     expect(find.text('Plan 3'), findsNothing);
-    expect(find.text('2,140 posts'), findsNWidgets(4));
+    expect(find.text('2.14K posts'), findsNWidgets(4));
     expect(find.text('#tag5'), findsNothing);
     // "See all" opens the Trending page.
     expect(find.text('See all'), findsOneWidget);

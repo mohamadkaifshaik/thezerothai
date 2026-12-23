@@ -250,7 +250,7 @@ class _SkeletonRows extends StatelessWidget {
               const Padding(
                 padding: EdgeInsetsDirectional.only(end: AppSpacing.md),
                 child: SizedBox(
-                  height: AppSpacing.minTapTarget + 2 * AppSpacing.sm,
+                  height: AppSpacing.minTapTarget + 2 * AppSpacing.smd,
                   child: Center(
                     child: AppSkeletonBlock(
                       width: AppSpacing.minButtonWidth,

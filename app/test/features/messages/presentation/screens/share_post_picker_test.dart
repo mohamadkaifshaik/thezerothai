@@ -417,11 +417,6 @@ void main() {
 
             expect(find.text('Send in a message'), findsOneWidget);
             expect(find.byKey(kShareSendButtonKey), findsOneWidget);
-            // The To: pill leads only in the card.
-            expect(
-              find.text('To:'),
-              width < 600 ? findsNothing : findsOneWidget,
-            );
           });
         }
       }

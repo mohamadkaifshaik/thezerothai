@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
@@ -445,88 +444,6 @@ class _Going extends StatelessWidget {
                 child: Align(alignment: Alignment.topLeft, child: content),
               ),
             ),
-    );
-  }
-}
-
-/// The 38 dp outlined card action and the 52 dp footer action.
-class PlanDetailPhoneButton extends StatelessWidget {
-  const PlanDetailPhoneButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.compact = false,
-    this.outline = false,
-    this.teal = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool compact;
-  final bool outline;
-  final bool teal;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    final fill = outline
-        ? colors.surfaceContainerLowest
-        : teal
-        ? AppPalette.tealElectric
-        : context.appColors.strongPillFill;
-    final ink = outline
-        ? colors.onSurface
-        : teal
-        ? AppPalette.navy
-        : (light ? AppPalette.white : AppPalette.navy);
-    final shape = StadiumBorder(
-      side: BorderSide(
-        color: outline
-            ? (light ? AppPalette.uiBorderOnLight : AppPalette.uiBorderOnDark)
-            : fill,
-        width: 1,
-      ),
-    );
-    return AppTapArea(
-      child: Semantics(
-        button: true,
-        enabled: onPressed != null,
-        child: Opacity(
-          opacity: onPressed == null ? .55 : 1,
-          child: Material(
-            color: fill,
-            shape: shape,
-            child: InkWell(
-              customBorder: shape,
-              onTap: onPressed,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: compact ? 38 : 52),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 15 : 25,
-                    vertical: 4,
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.dzButtonS(theme).copyWith(
-                        color: ink,
-                        fontSize: compact ? 14 : 16,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

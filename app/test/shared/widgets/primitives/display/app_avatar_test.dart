@@ -234,7 +234,7 @@ void main() {
 
     test('sized presets use the AppSize diameters', () {
       expect(AppAvatarSize.sm.diameter, 32);
-      expect(AppAvatarSize.row.diameter, 44);
+      expect(AppAvatarSize.row.diameter, 40);
       expect(AppAvatarSize.post.diameter, 42);
       expect(AppAvatarSize.lg.diameter, 56);
       expect(AppAvatarSize.xl.diameter, 120);
@@ -370,7 +370,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('stack: -8 dp overlap and a 2 dp ring', (tester) async {
+    testWidgets('pile: a quarter overlap and a 2 dp ring', (tester) async {
       await pumpThemed(
         tester,
         const Align(
@@ -385,9 +385,11 @@ void main() {
       );
       final a = tester.getRect(find.byType(CircleAvatar).at(0));
       final b = tester.getRect(find.byType(CircleAvatar).at(1));
-      // Circles are 32 dp; each sits in a 2 dp ring, rings overlap by 8.
-      expect(b.left - a.right, 2 * 2 - 8);
-      expect(a.size, const Size(32, 32));
+      // The first sits on top; each ringed circle covers a quarter of the
+      // next, and the 2 dp ring is part of its size.
+      final gap = (b.left - a.left).abs() - a.width;
+      expect(gap, 2 * 2 - kAppFacepileSize * kAppFacepileOverlap);
+      expect(a.width, kAppFacepileSize - 2 * kAppFacepileRing);
     });
   });
 }

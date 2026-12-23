@@ -262,7 +262,7 @@ void main() {
       final search = find.byType(TextField);
       expect(
         tester.getSize(search),
-        const Size(358, AppHeaderTokens.searchHeight),
+        const Size(358, AppSpacing.minTapTarget),
       );
       await tester.tap(find.text('Unread'));
       await tester.pumpAndSettle();

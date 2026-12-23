@@ -231,21 +231,21 @@ void main() {
       // Chips are 40 high inside a 48dp target.
       final hashtag = find.ancestor(
         of: find.text('Hashtag'),
-        matching: find.byType(AppPillButton),
+        matching: find.byType(OutlinedButton),
       );
       expect(tester.getSize(hashtag).height, 48);
     });
   });
 
   group('empty and data', () {
-    testWidgets('empty: Post disabled, Close enabled, counter 0/280', (
+    testWidgets('empty: Post disabled, Close enabled, counter 280', (
       tester,
     ) async {
       await open(tester);
       expect(post(tester).onPressed, isNull);
       expect(post(tester).busy, isFalse);
       expect(cancel(tester).onPressed, isNotNull);
-      expect(find.text('0/280'), findsOneWidget);
+      expect(find.text('280'), findsOneWidget);
       expect(find.text('What’s your plan?'), findsOneWidget);
     });
 
@@ -256,7 +256,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pump();
       expect(post(tester).onPressed, isNotNull);
-      expect(find.text('5/280'), findsOneWidget);
+      expect(find.text('275'), findsOneWidget);
     });
 
     testWidgets('tag and mention shortcuts insert at the selection', (
@@ -278,7 +278,7 @@ void main() {
       await tester.pump();
       expect(controller.text, 'say # @');
       expect(controller.selection.extentOffset, 7);
-      expect(find.text('7/280'), findsOneWidget);
+      expect(find.text('273'), findsOneWidget);
     });
 
     testWidgets('whitespace only keeps Post disabled', (tester) async {
@@ -296,7 +296,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'é' * 280);
       await tester.pump();
-      expect(find.text('280/280'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
       expect(post(tester).onPressed, isNotNull);
     });
 
@@ -306,7 +306,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'é' * 281);
       await tester.pump();
-      expect(find.text('281/280'), findsOneWidget);
+      expect(find.text('-1'), findsOneWidget);
       expect(post(tester).onPressed, isNull);
     });
 
@@ -317,7 +317,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'a' * 281);
       await tester.pump();
-      expect(find.text('281/280'), findsOneWidget);
+      expect(find.text('-1'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Characters over the limit: 1'),
         findsOneWidget,
@@ -331,7 +331,7 @@ void main() {
     ) async {
       await open(tester);
       expect(
-        tester.getTopRight(find.text('0/280')).dx,
+        tester.getTopRight(find.text('280')).dx,
         greaterThan(390 - AppSpacing.lg - AppSpacing.md),
       );
     });

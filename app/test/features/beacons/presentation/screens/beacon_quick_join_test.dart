@@ -81,7 +81,7 @@ void main() {
 
   final pill = find.widgetWithText(AppPillButton, 'Join');
   final sendButton = find.widgetWithText(AppPillButton, 'Send request');
-  final inlineSend = find.widgetWithText(PlanDetailPhoneButton, 'Send request');
+  final inlineSend = find.widgetWithText(AppPillButton, 'Send request');
 
   group('plan card pill', () {
     for (final MapEntry(key: name, value: size) in sizes.entries) {
@@ -95,11 +95,7 @@ void main() {
             ? pill
             : find.widgetWithText(AppPillButton, kPlanImIn);
         expect(action, findsOneWidget);
-        if (name == 'phone') {
-          expect(tester.getSize(action).height, 38);
-        } else {
-          expectMinTarget(tester, action);
-        }
+        expectMinTarget(tester, action);
       });
     }
 
@@ -221,14 +217,11 @@ void main() {
       await tester.tap(find.text('Ask to join'));
       await tester.pumpAndSettle();
       expect(find.textContaining(kJoinNoteRequiredLine), findsOneWidget);
-      expect(
-        tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
-        isNull,
-      );
+      expect(tester.widget<AppPillButton>(inlineSend).onPressed, isNull);
       await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
       expect(
-        tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
+        tester.widget<AppPillButton>(inlineSend).onPressed,
         isNull,
         reason: 'whitespace is not a note',
       );
@@ -250,10 +243,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Note (optional)'), findsOneWidget);
         expect(find.text('Note'), findsNothing);
-        expect(
-          tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
-          isNotNull,
-        );
+        expect(tester.widget<AppPillButton>(inlineSend).onPressed, isNotNull);
         await tester.tap(inlineSend);
         await tester.pumpAndSettle();
         expect(server.notes, ['']);
@@ -274,10 +264,7 @@ void main() {
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
           isEmpty,
         );
-        expect(
-          tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
-          isNull,
-        );
+        expect(tester.widget<AppPillButton>(inlineSend).onPressed, isNull);
         await tester.enterText(find.byType(TextField), 'from the run club');
         await tester.pump();
         await tester.tap(inlineSend);
