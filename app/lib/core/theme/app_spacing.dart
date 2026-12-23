@@ -6,54 +6,6 @@ abstract final class AppFollowRequests {
   static const declineBorderLight = Color(0xFF7A8392);
 }
 
-/// The colour of one tile in the phone composer's attachment tray.
-enum ComposerTrayTone { blue, green, cyan, pink, amber, violet }
-
-/// The phone composer's attachment tray: a pastel circle per tile with its
-/// icon in a deeper shade of the same hue (at least 3:1 on the circle), and
-/// on dark a tinted circle with a lighter icon.
-abstract final class AppComposerTray {
-  static const _ink = {
-    ComposerTrayTone.blue: Color(0xFF2F6FDB),
-    ComposerTrayTone.green: Color(0xFF1E8A4C),
-    ComposerTrayTone.cyan: Color(0xFF13809E),
-    ComposerTrayTone.pink: Color(0xFFC42F5E),
-    ComposerTrayTone.amber: Color(0xFFA86F00),
-    ComposerTrayTone.violet: Color(0xFF7446D4),
-  };
-  static const _fill = {
-    ComposerTrayTone.blue: Color(0xFFE3ECFB),
-    ComposerTrayTone.green: Color(0xFFDDF3E4),
-    ComposerTrayTone.cyan: Color(0xFFDDF1F8),
-    ComposerTrayTone.pink: Color(0xFFFBE3EA),
-    ComposerTrayTone.amber: Color(0xFFFDF1D6),
-    ComposerTrayTone.violet: Color(0xFFECE5FB),
-  };
-
-  /// The tray's raised sheet: white on light, the raised surface on dark.
-  static Color sheet(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? AppPalette.white
-        : theme.colorScheme.surfaceContainerHigh;
-  }
-
-  /// The circle and icon colours of a tile.
-  static (Color fill, Color ink) tone(
-    BuildContext context,
-    ComposerTrayTone tone,
-  ) {
-    final ink = _ink[tone]!;
-    if (Theme.of(context).brightness == Brightness.light) {
-      return (_fill[tone]!, ink);
-    }
-    return (
-      ink.withValues(alpha: 0.24),
-      Color.lerp(ink, AppPalette.white, 0.5)!,
-    );
-  }
-}
-
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);
@@ -71,7 +23,8 @@ abstract final class AppPostDetail {
       context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
-  /// theme): white in light, a raised surface in dark.
+  /// theme) and the composer's pills: white in light, a raised surface in
+  /// dark.
   static Color replyBarFill(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
@@ -101,39 +54,6 @@ abstract final class AppThread {
   static const double avatar = 40;
   static const double railGap = 4;
   static const double railWidth = 2;
-}
-
-/// Colors and dimensions of the phone reply page (screen 42).
-abstract final class AppReplyPage {
-  static const double headerHeight = 60;
-  static const double closeTarget = 44;
-  static const double titleSize = 20;
-  static const double bodyTop = 14;
-  static const double bodyGutter = 16;
-  static const double columnGap = 12;
-  static const double metaSize = 15;
-  static const double targetLine = 21;
-  static const int targetMaxLines = 4;
-  static const double replyingToSize = 13;
-  static const double fieldSize = 17;
-  static const double fieldLine = 25;
-  static const double photoHeight = 180;
-  static const double photoRadius = 16;
-  static const double removeTarget = 40;
-  static const double altHeight = 28;
-  static const double altSize = 12;
-  static const double toolTarget = 44;
-  static const double toolIcon = 22;
-  static const double actionHeight = 52;
-
-  /// The rail from the answered post down to the viewer's avatar.
-  static const Color rail = Color(0xFFC9D3DC);
-
-  /// The "+ ALT" chip's fill (navy-deep at 80 %).
-  static const Color altFill = Color(0xCC08101F);
-
-  /// The answered post's text.
-  static const Color targetInk = Color(0xFF2A3446);
 }
 
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
@@ -501,9 +421,7 @@ abstract final class AppSize {
   static const double desktopModalTop = 64;
   static const double replyDialogDesktopHeight = 440;
 
-  /// The character ring of the reply composer (ReplyComposer mocks): 26 dp
-  /// on a phone, 24 dp in the dialog.
-  static const double counterRingPhone = 26;
+  /// The ring that counts down what is left of a post's length.
   static const double counterRing = 24;
 
   /// Width range of a confirm or alert dialog on the tablet layout ("D

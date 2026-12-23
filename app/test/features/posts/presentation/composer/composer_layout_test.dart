@@ -212,28 +212,18 @@ void main() {
     ) async {
       await open(tester);
       final avatar = find.byType(AppAvatar);
-      expect(tester.getSize(avatar), const Size.square(44));
+      expect(tester.getSize(avatar), const Size.square(40));
       expect(tester.getTopLeft(avatar).dx, 16);
-      // The identity row sits under the header, the field under it.
+      // The words stand beside the photo.
       final field = find.byType(TextField);
-      expect(
-        tester.getTopLeft(field).dy,
-        greaterThan(tester.getBottomLeft(avatar).dy),
-      );
-      expect(tester.getTopLeft(field).dx, 16);
+      expect(tester.getTopLeft(field).dx, 68);
       final style = tester.widget<TextField>(field).style;
-      expect(style?.fontSize, 20);
-      expect(style?.height, closeTo(28 / 20, 0.001));
+      expect(style?.fontSize, 18);
+      expect(style?.height, closeTo(26 / 18, 0.001));
       expect(
         tester.widget<TextField>(field).decoration?.border,
         InputBorder.none,
       );
-      // Chips are 40 high inside a 48dp target.
-      final hashtag = find.ancestor(
-        of: find.text('Hashtag'),
-        matching: find.byType(OutlinedButton),
-      );
-      expect(tester.getSize(hashtag).height, 48);
     });
   });
 
@@ -257,28 +247,6 @@ void main() {
       await tester.pump();
       expect(post(tester).onPressed, isNotNull);
       expect(find.text('275'), findsOneWidget);
-    });
-
-    testWidgets('tag and mention shortcuts insert at the selection', (
-      tester,
-    ) async {
-      await open(tester);
-      final field = find.byType(TextField);
-      await tester.enterText(field, 'say hello');
-      final controller = tester.widget<TextField>(field).controller!;
-      controller.selection = const TextSelection(
-        baseOffset: 4,
-        extentOffset: 9,
-      );
-      await tester.tap(find.byTooltip('Add hashtag'));
-      await tester.pump();
-      expect(controller.text, 'say #');
-      expect(controller.selection.extentOffset, 5);
-      await tester.tap(find.byTooltip('Mention someone'));
-      await tester.pump();
-      expect(controller.text, 'say # @');
-      expect(controller.selection.extentOffset, 7);
-      expect(find.text('273'), findsOneWidget);
     });
 
     testWidgets('whitespace only keeps Post disabled', (tester) async {

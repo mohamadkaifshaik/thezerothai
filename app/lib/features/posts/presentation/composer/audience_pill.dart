@@ -6,41 +6,34 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../domain/compose_audience.dart';
 
 /// The audience pill of the composer (`composer.md` §2): "Everyone ▾"
-/// or the community's name. The phone composer uses an outlined pill with a
-/// globe, and the other layouts use an accent outline.
+/// or the community's name, outlined, with a globe (or a people glyph for a
+/// community) before it.
 /// A 48dp-high tap target around the pill opens "Choose audience". Spoken
 /// as one button: "Choose audience, <label>". A long community name ends in an
 /// ellipsis; the pill never grows past its parent.
 class AudiencePill extends StatelessWidget {
-  const AudiencePill({
-    super.key,
-    required this.audience,
-    required this.onTap,
-    this.mobilePost = false,
-  });
+  const AudiencePill({super.key, required this.audience, required this.onTap});
 
   final ComposeAudience audience;
 
   /// Null while the post is being sent (shown disabled).
   final VoidCallback? onTap;
-  final bool mobilePost;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onTap != null;
-    // The phone composer: an outlined pill on the page, with a globe (or a
-    // people glyph for a community) before the label.
-    final fill = mobilePost ? AppComposerTray.sheet(context) : null;
+    final fill = AppPostDetail.replyBarFill(context);
     final color = !enabled
         ? theme.colorScheme.onSurfaceVariant
-        : mobilePost
-        ? theme.colorScheme.onSurface
-        : context.appColors.accentText;
-    final outline = mobilePost ? AppPostDetail.rule(context) : color;
+        : theme.colorScheme.onSurface;
+    final outline = AppPostDetail.controlBorder(context);
     final radius = BorderRadius.circular(AppRadius.pill);
     return Align(
       alignment: AlignmentDirectional.centerStart,
+      // As wide as its label, so the pills stand in one line.
+      widthFactor: 1,
+      heightFactor: 1,
       child: Semantics(
         button: true,
         enabled: enabled,
@@ -64,52 +57,38 @@ class AudiencePill extends StatelessWidget {
                     border: Border.all(color: outline),
                   ),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: mobilePost
-                          ? 34
-                          : AppSize.pillCompact - AppSpacing.xs,
-                    ),
+                    constraints: BoxConstraints(minHeight: 36),
                     child: Padding(
                       padding: EdgeInsetsDirectional.only(
                         start: AppSpacing.smd,
-                        end: mobilePost ? AppSpacing.smd : AppSpacing.xs,
+                        end: AppSpacing.smd,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (mobilePost) ...[
-                            Icon(
-                              audience.isCommunity
-                                  ? Icons.groups_outlined
-                                  : Icons.language,
-                              size: 16,
-                              color: color,
-                            ),
-                            const SizedBox(width: 6),
-                          ],
+                          Icon(
+                            audience.isCommunity
+                                ? Icons.groups_outlined
+                                : Icons.language,
+                            size: 16,
+                            color: color,
+                          ),
+                          const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               audience.label,
-                              maxLines: 1,
+                              // Two lines at large text, so it stays whole.
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelLarge?.copyWith(
                                 color: color,
-                                fontSize: mobilePost ? 14 : null,
-                                fontWeight: mobilePost
-                                    ? FontWeight.w600
-                                    : FontWeight.w700,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                          if (mobilePost) ...[
-                            const SizedBox(width: 4),
-                            DzIcon(DzIcons.chevronDown, size: 14, color: color),
-                          ] else
-                            Icon(
-                              Icons.arrow_drop_down,
-                              size: AppIconSize.lg,
-                              color: color,
-                            ),
+                          const SizedBox(width: 4),
+                          DzIcon(DzIcons.chevronDown, size: 14, color: color),
                         ],
                       ),
                     ),

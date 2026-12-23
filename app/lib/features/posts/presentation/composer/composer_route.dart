@@ -222,12 +222,13 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
         child: widget.editor,
       ),
     );
+    final inDialog = _InsideDialog(editor: editor);
     switch (presentation) {
       case ComposerPresentation.fullScreen:
         return editor;
       case ComposerPresentation.legacyDialog
           when MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop:
-        return _DesktopComposerDialog(editor: editor);
+        return _DesktopComposerDialog(editor: inDialog);
       case ComposerPresentation.legacyDialog:
         return LayoutBuilder(
           builder: (context, constraints) => Dialog(
@@ -235,13 +236,13 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
             child: SizedBox(
               width: 600,
               height: constraints.maxHeight * .85,
-              child: editor,
+              child: inDialog,
             ),
           ),
         );
       case ComposerPresentation.desktopDialog:
         return _DesktopComposerDialog(
-          editor: editor,
+          editor: inDialog,
           semanticLabel: widget.semanticLabel,
           drawScrim: widget.drawScrim,
           maxHeight: AppSize.composerDialogMaxHeight,
@@ -253,10 +254,28 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
           ),
           semanticLabel: widget.semanticLabel,
           drawScrim: widget.drawScrim,
-          editor: editor,
+          editor: inDialog,
         );
     }
   }
+}
+
+/// The dialogs stand inside the safe area already: the editor's `SafeArea`
+/// adds nothing more.
+class _InsideDialog extends StatelessWidget {
+  const _InsideDialog({required this.editor});
+
+  final Widget editor;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.removePadding(
+    context: context,
+    removeLeft: true,
+    removeTop: true,
+    removeRight: true,
+    removeBottom: true,
+    child: editor,
+  );
 }
 
 /// The [ComposerPresentation] the editor of a [ComposerRouteFrame] is drawn
@@ -350,18 +369,7 @@ class _TabletComposerDialog extends StatelessWidget {
                     child: SizedBox(
                       width: AppSize.composerDialogMax,
                       height: height,
-                      // The dialog is inside the safe area already: the
-                      // editor's `SafeArea` and app bar add nothing more.
-                      child: Builder(
-                        builder: (inner) => MediaQuery.removePadding(
-                          context: inner,
-                          removeLeft: true,
-                          removeTop: true,
-                          removeRight: true,
-                          removeBottom: true,
-                          child: editor,
-                        ),
-                      ),
+                      child: editor,
                     ),
                   ),
                 ),
