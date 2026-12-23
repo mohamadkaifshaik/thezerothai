@@ -71,6 +71,33 @@ String planWhenText(DateTime start, {DateTime? now, bool use24Hour = false}) {
   return '$day, ${formatScheduledClock(start, use24Hour: use24Hour)}';
 }
 
+/// A plan's move, for a sentence: the new time [to] and the [day] after it
+/// (`5:30 PM` and ` today`, or the date and time and nothing), and the old time
+/// [from] (`5:00 PM` on the same day, else with its date). Times are local.
+({String to, String day, String from}) planMoveText(
+  DateTime from,
+  DateTime to, {
+  required DateTime now,
+}) {
+  bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+  final day = sameDay(to, now)
+      ? ' today'
+      : sameDay(to, DateTime(now.year, now.month, now.day + 1))
+      ? ' tomorrow'
+      : '';
+  final before = planWhenText(from, now: now);
+  return (
+    to: day.isEmpty ? planWhenText(to, now: now) : formatScheduledClock(to),
+    day: day,
+    from: sameDay(from, to)
+        ? formatScheduledClock(from)
+        : before.startsWith(RegExp('Today|Tomorrow'))
+        ? before[0].toLowerCase() + before.substring(1)
+        : before,
+  );
+}
+
 /// The places still open: `3 spots left`, `1 spot left`, or `Full`.
 String planSpotsText(pb.Beacon b) => switch (b.openSpots - b.acceptedCount) {
   <= 0 => 'Full',

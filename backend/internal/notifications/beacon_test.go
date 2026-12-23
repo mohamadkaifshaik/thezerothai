@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -246,5 +247,66 @@ func TestDeliver_BeaconUpdatedOneRowPerEdit(t *testing.T) {
 	}
 	if len(r.sender.sent) != 2 {
 		t.Fatalf("pushes = %d, want 2", len(r.sender.sent))
+	}
+}
+
+// TestBeaconUpdated_CarriesTheMove: the old and the new start of a moved plan travel the queue, the stored row and the
+// API answer; a change of duration or cost only carries neither, on the wire or in the row.
+func TestBeaconUpdated_CarriesTheMove(t *testing.T) {
+	was, now := t0.Add(5*time.Hour), t0.Add(5*time.Hour+30*time.Minute)
+	for _, tc := range []struct {
+		name     string
+		was, now time.Time
+	}{{"moved", was, now}, {"cost only", time.Time{}, time.Time{}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := beaconEvent(TypeBeaconUpdated)
+			ev.PreviousStartAt, ev.StartAt = tc.was, tc.now
+			data, err := encodeEvent(ev)
+			mustNoErr(t, err)
+			moved := !tc.was.IsZero()
+			if got := strings.Contains(string(data), "StartAt"); got != moved {
+				t.Fatalf("wire = %s, times present = %v, want %v", data, got, moved)
+			}
+			r := newRig(t, nil)
+			w := httptest.NewRecorder()
+			r.f.Handler().ServeHTTP(w, envelope(t, data))
+			if w.Code != http.StatusNoContent {
+				t.Fatalf("status = %d", w.Code)
+			}
+			for _, row := range r.repo.rows["bob"] {
+				if !row.PreviousStartAt.Equal(tc.was) || !row.StartAt.Equal(tc.now) {
+					t.Errorf("row times = %v -> %v, want %v -> %v", row.PreviousStartAt, row.StartAt, tc.was, tc.now)
+				}
+				p := ToProto(row)
+				if (p.PreviousStartAt != nil) != moved || (p.StartAt != nil) != moved {
+					t.Fatalf("proto = %v", p)
+				}
+				if moved && (!p.PreviousStartAt.AsTime().Equal(tc.was) || !p.StartAt.AsTime().Equal(tc.now)) {
+					t.Errorf("proto times = %v -> %v", p.PreviousStartAt.AsTime(), p.StartAt.AsTime())
+				}
+			}
+			if len(r.repo.rows["bob"]) != 1 {
+				t.Fatalf("rows = %v", r.repo.rows["bob"])
+			}
+			// The push stays ids only.
+			for _, s := range r.sender.sent {
+				if strings.Contains(fmt.Sprint(buildMessage("tok", s.Push).Data), "tart") {
+					t.Error("the push carries a time")
+				}
+			}
+		})
+	}
+}
+
+// TestNotificationDoc_KeepsTheMove: the times survive the stored form; without them the fields are absent, not zero.
+func TestNotificationDoc_KeepsTheMove(t *testing.T) {
+	was, now := t0.Add(time.Hour), t0.Add(2*time.Hour)
+	d := toDoc(Notification{Type: TypeBeaconUpdated, BeaconID: beaconA, CreatedAt: t0, PreviousStartAt: was, StartAt: now})
+	if n := d.toNotification("n"); !n.PreviousStartAt.Equal(was) || !n.StartAt.Equal(now) {
+		t.Errorf("round trip = %v -> %v", n.PreviousStartAt, n.StartAt)
+	}
+	d = toDoc(Notification{Type: TypeBeaconUpdated, BeaconID: beaconA, CreatedAt: t0})
+	if d.PreviousStartAt != nil || d.StartAt != nil {
+		t.Errorf("doc = %+v, want no times", d)
 	}
 }

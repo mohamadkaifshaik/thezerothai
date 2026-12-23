@@ -358,7 +358,7 @@ func ToProto(n Notification) *notificationsv1.Notification {
 	if count < 1 {
 		count = 1
 	}
-	return &notificationsv1.Notification{
+	out := &notificationsv1.Notification{
 		Id:   n.ID,
 		Type: typeToProto(n.Type),
 		Actor: &commonv1.AuthorSnapshot{
@@ -372,6 +372,10 @@ func ToProto(n Notification) *notificationsv1.Notification {
 		CreatedAt:   timestamppb.New(n.CreatedAt),
 		Actors:      liveActorsToProto(n.Actors),
 	}
+	if !n.PreviousStartAt.IsZero() && !n.StartAt.IsZero() {
+		out.PreviousStartAt, out.StartAt = timestamppb.New(n.PreviousStartAt), timestamppb.New(n.StartAt)
+	}
+	return out
 }
 
 // liveActorsToProto maps the read-time actors (List's hydration) to live AuthorSnapshots, is_private included.

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -44,23 +43,28 @@ func (n beaconNotifier) RequestAccepted(ctx context.Context, e beacons.Participa
 // id is beacon_cancelled_<beacon> in each recipient's subtree, so the fan-out answers AlreadyExists (no second row and
 // no second push).
 func (n beaconNotifier) Cancelled(ctx context.Context, e beacons.CancelEvent) error {
-	return n.chunked(ctx, notifications.TypeBeaconCancelled, e.BeaconID, e.OrganiserUID, e.ParticipantUIDs, e.At)
+	return n.chunked(ctx, notifications.Event{
+		Type: notifications.TypeBeaconCancelled, ActorID: e.OrganiserUID, BeaconID: e.BeaconID, At: e.At,
+	}, e.ParticipantUIDs)
 }
 
 // Updated (F28) is Cancelled's shape for a change of start, duration or cost: chunks of at most MaxRecipientsPerEvent,
 // cap-exempt like the cancellation. The row id is beacon_updated_<beacon>_<edit millis>, so a redelivered chunk is
 // AlreadyExists while a later edit is a new row.
 func (n beaconNotifier) Updated(ctx context.Context, e beacons.UpdateEvent) error {
-	return n.chunked(ctx, notifications.TypeBeaconUpdated, e.BeaconID, e.OrganiserUID, e.ParticipantUIDs, e.At)
+	return n.chunked(ctx, notifications.Event{
+		Type: notifications.TypeBeaconUpdated, ActorID: e.OrganiserUID, BeaconID: e.BeaconID, At: e.At,
+		PreviousStartAt: e.PreviousStartAt, StartAt: e.StartAt,
+	}, e.ParticipantUIDs)
 }
 
-func (n beaconNotifier) chunked(ctx context.Context, t notifications.Type, beaconID, organiser string, uids []string, at time.Time) error {
+// chunked emits e to uids, MaxRecipientsPerEvent at a time.
+func (n beaconNotifier) chunked(ctx context.Context, e notifications.Event, uids []string) error {
 	var errs []error
 	for start := 0; start < len(uids); start += notifications.MaxRecipientsPerEvent {
 		end := min(start+notifications.MaxRecipientsPerEvent, len(uids))
-		if err := n.slot.emitErr(ctx, notifications.Event{
-			Type: t, ActorID: organiser, RecipientIDs: slices.Clone(uids[start:end]), BeaconID: beaconID, At: at,
-		}); err != nil {
+		e.RecipientIDs = slices.Clone(uids[start:end])
+		if err := n.slot.emitErr(ctx, e); err != nil {
 			errs = append(errs, err)
 		}
 	}

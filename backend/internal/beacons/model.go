@@ -491,6 +491,8 @@ type UpdateResult struct {
 	Rescheduled bool
 	Widened     bool
 	Accepted    []string
+	// PreviousStartAt is the start before this write when it moved; zero otherwise (duration or cost only, a replay).
+	PreviousStartAt time.Time
 }
 
 // CancelParams is one CancelBeacon write. Now decides ENDED.
@@ -680,6 +682,8 @@ type UpdateEvent struct {
 	BeaconID, OrganiserUID string
 	ParticipantUIDs        []string
 	At                     time.Time
+	// PreviousStartAt and StartAt are set together when the start moved, zero otherwise.
+	PreviousStartAt, StartAt time.Time
 }
 
 // CancelEvent is one cancellation with the participants accepted at that moment (at most Limits.MaxOpenSpots).

@@ -323,9 +323,13 @@ type Notification struct {
 	Actors []*v1.AuthorSnapshot `protobuf:"bytes,8,rep,name=actors,proto3" json:"actors,omitempty"`
 	// Subject community (the COMMUNITY_* types only; empty otherwise). Tapping opens the community
 	// (CommunityService.GetCommunity).
-	CommunityId   string `protobuf:"bytes,9,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CommunityId string `protobuf:"bytes,9,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
+	// The beacon's start before and after the edit, both set when a BEACON_UPDATED edit moved it ("moved to 5:30 PM, it was
+	// 5:00 PM"). Unset for a change of duration or cost, for every other type, and on rows that predate the fields.
+	PreviousStartAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=previous_start_at,json=previousStartAt,proto3" json:"previous_start_at,omitempty"`
+	StartAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=start_at,json=startAt,proto3" json:"start_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Notification) Reset() {
@@ -419,6 +423,20 @@ func (x *Notification) GetCommunityId() string {
 		return x.CommunityId
 	}
 	return ""
+}
+
+func (x *Notification) GetPreviousStartAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PreviousStartAt
+	}
+	return nil
+}
+
+func (x *Notification) GetStartAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartAt
+	}
+	return nil
 }
 
 type ListNotificationsRequest struct {
@@ -1227,7 +1245,7 @@ var File_dzeroth_notifications_v1_notifications_proto protoreflect.FileDescripto
 
 const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x03\n" +
+	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8c\x04\n" +
 	"\fNotification\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x02R\x02id\x12>\n" +
 	"\x04type\x18\x02 \x01(\x0e2*.dzeroth.notifications.v1.NotificationTypeR\x04type\x127\n" +
@@ -1239,7 +1257,10 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
 	"\tbeacon_id\x18\a \x01(\tR\bbeaconId\x129\n" +
 	"\x06actors\x18\b \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06actors\x12!\n" +
-	"\fcommunity_id\x18\t \x01(\tR\vcommunityId\"w\n" +
+	"\fcommunity_id\x18\t \x01(\tR\vcommunityId\x12F\n" +
+	"\x11previous_start_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x0fpreviousStartAt\x125\n" +
+	"\bstart_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\astartAt\"w\n" +
 	"\x18ListNotificationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1382,33 +1403,35 @@ var file_dzeroth_notifications_v1_notifications_proto_depIdxs = []int32{
 	18, // 1: dzeroth.notifications.v1.Notification.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
 	19, // 2: dzeroth.notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
 	18, // 3: dzeroth.notifications.v1.Notification.actors:type_name -> dzeroth.common.v1.AuthorSnapshot
-	3,  // 4: dzeroth.notifications.v1.ListNotificationsResponse.notifications:type_name -> dzeroth.notifications.v1.Notification
-	19, // 5: dzeroth.notifications.v1.ListNotificationsResponse.seen_at:type_name -> google.protobuf.Timestamp
-	19, // 6: dzeroth.notifications.v1.MarkNotificationsSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
-	1,  // 7: dzeroth.notifications.v1.RegisterDeviceRequest.platform:type_name -> dzeroth.notifications.v1.DevicePlatform
-	13, // 8: dzeroth.notifications.v1.NotificationPrefs.quiet_hours:type_name -> dzeroth.notifications.v1.QuietHours
-	19, // 9: dzeroth.notifications.v1.NotificationPrefs.paused_until:type_name -> google.protobuf.Timestamp
-	2,  // 10: dzeroth.notifications.v1.NotificationPrefs.digest_mode:type_name -> dzeroth.notifications.v1.DigestMode
-	12, // 11: dzeroth.notifications.v1.GetNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	12, // 12: dzeroth.notifications.v1.UpdateNotificationPrefsRequest.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	12, // 13: dzeroth.notifications.v1.UpdateNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	4,  // 14: dzeroth.notifications.v1.NotificationService.ListNotifications:input_type -> dzeroth.notifications.v1.ListNotificationsRequest
-	6,  // 15: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:input_type -> dzeroth.notifications.v1.MarkNotificationsSeenRequest
-	8,  // 16: dzeroth.notifications.v1.NotificationService.RegisterDevice:input_type -> dzeroth.notifications.v1.RegisterDeviceRequest
-	10, // 17: dzeroth.notifications.v1.NotificationService.UnregisterDevice:input_type -> dzeroth.notifications.v1.UnregisterDeviceRequest
-	14, // 18: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:input_type -> dzeroth.notifications.v1.GetNotificationPrefsRequest
-	16, // 19: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:input_type -> dzeroth.notifications.v1.UpdateNotificationPrefsRequest
-	5,  // 20: dzeroth.notifications.v1.NotificationService.ListNotifications:output_type -> dzeroth.notifications.v1.ListNotificationsResponse
-	7,  // 21: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:output_type -> dzeroth.notifications.v1.MarkNotificationsSeenResponse
-	9,  // 22: dzeroth.notifications.v1.NotificationService.RegisterDevice:output_type -> dzeroth.notifications.v1.RegisterDeviceResponse
-	11, // 23: dzeroth.notifications.v1.NotificationService.UnregisterDevice:output_type -> dzeroth.notifications.v1.UnregisterDeviceResponse
-	15, // 24: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:output_type -> dzeroth.notifications.v1.GetNotificationPrefsResponse
-	17, // 25: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:output_type -> dzeroth.notifications.v1.UpdateNotificationPrefsResponse
-	20, // [20:26] is the sub-list for method output_type
-	14, // [14:20] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	19, // 4: dzeroth.notifications.v1.Notification.previous_start_at:type_name -> google.protobuf.Timestamp
+	19, // 5: dzeroth.notifications.v1.Notification.start_at:type_name -> google.protobuf.Timestamp
+	3,  // 6: dzeroth.notifications.v1.ListNotificationsResponse.notifications:type_name -> dzeroth.notifications.v1.Notification
+	19, // 7: dzeroth.notifications.v1.ListNotificationsResponse.seen_at:type_name -> google.protobuf.Timestamp
+	19, // 8: dzeroth.notifications.v1.MarkNotificationsSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
+	1,  // 9: dzeroth.notifications.v1.RegisterDeviceRequest.platform:type_name -> dzeroth.notifications.v1.DevicePlatform
+	13, // 10: dzeroth.notifications.v1.NotificationPrefs.quiet_hours:type_name -> dzeroth.notifications.v1.QuietHours
+	19, // 11: dzeroth.notifications.v1.NotificationPrefs.paused_until:type_name -> google.protobuf.Timestamp
+	2,  // 12: dzeroth.notifications.v1.NotificationPrefs.digest_mode:type_name -> dzeroth.notifications.v1.DigestMode
+	12, // 13: dzeroth.notifications.v1.GetNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	12, // 14: dzeroth.notifications.v1.UpdateNotificationPrefsRequest.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	12, // 15: dzeroth.notifications.v1.UpdateNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	4,  // 16: dzeroth.notifications.v1.NotificationService.ListNotifications:input_type -> dzeroth.notifications.v1.ListNotificationsRequest
+	6,  // 17: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:input_type -> dzeroth.notifications.v1.MarkNotificationsSeenRequest
+	8,  // 18: dzeroth.notifications.v1.NotificationService.RegisterDevice:input_type -> dzeroth.notifications.v1.RegisterDeviceRequest
+	10, // 19: dzeroth.notifications.v1.NotificationService.UnregisterDevice:input_type -> dzeroth.notifications.v1.UnregisterDeviceRequest
+	14, // 20: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:input_type -> dzeroth.notifications.v1.GetNotificationPrefsRequest
+	16, // 21: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:input_type -> dzeroth.notifications.v1.UpdateNotificationPrefsRequest
+	5,  // 22: dzeroth.notifications.v1.NotificationService.ListNotifications:output_type -> dzeroth.notifications.v1.ListNotificationsResponse
+	7,  // 23: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:output_type -> dzeroth.notifications.v1.MarkNotificationsSeenResponse
+	9,  // 24: dzeroth.notifications.v1.NotificationService.RegisterDevice:output_type -> dzeroth.notifications.v1.RegisterDeviceResponse
+	11, // 25: dzeroth.notifications.v1.NotificationService.UnregisterDevice:output_type -> dzeroth.notifications.v1.UnregisterDeviceResponse
+	15, // 26: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:output_type -> dzeroth.notifications.v1.GetNotificationPrefsResponse
+	17, // 27: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:output_type -> dzeroth.notifications.v1.UpdateNotificationPrefsResponse
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_notifications_v1_notifications_proto_init() }

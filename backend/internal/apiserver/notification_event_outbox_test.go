@@ -62,6 +62,35 @@ func TestEmitterSlot_StagesAFailedRowBearingEvent(t *testing.T) {
 	}
 }
 
+// TestNotificationEventEntry_KeepsThePlansMove: a retried "plan changed" still says from when to when; other events
+// carry no times.
+func TestNotificationEventEntry_KeepsThePlansMove(t *testing.T) {
+	at := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	ev := notifications.Event{
+		Type: notifications.TypeBeaconUpdated, ActorID: noticeActor, RecipientIDs: []string{noticeOwner}, BeaconID: beaconNotifID,
+		At: at, PreviousStartAt: at.Add(8 * time.Hour), StartAt: at.Add(9 * time.Hour),
+	}
+	for _, moved := range []bool{true, false} {
+		if !moved {
+			ev.PreviousStartAt, ev.StartAt = time.Time{}, time.Time{}
+		}
+		entry, err := notificationEventEntry(ev, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(entry.Payload), "tartMillis"); got != moved {
+			t.Fatalf("payload = %s, times present = %v, want %v", entry.Payload, got, moved)
+		}
+		var w notificationEventNotice
+		if err := json.Unmarshal(entry.Payload, &w); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.event(); !got.PreviousStartAt.Equal(ev.PreviousStartAt) || !got.StartAt.Equal(ev.StartAt) {
+			t.Errorf("moved %v: times = %v -> %v", moved, got.PreviousStartAt, got.StartAt)
+		}
+	}
+}
+
 // TestEmitterSlot_NeverStagesMessagingEvents: a late message push is noise, so push-only types stay best effort.
 func TestEmitterSlot_NeverStagesMessagingEvents(t *testing.T) {
 	st := &recordStager{}

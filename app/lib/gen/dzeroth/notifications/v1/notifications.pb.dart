@@ -35,6 +35,8 @@ class Notification extends $pb.GeneratedMessage {
     $core.String? beaconId,
     $core.Iterable<$0.AuthorSnapshot>? actors,
     $core.String? communityId,
+    $1.Timestamp? previousStartAt,
+    $1.Timestamp? startAt,
   }) {
     final result = Notification._();
     if (id != null) result.id = id;
@@ -46,6 +48,8 @@ class Notification extends $pb.GeneratedMessage {
     if (beaconId != null) result.beaconId = beaconId;
     if (actors != null) result.actors.addAll(actors);
     if (communityId != null) result.communityId = communityId;
+    if (previousStartAt != null) result.previousStartAt = previousStartAt;
+    if (startAt != null) result.startAt = startAt;
     return result;
   }
 
@@ -76,6 +80,10 @@ class Notification extends $pb.GeneratedMessage {
     ..pPM<$0.AuthorSnapshot>(8, _omitFieldNames ? '' : 'actors',
         subBuilder: $0.AuthorSnapshot.$_createMessage)
     ..aOS(9, _omitFieldNames ? '' : 'communityId')
+    ..aOM<$1.Timestamp>(10, _omitFieldNames ? '' : 'previousStartAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(11, _omitFieldNames ? '' : 'startAt',
+        subBuilder: $1.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -197,6 +205,30 @@ class Notification extends $pb.GeneratedMessage {
   $core.bool hasCommunityId() => $_has(8);
   @$pb.TagNumber(9)
   void clearCommunityId() => $_clearField(9);
+
+  /// The beacon's start before and after the edit, both set when a BEACON_UPDATED edit moved it ("moved to 5:30 PM, it was
+  /// 5:00 PM"). Unset for a change of duration or cost, for every other type, and on rows that predate the fields.
+  @$pb.TagNumber(10)
+  $1.Timestamp get previousStartAt => $_getN(9);
+  @$pb.TagNumber(10)
+  set previousStartAt($1.Timestamp value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPreviousStartAt() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearPreviousStartAt() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $1.Timestamp ensurePreviousStartAt() => $_ensure(9);
+
+  @$pb.TagNumber(11)
+  $1.Timestamp get startAt => $_getN(10);
+  @$pb.TagNumber(11)
+  set startAt($1.Timestamp value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasStartAt() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearStartAt() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $1.Timestamp ensureStartAt() => $_ensure(10);
 }
 
 class ListNotificationsRequest extends $pb.GeneratedMessage {
