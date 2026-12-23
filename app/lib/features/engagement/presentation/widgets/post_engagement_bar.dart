@@ -15,6 +15,8 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     as pbenum
     show Visibility;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
+import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/post/card/post_views_stat.dart';
@@ -84,8 +86,8 @@ class PostEngagementBar extends StatelessWidget {
     this.style = PostActionBarStyle.feed,
     this.layout = PostActionBarLayout.compact,
     this.showCounts = true,
-    this.showFocalSummary = false,
-    this.postDetailReferenceStyle = false,
+    this.countsLine = false,
+    this.onShowReplies,
     this.shareUrl,
     this.onBeforeShare,
   });
@@ -105,9 +107,12 @@ class PostEngagementBar extends StatelessWidget {
   /// Draw the counts beside the glyphs (see [PostActionBar.showCounts]).
   final bool showCounts;
 
-  /// The mobile post detail puts totals above the action icons.
-  final bool showFocalSummary;
-  final bool postDetailReferenceStyle;
+  /// The opened post: "8 replies 3 reposts 42 likes" on a line above plain
+  /// action icons.
+  final bool countsLine;
+
+  /// What a tap on the replies of [countsLine] does; null leaves it text.
+  final VoidCallback? onShowReplies;
 
   /// The look of the row (see [PostActionBarStyle]); the feed keeps its own.
   final PostActionBarStyle style;
@@ -172,7 +177,10 @@ class PostEngagementBar extends StatelessWidget {
           before.failure?.serial != after.failure!.serial,
       listener: (context, state) {
         final failure = state.failure!;
-        showAppSnack(context, engagementErrorMessage(failure.error, action: failure.action));
+        showAppSnack(
+          context,
+          engagementErrorMessage(failure.error, action: failure.action),
+        );
         cubit.failureShown();
       },
       buildWhen: (before, after) =>
@@ -199,9 +207,7 @@ class PostEngagementBar extends StatelessWidget {
         // yet (a REPOST row) falls back to the live one.
         final effectiveLikeCount = entryCounts
             ? (current.likeCount ?? live?.likeCount.toInt() ?? 0)
-            : (live != null
-                  ? live.likeCount.toInt()
-                  : (shown.likeCount ?? 0));
+            : (live != null ? live.likeCount.toInt() : (shown.likeCount ?? 0));
         final effectiveRepostCount = entryCounts
             ? (current.repostCount ?? live?.repostCount.toInt() ?? 0)
             : (live != null
@@ -223,9 +229,8 @@ class PostEngagementBar extends StatelessWidget {
         }) => PostActionBar(
           showDisabled: false,
           style: style,
-          postDetailReferenceStyle: postDetailReferenceStyle,
           layout: layout,
-          showCounts: showCounts && !showFocalSummary,
+          showCounts: showCounts && !countsLine,
           iconSize: iconSize,
           replyDisabledHint: replyBlocked ? replyNotAllowedHint(view) : null,
           replyCount: effectiveReplyCount,
@@ -297,10 +302,7 @@ class PostEngagementBar extends StatelessWidget {
         // Bookmarks: the icon exists only with the `bookmarks`
         // flag, and only here, where the action row is (so `engagement` too).
         // Flag off: no BookmarksCubit is read at all.
-        final actionRow =
-            bookmarksOn &&
-                layout != PostActionBarLayout.reply &&
-                layout != PostActionBarLayout.threadReply
+        final actionRow = bookmarksOn
             ? PostBookmarkBinding(
                 view: view,
                 target: target,
@@ -308,68 +310,40 @@ class PostEngagementBar extends StatelessWidget {
                     bar(bookmarked: saved, onBookmark: toggle),
               )
             : bar();
-        if (!showFocalSummary) return actionRow;
-        final replyCount = effectiveReplyCount;
-        final repostCount = effectiveRepostCount;
-        final likeCount = effectiveLikeCount;
-        final shareCount = effectiveShareCount;
-        final theme = Theme.of(context);
+        if (!countsLine) return actionRow;
+        final counts = [
+          if (effectiveReplyCount > 0)
+            _Count(
+              effectiveReplyCount,
+              one: 'reply',
+              many: 'replies',
+              onTap: onShowReplies,
+            ),
+          if (effectiveRepostCount > 0)
+            _Count(effectiveRepostCount, one: 'repost', many: 'reposts'),
+          if (effectiveLikeCount > 0)
+            _Count(effectiveLikeCount, one: 'like', many: 'likes'),
+          if (shareCountOn && effectiveShareCount > 0)
+            _Count(effectiveShareCount, one: 'share', many: 'shares'),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (counts.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
+                child: Wrap(
+                  spacing: 18,
+                  runSpacing: AppSpacing.xs,
+                  children: counts,
+                ),
+              ),
+              Divider(height: 1, color: AppPostDetail.rule(context)),
+            ],
             Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: postDetailReferenceStyle
-                    ? AppSpacing.smd
-                    : AppSpacing.sm,
-              ),
-              child: Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  for (final (count, label) in [
-                    (replyCount, replyCount == 1 ? 'Reply' : 'Replies'),
-                    (repostCount, repostCount == 1 ? 'Repost' : 'Reposts'),
-                    (likeCount, likeCount == 1 ? 'Like' : 'Likes'),
-                    if (shareCountOn && shareCount > 0)
-                      (shareCount, shareCount == 1 ? 'Share' : 'Shares'),
-                  ])
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$count',
-                            style: postDetailReferenceStyle
-                                ? TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.onSurface,
-                                  )
-                                : null,
-                          ),
-                          TextSpan(
-                            text:
-                                ' ${postDetailReferenceStyle ? label : label.toLowerCase()}',
-                          ),
-                        ],
-                      ),
-                      style:
-                          (postDetailReferenceStyle
-                                  ? theme.textTheme.bodyMedium
-                                  : theme.textTheme.bodySmall)
-                              ?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                    ),
-                ],
-              ),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: actionRow,
             ),
-            Divider(
-              height: 1,
-              color: postDetailReferenceStyle
-                  ? AppPostDetail.rule(context)
-                  : null,
-            ),
-            actionRow,
           ],
         );
       },
@@ -479,12 +453,15 @@ class PostBookmarkBinding extends StatelessWidget {
         // quiet: the page on top shows its own snackbar.
         if (!_onTopRoute(context)) return;
         final failure = state.failure!;
-        showAppSnack(context, engagementErrorMessage(
-                  failure.error,
-                  action: failure.saving
-                      ? EngagementAction.bookmark
-                      : EngagementAction.unbookmark,
-                ));
+        showAppSnack(
+          context,
+          engagementErrorMessage(
+            failure.error,
+            action: failure.saving
+                ? EngagementAction.bookmark
+                : EngagementAction.unbookmark,
+          ),
+        );
         cubit.failureShown();
       },
       child: BlocListener<BookmarksCubit, BookmarksState>(
@@ -500,17 +477,22 @@ class PostBookmarkBinding extends StatelessWidget {
           // No "View" on the list it points to (it would stack a second one).
           final viewing =
               router?.routeInformationProvider.value.uri.path == route;
-          showAppSnack(context, state.notice!.saved
-                      ? 'Added to Bookmarks'
-                      : 'Removed from Bookmarks', action: state.notice!.saved &&
-                        router != null &&
-                        route != null &&
-                        !viewing
-                    ? SnackBarAction(
-                        label: 'View',
-                        onPressed: () => unawaited(router.push(route)),
-                      )
-                    : null);
+          showAppSnack(
+            context,
+            state.notice!.saved
+                ? 'Added to Bookmarks'
+                : 'Removed from Bookmarks',
+            action:
+                state.notice!.saved &&
+                    router != null &&
+                    route != null &&
+                    !viewing
+                ? SnackBarAction(
+                    label: 'View',
+                    onPressed: () => unawaited(router.push(route)),
+                  )
+                : null,
+          );
           cubit.noticeShown();
         },
         child: BlocBuilder<BookmarksCubit, BookmarksState>(
@@ -524,6 +506,43 @@ class PostBookmarkBinding extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// "8 replies" of the opened post: the number in bold.
+class _Count extends StatelessWidget {
+  const _Count(this.count, {required this.one, required this.many, this.onTap});
+
+  final int count;
+  final String one;
+  final String many;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: formatFullCount(count),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          TextSpan(text: ' ${count == 1 ? one : many}'),
+        ],
+      ),
+      style: AppTextStyles.dzSubtitle(theme),
+    );
+    if (onTap == null) return text;
+    return AppTapArea(
+      child: Semantics(
+        button: true,
+        child: InkWell(onTap: onTap, child: text),
       ),
     );
   }

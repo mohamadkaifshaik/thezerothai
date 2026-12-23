@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -63,6 +64,17 @@ Future<void> _openThread(WidgetTester tester, ScreenLook look) async {
     textScale: look.textScale,
   );
 }
+
+Future<void> _openPost(WidgetTester tester, ScreenLook look) =>
+    ThreadShellRig(thread: planPostThread()).pump(
+      tester,
+      open: postId(1),
+      size: look.size,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      flags: kPlanPostFlags,
+      shareLinks: const ShareLinks(origin: 'https://example.com'),
+    );
 
 Future<void> _openComposer(WidgetTester tester, ScreenLook look) async {
   final rig = ComposerTabletRig();
@@ -204,6 +216,15 @@ void main() {
   setUpAll(loadScreenFonts);
 
   pictureScreen('post', _openThread);
+  pictureScreen(
+    'post_replies',
+    _openPost,
+    looks: const [
+      ...kScreenLooks,
+      ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
+      kPhoneLargeText,
+    ],
+  );
   pictureScreen('composer', _openComposer);
   pictureScreen('saved', _openSaved, looks: [...kScreenLooks, kPhoneLargeText]);
   pictureScreen('saved_clear', (tester, look) async {

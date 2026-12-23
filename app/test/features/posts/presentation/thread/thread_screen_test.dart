@@ -175,11 +175,12 @@ void main() {
     expect(find.text('the focal post'), findsOneWidget);
     expect(find.text('first reply'), findsOneWidget);
     expect(find.text('nested reply'), findsOneWidget);
-    // Child replies render indented under their parent with the vertical rail.
-    expect(find.byKey(const ValueKey('nested-rail')), findsOneWidget);
+    // The answer stands in line under its reply, joined by the rail (one part
+    // in each row).
+    expect(find.byKey(const ValueKey('conversation-rail')), findsNWidgets(2));
     expect(
       tester.getTopLeft(find.text('nested reply')).dx,
-      greaterThan(tester.getTopLeft(find.text('first reply')).dx),
+      tester.getTopLeft(find.text('first reply')).dx,
     );
     expect(find.text('Post your reply'), findsOneWidget);
     verifyNever(() => posts.getPost(any()));
@@ -322,10 +323,18 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
-      final older = replyView(2, parent: 1, conversation: 1, text: 'popular reply')
-        ..post.likeCount = Int64(12);
-      final newer = replyView(3, parent: 1, conversation: 1, text: 'recent reply')
-        ..post.likeCount = Int64(1);
+      final older = replyView(
+        2,
+        parent: 1,
+        conversation: 1,
+        text: 'popular reply',
+      )..post.likeCount = Int64(12);
+      final newer = replyView(
+        3,
+        parent: 1,
+        conversation: 1,
+        text: 'recent reply',
+      )..post.likeCount = Int64(1);
       when(
         () => posts.getThread(
           postId(1),
@@ -345,7 +354,7 @@ void main() {
       });
 
       await open(tester);
-      expect(find.text('Replies · 2'), findsOneWidget);
+      expect(find.text('2 replies'), findsOneWidget);
       expect(find.text('popular reply'), findsOneWidget);
       expect(find.text('recent reply'), findsOneWidget);
       expect(find.text('No replies yet'), findsNothing);
@@ -370,7 +379,12 @@ void main() {
     stubThread(
       (_) async => pb.GetThreadResponse(
         root: postView(4, text: 'root ancestor post'),
-        parent: replyView(5, parent: 4, conversation: 4, text: 'parent ancestor post'),
+        parent: replyView(
+          5,
+          parent: 4,
+          conversation: 4,
+          text: 'parent ancestor post',
+        ),
         focal: replyView(1, parent: 5, conversation: 4, text: 'focused reply'),
       ),
     );
@@ -387,8 +401,8 @@ void main() {
         matching: find.byType(PostCard),
       ),
     );
-    expect(rootCard.threadReferenceStyle, isTrue);
-    expect(parentCard.threadReferenceStyle, isTrue);
+    expect(rootCard.inConversation, isTrue);
+    expect(parentCard.inConversation, isTrue);
   });
 
   testWidgets('a failed page shows an inline retry above the loaded replies', (
@@ -820,7 +834,7 @@ void main() {
     }
   });
   for (final width in const [360.0, 800.0]) {
-    testWidgets('at $width "Replying to" starts at the post body (R1)', (
+    testWidgets('at $width "Replying to" starts at the post text', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -838,7 +852,7 @@ void main() {
       final column = tester.getTopLeft(find.byType(PostCard)).dx;
       expect(
         tester.getTopLeft(find.text('Replying to @h9')).dx - column,
-        closeTo(postCardGutter(width) + kPostBodyStart, 0.5),
+        kFeedPostGutter,
       );
     });
   }

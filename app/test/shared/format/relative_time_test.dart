@@ -23,6 +23,15 @@ void main() {
     expect(formatRelativeTime(DateTime(2025, 3, 4), now), 'Mar 4, 2025');
   });
 
+  test('the full time under an opened post', () {
+    String at(DateTime t) =>
+        formatPostTimestamp(t, now).replaceAll('\u202f', ' ');
+    expect(at(DateTime(2026, 5, 20, 8, 48)), 'Today, 8:48 AM');
+    expect(at(now.add(const Duration(hours: 1))), 'Today, 1:00 PM');
+    expect(at(DateTime(2026, 5, 19, 23, 5)), 'Yesterday, 11:05 PM');
+    expect(at(DateTime(2026, 3, 4, 21, 11)), 'Mar 4, 2026, 9:11 PM');
+  });
+
   test('spoken form', () {
     expect(formatRelativeTimeSpoken(now, now), 'just now');
     expect(

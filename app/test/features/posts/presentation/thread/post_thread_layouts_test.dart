@@ -16,11 +16,10 @@ import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/thread_shell_rig.dart';
 
-// PostThread from the dzeroth-mobile, tablet and desktop mocks: a
-// self-thread is one chain of equal cards joined by the rail, the open post
-// tinted, and the reply entry and other people's replies after the chain.
-// Any other post keeps the post page (the open post large, the entry under
-// it).
+// A self-thread: the author's posts before the open one stand above it and
+// the ones that continue it below, joined by the rail; the open post is the
+// large card, as on every post page. The reply entry and other people's
+// replies follow the chain.
 
 const _screenshots = bool.fromEnvironment('THREAD_SCREENSHOTS');
 
@@ -51,8 +50,6 @@ PostCard _cardOf(WidgetTester tester, int n) => tester.widget(_card(n));
 
 Finder get _entry => find.text('Post your reply');
 
-Finder get _highlight => find.byKey(const ValueKey('open-post-highlight'));
-
 /// [selfThread] plus a reply from someone else to its last post.
 List<pb.PostView> _withOthers() => [
   ...selfThread(),
@@ -77,7 +74,7 @@ void main() {
   });
 
   testWidgets(
-    'phone thread matches the artboard and lets its author extend it',
+    'phone thread: the open post is the large card, its author can extend it',
     (tester) async {
       final chain = selfThread().take(2).toList();
       chain.first.post
@@ -108,7 +105,7 @@ void main() {
         of: _card(1),
         matching: find.byType(AppAvatar),
       );
-      expect(tester.getSize(avatar), const Size.square(40));
+      expect(tester.getSize(avatar), const Size.square(48));
       expect(
         tester.getTopLeft(avatar) - tester.getTopLeft(_card(1)),
         const Offset(16, 14),
@@ -116,9 +113,8 @@ void main() {
       expect(
         tester.getTopLeft(find.text(chain.first.post.text)).dx -
             tester.getTopLeft(_card(1)).dx,
-        68,
+        16,
       );
-      expect(tester.widget<ColoredBox>(_highlight).color, AppThread.openPost);
       // Docked bottom reply bar sits outside the scroll view; empty, it
       // offers Expand (Reply comes with text).
       expect(
@@ -126,12 +122,12 @@ void main() {
         findsNothing,
       );
       expect(find.byTooltip('Expand reply'), findsOneWidget);
-      for (final (label, x) in [('Bookmark', 286.0), ('Share', 330.0)]) {
+      for (final (label, x) in [('Bookmark', 248.5), ('Share', 326.0)]) {
         final action = find.descendant(
           of: _card(1),
           matching: find.bySemanticsLabel(label),
         );
-        expect(tester.getSize(action), const Size.square(44));
+        expect(tester.getSize(action), const Size.square(48));
         expect(tester.getTopLeft(action).dx, x);
       }
       await _capture(tester, 'phone-self-thread-owner');
@@ -154,21 +150,13 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Thread · 4 posts'), findsOneWidget);
         expect(find.text('Add to thread'), findsNothing);
-        // Four equal cards: none is the large open-post card.
+        // The open post is the large card, the others are rows.
         for (var n = 1; n <= 4; n++) {
           expect(_card(n), findsOneWidget, reason: 'post $n');
-          expect(_cardOf(tester, n).focal, isFalse, reason: 'post $n');
-          expect(
-            _cardOf(tester, n).threadPosition,
-            size.width < AppBreakpoints.mobile ? '$n/4' : null,
-          );
+          expect(_cardOf(tester, n).focal, n == 1, reason: 'post $n');
+          expect(_cardOf(tester, n).threadPosition, '$n/4');
         }
-        // The open post is the tinted one, and its Reply still answers it.
-        expect(
-          find.ancestor(of: _card(1), matching: _highlight),
-          findsOneWidget,
-        );
-        expect(find.ancestor(of: _card(2), matching: _highlight), findsNothing);
+        // Its Reply answers it.
         expect(_cardOf(tester, 1).onReply, isNotNull);
         // In order, then the entry, then someone else's reply.
         for (var n = 1; n < 4; n++) {
@@ -194,7 +182,7 @@ void main() {
           await tester.tap(
             find.descendant(
               of: _card(1),
-              matching: find.bySemanticsLabel('Reply, 1'),
+              matching: find.bySemanticsLabel('Reply'),
             ),
           );
           await tester.pumpAndSettle();
@@ -213,7 +201,7 @@ void main() {
         expect(find.text('No replies yet'), findsNothing);
       });
 
-      testWidgets('a middle post: its context, itself tinted, the rest', (
+      testWidgets('a middle post: its context, itself large, the rest', (
         tester,
       ) async {
         final rig = ThreadShellRig();
@@ -221,12 +209,8 @@ void main() {
         expect(find.text('Thread · 4 posts'), findsOneWidget);
         for (var n = 1; n <= 4; n++) {
           expect(_card(n), findsOneWidget, reason: 'post $n');
-          expect(_cardOf(tester, n).focal, isFalse, reason: 'post $n');
+          expect(_cardOf(tester, n).focal, n == 3, reason: 'post $n');
         }
-        expect(
-          find.ancestor(of: _card(3), matching: _highlight),
-          findsOneWidget,
-        );
         await tester.ensureVisible(_card(4));
         await tester.pumpAndSettle();
         if (size.width < AppBreakpoints.mobile) {
@@ -251,7 +235,6 @@ void main() {
         await rig.pump(tester, open: postId(1), size: size);
         expect(find.textContaining('Thread ·'), findsNothing);
         expect(_cardOf(tester, 1).focal, isTrue);
-        expect(_highlight, findsNothing);
         expect(
           tester.getRect(_entry).top,
           greaterThan(tester.getRect(_card(1)).bottom),

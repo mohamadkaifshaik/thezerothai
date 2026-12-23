@@ -67,7 +67,7 @@ void main() {
                 viewerUserId: 'u0abcdefghijklmnopqrstuvw2',
                 now: _now,
                 focal: focal,
-                replyReferenceStyle: reply,
+                inConversation: reply,
                 graphActionsEnabled: false,
                 onOpenProfile: opened.add,
               ),

@@ -143,7 +143,7 @@ void main() {
       ),
     );
     await pump(tester);
-    expect(find.text('Replies · 3'), findsOneWidget);
+    expect(find.text('3 replies'), findsOneWidget);
     final two = tester.getTopLeft(find.text('Part two is out')).dy;
     final three = tester.getTopLeft(find.text('And part three')).dy;
     final other = tester.getTopLeft(find.text('Great read')).dy;
@@ -161,7 +161,7 @@ void main() {
     cubit.replyPosted(authorPart(21, 'An update', answers: 1));
     await tester.pumpAndSettle();
     expect(find.text('An update'), findsOneWidget);
-    expect(find.text('Replies · 1'), findsOneWidget);
+    expect(find.text('1 reply'), findsOneWidget);
     expect(find.text('No replies yet'), findsNothing);
   });
 
@@ -175,7 +175,7 @@ void main() {
       ),
     );
     await pump(tester);
-    expect(find.text('Replies · 2'), findsOneWidget);
+    expect(find.text('2 replies'), findsOneWidget);
     expect(find.text('Post your reply'), findsOneWidget);
     expect(find.text('Great read'), findsOneWidget);
     expect(find.text('Thanks for this'), findsOneWidget);

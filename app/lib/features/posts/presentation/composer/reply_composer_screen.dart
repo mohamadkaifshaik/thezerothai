@@ -26,7 +26,8 @@ import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/card/conversation_row.dart';
 import '../../../../shared/widgets/post/card/post_card.dart';
 import '../../../../shared/widgets/post/card/article_preview_card.dart';
-import '../../../../shared/widgets/post/media/post_media.dart' show PostMediaPreview;
+import '../../../../shared/widgets/post/media/post_media.dart'
+    show PostMediaPreview;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -81,9 +82,12 @@ class ReplyComposerScreen extends StatelessWidget {
   Widget build(BuildContext context) => LoadedPost(
     postId: postId,
     loadingFrame: (child) => Scaffold(
-      appBar: AppPageBar.close(title: 'Reply', onBack: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRouter.postPath(postId)),),
+      appBar: AppPageBar.close(
+        title: 'Reply',
+        onBack: () => context.canPop()
+            ? context.pop()
+            : context.go(AppRouter.postPath(postId)),
+      ),
       body: child,
     ),
     builder: (context, view) {
@@ -316,7 +320,14 @@ class _ReplyEditorState extends State<_ReplyEditor> {
       // The phone page (screen 42) asks in a bottom sheet.
       final discard = _replyPhoneLayout(context)
           ? await _askDiscardSheet(context)
-          : await showAppAlertConfirm(context, title: 'Discard reply?', message: 'Your reply will be lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
+          : await showAppAlertConfirm(
+              context,
+              title: 'Discard reply?',
+              message: 'Your reply will be lost.',
+              confirmLabel: 'Discard',
+              cancelLabel: 'Keep editing',
+              destructive: true,
+            );
       _asking = false;
       if (!mounted || discard != true) return;
     }
@@ -354,7 +365,6 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     final viewer = viewerAuthorSnapshot(
       context.read<OnboardingBloc>().state.profile,
     );
-    final gutter = postCardGutterOf(context);
     final blocked = !repliesOn || replyKnownNotAllowed(widget.parent);
     final keyboardContent = _keyboardContent(context, blocked: blocked);
     // ReplyComposer mocks: full screen (phones, a cold start) puts Reply in
@@ -478,7 +488,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           PostCard(
-                                            indentBody: true,
+                                            inConversation: true,
                                             compactMedia: true,
                                             view: widget.parent,
                                             // Own posts are told apart (no "Ask to
@@ -491,11 +501,13 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                           // column for the text, the avatar column
                                           // for the viewer, the card's gutters.
                                           Padding(
-                                            padding: EdgeInsetsDirectional.only(
-                                              start: gutter + kPostBodyStart,
-                                              end: gutter,
-                                              bottom: AppSpacing.md,
-                                            ),
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  start:
+                                                      ConversationRow.textStart,
+                                                  end: kFeedPostGutter,
+                                                  bottom: AppSpacing.md,
+                                                ),
                                             child: _ReplyingTo(
                                               handle: widget
                                                   .parent
@@ -508,22 +520,17 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                       ),
                                     ),
                                     Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: gutter,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: kFeedPostGutter,
                                       ),
                                       child: Row(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          SizedBox(
-                                            width: AppSpacing.minTapTarget,
-                                            child: Center(
-                                              child: AppAvatar.sized(
-                                                url: viewer.avatarUrl,
-                                                size: AppAvatarSize.post,
-                                                name: viewer.displayName,
-                                              ),
-                                            ),
+                                          AppAvatar(
+                                            url: viewer.avatarUrl,
+                                            radius: kFeedPostAvatar / 2,
+                                            name: viewer.displayName,
                                           ),
                                           const SizedBox(width: kPostAvatarGap),
                                           Expanded(
@@ -658,7 +665,11 @@ class _ReplyHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSize.headerRow),
       child: Row(
         children: [
-          AppIconButton(icon: Icons.close, tooltip: 'Close', onPressed: onClose,),
+          AppIconButton(
+            icon: Icons.close,
+            tooltip: 'Close',
+            onPressed: onClose,
+          ),
           const Spacer(),
           ?reply,
         ],

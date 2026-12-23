@@ -61,8 +61,7 @@ class PostListSkeleton extends StatelessWidget {
 
 /// The placeholder of an opened post (PostDetail while it loads): the
 /// avatar beside two name bars, then the text across the full width under
-/// them, as the focal [PostCard] lays it out. The avatar is 56 dp from the
-/// tablet width up (42 dp on phones) and starts at the card's gutter.
+/// them, as the focal [PostCard] lays it out.
 /// Announced as [semanticsLabel]; with [announce] false (a post that is
 /// leaving, deleted) it says nothing.
 class FocalPostSkeleton extends StatelessWidget {
@@ -77,29 +76,26 @@ class FocalPostSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final gutter = postCardGutter(width);
-    final avatar = width >= AppBreakpoints.mobile
-        ? AppSize.avatarLg
-        : AppSize.avatarPost;
     final skeleton = AppSkeletonScope(
       semanticsLabel: semanticsLabel,
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          gutter,
-          AppSpacing.smd,
-          gutter,
-          AppSpacing.smd,
+        padding: const EdgeInsets.symmetric(
+          horizontal: kFeedPostGutter,
+          vertical: AppSpacing.smd,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            const Row(
               children: [
-                AppSkeletonBlock(width: avatar, height: avatar, circle: true),
-                const SizedBox(width: kPostAvatarGap),
-                const Expanded(
+                AppSkeletonBlock(
+                  width: AppFocalPost.avatar,
+                  height: AppFocalPost.avatar,
+                  circle: true,
+                ),
+                SizedBox(width: kPostAvatarGap),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

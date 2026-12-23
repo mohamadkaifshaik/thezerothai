@@ -104,7 +104,7 @@ void main() {
 
     await open(tester, settle: false);
     // An opened-post-shaped placeholder while it loads (R1 restyle; was a
-    // spinner): the 56 dp avatar at this width, full-width text below it.
+    // spinner): its 48 dp avatar, full-width text below it.
     expect(find.byType(FocalPostSkeleton), findsOneWidget);
     final circle = find.descendant(
       of: find.byType(FocalPostSkeleton),
@@ -115,7 +115,7 @@ void main() {
             (w.decoration! as BoxDecoration).shape == BoxShape.circle,
       ),
     );
-    expect(tester.getSize(circle).width, AppSize.avatarLg);
+    expect(tester.getSize(circle).width, AppFocalPost.avatar);
 
     done.complete();
     await tester.pumpAndSettle();
@@ -196,6 +196,10 @@ void main() {
         .thenAnswer((_) async => postView(1, text: 'hidden words'));
     when(() => graphRepository.cached('u1'))
         .thenReturn(graph.Relationship(userId: 'u1', blocking: true));
+
+    when(
+      () => graphRepository.relationshipFor('u1'),
+    ).thenAnswer((_) async => graph.Relationship(userId: 'u1', blocking: true));
 
     await open(tester, features: const {'posts', 'graph'});
 

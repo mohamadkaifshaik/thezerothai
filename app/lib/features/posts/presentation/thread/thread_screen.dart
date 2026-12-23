@@ -72,7 +72,7 @@ part 'thread_context.dart';
 part 'thread_footer.dart';
 part 'thread_list.dart';
 part 'thread_replies_section.dart';
-part 'thread_replies_phone.dart';
+part 'thread_replies.dart';
 part 'thread_view.dart';
 
 /// `/post/:id` with FEATURE_REPLIES on: the post, its parent/root context

@@ -82,8 +82,8 @@ class _Specimen extends StatelessWidget {
         for (final entry in styles.entries)
           Text('${entry.key} ₹235 · it’s …', style: entry.value),
         Text(
-          'The opened post reads at 17 on a 24 line.',
-          style: AppTextStyles.focalPost(theme),
+          'The opened post reads at 19 on a 27 line.',
+          style: AppTextStyles.dzBodyDetail(theme),
         ),
       ],
     );
@@ -189,7 +189,7 @@ void main() {
           ...styles.values,
           AppTextStyles.eyebrow(theme),
           AppTextStyles.wordmark(theme),
-          AppTextStyles.focalPost(theme),
+          AppTextStyles.dzBodyDetail(theme),
           AppTextStyles.displayAccent(theme),
         ];
         for (final style in all) {
@@ -217,12 +217,12 @@ void main() {
         expect(wordmark.fontSize, 15);
         expect(wordmark.fontWeight, FontWeight.w700);
         expect(wordmark.letterSpacing, closeTo(0.13 * 15, 1e-9));
-        final focal = AppTextStyles.focalPost(theme);
+        final focal = AppTextStyles.dzBodyDetail(theme);
         expect(focal.fontFamily, AppFonts.body);
-        expect(focal.fontSize, AppFocalPost.bodySize);
+        expect(focal.fontSize, 19);
         expect(
           focal.fontSize! * focal.height!,
-          closeTo(AppFocalPost.bodyLineHeight, 1e-9),
+          closeTo(27, 1e-9),
         );
         for (final size in AppTypeTokens.displaySizes) {
           final accent = AppTextStyles.displayAccent(theme, size: size);

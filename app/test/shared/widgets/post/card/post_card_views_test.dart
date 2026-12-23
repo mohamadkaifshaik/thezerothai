@@ -11,6 +11,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' show Relationship;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
@@ -123,6 +124,10 @@ void main() {
 
   setUp(() {
     graph = _MockGraph();
+    when(() => graph.relationshipFor(any())).thenAnswer(
+      (call) async =>
+          Relationship(userId: call.positionalArguments.first as String),
+    );
     when(() => graph.cached(any())).thenReturn(null);
     posts = _MockPosts();
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
@@ -225,8 +230,7 @@ void main() {
           showViews: false,
         ),
       );
-      expect(eye, findsNothing);
-      expect(find.text('1.23K'), findsNothing);
+      expect(find.textContaining('view', findRichText: true), findsNothing);
     });
 
     testWidgets('a list card is still recorded as seen', (tester) async {
@@ -279,19 +283,22 @@ void main() {
       await tester.pumpWidget(
         wrap(card(_post(views: 1234), focal: true), flags: on),
       );
-      expect(eye, findsOneWidget);
-      expect(find.text('1.23K'), findsOneWidget);
+      expect(
+        find.textContaining('1,234 views', findRichText: true),
+        findsOneWidget,
+      );
+      expect(eye, findsNothing);
     });
 
     testWidgets('hidden without view_count or with the flag off', (
       tester,
     ) async {
       await tester.pumpWidget(wrap(card(_post(), focal: true), flags: on));
-      expect(eye, findsNothing);
+      expect(find.textContaining('view', findRichText: true), findsNothing);
       await tester.pumpWidget(
         wrap(card(_post(views: 99), focal: true), flags: {'engagement'}),
       );
-      expect(eye, findsNothing);
+      expect(find.textContaining('view', findRichText: true), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

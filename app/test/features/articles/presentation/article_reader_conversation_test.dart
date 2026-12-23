@@ -251,7 +251,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('End of article'), findsOneWidget);
-    expect(find.text('Replies · 2'), findsOneWidget);
+    expect(find.text('2 replies'), findsOneWidget);
     expect(find.text('Post your reply'), findsOneWidget);
     expect(find.text('Great read'), findsOneWidget);
     // Past the end, the pill stays.

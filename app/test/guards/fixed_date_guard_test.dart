@@ -41,6 +41,10 @@ const Map<String, String> _allowlist = {
   'looks/posts_look_test.dart':
       'the posts are from 2020, so a post is always old enough to print the '
       'full date',
+  'support/rigs/thread_shell_rig.dart':
+      'the posts are from 2020, so a post is always old enough to print the '
+      'full date; the plan is in 2099, ahead of the real clock, and the card '
+      'only prints its date',
   'support/rigs/photo_viewer_rig.dart':
       'the post and its replies are from 2020 (pictured), so they are always '
       'old enough to print the full date',

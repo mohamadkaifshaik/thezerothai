@@ -23,6 +23,7 @@ import '../../../../support/rigs/theme_harness.dart';
 class _MockGraphRepository extends Mock implements GraphRepository {}
 
 final _created = DateTime.utc(2026, 11, 1, 15, 41);
+final _now = _created.add(const Duration(hours: 22));
 
 pb.PostView _view(String text) => pb.PostView(
   post: pb.Post(
@@ -91,7 +92,7 @@ void main() {
       tester.getTopLeft(find.text('@alice')).dy,
       greaterThan(tester.getTopLeft(find.text('Alice A')).dy),
     );
-    final stamp = find.text(formatPostTimestamp(_created));
+    final stamp = find.text(formatPostTimestamp(_created, _now));
     expect(stamp, findsOneWidget);
     expect(
       tester.getTopLeft(stamp).dy,
@@ -105,18 +106,14 @@ void main() {
     await pumpCard(tester, phone, List.filled(12, 'line').join('\n'));
 
     final text = tester.widget<PostRichText>(find.byType(PostRichText));
-    expect(text.style!.fontSize, AppFocalPost.bodySize);
+    expect(text.style!.fontSize, 19);
     expect(
       text.style!.height! * text.style!.fontSize!,
-      closeTo(AppFocalPost.bodyLineHeight, 0.01),
+      closeTo(27, 0.01),
     );
     expect(text.maxLines, isNull);
-    // Starts at the card's left padding, under the avatar, not beside it
-    // (the phone gutter is 20 dp since the R1 restyle; was 16).
-    expect(
-      tester.getTopLeft(find.byType(PostRichText)).dx,
-      postCardGutter(phone.size.width),
-    );
+    // Starts at the card's left padding, under the avatar, not beside it.
+    expect(tester.getTopLeft(find.byType(PostRichText)).dx, kFeedPostGutter);
   });
 
   testWidgets('the action row is evenly spaced with larger glyphs', (
@@ -130,10 +127,8 @@ void main() {
     );
 
     final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
-    // 21 dp (the DzPost artboard) on every width; it was 18 below 600 and 20
-    // from 600 up before the Dz redesign.
-    expect(bar.iconSize, AppFocalPost.actionIconPhone);
-    expect(bar.layout, PostActionBarLayout.spread);
+    expect(bar.iconSize, AppFocalPost.actionIcon);
+    expect(bar.layout, PostActionBarLayout.distributed);
     final shareBox = tester.getRect(
       find.ancestor(
         of: findDz(DzIcons.share),
@@ -146,15 +141,9 @@ void main() {
         matching: find.byType(InkResponse),
       ),
     );
-    // The phone gutter is 20 dp since the R1 restyle (was 16). The opened
-    // post spreads its 48 dp boxes (space-around), so the outer boxes sit
-    // half a gap inside the gutters, the same on both sides.
-    final gutter = postCardGutter(phone.size.width);
-    expect(replyBox.left, greaterThan(gutter));
-    expect(
-      replyBox.left - gutter,
-      closeTo(phone.size.width - gutter - shareBox.right, 1),
-    );
+    // The first and last boxes stand on the card's text edges.
+    expect(replyBox.left, kFeedPostGutter);
+    expect(shareBox.right, phone.size.width - kFeedPostGutter);
     expect(
       tester.getTopLeft(findDz(DzIcons.share)).dx,
       greaterThan(shareBox.left),
@@ -235,11 +224,11 @@ void main() {
       );
 
       expectNoOverflow(tester);
-      expect(find.text(formatPostTimestamp(_created)), findsOneWidget);
+      expect(find.text(formatPostTimestamp(_created, _now)), findsOneWidget);
       expect(find.text('Bob B'), findsOneWidget, reason: 'the quote embed');
       expect(
         tester.widget<PostActionBar>(find.byType(PostActionBar)).iconSize,
-        AppFocalPost.actionIconPhone,
+        AppFocalPost.actionIcon,
       );
     },
   );
@@ -325,13 +314,13 @@ void main() {
     );
 
     expect(find.text('22h'), findsOneWidget);
-    expect(find.text(formatPostTimestamp(_created)), findsNothing);
+    expect(find.text(formatPostTimestamp(_created, _now)), findsNothing);
     expect(
       tester.widget<PostActionBar>(find.byType(PostActionBar)).iconSize,
       AppIconSize.postAction,
     );
     final text = tester.widget<PostRichText>(find.byType(PostRichText));
-    expect(text.style?.fontSize, isNot(AppFocalPost.bodySize));
+    expect(text.style?.fontSize, isNot(19));
     expect(text.maxLines, isNull, reason: "a focal repost shows all of it");
   });
 
@@ -341,7 +330,7 @@ void main() {
     await pumpCard(tester, phone, 'hello', focal: false);
 
     expect(find.text('22h'), findsOneWidget);
-    expect(find.text(formatPostTimestamp(_created)), findsNothing);
+    expect(find.text(formatPostTimestamp(_created, _now)), findsNothing);
     expect(
       tester.getTopLeft(find.text('@alice')).dy,
       closeTo(tester.getTopLeft(find.text('Alice A')).dy, 2),

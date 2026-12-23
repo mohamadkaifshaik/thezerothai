@@ -27,7 +27,10 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/thread/post_detail_screen.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart'
+    show FollowState, Relationship;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -105,6 +108,92 @@ List<pb.PostView> selfThread() {
           likeCount: Int64(i == 3 ? 96 : 6),
         ),
       ),
+  ];
+}
+
+/// [kThreadShellFlags] with what an opened post with a plan shows.
+const kPlanPostFlags = <String>{
+  ...kThreadShellFlags,
+  'beacons',
+  'post_beacon_embed',
+  'beacon_quick_join',
+  'bookmarks',
+  'graph',
+};
+
+/// The PostDetail board's conversation: post 1 by Ananya shares a plan, Dev
+/// answers it (2), Ananya answers Dev (3), Tara answers the post (4). Years
+/// old, so its age is always printed as the same full date.
+List<pb.PostView> planPostThread() {
+  final at = ts.Timestamp.fromDateTime(DateTime(2020, 3, 14, 9, 30));
+  common.AuthorSnapshot who(String handle, String name) =>
+      common.AuthorSnapshot(userId: handle, handle: handle, displayName: name);
+  final ananya = who('ananya', 'Ananya Rao');
+  final dev = who('devshah', 'Dev Shah');
+  pb.PostView view(
+    int n,
+    common.AuthorSnapshot author,
+    String text, {
+    common.AuthorSnapshot? to,
+    int answers = 0,
+    int replies = 0,
+    int reposts = 0,
+    int likes = 0,
+  }) => pb.PostView(
+    post: pb.Post(
+      postId: postId(n),
+      text: text,
+      author: author,
+      conversationId: postId(1),
+      replyToPostId: answers == 0 ? '' : postId(answers),
+      replyToHandle: to?.handle ?? '',
+      createdAt: at,
+      replyCount: Int64(replies),
+      repostCount: Int64(reposts),
+      likeCount: Int64(likes),
+    ),
+  );
+  final open = view(
+    1,
+    ananya,
+    'Anyone up for a sunrise walk this Sunday? Easy pace, coffee after.',
+    replies: 3,
+    reposts: 3,
+    likes: 42,
+  );
+  open.post.beacon = pb.BeaconPreview(
+    beaconId: '1234567890123456789',
+    title: 'Sunrise walk',
+    activity: BeaconActivity.BEACON_ACTIVITY_WALK,
+    startAt: ts.Timestamp.fromDateTime(DateTime(2099, 3, 15, 6, 15)),
+  );
+  return [
+    open,
+    view(
+      2,
+      dev,
+      'In. Bringing the flask.',
+      to: ananya,
+      answers: 1,
+      replies: 1,
+      likes: 5,
+    ),
+    view(
+      3,
+      ananya,
+      'You just became the most popular person on the walk.',
+      to: dev,
+      answers: 2,
+      likes: 9,
+    ),
+    view(
+      4,
+      who('tara', 'Tara Iyer'),
+      'Is the east gate open that early?',
+      to: ananya,
+      answers: 1,
+      likes: 1,
+    ),
   ];
 }
 
@@ -209,6 +298,12 @@ class ThreadShellRig {
     final graph = _MockGraph();
     when(() => graph.followRequestsUnavailable).thenReturn(false);
     when(() => graph.cached(any())).thenReturn(null);
+    when(() => graph.relationshipFor(any())).thenAnswer(
+      (call) async => Relationship(
+        userId: call.positionalArguments.first as String,
+        followState: FollowState.FOLLOW_STATE_NONE,
+      ),
+    );
     final engagement = EngagementCubit(repository: _MockEngagement());
     addTearDown(engagement.close);
     final bookmarks = _MockBookmarks();

@@ -1,9 +1,7 @@
 part of 'thread_screen.dart';
 
-// The phone thread's reply section (screen 41): the "Post your reply" box
-// under the author's chain, "Replies · N", each reply with who it answers,
-// an "On: ..." line for a reply to an earlier post of the chain, and replies
-// to a reply indented under it, the first shown and the rest folded.
+// The rows of a conversation: every reply, the answers to it under it, joined
+// by a thin rail, the first shown and the rest folded.
 
 /// One line of the reply section.
 sealed class _ReplyEntry {
@@ -12,16 +10,30 @@ sealed class _ReplyEntry {
 
 /// A reply: [nested] when it answers another reply, [contextText] the text
 /// of the earlier chain post it answers (top-level replies only).
+/// [replyingTo] is the handle it answers when that is neither the post on the
+/// page nor the row above it, and [more] says that the rail goes on below.
 class _ReplyLine extends _ReplyEntry {
   const _ReplyLine({
     required this.view,
     required this.nested,
     this.contextText,
+    this.replyingTo,
+    this.more = false,
   });
 
   final pb.PostView view;
   final bool nested;
   final String? contextText;
+  final String? replyingTo;
+  final bool more;
+
+  _ReplyLine withMore() => _ReplyLine(
+    view: view,
+    nested: nested,
+    contextText: contextText,
+    replyingTo: replyingTo,
+    more: true,
+  );
 }
 
 /// "Show N more replies" under the top-level reply [topId].
@@ -107,13 +119,17 @@ List<_ReplyEntry> _threadReplyEntries({
     final text = parent == null || parent.post.postId == firstChainId
         ? ''
         : parent.post.text.trim();
-    entries.add(
+    final group = <_ReplyEntry>[
       _ReplyLine(
         view: top,
         nested: false,
         contextText: text.isEmpty ? null : text,
+        replyingTo: chainById.containsKey(top.post.replyToPostId)
+            ? null
+            : _handleAnswered(top),
       ),
-    );
+    ];
+    var above = topId;
     final localDescendants = below[topId] ?? const <pb.PostView>[];
     final loadedSubs = subReplies[topId] ?? const <pb.PostView>[];
     final seenDesc = <String>{};
@@ -133,7 +149,16 @@ List<_ReplyEntry> _threadReplyEntries({
     var hidden = 0;
     for (final (i, child) in descendants.indexed) {
       if (open || i == 0 || mine.contains(child.post.postId)) {
-        entries.add(_ReplyLine(view: child, nested: true));
+        group.add(
+          _ReplyLine(
+            view: child,
+            nested: true,
+            replyingTo: child.post.replyToPostId == above
+                ? null
+                : _handleAnswered(child),
+          ),
+        );
+        above = child.post.postId;
       } else {
         hidden++;
       }
@@ -143,11 +168,11 @@ List<_ReplyEntry> _threadReplyEntries({
     final canFetchSubs =
         top.post.topReplyId.isEmpty && descendants.isEmpty && directCount > 0;
     if (hidden > 0) {
-      entries.add(_MoreReplies(topId: topId, hidden: hidden));
+      group.add(_MoreReplies(topId: topId, hidden: hidden));
     } else if (loadingSubReplies.contains(topId)) {
-      entries.add(_LoadingSubReplies(topId: topId));
+      group.add(_LoadingSubReplies(topId: topId));
     } else if (canFetchSubs || hasMoreSubs) {
-      entries.add(
+      group.add(
         _MoreReplies(
           topId: topId,
           hidden: canFetchSubs ? directCount : 0,
@@ -155,15 +180,23 @@ List<_ReplyEntry> _threadReplyEntries({
         ),
       );
     }
+    entries.addAll([
+      for (final (i, entry) in group.indexed)
+        entry is _ReplyLine && i + 1 < group.length ? entry.withMore() : entry,
+    ]);
   }
   return entries;
 }
 
-/// One reply of the phone thread.
+String? _handleAnswered(pb.PostView reply) =>
+    reply.post.replyToHandle.isEmpty ? null : reply.post.replyToHandle;
+
+/// One reply.
 class _ThreadReplyTile extends StatelessWidget {
   const _ThreadReplyTile({
     super.key,
     required this.line,
+    required this.first,
     required this.sent,
     required this.threadAuthor,
     required this.viewerUserId,
@@ -177,6 +210,9 @@ class _ThreadReplyTile extends StatelessWidget {
   });
 
   final _ReplyLine line;
+
+  /// Right under the heading: no hairline above it.
+  final bool first;
 
   /// The viewer sent this reply from here: tinted, with the "Sent" line.
   final bool sent;
@@ -199,12 +235,12 @@ class _ThreadReplyTile extends StatelessWidget {
     final accent = light ? AppPalette.tealText : theme.colorScheme.primary;
     final small = AppTextStyles.dzMeta(theme)
         .copyWith(color: muted, letterSpacing: 0);
-    final handle = view.post.replyToHandle;
+    final handle = line.replyingTo;
     final contextText = line.contextText;
     final lead = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (handle.isNotEmpty)
+        if (handle != null)
           Text.rich(
             TextSpan(
               text: 'Replying to ',
@@ -273,11 +309,8 @@ class _ThreadReplyTile extends StatelessWidget {
           )
         : null;
     final rawCard = PostCard(
-      indentBody: true,
-      replyReferenceStyle: true,
-      threadReplyStyle: true,
+      inConversation: true,
       compactMedia: true,
-      nestedReply: line.nested,
       replyLead: lead,
       replyStatus: status,
       view: view,
@@ -294,29 +327,11 @@ class _ThreadReplyTile extends StatelessWidget {
     final card = view.hiddenByAuthor
         ? HiddenByAuthorReplyRow(child: rawCard)
         : rawCard;
-    final rail = light
-        ? AppThread.nestedRail
-        : theme.colorScheme.outlineVariant;
-    final body = line.nested
-        ? Stack(
-            children: [
-              PositionedDirectional(
-                key: const ValueKey('nested-rail'),
-                start: AppThread.nestedIndent - 12,
-                top: 0,
-                bottom: 0,
-                width: 2,
-                child: ColoredBox(color: rail),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppThread.nestedIndent,
-                ),
-                child: card,
-              ),
-            ],
-          )
-        : card;
+    final body = ConversationRow(
+      connectBefore: line.nested,
+      connectAfter: line.more,
+      child: card,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: sent
@@ -326,7 +341,7 @@ class _ThreadReplyTile extends StatelessWidget {
                       alpha: AppOpacity.rowTint,
                     ))
             : null,
-        border: line.nested
+        border: line.nested || first
             ? null
             : Border(top: BorderSide(color: AppPostDetail.rule(context))),
       ),
@@ -372,25 +387,26 @@ class _ShowMoreReplies extends StatelessWidget {
     final accent = light ? AppPalette.tealText : theme.colorScheme.primary;
     return InkWell(
       onTap: onTap,
-      child: SizedBox(
-        height: AppThread.moreHeight,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppThread.moreIndent,
-          ),
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: Container(
-                  width: 22,
-                  height: 2,
-                  margin: const EdgeInsetsDirectional.only(end: 10),
-                  color: light
-                      ? AppThread.moreLine
-                      : theme.colorScheme.outlineVariant,
-                ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppThread.moreHeight),
+        child: Stack(
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            // The rail ends beside the words.
+            const PositionedDirectional(
+              start: ConversationRow.railCentre - AppThread.railWidth / 2,
+              top: 0,
+              height: AppThread.moreHeight / 2,
+              child: ConversationRail(),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                ConversationRow.textStart,
+                AppSpacing.xs,
+                kFeedPostGutter,
+                AppSpacing.xs,
               ),
-              Text(
+              child: Text(
                 hidden > 0
                     ? 'Show $hidden more ${hidden == 1 ? 'reply' : 'replies'}'
                     : 'Show more replies',
@@ -401,8 +417,8 @@ class _ShowMoreReplies extends StatelessWidget {
                   color: accent,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

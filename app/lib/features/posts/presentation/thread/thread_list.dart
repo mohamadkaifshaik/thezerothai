@@ -100,6 +100,23 @@ class _ThreadListState extends State<_ThreadList> {
   /// Top-level replies whose folded nested replies are expanded.
   final _expanded = <String>{};
 
+  final _repliesHeading = GlobalKey(debugLabel: 'replies heading');
+
+  /// The replies count of the open post scrolls to them.
+  void _showReplies() {
+    final heading = _repliesHeading.currentContext;
+    if (heading == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        heading,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppMotion.expoOutShort,
+        curve: AppMotion.expoOut,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ThreadCubit>();
@@ -141,16 +158,14 @@ class _ThreadListState extends State<_ThreadList> {
                 },
               )
             : null;
-        // A self-thread (PostThread mock): the open post and the author's
-        // replies that continue it are one chain of equal cards joined by
-        // the rail; the reply entry and everyone else's replies follow it.
+        // A self-thread: the author's posts that lead to the open post stand
+        // above it and the ones that continue it below, joined by the rail;
+        // the reply entry and everyone else's replies follow them.
         final selfThread = state.selfThreadLength > 0;
         final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-        final phoneThread = phone && selfThread;
         final tail = state.selfThreadTail;
         final focalPosition = state.selfThreadLength - tail.length;
-        String? position(int index) =>
-            phone && selfThread && !state.hasMore && index > 0
+        String? position(int index) => selfThread && !state.hasMore && index > 0
             ? '$index/${state.selfThreadLength}'
             : null;
         final root =
@@ -163,7 +178,9 @@ class _ThreadListState extends State<_ThreadList> {
             ? root.post.author.userId
             : null;
         final last = tail.isEmpty ? focal : tail.last;
+        // A phone's docked reply bar takes the author's next post.
         final canExtend =
+            !phone &&
             selfThread &&
             !state.hasMore &&
             viewerUserId != null &&
@@ -171,7 +188,6 @@ class _ThreadListState extends State<_ThreadList> {
             widget.onReply != null &&
             !replyKnownNotAllowed(last);
         final tailIds = {for (final v in tail) v.post.postId};
-        final postAndReplies = phone && !selfThread;
         final replies = _orderedReplies(context, state, exclude: tailIds);
         final sortByTop = state.sort == pb.ReplySort.REPLY_SORT_TOP;
         void onRelationship(graph.Relationship r) =>
@@ -206,46 +222,36 @@ class _ThreadListState extends State<_ThreadList> {
                 connectBefore: before,
                 connectAfter: after,
                 threadPosition: threadPosition,
-                threadReferenceStyle: true,
               )
             : (unavailable
                   ? _Tombstone(key: ValueKey(key))
                   : const SizedBox.shrink());
         final contextSlots = <Widget>[
           if (isReply && !sameContext)
-            _OpenPostHighlight(
-              on: false,
-              phoneThread: phoneThread,
-              child: slot(
-                state.root,
-                state.rootUnavailable,
-                'root-unavailable',
-                threadPosition: position(focalPosition - 2),
-                after:
-                    state.root != null &&
-                    state.parent?.post.replyToPostId == state.root!.post.postId,
-              ),
+            slot(
+              state.root,
+              state.rootUnavailable,
+              'root-unavailable',
+              threadPosition: position(focalPosition - 2),
+              after:
+                  state.root != null &&
+                  state.parent?.post.replyToPostId == state.root!.post.postId,
             ),
           if (isReply)
-            _OpenPostHighlight(
-              on: false,
-              phoneThread: phoneThread,
-              child: slot(
-                sameContext ? (state.parent ?? state.root) : state.parent,
-                state.parentUnavailable ||
-                    (sameContext && state.rootUnavailable),
-                'parent-unavailable',
-                threadPosition: position(focalPosition - 1),
-                before:
-                    !sameContext &&
-                    state.root != null &&
-                    state.parent?.post.replyToPostId == state.root!.post.postId,
-                after:
-                    (state.parent ?? (sameContext ? state.root : null))
-                        ?.post
-                        .postId ==
-                    focal.post.replyToPostId,
-              ),
+            slot(
+              sameContext ? (state.parent ?? state.root) : state.parent,
+              state.parentUnavailable || (sameContext && state.rootUnavailable),
+              'parent-unavailable',
+              threadPosition: position(focalPosition - 1),
+              before:
+                  !sameContext &&
+                  state.root != null &&
+                  state.parent?.post.replyToPostId == state.root!.post.postId,
+              after:
+                  (state.parent ?? (sameContext ? state.root : null))
+                      ?.post
+                      .postId ==
+                  focal.post.replyToPostId,
             ),
         ];
 
@@ -290,78 +296,58 @@ class _ThreadListState extends State<_ThreadList> {
                         authorId: focal.post.author.userId,
                         handle: focal.post.author.handle,
                         graphEnabled: graphEnabled,
-                        child: _OpenPostHighlight(
-                          // In a self-thread the open post is one of the
-                          // chain's cards, told apart by a light tint.
-                          on: selfThread,
-                          phoneThread: phoneThread,
-                          child: ConversationRow(
-                            threadReferenceStyle: phoneThread || isReply,
-                            connectBefore:
-                                isReply &&
-                                (state.parent ??
-                                            (sameContext ? state.root : null))
-                                        ?.post
-                                        .postId ==
-                                    focal.post.replyToPostId,
-                            connectAfter: tail.isNotEmpty,
-                            child: PostCard(
-                              indentBody: true,
-                              view: focal,
-                              showMedia: widget.showMedia,
-                              threadPosition: position(focalPosition),
-                              threadReferenceStyle: phoneThread,
-                              focal: !selfThread,
-                              postDetailReferenceStyle: !selfThread,
-                              viewerUserId: viewerUserId,
-                              graphActionsEnabled: graphEnabled,
-                              reportsEnabled: reportsEnabled,
-                              engagementEnabled: engagementEnabled,
-                              showReply: widget.onReply != null,
-                              onReply:
-                                  widget.onReply != null &&
-                                      widget.replyOpensComposer
-                                  ? () => unawaited(replyTo(focal))
-                                  : widget.onReply,
-                              onDelete: cubit.deletePost,
-                              onRelationshipChanged: onRelationship,
-                            ),
+                        child: ConversationRow(
+                          connectBefore:
+                              isReply &&
+                              (state.parent ??
+                                          (sameContext ? state.root : null))
+                                      ?.post
+                                      .postId ==
+                                  focal.post.replyToPostId,
+                          child: PostCard(
+                            view: focal,
+                            showMedia: widget.showMedia,
+                            threadPosition: position(focalPosition),
+                            focal: true,
+                            viewerUserId: viewerUserId,
+                            graphActionsEnabled: graphEnabled,
+                            reportsEnabled: reportsEnabled,
+                            engagementEnabled: engagementEnabled,
+                            showReply: widget.onReply != null,
+                            onReply:
+                                widget.onReply != null &&
+                                    widget.replyOpensComposer
+                                ? () => unawaited(replyTo(focal))
+                                : widget.onReply,
+                            onShowReplies: _showReplies,
+                            onDelete: cubit.deletePost,
+                            onRelationshipChanged: onRelationship,
                           ),
                         ),
                       ),
                       for (final (i, view) in tail.indexed)
-                        _OpenPostHighlight(
-                          on: false,
-                          phoneThread: phoneThread,
-                          child: KeyedSubtree(
-                            key: ValueKey('chain-${view.post.postId}'),
-                            child: ConversationRow(
-                              connectBefore: true,
-                              threadReferenceStyle: phoneThread,
-                              connectAfter: i + 1 < tail.length,
-                              child: PostCard(
-                                indentBody: true,
-                                view: view,
-                                threadPosition: position(focalPosition + i + 1),
-                                threadReferenceStyle: phoneThread,
-                                viewerUserId: viewerUserId,
-                                graphActionsEnabled: graphEnabled,
-                                reportsEnabled: reportsEnabled,
-                                engagementEnabled: engagementEnabled,
-                                moderationControl: replyModeration,
-                                onDelete: cubit.deletePost,
-                                onRelationshipChanged: onRelationship,
-                                onReply: () => replyTo(view),
-                              ),
-                            ),
+                        ConversationRow(
+                          key: ValueKey('chain-${view.post.postId}'),
+                          connectBefore: i > 0,
+                          connectAfter: i + 1 < tail.length,
+                          child: PostCard(
+                            inConversation: true,
+                            view: view,
+                            threadPosition: position(focalPosition + i + 1),
+                            viewerUserId: viewerUserId,
+                            graphActionsEnabled: graphEnabled,
+                            reportsEnabled: reportsEnabled,
+                            engagementEnabled: engagementEnabled,
+                            moderationControl: replyModeration,
+                            onDelete: cubit.deletePost,
+                            onRelationshipChanged: onRelationship,
+                            onReply: () => replyTo(view),
                           ),
                         ),
-                      if (phoneThread)
-                        Divider(height: 1, color: AppPostDetail.rule(context))
-                      else if (canExtend)
+                      if (canExtend)
                         Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: postCardGutterOf(context),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kFeedPostGutter,
                             vertical: AppSpacing.sm,
                           ),
                           child: AppPillButton(
@@ -371,10 +357,13 @@ class _ThreadListState extends State<_ThreadList> {
                             onPressed: () => unawaited(replyTo(last)),
                           ),
                         ),
+                      if (tail.isNotEmpty)
+                        Divider(height: 1, color: AppPostDetail.rule(context)),
                       ?widget.inlineComposer,
                       ?widget.belowPost,
                       if (replies.isNotEmpty || state.hasMore)
                         _RepliesHeading(
+                          key: _repliesHeading,
                           count: replies.length,
                           more: state.hasMore,
                           top: sortByTop,
@@ -387,11 +376,7 @@ class _ThreadListState extends State<_ThreadList> {
                               ),
                             );
                           },
-                        )
-                      else if (!postAndReplies &&
-                          !phoneThread &&
-                          widget.inlineComposer == null)
-                        const Divider(height: 1),
+                        ),
                     ],
                   ),
                 ),
@@ -520,6 +505,7 @@ Widget _nestedReplies({
       _ReplyLine(:final view) && final line => _ThreadReplyTile(
         key: ValueKey('reply-${view.post.postId}'),
         line: line,
+        first: index == 0,
         sent: sent.contains(view.post.postId),
         threadAuthor:
             rootAuthorId != null &&
@@ -543,11 +529,14 @@ Widget _nestedReplies({
       _LoadingSubReplies(:final topId) => Padding(
         key: ValueKey('loading-sub-$topId'),
         padding: const EdgeInsetsDirectional.only(
-          start: AppThread.moreIndent,
+          start: ConversationRow.textStart,
           top: 6,
           bottom: 6,
         ),
-        child: const AppSpinner(size: AppIconSize.sm),
+        child: const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppSpinner(size: AppIconSize.sm),
+        ),
       ),
     },
   );
@@ -555,6 +544,7 @@ Widget _nestedReplies({
 
 class _RepliesHeading extends StatelessWidget {
   const _RepliesHeading({
+    super.key,
     required this.count,
     required this.more,
     required this.top,
@@ -573,36 +563,40 @@ class _RepliesHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final label = count > 0 ? 'Replies · $count${more ? '+' : ''}' : 'Replies';
-    return ColoredBox(
-      color: context.appColors.sunkenFill,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(label, style: AppTextStyles.dzButtonS(theme)),
+    final label = switch (count) {
+      0 => 'Replies',
+      1 when !more => '1 reply',
+      _ => '$count${more ? '+' : ''} replies',
+    };
+    return Padding(
+      key: const ValueKey('replies-heading'),
+      padding: const EdgeInsets.fromLTRB(
+        kFeedPostGutter,
+        AppSpacing.sm,
+        kFeedPostGutter,
+        0,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(label, style: AppTextStyles.dzCardTitle(theme)),
+            ),
+            if (showSort)
+              AppPillButton(
+                label: top ? 'Top' : 'Newest',
+                variant: AppButtonVariant.outline,
+                compact: true,
+                trailingIcon: Icons.keyboard_arrow_down,
+                onPressed: onToggle,
               ),
-              if (showSort)
-                AppPillButton(
-                  label: top ? 'Top' : 'Newest',
-                  variant: AppButtonVariant.outline,
-                  compact: true,
-                  trailingIcon: Icons.keyboard_arrow_down,
-                  onPressed: onToggle,
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
