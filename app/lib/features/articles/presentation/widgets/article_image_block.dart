@@ -1,11 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
-import '../../../../shared/media/media_cache_key.dart';
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../../shared/widgets/primitives/overlays/app_image_viewer.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../domain/article.dart';
 
@@ -66,21 +64,7 @@ class ArticleImageBlock extends StatelessWidget {
                                   MediaQuery.devicePixelRatioOf(context))
                               .round()
                         : null;
-                    return CachedNetworkImage(
-                      imageUrl: thumb,
-                      cacheKey: stableMediaCacheKey(thumb),
-                      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                      memCacheWidth: px != null && px > 0 ? px : null,
-                      fit: BoxFit.cover,
-                      placeholder: (_, _) =>
-                          ColoredBox(color: colors.surfaceContainerHigh),
-                      errorWidget: (_, _, _) => Center(
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    );
+                    return AppNetworkImage(thumb, decodeWidth: px,);
                   },
                 ),
               ),
@@ -157,101 +141,19 @@ class ArticleImagePlaceholder extends StatelessWidget {
   }
 }
 
-/// Opens [media] full size over a black stage: pinch to zoom, Close or Escape
-/// to leave. The post photo viewer (`/post/:id/photo/:index`) loads a post's
-/// own media, which an article's inline images are not, so this reuses its
-/// stage look (tokens and controls) without that route.
+/// Opens [media] full size in the shared viewer.
 Future<void> showArticleImageViewer(
   BuildContext context, {
   required MediaRef media,
   String alt = '',
-}) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => _ArticleImageViewer(media: media, alt: alt),
-  ),
-);
-
-class _ArticleImageViewer extends StatelessWidget {
-  const _ArticleImageViewer({required this.media, required this.alt});
-
-  final MediaRef media;
-  final String alt;
-
-  @override
-  Widget build(BuildContext context) {
-    // Opening a viewer must not silently start an animated GIF.
-    final url = media.contentType == kGifContentType || media.url.isEmpty
-        ? media.thumbUrl
-        : media.url;
-    const onPhoto = AppColors.onPhotoBackground;
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
-      },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          backgroundColor: AppColors.photoBackground,
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xxl),
-                    child: InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 4,
-                      child: Center(
-                        child: Semantics(
-                          image: true,
-                          label: alt.isEmpty ? 'Image' : alt,
-                          child: url.isEmpty
-                              ? const Icon(
-                                  Icons.broken_image_outlined,
-                                  color: onPhoto,
-                                )
-                              : CachedNetworkImage(
-                                  imageUrl: url,
-                                  cacheKey: stableMediaCacheKey(url),
-                                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                                  fit: BoxFit.contain,
-                                  placeholder: (_, _) =>
-                                      const AppSpinner(size: AppIconSize.xl),
-                                  errorWidget: (_, _, _) => const Icon(
-                                    Icons.broken_image_outlined,
-                                    color: onPhoto,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                PositionedDirectional(
-                  top: AppSpacing.sm,
-                  start: AppSpacing.sm,
-                  child: IconButton(
-                    tooltip: 'Close image',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close),
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(
-                        AppPostsLayout.photoButton,
-                      ),
-                      backgroundColor: onPhoto.withValues(
-                        alpha: AppPostsLayout.photoButtonTint,
-                      ),
-                      foregroundColor: onPhoto,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+}) {
+  // Opening a viewer must not silently start an animated GIF.
+  final url = media.contentType == kGifContentType || media.url.isEmpty
+      ? media.thumbUrl
+      : media.url;
+  return AppImageViewer.show(
+    context,
+    AppImageViewer(url: url, semanticLabel: alt.isEmpty ? 'Image' : alt),
+  );
 }
+

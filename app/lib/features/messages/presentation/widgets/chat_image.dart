@@ -6,10 +6,10 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/overlays/app_image_viewer.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 
@@ -195,7 +195,11 @@ class _ChatImageViewState extends State<ChatImageView> {
       PageRouteBuilder<void>(
         opaque: false,
         barrierColor: AppColors.photoBackground,
-        pageBuilder: (_, _, _) => ChatImageViewer(bytes: bytes),
+        pageBuilder: (_, _, _) => AppImageViewer(
+          bytes: bytes,
+          semanticLabel: ChatImageCopy.label,
+          closeTooltip: ChatImageCopy.close,
+        ),
       ),
     );
   }
@@ -272,42 +276,6 @@ class _ChatImageViewState extends State<ChatImageView> {
             borderRadius: BorderRadius.circular(AppRadius.tile),
             child: SizedBox(width: box.width, height: box.height, child: child),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A full-screen photo: pinch to zoom, tap Close or swipe back to leave.
-class ChatImageViewer extends StatelessWidget {
-  const ChatImageViewer({super.key, required this.bytes});
-
-  final Uint8List bytes;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.photoBackground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
-              ),
-            ),
-            PositionedDirectional(
-              top: AppSpacing.sm,
-              start: AppSpacing.sm,
-              child: AppIconButton(
-                icon: Icons.close,
-                tooltip: ChatImageCopy.close,
-                color: AppColors.onPhotoBackground,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-          ],
         ),
       ),
     );

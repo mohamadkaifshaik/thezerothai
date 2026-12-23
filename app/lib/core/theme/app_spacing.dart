@@ -544,7 +544,7 @@ abstract final class AppSize {
   /// `bottom: 96px` = 64 + 14 + 18).
   static const double floatingFabGap = 18;
   static const double fabRedesign = 58;
-  static const double avatarRow = 44;
+  static const double avatarRow = 40;
   static const double avatarPost = 42;
   static const double avatarLg = 56;
   static const double avatarXl = 120;

@@ -267,12 +267,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           cover: _coverBytes != null
               ? Image.memory(_coverBytes!, fit: BoxFit.cover)
               : record.coverUrl.isNotEmpty && _coverMediaId != null
-              ? CachedNetworkImage(
-                  imageUrl: record.coverUrl,
-                  cacheKey: stableMediaCacheKey(record.coverUrl),
-                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                  fit: BoxFit.cover,
-                  errorWidget: (_, _, _) => const SizedBox.shrink(),
+              ? AppNetworkImage(
+                  record.coverUrl,
+                  placeholder: const SizedBox.shrink(),
+                  errorBuilder: (_) => const SizedBox.shrink(),
                 )
               : null,
           initialCaption: _retryOptions?.caption ?? record.publicationCaption,

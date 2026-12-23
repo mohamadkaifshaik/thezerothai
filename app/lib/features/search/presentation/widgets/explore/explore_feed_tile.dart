@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -14,6 +13,7 @@ import '../../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
 import '../../../../../shared/widgets/post/card/post_views_stat.dart';
+import '../../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../../media/domain/video_edit.dart';
 import '../../../domain/explore_media.dart';
@@ -321,17 +321,11 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                   entry.tile.postId,
                   entry.tile.index,
                 ),
-                builder: (url, renew) => CachedNetworkImage(
-                  imageUrl: url,
-                  cacheKey: stableMediaCacheKey(url),
-                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  memCacheWidth: px > 0 ? px : null,
-                  placeholder: (_, _) =>
-                      ColoredBox(color: colors.surfaceContainerHigh),
-                  errorWidget: (_, _, _) => renew()
+                builder: (url, renew) => AppNetworkImage(
+                  url,
+                  decodeWidth: px,
+                  expand: true,
+                  errorBuilder: (_) => renew()
                       ? ColoredBox(color: colors.surfaceContainerHigh)
                       : ColoredBox(
                           color: colors.surfaceContainerHigh,

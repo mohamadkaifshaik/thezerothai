@@ -12,6 +12,7 @@ import '../../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../../shared/format/relative_time.dart';
+import '../../../../../shared/widgets/post/card/compact_post_row.dart';
 import '../../../../../shared/widgets/post/card/post_card.dart';
 import '../../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -194,11 +195,10 @@ class SearchResultsPhonePeople extends StatelessWidget {
                             child: Column(
                               spacing: 4,
                               children: [
-                                _SearchAvatar(
+                                AppAvatar(
                                   url: user.avatarUrl,
                                   name: user.displayName,
-                                  diameter: 48,
-                                  fontSize: AppFontSize.row,
+                                  radius: 48 / 2,
                                 ),
                                 _cardName(theme, light, user),
                                 Text(
@@ -279,8 +279,6 @@ class SearchResultsPhonePost extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final scheme = theme.colorScheme;
-    final ink = scheme.onSurface;
-    final muted = scheme.onSurfaceVariant;
     final post = view.post;
     final author = applyUserSummaryOverlay(
       post.author,
@@ -295,8 +293,7 @@ class SearchResultsPhonePost extends StatelessWidget {
     final created = post.hasCreatedAt() ? post.createdAt.toDateTime() : null;
     final now = DateTime.now();
     final metadata = TextSpan(
-      text: author.displayName.isEmpty ? '' : ' $handle',
-      style: TextStyle(color: muted),
+      text: author.displayName.isEmpty ? '' : handle,
       children: [
         if (created != null)
           TextSpan(
@@ -305,122 +302,41 @@ class SearchResultsPhonePost extends StatelessWidget {
           ),
       ],
     );
-    final bodyStyle = AppTextStyles.dzTab(theme)
-        .copyWith(color: ink, fontWeight: FontWeight.w400, height: 21 / 15);
+    final bodyStyle = CompactPostRow.bodyStyle(theme);
     final text = post.text.isEmpty && post.hasArticle()
         ? post.article.title
         : post.text;
-    return InkWell(
-      onTap: onOpen,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _SearchAvatar(
-                url: author.avatarUrl,
-                name: name,
-                diameter: 40,
-                fontSize: AppFontSize.label,
+    return CompactPostRow(
+      name: name,
+      avatarUrl: author.avatarUrl,
+      verified: verified,
+      metadata: metadata,
+      onOpen: onOpen,
+      body: text.isEmpty
+          ? null
+          : PostRichText(
+              text: text,
+              mentions: post.mentions,
+              style: bodyStyle,
+              highlight: (
+                pattern: match,
+                fill: context.appColors.tealTint,
+                ink: light ? AppPalette.tealText : scheme.onPrimaryContainer,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        style: bodyStyle.copyWith(height: 19 / 15),
-                        children: [
-                          TextSpan(
-                            text: name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          if (verified != null)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  start: AppSpacing.xs,
-                                ),
-                                child: VerifiedBadge(
-                                  kind: verified,
-                                  nameStyle: bodyStyle,
-                                  inTextSpan: true,
-                                ),
-                              ),
-                            ),
-                          metadata,
-                        ],
-                      ),
-                    ),
-                    if (text.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      PostRichText(
-                        text: text,
-                        mentions: post.mentions,
-                        style: bodyStyle,
-                        highlight: (
-                          pattern: match,
-                          fill: context.appColors.tealTint,
-                          ink: light
-                              ? AppPalette.tealText
-                              : scheme.onPrimaryContainer,
-                        ),
-                        hashtagSearch: true,
-                        onHashtagTap: (tag) => context.push(
-                          searchResultsLocation(
-                            SearchQuery.parse('#$tag').canonical,
-                            tab: SearchResultsTab.top.queryValue,
-                          ),
-                        ),
-                        onOpenMention: (userId, _) {
-                          if (userId.isNotEmpty &&
-                              !isUnavailableUserId(userId)) {
-                            context.push(AppRouter.profileByIdPath(userId));
-                          }
-                        },
-                        onOpenLink: (uri) =>
-                            unawaited(openExternalLink(context, uri)),
-                      ),
-                    ],
-                  ],
+              hashtagSearch: true,
+              onHashtagTap: (tag) => context.push(
+                searchResultsLocation(
+                  SearchQuery.parse('#$tag').canonical,
+                  tab: SearchResultsTab.top.queryValue,
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchAvatar extends StatelessWidget {
-  const _SearchAvatar({
-    required this.url,
-    required this.name,
-    required this.diameter,
-    required this.fontSize,
-  });
-
-  final String url;
-  final String name;
-  final double diameter;
-  final double fontSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final tints = AppPalette.searchAvatarTints;
-    return AppAvatar(
-      url: url,
-      name: name,
-      radius: diameter / 2,
-      fallbackFontSize: fontSize,
-      fallbackTint: tints[avatarTintIndex(name, tintCount: tints.length)],
+              onOpenMention: (userId, _) {
+                if (userId.isNotEmpty && !isUnavailableUserId(userId)) {
+                  context.push(AppRouter.profileByIdPath(userId));
+                }
+              },
+              onOpenLink: (uri) => unawaited(openExternalLink(context, uri)),
+            ),
     );
   }
 }

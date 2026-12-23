@@ -4,10 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../core/feature_flags/feature_flags.dart';
-import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacons_feature_flag.dart';
@@ -151,98 +150,17 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.onJoined != null) {
-      return PlansPhoneButton(
-        label: _requested ? 'Requested' : 'Join',
-        outline: _requested,
-        busy: _busy,
-        onPressed: _busy || _requested ? null : _tap,
-      );
-    }
     if (_requested) {
-      final theme = Theme.of(context);
-      return Text(
-        'Requested',
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      );
+      return const AppStatusPill(label: 'Requested', tone: AppStatusTone.info);
     }
+    final list = widget.onJoined != null;
     return AppPillButton(
-      label: kPlanImIn,
+      label: list ? 'Join' : kPlanImIn,
+      variant: list ? AppButtonVariant.navy : AppButtonVariant.primary,
       compact: true,
       busy: _busy,
       busySemanticsLabel: 'Sending request',
       onPressed: _busy ? null : _tap,
-    );
-  }
-}
-
-/// The 38 dp card action and 46 dp empty-state action in screen 7.
-class PlansPhoneButton extends StatelessWidget {
-  const PlansPhoneButton({
-    super.key,
-    required this.label,
-    this.onPressed,
-    this.outline = false,
-    this.busy = false,
-    this.large = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool outline;
-  final bool busy;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final ink = outline ? colors.strongPillFill : colors.strongPillLabel;
-    final shape = StadiumBorder(
-      side: BorderSide(color: colors.strongPillFill, width: 1.5),
-    );
-    return AppTapArea(
-      child: Semantics(
-        button: onPressed != null || busy,
-        enabled: busy ? false : null,
-        liveRegion: busy,
-        label: busy ? 'Sending request' : label,
-        onTap: onPressed,
-        excludeSemantics: true,
-        child: Material(
-          color: outline
-              ? theme.colorScheme.surfaceContainerLowest
-              : colors.strongPillFill,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: onPressed,
-            child: Container(
-              constraints: BoxConstraints(minHeight: large ? 46 : 38),
-              padding: EdgeInsets.symmetric(
-                horizontal: large ? 22 : 19.5,
-                vertical: 4,
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: ink,
-                    fontSize: large ? 15 : 14,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

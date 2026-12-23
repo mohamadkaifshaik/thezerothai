@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 
 import 'dart:math' as math;
 
@@ -12,6 +11,7 @@ import '../../../media/media_link.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../features/posts/domain/content_label.dart';
 import '../../primitives/buttons/app_pill_button.dart';
+import '../../primitives/display/app_network_image.dart';
 import '../card/post_content_label_badge.dart';
 import '../../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
@@ -1040,19 +1040,7 @@ Widget _cached(
   final blank = ColoredBox(color: colors.surfaceContainerHigh);
   return ColoredBox(
     color: colors.surfaceContainerHigh,
-    child: CachedNetworkImage(
-      imageUrl: url,
-      cacheKey: stableMediaCacheKey(url),
-      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-      fadeInDuration: Duration.zero,
-      fadeOutDuration: Duration.zero,
-      fit: BoxFit.cover,
-      alignment: Alignment.center,
-      width: double.infinity,
-      height: double.infinity,
-      memCacheWidth: width > 0 ? width : null,
-      placeholder: (_, _) => placeholder ?? blank,
-      errorWidget: (_, _, _) {
+    child: AppNetworkImage(url, decodeWidth: width, expand: true, fade: false, placeholder: placeholder ?? blank, errorBuilder: (_) {
         if (onExpiredError != null && mediaLinkExpired(url)) {
           onExpiredError();
           return placeholder ?? blank;
@@ -1073,8 +1061,7 @@ Widget _cached(
             color: colors.onSurfaceVariant,
           ),
         );
-      },
-    ),
+      },),
   );
 }
 

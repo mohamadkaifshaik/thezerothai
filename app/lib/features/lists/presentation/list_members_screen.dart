@@ -6,7 +6,6 @@ import 'package:uuid/uuid.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -228,15 +227,6 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                             : () => context.push(
                                 AppRouter.profileByIdPath(item.user.userId),
                               ),
-                        // dz: a 44 dp avatar, 12 dp above and below, a 13 sp
-                        // handle and a 20 dp gutter on a phone (16 wide).
-                        avatarRadius: 22,
-                        avatarGap: AppSpacing.smd,
-                        verticalInset: AppSpacing.smd,
-                        horizontalInset: phone
-                            ? AppListsLayout.phoneGutter
-                            : AppListsLayout.wideGutter,
-                        handleStyle: Theme.of(context).textTheme.bodySmall,
                         showDivider: !phone,
                         extraAction: isOwner && item.user.userId != viewerUserId
                             ? _RemoveButton(

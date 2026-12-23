@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -87,72 +85,6 @@ class InboxControls extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class PhoneInboxRequests extends StatelessWidget {
-  const PhoneInboxRequests({
-    super.key,
-    required this.count,
-    required this.onTap,
-  });
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    return Semantics(
-      label: 'Message requests ($count)',
-      button: true,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: light
-                    ? AppPalette.drawerTileTeal
-                    : theme.colorScheme.surfaceContainerHigh,
-                child: DzIcon(
-                  DzIcons.personAdd,
-                  size: 22,
-                  color: context.appColors.accentText,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'Message requests',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: AppFontSize.body,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InboxCountBadge(
-                count: count,
-                size: 24,
-                fill: light
-                    ? AppPalette.navy
-                    : theme.colorScheme.primaryContainer,
-                ink: light
-                    ? AppPalette.white
-                    : theme.colorScheme.onPrimaryContainer,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

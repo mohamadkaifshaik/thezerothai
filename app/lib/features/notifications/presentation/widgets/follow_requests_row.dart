@@ -3,15 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/app_drawer.dart'
-    show
-        followRequestBadgeSpoken,
-        followRequestBadgeText,
-        followRequestsEntryVisible;
-import '../../../../shared/widgets/primitives/display/app_badge.dart';
-import '../../../../shared/widgets/primitives/layout/app_list_row.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
+    show followRequestBadgeSpoken, followRequestsEntryVisible;
+import '../../../../shared/widgets/user/requests_entry_row.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'follow_requests_card.dart';
 
@@ -38,34 +32,14 @@ class FollowRequestsRow extends StatelessWidget {
         followRequestsCardBeside(context)) {
       return const SizedBox.shrink();
     }
-    final theme = Theme.of(context);
     return KeyedSubtree(
       key: const ValueKey('notifications-follow-requests'),
-      child: AppListRow(
+      child: RequestsEntryRow(
+        icon: Icons.person_add_alt_outlined,
         title: kFollowRequestsTitle,
-        compactTitle: true,
-        divider: true,
+        count: count,
         semanticsLabel:
             '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
-        leading: const AppTileIcon(
-          icon: Icons.person_add_alt_outlined,
-          size: AppIconSize.xl,
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppTintBadge(
-              label: followRequestBadgeText(count),
-              excludeSemantics: true,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(
-              Icons.chevron_right,
-              size: AppIconSize.md,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
         onTap: () => context.push(AppRouter.followRequestsPath),
       ),
     );

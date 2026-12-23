@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -14,6 +14,7 @@ import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/user/person_row.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../domain/message_controls.dart'
     show kFeatureTimerChoices, kMessageTimerTitle, messageTimerLabel;
@@ -267,11 +268,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           children: [
             const SizedBox(height: 20),
             Center(
-              child: CircleAvatar(
-                radius: 40,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                foregroundColor: theme.colorScheme.onPrimaryContainer,
-                child: const Icon(Icons.group_outlined, size: 40),
+              child: AppIconDisc(
+                icon: Icons.group_outlined,
+                size: 80,
+                iconSize: 40,
               ),
             ),
             const SizedBox(height: 12),
@@ -411,21 +411,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             if (members.isEmpty)
               const ListTile(title: Text(kGroupNoMemberMatch)),
             for (final m in members)
-              ListTile(
-                leading: AppAvatar(
-                  url: m.user.avatarUrl,
-                  name: groupMemberName(m),
-                  radius: 20,
-                  fallbackTint: groupSenderColor(context, m.user.userId),
-                ),
-                title: Text(
-                  m.user.userId == widget.ownUserId
-                      ? 'You'
-                      : groupMemberName(m),
-                ),
-                subtitle: m.user.handle.isEmpty
-                    ? null
-                    : Text('@${m.user.handle}'),
+              PersonRow(
+                name: m.user.userId == widget.ownUserId
+                    ? 'You'
+                    : groupMemberName(m),
+                avatarUrl: m.user.avatarUrl,
+                avatarTint: groupSenderColor(context, m.user.userId),
+                detail: m.user.handle.isEmpty ? null : '@${m.user.handle}',
                 trailing: m.admin ? const AppTintBadge(label: 'Admin') : null,
                 onTap: () => _memberActions(cubit, group, m),
               ),

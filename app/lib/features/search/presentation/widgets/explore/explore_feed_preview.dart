@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +16,6 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/engagement/v1/engagement.pbenum.dart'
     show ShareChannel;
 import '../../../../../shared/media/expiring_image.dart';
-import '../../../../../shared/media/media_cache_key.dart';
 import '../../../../../shared/media/media_link.dart';
 import '../../../../../shared/widgets/post/media/autoplay_video_layer.dart';
 import '../../../../../shared/widgets/post/media/feed_autoplay.dart';
@@ -25,6 +23,8 @@ import '../../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/primitives/display/app_icon_disc.dart';
+import '../../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../engagement/domain/engagement_entry.dart';
@@ -567,17 +567,11 @@ class _PreviewMediaState extends State<_PreviewMedia> {
             _entry.tile.postId,
             _entry.tile.index,
           ),
-          builder: (url, renew) => CachedNetworkImage(
-            imageUrl: url,
-            cacheKey: stableMediaCacheKey(url),
-            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            memCacheWidth: px > 0 ? px : null,
-            placeholder: (_, _) =>
-                ColoredBox(color: colors.surfaceContainerHigh),
-            errorWidget: (_, _, _) => renew()
+          builder: (url, renew) => AppNetworkImage(
+            url,
+            decodeWidth: px,
+            expand: true,
+            errorBuilder: (_) => renew()
                 ? ColoredBox(color: colors.surfaceContainerHigh)
                 : ColoredBox(
                     color: colors.surfaceContainerHigh,
@@ -664,14 +658,12 @@ class _PreviewButton extends StatelessWidget {
           child: SizedBox.square(
             dimension: math.max(48, size),
             child: Center(
-              child: CircleAvatar(
-                radius: size / 2,
-                backgroundColor: AppPalette.photoScrim,
-                child: Icon(
-                  icon,
-                  size: size * 0.6,
-                  color: AppColors.onPhotoBackground,
-                ),
+              child: AppIconDisc(
+                icon: icon,
+                size: size,
+                iconSize: size * 0.6,
+                fill: AppPalette.photoScrim,
+                ink: AppColors.onPhotoBackground,
               ),
             ),
           ),

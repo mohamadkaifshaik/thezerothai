@@ -26,7 +26,7 @@ const Map<String, (int, String)> _ceilings = {
   // carries the cover's own buttons.
   'AppBar': (3, 'AppPageBar, or AppBackHeader in a column'),
   'CircularProgressIndicator': (0, 'AppSpinner, or AppLoadingView for a page'),
-  'CircleAvatar': (7, 'AppAvatar'),
+  'CircleAvatar': (0, 'AppAvatar, or AppIconDisc for an icon'),
   // The Post button of the narrow rail, Get Plus on the Premium art, the
   // profile cover's pill, and the New posts pill with its faces.
   'FilledButton': (4, 'AppPillButton'),

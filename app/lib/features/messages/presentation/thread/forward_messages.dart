@@ -255,11 +255,7 @@ class _ForwardPickerState extends State<ForwardPicker> {
                                     ? _chosen.add(t.id)
                                     : _chosen.remove(t.id),
                               ),
-                        secondary: AppAvatar(
-                          url: t.avatarUrl,
-                          radius: 18,
-                          name: t.name,
-                        ),
+                        secondary: AppAvatar(url: t.avatarUrl, name: t.name),
                         title: Text(
                           t.name,
                           maxLines: 1,

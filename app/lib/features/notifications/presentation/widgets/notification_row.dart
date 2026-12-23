@@ -11,6 +11,7 @@ import '../../../../shared/widgets/post/card/post_card.dart'
     show postCardGutterOf;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
@@ -276,16 +277,15 @@ class NotificationRow extends StatelessWidget {
                                     notification.actors.isNotEmpty
                                 // A grouped row: up to 3 of the newest actors,
                                 // overlapped (the stack is not in the mocks).
-                                ? AppAvatarStack(
+                                ? AppFacepile(
                                     key: const ValueKey(
                                       'notification-avatar-stack',
                                     ),
-                                    size: AppAvatarSize.sm,
                                     maxVisible: 3,
                                     total: notification.actors.length,
                                     items: [
                                       for (final a in actors)
-                                        AppAvatarStackItem(
+                                        AppFacepileItem(
                                           url: a.avatarUrl,
                                           name: a.displayName.isEmpty
                                               ? '@${a.handle}'

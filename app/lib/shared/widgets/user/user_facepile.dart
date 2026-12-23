@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../primitives/display/app_avatar.dart';
 import '../primitives/display/app_facepile.dart';
 
 /// An [AppFacepile] of user rows (a List's or a Community's recent members).
@@ -26,7 +25,7 @@ class UserFacepile extends StatelessWidget {
     ringColor: ringColor,
     items: [
       for (final p in people)
-        AppAvatarStackItem(
+        AppFacepileItem(
           url: p.user.avatarUrl,
           name: p.user.displayName.isEmpty ? p.user.handle : p.user.displayName,
         ),

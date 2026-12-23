@@ -50,18 +50,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                             );
                           }
                           if (thumbUrl.isNotEmpty) {
-                            return CachedNetworkImage(
-                              imageUrl: thumbUrl,
-                              cacheKey: stableMediaCacheKey(thumbUrl),
-                              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                              memCacheWidth: px != null && px > 0 ? px : null,
-                              fit: BoxFit.contain,
-                              placeholder: (_, _) => ColoredBox(
-                                color: colors.surfaceContainerHigh,
-                              ),
-                              errorWidget: (_, _, _) =>
-                                  const Icon(Icons.broken_image_outlined),
-                            );
+                            return AppNetworkImage(thumbUrl, fit: BoxFit.contain, decodeWidth: px,);
                           }
                           return const Center(
                             child: Icon(Icons.image_outlined),

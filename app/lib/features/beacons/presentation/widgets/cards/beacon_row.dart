@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -55,7 +54,7 @@ class BeaconRow extends StatelessWidget {
     this.past = false,
     this.requestCountRevision = 0,
     this.onRequests,
-  }) : assert(phoneScope == null || onJoined != null);
+  });
 
   final pb.BeaconView view;
   final VoidCallback? onTap;
@@ -118,14 +117,15 @@ class BeaconRow extends StatelessWidget {
         onRequests: onRequests,
       );
     }
-    if (phoneScope case final scope?) {
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
       return PlansPhoneCard(
         view: view,
-        scope: scope,
+        scope: phoneScope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
         badge: badge == "You're going" ? 'Going' : badge,
         showArea: area != null,
+        proximity: proximity,
         onOpen: onTap,
-        onJoined: onJoined!,
+        onJoined: onJoined,
         spokenAs: spokenAs,
       );
     }
@@ -197,14 +197,7 @@ class BeaconRow extends StatelessWidget {
     required Widget Function(Widget child) spokenAs,
     required bool quickJoin,
   }) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final radius = BorderRadius.circular(AppRadius.card);
-    final gutter = phone
-        ? AppPlansLayout.phoneGutter
-        : AppPlansLayout.wideGutter;
-    final cardPad = phone
-        ? AppPlansLayout.phoneCardPad
-        : AppPlansLayout.cardPad;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -216,23 +209,26 @@ class BeaconRow extends StatelessWidget {
               onTap: onTap,
               borderRadius: radius,
               child: Padding(
-                padding: EdgeInsets.all(compact ? AppSpacing.md : cardPad),
-                child: switch ((phone, compact)) {
-                  (true, _) => _phoneBody(context, badge),
-                  (false, true) => _compactBody(context, badge, when),
-                  (false, false) => _cardBody(context, badge, when),
-                },
+                padding: EdgeInsets.all(
+                  compact ? AppSpacing.md : AppPlansLayout.cardPad,
+                ),
+                child: compact
+                    ? _compactBody(context, badge, when)
+                    : _cardBody(context, badge, when),
               ),
             ),
           ),
         ),
         if (quickJoin)
           Padding(
-            padding: EdgeInsets.fromLTRB(cardPad, 0, cardPad, AppSpacing.smd),
+            padding: EdgeInsets.fromLTRB(
+              AppPlansLayout.cardPad,
+              0,
+              AppPlansLayout.cardPad,
+              AppSpacing.smd,
+            ),
             child: Align(
-              alignment: phone
-                  ? AlignmentDirectional.centerEnd
-                  : AlignmentDirectional.centerStart,
+              alignment: AlignmentDirectional.centerStart,
               child: PlanQuickJoinPill(
                 key: ValueKey('quick-join-${view.beacon.beaconId}'),
                 view: view,
@@ -241,9 +237,11 @@ class BeaconRow extends StatelessWidget {
           ),
       ],
     );
-    final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppPlansLayout.wideGutter,
+        vertical: 6,
+      ),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -252,128 +250,8 @@ class BeaconRow extends StatelessWidget {
               ? Border.all(color: context.appColors.selectedIndicator, width: 2)
               : null,
         ),
-        child: phone
-            ? Material(
-                color: colors.surfaceContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: radius,
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
-                child: body,
-              )
-            : AppCard(padding: EdgeInsets.zero, child: body),
+        child: AppCard(padding: EdgeInsets.zero, child: body),
       ),
-    );
-  }
-
-  Widget _dateTile(BuildContext context, DateTime start) {
-    final theme = Theme.of(context);
-    final locale = Localizations.localeOf(context).toString();
-    return Container(
-      constraints: const BoxConstraints(
-        minWidth: AppPlansLayout.dateTileWidth,
-        minHeight: AppPlansLayout.dateTileHeight,
-      ),
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? AppPalette.drawerTileTealDark
-            : AppPalette.drawerTileTeal,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            DateFormat.MMM(locale).format(start).toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: context.appColors.accentText,
-            ),
-          ),
-          Text(
-            DateFormat.d(locale).format(start),
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: context.appColors.accentText,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _phoneWhen(BuildContext context, DateTime start) {
-    final time = MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(start),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
-    final venue = view.beacon.venue;
-    return venue.isEmpty ? time : '$time · $venue';
-  }
-
-  Widget _phoneBody(BuildContext context, String? badge) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final b = view.beacon;
-    final start = b.startAt.toDateTime().toLocal();
-    final scope = b.communityId.isEmpty ? 'Public' : 'Community';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _dateTile(context, start),
-            const SizedBox(width: AppSpacing.smd),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      AppStatusPill(
-                        label: '${activityLabel(b.activity)} · $scope',
-                      ),
-                      if (b.status != pb.BeaconStatus.BEACON_STATUS_OPEN)
-                        BeaconStatusPill(status: b.status),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(b.title, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    _phoneWhen(context, start),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (b.hasArea() && showsAreaLabel(context, b.area))
-                    AreaLabel(area: b.area, proximity: proximity),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const Divider(height: 1),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            Text(
-              '${b.acceptedCount}/${b.openSpots} going',
-              style: theme.textTheme.labelMedium,
-            ),
-            if (badge != null)
-              AppStatusPill(label: badge, tone: AppStatusTone.info),
-          ],
-        ),
-      ],
     );
   }
 

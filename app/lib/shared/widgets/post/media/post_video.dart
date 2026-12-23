@@ -11,6 +11,7 @@ import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import '../../primitives/buttons/app_icon_button.dart';
 import '../../primitives/buttons/app_pill_button.dart';
+import '../../primitives/display/app_icon_disc.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
@@ -732,10 +733,11 @@ class _PostVideoState extends State<PostVideo>
                 // failed to start shows its retry mark.
                 if (_failed)
                   Center(
-                    child: CircleAvatar(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                      child: const Icon(Icons.refresh),
+                    child: AppIconDisc(
+                      icon: Icons.refresh,
+                      size: 40,
+                      fill: colors.primary,
+                      ink: colors.onPrimary,
                     ),
                   ),
               ],

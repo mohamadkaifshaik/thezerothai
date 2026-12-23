@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../rankings/data/content_signal_reporter.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
@@ -19,7 +19,6 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/media/media_link.dart';
 import '../../../../shared/widgets/post/media/feed_autoplay.dart';
 import '../../../../shared/widgets/post/media/post_video.dart';
@@ -626,11 +625,11 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final media = view.post.media[index];
     return media.thumbUrl.isEmpty
         ? const ColoredBox(color: AppColors.photoBackground)
-        : CachedNetworkImage(
-            imageUrl: media.thumbUrl,
-            cacheKey: stableMediaCacheKey(media.thumbUrl),
-            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+        : AppNetworkImage(
+            media.thumbUrl,
             fit: BoxFit.contain,
+            placeholder: const SizedBox.shrink(),
+            errorBuilder: (_) => const SizedBox.shrink(),
           );
   }
 

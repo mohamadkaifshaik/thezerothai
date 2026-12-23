@@ -79,7 +79,7 @@ void main() {
     );
   }
 
-  final pill = find.widgetWithText(PlansPhoneButton, 'Join');
+  final pill = find.widgetWithText(AppPillButton, 'Join');
   final sendButton = find.widgetWithText(AppPillButton, 'Send request');
   final inlineSend = find.widgetWithText(PlanDetailPhoneButton, 'Send request');
 

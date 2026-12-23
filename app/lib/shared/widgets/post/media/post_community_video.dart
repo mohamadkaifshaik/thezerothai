@@ -94,11 +94,12 @@ class _CommunityVideoPlayer extends StatelessWidget {
               padding: EdgeInsets.zero,
               foregroundColor: AppPalette.white,
             ),
-            icon: CircleAvatar(
-              radius: 15,
-              backgroundColor: scrim,
-              foregroundColor: AppPalette.white,
-              child: Icon(muted ? Icons.volume_off : Icons.volume_up, size: 16),
+            icon: AppIconDisc(
+              icon: muted ? Icons.volume_off : Icons.volume_up,
+              size: 30,
+              iconSize: 16,
+              fill: scrim,
+              ink: AppPalette.white,
             ),
           ),
         ),

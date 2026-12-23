@@ -76,17 +76,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
                             MediaQuery.devicePixelRatioOf(context))
                         .round()
                   : null;
-              return CachedNetworkImage(
-                imageUrl: _record!.coverUrl,
-                cacheKey: stableMediaCacheKey(_record!.coverUrl),
-                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                memCacheWidth: px != null && px > 0 ? px : null,
-                fit: BoxFit.cover,
-                placeholder: (_, _) =>
-                    ColoredBox(color: theme.colorScheme.surfaceContainerHigh),
-                errorWidget: (_, _, _) =>
-                    const Center(child: Icon(Icons.broken_image_outlined)),
-              );
+              return AppNetworkImage(_record!.coverUrl, decodeWidth: px);
             },
           )
         : null;

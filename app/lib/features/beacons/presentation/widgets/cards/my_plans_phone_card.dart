@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/icons/dz_icon.dart';
@@ -8,8 +7,11 @@ import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../data/beacons_repository.dart';
 import '../shared/beacon_status_pill.dart';
+import 'plan_card_frame.dart';
+import 'plan_date_tile.dart';
 
 /// The phone My plans card. Request counts come from the same
 /// organiser-only list as the Requests screen.
@@ -45,7 +47,6 @@ class MyPlansPhoneCard extends StatefulWidget {
 }
 
 class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
-  static const _radius = BorderRadius.all(Radius.circular(AppRadius.cardSmall));
   Future<int?>? _requestCount;
 
   @override
@@ -112,18 +113,6 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
     final text = theme.textTheme.bodyMedium!.copyWith(letterSpacing: 0);
     final ink = colors.onSurface;
     final secondary = light ? AppPalette.text2 : colors.onSurfaceVariant;
-    final tile = light
-        ? switch (status) {
-            'Past' => AppPalette.lightContainerHigh,
-            'Organising' => switch (plan.activity) {
-              pb.BeaconActivity.BEACON_ACTIVITY_STUDY =>
-                AppPalette.drawerTileBlue,
-              _ => AppPalette.welcomePlanGreen,
-            },
-            _ => AppPalette.planOverviewLight,
-          }
-        : colors.surfaceContainerHighest;
-    final locale = Localizations.localeOf(context).toString();
     final time = MaterialLocalizations.of(context).formatTimeOfDay(
       TimeOfDay.fromDateTime(start),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
@@ -133,128 +122,99 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
         : plan.venue.isEmpty
         ? time
         : '$time · ${plan.venue}';
-    final badgeStyle = text.copyWith(
-      fontSize: AppFontSize.caption,
-      fontWeight: FontWeight.w700,
-      height: 1.25,
-    );
-    final (badgeFill, badgeInk) = switch (status) {
-      'Going' when light => (AppPalette.drawerTileTeal, AppPalette.tealText),
-      'Requested' when light => (
-        AppPalette.warningSurfaceLight,
-        AppPalette.amberOnLight,
-      ),
-      'Past' when light => (AppPalette.lightContainerHigh, AppPalette.text2),
-      'Organising' =>
-        light
-            ? (AppPalette.navy, AppPalette.white)
-            : (colors.onSurface, colors.surface),
-      _ => (colors.surfaceContainerHighest, colors.onSurface),
+    final tone = switch (status) {
+      'Requested' => AppTintTone.warning,
+      'Past' => AppTintTone.neutral,
+      _ => AppTintTone.accent,
     };
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Material(
-        color: light ? AppPalette.white : colors.surfaceContainer,
-        shape: RoundedRectangleBorder(
-          borderRadius: _radius,
-          side: BorderSide(
-            color: light
-                ? AppPalette.lightContainerHighest
-                : colors.outlineVariant,
-          ),
-        ),
-        child: Semantics(
-          label: widget.semanticLabel,
-          button: widget.onOpen != null,
+      child: Semantics(
+        label: widget.semanticLabel,
+        button: widget.onOpen != null,
+        onTap: widget.onOpen,
+        explicitChildNodes: true,
+        child: PlanCardFrame(
           onTap: widget.onOpen,
-          explicitChildNodes: true,
-          child: InkWell(
-            onTap: widget.onOpen,
-            excludeFromSemantics: true,
-            borderRadius: _radius,
-            child: AppTapAreaHost(
-              child: Padding(
-                padding: const EdgeInsets.all(15),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _dateTile(start, locale, text, tile, ink, secondary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ExcludeSemantics(
-                                  child: Text(
-                                    plan.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: text.copyWith(
-                                      color: ink,
-                                      fontSize: AppFontSize.row,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.25,
-                                    ),
-                                  ),
+          child: Padding(
+            padding: PlanCardFrame.padding,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PlanDateTile(start: start, past: past || cancelled),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ExcludeSemantics(
+                              child: Text(
+                                plan.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.copyWith(
+                                  color: ink,
+                                  fontSize: AppFontSize.row,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.25,
                                 ),
-                                const SizedBox(height: 2),
-                                ExcludeSemantics(
-                                  child: Text(
-                                    meta,
-                                    style: text.copyWith(
-                                      color: light
-                                          ? AppPalette.mutedOnLight
-                                          : secondary,
-                                      fontSize: AppFontSize.small,
-                                      height: 16 / 13,
-                                    ),
-                                  ),
-                                ),
-                                FutureBuilder(
-                                  future: _requestCount,
-                                  builder: (context, snapshot) => _badges(
-                                    status: status,
-                                    planStatus:
-                                        cancelled ||
-                                            (!past &&
-                                                plan.status ==
-                                                    pb
-                                                        .BeaconStatus
-                                                        .BEACON_STATUS_FULL)
-                                        ? plan.status
-                                        : null,
-                                    count:
-                                        snapshot.connectionState ==
-                                            ConnectionState.done
-                                        ? snapshot.data ?? 0
-                                        : 0,
-                                    style: badgeStyle.copyWith(color: badgeInk),
-                                    fill: badgeFill,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            ExcludeSemantics(
+                              child: Text(
+                                meta,
+                                style: text.copyWith(
+                                  color: light
+                                      ? AppPalette.mutedOnLight
+                                      : secondary,
+                                  fontSize: AppFontSize.small,
+                                  height: 16 / 13,
+                                ),
+                              ),
+                            ),
+                            FutureBuilder(
+                              future: _requestCount,
+                              builder: (context, snapshot) => _badges(
+                                status: status,
+                                planStatus:
+                                    cancelled ||
+                                        (!past &&
+                                            plan.status ==
+                                                pb
+                                                    .BeaconStatus
+                                                    .BEACON_STATUS_FULL)
+                                    ? plan.status
+                                    : null,
+                                count:
+                                    snapshot.connectionState ==
+                                        ConnectionState.done
+                                    ? snapshot.data ?? 0
+                                    : 0,
+                                tone: tone,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Transform.flip(
-                      flipX: Directionality.of(context) == TextDirection.rtl,
-                      child: DzIcon(
-                        DzIcons.chevronRight,
-                        size: 18,
-                        color: secondary,
-                        strokeWidth: 2.2,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Transform.flip(
+                  flipX: Directionality.of(context) == TextDirection.rtl,
+                  child: DzIcon(
+                    DzIcons.chevronRight,
+                    size: 18,
+                    color: secondary,
+                    strokeWidth: 2.2,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -262,53 +222,11 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
     );
   }
 
-  Widget _dateTile(
-    DateTime start,
-    String locale,
-    TextStyle text,
-    Color tile,
-    Color ink,
-    Color secondary,
-  ) => ExcludeSemantics(
-    child: Container(
-      constraints: const BoxConstraints(minWidth: 52, minHeight: 56),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: tile,
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            DateFormat.MMM(locale).format(start).toUpperCase(),
-            style: text.copyWith(
-              color: secondary,
-              fontSize: AppFontSize.badge,
-              fontWeight: FontWeight.w700,
-              height: 1,
-            ),
-          ),
-          Text(
-            DateFormat('dd', locale).format(start),
-            style: text.copyWith(
-              color: ink,
-              fontSize: AppFontSize.heading,
-              fontWeight: FontWeight.w800,
-              height: 1,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
   Widget _badges({
     required String? status,
     required pb.BeaconStatus? planStatus,
     required int count,
-    required TextStyle style,
-    required Color fill,
+    required AppTintTone tone,
   }) {
     if (status == null && planStatus == null) return const SizedBox.shrink();
     return Padding(
@@ -318,7 +236,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
         runSpacing: 6,
         children: [
           if (status != null)
-            ExcludeSemantics(child: _pill(status, style, fill)),
+            AppTintBadge(label: status, tone: tone, excludeSemantics: true),
           if (planStatus != null)
             ExcludeSemantics(child: BeaconStatusPill(status: planStatus)),
           if (count > 0)
@@ -326,10 +244,9 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
               child: InkWell(
                 onTap: widget.onRequests,
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                child: _pill(
-                  count == 1 ? '1 request' : '$count requests',
-                  style,
-                  fill,
+                child: AppTintBadge(
+                  label: count == 1 ? '1 request' : '$count requests',
+                  tone: tone,
                 ),
               ),
             ),
@@ -337,13 +254,4 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
       ),
     );
   }
-
-  Widget _pill(String label, TextStyle style, Color fill) => Ink(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-    decoration: BoxDecoration(
-      color: fill,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-    ),
-    child: Text(label, style: style),
-  );
 }

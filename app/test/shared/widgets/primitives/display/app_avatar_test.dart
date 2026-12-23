@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -282,11 +283,11 @@ void main() {
                 name: 'Tap Me',
                 onTap: () => taps++,
               ),
-              const AppAvatarStack(
+              const AppFacepile(
                 items: [
-                  AppAvatarStackItem(name: 'Ada'),
-                  AppAvatarStackItem(name: 'Bo'),
-                  AppAvatarStackItem(name: 'Cy'),
+                  AppFacepileItem(name: 'Ada'),
+                  AppFacepileItem(name: 'Bo'),
+                  AppFacepileItem(name: 'Cy'),
                 ],
                 total: 8,
               ),
@@ -374,10 +375,10 @@ void main() {
         tester,
         const Align(
           alignment: Alignment.topLeft,
-          child: AppAvatarStack(
+          child: AppFacepile(
             items: [
-              AppAvatarStackItem(name: 'Ada'),
-              AppAvatarStackItem(name: 'Bo'),
+              AppFacepileItem(name: 'Ada'),
+              AppFacepileItem(name: 'Bo'),
             ],
           ),
         ),

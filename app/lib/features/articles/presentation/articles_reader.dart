@@ -216,17 +216,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                               MediaQuery.devicePixelRatioOf(context))
                           .round()
                     : null;
-                return CachedNetworkImage(
-                  key: const ValueKey('article-reader-cover'),
-                  imageUrl: url,
-                  cacheKey: stableMediaCacheKey(url),
-                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                  memCacheWidth: px != null && px > 0 ? px : null,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) =>
-                      const ColoredBox(color: AppArticleReader.ink),
-                  errorWidget: (_, _, _) => fallback,
-                );
+                return AppNetworkImage(url, key: const ValueKey('article-reader-cover'), decodeWidth: px, placeholder: const ColoredBox(color: AppArticleReader.ink), errorBuilder: (_) => fallback,);
               },
             ),
     );

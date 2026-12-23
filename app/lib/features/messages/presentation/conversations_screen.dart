@@ -34,6 +34,7 @@ import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../shared/widgets/user/requests_entry_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -658,9 +659,12 @@ class _ConversationsViewState extends State<ConversationsList>
                                 _inset(
                                   inset,
                                   SliverToBoxAdapter(
-                                    child: _RequestsRow(
-                                      phoneInbox: phoneInbox,
+                                    child: RequestsEntryRow(
+                                      icon: Icons.mark_email_unread_outlined,
+                                      title: 'Message requests',
                                       count: state.requestCount!,
+                                      semanticsLabel:
+                                          'Message requests (${state.requestCount!})',
                                       onTap:
                                           widget.onOpenRequests ??
                                           () => context.push(
@@ -1173,113 +1177,6 @@ class _ArchivedRow extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The "Message requests" card above the inbox (dzeroth-mobile Conversations):
-/// a tinted rounded card with an envelope, the label, how many people want to
-/// say hello and a chevron, in one 48dp+ tap target.
-class _RequestsRow extends StatelessWidget {
-  const _RequestsRow({
-    required this.count,
-    required this.onTap,
-    required this.phoneInbox,
-  });
-
-  final bool phoneInbox;
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (phoneInbox) {
-      return PhoneInboxRequests(count: count, onTap: onTap);
-    }
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final radius = BorderRadius.circular(
-      phone
-          ? AppMessagesLayout.requestsRadiusPhone
-          : AppMessagesLayout.requestsRadiusWide,
-    );
-    final inset = phone
-        ? AppMessagesLayout.requestsInsetPhone
-        : AppMessagesLayout.requestsInsetWide;
-    final who = count == 1
-        ? '1 person wants to say hello'
-        : '$count people want to say hello';
-    return Semantics(
-      button: true,
-      label: 'Message requests ($count)',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          inset,
-          phone
-              ? AppMessagesLayout.requestsTopPhone
-              : AppMessagesLayout.requestsTopWide,
-          inset,
-          AppSpacing.xs,
-        ),
-        child: Material(
-          color: AppPalette.tealElectric.withValues(
-            alpha: AppMessagesLayout.requestsTint,
-          ),
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppMessagesLayout.requestsPaddingH,
-                  vertical: AppMessagesLayout.requestsPaddingV,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.mark_email_unread_outlined,
-                      size: AppIconSize.lg,
-                      color: context.appColors.accentText,
-                    ),
-                    const SizedBox(width: AppMessagesLayout.rowGap),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Message requests',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          Text(
-                            who,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? Icons.chevron_left
-                          : Icons.chevron_right,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),

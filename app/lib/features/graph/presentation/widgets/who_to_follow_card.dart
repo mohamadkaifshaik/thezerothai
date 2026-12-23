@@ -203,11 +203,6 @@ class _CardState extends State<_Card> {
                   key: userRowKey(shown[i].user.userId, i),
                   followSource: FollowSource.suggestions,
                   homeSuggestion: referenceStyle,
-                  verticalInset: referenceStyle ? 0 : AppSpacing.sm,
-                  avatarGap: referenceStyle ? 4 : AppSpacing.md,
-                  handleStyle: referenceStyle
-                      ? const TextStyle(fontWeight: FontWeight.w400)
-                      : null,
                   item: shown[i],
                   onProfileTap: shown[i].user.userId.isEmpty
                       ? null

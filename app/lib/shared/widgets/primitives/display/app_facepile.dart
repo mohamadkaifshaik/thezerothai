@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_avatar.dart';
@@ -33,9 +35,10 @@ class AppFacepile extends StatelessWidget {
     this.overlap = kAppFacepileOverlap,
     this.ringColor,
     this.ringWidth = kAppFacepileRing,
+    this.total,
   }) : assert(overlap >= 0 && overlap < 1);
 
-  final List<AppAvatarStackItem> items;
+  final List<AppFacepileItem> items;
   final int maxVisible;
 
   /// The diameter of each avatar, ring included.
@@ -49,6 +52,11 @@ class AppFacepile extends StatelessWidget {
   final Color? ringColor;
   final double ringWidth;
 
+  /// The real number of people when [items] is only some of them: the rest
+  /// show as a "+N" bubble, and the pile is announced (the names, then "+N").
+  /// Null: the count or label beside the pile speaks for it.
+  final int? total;
+
   /// The distance from one avatar's start edge to the next one's.
   double get pitch => size * (1 - overlap);
 
@@ -59,16 +67,37 @@ class AppFacepile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = items.take(maxVisible).toList();
     if (shown.isEmpty) return const SizedBox.shrink();
+    final extra = math.max(0, (total ?? 0) - shown.length);
+    final slots = shown.length + (extra > 0 ? 1 : 0);
     final ring = ringColor ?? Theme.of(context).colorScheme.surface;
-    return ExcludeSemantics(
+    final names = [
+      for (final item in shown)
+        if (item.name.isNotEmpty) item.name,
+      if (extra > 0) '+$extra',
+    ];
+    return Semantics(
+      container: total != null,
+      label: total == null || names.isEmpty ? null : names.join(', '),
+      excludeSemantics: true,
       child: SizedBox(
-        width: widthFor(shown.length),
+        width: widthFor(slots),
         height: size,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             // Paint order is child order: the last avatar first, so the
             // start-most one is painted last and sits on top.
+            if (extra > 0)
+              PositionedDirectional(
+                start: shown.length * pitch,
+                top: 0,
+                child: _More(
+                  extra: extra,
+                  size: size,
+                  ring: ring,
+                  ringWidth: ringWidth,
+                ),
+              ),
             for (var i = shown.length - 1; i >= 0; i--)
               PositionedDirectional(
                 key: ValueKey('app-facepile-$i'),
@@ -91,6 +120,55 @@ class AppFacepile extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One person of an [AppFacepile].
+@immutable
+class AppFacepileItem {
+  const AppFacepileItem({this.url = '', this.name = ''});
+
+  final String url;
+  final String name;
+}
+
+class _More extends StatelessWidget {
+  const _More({
+    required this.extra,
+    required this.size,
+    required this.ring,
+    required this.ringWidth,
+  });
+
+  final int extra;
+  final double size;
+  final Color ring;
+  final double ringWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: colors.surfaceContainerHighest,
+        border: Border.all(color: ring, width: ringWidth),
+      ),
+      child: Text(
+        '+$extra',
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: size * 0.32,
+          fontWeight: FontWeight.w600,
+          height: 1,
+          color: colors.onSurface,
         ),
       ),
     );

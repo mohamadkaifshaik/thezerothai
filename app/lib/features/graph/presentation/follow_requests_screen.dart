@@ -9,14 +9,12 @@ import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_drawer.dart' show followRequestBadgeSpoken;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../shared/widgets/post/card/post_card.dart' show postCardGutterOf;
-import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/user/protected_badge.dart';
+import '../../../shared/widgets/user/person_row.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
@@ -241,12 +239,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
   Widget _wideRow(BuildContext context, graph.UserListItem item) => UserListRow(
     key: ValueKey(item.user.userId),
     item: item,
-    avatarRadius: 23,
-    avatarGap: AppSpacing.smd,
-    horizontalInset: postCardGutterOf(context),
-    verticalInset: AppSpacing.smd,
     showDivider: false,
-    handleStyle: Theme.of(context).textTheme.bodySmall,
     trailing: _AnswerButtons(
       handle: item.user.handle,
       onAccept: () => _respond(item, accept: true),

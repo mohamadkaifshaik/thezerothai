@@ -915,17 +915,6 @@ class _PickerRow extends StatelessWidget {
         // (dz.css `.row`), open on a phone.
         child: UserListRow(
           item: item,
-          avatarRadius: AppSize.avatarRow / 2,
-          avatarGap: AppPickerLayout.rowGap,
-          horizontalInset: dialog
-              ? AppPickerLayout.dialogGutter
-              : AppPickerLayout.phoneGutter,
-          verticalInset: AppPickerLayout.rowPaddingV,
-          handleStyle: TextStyle(
-            fontSize: dialog
-                ? AppPickerLayout.dialogHandleSize
-                : AppPickerLayout.phoneHandleSize,
-          ),
           showDivider: dialog,
           subtitle: subtitle,
           trailing: trailing,

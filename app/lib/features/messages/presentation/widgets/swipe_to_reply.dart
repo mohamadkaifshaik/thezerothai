@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
+
 /// How far a bubble must be dragged toward the end side to reply.
 const double kSwipeReplyTrigger = 56;
 
@@ -82,14 +84,12 @@ class _SwipeToReplyState extends State<SwipeToReply>
                 opacity: progress,
                 child: Transform.scale(
                   scale: 0.6 + 0.4 * progress,
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                    child: Icon(
-                      Icons.reply,
-                      size: 18,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  child: AppIconDisc(
+                    icon: Icons.reply,
+                    size: 32,
+                    iconSize: 18,
+                    fill: theme.colorScheme.surfaceContainerHigh,
+                    ink: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),

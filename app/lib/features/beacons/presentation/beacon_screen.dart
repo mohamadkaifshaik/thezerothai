@@ -19,7 +19,7 @@ import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
-import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
@@ -1048,14 +1048,14 @@ class _PeopleCard extends StatelessWidget {
                     Row(
                       key: const ValueKey('plan-going-faces'),
                       children: [
-                        AppAvatarStack(
+                        AppFacepile(
                           total: b.acceptedCount < faces.length
                               ? faces.length
                               : b.acceptedCount,
                           maxVisible: 3,
                           items: [
                             for (final p in faces)
-                              AppAvatarStackItem(
+                              AppFacepileItem(
                                 url: p.user.avatarUrl,
                                 name: p.user.displayName.isEmpty
                                     ? '@${p.user.handle}'

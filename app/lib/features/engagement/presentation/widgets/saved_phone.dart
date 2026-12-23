@@ -5,16 +5,8 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/post/card/compact_post_row.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
-
-const _avatarTints = [
-  AppPalette.navyDeep,
-  AppPalette.communityAvatarBlue,
-  AppPalette.avatarGreen,
-  AppPalette.communityAvatarPurple,
-  AppPalette.avatarPink,
-];
 
 class SavedPhoneHint extends StatelessWidget {
   const SavedPhoneHint(this.text, {super.key});
@@ -95,98 +87,28 @@ class SavedPhoneRow extends StatelessWidget {
         : repost
         ? _embeddedPreview(post.embedded)
         : _postPreview(post, visibleEmbed: visibleEmbed);
-    final textStyle = TextStyle(
-      color: colors.onSurface,
-      fontFamily: AppFonts.body,
-      fontSize: AppFontSize.body,
-      height: 19 / 15,
-      letterSpacing: 0,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 13),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            AppAvatar(
-              url: author.avatarUrl,
-              name: name,
-              fallbackTint:
-                  _avatarTints[avatarTintIndex(
-                    '$name @${author.handle}',
-                    tintCount: _avatarTints.length,
-                  )],
-              fallbackFontSize: 14,
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: onOpen,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          if (verified != null)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  start: AppSpacing.xs,
-                                ),
-                                child: VerifiedBadge(
-                                  kind: verified,
-                                  nameStyle: textStyle,
-                                  inTextSpan: true,
-                                ),
-                              ),
-                            ),
-                          if (metadata.isNotEmpty)
-                            TextSpan(
-                              text: ' $metadata',
-                              style: TextStyle(color: colors.onSurfaceVariant),
-                            ),
-                        ],
-                      ),
-                      style: textStyle,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      preview,
-                      style: textStyle.copyWith(
-                        height: 21 / 15,
-                        letterSpacing: -0.08,
-                      ),
-                    ),
-                  ],
-                ),
+    return CompactPostRow(
+      name: name,
+      avatarUrl: author.avatarUrl,
+      verified: verified,
+      metadata: metadata.isEmpty ? null : TextSpan(text: metadata),
+      onOpen: onOpen,
+      body: Text(preview, style: CompactPostRow.bodyStyle(theme)),
+      trailing: onRemove == null
+          ? null
+          : _SavedIconButton(
+              label: actionLabel!,
+              dimension: 40,
+              onPressed: onRemove!,
+              icon: DzIcon(
+                DzIcons.save,
+                size: 19,
+                fill: 1,
+                color: theme.brightness == Brightness.light
+                    ? AppPalette.tealText
+                    : colors.primary,
               ),
             ),
-            if (onRemove != null)
-              _SavedIconButton(
-                label: actionLabel!,
-                dimension: 40,
-                onPressed: onRemove!,
-                icon: DzIcon(
-                  DzIcons.save,
-                  size: 19,
-                  fill: 1,
-                  color: theme.brightness == Brightness.light
-                      ? AppPalette.tealText
-                      : colors.primary,
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 

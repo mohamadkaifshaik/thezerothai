@@ -85,8 +85,6 @@ class _PhoneRequestRow extends StatelessWidget {
       watchUserSummary(context, item.user.userId),
     );
     final gone = isUnavailableUserId(user.userId);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final name = gone
         ? kUnavailableAccountName
         : user.displayName.isEmpty
@@ -100,107 +98,14 @@ class _PhoneRequestRow extends StatelessWidget {
           );
     final bio = item.bio.trim();
     final subtitle = bio.isEmpty ? '@${user.handle}' : '@${user.handle} · $bio';
-    final avatar = AppAvatar(
-      url: user.avatarUrl,
+    return PersonRow(
       name: name,
-      radius: 24,
-      fallbackFontSize: 16,
-      fallbackTint:
-          AppFollowRequests.avatarTints[avatarTintIndex(
-            name,
-            tintCount: AppFollowRequests.avatarTints.length,
-          )],
-    );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _requestText(
-                  15,
-                  colors.onSurface,
-                  weight: FontWeight.w700,
-                  height: 18 / 15,
-                ),
-              ),
-            ),
-            // The name gives way first; the tick and the lock stay.
-            if (verified != null) ...[
-              const SizedBox(width: 4),
-              VerifiedBadge(
-                kind: verified,
-                nameStyle: _requestText(
-                  15,
-                  colors.onSurface,
-                  weight: FontWeight.w700,
-                  height: 18 / 15,
-                ),
-              ),
-            ],
-            if (user.isPrivate && !gone) ...[
-              const SizedBox(width: 4),
-              const ProtectedBadge(),
-            ],
-          ],
-        ),
-        if (!gone)
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _requestText(13, colors.onSurfaceVariant, height: 16 / 13),
-          ),
-      ],
-    );
-    final actions = gone ? null : _actions(context);
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.smd,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Give the name room on narrow screens with large text.
-              final stack =
-                  actions != null &&
-                  constraints.maxWidth <
-                      185 + MediaQuery.textScalerOf(context).scale(14) * 8;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    children: [
-                      avatar,
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Transform.translate(
-                          offset: stack ? Offset.zero : const Offset(0, 1),
-                          child: details,
-                        ),
-                      ),
-                      if (actions != null && !stack) ...[
-                        const SizedBox(width: 10),
-                        actions,
-                      ],
-                    ],
-                  ),
-                  if (stack) actions,
-                ],
-              );
-            },
-          ),
-        ),
-        Divider(height: 1, color: AppPostDetail.rule(context)),
-      ],
+      avatarUrl: user.avatarUrl,
+      detail: gone ? null : subtitle,
+      verified: verified,
+      isPrivate: user.isPrivate && !gone,
+      divider: true,
+      trailing: gone ? null : _actions(context),
     );
   }
 
@@ -215,15 +120,12 @@ class _PhoneRequestRow extends StatelessWidget {
       if (!answer!.accepted) {
         return Semantics(
           liveRegion: true,
-          child: Transform.translate(
-            offset: const Offset(0, 1),
-            child: Text(
-              'Declined',
-              style: _requestText(
-                13,
-                colors.onSurfaceVariant,
-                weight: FontWeight.w600,
-              ),
+          child: Text(
+            'Declined',
+            style: _requestText(
+              13,
+              colors.onSurfaceVariant,
+              weight: FontWeight.w600,
             ),
           ),
         );
@@ -233,11 +135,13 @@ class _PhoneRequestRow extends StatelessWidget {
         graph.FollowState.FOLLOW_STATE_REQUESTED => 'Requested',
         _ => 'Follow back',
       };
-      return _RequestPill(
+      return AppPillButton(
         label: label,
-        semanticLabel: '$label $handle',
-        filled: !_hasFollow(state),
-        resolved: true,
+        semanticsLabel: '$label $handle',
+        compact: true,
+        variant: _hasFollow(state)
+            ? AppButtonVariant.outline
+            : AppButtonVariant.navy,
         onPressed: onFollowBack,
       );
     }
@@ -266,71 +170,14 @@ class _PhoneRequestRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        _RequestPill(
+        AppPillButton(
           label: 'Accept',
-          semanticLabel: 'Accept follow request from $handle',
+          semanticsLabel: 'Accept follow request from $handle',
+          compact: true,
+          variant: AppButtonVariant.navy,
           onPressed: answer == null ? onAccept : null,
         ),
       ],
-    );
-  }
-}
-
-class _RequestPill extends StatelessWidget {
-  const _RequestPill({
-    required this.label,
-    required this.semanticLabel,
-    required this.onPressed,
-    this.filled = true,
-    this.resolved = false,
-  });
-
-  final String label;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-  final bool filled;
-  final bool resolved;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    final ink = colors.onSurface;
-    final fill = light ? AppPalette.white : colors.surface;
-    return _RequestTarget(
-      label: semanticLabel,
-      onPressed: onPressed,
-      child: Ink(
-        padding: EdgeInsets.symmetric(
-          horizontal: resolved ? 17 : 16,
-          vertical: 4,
-        ),
-        decoration: ShapeDecoration(
-          color: filled ? ink : fill,
-          shape: StadiumBorder(
-            side: filled ? BorderSide.none : BorderSide(color: ink),
-          ),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: resolved ? 32 : 36),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Transform.translate(
-              offset: const Offset(0, 1),
-              child: Text(
-                label,
-                style: _requestText(
-                  14,
-                  filled ? fill : ink,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -373,7 +220,6 @@ class _RequestTarget extends StatelessWidget {
 }
 
 enum _RequestGlyph {
-  back,
   lock,
   close;
 
@@ -395,11 +241,6 @@ class _RequestGlyphPainter extends CustomPainter {
     canvas.scale(size.width / 24, size.height / 24);
     final path = Path();
     switch (glyph) {
-      case _RequestGlyph.back:
-        path
-          ..moveTo(15, 6)
-          ..lineTo(9, 12)
-          ..lineTo(15, 18);
       case _RequestGlyph.lock:
         path
           ..addRect(const Rect.fromLTRB(5, 11, 19, 21))
