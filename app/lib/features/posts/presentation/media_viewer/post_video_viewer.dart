@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:math' show max, min;
 
 import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
+import 'package:video_player/video_player.dart' hide VideoScrubber;
 
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -24,6 +26,7 @@ import '../../../../shared/widgets/post/media/feed_autoplay.dart';
 import '../../../../shared/widgets/post/media/post_video.dart';
 import '../../../../shared/widgets/post/media/video_dock.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../engagement/domain/engagement_feature_flag.dart';
 import '../../../media/data/image/photo_gallery.dart';
@@ -36,8 +39,14 @@ import '../../../search/data/search_repository.dart';
 import '../../../search/presentation/bloc/trending_paged_cubit.dart';
 import '../../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../shared/loaded_post.dart';
+import '../thread/post_detail_screen.dart';
+import 'browser_full_screen.dart';
 import 'photo_bottom_panel.dart';
+import 'video_scrubber.dart';
 import 'viewer_display_mode.dart';
+import 'viewer_menu.dart';
+import 'viewer_post_pane.dart';
+import 'viewer_wide_chrome.dart';
 
 typedef _Clip = ({String postId, int index});
 
@@ -111,8 +120,11 @@ const double _kScrubBand = 16;
 /// app's [VideoDock] and closes the viewer; Expand there opens it again on
 /// the same player.
 ///
-/// Wider windows keep the "Videos" header with its arrows and the clip's own
-/// inline controls.
+/// Wider windows have the same controls in a row under the clip, More
+/// options as a menu, and beside it the post with its replies and the next
+/// video ([ViewerPostPane]). A click plays and pauses. Full screen fills the
+/// window (a browser gives the whole screen) with the controls over the
+/// clip; they fade while it plays and the pointer rests.
 class PostVideoViewer extends StatefulWidget {
   const PostVideoViewer({
     super.key,
@@ -124,6 +136,9 @@ class PostVideoViewer extends StatefulWidget {
     this.chrome,
     this.createController,
     this.preloadedController,
+    this.onFullScreen,
+    this.label,
+    this.pager,
   });
   final pb.PostView view;
   final int index;
@@ -144,12 +159,33 @@ class PostVideoViewer extends StatefulWidget {
   /// null falls back to creating a fresh controller.
   final VideoPlayerController? Function()? preloadedController;
 
+  /// Full screen began or ended on a wide window: the screen takes its Close
+  /// away meanwhile.
+  final ValueChanged<bool>? onFullScreen;
+
+  /// Stands in the top row in place of "Videos" on tablets and desktop
+  /// (which Explore feed the post came from).
+  final Widget? label;
+
+  /// The posts before and after, for a viewer inside another (Explore's):
+  /// the arrows and the up and down keys turn to them.
+  final ViewerPager? pager;
+
   @override
   State<PostVideoViewer> createState() => _PostVideoViewerState();
 }
 
-/// An entry of the phone viewer's More options sheet.
-enum _VideoMore { autoAdvance, viewPost, save, report }
+/// A choice of More options.
+enum _VideoMore {
+  autoAdvance('Auto-advance', Icons.playlist_play),
+  viewPost('View post', Icons.open_in_new),
+  save('Save video', Icons.download_outlined),
+  report('Report post', Icons.flag_outlined);
+
+  const _VideoMore(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
 
 /// The next clip's player, loading ahead of its page.
 class _WarmClip {
@@ -209,7 +245,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   bool _holding = false;
 
   /// The time label shows the time left ("-0:30"), else "0:46 / 1:54".
-  bool _remaining = true;
+  /// Null until it is tapped: a phone starts with the time left.
+  bool? _timeLeft;
   bool _autoAdvance = true;
 
   /// The current clip's end was handled (moved on, or started again).
@@ -227,6 +264,23 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   bool _fullScreen = false;
   final _display = ViewerDisplayMode();
 
+  /// Tablets and desktop: the post is beside the clip.
+  bool _showPost = true;
+
+  /// The next clip and its post, once its page has loaded it.
+  ({_Clip clip, pb.PostView view})? _next;
+
+  /// Full screen on a wide window: fades the controls when the pointer
+  /// rests.
+  Timer? _idle;
+
+  /// Stops listening for the browser leaving full screen by itself.
+  VoidCallback? _stopListening;
+
+  /// Keeps the clip's player when the picture moves in the tree (full
+  /// screen, a window crossing a width).
+  final _pictures = <_Clip, GlobalKey>{};
+
   /// The app's mini-player; null without one (tests, embeds).
   VideoDock? _dock;
   bool _countedOpen = false;
@@ -235,9 +289,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   pb.PostView? _currentView;
   int _currentIndex = -1;
 
-  late final Future<bool> _canSave = canSavePhotoToGallery().catchError(
-    (Object _) => false,
-  );
+  /// This device can save a video.
+  bool _canSave = false;
 
   @override
   void initState() {
@@ -258,6 +311,14 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _dock = VideoDockScope.maybeOf(context);
     _dock?.viewerOpened(widget.view.post.postId, widget.index);
     _countedOpen = _dock != null;
+    unawaited(_readCanSave());
+  }
+
+  Future<void> _readCanSave() async {
+    final canSave = await canSavePhotoToGallery().catchError(
+      (Object _) => false,
+    );
+    if (mounted && canSave) setState(() => _canSave = true);
   }
 
   @override
@@ -281,8 +342,11 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _dropWarm();
     _shown.dispose();
     _scrub.dispose();
+    _keys.dispose();
     _ownChrome?.dispose();
     if (_countedOpen) _dock?.viewerClosed();
+    _leaveBrowserFullScreen();
+    _idle?.cancel();
     _display.release();
     super.dispose();
   }
@@ -375,7 +439,79 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     }
   }
 
+  /// The clip before or after, else the enclosing viewer's post (not from
+  /// full screen, which belongs to this one).
+  VoidCallback? get _previous => _current > 0
+      ? () => _move(-1)
+      : _fullScreen
+      ? null
+      : widget.pager?.previous;
+  VoidCallback? get _following => _current + 1 < _feed.state.length
+      ? () => _move(1)
+      : _fullScreen
+      ? null
+      : widget.pager?.next;
+
   void _toggleChrome() => _chrome.value = !_chrome.value;
+
+  /// Full screen on a wide window: the pointer moved or a control was used.
+  void _wake() {
+    if (!_fullScreen) return;
+    _chrome.value = true;
+    _idle?.cancel();
+    _idle = Timer(AppVideoViewer.idle, () {
+      if (_disposed || !_fullScreen || _scrub.value != null) return;
+      if (_player?.value.isPlaying ?? false) _chrome.value = false;
+    });
+  }
+
+  /// A click plays and pauses; a finger in full screen shows and hides the
+  /// controls, as on a phone.
+  void _tapWide(TapUpDetails details) {
+    if (_fullScreen && details.kind == PointerDeviceKind.touch) {
+      _chrome.value ? _toggleChrome() : _wake();
+      return;
+    }
+    unawaited(_playPause());
+    _wake();
+  }
+
+  /// Seeks [seconds] on (the arrow keys).
+  Future<void> _seekBy(int seconds) async {
+    final player = _player;
+    if (player == null || !player.value.isInitialized) return;
+    _wake();
+    await player.seekTo(steppedPosition(player.value, seconds));
+  }
+
+  KeyEventResult _onKey(KeyEvent event, {required bool phone}) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (_fullScreen && !phone) {
+        unawaited(_exitFullScreen());
+      } else {
+        _display.dismiss(widget.onClose);
+      }
+      return KeyEventResult.handled;
+    }
+    if (viewerIsTyping) return KeyEventResult.ignored;
+    final VoidCallback? action = switch (key) {
+      LogicalKeyboardKey.arrowUp => _previous,
+      LogicalKeyboardKey.arrowDown => _following,
+      LogicalKeyboardKey.arrowLeft when !phone => () => unawaited(_seekBy(-5)),
+      LogicalKeyboardKey.arrowRight when !phone => () => unawaited(_seekBy(5)),
+      // A button that has the focus keeps its Space.
+      LogicalKeyboardKey.space when !phone && _keys.hasPrimaryFocus =>
+        () => unawaited(_playPause()),
+      _ => null,
+    };
+    if (action == null) return KeyEventResult.ignored;
+    action();
+    return KeyEventResult.handled;
+  }
+
+  late final _keys = FocusNode(debugLabel: 'video viewer');
 
   void _hold(bool on) {
     if (on == _holding) return;
@@ -418,22 +554,29 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
 
   BuildContext get _sheetContext => _themed.currentContext ?? context;
 
+  /// What More options offers for the clip on screen.
+  List<_VideoMore> _moreFor(pb.PostView view) {
+    final media = view.post.media.elementAtOrNull(_currentIndex);
+    final author = view.post.author;
+    return [
+      _VideoMore.autoAdvance,
+      _VideoMore.viewPost,
+      if (_canSave &&
+          media != null &&
+          media.videoLabels & kAllowVideoDownload != 0)
+        _VideoMore.save,
+      if (featureEnabledSnapshot(context, kFeatureReports) &&
+          author.userId.isNotEmpty &&
+          !isUnavailableUserId(author.userId) &&
+          author.userId != context.read<OnboardingBloc>().state.myUserId)
+        _VideoMore.report,
+    ];
+  }
+
+  /// A phone's More options: a sheet.
   Future<void> _openMore() async {
     final view = _currentView;
     if (view == null) return;
-    final media = view.post.media.elementAtOrNull(_currentIndex);
-    final downloadable =
-        media != null &&
-        media.videoLabels & kAllowVideoDownload != 0 &&
-        await _canSave;
-    if (!mounted) return;
-    final author = view.post.author;
-    final viewerId = context.read<OnboardingBloc>().state.myUserId;
-    final canReport =
-        featureEnabledSnapshot(context, kFeatureReports) &&
-        author.userId.isNotEmpty &&
-        !isUnavailableUserId(author.userId) &&
-        author.userId != viewerId;
     final action = await showAppSheet<_VideoMore>(
       context: _sheetContext,
       semanticLabel: 'More options',
@@ -442,28 +585,48 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         showDragHandle: true,
         useSafeArea: true,
       ),
-      builder: (_) => _MoreSheet(
-        autoAdvance: _autoAdvance,
-        save: downloadable,
-        report: canReport,
-      ),
+      builder: (_) =>
+          _MoreSheet(options: _moreFor(view), autoAdvance: _autoAdvance),
     );
-    if (!mounted || action == null) return;
+    if (mounted && action != null) await _runMore(action, view);
+  }
+
+  Future<void> _runMore(_VideoMore action, pb.PostView view) async {
     switch (action) {
       case _VideoMore.autoAdvance:
         setState(() => _autoAdvance = !_autoAdvance);
       case _VideoMore.viewPost:
         context.go(AppRouter.postPath(view.post.postId));
       case _VideoMore.save:
-        await _save(media!.url);
+        final media = view.post.media.elementAtOrNull(_currentIndex);
+        if (media != null) await _save(media.url);
       case _VideoMore.report:
         await showReportSheet(
           _sheetContext,
           targetType: ReportTargetType.REPORT_TARGET_TYPE_POST,
           targetId: view.post.postId,
-          subject: "@${author.handle}'s post",
+          subject: "@${view.post.author.handle}'s post",
         );
     }
+  }
+
+  /// Tablets and desktop: the same choices as a menu.
+  Widget _moreMenu() {
+    final view = _currentView;
+    return ViewerMenu(
+      entries: [
+        if (view != null)
+          for (final option in _moreFor(view))
+            (
+              label: option.label,
+              icon: Icon(option.icon),
+              state: option == _VideoMore.autoAdvance
+                  ? (_autoAdvance ? 'On' : 'Off')
+                  : null,
+              onTap: () => unawaited(_runMore(option, view)),
+            ),
+      ],
+    );
   }
 
   Future<void> _save(String url) async {
@@ -518,6 +681,13 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   /// The page after the current one has its post: warm its clip after this
   /// frame (builds only note it).
   void _noteNext(_Clip clip, pb.PostView view) {
+    if (_next?.clip != clip) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed && _next?.clip != clip) {
+          setState(() => _next = (clip: clip, view: view));
+        }
+      });
+    }
     if (_warm?.clip == clip) return;
     _wantWarm = (clip: clip, view: view);
     if (_warmQueued) return;
@@ -577,15 +747,41 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     if (warm != null) unawaited(warm.player.dispose());
   }
 
-  Future<void> _enterFullScreen() {
+  bool get _phoneLayout => videoViewerPhoneLayout(MediaQuery.sizeOf(context));
+
+  Future<void> _enterFullScreen() async {
     setState(() => _fullScreen = true);
-    return _display.video(fullScreen: true);
+    if (_phoneLayout) return _display.video(fullScreen: true);
+    // A tablet or a desktop window is not turned: the clip fills it as it is.
+    _display.photo(controlsVisible: false);
+    setBrowserFullScreen(on: true);
+    _stopListening ??= listenBrowserFullScreenLeft(() {
+      if (!_disposed && _fullScreen) unawaited(_exitFullScreen());
+    });
+    widget.onFullScreen?.call(true);
+    _wake();
   }
 
-  /// Hold portrait until closing so a sideways phone won't flip straight back.
-  Future<void> _exitFullScreen() {
+  Future<void> _exitFullScreen() async {
     setState(() => _fullScreen = false);
-    return _display.video(fullScreen: false);
+    if (_phoneLayout) {
+      // Hold portrait until closing so a sideways phone won't flip straight
+      // back.
+      return _display.video(fullScreen: false);
+    }
+    _idle?.cancel();
+    _leaveBrowserFullScreen();
+    _display.photo(controlsVisible: true);
+    _chrome.value = true;
+    widget.onFullScreen?.call(false);
+  }
+
+  void _leaveBrowserFullScreen() {
+    final stop = _stopListening;
+    if (stop == null) return;
+    _stopListening = null;
+    stop();
+    setBrowserFullScreen(on: false);
   }
 
   /// Hands the playing clip to the mini-player and closes the viewer.
@@ -640,37 +836,31 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         media.url.isNotEmpty;
   }
 
-  /// Tablet and desktop: the clip with its inline controls over the panel.
-  Widget _wideClip(pb.PostView view, int index, bool active, bool engagement) {
-    if (!_playable(view, index)) {
-      return const Center(child: Text('Video unavailable'));
-    }
+  /// The clip on screen, only the picture; the poster of any other.
+  Widget _picture(pb.PostView view, int index, bool active) {
     final media = view.post.media[index];
-    final sensitive = VideoLabel.warnings(media.videoLabels).isNotEmpty;
     final poster = _poster(view, index);
-    return Column(
-      children: [
-        Expanded(
-          child: active
-              ? Semantics(
-                  label: media.altText.isEmpty ? 'Video' : media.altText,
-                  child: PostVideo(
-                    key: ValueKey(media.url),
-                    url: media.url,
-                    freshLink: postMediaLink(context, view.post.postId, index),
-                    createController: widget.createController,
-                    startOnOpen: true,
-                    loop: true,
-                    poster: poster,
-                    labels: media.videoLabels,
-                  ),
-                )
-              : sensitive
-              ? const ColoredBox(color: AppColors.photoBackground)
-              : poster,
-        ),
-        PhotoBottomPanel(view: view, engagement: engagement, replyBar: false),
-      ],
+    if (!active) {
+      return VideoLabel.warnings(media.videoLabels).isNotEmpty
+          ? const ColoredBox(color: AppColors.photoBackground)
+          : poster;
+    }
+    final clip = (postId: view.post.postId, index: index);
+    return Semantics(
+      key: _pictures[clip] ??= GlobalKey(),
+      label: media.altText.isEmpty ? 'Video' : media.altText,
+      child: PostVideo(
+        key: ValueKey(media.url),
+        url: media.url,
+        freshLink: postMediaLink(context, view.post.postId, index),
+        createController: widget.createController,
+        startOnOpen: true,
+        poster: poster,
+        labels: media.videoLabels,
+        muted: _muted,
+        onViewerPlayer: _onPlayer,
+        previewController: _controllerFor(view, index),
+      ),
     );
   }
 
@@ -692,28 +882,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       _currentIndex = index;
     }
     final media = view.post.media[index];
-    final sensitive = VideoLabel.warnings(media.videoLabels).isNotEmpty;
-    final poster = _poster(view, index);
     final ai = media.videoLabels & VideoLabel.ai.bit != 0;
-    final picture = active
-        ? Semantics(
-            label: media.altText.isEmpty ? 'Video' : media.altText,
-            child: PostVideo(
-              key: ValueKey(media.url),
-              url: media.url,
-              freshLink: postMediaLink(context, view.post.postId, index),
-              createController: widget.createController,
-              startOnOpen: true,
-              poster: poster,
-              labels: media.videoLabels,
-              muted: _muted,
-              onViewerPlayer: _onPlayer,
-              previewController: _controllerFor(view, index),
-            ),
-          )
-        : sensitive
-        ? const ColoredBox(color: AppColors.photoBackground)
-        : poster;
+    final picture = _picture(view, index, active);
     final top = MediaQuery.paddingOf(context).top;
     return Stack(
       fit: StackFit.expand,
@@ -746,21 +916,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 AppPostsLayout.photoButton +
                 AppSpacing.sm,
             start: AppPostsLayout.photoHeaderPadH,
-            child: const IgnorePointer(
-              child: Material(
-                color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppRadius.mediaLabel),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(
-                    'Made with AI',
-                    style: TextStyle(color: AppColors.onPhotoBackground),
-                  ),
-                ),
-              ),
-            ),
+            child: const _AiChip(),
           ),
         Positioned(
           left: 0,
@@ -944,9 +1100,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                           child: player == null
                               ? const CustomPaint(
                                   size: Size.infinite,
-                                  painter: _ScrubPainter(),
+                                  painter: VideoScrubPainter(),
                                 )
-                              : _Scrubber(
+                              : VideoScrubber(
                                   key: ObjectKey(player),
                                   player: player,
                                   onScrub: (at) => _scrub.value = at,
@@ -1019,9 +1175,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                   child: player == null
                       ? const CustomPaint(
                           size: Size.infinite,
-                          painter: _ScrubPainter(centered: true),
+                          painter: VideoScrubPainter(centered: true),
                         )
-                      : _Scrubber(
+                      : VideoScrubber(
                           key: ObjectKey(player),
                           player: player,
                           centered: true,
@@ -1061,28 +1217,26 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   );
 
   /// The time left ("-0:30") or "0:46 / 1:54"; a tap switches. Hidden while
-  /// the scrubber is dragged (the big readout shows the time then).
-  Widget _timeLabel(VideoPlayerValue? value) {
+  /// a phone's scrubber is dragged (the big readout shows the time then);
+  /// [wide] shows where the drag would seek to.
+  Widget _timeLabel(VideoPlayerValue? value, {bool wide = false}) {
     final ready = value != null && value.isInitialized;
-    final position = value?.position ?? Duration.zero;
     final total = value?.duration ?? Duration.zero;
-    final left = total - position;
-    final time = !ready
-        ? ''
-        : _remaining
-        ? '-${videoClock(left.isNegative ? Duration.zero : left)}'
-        : '${videoClock(position)} / ${videoClock(total)}';
-    return ValueListenableBuilder<Duration?>(
-      valueListenable: _scrub,
-      builder: (context, scrub, child) =>
-          scrub == null ? child! : const SizedBox.shrink(),
-      child: Semantics(
+    final showsLeft = _timeLeft ?? !wide;
+    Widget label(Duration position) {
+      final left = total - position;
+      final time = !ready
+          ? ''
+          : showsLeft
+          ? '-${videoClock(left.isNegative ? Duration.zero : left)}'
+          : '${videoClock(position)} / ${videoClock(total)}';
+      return Semantics(
         button: true,
         label: time,
-        hint: _remaining ? 'Show elapsed time' : 'Show time left',
+        hint: showsLeft ? 'Show elapsed time' : 'Show time left',
         excludeSemantics: true,
         child: InkWell(
-          onTap: ready ? () => setState(() => _remaining = !_remaining) : null,
+          onTap: ready ? () => setState(() => _timeLeft = !showsLeft) : null,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: AppSpacing.minTapTarget,
@@ -1093,6 +1247,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 widthFactor: 1,
                 child: Text(
                   time,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
                   style: const TextStyle(
                     fontSize: AppVideoViewer.timeSize,
                     color: AppVideoViewer.time,
@@ -1103,7 +1260,14 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
             ),
           ),
         ),
-      ),
+      );
+    }
+
+    return ValueListenableBuilder<Duration?>(
+      valueListenable: _scrub,
+      builder: (context, scrub, _) => scrub != null && !wide
+          ? const SizedBox.shrink()
+          : label(scrub ?? value?.position ?? Duration.zero),
     );
   }
 
@@ -1190,7 +1354,14 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final engagement = isFeatureEnabled(context, kFeatureEngagement);
     final size = MediaQuery.sizeOf(context);
     final phone = videoViewerPhoneLayout(size);
-    if (phone) _watchOrientation(size);
+    if (phone) {
+      _watchOrientation(size);
+    } else if (!_fullScreen && !_chrome.value) {
+      // Nothing hides the controls here; a phone's layout may have.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed) _chrome.value = true;
+      });
+    }
     return Theme(
       data: appViewerTheme,
       child: KeyedSubtree(
@@ -1206,42 +1377,18 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 : status.stalled
                 ? _feed.continueAfterStall
                 : null;
-            return CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    _display.dismiss(widget.onClose),
-                if (_current > 0)
-                  const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                      _move(-1),
-                if (_current + 1 < clips.length)
-                  const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                      _move(1),
+            return PopScope(
+              canPop: !_fullScreen,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && _fullScreen) unawaited(_exitFullScreen());
               },
-              child: PopScope(
-                canPop: !_fullScreen,
-                onPopInvokedWithResult: (didPop, _) {
-                  if (!didPop && _fullScreen) unawaited(_exitFullScreen());
-                },
-                child: Focus(
-                  autofocus: true,
-                  child: phone
-                      ? _phone(
-                          context,
-                          clips,
-                          retry,
-                          status.stalled,
-                          engagement,
-                        )
-                      : SafeArea(
-                          child: _wide(
-                            context,
-                            clips,
-                            retry,
-                            status,
-                            engagement,
-                          ),
-                        ),
-                ),
+              child: Focus(
+                focusNode: _keys,
+                autofocus: true,
+                onKeyEvent: (_, event) => _onKey(event, phone: phone),
+                child: phone
+                    ? _phone(context, clips, retry, status.stalled, engagement)
+                    : _wide(context, clips, retry, status.stalled, engagement),
               ),
             );
           },
@@ -1250,60 +1397,355 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     );
   }
 
-  /// Tablet and desktop: the "Videos" header with Retry and the arrows,
-  /// then the pages.
+  /// Tablets and desktop: the top row, the pages with the arrows beside
+  /// them, and the post. In full screen only the page is left.
   Widget _wide(
     BuildContext context,
     List<_Clip> clips,
     VoidCallback? retry,
-    PagedSnapshot status,
+    bool stalled,
     bool engagement,
-  ) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.only(start: 62, end: 8),
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Videos',
-                  style: Theme.of(context).textTheme.titleLarge,
+  ) {
+    final window = MediaQuery.sizeOf(context).width;
+    final paneWidth = ViewerPostPane.widthFor(window);
+    final beside = paneWidth != null && _showPost;
+    final full = _fullScreen;
+    final clip = clips.elementAtOrNull(_current);
+    final gutter = viewerBarPadding(window);
+    final arrows = !full && (clips.length > 1 || widget.pager != null);
+    final next = _next;
+    final upNext =
+        next != null && next.clip == clips.elementAtOrNull(_current + 1)
+        ? _UpNext(
+            view: next.view,
+            index: next.clip.index,
+            autoAdvance: _autoAdvance,
+            onAutoAdvance: (on) => setState(() => _autoAdvance = on),
+            onOpen: () => _move(1),
+          )
+        : null;
+    return Row(
+      children: [
+        Expanded(
+          child: SafeArea(
+            left: !full,
+            top: !full,
+            right: !full && !beside,
+            bottom: !full,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Always the same place in the tree, so the page and its
+                // player survive full screen.
+                Padding(
+                  padding: full
+                      ? EdgeInsets.zero
+                      : EdgeInsetsDirectional.only(
+                          top: AppPostsLayout.viewerBar,
+                          start: gutter,
+                          end: arrows
+                              ? AppPostsLayout.viewerArrow + gutter * 1.5
+                              : gutter,
+                        ),
+                  child: _pager(
+                    clips,
+                    (view, index, active) => _wideClip(
+                      view,
+                      index,
+                      active,
+                      engagement,
+                      paneWidth: paneWidth,
+                    ),
+                    warmNext: true,
+                  ),
                 ),
-              ),
-              if (retry != null && _current >= clips.length - 1)
-                AppPillButton(
-                  label: status.stalled ? 'Load more' : 'Retry',
-                  variant: AppButtonVariant.text,
-                  onPressed: retry,
-                ),
-              if (clips.length > 1) ...[
-                AppIconButton(
-                  icon: Icons.keyboard_arrow_up,
-                  tooltip: 'Previous video',
-                  onPressed: _current > 0 ? () => _move(-1) : null,
-                ),
-                AppIconButton(
-                  icon: Icons.keyboard_arrow_down,
-                  tooltip: 'Next video',
-                  onPressed: _current + 1 < clips.length
-                      ? () => _move(1)
-                      : null,
-                ),
+                if (!full)
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: ViewerTopBar(
+                      title: widget.label ?? const ViewerTitle('Videos'),
+                      actions: [
+                        if (retry != null && _current >= clips.length - 1)
+                          AppPillButton(
+                            label: stalled ? 'Load more' : 'Retry',
+                            variant: AppButtonVariant.text,
+                            singleLine: true,
+                            onPressed: retry,
+                          ),
+                        _moreMenu(),
+                      ],
+                      post: ViewerPostButton(
+                        shown: beside,
+                        onPressed: () => paneWidth != null
+                            ? setState(() => _showPost = !_showPost)
+                            : _showPostSheet(context),
+                      ),
+                    ),
+                  ),
+                if (arrows)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(end: gutter / 2),
+                      child: ViewerPagerArrows(
+                        pager: (previous: _previous, next: _following),
+                        noun: widget.pager == null ? 'video' : 'post',
+                      ),
+                    ),
+                  ),
               ],
+            ),
+          ),
+        ),
+        if (beside && !full && clip != null)
+          SafeArea(
+            left: false,
+            child: ViewerPostPane(
+              postId: clip.postId,
+              width: paneWidth,
+              belowPost: upNext,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Without room for the post beside the clip: in a side sheet over it.
+  void _showPostSheet(BuildContext context) {
+    final clip = _feed.state.elementAtOrNull(_current);
+    if (clip == null) return;
+    unawaited(
+      showAppSideSheet<void>(
+        context: context,
+        semanticLabel: 'Post',
+        builder: (_) => PostDetailScreen(postId: clip.postId),
+      ),
+    );
+  }
+
+  /// A page on a wide window: the picture as large as it fits with its
+  /// controls under it, then what the post beside it would show while there
+  /// is none. In full screen the picture has the window and the controls are
+  /// over its bottom.
+  Widget _wideClip(
+    pb.PostView view,
+    int index,
+    bool active,
+    bool engagement, {
+    required double? paneWidth,
+  }) {
+    if (!_playable(view, index)) {
+      return const Center(child: Text('Video unavailable'));
+    }
+    if (active) _noteCurrent(view, index);
+    final media = view.post.media[index];
+    final full = _fullScreen;
+    final row = ViewerPostRow(view: view, engagement: engagement);
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => ValueListenableBuilder(
+              valueListenable: _shown,
+              builder: (context, player, _) {
+                const under =
+                    AppVideoViewer.scrubBandWide + AppSpacing.minTapTarget;
+                final value = active ? player?.value : null;
+                final aspect = value != null && value.isInitialized
+                    ? value.aspectRatio
+                    : media.width > 0 && media.height > 0
+                    ? media.width / media.height
+                    : 16 / 9;
+                final fit = full
+                    ? box.biggest
+                    : applyBoxFit(
+                        BoxFit.contain,
+                        Size(aspect, 1),
+                        Size(box.maxWidth, max(0, box.maxHeight - under)),
+                      ).destination;
+                final top = full
+                    ? 0.0
+                    : (box.maxHeight - fit.height - under) / 2;
+                final width = max(
+                  fit.width,
+                  min(box.maxWidth, AppVideoViewer.controlsMinWidth),
+                );
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: (box.maxWidth - fit.width) / 2,
+                      top: top,
+                      width: fit.width,
+                      height: fit.height,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          full ? 0 : AppRadius.field,
+                        ),
+                        child: _stage(view, index, active),
+                      ),
+                    ),
+                    if (active)
+                      Positioned(
+                        left: full ? 0 : (box.maxWidth - width) / 2,
+                        width: full ? box.maxWidth : width,
+                        top: full ? null : top + fit.height,
+                        bottom: full ? 0 : null,
+                        child: full
+                            ? _Fade(
+                                shown: _chrome,
+                                child: _overControls(player, row),
+                              )
+                            : _wideControls(player),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        if (!full && paneWidth == null)
+          PhotoBottomPanel(view: view, engagement: engagement, replyBar: false)
+        else if (!full && !_showPost)
+          row,
+      ],
+    );
+  }
+
+  /// The post and clip More options acts on. Its menu is built with the top
+  /// row, before the pages: once more when the clip changes.
+  void _noteCurrent(pb.PostView view, int index) {
+    if (_currentView == view && _currentIndex == index) return;
+    _currentView = view;
+    _currentIndex = index;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed) setState(() {});
+    });
+  }
+
+  /// The picture with its gestures and the AI label.
+  Widget _stage(pb.PostView view, int index, bool active) {
+    final ai = view.post.media[index].videoLabels & VideoLabel.ai.bit != 0;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _chrome,
+      builder: (context, shown, child) => MouseRegion(
+        cursor: shown ? SystemMouseCursors.click : SystemMouseCursors.none,
+        onHover: (_) => _wake(),
+        child: child,
+      ),
+      child: Semantics(
+        onTap: active ? () => unawaited(_playPause()) : null,
+        onTapHint: 'Play or pause',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: active ? _tapWide : null,
+          onLongPressStart: active ? (_) => _hold(true) : null,
+          onLongPressEnd: active ? (_) => _hold(false) : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _picture(view, index, active),
+              if (ai)
+                const PositionedDirectional(
+                  top: AppSpacing.smd,
+                  start: AppSpacing.smd,
+                  child: _AiChip(),
+                ),
             ],
           ),
         ),
       ),
-      Expanded(
-        child: _pager(
-          clips,
-          (view, index, active) => _wideClip(view, index, active, engagement),
+    );
+  }
+
+  /// The scrubber, then play, sound, the time, speed, the mini-player and
+  /// full screen; in full screen More options too.
+  Widget _wideControls(VideoPlayerController? player) {
+    Widget row(VideoPlayerValue? value) {
+      final ready = value != null && value.isInitialized;
+      final playing = value?.isPlaying ?? false;
+      return IconButtonTheme(
+        data: _controlTheme,
+        child: Row(
+          children: [
+            AppIconButton(
+              icon: playing ? Icons.pause : Icons.play_arrow,
+              tooltip: playing ? 'Pause video' : 'Play video',
+              onPressed: ready ? _playPause : null,
+            ),
+            _muteButton(),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _timeLabel(value, wide: true),
+              ),
+            ),
+            _speedButton(ready),
+            if (_dock != null) _dockButton(ready),
+            if (_fullScreen) _moreMenu(),
+            _fullScreenButton(exit: _fullScreen),
+          ],
         ),
-      ),
-    ],
-  );
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: AppVideoViewer.scrubBandWide,
+          child: player == null
+              ? const CustomPaint(
+                  size: Size.infinite,
+                  painter: VideoScrubPainter(knob: true),
+                )
+              : VideoScrubber(
+                  key: ObjectKey(player),
+                  player: player,
+                  knob: true,
+                  onScrub: (at) {
+                    _scrub.value = at;
+                    _wake();
+                  },
+                  beginSeek: () => ++_intent,
+                  canResume: _canResume,
+                ),
+        ),
+        SizedBox(
+          height: AppSpacing.minTapTarget,
+          child: player == null
+              ? row(null)
+              : ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: player,
+                  builder: (context, value, _) => row(value),
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// Full screen's controls over the bottom of the clip.
+  Widget _overControls(VideoPlayerController? player, Widget post) =>
+      MouseRegion(
+        onHover: (_) => _wake(),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AppGradients.videoScrim),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xxl,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [post, _wideControls(player)],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// "1x", "1.25x", "1.5x", "2x".
@@ -1376,247 +1818,173 @@ class _HoldBadge extends StatelessWidget {
   );
 }
 
-/// X's scrubber: a 3 dp full-width bar along the band's bottom edge (played,
-/// buffered, the rest), a 12 dp rounded pill while dragged. A drag pauses
-/// the clip and shows where it would go ([onScrub]); letting go seeks there
-/// and plays on if it was playing. A tap seeks at once.
-class _Scrubber extends StatefulWidget {
-  const _Scrubber({
-    super.key,
-    required this.player,
-    required this.onScrub,
-    required this.beginSeek,
-    required this.canResume,
-    this.centered = false,
-  });
-
-  final VideoPlayerController player;
-  final ValueChanged<Duration?> onScrub;
-  final int Function() beginSeek;
-  final bool Function(VideoPlayerController, int) canResume;
-
-  /// The bar runs through the middle of the band (full screen's row), not
-  /// along its bottom edge.
-  final bool centered;
-
-  @override
-  State<_Scrubber> createState() => _ScrubberState();
-}
-
-class _ScrubberState extends State<_Scrubber> {
-  /// Where the drag would seek to; null when not dragging.
-  Duration? _drag;
-  int? _resumeIntent;
-
-  Duration _at(double dx, double width) {
-    final total = widget.player.value.duration;
-    if (width <= 0) return Duration.zero;
-    return total * (dx / width).clamp(0.0, 1.0);
-  }
-
-  void _start(double dx, double width) {
-    final value = widget.player.value;
-    if (!value.isInitialized) return;
-    final intent = widget.beginSeek();
-    _resumeIntent = value.isPlaying ? intent : null;
-    unawaited(widget.player.pause());
-    _update(dx, width);
-  }
-
-  void _update(double dx, double width) {
-    if (!widget.player.value.isInitialized) return;
-    final at = _at(dx, width);
-    setState(() => _drag = at);
-    widget.onScrub(at);
-  }
-
-  Future<void> _end() async {
-    final at = _drag;
-    if (at == null) return;
-    setState(() => _drag = null);
-    widget.onScrub(null);
-    await _seek(at, resume: _resumeIntent);
-  }
-
-  void _cancel() {
-    if (_drag == null) return;
-    setState(() => _drag = null);
-    widget.onScrub(null);
-    if (_resumeIntent != null &&
-        widget.canResume(widget.player, _resumeIntent!) &&
-        TickerMode.valuesOf(context).enabled) {
-      unawaited(widget.player.play());
-    }
-  }
-
-  Future<void> _seek(Duration at, {int? resume}) async {
-    final player = widget.player;
-    if (resume == null) widget.beginSeek();
-    await player.seekTo(at);
-    if (resume != null &&
-        mounted &&
-        identical(widget.player, player) &&
-        widget.canResume(player, resume) &&
-        TickerMode.valuesOf(context).enabled) {
-      await player.play();
-    }
-  }
-
-  /// The position [seconds] on from now, inside the clip.
-  static Duration _stepped(VideoPlayerValue value, int seconds) {
-    final at = value.position + Duration(seconds: seconds);
-    if (at.isNegative) return Duration.zero;
-    return at > value.duration ? value.duration : at;
-  }
-
-  static String _spoken(VideoPlayerValue value, Duration at) =>
-      '${videoClock(at)} of ${videoClock(value.duration)}';
-
-  Future<void> _step(int seconds) async {
-    final value = widget.player.value;
-    if (!value.isInitialized) return;
-    await _seek(_stepped(value, seconds));
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      return ValueListenableBuilder<VideoPlayerValue>(
-        valueListenable: widget.player,
-        builder: (context, value, _) => Semantics(
-          slider: true,
-          label: 'Seek',
-          value: _spoken(value, value.position),
-          increasedValue: _spoken(value, _stepped(value, 5)),
-          decreasedValue: _spoken(value, _stepped(value, -5)),
-          onIncrease: () => _step(5),
-          onDecrease: () => _step(-5),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (d) => _start(d.localPosition.dx, width),
-            onHorizontalDragUpdate: (d) => _update(d.localPosition.dx, width),
-            onHorizontalDragEnd: (_) => _end(),
-            onHorizontalDragCancel: _cancel,
-            onTapUp: (d) {
-              if (value.isInitialized) {
-                unawaited(_seek(_at(d.localPosition.dx, width)));
-              }
-            },
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _ScrubPainter(
-                value: value,
-                drag: _drag,
-                centered: widget.centered,
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-class _ScrubPainter extends CustomPainter {
-  const _ScrubPainter({this.value, this.drag, this.centered = false});
-
-  final VideoPlayerValue? value;
-  final Duration? drag;
-  final bool centered;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dragging = drag != null;
-    final height = dragging
-        ? AppVideoViewer.scrubHeightActive
-        : AppVideoViewer.scrubHeight;
-    final inset = dragging ? AppSpacing.smd : 0.0;
-    final middle = dragging || centered;
-    final bar = Rect.fromLTRB(
-      inset,
-      middle ? (size.height - height) / 2 : size.height - height,
-      size.width - inset,
-      middle ? (size.height + height) / 2 : size.height,
-    );
-    final radius = Radius.circular(dragging ? height / 2 : 0);
-    void fill(double from, double to, Color color) {
-      if (to <= from) return;
-      final rect = Rect.fromLTRB(
-        bar.left + bar.width * from.clamp(0.0, 1.0),
-        bar.top,
-        bar.left + bar.width * to.clamp(0.0, 1.0),
-        bar.bottom,
-      );
-      canvas
-        ..save()
-        ..clipRRect(RRect.fromRectAndRadius(bar, radius))
-        ..drawRect(rect, Paint()..color = color)
-        ..restore();
-    }
-
-    fill(0, 1, AppVideoViewer.scrubTrack);
-    final value = this.value;
-    if (value == null || !value.isInitialized) return;
-    final total = value.duration.inMicroseconds;
-    if (total <= 0) return;
-    double part(Duration d) => d.inMicroseconds / total;
-    for (final range in value.buffered) {
-      fill(part(range.start), part(range.end), AppVideoViewer.scrubBuffered);
-    }
-    fill(0, part(drag ?? value.position), AppVideoViewer.scrubPlayed);
-  }
-
-  @override
-  bool shouldRepaint(_ScrubPainter old) =>
-      old.value != value || old.drag != drag || old.centered != centered;
-}
-
 /// X's More options for the phone video viewer, on its near-black sheet:
 /// Auto-advance (on or off), View post, Save video (a clip that allows it,
 /// on a device that can) and Report post (someone else's post).
 class _MoreSheet extends StatelessWidget {
-  const _MoreSheet({
+  const _MoreSheet({required this.options, required this.autoAdvance});
+
+  final List<_VideoMore> options;
+  final bool autoAdvance;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final option in options)
+          SheetOptionRow(
+            icon: option.icon,
+            label: option.label,
+            subtitle: option == _VideoMore.autoAdvance
+                ? (autoAdvance ? 'On' : 'Off')
+                : null,
+            onTap: () => Navigator.pop(context, option),
+          ),
+      ],
+    ),
+  );
+}
+
+/// "Made with AI" over the clip.
+class _AiChip extends StatelessWidget {
+  const _AiChip();
+
+  @override
+  Widget build(BuildContext context) => const IgnorePointer(
+    child: Material(
+      color: AppColors.mediaDisclosureBackground,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.mediaLabel)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          'Made with AI',
+          style: TextStyle(color: AppColors.onPhotoBackground),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The next video under the post: the Auto-advance switch, then its still,
+/// what it says and who posted it.
+class _UpNext extends StatelessWidget {
+  const _UpNext({
+    required this.view,
+    required this.index,
     required this.autoAdvance,
-    required this.save,
-    required this.report,
+    required this.onAutoAdvance,
+    required this.onOpen,
   });
 
+  final pb.PostView view;
+  final int index;
   final bool autoAdvance;
-  final bool save;
-  final bool report;
+  final ValueChanged<bool> onAutoAdvance;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    Widget item(
-      _VideoMore action,
-      IconData icon,
-      String label, [
-      String? sub,
-    ]) => SheetOptionRow(
-      icon: icon,
-      label: label,
-      subtitle: sub,
-      onTap: () => Navigator.pop(context, action),
-    );
-    return SafeArea(
-      top: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          item(
-            _VideoMore.autoAdvance,
-            Icons.playlist_play,
-            'Auto-advance',
-            autoAdvance ? 'On' : 'Off',
-          ),
-          item(_VideoMore.viewPost, Icons.open_in_new, 'View post'),
-          if (save)
-            item(_VideoMore.save, Icons.download_outlined, 'Save video'),
-          if (report)
-            item(_VideoMore.report, Icons.flag_outlined, 'Report post'),
-        ],
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final media = view.post.media[index];
+    final author = view.post.author;
+    final name = author.displayName.isEmpty
+        ? '@${author.handle}'
+        : author.displayName;
+    final text = view.post.text.trim();
+    final still =
+        media.thumbUrl.isEmpty ||
+            VideoLabel.warnings(media.videoLabels).isNotEmpty
+        ? const ColoredBox(color: AppPhotoPanel.pill)
+        : AppNetworkImage(
+            media.thumbUrl,
+            decodeWidth:
+                (AppVideoViewer.nextStill.width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+          );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppPhotoPanel.replyBarOutline),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MergeSemantics(
+              child: Row(
+                children: [
+                  Text('Up next', style: theme.textTheme.titleSmall),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Auto-advance',
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Switch(value: autoAdvance, onChanged: onAutoAdvance),
+                ],
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: text.isEmpty
+                  ? 'Play the next video, by $name'
+                  : 'Play the next video: $text, by $name',
+              excludeSemantics: true,
+              onTap: onOpen,
+              child: InkWell(
+                onTap: onOpen,
+                borderRadius: BorderRadius.circular(AppRadius.thumb),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.thumb),
+                      child: SizedBox.fromSize(
+                        size: AppVideoViewer.nextStill,
+                        child: still,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.smd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (text.isNotEmpty)
+                            Text(
+                              text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

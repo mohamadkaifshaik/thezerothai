@@ -34,6 +34,7 @@ class PostDetailScreen extends StatelessWidget {
     super.key,
     required this.postId,
     this.inViewer = false,
+    this.belowPost,
   });
 
   final String postId;
@@ -41,6 +42,10 @@ class PostDetailScreen extends StatelessWidget {
   /// Beside its own photo or video in the viewer: no page header, and the
   /// opened post does not show its photos and videos again.
   final bool inViewer;
+
+  /// Stands between the opened post and its replies (the video viewer's next
+  /// video).
+  final Widget? belowPost;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +65,7 @@ class PostDetailScreen extends StatelessWidget {
         postId: postId,
         fallbackBuilder: _plainPost,
         inViewer: inViewer,
+        belowPost: belowPost,
       );
     }
     return _plainPost(context);
@@ -73,7 +79,7 @@ class PostDetailScreen extends StatelessWidget {
         postId: postId,
         onOpened: postOpenRecorder(context),
       )..load(),
-      child: _PostDetailView(inViewer: inViewer),
+      child: _PostDetailView(inViewer: inViewer, belowPost: belowPost),
     );
   }
 }
@@ -113,9 +119,10 @@ class _Frame extends StatelessWidget {
 }
 
 class _PostDetailView extends StatefulWidget {
-  const _PostDetailView({required this.inViewer});
+  const _PostDetailView({required this.inViewer, this.belowPost});
 
   final bool inViewer;
+  final Widget? belowPost;
 
   @override
   State<_PostDetailView> createState() => _PostDetailViewState();
@@ -155,6 +162,7 @@ class _PostDetailViewState extends State<_PostDetailView> {
             PostDetailStatus.ready => _ReadyPost(
               state: state,
               showMedia: !widget.inViewer,
+              belowPost: widget.belowPost,
               // The request can outlive this screen.
               onRelationshipChanged: () {
                 if (mounted) setState(() {});
@@ -171,11 +179,13 @@ class _ReadyPost extends StatelessWidget {
   const _ReadyPost({
     required this.state,
     required this.showMedia,
+    this.belowPost,
     required this.onRelationshipChanged,
   });
 
   final PostDetailState state;
   final bool showMedia;
+  final Widget? belowPost;
   final VoidCallback onRelationshipChanged;
 
   @override
@@ -194,21 +204,30 @@ class _ReadyPost extends StatelessWidget {
           constraints: BoxConstraints(
             maxWidth: ShellGeometry.readableMaxWidth(context),
           ),
-          child: BlockedPostGate(
-            authorId: author.userId,
-            handle: author.handle,
-            graphEnabled: graphEnabled,
-            child: PostCard(
-              view: view,
-              focal: true,
-              showMedia: showMedia,
-              viewerUserId: viewerUserId,
-              graphActionsEnabled: graphEnabled,
-              reportsEnabled: reportsEnabled,
-              engagementEnabled: isFeatureEnabled(context, kFeatureEngagement),
-              onDelete: (_) => context.read<PostDetailCubit>().deletePost(),
-              onRelationshipChanged: (_) => onRelationshipChanged(),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BlockedPostGate(
+                authorId: author.userId,
+                handle: author.handle,
+                graphEnabled: graphEnabled,
+                child: PostCard(
+                  view: view,
+                  focal: true,
+                  showMedia: showMedia,
+                  viewerUserId: viewerUserId,
+                  graphActionsEnabled: graphEnabled,
+                  reportsEnabled: reportsEnabled,
+                  engagementEnabled: isFeatureEnabled(
+                    context,
+                    kFeatureEngagement,
+                  ),
+                  onDelete: (_) => context.read<PostDetailCubit>().deletePost(),
+                  onRelationshipChanged: (_) => onRelationshipChanged(),
+                ),
+              ),
+              ?belowPost,
+            ],
           ),
         ),
       ),

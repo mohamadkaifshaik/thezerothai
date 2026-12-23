@@ -151,7 +151,6 @@ void main() {
                         url: 'http://127.0.0.1:${server.port}/clip.mp4',
                         poster: const ColoredBox(color: Colors.black),
                         communityReferenceStyle: true,
-                        loop: true,
                       ),
                     ),
                     const SizedBox(height: 1600),
@@ -178,6 +177,8 @@ void main() {
       final player = find.byType(VideoPlayer);
       await until('decoder initializes', () => player.evaluate().isNotEmpty);
       final controller = tester.widget<VideoPlayer>(player).controller;
+      // The clip lasts one second: keep it going through the steps below.
+      await controller.setLooping(true);
       await until(
         'playback advances',
         () => controller.value.position > Duration.zero,

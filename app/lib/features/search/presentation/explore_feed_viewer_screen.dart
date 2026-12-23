@@ -14,13 +14,16 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/media/media_link.dart';
 import '../../../shared/media/media_prefetch.dart';
-import '../../../shared/widgets/post/media/post_video.dart' show initializeVideoOnce;
+import '../../../shared/widgets/post/media/post_video.dart'
+    show initializeVideoOnce;
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../media/data/image/viewer_photo_io.dart';
 import '../../media/domain/processed_image.dart' show kVideoContentType;
 import '../../media/domain/video_edit.dart';
 import '../../posts/presentation/media_viewer/post_photo_screen.dart';
 import '../../posts/presentation/media_viewer/post_video_viewer.dart';
+import '../../posts/presentation/media_viewer/viewer_wide_chrome.dart'
+    show ViewerPager;
 import '../../posts/presentation/media_viewer/photo_bottom_panel.dart'
     show PhotoBottomPanel, kPhotoPhoneHeaderPadding;
 import '../../settings/presentation/bloc/data_usage_cubit.dart';
@@ -117,6 +120,9 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
   bool _loadMoreQueued = false;
   bool _canSave = false;
   bool _zoomed = false;
+
+  /// A video fills a wide window: its own controls hold the way out.
+  bool _fullScreen = false;
   _WarmExploreVideo? _warmVideo;
   bool _prefetchQueued = false;
 
@@ -255,6 +261,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       setState(() {
         _current = page;
         _zoomed = false;
+        _fullScreen = false;
       });
     }
     _maybeLoadMore();
@@ -392,6 +399,21 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
     }
   }
 
+  /// The arrows and the up and down keys of a wide window.
+  void _turnTo(int page) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(page);
+    } else {
+      unawaited(
+        _pages.animateToPage(
+          page,
+          duration: AppMotion.expoOutShort,
+          curve: AppMotion.expoOut,
+        ),
+      );
+    }
+  }
+
   int? _indexOfKey(Key key) {
     if (key is! ValueKey<String>) return null;
     final i = _entries.indexWhere((e) => e.tile.postId == key.value);
@@ -424,7 +446,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
               PageView.builder(
                 key: const ValueKey('explore-viewer-pages'),
                 controller: _pages,
-                physics: _zoomed
+                physics: _zoomed || _fullScreen
                     ? const NeverScrollableScrollPhysics()
                     : const PageScrollPhysics(),
                 scrollDirection: Axis.vertical,
@@ -436,31 +458,40 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
                   return _ViewerPage(
                     key: ValueKey<String>(entry.tile.postId),
                     entry: entry,
+                    current: i == _current,
                     chrome: _chrome,
                     photoIo: widget.photoIo,
                     canSave: _canSave,
                     onClose: _close,
+                    pager: (
+                      previous: i > 0 ? () => _turnTo(i - 1) : null,
+                      next: i + 1 < _entries.length
+                          ? () => _turnTo(i + 1)
+                          : null,
+                    ),
+                    onFullScreen: (on) => setState(() => _fullScreen = on),
                     onZoomChanged: i == _current ? _onZoomChanged : null,
                     createVideoController: widget.createVideoController,
                     takePreloadedVideo: () => _takeWarmVideo(entry),
                   );
                 },
               ),
-              Positioned.fill(
-                child: _ChromeFade(
-                  chrome: _chrome,
-                  child: SafeArea(
-                    child: Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: PhotoCloseButton(
-                        phone: phone,
-                        tooltip: 'Back',
-                        onPressed: _back,
+              if (!_fullScreen)
+                Positioned.fill(
+                  child: _ChromeFade(
+                    chrome: _chrome,
+                    child: SafeArea(
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: PhotoCloseButton(
+                          phone: phone,
+                          tooltip: 'Back',
+                          onPressed: _back,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -546,20 +577,28 @@ class _ViewerPage extends StatefulWidget {
   const _ViewerPage({
     super.key,
     required this.entry,
+    required this.current,
     required this.chrome,
     required this.photoIo,
     required this.canSave,
     required this.onClose,
+    required this.pager,
+    required this.onFullScreen,
     this.onZoomChanged,
     this.createVideoController,
     this.takePreloadedVideo,
   });
 
   final ExploreFeedEntry entry;
+
+  /// The page on screen: it has the keyboard.
+  final bool current;
   final ValueNotifier<bool> chrome;
   final ViewerPhotoIo photoIo;
   final bool canSave;
   final VoidCallback onClose;
+  final ViewerPager pager;
+  final ValueChanged<bool> onFullScreen;
   final ValueChanged<bool>? onZoomChanged;
   final VideoPlayerController Function(String url)? createVideoController;
   final VideoPlayerController? Function()? takePreloadedVideo;
@@ -584,12 +623,29 @@ class _ViewerPageState extends State<_ViewerPage> {
       _clipView = _singleClip(widget.entry);
       _photo = _photoSeed(widget.entry);
     }
+    if (widget.current && !oldWidget.current) _focus.requestFocus();
+  }
+
+  /// Each page keeps its own focus, so turning to it gives its viewer the
+  /// keys (a viewer that opens beside another would not take them).
+  final _focus = FocusScopeNode(debugLabel: 'explore viewer page');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
   }
 
   void _toggleChrome() => widget.chrome.value = !widget.chrome.value;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FocusScope(
+    node: _focus,
+    autofocus: widget.current,
+    child: _viewer(context),
+  );
+
+  Widget _viewer(BuildContext context) {
     final entry = widget.entry;
     final label = _SourceLabel(source: entry.source);
     final video = entry.tile.kind == ExploreMediaKind.video;
@@ -636,6 +692,11 @@ class _ViewerPageState extends State<_ViewerPage> {
         ],
       );
     }
+    // On a phone the label is under the header control; wider, the viewers
+    // hold it in their top row, and arrows beside the photo or video.
+    final wide = video
+        ? !videoViewerPhoneLayout(MediaQuery.sizeOf(context))
+        : MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     if (video) {
       return Stack(
         fit: StackFit.expand,
@@ -650,8 +711,11 @@ class _ViewerPageState extends State<_ViewerPage> {
             chrome: widget.chrome,
             createController: widget.createVideoController,
             preloadedController: widget.takePreloadedVideo,
+            onFullScreen: widget.onFullScreen,
+            label: label,
+            pager: widget.pager,
           ),
-          sourcePill,
+          if (!wide) sourcePill,
         ],
       );
     }
@@ -669,10 +733,9 @@ class _ViewerPageState extends State<_ViewerPage> {
           enableHero: false,
           onZoomChanged: widget.onZoomChanged,
           label: label,
+          pager: widget.pager,
         ),
-        // Wider, the label stands in the viewer's top row.
-        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
-          sourcePill,
+        if (!wide) sourcePill,
       ],
     );
   }

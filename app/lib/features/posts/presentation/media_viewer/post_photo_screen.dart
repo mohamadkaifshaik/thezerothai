@@ -9,6 +9,7 @@ import 'package:flutter/semantics.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart' show VideoPlayerController;
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
@@ -71,8 +72,13 @@ class PostPhotoScreen extends StatefulWidget {
     required this.index,
     this.nearbyVideos = const {},
     this.photoIo = const DefaultViewerPhotoIo(),
+    this.createVideoController,
   });
   final String postId;
+
+  /// Makes each clip's player instead of the network one (tests).
+  @visibleForTesting
+  final VideoPlayerController Function(String url)? createVideoController;
 
   /// Reads and saves the photo on screen.
   final ViewerPhotoIo photoIo;
@@ -100,6 +106,9 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   /// The post's media here is a video: its viewer shows and hides its
   /// controls with [_chrome] but keeps the status bar (as X).
   bool _video = false;
+
+  /// A video fills the window: its own controls hold the way out.
+  bool _videoFullScreen = false;
 
   /// Keeps the viewer's subtree (the loaded post, the pages, the zoom) when
   /// a window crosses the phone width and the status bar region comes or
@@ -188,6 +197,9 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                       view: view,
                       onClose: _closeViewer,
                       nearbyVideos: widget.nearbyVideos,
+                      createController: widget.createVideoController,
+                      onFullScreen: (on) =>
+                          setState(() => _videoFullScreen = on),
                       index: index,
                     );
                   }
@@ -206,23 +218,24 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                 },
               ),
             ),
-            Positioned.fill(
-              child: _DismissFade(
-                dismiss: _dismiss,
-                child: _ChromeFade(
-                  chrome: _chrome,
-                  child: SafeArea(
-                    child: Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: PhotoCloseButton(
-                        phone: phone,
-                        onPressed: _closeViewer,
+            if (!_videoFullScreen)
+              Positioned.fill(
+                child: _DismissFade(
+                  dismiss: _dismiss,
+                  child: _ChromeFade(
+                    chrome: _chrome,
+                    child: SafeArea(
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: PhotoCloseButton(
+                          phone: phone,
+                          onPressed: _closeViewer,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -329,49 +342,12 @@ class PhotoCloseButton extends StatelessWidget {
                 kPhotoTapInset,
             vertical: (AppPostsLayout.viewerBar - AppSpacing.minTapTarget) / 2,
           ),
-    child: _PhotoButton(
+    child: ViewerRoundButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icons.close,
-      // X's back arrow (the app has no Dz left arrow).
-      glyph: phone
-          ? const Icon(
-              Icons.arrow_back,
-              size: AppIconSize.actionViewer,
-              color: AppColors.onPhotoBackground,
-            )
-          : null,
-    ),
-  );
-}
-
-/// A round grey control over the black stage, with a white glyph.
-class _PhotoButton extends StatelessWidget {
-  const _PhotoButton({
-    required this.tooltip,
-    required this.onPressed,
-    required this.icon,
-    this.glyph,
-    this.size = AppPostsLayout.photoButton,
-  });
-
-  final String tooltip;
-  final VoidCallback onPressed;
-  final IconData icon;
-
-  /// Drawn instead of [icon] (the phone's Dz glyphs).
-  final Widget? glyph;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    onPressed: onPressed,
-    icon: glyph ?? Icon(icon),
-    style: IconButton.styleFrom(
-      minimumSize: Size.square(size),
-      backgroundColor: AppPhotoPanel.pill,
-      foregroundColor: AppColors.onPhotoBackground,
+      // X's back arrow on phones (the app has no Dz left arrow).
+      icon: phone ? Icons.arrow_back : Icons.close,
+      iconSize: phone ? AppIconSize.actionViewer : null,
     ),
   );
 }
@@ -394,6 +370,7 @@ class PostPhotoViewer extends StatefulWidget {
     this.enableHero = true,
     this.onZoomChanged,
     this.label,
+    this.pager,
   });
   final pb.PostView view;
 
@@ -428,6 +405,10 @@ class PostPhotoViewer extends StatefulWidget {
   /// Stands in the top row beside the counter on tablets and desktop (which
   /// Explore feed the post came from).
   final Widget? label;
+
+  /// The posts before and after, in Explore's viewer: two arrows on tablets
+  /// and desktop, and the up and down keys.
+  final ViewerPager? pager;
 
   @override
   State<PostPhotoViewer> createState() => _PostPhotoViewerState();
@@ -871,20 +852,22 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     // right-to-left language), so Previous sits at the start and its chevron
     // points toward the start.
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    Widget arrow(String tooltip, int offset, IconData icon) => Align(
-      alignment: offset < 0
-          ? AlignmentDirectional.centerStart
-          : AlignmentDirectional.centerEnd,
+    Widget edge(AlignmentGeometry side, Widget child) => Align(
+      alignment: side,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.smd),
-        child: _PhotoButton(
-          tooltip: tooltip,
-          onPressed: () => _move(offset),
-          icon: icon,
-          size: AppPostsLayout.viewerArrow,
-        ),
+        child: child,
       ),
     );
+    final next = !_zoomed && _currentIndex < media.length
+        ? ViewerRoundButton(
+            tooltip: 'Next image',
+            onPressed: () => _move(1),
+            icon: rtl ? Icons.chevron_left : Icons.chevron_right,
+            size: AppPostsLayout.viewerArrow,
+          )
+        : null;
+    final pager = _zoomed ? null : widget.pager;
     final hidden = pane && !_showDetails;
     // A phone on its side has no height for the thumbnails.
     final strip = media.length > 1 && !_short(context)
@@ -902,17 +885,22 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         fit: StackFit.expand,
         children: [
           if (!_zoomed && _currentIndex > 1)
-            arrow(
-              'Previous image',
-              -1,
-              rtl ? Icons.chevron_right : Icons.chevron_left,
+            edge(
+              AlignmentDirectional.centerStart,
+              ViewerRoundButton(
+                tooltip: 'Previous image',
+                onPressed: () => _move(-1),
+                icon: rtl ? Icons.chevron_right : Icons.chevron_left,
+                size: AppPostsLayout.viewerArrow,
+              ),
             ),
-          if (!_zoomed && _currentIndex < media.length)
-            arrow(
-              'Next image',
-              1,
-              rtl ? Icons.chevron_left : Icons.chevron_right,
-            ),
+          if (pager != null)
+            edge(
+              AlignmentDirectional.centerEnd,
+              ViewerPagerArrows(pager: pager, noun: 'post', middle: next),
+            )
+          else if (next != null)
+            edge(AlignmentDirectional.centerEnd, next),
           Align(
             alignment: Alignment.topCenter,
             child: ViewerTopBar(
@@ -923,7 +911,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
                 children: [
                   ?widget.label,
                   if (media.length > 1)
-                    ViewerCounter(index: _currentIndex, count: media.length),
+                    ViewerTitle('$_currentIndex of ${media.length}'),
                 ],
               ),
               actions: [
@@ -1276,11 +1264,17 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
       LogicalKeyboardKey.arrowRight => 1,
       _ => 0,
     };
-    final typing =
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<EditableText>() !=
-        null;
-    if (step == 0 || typing) return KeyEventResult.ignored;
+    if (viewerIsTyping) return KeyEventResult.ignored;
+    final turn = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp => widget.pager?.previous,
+      LogicalKeyboardKey.arrowDown => widget.pager?.next,
+      _ => null,
+    };
+    if (turn != null) {
+      turn();
+      return KeyEventResult.handled;
+    }
+    if (step == 0) return KeyEventResult.ignored;
     // The pages mirror in a right-to-left language: the left arrow then moves
     // to the next image.
     _move(Directionality.of(context) == TextDirection.rtl ? -step : step);

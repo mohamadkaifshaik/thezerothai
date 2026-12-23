@@ -1,10 +1,11 @@
 part of 'thread_screen.dart';
 
 class _ThreadBody extends StatefulWidget {
-  const _ThreadBody({required this.showMedia});
+  const _ThreadBody({required this.showMedia, this.belowPost});
 
   /// The opened post shows its photos and videos.
   final bool showMedia;
+  final Widget? belowPost;
 
   @override
   State<_ThreadBody> createState() => _ThreadBodyState();
@@ -48,6 +49,7 @@ class _ThreadBodyState extends State<_ThreadBody> {
     );
     final list = _ThreadList(
       showMedia: widget.showMedia,
+      belowPost: widget.belowPost,
       onReply: canReply ? _replyFocus.requestFocus : null,
       // Phones open the reply page (with photo, GIF and the post above); the
       // docked bar stays for a quick text reply. Wider windows focus the
@@ -71,12 +73,14 @@ class _ThreadBodyState extends State<_ThreadBody> {
 class _ThreadList extends StatefulWidget {
   const _ThreadList({
     required this.showMedia,
+    this.belowPost,
     this.onReply,
     this.replyOpensComposer = false,
     this.inlineComposer,
   });
 
   final bool showMedia;
+  final Widget? belowPost;
 
   /// Reply on the open post; null leaves the default (opens the post).
   final VoidCallback? onReply;
@@ -368,6 +372,7 @@ class _ThreadListState extends State<_ThreadList> {
                           ),
                         ),
                       ?widget.inlineComposer,
+                      ?widget.belowPost,
                       if (replies.isNotEmpty || state.hasMore)
                         _RepliesHeading(
                           count: replies.length,

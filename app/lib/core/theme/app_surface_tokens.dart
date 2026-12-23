@@ -108,6 +108,20 @@ abstract final class AppVideoViewer {
   static const double scrubHeight = 3;
   static const double scrubHeightActive = 12;
 
+  /// Tablets and desktop: the bar and the radius of its knob, at rest and
+  /// while dragged, in a band under the picture; the least width of the
+  /// controls under a tall clip; how long the pointer rests before the
+  /// controls of full screen fade.
+  static const double scrubHeightWide = 4;
+  static const double knob = 7;
+  static const double knobActive = 9;
+  static const double scrubBandWide = 20;
+  static const double controlsMinWidth = 440;
+  static const Duration idle = Duration(seconds: 3);
+
+  /// The next video's still, beside the clip.
+  static const Size nextStill = Size(104, 60);
+
   /// The control row: its height above the system inset, its glyphs, and
   /// the room each control takes (48 dp apart).
   static const double rowHeight = 44;

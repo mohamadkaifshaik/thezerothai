@@ -86,6 +86,14 @@ void main() {
     posts = _Posts();
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
     when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());
+    // The post beside the clip on a wide window: still loading.
+    when(
+      () => posts.getThread(
+        any(),
+        pageToken: any(named: 'pageToken'),
+        pageSize: any(named: 'pageSize'),
+      ),
+    ).thenAnswer((_) => Completer<pb.GetThreadResponse>().future);
     players = {};
   });
 
@@ -796,7 +804,7 @@ void main() {
       // One row: play, the scrubber, the time.
       final play = tester.getCenter(find.byTooltip('Pause video'));
       final seek = tester.getCenter(
-        find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Scrubber'),
+        find.byWidgetPredicate((w) => '${w.runtimeType}' == 'VideoScrubber'),
       );
       final time = tester.getCenter(find.text('-0:12'));
       expect((play.dy - seek.dy).abs(), lessThan(1));

@@ -27,7 +27,7 @@ final _initializing = Expando<Future<void>>();
 Future<void> initializeVideoOnce(VideoPlayerController player) =>
     _initializing[player] ??= player.initialize();
 
-/// Tells the phone video viewer about a clip's player: `live` true once it is
+/// Tells the video viewer about a clip's player: `live` true once it is
 /// ready (looping set, volume set, about to play), false as it goes away.
 typedef ViewerPlayerCallback = void Function(
   VideoPlayerController player,
@@ -44,7 +44,6 @@ class PostVideo extends StatefulWidget {
     this.previewController,
     this.startOnOpen = false,
     this.onOpen,
-    this.loop = false,
     this.labels = 0,
     this.communityReferenceStyle = false,
     this.onViewerPlayer,
@@ -60,14 +59,13 @@ class PostVideo extends StatefulWidget {
   final FreshLink? freshLink;
   final VideoPlayerController Function()? previewController;
   final VoidCallback? onOpen;
-  final bool loop;
   final bool startOnOpen;
   final int labels;
   final bool communityReferenceStyle;
   final String url;
   final Widget poster;
 
-  /// The phone video viewer draws the controls itself (the scrubber, the
+  /// The video viewer draws the controls itself (the scrubber, the
   /// control row, the AI chip and Save in its menu): with this set the clip
   /// is only the picture, and the viewer gets the player through it.
   final ViewerPlayerCallback? onViewerPlayer;
@@ -479,7 +477,7 @@ class _PostVideoState extends State<PostVideo>
       if (!mounted || player != _player) return;
       // Network initialization may outlast the browser's tap activation.
       // Start inline playback muted and let the sound button unmute it.
-      if (widget.loop || auto) await player.setLooping(true);
+      if (auto) await player.setLooping(true);
       if (!mounted || player != _player) return;
       if (widget.communityReferenceStyle) {
         await player.setVolume(_muted ? 0 : 1);
@@ -781,7 +779,7 @@ class _PostVideoState extends State<PostVideo>
           );
         }
         return ColoredBox(
-          color: widget.loop ? AppColors.photoBackground : colors.surface,
+          color: colors.surface,
           child: Stack(
             children: [
               Center(
@@ -793,9 +791,7 @@ class _PostVideoState extends State<PostVideo>
               Align(
                 alignment: Alignment.bottomCenter,
                 child: ColoredBox(
-                  color: widget.loop
-                      ? AppPalette.photoScrim
-                      : colors.surfaceContainerHigh,
+                  color: colors.surfaceContainerHigh,
                   child: Row(
                     children: [
                       AppIconButton(
@@ -807,15 +803,6 @@ class _PostVideoState extends State<PostVideo>
                         child: VideoProgressIndicator(
                           player,
                           allowScrubbing: true,
-                          // The viewer's bar in X's greys (not the default
-                          // red).
-                          colors: widget.loop
-                              ? const VideoProgressColors(
-                                  playedColor: AppVideoViewer.scrubPlayed,
-                                  bufferedColor: AppVideoViewer.scrubBuffered,
-                                  backgroundColor: AppVideoViewer.scrubTrack,
-                                )
-                              : const VideoProgressColors(),
                         ),
                       ),
                       AppIconButton(
