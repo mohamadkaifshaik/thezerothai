@@ -8,13 +8,14 @@ import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 
-/// X's Redact screen: drag over the photo to draw a [RedactBox]; tap a box to
-/// take it away. `Blur | Black box` at the bottom sets how every box is drawn
+/// The Redact tool: drag over the photo to draw a [RedactBox]; tap a box to
+/// take it away. `Blur | Black box` sets how every box is drawn
 /// ([PhotoEdit.redactStyle]). The boxes paint live and join the edit only on
-/// Done ([onDone]). X has no ✕ here: system back ([onCancel], called by the
-/// host's `PopScope`) drops them.
+/// Done ([onDone]); Cancel and system back ([onCancel]) drop them.
 class RedactMode extends StatefulWidget {
   const RedactMode({
     super.key,
@@ -121,60 +122,48 @@ class _RedactModeState extends State<RedactMode> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EditorTopBar(
-            title: 'Redact',
-            actionLabel: 'Done',
-            onAction: () => widget.onDone(
-              _base.withLook(layers: _layers, redactStyle: _style),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: EditorCanvas(
-                session: widget.session,
-                edit: _working(),
-                overlay: (context, viewport) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onTapUp: (d) => _tap(d, viewport),
-                  onPanStart: (d) => _start(d, viewport),
-                  onPanUpdate: (d) => _update(d, viewport),
-                  onPanEnd: (_) => _end(),
-                  onPanCancel: () => setState(() => _from = null),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Center(
-                // Shrinks on a narrow phone at a large text scale.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _StyleSwitch(
-                    style: _style,
-                    onChanged: (style) => setState(() => _style = style),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => EditorFrame(
+    title: 'Redact',
+    onCancel: widget.onCancel,
+    onDone: () =>
+        widget.onDone(_base.withLook(layers: _layers, redactStyle: _style)),
+    stage: EditorCanvas(
+      session: widget.session,
+      edit: _working(),
+      overlay: (context, viewport) => MouseRegion(
+        cursor: SystemMouseCursors.precise,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onTapUp: (d) => _tap(d, viewport),
+          onPanStart: (d) => _start(d, viewport),
+          onPanUpdate: (d) => _update(d, viewport),
+          onPanEnd: (_) => _end(),
+          onPanCancel: () => setState(() => _from = null),
+        ),
       ),
-    );
-  }
+    ),
+    panel: (context, wide) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EditorSection(
+          wide: wide,
+          label: 'Cover with',
+          child: _StyleSwitch(
+            style: _style,
+            onChanged: (style) => setState(() => _style = style),
+          ),
+        ),
+        EditorHint(
+          'Drag over anything you want to hide. Tap a box to remove it.',
+          wide: wide,
+        ),
+      ],
+    ),
+  );
 }
 
-/// X's `Blur | Black box` pill: the chosen half white with black text.
+/// The `Blur | Black box` pill: the chosen half white with black text.
 class _StyleSwitch extends StatelessWidget {
   const _StyleSwitch({required this.style, required this.onChanged});
 
@@ -190,13 +179,12 @@ class _StyleSwitch extends StatelessWidget {
         shape: StadiumBorder(),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           for (final (value, label) in const [
             (RedactStyle.blur, 'Blur'),
             (RedactStyle.box, 'Black box'),
           ])
-            _segment(value, label),
+            Expanded(child: _segment(value, label)),
         ],
       ),
     );
@@ -214,7 +202,7 @@ class _StyleSwitch extends StatelessWidget {
         onTap: () => onChanged(value),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           alignment: Alignment.center,
           decoration: ShapeDecoration(
             color: selected ? EditorColors.onButton : Colors.transparent,
@@ -223,6 +211,7 @@ class _StyleSwitch extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: selected ? EditorColors.background : EditorColors.onButton,
               fontSize: AppFontSize.row,

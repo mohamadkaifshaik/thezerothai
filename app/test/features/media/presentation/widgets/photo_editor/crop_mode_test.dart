@@ -4,8 +4,9 @@ import 'dart:ui' as ui;
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/crop_mode.dart';
-import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_controls.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/layer_painter.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +16,7 @@ import 'package:material_ui/material_ui.dart' show CustomPaint;
 import 'editor_harness.dart';
 
 /// X's Crop screen on the 80 x 60 test photo: presets, Rotate, the handles,
-/// the box's semantics actions, and ✕ / system back discarding.
+/// the box's semantics actions, and Cancel / system back discarding.
 void main() {
   Future<EditorHarness> openCrop(WidgetTester tester) async {
     final h = await openEditor(tester);
@@ -25,8 +26,11 @@ void main() {
     return h;
   }
 
-  Finder button(String label) =>
-      find.byWidgetPredicate((w) => w is EditorRoundButton && w.label == label);
+  Finder button(String label) => find.byWidgetPredicate(
+    (w) =>
+        (w is EditorChoice && w.label == label) ||
+        (w is AppPillButton && w.label == label),
+  );
 
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.tap(button(label));
@@ -47,7 +51,7 @@ void main() {
       expect(button(label), findsOneWidget, reason: label);
     }
     bool selected(String label) =>
-        tester.widget<EditorRoundButton>(button(label)).selected;
+        tester.widget<EditorChoice>(button(label)).selected;
     expect(selected('Original'), isTrue);
     expect(selected('Square'), isFalse);
     await tapButton(tester, 'Square');
@@ -92,10 +96,7 @@ void main() {
 
   testWidgets('Rotate is enabled without a collage', (tester) async {
     await openCrop(tester);
-    expect(
-      tester.widget<EditorRoundButton>(button('Rotate')).onPressed,
-      isNotNull,
-    );
+    expect(pillEnabled(tester, 'Rotate'), isTrue);
   });
 
   testWidgets('Rotate is disabled under a collage; the presets are not', (
@@ -114,11 +115,13 @@ void main() {
       ),
     );
     await tapAndSettle(tester, 'Crop');
-    void Function()? pressed(String label) =>
-        tester.widget<EditorRoundButton>(button(label)).onPressed;
-    expect(pressed('Rotate'), isNull);
+    expect(pillEnabled(tester, 'Rotate'), isFalse);
     for (final label in ['Original', 'Wide', 'Square']) {
-      expect(pressed(label), isNotNull, reason: label);
+      expect(
+        tester.widget<EditorChoice>(button(label)).onTap,
+        isNotNull,
+        reason: label,
+      );
     }
     await tester.tap(button('Rotate'));
     await settleEditor(tester);
@@ -205,7 +208,7 @@ void main() {
     expect(e.hasCrop, isTrue);
   });
 
-  testWidgets('✕ discards the changed box', (tester) async {
+  testWidgets('Cancel discards the changed box', (tester) async {
     final h = await openCrop(tester);
     await tapButton(tester, 'Square');
     await tapButton(tester, 'Cancel');
@@ -214,7 +217,7 @@ void main() {
     expect(h.result!.edit, PhotoEdit.none);
   });
 
-  testWidgets('system back in crop mode discards like ✕', (tester) async {
+  testWidgets('system back in crop mode discards like Cancel', (tester) async {
     final h = await openCrop(tester);
     await tapButton(tester, 'Square');
     await tester.binding.handlePopRoute();

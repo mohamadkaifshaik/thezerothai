@@ -8,18 +8,18 @@ import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 import 'layer_painter.dart';
 
-/// X's Text screen: the photo with the text being typed over it, the colour,
-/// style, emoji and size controls on the left and the font chips on the
-/// right.
+/// The Text tool: the photo with the text being typed over it, and its font,
+/// colour, style, size and emoji, off the photo.
 ///
 /// [editing] is the index in the session's layers of the [TextLayer] being
 /// edited; without it Done adds a new layer, centred on the visible area.
-/// Done with blank text removes the edited layer, or adds nothing. X has no
-/// ✕ here: system back ([onCancel], called by the host's `PopScope`) drops the
-/// changes.
+/// Done with blank text removes the edited layer, or adds nothing. Cancel and
+/// system back ([onCancel], called by the host's `PopScope`) drop the changes.
 /// Draws a picture and stacks `field` over it (see [TextMode.over]).
 typedef TextCanvasBuilder = Widget Function(
   BuildContext context,
@@ -75,9 +75,6 @@ class TextModeState extends State<TextMode> {
     ..addListener(_changed);
   final _focus = FocusNode();
 
-  /// The colour rail is open in place of the controls.
-  bool _palette = false;
-
   /// The emoji panel shows in place of the keyboard.
   bool _emoji = false;
 
@@ -85,15 +82,9 @@ class TextModeState extends State<TextMode> {
   /// which clears its selection.
   TextSelection _emojiAt = const TextSelection.collapsed(offset: -1);
 
-  static const _white = 0xffffffff;
-
   /// The room the caret takes beside the text in a [TextField] (its width
   /// and gap), so the field wraps where the painter does.
   static const double _caret = 3;
-
-  /// The left rail's three buttons, and the least room left for the slider.
-  static const double _button = 44;
-  static const double _sliderMin = 72;
 
   /// The emoji panel's height.
   static const double _emojiHeight = EmojiPanel.defaultHeight;
@@ -172,74 +163,91 @@ class TextModeState extends State<TextMode> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final keyboard = _emoji ? 0.0 : MediaQuery.viewInsetsOf(context).bottom;
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EditorTopBar(title: 'Text', actionLabel: 'Done', onAction: _done),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // In the phone sheet the keyboard has already lifted (and
-                // shrunk) the editor, so the inset here is 0. A host that
-                // leaves the keyboard over the canvas gets the field and the
-                // rails kept in the room above it.
-                final room = Size(
-                  constraints.maxWidth,
-                  math.max(0, constraints.maxHeight - keyboard),
-                );
-                final rail = math.max(0.0, room.height - 16);
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: switch (widget.session) {
-                        final session? => EditorCanvas(
-                          session: session,
-                          hidden: _original,
-                          overlay: (context, viewport) =>
-                              _field(viewport, room),
-                        ),
-                        null => widget.canvas!(
-                          context,
-                          (context, viewport) => _field(viewport, room),
-                        ),
-                      },
-                    ),
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      width: _button,
-                      height: rail,
-                      // Taps on the controls are not taps outside the field
-                      // (which unfocus it on web and desktop).
-                      child: TextFieldTapRegion(
-                        child: _palette ? _colours() : _controls(rail),
-                      ),
-                    ),
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      width: _button,
-                      height: rail,
-                      child: TextFieldTapRegion(
-                        child: SingleChildScrollView(child: _fonts()),
-                      ),
-                    ),
-                  ],
-                );
-              },
+  Widget build(BuildContext context) => EditorFrame(
+    title: 'Text',
+    onCancel: widget.onCancel,
+    onDone: _done,
+    stage: LayoutBuilder(
+      builder: (context, constraints) => switch (widget.session) {
+        final session? => EditorCanvas(
+          session: session,
+          hidden: _original,
+          overlay: (context, viewport) => _field(viewport, constraints.biggest),
+        ),
+        null => widget.canvas!(
+          context,
+          (context, viewport) => _field(viewport, constraints.biggest),
+        ),
+      },
+    ),
+    // Taps on the controls are not taps outside the field (which unfocus it
+    // on web and desktop).
+    panel: (context, wide) => TextFieldTapRegion(child: _panel(wide)),
+  );
+
+  Widget _panel(bool wide) {
+    final size = EditorSizeSlider(
+      value: _style.size,
+      min: 0.03,
+      max: 0.3,
+      label: 'Text size',
+      tapered: true,
+      onChanged: (v) => _restyle((s) => s.copyWith(size: v)),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // On a phone the emoji take the place of the keyboard, and of these.
+        if (wide || !_emoji)
+          EditorSection(wide: wide, label: 'Font', child: _fonts(wide)),
+        if (wide || !_emoji)
+          EditorSection(
+            wide: wide,
+            label: 'Colour',
+            labelSpoken: false,
+            inset: false,
+            child: EditorSwatches(
+              label: 'Text colour',
+              wide: wide,
+              selected: _style.color,
+              onSelected: (argb) => _restyle((s) => s.copyWith(color: argb)),
             ),
           ),
-          if (_emoji)
-            SizedBox(
-              height: _emojiHeight,
-              child: TextFieldTapRegion(child: _emojiPanel()),
+        if (wide) ...[
+          EditorSection(wide: wide, label: 'Style', child: _looks(wide)),
+          EditorSection(
+            wide: wide,
+            label: 'Size',
+            labelSpoken: false,
+            child: size,
+          ),
+          EditorSection(
+            wide: wide,
+            child: EditorPill(
+              label: _emoji ? 'Close emoji' : 'Add emoji',
+              icon: Icons.sentiment_satisfied_alt,
+              onPressed: _toggleEmoji,
             ),
-        ],
-      ),
+          ),
+        ] else
+          EditorSection(
+            wide: wide,
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                _looks(wide),
+                Expanded(child: size),
+                EditorRoundButton(
+                  icon: Icons.sentiment_satisfied_alt,
+                  label: 'Emoji',
+                  selected: _emoji,
+                  onPressed: _toggleEmoji,
+                ),
+              ],
+            ),
+          ),
+        if (_emoji) SizedBox(height: _emojiHeight, child: _emojiPanel()),
+      ],
     );
   }
 
@@ -308,118 +316,92 @@ class TextModeState extends State<TextMode> {
     );
   }
 
-  Widget _colours() {
-    final i = kEditorPalette.indexWhere((c) => c.argb == _style.color);
-    return PaletteRail(
-      selected: i < 0 ? null : i,
-      onSelected: (i) =>
-          _restyle((s) => s.copyWith(color: kEditorPalette[i].argb)),
-      onClose: () => setState(() => _palette = false),
-    );
-  }
-
-  /// `Text colour`, `Text style`, `Emoji` and, with room, `Text size`.
-  Widget _controls(double height) {
-    final look = resolveTextLook(_style);
-    final buttons = [
-      _RailButton(
-        label: 'Text colour',
-        onTap: () => setState(() => _palette = true),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: EditorColors.onButton, width: 2),
-          // X shows a colour wheel until a colour is picked.
-          color: _style.color == _white ? null : Color(_style.color),
-          gradient: _style.color == _white
-              ? AppGradients.colourWheel(
-                  colors: [
-                    for (final c in kEditorPalette.skip(2)) Color(c.argb),
-                    Color(kEditorPalette[2].argb),
-                  ],
-                )
-              : null,
-        ),
-      ),
-      _RailButton(
-        label: 'Text style',
-        onTap: () => _restyle((s) => s.copyWith(look: s.look.next)),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: look.background ?? EditorColors.button,
-          border: Border.all(color: EditorColors.onButton, width: 1.5),
-        ),
-        child: Text(
-          'AA',
-          style: TextStyle(
-            color: look.text,
-            fontSize: AppFontSize.caption,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-      _RailButton(
-        label: 'Emoji',
-        onTap: _toggleEmoji,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _emoji ? EditorColors.accent : EditorColors.button,
-        ),
-        child: const Icon(
-          Icons.sentiment_satisfied_alt,
-          size: 20,
-          color: EditorColors.onButton,
-        ),
-      ),
-    ];
-    if (height < 3 * _button + _sliderMin) {
-      return SingleChildScrollView(child: Column(children: buttons));
-    }
-    return Column(
-      children: [
-        ...buttons,
-        const SizedBox(height: 8),
-        Expanded(
-          child: EditorSizeSlider(
-            value: _style.size,
-            min: 0.03,
-            max: 0.3,
-            label: 'Text size',
-            tapered: true,
-            onChanged: (v) => _restyle((s) => s.copyWith(size: v)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The four font chips, each `Aa` in its font; the selected one blue.
-  Widget _fonts() {
-    return Column(
-      children: [
-        for (final font in TextFont.values)
-          _RailButton(
-            label: font.label,
-            selected: font == _style.font,
-            onTap: () => _restyle((s) => s.copyWith(font: font)),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: font == _style.font
-                  ? EditorColors.accent
-                  : EditorColors.button,
+  /// The four fonts, each named in itself.
+  Widget _fonts(bool wide) => LayoutBuilder(
+    builder: (context, box) {
+      const gap = AppSpacing.sm;
+      final across = wide ? 2 : TextFont.values.length;
+      final width = (box.maxWidth - gap * (across - 1)) / across;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final font in TextFont.values)
+            SizedBox(
+              width: width - 0.01,
+              child: EditorChoice(
+                label: font.label,
+                selected: font == _style.font,
+                onTap: () => _restyle((s) => s.copyWith(font: font)),
+                height: wide ? 52 : 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      font.label,
+                      maxLines: 1,
+                      style:
+                          textStyleFor(
+                            TextLayer('', font: font, look: TextLook.plain),
+                            1,
+                          ).copyWith(
+                            fontSize: AppFontSize.label,
+                            color: EditorColors.onButton,
+                          ),
+                    ),
+                  ),
+                ),
+              ),
             ),
+        ],
+      );
+    },
+  );
+
+  /// The three styles side by side, each in the chosen colour.
+  Widget _looks(bool wide) {
+    Widget choice(TextLook look) {
+      final colours = resolveTextLook(_style.copyWith(look: look));
+      return EditorChoice(
+        label: switch (look) {
+          TextLook.filled => 'Filled',
+          TextLook.plain => 'Plain',
+          TextLook.inverse => 'Inverse',
+        },
+        selected: look == _style.look,
+        onTap: () => _restyle((s) => s.copyWith(look: look)),
+        height: 44,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colours.background,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             child: Text(
               'Aa',
               textScaler: TextScaler.noScaling,
-              style:
-                  textStyleFor(
-                    TextLayer('Aa', font: font, look: TextLook.plain),
-                    1,
-                  ).copyWith(
-                    fontSize: AppFontSize.label,
-                    color: EditorColors.onButton,
-                  ),
+              style: TextStyle(
+                color: colours.text,
+                fontSize: AppFontSize.body,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+      spacing: AppSpacing.sm,
+      children: [
+        for (final look in TextLook.values)
+          if (wide)
+            Expanded(child: choice(look))
+          else
+            SizedBox(width: 50, child: choice(look)),
       ],
     );
   }
@@ -431,7 +413,7 @@ class TextModeState extends State<TextMode> {
     _emojiAt = _controller.selection;
   }
 
-  /// X's emoji panel, dark as X's.
+  /// The emoji panel, dark as the editor.
   Widget _emojiPanel() => EmojiPanel(
     onSelected: _insert,
     height: _emojiHeight,
@@ -443,51 +425,4 @@ class TextModeState extends State<TextMode> {
       skinToneIndicator: EditorColors.disabledPill,
     ),
   );
-}
-
-/// A 44 dp touch target round a 34 dp circle, announced as [label].
-class _RailButton extends StatelessWidget {
-  const _RailButton({
-    required this.label,
-    required this.onTap,
-    required this.decoration,
-    this.selected = false,
-    this.child,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final BoxDecoration decoration;
-  final bool selected;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Center(
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: decoration,
-                alignment: Alignment.center,
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -9,13 +9,15 @@ import '../../../domain/photo_edit.dart';
 import '../../../domain/photo_look.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 
-/// X's Filters screen: the photo, previewed live, over the `Intensity`
-/// slider (for any filter but None) and a row of the 15 [PhotoFilter]s, each
-/// a thumbnail of the photo in that filter. Choosing a new filter puts the
-/// intensity back to 1. Done ([onDone]) applies it; X has no ✕ here, and
-/// system back ([onCancel], called by the host's `PopScope`) drops it.
+/// The Filters tool: the photo, previewed live, the `Intensity` slider (for
+/// any filter but None) and the 15 [PhotoFilter]s, each a thumbnail of the
+/// photo in that filter: a row that scrolls on a phone, three across beside
+/// the picture. Choosing a new filter puts the intensity back to 1. Done
+/// ([onDone]) applies it; Cancel and system back ([onCancel]) drop it.
 class FiltersMode extends StatefulWidget {
   const FiltersMode({
     super.key,
@@ -46,7 +48,7 @@ class _FiltersModeState extends State<FiltersMode> {
   static const double _thumbSide = 96;
 
   /// A thumbnail tile's size.
-  static const double _tile = 64;
+  static const double _tile = 72;
 
   @override
   void initState() {
@@ -101,72 +103,57 @@ class _FiltersModeState extends State<FiltersMode> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EditorTopBar(
-            title: 'Filters',
-            actionLabel: 'Done',
-            onAction: () => widget.onDone(_working()),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: EditorCanvas(session: widget.session, edit: _working()),
+  Widget build(BuildContext context) => EditorFrame(
+    title: 'Filters',
+    onCancel: widget.onCancel,
+    onDone: () => widget.onDone(_working()),
+    stage: EditorCanvas(session: widget.session, edit: _working()),
+    panel: (context, wide) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_filter != PhotoFilter.none)
+          EditorSection(
+            wide: wide,
+            label: 'Intensity',
+            labelSpoken: false,
+            value: '${(_intensity * 100).round()}',
+            labelOnPhone: true,
+            child: EditorSizeSlider(
+              value: _intensity,
+              min: 0,
+              max: 1,
+              label: 'Intensity',
+              onChanged: (value) => setState(() => _intensity = value),
             ),
           ),
-          if (_filter != PhotoFilter.none) _intensitySlider(),
-          SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final filter in PhotoFilter.values) _tileOf(filter),
-                ],
-              ),
+        if (wide)
+          LayoutBuilder(
+            builder: (context, box) => Wrap(
+              runSpacing: AppSpacing.smd,
+              children: [
+                for (final filter in PhotoFilter.values)
+                  _tileOf(filter, box.maxWidth / 3 - 0.01, _tile),
+              ],
+            ),
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smd),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final filter in PhotoFilter.values)
+                  _tileOf(filter, _tile + 14, _tile),
+              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 
-  Widget _intensitySlider() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-      // One control: the slider, named by its text.
-      child: MergeSemantics(
-        child: Row(
-          children: [
-            const Text(
-              'Intensity',
-              style: TextStyle(
-                color: EditorColors.onButton,
-                fontSize: AppFontSize.body,
-              ),
-            ),
-            Expanded(
-              child: Slider(
-                value: _intensity,
-                onChanged: (value) => setState(() => _intensity = value),
-                activeColor: EditorColors.accent,
-                inactiveColor: EditorColors.button,
-                thumbColor: EditorColors.onButton,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _tileOf(PhotoFilter filter) {
+  /// One filter in a [width] wide place, its picture [height] tall.
+  Widget _tileOf(PhotoFilter filter, double width, double height) {
     final selected = filter == _filter;
     final thumb = _thumb;
     return Semantics(
@@ -181,19 +168,20 @@ class _FiltersModeState extends State<FiltersMode> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: SizedBox(
-            width: _tile + 6,
+            width: width - 8,
             child: Column(
               children: [
                 Container(
-                  width: _tile + 6,
-                  height: _tile + 6,
+                  width: width - 8,
+                  height: height + 6,
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(AppRadius.thumb),
                     border: Border.all(
                       color: selected
                           ? EditorColors.accent
                           : Colors.transparent,
-                      width: 3,
+                      width: 2,
                     ),
                   ),
                   child: ClipRRect(

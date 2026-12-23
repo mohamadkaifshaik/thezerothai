@@ -11,21 +11,23 @@ import '../../../domain/photo_edit.dart';
 import 'collage_geometry.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 import 'layer_painter.dart';
 
-/// X's Collage screen: the edited photo in the first cell of a layout, a `+`
-/// (`Add photo`) in each empty cell, `Divider colour` at the top left and
-/// the five layouts along the bottom. Done ([onDone]) is enabled once every
-/// cell has a photo; it replaces any earlier [CollageLayer] and shows the
+/// The Collage tool: the edited photo in the first cell of a layout, a `+`
+/// (`Add photo`) in each empty cell, the five layouts and the divider's
+/// colours. Done ([onDone]) is enabled once every cell has a photo (a line
+/// says how many are missing); it replaces any earlier [CollageLayer] and shows the
 /// whole photo again ([kFullCrop]). The other layers move with the picture
 /// they are on into its new cell ([pinLayersToCollage]), in the preview
 /// too. Which picture that is comes from the cell each layer recorded at
 /// the last collage (a layer on the photo can lie over another cell, on
 /// the part of the photo the cover crop cuts away), or, for a layer made,
 /// or moved by hand, since, from the cell it lies in. So a redaction stays on what it hides;
-/// it is dropped only with an added image the new layout leaves out. The
-/// ✕ and system back ([onCancel]) drop the changes.
+/// it is dropped only with an added image the new layout leaves out. Cancel
+/// and system back ([onCancel]) drop the changes.
 ///
 /// [pickImage] gives one shrunk image, or null (cancelled, failed, or a
 /// pick already running; the host says why when it matters).
@@ -66,7 +68,6 @@ class _CollageModeState extends State<CollageMode> {
   /// the state.
   final LayerImages _decoded = LinkedHashMap.identity();
 
-  bool _palette = false;
   bool _disposed = false;
 
   static final _log = Logger('media.photo_editor');
@@ -82,11 +83,6 @@ class _CollageModeState extends State<CollageMode> {
   static List<Uint8List?> _fit(List<Uint8List?> images, CollageLayout layout) {
     final kept = images.whereType<Uint8List>().take(layout.cells - 1).toList();
     return [...kept, for (var i = kept.length; i < layout.cells - 1; i++) null];
-  }
-
-  int? get _dividerIndex {
-    final i = kEditorPalette.indexWhere((c) => c.argb == _divider);
-    return i < 0 ? null : i;
   }
 
   bool get _full => _slots.every((s) => s != null);
@@ -192,79 +188,73 @@ class _CollageModeState extends State<CollageMode> {
     final LayerImages images = LinkedHashMap.identity()
       ..addAll(widget.session.images)
       ..addAll(_decoded);
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
+    final missing = _slots.where((s) => s == null).length;
+    return EditorFrame(
+      title: 'Collage',
+      onCancel: widget.onCancel,
+      onDone: _full && _sizesKnown ? _done : null,
+      stage: EditorCanvas(
+        session: widget.session,
+        edit: _working([for (final s in _slots) s ?? _none]),
+        images: images,
+        overlay: (context, viewport) => _cells(viewport),
+      ),
+      panel: (context, wide) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EditorTopBar(
-            leading: [
-              EditorRoundButton(
-                icon: Icons.close,
-                label: 'Cancel',
-                onPressed: widget.onCancel,
-              ),
-            ],
-            title: 'Collage',
-            actionLabel: 'Done',
-            onAction: _full && _sizesKnown ? _done : null,
-          ),
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: EditorCanvas(
-                      session: widget.session,
-                      edit: _working([for (final s in _slots) s ?? _none]),
-                      images: images,
-                      overlay: (context, viewport) => _cells(viewport),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  bottom: 8,
-                  width: 44,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: _palette
-                        ? PaletteRail(
-                            selected: _dividerIndex,
-                            onSelected: (i) => setState(
-                              () => _divider = kEditorPalette[i].argb,
+          EditorSection(
+            wide: wide,
+            label: 'Layout',
+            child: LayoutBuilder(
+              builder: (context, box) {
+                const gap = 10.0;
+                final across = wide ? 3 : CollageLayout.values.length;
+                final width = (box.maxWidth - gap * (across - 1)) / across;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final layout in CollageLayout.values)
+                      SizedBox(
+                        width: width - 0.01,
+                        child: EditorChoice(
+                          label: layout.label,
+                          selected: layout == _layout,
+                          onTap: () => _choose(layout),
+                          height: 62,
+                          child: CustomPaint(
+                            size: const Size.square(34),
+                            painter: _LayoutIcon(
+                              layout: layout,
+                              selected: layout == _layout,
                             ),
-                            onClose: () => setState(() => _palette = false),
-                          )
-                        : _DividerButton(
-                            onTap: () => setState(() => _palette = true),
                           ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final layout in CollageLayout.values)
-                    Flexible(
-                      child: _LayoutButton(
-                        layout: layout,
-                        selected: layout == _layout,
-                        onTap: () => _choose(layout),
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
+          EditorSection(
+            wide: wide,
+            label: 'Divider colour',
+            labelSpoken: false,
+            labelOnPhone: true,
+            inset: false,
+            child: EditorSwatches(
+              label: 'Divider colour',
+              wide: wide,
+              selected: _divider,
+              onSelected: (argb) => setState(() => _divider = argb),
+            ),
+          ),
+          if (missing > 0)
+            EditorHint(
+              'Add $missing more ${missing == 1 ? 'photo' : 'photos'} to '
+              'finish.',
+              wide: wide,
+            ),
         ],
       ),
     );
@@ -289,11 +279,25 @@ class _CollageModeState extends State<CollageMode> {
                   onTap: () => _pick(i),
                   child: const ColoredBox(
                     color: _empty,
-                    child: Center(
-                      child: Icon(
-                        Icons.add,
-                        size: 40,
-                        color: AppPhotoEditor.emptyCellIcon,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.add,
+                            size: 40,
+                            color: AppPhotoEditor.emptyCellIcon,
+                          ),
+                          Text(
+                            'Add photo',
+                            style: TextStyle(
+                              color: EditorColors.label,
+                              fontSize: AppFontSize.label,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -305,94 +309,7 @@ class _CollageModeState extends State<CollageMode> {
   }
 }
 
-/// `Divider colour`: X's colour wheel, ringed white.
-class _DividerButton extends StatelessWidget {
-  const _DividerButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Divider colour',
-      excludeFromSemantics: true,
-      child: Semantics(
-        button: true,
-        label: 'Divider colour',
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Center(
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: EditorColors.onButton, width: 2),
-                  gradient: AppGradients.colourWheel(
-                    colors: [
-                      for (final c in kEditorPalette.skip(2)) Color(c.argb),
-                      Color(kEditorPalette[2].argb),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One layout: a small drawing of its cells, white and ringed when chosen.
-class _LayoutButton extends StatelessWidget {
-  const _LayoutButton({
-    required this.layout,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final CollageLayout layout;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: layout.label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Container(
-            width: 60,
-            height: 60,
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.thumb),
-              border: Border.all(
-                color: selected ? EditorColors.onButton : EditorColors.button,
-                width: selected ? 3 : 2,
-              ),
-            ),
-            child: CustomPaint(
-              painter: _LayoutIcon(layout: layout, selected: selected),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// A small drawing of a layout's cells, white when it is chosen.
 class _LayoutIcon extends CustomPainter {
   const _LayoutIcon({required this.layout, required this.selected});
 

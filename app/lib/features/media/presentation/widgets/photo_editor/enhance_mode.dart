@@ -5,11 +5,13 @@ import '../../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
+import 'editor_controls.dart';
+import 'editor_frame.dart';
 import 'editor_session.dart';
 
-/// X's Enhance screen: the photo, previewed live, over a card with the
-/// `Auto-enhance` switch. Done ([onDone]) applies it; X has no ✕ here, and
-/// system back ([onCancel], called by the host's `PopScope`) drops it.
+/// The Enhance tool: the photo, previewed live, with the `Auto-enhance`
+/// switch. Done ([onDone]) applies it; Cancel and system back ([onCancel])
+/// drop it.
 class EnhanceMode extends StatefulWidget {
   const EnhanceMode({
     super.key,
@@ -32,51 +34,13 @@ class _EnhanceModeState extends State<EnhanceMode> {
   PhotoEdit _working() => widget.session.edit.withLook(enhance: _enhance);
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: EditorColors.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          EditorTopBar(
-            title: 'Enhance',
-            actionLabel: 'Done',
-            onAction: () => widget.onDone(_working()),
-          ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: EditorCanvas(
-                        session: widget.session,
-                        edit: _working(),
-                      ),
-                    ),
-                  ),
-                  // At most half the room: at a large text scale on a small
-                  // phone the card scrolls rather than hide the photo.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight / 2,
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      minimum: const EdgeInsets.all(16),
-                      child: SingleChildScrollView(child: _card()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EditorFrame(
+    title: 'Enhance',
+    onCancel: widget.onCancel,
+    onDone: () => widget.onDone(_working()),
+    stage: EditorCanvas(session: widget.session, edit: _working()),
+    panel: (context, wide) => EditorSection(wide: wide, child: _card()),
+  );
 
   /// The switch row, read and toggled as one control (like a
   /// `SwitchListTile`).
@@ -91,6 +55,7 @@ class _EnhanceModeState extends State<EnhanceMode> {
           icon: null,
           title: 'Auto-enhance',
           subtitle: 'Automatically adjust brightness, contrast, and colour.',
+          subtitleMaxLines: null,
           toggled: _enhance,
           onTap: () => setState(() => _enhance = !_enhance),
         ),

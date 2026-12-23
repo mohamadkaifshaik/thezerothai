@@ -486,9 +486,10 @@ void main() {
     expect(look(0xffffffff, TextLook.filled), (text: white, background: black));
     expect(look(0xffff3b30, TextLook.plain), (text: red, background: null));
     expect(look(0xffff3b30, TextLook.inverse), (text: red, background: white));
+    // White text's Filled is on black, so its Inverse is black on white.
     expect(look(0xffffffff, TextLook.inverse), (
-      text: white,
-      background: black,
+      text: black,
+      background: white,
     ));
   });
 

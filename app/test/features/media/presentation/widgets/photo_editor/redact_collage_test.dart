@@ -49,13 +49,6 @@ class _Picker implements ImagePickerService {
 
 /// X's Redact, Add photo and Collage, on the 80 x 60 test photo.
 void main() {
-  Future<void> more(WidgetTester tester, String item) async {
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(item));
-    await tester.pumpAndSettle();
-  }
-
   /// Lets the pick's shrink (an isolate) and the decodes finish.
   Future<void> settlePick(WidgetTester tester) =>
       settleEditor(tester, rounds: 40);
@@ -86,29 +79,27 @@ void main() {
     tester,
   ) async {
     await openEditor(tester, width: 320, height: 568, scale: 2);
-    await more(tester, 'Redact');
+    await openTool(tester, 'Redact');
     await tester.tap(find.text('Black box'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tapAndSettle(tester, 'Done');
-    await tester.tap(find.text('More'));
-    await tester.pumpAndSettle();
-    // The sheet scrolls at this size.
-    await tester.ensureVisible(find.text('Collage'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Collage'));
-    await tester.pumpAndSettle();
+    await openTool(tester, 'Collage');
     expect(find.text('Edit image'), findsNothing);
-    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   group('Redact', () {
     Future<Rect> openRedact(WidgetTester tester) async {
-      await more(tester, 'Redact');
+      await openTool(tester, 'Redact');
       expect(find.text('Redact'), findsOneWidget);
-      // X has no ✕ in Redact.
-      expect(find.byIcon(Icons.close), findsNothing);
+      expect(
+        find.text(
+          'Drag over anything you want to hide. Tap a box to remove it.',
+        ),
+        findsOneWidget,
+      );
       return photoRect(tester);
     }
 
@@ -219,7 +210,7 @@ void main() {
   group('Add photo', () {
     testWidgets('adds a shrunk PhotoLayer in the middle', (tester) async {
       final h = await openEditor(tester, picker: _Picker());
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       await settlePick(tester);
       expect(find.text('Edit image'), findsOneWidget);
       final semantics = tester.ensureSemantics();
@@ -258,7 +249,7 @@ void main() {
         picker: _Picker(),
         initial: const PhotoEdit(left: 0.5, top: 0.2, right: 1, bottom: 0.6),
       );
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       await settlePick(tester);
       await tapAndSettle(tester, 'Next');
       final layer = h.result!.edit.layers.single as PhotoLayer;
@@ -271,7 +262,7 @@ void main() {
     ) async {
       final picker = _Picker()..gate = Completer<void>();
       final h = await openEditor(tester, picker: picker);
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       expect(picker.calls, 1);
       for (final button in tester.widgetList<EditorToolButton>(
         find.byType(EditorToolButton),
@@ -297,7 +288,7 @@ void main() {
 
     testWidgets('a cancelled pick does nothing', (tester) async {
       final h = await openEditor(tester, picker: _Picker()..empty = true);
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       await settlePick(tester);
       expect(find.byType(SnackBar), findsNothing);
       await tapAndSettle(tester, 'Next');
@@ -308,7 +299,7 @@ void main() {
       tester,
     ) async {
       final h = await openEditor(tester, picker: _Picker()..broken = true);
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       await settlePick(tester);
       expect(find.text("Can't use that photo."), findsOneWidget);
       await tapAndSettle(tester, 'Next');
@@ -317,7 +308,7 @@ void main() {
 
     testWidgets('a picker failure says the same', (tester) async {
       await openEditor(tester, picker: _Picker()..error = Exception('denied'));
-      await more(tester, 'Add photo');
+      await openTool(tester, 'Add photo');
       await settlePick(tester);
       expect(find.text("Can't use that photo."), findsOneWidget);
       expect(find.text('Edit image'), findsOneWidget);
@@ -346,9 +337,10 @@ void main() {
         picker: _Picker(),
         initial: const PhotoEdit(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
       );
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       expect(find.text('Collage'), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Add 1 more photo to finish.'), findsOneWidget);
       final semantics = tester.ensureSemantics();
       for (final layout in CollageLayout.values) {
         expect(find.bySemanticsLabel(layout.label), findsOneWidget);
@@ -387,14 +379,13 @@ void main() {
       tester,
     ) async {
       final h = await openEditor(tester, picker: _Picker());
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       final semantics = tester.ensureSemantics();
       await tapLabel(tester, 'Grid of four photos');
       await fillCell(tester);
       await fillCell(tester);
       await tapLabel(tester, 'Two photos stacked');
       expect(find.bySemanticsLabel('Add photo'), findsNothing);
-      await tapLabel(tester, 'Divider colour');
       await tapLabel(tester, 'Blue');
       semantics.dispose();
       final edit = await doneAndNext(tester, h);
@@ -408,13 +399,13 @@ void main() {
       tester,
     ) async {
       final h = await openEditor(tester, picker: _Picker());
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       final semantics = tester.ensureSemantics();
       await tapLabel(tester, 'Two photos stacked');
       await fillCell(tester);
       await tapLabel(tester, 'Done');
       await settleEditor(tester);
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       expect(
         tester.getSemantics(find.bySemanticsLabel('Two photos stacked')),
         isSemantics(isSelected: true, hasSelectedState: true, isButton: true),
@@ -430,15 +421,15 @@ void main() {
       expect(collage.images, hasLength(2));
     });
 
-    testWidgets('the ✕ and system back drop the collage', (tester) async {
+    testWidgets('Cancel and system back drop the collage', (tester) async {
       final h = await openEditor(tester, picker: _Picker());
       final semantics = tester.ensureSemantics();
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       await fillCell(tester);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Edit image'), findsOneWidget);
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       await fillCell(tester);
       await tester.binding.handlePopRoute();
       await settleEditor(tester);
@@ -452,7 +443,7 @@ void main() {
       final picker = _Picker()..gate = Completer<void>();
       await openEditor(tester, picker: picker);
       final semantics = tester.ensureSemantics();
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       await tester.tap(find.bySemanticsLabel('Add photo'));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Add photo'));
@@ -469,7 +460,7 @@ void main() {
     ) async {
       await openEditor(tester, picker: _Picker()..broken = true);
       final semantics = tester.ensureSemantics();
-      await more(tester, 'Collage');
+      await openTool(tester, 'Collage');
       await fillCell(tester);
       expect(find.text("Can't use that photo."), findsOneWidget);
       expect(find.bySemanticsLabel('Add photo'), findsOneWidget);
@@ -514,7 +505,7 @@ void main() {
           initial: const PhotoEdit(layers: [centre, cutAway]),
         );
         final semantics = tester.ensureSemantics();
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         // The preview already shows them moved.
         expectBoxes(previewed(tester)!.layers, CollageLayout.sideBySide);
         await fillCell(tester);
@@ -544,12 +535,12 @@ void main() {
           initial: const PhotoEdit(layers: [centre, cutAway]),
         );
         final semantics = tester.ensureSemantics();
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await fillCell(tester);
         await tapLabel(tester, 'Done');
         await settleEditor(tester);
 
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await tapLabel(tester, 'Two photos stacked');
         expectBoxes(previewed(tester)!.layers, CollageLayout.stacked);
         await tapLabel(tester, 'Grid of four photos');
@@ -574,12 +565,12 @@ void main() {
           initial: const PhotoEdit(layers: [partly]),
         );
         final semantics = tester.ensureSemantics();
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await fillCell(tester);
         await tapLabel(tester, 'Done');
         await settleEditor(tester);
         // Stacked shows the photo's full width.
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await tapLabel(tester, 'Two photos stacked');
         semantics.dispose();
         final edit = await doneAndNext(tester, h);
@@ -609,13 +600,13 @@ void main() {
           initial: const PhotoEdit(layers: [hidden]),
         );
         final semantics = tester.ensureSemantics();
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await fillCell(tester);
         await tapLabel(tester, 'Done');
         await settleEditor(tester);
         // Stacked shows the photo's full width: the box must still hide
         // photo x 0.8..0.95, y 0.4..0.6, not move over the added image.
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await tapLabel(tester, 'Two photos stacked');
         expectBox(
           previewed(tester)!.layers.whereType<RedactBox>().single,
@@ -644,13 +635,13 @@ void main() {
             CollageFit.cover(collageCells(layout, size)[1], added, size);
         final h = await openEditor(tester, picker: _Picker());
         final semantics = tester.ensureSemantics();
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await fillCell(tester);
         await tapLabel(tester, 'Done');
         await settleEditor(tester);
 
         // Redact the middle of the added image, in cell 2 of side by side.
-        await more(tester, 'Redact');
+        await openTool(tester, 'Redact');
         final photo = photoRect(tester);
         final middle = cell2(CollageLayout.sideBySide)
             .toCanvas((x: 0.5, y: 0.5));
@@ -666,7 +657,7 @@ void main() {
         await tapLabel(tester, 'Done');
         await settleEditor(tester);
 
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         await tapLabel(tester, 'Two photos stacked');
         final moved = remap(
           box,
@@ -697,7 +688,7 @@ void main() {
           picker: _Picker(),
           initial: const PhotoEdit(quarterTurns: 3, layers: [box]),
         );
-        await more(tester, 'Collage');
+        await openTool(tester, 'Collage');
         final semantics = tester.ensureSemantics();
         await fillCell(tester);
         semantics.dispose();

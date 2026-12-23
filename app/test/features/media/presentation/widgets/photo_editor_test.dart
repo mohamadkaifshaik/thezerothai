@@ -11,11 +11,11 @@ import 'photo_editor/editor_harness.dart';
 /// The X-style editor's main screen: the top bar, the tool row, Next, the ✕
 /// and system back with the Discard prompt.
 void main() {
-  testWidgets('shows X\'s title, Next and tool row', (tester) async {
+  testWidgets('shows the title, Next and the tools', (tester) async {
     await openEditor(tester);
     expect(find.text('Edit image'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
-    for (final label in ['Crop', 'Text', 'Draw', 'Blur', 'More']) {
+    for (final label in ['Crop', 'Text', 'Draw', 'Blur', 'Redact', 'Collage']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text('Grok'), findsNothing);

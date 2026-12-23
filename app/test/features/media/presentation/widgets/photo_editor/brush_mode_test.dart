@@ -45,8 +45,7 @@ void main() {
   ) async {
     final h = await openBrush(tester, 'Draw');
     expect(find.text('Draw'), findsOneWidget);
-    // X has no ✕ in Draw.
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.text('Cancel'), findsOneWidget);
     await stroke(tester);
     final edit = await doneAndNext(tester, h);
     expect(edit.layers, hasLength(1));
@@ -60,17 +59,17 @@ void main() {
     expect(edit.markup, isNotNull);
   });
 
-  testWidgets('Undo shows after a stroke and is gone once it is undone', (
+  testWidgets('Undo works after a stroke and is off once it is undone', (
     tester,
   ) async {
     final h = await openBrush(tester, 'Draw');
     final semantics = tester.ensureSemantics();
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     expect(find.bySemanticsLabel('Eraser'), findsOneWidget);
     await stroke(tester);
-    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    expect(pillEnabled(tester, 'Undo'), isTrue);
     await tapLabel(tester, 'Undo');
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     expect((await doneAndNext(tester, h)).layers, isEmpty);
     semantics.dispose();
   });
@@ -90,14 +89,12 @@ void main() {
   ) async {
     final h = await openBrush(tester, 'Draw');
     final semantics = tester.ensureSemantics();
-    await tapLabel(tester, 'Brush colour');
+    expect(find.bySemanticsLabel('Brush colour'), findsOneWidget);
     for (final colour in kEditorPalette) {
       expect(find.bySemanticsLabel(colour.name), findsOneWidget);
     }
     await tapLabel(tester, 'Blue');
     await stroke(tester);
-    // The rail stays open while drawing.
-    expect(find.bySemanticsLabel('Blue'), findsOneWidget);
     final edit = await doneAndNext(tester, h);
     expect((edit.layers.single as StrokeLayer).color, 0xff007aff);
     semantics.dispose();
@@ -160,9 +157,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     await stroke(tester);
-    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    expect(pillEnabled(tester, 'Undo'), isTrue);
     final edit = await doneAndNext(tester, h);
     final layer = edit.layers.single as PixelateStroke;
     expect(layer.width, 0.06);
@@ -191,9 +188,9 @@ void main() {
     await tapAndSettle(tester, 'Done');
 
     await tapAndSettle(tester, 'Blur');
-    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    expect(pillEnabled(tester, 'Undo'), isTrue);
     await tapLabel(tester, 'Undo');
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     final live = tester.widget<EditorCanvas>(find.byType(EditorCanvas)).edit!;
     expect(live.layers, isEmpty);
 
@@ -238,16 +235,16 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tapAndSettle(tester, 'Draw');
     await tapLabel(tester, 'Undo');
-    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    expect(pillEnabled(tester, 'Undo'), isTrue);
     await tapLabel(tester, 'Undo');
     // Only Blur's stroke and the text are left: no StrokeLayer to undo.
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     await tapAndSettle(tester, 'Done');
 
     await tapAndSettle(tester, 'Blur');
-    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    expect(pillEnabled(tester, 'Undo'), isTrue);
     await tapLabel(tester, 'Undo');
-    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect(pillEnabled(tester, 'Undo'), isFalse);
     expect((await doneAndNext(tester, h)).layers, [text]);
     semantics.dispose();
   });

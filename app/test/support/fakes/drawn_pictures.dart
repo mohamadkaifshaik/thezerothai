@@ -20,6 +20,9 @@ void useDrawnPictures() {
   );
 }
 
+/// The drawn landscape itself (a 4:3 PNG), for a screen that takes bytes.
+Uint8List get drawnPicture => _DrawnPictures._bytes;
+
 /// Decoding a picture takes real time, which a widget test does not have.
 Future<void> loadDrawnPictures(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
