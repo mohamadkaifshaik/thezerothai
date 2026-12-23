@@ -257,7 +257,7 @@ class SettingsTabletRig {
         ),
         GoRoute(
           path: AppRouter.areaPickerPath,
-          builder: (context, state) => const AreaPickerScreen(),
+          pageBuilder: (context, state) => AreaPickerPage.of(state),
         ),
         ShellRoute(
           builder: (context, state, child) => MainShell(

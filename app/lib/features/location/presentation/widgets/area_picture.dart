@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -72,14 +74,18 @@ class _AreaPainter extends CustomPainter {
 
   static const _board = Size(520, 240);
 
+  /// The marked part with a little air on both sides.
+  static const double _markWidth = 206;
+
   @override
   void paint(Canvas canvas, Size size) {
     final colors = dark ? AppAreaPicture.dark : AppAreaPicture.light;
     canvas.drawRect(Offset.zero & size, Paint()..color = colors.ground);
-    final scale = [
-      size.width / _board.width,
-      size.height / _board.height,
-    ].reduce((a, b) => a > b ? a : b);
+    // The board covers the box, but the marked part always fits across it.
+    final scale = math.min(
+      math.max(size.width / _board.width, size.height / _board.height),
+      size.width / _markWidth,
+    );
     canvas
       ..translate(
         (size.width - _board.width * scale) / 2,

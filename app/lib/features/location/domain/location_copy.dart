@@ -44,7 +44,7 @@ const kLocationRationaleWithdraw =
 const kLocationAdultTick = 'I am 18 or older';
 const kLocationContinue = 'Agree and continue';
 
-const kLocationPickerTitle = 'Choose your area';
+const kLocationPickerTitle = 'Choose an area';
 const kLocationSearchHint = 'Neighbourhood or city';
 const kLocationPickerEmptyTitle = 'No areas match';
 const kLocationPickerEmptyBody =
