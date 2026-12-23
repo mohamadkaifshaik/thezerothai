@@ -188,7 +188,7 @@ void main() {
     final router = await open(tester);
     await fillValid(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
-    await tapVisible(tester, find.widgetWithText(AppPillButton, 'Study'));
+    await tapVisible(tester, find.widgetWithText(TextButton, 'Study'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Open to chat'));
     await tapVisible(tester, find.byUiTooltip('More spots'));
@@ -241,7 +241,7 @@ void main() {
     await open(tester, communities: communities);
     await fillValid(tester);
 
-    await tapVisible(tester, find.widgetWithText(AppPillButton, 'Gardeners'));
+    await tapVisible(tester, find.widgetWithText(TextButton, 'Gardeners'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
 
@@ -315,7 +315,7 @@ void main() {
       field('Meeting point'),
       field('Details'),
       find.text('Who can join'),
-      find.widgetWithText(AppPillButton, 'Public'),
+      find.widgetWithText(TextButton, 'Public'),
     ]) {
       expect(
         screen.contains(tester.getBottomLeft(f)),
@@ -403,7 +403,7 @@ void main() {
 
     testWidgets('a clean form leaves without asking', (tester) async {
       final router = await openPushed(tester);
-      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
       expect(router.state.uri.path, '/plans');
@@ -415,7 +415,7 @@ void main() {
       final router = await openPushed(tester);
       await tester.enterText(field('Title'), 'Coffee');
       await tester.pump();
-      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));

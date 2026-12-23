@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/rigs/theme_harness.dart';
@@ -56,7 +57,7 @@ void main() {
             expect(field, findsNothing);
             await openCommunitiesSearch(tester);
             expect(field, findsOneWidget);
-            await tester.tap(find.byTooltip('Close search'));
+            await tester.tap(find.byUiTooltip('Close search'));
             await tester.pumpAndSettle();
           } else {
             final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));

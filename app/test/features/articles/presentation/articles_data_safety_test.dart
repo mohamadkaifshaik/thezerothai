@@ -174,7 +174,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Changes not saved yet'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -193,7 +193,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Leave'));
       await tester.pumpAndSettle();
@@ -212,7 +212,7 @@ void main() {
       await tester.enterText(_bodyField(), 'Typed offline');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Discard and leave'), findsOneWidget);
     });
@@ -225,10 +225,14 @@ void main() {
       await tester.enterText(_bodyField(), 'Slow save');
       await tester.pump(const Duration(seconds: 1));
       expect(
-        tester.widget<BackButton>(find.byType(BackButton)).onPressed,
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.chevron_left),
+            )
+            .onPressed,
         isNotNull,
       );
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pump();
       expect(_path(router), '/compose/articles/edit/draft');
       repository.saveGate!.complete();
@@ -541,7 +545,7 @@ void main() {
     testWidgets('leaving an empty draft deletes it', (tester) async {
       final repository = _Repository();
       final router = await _pushEditor(tester, repository);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/home');
       expect(repository.deleted, ['draft']);
@@ -550,7 +554,7 @@ void main() {
     testWidgets('a draft with only a title is kept', (tester) async {
       final repository = _Repository(title: 'Just a title');
       await _pushEditor(tester, repository);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(repository.deleted, isEmpty);
     });
@@ -653,10 +657,10 @@ void main() {
       await tester.tap(find.text('In the library'));
       await tester.pumpAndSettle();
       expect(_path(router), '/compose/articles/edit/draft');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/compose/articles');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/home');
     });

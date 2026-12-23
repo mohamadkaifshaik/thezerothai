@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -268,12 +269,12 @@ void main() {
       final lastField = tester.getRect(find.byType(TextFormField).last);
       expect(button.top, greaterThan(lastField.bottom));
       if (!signup) {
-        expect(tester.getSize(find.byType(AppBar)).height, 77);
+        expect(tester.getSize(find.byType(AppBackHeader)).height, 65);
         // 52 dp of field plus the reserved error line under it.
         expect(lastField.height, 74);
-        expect(button.height, 54);
+        expect(button.height, 52);
         expect(
-          tester.getSize(find.widgetWithText(AppPillButton, 'Google')).height,
+          tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
           50,
         );
         // "Forgot password?" (a 48 dp target, auth audit Phase 3), the 8 dp
@@ -375,8 +376,8 @@ void main() {
           settle: false,
         );
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
-        final providers = tester.widgetList<AppPillButton>(
-          find.byType(AppPillButton),
+        final providers = tester.widgetList<OutlinedButton>(
+          find.byType(OutlinedButton),
         );
         expect(providers, hasLength(2));
         for (final button in providers) {
@@ -490,11 +491,11 @@ void main() {
           expect(apple, phone ? findsOne : findsNothing);
           expect(tester.takeException(), isNull);
           final google = tester.getRect(
-            find.widgetWithText(AppPillButton, 'Google'),
+            find.widgetWithText(OutlinedButton, 'Google'),
           );
           final submit = tester.getRect(submitButton('Sign in'));
           if (phone) {
-            final appleButton = find.widgetWithText(AppPillButton, 'Apple');
+            final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
             expect(
               tester.widget<AppPillButton>(appleButton).onPressed,
               isNull,
@@ -518,8 +519,8 @@ void main() {
       expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
       expect(
         tester
-            .widget<AppPillButton>(
-              find.widgetWithText(AppPillButton, 'Apple'),
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Apple'),
             )
             .onPressed,
         isNull,
@@ -596,7 +597,7 @@ void main() {
 
   testWidgets('desktop help explains the options', (tester) async {
     await open(tester, const SignInScreen(), size: const Size(1440, 900));
-    final help = find.widgetWithText(AppPillButton, 'Help');
+    final help = find.widgetWithText(TextButton, 'Help');
     await tester.ensureVisible(help);
     await tester.tap(help);
     await tester.pumpAndSettle();

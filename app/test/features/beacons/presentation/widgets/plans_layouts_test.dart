@@ -179,7 +179,7 @@ void main() {
           await _open(tester, size, _planPath);
           // Screen 14 puts the facts card below a fixed phone header.
           final hero = tester.getRect(find.byKey(const ValueKey('plan-hero')));
-          expect(hero.top, phone ? 93 : 0);
+          expect(hero.top, phone ? 81 : 0);
           final back = find.byTooltip('Back');
           expect(
             back,
@@ -342,7 +342,7 @@ void main() {
               of: find.byType(BeaconRow).first,
               matching: find.byType(Material),
             ).first;
-            expect(tester.getRect(card).topLeft, const Offset(16, 151));
+            expect(tester.getRect(card).topLeft, const Offset(16, 139));
             expect(tester.getSize(card).width, 358);
           } else {
             final roles = tester.getRect(find.text('Organising'));

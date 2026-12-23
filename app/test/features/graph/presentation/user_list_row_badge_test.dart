@@ -223,10 +223,10 @@ void main() {
         tester,
         UserListRow(
           item: item(isPrivate: false, name: long),
-          trailing: OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(88, 48)),
+          trailing: AppPillButton(
+            label: 'Unblock',
+            variant: AppButtonVariant.outline,
             onPressed: () {},
-            child: const Text('Unblock'),
           ),
         ),
         size: const Size(360, 800),

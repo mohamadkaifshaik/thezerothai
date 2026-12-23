@@ -78,7 +78,14 @@ extension _ArticlesLayout on _ArticlesScreenState {
     );
     if (phone) {
       return [
-        publish,
+        // At 200% text the pill wraps rather than push the menu off a 320 dp
+        // screen: Back, the menu and the bar's padding take the other 108.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - 108,
+          ),
+          child: publish,
+        ),
         PopupMenuButton<VoidCallback>(
           tooltip: 'More',
           onSelected: (action) => action(),

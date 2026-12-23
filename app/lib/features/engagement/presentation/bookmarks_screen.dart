@@ -316,13 +316,16 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                   ],
                 ),
               if (phone && offered.length > 1)
-                AppTabBar(
-                  segmented: true,
-                  compactSegments: true,
-                  semanticLabel: 'Saved sections',
-                  tabs: [for (final tab in offered) AppTab(label: tab.label)],
-                  selectedIndex: offered.indexOf(current),
-                  onChanged: select,
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: AppTabBar(
+                    segmented: true,
+                    compactSegments: true,
+                    semanticLabel: 'Saved sections',
+                    tabs: [for (final tab in offered) AppTab(label: tab.label)],
+                    selectedIndex: offered.indexOf(current),
+                    onChanged: select,
+                  ),
                 )
               else if (offered.length > 1)
                 AppTabBar(

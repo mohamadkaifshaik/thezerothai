@@ -138,10 +138,10 @@ void main() {
 
     // R12: Decline is the pill under the request (the designs'
     // PlanPeople); the menu keeps only Decline and block.
-    await tester.tap(find.widgetWithText(AppPillButton, 'Decline'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Decline').last);
     await tester.pumpAndSettle();
     expect(find.text("Decline @cy's request?"), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppPillButton, 'Decline'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Decline').last);
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'respond:decline'), hasLength(1));

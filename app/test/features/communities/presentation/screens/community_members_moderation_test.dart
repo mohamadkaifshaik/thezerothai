@@ -435,7 +435,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unban'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Unban'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Unban').last);
     await tester.pumpAndSettle();
     expect(find.text('Member 9'), findsNothing);
     expect(find.text('Unbanned @member9.'), findsOneWidget);
@@ -524,7 +524,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('Unban'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(AppPillButton, 'Unban'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Unban').last);
       await tester.pumpAndSettle();
       expect(find.text('Member 9'), findsNothing);
       expect(find.text('Unbanned @member9.'), findsOneWidget);

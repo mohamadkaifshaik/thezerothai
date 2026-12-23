@@ -277,7 +277,7 @@ void main() {
         await tester.tap(find.text('Remove').first);
         await tester.pumpAndSettle();
         expect(find.text('Remove @mia?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
         await tester.pumpAndSettle();
         expect(rig.server.count('RemoveListMember'), 1);
         expect(find.text('Members · 2'), findsOneWidget);

@@ -1134,7 +1134,6 @@ void main() {
       expect(
         icons.map((icon) => icon.data),
         containsAll([
-          DzIcons.back,
           DzIcons.trash,
           DzIcons.download,
           DzIcons.chevronRight,
@@ -1158,10 +1157,10 @@ void main() {
       final pill = tester.widget<AppPillButton>(button());
       expect(pill.variant, AppButtonVariant.danger);
       expect(enabled(tester), isFalse);
-      expect(tester.getRect(button()), const Rect.fromLTWH(20, 718, 350, 54));
+      expect(tester.getRect(button()), const Rect.fromLTWH(20, 716, 350, 52));
       expect(
         tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')),
-        const Rect.fromLTWH(20, 780, 350, 44),
+        const Rect.fromLTWH(20, 776, 350, 48),
       );
       tester.view.physicalSize = const Size(390, 640);
       await tester.pumpAndSettle();

@@ -271,6 +271,7 @@ class _RemoveButton extends StatelessWidget {
       excludeSemantics: true,
       onTap: onPressed,
       child: AppPillButton(
+        compact: true,
         label: 'Remove',
         variant: AppButtonVariant.outline,
         onPressed: onPressed,

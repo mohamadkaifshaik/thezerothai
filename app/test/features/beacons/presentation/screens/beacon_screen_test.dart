@@ -1,8 +1,8 @@
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -111,10 +111,7 @@ void main() {
         expect(find.text('Orla'), findsOneWidget);
         expect(find.textContaining('Free'), findsOneWidget);
         expect(find.textContaining('Quiet'), findsOneWidget);
-        expect(
-          find.text(DateFormat('EEE, d MMM').format(start)),
-          findsOneWidget,
-        );
+        expect(find.text(formatWeekday(start)), findsOneWidget);
       });
     }
   });
@@ -152,7 +149,7 @@ void main() {
 
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan').last);
     await tester.pumpAndSettle();
 
     expect(server.receivedKeys, hasLength(1));
@@ -167,7 +164,7 @@ void main() {
 
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan').last);
     await tester.pumpAndSettle();
 
     expect(find.text('This plan has already ended.'), findsOneWidget);

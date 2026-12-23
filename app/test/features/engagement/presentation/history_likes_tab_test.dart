@@ -1101,15 +1101,15 @@ void main() {
       expect(find.byTooltip('Remove bookmark'), findsNWidgets(3));
       expect(
         tester.getRect(find.byType(AppBackHeader)),
-        const Rect.fromLTWH(0, 0, 390, 77),
+        const Rect.fromLTWH(0, 0, 390, 65),
       );
       expect(tester.getTopLeft(rows().first).dx, 0);
       expect(
         tester.getRect(find.byType(AppTabBar)),
-        const Rect.fromLTWH(0, 77, 390, 64),
+        const Rect.fromLTWH(0, 65, 390, 64),
       );
       final hint = tester.getRect(find.byType(SavedPhoneHint));
-      expect(hint.top, 141);
+      expect(hint.top, 129);
       expect(tester.getTopLeft(rows().first).dy, hint.bottom);
 
       if (captureSaved) {

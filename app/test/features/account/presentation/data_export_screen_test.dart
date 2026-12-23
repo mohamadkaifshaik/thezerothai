@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -22,7 +23,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -583,9 +583,7 @@ void main() {
       expect(find.text('Your data, your copy.'), findsOneWidget);
       expect(find.text('dzeroth-export.json'), findsOneWidget);
       expect(
-        find.text(
-          'Ready · available until ${DateFormat('d MMM').format(until)}',
-        ),
+        find.text('Ready · available until ${formatDay(until)}'),
         findsOneWidget,
       );
       expect(find.textContaining('15 min'), findsNothing);

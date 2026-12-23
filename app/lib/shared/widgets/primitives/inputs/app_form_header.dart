@@ -120,13 +120,11 @@ class AppFormHeader extends StatelessWidget {
                             children: [
                               ConstrainedBox(
                                 constraints: cap,
-                                child: TextButton(
+                                child: AppPillButton(
+                                  label: cancelLabel,
+                                  variant: AppButtonVariant.text,
+                                  singleLine: true,
                                   onPressed: busy ? null : onCancel,
-                                  child: Text(
-                                    cancelLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
                                 ),
                               ),
                               Expanded(
@@ -148,13 +146,11 @@ class AppFormHeader extends StatelessWidget {
                               if (secondaryLabel != null)
                                 ConstrainedBox(
                                   constraints: cap,
-                                  child: TextButton(
+                                  child: AppPillButton(
+                                    label: secondaryLabel!,
+                                    variant: AppButtonVariant.text,
+                                    singleLine: true,
                                     onPressed: busy ? null : onSecondary,
-                                    child: Text(
-                                      secondaryLabel!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
                                   ),
                                 ),
                             ],

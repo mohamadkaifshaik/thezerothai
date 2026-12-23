@@ -348,7 +348,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
         link: _link,
         showWhenUnlinked: false,
         // Under the drawn pill, not under the clear space around it.
-        offset: Offset(0, height - AppSearchBox.touchPadding + AppSpacing.xs),
+        offset: Offset(
+          0,
+          height - AppSearchBox.touchPadding(context) + AppSpacing.xs,
+        ),
         child: TextFieldTapRegion(
           child: SizedBox(
             width: width,

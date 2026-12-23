@@ -102,31 +102,36 @@ class AppBackHeader extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     namesRoute: namesRoute ? true : null,
-                    child:
-                        titleContent ??
-                        (subtitle == null
-                            ? _titleText(titleStyle)
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _titleText(titleStyle),
-                                  ExcludeSemantics(
-                                    excluding: subtitle.isEmpty,
-                                    child: Text(
-                                      subtitle.isEmpty ? ' ' : subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
+                    child: titleContent != null
+                        ? DefaultTextStyle.merge(
+                            style: titleStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            child: titleContent!,
+                          )
+                        : (subtitle == null
+                              ? _titleText(titleStyle)
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _titleText(titleStyle),
+                                    ExcludeSemantics(
+                                      excluding: subtitle.isEmpty,
+                                      child: Text(
+                                        subtitle.isEmpty ? ' ' : subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              )),
+                                  ],
+                                )),
                   ),
                 ),
                 ...actions,

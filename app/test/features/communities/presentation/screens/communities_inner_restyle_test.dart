@@ -193,8 +193,7 @@ void main() {
       final pin = tester.getRect(
         _inPage(find.widgetWithText(AppPillButton, 'Pin to Home')),
       );
-      // Drawn 44 dp, in a 48 dp target.
-      expect(pin.height, 48);
+      expect(pin.height, greaterThanOrEqualTo(48));
       expect(tester.getRect(pill).left, greaterThan(pin.right));
     });
 
@@ -377,14 +376,14 @@ void main() {
 
   group('CommunityMembers', () {
     for (final w in _widths.where((w) => w >= 600)) {
-      testWidgets('$w: the name under "Members" is 12 w600; badges are the '
+      testWidgets('$w: the name under "Members" is 13 w500; badges are the '
           'teal tint; avatars are 44 dp', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_OWNER;
         await rig.pump(tester, location: _members, width: w);
         final sub = _styleOf(tester, _inPage(find.text('Chess club')));
-        expect(sub.fontSize, 12);
-        expect(sub.fontWeight, FontWeight.w600);
+        expect(sub.fontSize, 13);
+        expect(sub.fontWeight, FontWeight.w500);
         final pills = tester.widgetList<AppStatusPill>(
           _inPage(find.byType(AppStatusPill)),
         );

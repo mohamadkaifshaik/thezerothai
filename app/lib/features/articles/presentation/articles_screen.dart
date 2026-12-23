@@ -690,7 +690,14 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                             onPressed: _creating ? null : _create,
                           ),
                         if (_record != null && !_record!.published)
-                          ..._draftActions(phone: phone, read: read),
+                          ..._draftActions(
+                            // At large text the pills do not fit beside each
+                            // other below a desktop's width either.
+                            phone:
+                                phone ||
+                                MediaQuery.textScalerOf(context).scale(1) > 1.5,
+                            read: read,
+                          ),
                         if (_updating) ..._updateActions(),
                       ],
               ),

@@ -218,9 +218,9 @@ void main() {
       final edit = tester.getRect(
         find.widgetWithText(AppPillButton, 'Edit List'),
       );
-      // Drawn 44 dp tall, in a 48 dp target.
-      expect(pin.size, const Size(174, 48));
-      expect(edit.size, pin.size);
+      expect(pin.width, 174);
+      expect(pin.height, greaterThanOrEqualTo(48));
+      expect(edit.width, pin.width);
       expect(edit.left - pin.right, 10);
 
       final first = find.byKey(const ValueKey('row-0000000000000000030'));

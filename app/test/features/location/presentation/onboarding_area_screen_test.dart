@@ -161,18 +161,22 @@ void main() {
     expect(find.text('Choose an area'), findsOneWidget);
     expect(find.text('See plans'), findsOneWidget);
     expect(
-      tester.widget<AppPillButton>(find.byType(AppPillButton)).onPressed,
+      tester
+          .widget<AppPillButton>(
+            find.widgetWithText(AppPillButton, 'See plans'),
+          )
+          .onPressed,
       isNull,
     );
-    expect(tester.getSize(chips.first).height, 38);
+    expect(tester.getSize(chips.first).height, 48);
     expect(tester.getTopLeft(chips.first).dy, closeTo(449, 1));
     expect(
       tester.getRect(find.byType(TextField)),
-      const Rect.fromLTWH(20, 383, 350, 54),
+      const Rect.fromLTWH(20, 383, 350, 48),
     );
     expect(
-      tester.getRect(find.byType(AppPillButton)),
-      const Rect.fromLTWH(20, 722, 350, 54),
+      tester.getRect(find.widgetWithText(AppPillButton, 'See plans')),
+      const Rect.fromLTWH(20, 716, 350, 52),
     );
 
     await tester.tap(find.text('Testville'));
@@ -197,7 +201,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No areas found'), findsOneWidget);
     expect(
-      tester.widget<AppPillButton>(find.byType(AppPillButton)).onPressed,
+      tester
+          .widget<AppPillButton>(
+            find.widgetWithText(AppPillButton, 'See plans'),
+          )
+          .onPressed,
       isNull,
     );
 

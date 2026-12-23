@@ -295,7 +295,7 @@ class CommunityHeader extends StatelessWidget {
             ? FollowPillStyle.outlined
             : FollowPillStyle.filled,
         onDark: true,
-        height: equal ? 44 : null,
+        height: equal ? AppSize.pillCompact : null,
         expanded: equal,
         busy: busy,
         onPressed: onTap,

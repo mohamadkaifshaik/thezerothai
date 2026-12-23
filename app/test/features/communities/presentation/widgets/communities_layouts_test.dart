@@ -287,6 +287,7 @@ void main() {
           );
           final add = find.widgetWithText(AppPillButton, 'Add a rule');
           expect(tester.widget<AppPillButton>(add).compact, !phone);
+          await tester.ensureVisible(add);
           await tester.tap(add);
           await tester.pumpAndSettle();
           expect(createFormField('Rule 1 title'), findsOneWidget);

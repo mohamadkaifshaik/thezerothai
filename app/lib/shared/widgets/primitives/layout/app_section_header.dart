@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../buttons/app_pill_button.dart';
 
 /// The heading of a section: an optional [eyebrow] kicker (uppercased, accent
 /// colour, never the only carrier of meaning), a [title] (Inter, announced
@@ -73,7 +74,11 @@ class AppSectionHeader extends StatelessWidget {
           if (onAction != null) ...[
             const SizedBox(width: AppSpacing.sm),
             Flexible(
-              child: TextButton(onPressed: onAction, child: Text(actionLabel!)),
+              child: AppPillButton(
+                label: actionLabel!,
+                variant: AppButtonVariant.text,
+                onPressed: onAction,
+              ),
             ),
           ],
         ],

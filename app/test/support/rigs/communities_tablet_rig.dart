@@ -47,6 +47,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
 
+import '../helpers/ui_tooltip_finder.dart';
 import '../fakes/fake_search_repository.dart';
 import 'search_field_rig.dart';
 import '../fixtures/suggestions_fixtures.dart';
@@ -625,7 +626,7 @@ Future<void> showExploreTab(WidgetTester tester) async {
 }
 
 Future<void> openCommunitiesSearch(WidgetTester tester) async {
-  final button = inCommunitiesPage(find.byTooltip('Search communities'));
+  final button = inCommunitiesPage(find.byUiTooltip('Search communities'));
   if (button.evaluate().isEmpty) return;
   await tester.tap(button);
   await tester.pumpAndSettle();

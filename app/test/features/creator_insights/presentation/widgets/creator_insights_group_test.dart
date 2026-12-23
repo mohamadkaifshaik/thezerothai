@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -20,8 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/fixtures/creator_insights_fixtures.dart';
 import '../../../../support/helpers/app_fonts.dart';
@@ -435,10 +434,10 @@ void main() {
     testWidgets('the window buttons are at least 44 px tall', (tester) async {
       await _pump(tester);
       for (final label in ['7 days', '28 days']) {
-        final button = find.widgetWithText(AppPillButton, label);
-        expect(button, findsOneWidget);
-        expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+        expect(find.widgetWithText(AppTapArea, label), findsOneWidget);
       }
+      final control = find.byKey(const ValueKey('insights-window'));
+      expect(tester.getSize(control).height, greaterThanOrEqualTo(44));
     });
 
     testWidgets('the chart is one screen-reader stop with a summary', (

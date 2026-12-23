@@ -190,7 +190,7 @@ void main() {
     await tester.tap(find.text('Remove').first);
     await tester.pumpAndSettle();
     expect(find.text('Remove @member1?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
     await tester.pumpAndSettle();
 
     verify(
@@ -220,7 +220,7 @@ void main() {
 
     await tester.tap(find.text('Remove').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Member 1'), findsOneWidget);

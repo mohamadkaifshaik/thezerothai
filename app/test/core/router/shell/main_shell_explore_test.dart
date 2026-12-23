@@ -630,7 +630,7 @@ void main() {
       await pump(tester, flags: withTrends, search: search, forYou: true);
       expect(find.text('1'), findsOneWidget);
       expect(find.text('#launch'), findsOneWidget);
-      expect(find.text('1,200 posts'), findsOneWidget);
+      expect(find.text('1.2K posts'), findsOneWidget);
       await tester.tap(find.text('#launch'));
       await tester.pumpAndSettle();
       expect(find.text('search q=#launch'), findsOneWidget);

@@ -117,7 +117,7 @@ class AppPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = onDark ? appDarkTheme : Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
+    final colors = onDark ? AppColors.dark : context.appColors;
     final enabled = !busy && onPressed != null;
     final announceBusy = busy && busySemanticsLabel != null;
     final radius = BorderRadius.circular(AppRadius.pill);

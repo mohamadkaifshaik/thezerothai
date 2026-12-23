@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
@@ -1146,10 +1147,10 @@ void main() {
       await tester.tap(find.byKey(GroupInfoScreen.muteKey));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('settings muted=true'));
-      final tile = tester.widget<SwitchListTile>(
+      final tile = tester.widget<SettingsRow>(
         find.byKey(GroupInfoScreen.muteKey),
       );
-      expect(tile.value, isTrue);
+      expect(tile.toggled, isTrue);
     });
 
     testWidgets('an admin locks group info and sets the description', (

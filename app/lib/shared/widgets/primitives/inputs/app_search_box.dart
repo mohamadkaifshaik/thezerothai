@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
@@ -48,8 +49,15 @@ class AppSearchBox extends StatefulWidget {
 
   /// Clear space above and below the drawn pill that is still the box's: its
   /// touch target and its semantic bounds.
-  static const double touchPadding =
-      (AppSpacing.minTapTarget - AppHeaderTokens.searchHeight) / 2;
+  static double touchPadding(BuildContext context) =>
+      (math.max(AppSpacing.minTapTarget, _pill(context)) - _pill(context)) / 2;
+
+  /// The drawn height: 44 dp, or the text plus 16 dp once it is taller.
+  static double _pill(BuildContext context) => math.max(
+    AppHeaderTokens.searchHeight,
+    MediaQuery.textScalerOf(context).scale(AppHeaderTokens.searchFont) * 1.2 +
+        16,
+  );
 
   /// The text of the box and of its hint.
   static TextStyle? textStyle(BuildContext context) =>
@@ -66,7 +74,7 @@ class AppSearchBox extends StatefulWidget {
     final scheme = theme.colorScheme;
     final muted = scheme.onSurfaceVariant;
     OutlineInputBorder border(Color color) => _InsetPillBorder(
-      inset: touchPadding,
+      inset: touchPadding(context),
       borderRadius: BorderRadius.circular(AppRadius.pill),
       borderSide: BorderSide(color: color),
     );
@@ -81,7 +89,9 @@ class AppSearchBox extends StatefulWidget {
       fillColor: theme.brightness == Brightness.dark
           ? scheme.surfaceContainerHigh
           : AppPalette.lightContainerHigh,
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+      constraints: BoxConstraints(
+        minHeight: _pill(context) + 2 * touchPadding(context),
+      ),
       contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       prefixIcon: Padding(
         padding: const EdgeInsetsDirectional.only(start: 14, end: 6),

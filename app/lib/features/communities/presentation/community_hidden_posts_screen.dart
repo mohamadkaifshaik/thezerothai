@@ -396,6 +396,7 @@ class HiddenPostRow extends StatelessWidget {
               excludeSemantics: true,
               onTap: busy ? null : onRestore,
               child: AppPillButton(
+                compact: true,
                 label: 'Restore',
                 variant: AppButtonVariant.outline,
                 onPressed: busy ? null : onRestore,

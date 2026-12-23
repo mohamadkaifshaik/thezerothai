@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
@@ -440,7 +441,13 @@ void main() {
     await tester.pumpAndSettle();
     addTearDown(tester.view.resetViewInsets);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-    await tester.enterText(find.byType(TextFormField), 'Discard this');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.byType(TextField),
+      ),
+      'Discard this',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
     tester.view.resetViewInsets();

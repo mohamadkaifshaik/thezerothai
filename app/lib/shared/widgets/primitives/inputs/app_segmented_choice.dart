@@ -97,7 +97,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
               disabledForegroundColor: isSelected || dark
                   ? ink
                   : AppPalette.mutedOnDark,
-              minimumSize: const Size(0, 36),
+              minimumSize: const Size(0, 40),
               padding: const EdgeInsets.all(4),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(borderRadius: radius),
