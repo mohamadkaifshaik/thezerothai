@@ -2,19 +2,13 @@
 // of a page or a sheet, navy is an action inside a row or a card. It says what
 // the button does, so it never changes with the width of the window.
 //
-// The scan finds a variant chosen between the two (`x ? navy : primary`). The
-// one place that may choose is the plan's quick join, which is a row's action
-// in a list and the page's own on the plan.
+// The scan finds a variant chosen between the two (`x ? navy : primary`).
 //
 // Limits: this reads the source text, so a variant picked through a variable
 // or a switch is not seen.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-
-const _allowed = {
-  'lib/features/beacons/presentation/widgets/detail/quick_join.dart',
-};
 
 /// The 1-based lines of [source] that choose between navy and primary.
 List<int> roleChoices(String source) {
@@ -58,7 +52,6 @@ void main() {
     ).listSync(recursive: true).whereType<File>()) {
       if (!file.path.endsWith('.dart')) continue;
       final path = file.path.replaceAll(r'\', '/');
-      if (_allowed.contains(path)) continue;
       for (final line in roleChoices(file.readAsStringSync())) {
         found.add('$path:$line');
       }

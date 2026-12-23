@@ -61,13 +61,9 @@ void main() {
           await rig.pump(tester, width: width, flags: flags);
 
           final tablet =
-              width >= AppBreakpoints.mobile &&
-              width < AppBreakpoints.desktop;
+              width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
           final bandB = tablet && width >= AppBreakpoints.expanded;
-          final yours =
-              tablet ||
-              (true &&
-                  width >= AppBreakpoints.desktop);
+          final yours = tablet || (true && width >= AppBreakpoints.desktop);
 
           expect(findPlansPane(), bandB ? findsOneWidget : findsNothing);
           expect(
@@ -223,7 +219,8 @@ void main() {
     testWidgets('typed /plans/:id: the pane loads the list and "Your plans" '
         'once; the plan is selected', (tester) async {
       final rig = PlansTabletRig();
-      await rig.pump(tester, location: AppRouter.planPath(_kIdC));
+      // Tall enough for the third plan's card.
+      await rig.pump(tester, location: AppRouter.planPath(_kIdC), height: 1200);
 
       expect(findPlansPane(), findsOneWidget);
       expect(_selected(tester, findPlansPane(), kRigPlans[2].$2), isTrue);
@@ -469,10 +466,7 @@ void main() {
         find.descendant(of: section, matching: find.text(kYourPlansTitle)),
         findsOneWidget,
       );
-      final retry = find.descendant(
-        of: section,
-        matching: find.text('Retry'),
-      );
+      final retry = find.descendant(of: section, matching: find.text('Retry'));
       expect(retry, findsOneWidget);
       expect(find.text(kRigPlans[0].$2), findsOneWidget);
 

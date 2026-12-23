@@ -481,7 +481,7 @@ class PlansList extends StatelessWidget {
     );
     switch (state.status) {
       case BeaconsLoad.loading:
-        return [SliverToBoxAdapter(child: PlanCardListSkeleton(phone: phone))];
+        return [SliverToBoxAdapter(child: PlanCardListSkeleton())];
       case BeaconsLoad.error:
         return [
           fill(
@@ -562,8 +562,8 @@ class PlansList extends StatelessWidget {
               return BeaconRow(
                 key: ValueKey(view.beacon.beaconId),
                 view: view,
-                phoneScope: phone ? state.selected.name : null,
-                onJoined: phone ? session.refreshAfterWrite : null,
+                scope: state.selected.name,
+                onJoined: session.refreshAfterWrite,
                 selected: split && view.beacon.beaconId == selectedId,
                 onTap: () => _openPlan(context, view.beacon.beaconId),
               );

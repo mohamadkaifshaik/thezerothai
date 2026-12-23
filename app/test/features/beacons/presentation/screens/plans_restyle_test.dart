@@ -17,6 +17,8 @@ import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200, 1440];
@@ -116,28 +119,34 @@ void main() {
           tester.widget<Material>(surface).shape! as RoundedRectangleBorder;
       expect(rect.left, 16);
       expect(rect.right, 374);
-      expect(shape.borderRadius, BorderRadius.circular(20));
+      expect(shape.borderRadius, BorderRadius.circular(24));
       expect(
         shape.side.color,
         Theme.of(tester.element(row)).colorScheme.outlineVariant,
       );
-      final tile = find.byKey(const ValueKey('plans-date-tile')).first;
-      expect(tester.getSize(tile), const Size(52, 56));
-      final avatars = find.byKey(const ValueKey('plans-attendee-avatars'));
-      expect(tester.getSize(avatars), const Size(49, 28));
+      expect(
+        tester.getSize(find.byType(AppScene).first),
+        const Size.square(76),
+      );
+      // The host and the people going, in the seats; no one's face on the plans
+      // of others but the host's.
+      final seats = find.byType(AppSeats).first;
       final faces = find.descendant(
-        of: avatars,
+        of: seats,
         matching: find.byType(AppAvatar),
       );
-      expect(tester.getSize(faces.first), const Size.square(24));
+      expect(tester.widgetList<AppAvatar>(faces).map((a) => a.name).skip(1), [
+        'Aanya Rao',
+        'Kiran Menon',
+      ]);
+      expect(tester.getSize(faces.first), const Size.square(22));
       expect(
-        (tester.getTopLeft(faces.last).dx - tester.getTopLeft(faces.first).dx)
-            .abs(),
-        21,
+        find.descendant(
+          of: find.byType(AppSeats).at(1),
+          matching: find.byType(AppAvatar),
+        ),
+        findsOneWidget,
       );
-      expect(find.text('AR'), findsOneWidget);
-      expect(find.text('KM'), findsOneWidget);
-      expect(avatars, findsOneWidget);
       expect(rig.count('people:accepted'), 1);
       expectNoOverflow(tester);
       // Plans hides the floating bar on scroll down like the other tabs, and
@@ -152,7 +161,7 @@ void main() {
     });
 
     for (final w in _widths) {
-      testWidgets('at ${w.toInt()}: plan cards with the eyebrow and the '
+      testWidgets('at ${w.toInt()}: plan cards with their spots and the '
           'viewer\'s part; the headline on the page only', (tester) async {
         final rig = PlansTabletRig();
         _organise(rig);
@@ -161,21 +170,11 @@ void main() {
         expectNoOverflow(tester);
 
         expect(
-          _inCard(
-            'Coffee at noon',
-            find.text(w < 600 ? 'Coffee · Public' : 'PLAN · COFFEE'),
-          ),
-          findsOneWidget,
-        );
-        expect(
           _inCard('Coffee at noon', find.text('Organising')),
           findsOneWidget,
         );
         expect(
-          _inCard(
-            'Coffee at noon',
-            find.text(w < 600 ? '1/3 going' : '1 going'),
-          ),
+          _inCard('Coffee at noon', find.text('2 spots left')),
           findsOneWidget,
         );
         // Not the caller's: no part to say.
@@ -200,7 +199,7 @@ void main() {
       );
       await rig.pump(tester, width: 360, height: 2000);
       expect(_inCard('Evening walk', find.text('Requested')), findsOneWidget);
-      expect(_inCard('Study group', find.text('Going')), findsOneWidget);
+      expect(_inCard('Study group', find.text("You're going")), findsOneWidget);
     });
 
     testWidgets('semantics: one button per card with its part', (tester) async {
@@ -240,8 +239,7 @@ void main() {
     });
 
     testWidgets(
-      'loading: plan-card skeletons (20 dp radius on phone), not avatar '
-      'rows',
+      "loading: plan-card skeletons (a card's corners), not avatar rows",
       (tester) async {
         final rig = PlansTabletRig();
         final hold = rig.server.holdList = Completer<void>();
@@ -253,7 +251,7 @@ void main() {
         );
         expect(
           (card.decoration as BoxDecoration).borderRadius,
-          BorderRadius.circular(20),
+          BorderRadius.circular(24),
         );
         expectNoOverflow(tester);
         hold.complete();
@@ -368,10 +366,7 @@ void main() {
         width: 360,
         height: 1400,
       );
-      expect(
-        find.widgetWithText(AppPillButton, 'Ask to join'),
-        findsOne,
-      );
+      expect(find.widgetWithText(AppPillButton, 'Ask to join'), findsOne);
       expect(find.text(kPeopleListNote), findsOneWidget);
       // Not a way into the list: no chevron, no button.
       expect(

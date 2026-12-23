@@ -7,21 +7,18 @@ import '../../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 const kPlanCardSkeletonKey = ValueKey('plan-card-skeleton');
 const kPlanHeroSkeletonKey = ValueKey('plan-hero-skeleton');
 
-/// Placeholders shaped like the plan card ([BeaconRow]): a card at the card
-/// radius with an eyebrow, a title and two lines. Announced once as
+/// Placeholders shaped like the plan card (`PlanCard`): the drawing beside
+/// three lines, then the seats and the button. Announced once as
 /// [semanticsLabel].
 class PlanCardListSkeleton extends StatelessWidget {
   const PlanCardListSkeleton({
     super.key,
     this.cards = 3,
     this.semanticsLabel = 'Loading plans',
-    this.phone = false,
   });
 
   final int cards;
   final String semanticsLabel;
-  final bool phone;
-
   @override
   Widget build(BuildContext context) {
     return AppSkeletonScope(
@@ -34,8 +31,8 @@ class PlanCardListSkeleton extends StatelessWidget {
         child: Column(
           children: [
             for (var i = 0; i < cards; i++) ...[
-              _PlanCardSkeleton(phone: phone),
-              SizedBox(height: phone ? 12 : AppSpacing.sm),
+              const _PlanCardSkeleton(),
+              const SizedBox(height: 12),
             ],
           ],
         ),
@@ -45,76 +42,58 @@ class PlanCardListSkeleton extends StatelessWidget {
 }
 
 class _PlanCardSkeleton extends StatelessWidget {
-  const _PlanCardSkeleton({required this.phone});
-
-  final bool phone;
+  const _PlanCardSkeleton();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final lightPhone = phone && theme.brightness == Brightness.light;
     return DecoratedBox(
       key: kPlanCardSkeletonKey,
       decoration: BoxDecoration(
-        color: lightPhone ? AppPalette.white : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(phone ? 20 : AppRadius.card),
-        border: Border.all(
-          color: lightPhone
-              ? AppPalette.lightContainerHighest
-              : context.appColors.hairline,
-        ),
+        color: theme.brightness == Brightness.light
+            ? AppPalette.white
+            : theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: phone
-          ? const Padding(
-              padding: EdgeInsets.all(15),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+      child: const Padding(
+        padding: EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 76,
+                  child: AppSkeletonBlock(height: 76, radius: AppRadius.field),
+                ),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(width: 48, child: AppSkeletonBlock(height: 48)),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _Bar(0.4, 18),
-                            SizedBox(height: 6),
-                            _Bar(0.8, 19),
-                            SizedBox(height: 4),
-                            _Bar(0.6, 16),
-                          ],
-                        ),
-                      ),
+                      _Bar(0.6, 16),
+                      SizedBox(height: 6),
+                      _Bar(0.8, 20),
+                      SizedBox(height: 6),
+                      _Bar(0.5, 14),
                     ],
                   ),
-                  SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      SizedBox(width: 72, child: AppSkeletonBlock(height: 16)),
-                      SizedBox(width: 68, child: AppSkeletonBlock(height: 38)),
-                    ],
-                  ),
-                ],
-              ),
-            )
-          : const Padding(
-              padding: EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Bar(0.35, AppSpacing.sm + AppSpacing.xs),
-                  SizedBox(height: AppSpacing.sm),
-                  _Bar(0.7, AppSpacing.lg),
-                  SizedBox(height: AppSpacing.sm),
-                  _Bar(0.5, AppSpacing.md),
-                  SizedBox(height: AppSpacing.xs),
-                  _Bar(0.4, AppSpacing.md),
-                ],
-              ),
+                ),
+              ],
             ),
+            SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SizedBox(width: 130, child: AppSkeletonBlock(height: 22)),
+                SizedBox(width: 110, child: AppSkeletonBlock(height: 36)),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

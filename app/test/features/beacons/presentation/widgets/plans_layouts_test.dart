@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -102,8 +103,15 @@ final _planPath = AppRouter.planPath(kBeaconIdA);
 final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
 final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
+
+/// The plan page's own button (the cards beside it have theirs).
+Finder get _askOnThePlan => find.descendant(
+  of: find.byType(BeaconScreen),
+  matching: find.text('Ask to join'),
+);
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
 Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
+
 /// My plans: the shared round header action at every width.
 Finder _myPlansAction(bool phone) => find.byWidgetPredicate(
   (w) => w is AppRoundAction && w.tooltip == 'My plans',
@@ -127,10 +135,7 @@ void main() {
         testWidgets('the look', (tester) async {
           await _open(tester, size, AppRouter.plansPath);
           expect(find.text('Flat white before work'), findsWidgets);
-          expect(
-            find.textContaining(phone ? '2/3 going' : '2 going'),
-            findsWidgets,
-          );
+          expect(find.text('1 spot left'), findsWidgets);
           // My plans is the header's round action at every width (one with
           // the other tab screens); New plan too on the phone and in the list
           // pane. The page's pills beside the headline are the designs'.
@@ -189,14 +194,14 @@ void main() {
             expect(hero.contains(tester.getCenter(back)), !phone);
           }
           expect(find.text('Organiser'), findsOneWidget);
-          expect(find.text('Ask to join'), findsOneWidget);
+          expect(_askOnThePlan, findsOneWidget);
           expect(find.text('Plan'), phone ? findsOneWidget : findsNothing);
           expect(tester.takeException(), isNull);
         });
 
         testWidgets('Ask to join sends the request', (tester) async {
           final rig = await _open(tester, size, _planPath);
-          final askToJoin = find.text('Ask to join');
+          final askToJoin = _askOnThePlan;
           await tester.ensureVisible(askToJoin);
           await tester.pumpAndSettle();
           await tester.tap(askToJoin);
@@ -338,10 +343,12 @@ void main() {
               ),
               findsWidgets,
             );
-            final card = find.descendant(
-              of: find.byType(BeaconRow).first,
-              matching: find.byType(Material),
-            ).first;
+            final card = find
+                .descendant(
+                  of: find.byType(BeaconRow).first,
+                  matching: find.byType(Material),
+                )
+                .first;
             expect(tester.getRect(card).topLeft, const Offset(16, 139));
             expect(tester.getSize(card).width, 358);
           } else {

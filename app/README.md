@@ -113,6 +113,8 @@ violation. Do not edit a guard to make a change pass; change the code, or ask th
 - **Use the shared interface parts** in `lib/shared/widgets/primitives/` instead of the raw Material ones: each raw part
   (`AppBar`, `IconButton`, `SnackBar`, ...) has a ceiling of places that still build it, and the number may only fall
   (`shared_parts_guard_test`).
+- **A button's colour says what it does.** `primary` (teal) is the main action of a page or a sheet, `navy` an action inside a
+  row or a card, at every window width (`button_role_guard_test`).
 - **The app never reads the device's position.** No location permission, usage string or geolocation package may be added;
   people pick an area from a list (`location_permission_guard_test`).
 - **The web Content-Security-Policy keeps its hard limits** (`csp_guard_test`), and the browser's status bar colour matches

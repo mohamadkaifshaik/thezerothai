@@ -8,10 +8,8 @@ import '../../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../beacon_icons.dart';
 import '../shared/area_label.dart';
-import '../shared/beacon_status_pill.dart';
 import 'my_plans_phone_card.dart';
-import 'plans_phone_card.dart';
-import '../detail/quick_join.dart';
+import 'plan_card.dart';
 
 /// The viewer's part in a plan, as a list card says it: "Organising",
 /// "Requested" or "You're going" (the designs' Plans list); null when none.
@@ -26,10 +24,8 @@ String? planViewerBadge(pb.ViewerState v) {
   };
 }
 
-/// One plan in a list (R12, the designs' Plans list and My plans): a raised
-/// card with the activity eyebrow ("PLAN · COFFEE") and the status when the
-/// plan is not OPEN, the title, when and where, and how many are going with
-/// the viewer's part at the end.
+/// One plan in a list. Plans and Explore draw the [PlanCard], the same at
+/// every width.
 ///
 /// [dense] is the compact row of "Your plans" (the designs' side box rows):
 /// the activity tile, title, when, and the viewer's part. [compact] is the
@@ -37,7 +33,7 @@ String? planViewerBadge(pb.ViewerState v) {
 /// COFFEE"), title and when, and the going count (or "Waiting") at the end.
 ///
 /// The whole card is the tap target (>= 48 dp) and speaks title, when,
-/// venue, seats, status and the viewer's part as one label. [selected]
+/// venue, the spots left or the status, and the viewer's part as one label. [selected]
 /// marks the open plan in the band B list pane (tablet layout): a 2 dp
 /// indicator outline and `selected` in semantics.
 class BeaconRow extends StatelessWidget {
@@ -49,7 +45,7 @@ class BeaconRow extends StatelessWidget {
     this.dense = false,
     this.compact = false,
     this.proximity,
-    this.phoneScope,
+    this.scope,
     this.onJoined,
     this.past = false,
     this.requestCountRevision = 0,
@@ -61,7 +57,9 @@ class BeaconRow extends StatelessWidget {
   final bool selected;
   final bool dense;
   final bool compact;
-  final String? phoneScope;
+
+  /// Who the plan is for, spoken with the card ("Public", a community).
+  final String? scope;
   final VoidCallback? onJoined;
   final bool past;
   final int requestCountRevision;
@@ -86,15 +84,13 @@ class BeaconRow extends StatelessWidget {
     final spoken = [
       activityLabel(b.activity),
       b.title,
-      if (!dense &&
-          !compact &&
-          MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
-        phoneScope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
+      if (!dense && !compact)
+        scope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
       when,
       b.venue,
       ?area,
-      beaconSeatsText(b),
-      ?status,
+      // A plan that is not open says its state instead of its spots.
+      status ?? planSpotsText(b),
       ?badge,
     ].join(', ');
     Widget spokenAs(Widget child) => Semantics(
@@ -117,27 +113,17 @@ class BeaconRow extends StatelessWidget {
         onRequests: onRequests,
       );
     }
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
-      return PlansPhoneCard(
-        view: view,
-        scope: phoneScope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
-        badge: badge == "You're going" ? 'Going' : badge,
-        showArea: area != null,
-        proximity: proximity,
-        onOpen: onTap,
-        onJoined: onJoined,
-        spokenAs: spokenAs,
-      );
+    if (compact) {
+      return _compactCard(context, badge, when, spokenAs: spokenAs);
     }
-    // "I'm in" (`beacon_quick_join` on, the server allows it) sits under the
-    // card's text, outside its one spoken label so it stays its own button.
-    final quickJoin = !compact && showsQuickJoin(context, view.viewer);
-    return _card(
-      context,
-      badge,
-      when,
-      spokenAs: spokenAs,
-      quickJoin: quickJoin,
+    return PlanCard(
+      view: view,
+      badge: badge,
+      proximity: proximity,
+      selected: selected,
+      onOpen: onTap,
+      onJoined: onJoined,
+      spoken: spoken,
     );
   }
 
@@ -190,138 +176,45 @@ class BeaconRow extends StatelessWidget {
         : row;
   }
 
-  Widget _card(
+  /// My plans' row on a wide window: a card around [_compactBody].
+  Widget _compactCard(
     BuildContext context,
     String? badge,
     String when, {
     required Widget Function(Widget child) spokenAs,
-    required bool quickJoin,
-  }) {
-    final radius = BorderRadius.circular(AppRadius.card);
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        spokenAs(
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: Padding(
-                padding: EdgeInsets.all(
-                  compact ? AppSpacing.md : AppPlansLayout.cardPad,
-                ),
-                child: compact
-                    ? _compactBody(context, badge, when)
-                    : _cardBody(context, badge, when),
-              ),
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppPlansLayout.wideGutter,
+      vertical: 6,
+    ),
+    child: AppCard(
+      padding: EdgeInsets.zero,
+      child: spokenAs(
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: _compactBody(context, badge, when),
             ),
           ),
         ),
-        if (quickJoin)
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppPlansLayout.cardPad,
-              0,
-              AppPlansLayout.cardPad,
-              AppSpacing.smd,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: PlanQuickJoinPill(
-                key: ValueKey('quick-join-${view.beacon.beaconId}'),
-                view: view,
-              ),
-            ),
-          ),
-      ],
-    );
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppPlansLayout.wideGutter,
-        vertical: 6,
       ),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: selected
-              ? Border.all(color: context.appColors.selectedIndicator, width: 2)
-              : null,
-        ),
-        child: AppCard(padding: EdgeInsets.zero, child: body),
-      ),
-    );
-  }
+    ),
+  );
 
-  /// The eyebrow: "PLAN · COFFEE", or with [compact] the viewer's part,
-  /// "ORGANISING · COFFEE" (the pill says "You're going"; the eyebrow,
-  /// "Going").
+  /// The eyebrow of My plans: the viewer's part, "ORGANISING · COFFEE" (the
+  /// pill says "You're going"; the eyebrow, "Going"), else "PLAN · COFFEE".
   Widget _eyebrow(BuildContext context, String? badge) {
     final activity = activityLabel(view.beacon.activity);
     final part = badge == "You're going" ? 'Going' : badge;
-    final text = compact && part != null
-        ? '$part · $activity'
-        : 'Plan · $activity';
+    final text = part != null ? '$part · $activity' : 'Plan · $activity';
     return Text(
       text.toUpperCase(),
       style: AppTextStyles.eyebrow(Theme.of(context))
           .copyWith(color: context.appColors.accentText),
-    );
-  }
-
-  Widget _cardBody(BuildContext context, String? badge, String when) {
-    final theme = Theme.of(context);
-    final b = view.beacon;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: _eyebrow(context, badge)),
-            const SizedBox(width: AppSpacing.sm),
-            BeaconStatusPill(status: b.status),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.smd),
-        Text(
-          b.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.headlineLarge,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          '$when · ${b.venue}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        if (b.hasArea() && showsAreaLabel(context, b.area)) ...[
-          const SizedBox(height: AppSpacing.xs),
-          AreaLabel(area: b.area, proximity: proximity),
-        ],
-        const SizedBox(height: AppSpacing.smd),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text(
-              '${b.acceptedCount} going',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: context.appColors.text2,
-              ),
-            ),
-            if (badge != null)
-              AppStatusPill(label: badge, tone: AppStatusTone.info),
-          ],
-        ),
-      ],
     );
   }
 
