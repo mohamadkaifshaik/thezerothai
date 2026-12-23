@@ -14,18 +14,18 @@ const (
 	DefaultCountryName = "India"
 )
 
-// GeoHierarchy holds the standardized 3-tier geographic codes for a user or board. The lowest tier is a catalogue CITY:
-// the wire and storage name it "district" (RANKING_SCOPE_DISTRICT, districtCode) for compatibility; the app labels it City.
+// GeoHierarchy holds the standardized 3-tier geographic codes for a user or board. The lowest tier is a
+// catalogue CITY.
 type GeoHierarchy struct {
-	CountryCode  string
-	CountryName  string
-	StateCode    string
-	StateName    string
-	DistrictCode string
-	DistrictName string
+	CountryCode string
+	CountryName string
+	StateCode   string
+	StateName   string
+	CityCode    string
+	CityName    string
 }
 
-// GeoResolver maps Dzeroth's location.Catalog entries onto the 3-tier Country / State / District hierarchy.
+// GeoResolver maps Dzeroth's location.Catalog entries onto the 3-tier Country / State / City hierarchy.
 type GeoResolver struct {
 	catalog location.Catalog
 }
@@ -36,7 +36,7 @@ func NewGeoResolver(cat location.Catalog) *GeoResolver {
 }
 
 // ResolveArea maps any catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar")
-// to its standardized Country, State, and District codes.
+// to its standardized Country, State, and City codes.
 func (g *GeoResolver) ResolveArea(areaID string) (GeoHierarchy, error) {
 	if g == nil || g.catalog == nil {
 		return GeoHierarchy{}, fmt.Errorf("rankings: location catalog unavailable")
@@ -60,12 +60,12 @@ func (g *GeoResolver) ResolveArea(areaID string) (GeoHierarchy, error) {
 		return GeoHierarchy{}, ErrInvalidRegion
 	}
 	return GeoHierarchy{
-		CountryCode:  DefaultCountryCode,
-		CountryName:  DefaultCountryName,
-		StateCode:    city.State,
-		StateName:    stateName,
-		DistrictCode: city.ID,
-		DistrictName: city.Name,
+		CountryCode: DefaultCountryCode,
+		CountryName: DefaultCountryName,
+		StateCode:   city.State,
+		StateName:   stateName,
+		CityCode:    city.ID,
+		CityName:    city.Name,
 	}, nil
 }
 
@@ -86,7 +86,7 @@ func (g *GeoResolver) LabelFor(scope Scope, geoCode string) (string, bool) {
 		return "", false
 	case ScopeState:
 		return location.StateName(strings.ToUpper(geoCode))
-	case ScopeDistrict:
+	case ScopeCity:
 		if g == nil || g.catalog == nil {
 			return "", false
 		}
@@ -125,7 +125,7 @@ func (g *GeoResolver) CanonicalGeo(scope Scope, raw string) (string, bool) {
 			return code, true
 		}
 		return "", false
-	case ScopeDistrict:
+	case ScopeCity:
 		if g == nil || g.catalog == nil {
 			return "", false
 		}

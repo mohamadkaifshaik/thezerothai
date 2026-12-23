@@ -16,7 +16,7 @@ enum VerifiedKind {
     description: 'This account has an active Plus subscription.',
   ),
 
-  /// A brand our team verified: the glowing teal tick.
+  /// A brand our team verified: the flat teal tick.
   brand(
     label: 'Verified brand',
     description:
@@ -44,9 +44,8 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
 
 /// The verified tick after a name: blue ([AppColors.verified], the same
 /// blue in both themes; [AppPhotoPanel.verified] on dark bands) for a Plus
-/// subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
-/// [AppShadows.primaryGlowColor] glow for a brand in both light and dark
-/// themes. It keeps the glyph's size in layout (so name rows stay at their
+/// subscriber, the flat brand teal ([AppPalette.tealElectric]) for a brand in
+/// both light and dark themes. It keeps the glyph's size in layout (so name rows stay at their
 /// numbers) while taps land within [minTapTarget] of it, and a tap opens a
 /// sheet that says what the tick means.
 ///
@@ -139,9 +138,8 @@ class VerifiedBadge extends StatelessWidget {
   }
 }
 
-/// The glyph alone: blue for a person; for a brand the theme's teal with a
-/// glow scaled to the glyph (the 26 px blur of the large glows would swamp a
-/// 16 px tick), centred behind it.
+/// The glyph alone: blue for a person, flat teal for a brand (no gradient or
+/// glow, the owner's choice of 2026-12-23).
 class _Tick extends StatelessWidget {
   const _Tick({required this.kind, required this.size, this.onDark = false});
 
@@ -160,9 +158,6 @@ class _Tick extends StatelessWidget {
           : onDark
           ? AppPhotoPanel.verified
           : context.appColors.verified,
-      shadows: brand
-          ? [Shadow(color: AppShadows.primaryGlowColor, blurRadius: size / 2)]
-          : null,
     );
   }
 }

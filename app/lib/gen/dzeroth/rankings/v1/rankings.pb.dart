@@ -1155,7 +1155,7 @@ class SetRankingRegionRequest extends $pb.GeneratedMessage {
           SetRankingRegionRequest.$_createMessage);
   static SetRankingRegionRequest? _defaultInstance;
 
-  /// Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to district/state/country.
+  /// Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to city/state/country.
   @$pb.TagNumber(1)
   $core.String get areaId => $_getSZ(0);
   @$pb.TagNumber(1)

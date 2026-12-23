@@ -3,8 +3,8 @@ part of 'app_theme.dart';
 /// Semantic colours that the Material [ColorScheme] has no slot for.
 ///
 /// Read them with `context.appColors`. State and role colours come from the
-/// [AppPalette] token family; the one brand gradient is [primaryFillGradient]
-/// (ADR-0033 §6: gradients only where the design defines them).
+/// [AppPalette] token family; the primary action is flat teal
+/// ([primaryFill]); buttons never carry a gradient.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -22,7 +22,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.disabledPillLabel,
     required this.selectedRow,
     required this.scrim,
-    required this.primaryFillGradient,
+    required this.primaryFill,
     required this.primaryFillLabel,
     required this.dangerFill,
     required this.onDangerFill,
@@ -41,19 +41,18 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.sunkenFill,
   });
 
-  /// Like heart and liked state: rose, deep on light, soft on dark
-  /// ([AppEngagement.liked] on the viewers).
+  /// Like heart and liked state: Rose Red in both themes.
   final Color like;
 
   /// Repost icon and reposted state: the brand teal (tealText on light,
   /// Electric Teal on dark).
   final Color repost;
 
-  /// Bookmark icon when saved: amber, deep on light, warm gold on dark.
+  /// Bookmark icon when saved: the brand teal, as [repost].
   final Color bookmark;
 
-  /// A Plus subscriber's verified tick: blue (a brand's tick is Electric
-  /// Teal with a glow).
+  /// A Plus subscriber's verified tick: blue (a brand's tick is flat
+  /// Electric Teal).
   final Color verified;
 
   /// Live broadcast indicator (danger family).
@@ -90,9 +89,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Barrier colour behind drawers, dialogs and sheets.
   final Color scrim;
 
-  /// The primary button / own-bubble gradient and its label (navy on both
-  /// ends: 9.61 and 7.30).
-  final LinearGradient primaryFillGradient;
+  /// The primary button / own-bubble fill, flat teal, and its label (navy on
+  /// it: 9.61).
+  final Color primaryFill;
   final Color primaryFillLabel;
 
   /// Destructive fills (both themes) and their label.
@@ -152,7 +151,7 @@ class AppColors extends ThemeExtension<AppColors> {
     disabledPillLabel: AppPalette.mutedOnDark,
     selectedRow: AppPalette.darkContainerHigh,
     scrim: AppPalette.scrimDark,
-    primaryFillGradient: AppGradients.primaryButton,
+    primaryFill: AppPalette.tealElectric,
     primaryFillLabel: AppPalette.navy,
     dangerFill: AppPalette.danger,
     onDangerFill: AppPalette.white,
@@ -170,9 +169,9 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static const AppColors light = AppColors(
-    like: AppPalette.roseOnLight,
+    like: AppPalette.rose,
     repost: AppPalette.tealText,
-    bookmark: AppPalette.amberOnLight,
+    bookmark: AppPalette.tealText,
     verified: AppPalette.verifiedBlue,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
@@ -186,7 +185,7 @@ class AppColors extends ThemeExtension<AppColors> {
     disabledPillLabel: AppPalette.mutedOnLight,
     selectedRow: AppPalette.lightContainerHigh,
     scrim: AppPalette.scrim,
-    primaryFillGradient: AppGradients.primaryButton,
+    primaryFill: AppPalette.tealElectric,
     primaryFillLabel: AppPalette.navy,
     dangerFill: AppPalette.danger,
     onDangerFill: AppPalette.white,
@@ -219,7 +218,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? disabledPillLabel,
     Color? selectedRow,
     Color? scrim,
-    LinearGradient? primaryFillGradient,
+    Color? primaryFill,
     Color? primaryFillLabel,
     Color? dangerFill,
     Color? onDangerFill,
@@ -252,7 +251,7 @@ class AppColors extends ThemeExtension<AppColors> {
       disabledPillLabel: disabledPillLabel ?? this.disabledPillLabel,
       selectedRow: selectedRow ?? this.selectedRow,
       scrim: scrim ?? this.scrim,
-      primaryFillGradient: primaryFillGradient ?? this.primaryFillGradient,
+      primaryFill: primaryFill ?? this.primaryFill,
       primaryFillLabel: primaryFillLabel ?? this.primaryFillLabel,
       dangerFill: dangerFill ?? this.dangerFill,
       onDangerFill: onDangerFill ?? this.onDangerFill,
@@ -291,11 +290,7 @@ class AppColors extends ThemeExtension<AppColors> {
       disabledPillLabel: mix(disabledPillLabel, other.disabledPillLabel),
       selectedRow: mix(selectedRow, other.selectedRow),
       scrim: mix(scrim, other.scrim),
-      primaryFillGradient: LinearGradient.lerp(
-        primaryFillGradient,
-        other.primaryFillGradient,
-        t,
-      )!,
+      primaryFill: mix(primaryFill, other.primaryFill),
       primaryFillLabel: mix(primaryFillLabel, other.primaryFillLabel),
       dangerFill: mix(dangerFill, other.dangerFill),
       onDangerFill: mix(onDangerFill, other.onDangerFill),

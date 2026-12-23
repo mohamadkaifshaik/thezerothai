@@ -4,527 +4,257 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DZEROTH: Your plans deserve company</title>
-  <meta name="description" content="DZEROTH is a social app for posts, threads, articles, videos and local plans, with regional creator rankings, community-sourced context and end-to-end encrypted messages. Coming soon to Android and iPhone.">
-  <meta name="theme-color" content="#0D1528">
+  <meta name="description" content="Dzeroth is a social app for posts, articles, videos and local plans, with Top 10 boards for your city, state and country. Coming soon to Android and iPhone.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0D1528" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A1020" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="DZEROTH: Your plans deserve company">
-  <meta property="og:description" content="Post, write, and turn what you want to do into a real plan with people nearby. Messages are end-to-end encrypted. Join the waitlist for Android and iPhone.">
+  <meta property="og:description" content="Post what you want to do. People in your city ask to join, and you choose who comes. Join the waitlist for Android and iPhone.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+  <link rel="preload" href="/assets/landing/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main">Skip to content</a>
 
-  <svg width="0" height="0" class="sr-only" aria-hidden="true" focusable="false">
-    <defs>
-      <symbol id="dz-mark" viewBox="0 0 1000 1000">
-        <path fill="currentColor" fill-rule="evenodd" d="M 660 190 C 660 159.6 684.6 135 715 135 L 757 135 C 787.4 135 812 159.6 812 190 L 812 580 C 812 738 678 851 502 851 C 447 851 395 837 349 811 L 226 866 C 202 877 180 851 193 830 L 256 731 C 220 686 200 633 200 575 C 200 412 338 281 512 281 C 567 281 618 297 660 325 Z M 503 384 A 173 182 0 1 0 503 748 A 173 182 0 1 0 503 384 Z" />
-        <line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round" />
-      </symbol>
-      <symbol id="ic-play" viewBox="0 0 24 24">
-        <path fill="#00D7FE" d="M3.6 1.8 13.5 12l-9.9 10.2c-.4-.2-.6-.7-.6-1.2V3c0-.5.2-1 .6-1.2Z"/>
-        <path fill="#FFCE00" d="m17 8.4-3.5 3.6L17 15.6l3.9-2.2c1.1-.6 1.1-1.7 0-2.3L17 8.4Z"/>
-        <path fill="#FF3A44" d="M13.5 12 3.6 22.2c.4.2.9.2 1.4-.1L17 15.6 13.5 12Z"/>
-        <path fill="#00F076" d="M3.6 1.8 13.5 12 17 8.4 5 1.9c-.5-.3-1-.3-1.4-.1Z"/>
-      </symbol>
-      <symbol id="ic-apple" viewBox="0 0 24 24">
-        <path fill="currentColor" d="M16.4 12.7c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.3ZM13.9 5.3c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5Z"/>
-      </symbol>
-      <symbol id="ic-lock" viewBox="0 0 24 24">
-        <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M7 10V7a5 5 0 0 1 10 0v3M5.5 10h13a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1Z"/>
-      </symbol>
-      <symbol id="ic-check" viewBox="0 0 24 24">
-        <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/>
-      </symbol>
-    </defs>
-  </svg>
-
-  <header id="site-nav" class="site-nav">
-    <div class="container nav-inner">
-      <a class="brand-link" href="/" aria-label="DZEROTH home">
-        <svg class="brand-mark" viewBox="0 0 1000 1000" aria-hidden="true"><rect width="1000" height="1000" rx="220" fill="#1B2A44"/><use href="#dz-mark" fill="#FFFFFF" color="#FFFFFF"/></svg>
-        <span class="wordmark">DZEROTH</span>
-      </a>
-
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#inside">Inside the app</a>
-        <a href="#plans">Plans</a>
-        <a href="#rankings">Rankings</a>
-        <a href="#security">Privacy &amp; security</a>
-      </nav>
-
-      <div class="nav-actions">
-        <a class="nav-signin" href="/welcome">Sign in</a>
-        <a class="btn btn-teal btn-sm" href="#waitlist" data-source="nav">Join the waitlist</a>
-      </div>
-
-      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-drawer">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+<div class="hero">
+  <header class="wrap site-header">
+    <a class="brand" href="/" aria-label="Dzeroth home"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M660 190C660 159.6 684.6 135 715 135L757 135C787.4 135 812 159.6 812 190L812 580C812 738 678 851 502 851C447 851 395 837 349 811L226 866C202 877 180 851 193 830L256 731C220 686 200 633 200 575C200 412 338 281 512 281C567 281 618 297 660 325ZM503 384A173 182 0 1 0 503 748A173 182 0 1 0 503 384Z"/><line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round"/></svg><span class="wordmark">DZEROTH</span></a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#plans">Plans</a>
+      <a href="#inside">Inside the app</a>
+      <a href="#rankings">Rankings</a>
+      <a href="#security">Privacy</a>
+    </nav>
+    <div class="header-actions">
+      <a class="btn btn-primary btn-sm" href="#waitlist" data-source="nav">Join the waitlist</a>
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
     </div>
-
-    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile" hidden>
-      <a href="#inside">Inside the app</a>
-      <a href="#plans">Plans</a>
-      <a href="#rankings">Rankings</a>
-      <a href="#security">Privacy &amp; security</a>
-      <a href="/welcome">Sign in</a>
-      <a class="btn btn-teal" href="#waitlist" data-source="nav">Join the waitlist</a>
-    </nav>
   </header>
+  <nav id="mobile-menu" class="wrap mobile-menu" aria-label="Menu" hidden>
+    <a href="#plans">Plans</a>
+    <a href="#inside">Inside the app</a>
+    <a href="#rankings">Rankings</a>
+    <a href="#security">Privacy</a>
+    <a href="/welcome">Sign in</a>
+  </nav>
 
-  <main id="main">
-    <!-- HERO -->
-    <section class="hero surface-navy" aria-labelledby="hero-title">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <p class="hero-status"><span class="status-dot" aria-hidden="true"></span>Android and iPhone apps coming soon</p>
-          <h1 id="hero-title" class="hero-title">Your plans deserve company.</h1>
-          <p class="hero-lede">
-            DZEROTH is where you post, write and talk, then turn what you want to do into a real plan with people in your area.
-            Your messages are end-to-end encrypted, and the app never reads your location.
-          </p>
-
-          <div class="hero-actions">
-            <a class="btn btn-teal btn-lg" href="#waitlist" data-source="hero">Join the waitlist</a>
-            <a class="btn btn-ghost-light btn-lg" href="/welcome">Sign in on the web</a>
-          </div>
-
-          <div class="store-row" role="group" aria-label="Mobile apps, coming soon">
-            <a class="store-badge" href="#waitlist" data-platform="android" data-source="hero_play" aria-label="Google Play, coming soon. Join the Android waitlist">
-              <svg class="store-icon" aria-hidden="true"><use href="#ic-play"/></svg>
-              <span class="store-text"><small>Get it on</small><strong>Google Play</strong></span>
-              <span class="soon-tag" aria-hidden="true">Soon</span>
-            </a>
-            <a class="store-badge" href="#waitlist" data-platform="ios" data-source="hero_appstore" aria-label="App Store, coming soon. Join the iPhone waitlist">
-              <svg class="store-icon store-icon-apple" aria-hidden="true"><use href="#ic-apple"/></svg>
-              <span class="store-text"><small>Download on the</small><strong>App Store</strong></span>
-              <span class="soon-tag" aria-hidden="true">Soon</span>
-            </a>
-          </div>
-          <p class="store-note">Not in the stores yet. Tap a badge to get one email when that app is out.</p>
-        </div>
-
-        <div class="hero-stage" aria-hidden="true">
-          <svg class="hero-rings" viewBox="0 0 520 520" fill="none">
-            <circle cx="260" cy="260" r="110" stroke="#19D3BE" stroke-opacity=".38"/>
-            <circle cx="260" cy="260" r="175" stroke="#19D3BE" stroke-opacity=".22"/>
-            <circle cx="260" cy="260" r="245" stroke="#19D3BE" stroke-opacity=".12"/>
-          </svg>
-          <div class="device device-hero">
-            <picture>
-              <source srcset="/assets/landing/screen-feed.webp" type="image/webp">
-              <img src="/assets/landing/screen-feed.jpg" alt="" width="320" height="573" fetchpriority="high">
-            </picture>
-          </div>
-          <div class="float-card plan-float">
-            <span class="plan-chip"><span class="live-dot"></span>Coffee plan, open</span>
-            <strong>Filter coffee and architecture notes</strong>
-            <span class="float-meta">Jubilee Hills, Hyderabad. Today 6:30 PM, 45 min</span>
-            <span class="float-foot"><span>3 of 5 spots taken</span><span class="mini-pill">Host approves</span></span>
-          </div>
-          <div class="float-card e2ee-float">
-            <svg class="ic" aria-hidden="true"><use href="#ic-lock"/></svg>
-            <span><strong>End-to-end encrypted</strong>Only you and Ananya can read this chat</span>
-          </div>
-        </div>
+  <section class="wrap hero-grid" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <h1 id="hero-title">Your plans deserve <span>company.</span></h1>
+      <p>Post what you want to do. People in your city ask to join, and you choose who comes. No GPS, no ads, and private messages that are end-to-end encrypted.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#waitlist" data-source="hero">Join the waitlist</a>
+        <a class="btn btn-outline" href="/welcome">Sign in on the web</a>
       </div>
-    </section>
+      <p class="hero-note">Android and iPhone apps are coming soon.</p>
+    </div>
 
-    <!-- TRUST STRIP -->
-    <section class="trust surface-pearl" aria-label="How DZEROTH treats you">
-      <div class="container">
-        <ul class="trust-list">
-          <li><strong>No location tracking.</strong> You pick an area from a list. The app never asks for GPS.</li>
-          <li><strong>Encrypted messages.</strong> Direct messages use the MLS standard (RFC 9420), so our servers only see ciphertext.</li>
-          <li><strong>A feed in order.</strong> Following is chronological, with no ad algorithm deciding what you see.</li>
-          <li><strong>Your data, your call.</strong> Download everything or delete your account from Settings.</li>
-        </ul>
+    <div class="hero-stage">
+      <div class="orbit" id="orbit">
+        <svg viewBox="0 0 540 540" fill="none" stroke="#19D3BE" stroke-width="1.5" aria-hidden="true"><circle cx="270" cy="270" r="96" stroke-opacity=".55"/><circle cx="270" cy="270" r="180" stroke-opacity=".34"/><circle cx="270" cy="270" r="264" stroke-opacity=".2"/><circle cx="270" cy="270" r="11" fill="#19D3BE"/><circle cx="270" cy="270" r="26" fill="#19D3BE" fill-opacity=".18" stroke="none"/></svg>
+        <article class="plan-card plan-a"><p class="when">Tonight 6:30 PM</p><h2>Filter coffee and design critique</h2><p class="where">Jubilee Hills, 2 spots left</p></article>
+        <article class="plan-card plan-b"><p class="when">Tonight 7 PM</p><h2>Quiet deep-work sprint</h2><p class="where">Banjara Hills, 3 spots left</p></article>
+        <article class="plan-card plan-c"><p class="when">Tonight 8 PM</p><h2>Doubles badminton</h2><p class="where">Madhapur, 1 spot left</p></article>
       </div>
-    </section>
+      <div class="chips" role="group" aria-label="When are you free? Changes the sample plans">
+        <span aria-hidden="true">Free when?</span>
+        <button class="chip" type="button" data-when="tonight" aria-pressed="true">Tonight</button>
+        <button class="chip" type="button" data-when="tomorrow" aria-pressed="false">Tomorrow</button>
+        <button class="chip" type="button" data-when="weekend" aria-pressed="false">Weekend</button>
+      </div>
+      <p class="sample-note">Sample plans in Hyderabad</p>
+    </div>
+  </section>
+</div>
 
-    <!-- INSIDE THE APP: INTERACTIVE SHOWCASE -->
-    <section id="inside" class="inside surface-pearl" aria-labelledby="inside-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="inside-title" class="section-title">Everything you'd want from a social app, minus the noise.</h2>
-          <p class="section-lede">Pick a part of the app to see how it works. These are the screens we are shipping.</p>
-        </div>
+<main id="main">
+  <section id="plans" class="wrap section">
+    <h2 class="display">From a post to a table for five</h2>
+    <p class="lede">Every plan shows its venue, start time, length, open spots and who pays before anyone asks to join.</p>
+    <ol class="plan-steps">
+      <li>
+        <div class="scene scene-post"><div><p>Today 6:30 PM, 45 min</p><p class="big">Filter coffee and design critique</p></div><p>Jubilee Hills. Everyone pays their own.</p></div>
+        <div><h3>1. Post the plan</h3><p>Coffee, a walk, a study sprint, badminton. Pick the area where it meets from a list.</p></div>
+      </li>
+      <li>
+        <div class="scene scene-ask"><div class="note"><span class="avatar" aria-hidden="true">V</span><span><strong>Vikram S.</strong><br>I redesigned a metro map last month. Happy to bring it along.</span></div><p class="status">Wants to join your plan</p></div>
+        <div><h3>2. People ask to join</h3><p>Each request comes with a short note, so you know who is asking and why.</p></div>
+      </li>
+      <li>
+        <div class="scene scene-spots"><p class="big">3 of 5 spots taken</p><div class="spots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><p>Two spots still open</p></div>
+        <div><h3>3. You approve</h3><p>Nobody is added until the host says yes.</p></div>
+      </li>
+      <li>
+        <div class="scene scene-chat"><span>Still on for 6:30?</span><span class="mine">Yes. I'll grab the corner table.</span><span>Perfect, see you there.</span></div>
+        <div><h3>4. Meet</h3><p>Sort out the details in a private chat, then put the phone away.</p></div>
+      </li>
+    </ol>
+  </section>
 
-        <div class="showcase">
-          <div class="showcase-tabs" role="tablist" aria-label="App features" aria-orientation="vertical">
-            <button class="sc-tab" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" tabindex="0" type="button">
-              <span class="sc-tab-name">Home feed and Lists</span>
-              <span class="sc-tab-desc">Chronological Following, plus your own Lists pinned as Home tabs.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-posts" aria-controls="panel-posts" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Posts, threads and video</span>
-              <span class="sc-tab-desc">Threads, replies, polls, scheduled posts, up to 20 photos or one video.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-articles" aria-controls="panel-articles" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Articles</span>
-              <span class="sc-tab-desc">Long-form writing with its own reader, previewed in the feed.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-plans" aria-controls="panel-plans" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Plans</span>
-              <span class="sc-tab-desc">Time-boxed invitations with a venue, open spots and costs up front.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-messages" aria-controls="panel-messages" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Encrypted messages</span>
-              <span class="sc-tab-desc">One-to-one chats, end-to-end encrypted, with a code you can compare.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-communities" aria-controls="panel-communities" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Communities</span>
-              <span class="sc-tab-desc">Join groups around an interest and post to the people who share it.</span>
-            </button>
-            <button class="sc-tab" role="tab" id="tab-story" aria-controls="panel-story" aria-selected="false" tabindex="-1" type="button">
-              <span class="sc-tab-name">Full Story <span class="preview-tag">In preview</span></span>
-              <span class="sc-tab-desc">Sourced context on a post, rated by the community before it shows.</span>
-            </button>
-          </div>
-          <p class="sc-active-desc" id="sc-active-desc" aria-hidden="true">Chronological Following, plus your own Lists pinned as Home tabs.</p>
-
-          <div class="showcase-stage">
-            <div class="device device-showcase">
-              <div class="screen">
-                <!-- Feed -->
-                <div class="sc-panel" role="tabpanel" id="panel-feed" aria-labelledby="tab-feed" tabindex="0">
-                  <picture>
-                    <source srcset="/assets/landing/screen-feed.webp" type="image/webp">
-                    <img src="/assets/landing/screen-feed.jpg" alt="The Home feed with Following, Designers and Hyderabad tabs. A post shares a coffee plan and another links an article." width="320" height="573" loading="lazy">
-                  </picture>
-                </div>
-
-                <!-- Posts -->
-                <div class="sc-panel ui" role="tabpanel" id="panel-posts" aria-labelledby="tab-posts" tabindex="0" hidden>
-                  <div class="ui-top"><span class="ui-link">Cancel</span><strong>New thread</strong><span class="ui-btn">Post all</span></div>
-                  <div class="ui-body">
-                    <div class="ui-compose">
-                      <span class="av av-a">P</span>
-                      <div>
-                        <p>Three things I learned running a weekend book swap in Indiranagar.</p>
-                        <div class="ui-media-grid"><span></span><span></span><span></span><span class="more">+5</span></div>
-                      </div>
-                    </div>
-                    <div class="ui-compose ui-thread">
-                      <span class="av av-a">P</span>
-                      <div>
-                        <p>Which day works best for the next one?</p>
-                        <div class="ui-poll">
-                          <span class="opt"><i style="width:58%"></i><b>Saturday</b><em>58%</em></span>
-                          <span class="opt"><i style="width:42%"></i><b>Sunday</b><em>42%</em></span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="ui-toolbar"><span>Photos</span><span>Video</span><span>Poll</span><span>Schedule</span><span>Plan</span></div>
-                  </div>
-                </div>
-
-                <!-- Articles -->
-                <div class="sc-panel ui" role="tabpanel" id="panel-articles" aria-labelledby="tab-articles" tabindex="0" hidden>
-                  <div class="ui-top"><span class="ui-link">Back</span><strong>Article</strong><span class="ui-link">Share</span></div>
-                  <div class="ui-body ui-article">
-                    <span class="ui-kicker">4 min read</span>
-                    <h3>Why calm social wins</h3>
-                    <p class="byline"><span class="av av-b">R</span>Rahul M. wrote this for people who are tired of feeds that never end.</p>
-                    <p>A chronological feed has a bottom. You reach it, and you are done. That one property changes how a social app feels.</p>
-                    <p>When nothing is ranked to keep you scrolling, the posts that matter are the ones from people you chose to follow.</p>
-                    <div class="ui-quote">Text first means the idea arrives before the image does.</div>
-                  </div>
-                </div>
-
-                <!-- Plans -->
-                <div class="sc-panel" role="tabpanel" id="panel-plans" aria-labelledby="tab-plans" tabindex="0" hidden>
-                  <picture>
-                    <source srcset="/assets/landing/screen-plans.webp" type="image/webp">
-                    <img src="/assets/landing/screen-plans.jpg" alt="The Plans tab for Hyderabad, filtered by activity, showing a coffee plan and a morning walk with Request to join buttons." width="320" height="573" loading="lazy">
-                  </picture>
-                </div>
-
-                <!-- Messages -->
-                <div class="sc-panel ui ui-dark" role="tabpanel" id="panel-messages" aria-labelledby="tab-messages" tabindex="0" hidden>
-                  <div class="ui-top"><span class="ui-link">Back</span><strong>Ananya R.</strong><span class="ui-link">Info</span></div>
-                  <div class="ui-body">
-                    <p class="ui-e2ee"><svg class="ic" aria-hidden="true"><use href="#ic-lock"/></svg>Messages in this chat are end-to-end encrypted.</p>
-                    <div class="bubble in">Still on for 6:30 at Third Wave?</div>
-                    <div class="bubble out">Yes. I'll grab the corner table.</div>
-                    <div class="bubble in">Perfect, see you there.</div>
-                    <div class="ui-code">
-                      <span>Security code</span>
-                      <code>40271 88310 52946<br>17730 06482 91155</code>
-                      <small>Compare it in person. If it matches, nobody is in the middle.</small>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Communities -->
-                <div class="sc-panel ui" role="tabpanel" id="panel-communities" aria-labelledby="tab-communities" tabindex="0" hidden>
-                  <div class="ui-top"><span class="ui-link">&nbsp;</span><strong>Communities</strong><span class="ui-link">New</span></div>
-                  <div class="ui-body">
-                    <div class="ui-row"><span class="sq sq-a"></span><div><b>Hyderabad Runners</b><small>2,140 members. Weekly loops and race plans.</small></div><span class="ui-chip on">Joined</span></div>
-                    <div class="ui-row"><span class="sq sq-b"></span><div><b>Indie Game Devs India</b><small>860 members. Builds, playtests, jams.</small></div><span class="ui-chip">Join</span></div>
-                    <div class="ui-row"><span class="sq sq-c"></span><div><b>Film Photography</b><small>1,305 members. Scans, labs, swaps.</small></div><span class="ui-chip">Join</span></div>
-                    <div class="ui-row"><span class="sq sq-d"></span><div><b>Bengaluru Book Club</b><small>512 members. One book a month.</small></div><span class="ui-chip on">Joined</span></div>
-                  </div>
-                </div>
-
-                <!-- Full Story -->
-                <div class="sc-panel ui" role="tabpanel" id="panel-story" aria-labelledby="tab-story" tabindex="0" hidden>
-                  <div class="ui-top"><span class="ui-link">Close</span><strong>Full Story</strong><span class="ui-link">Add</span></div>
-                  <div class="ui-body">
-                    <div class="ui-story-status">Verified by the community</div>
-                    <ol class="ui-timeline">
-                      <li><span class="when">Before</span><p>The flyover closure was announced by the city on 2 Dec.</p><small>Source: ghmc.gov.in. Rated helpful by 41 people.</small></li>
-                      <li class="here"><span class="when">This post</span><p>"Road near Hitech City shut all week?"</p></li>
-                      <li><span class="when">After</span><p>The road reopened on 9 Dec, two days early.</p><small>Source: a newspaper report. Rated helpful by 28 people.</small></li>
-                    </ol>
-                  </div>
-                </div>
+  <section id="inside" class="inside">
+    <div class="wrap section">
+      <h2 class="display">A social app with a bottom to the feed</h2>
+      <p class="lede">Following is in time order. You catch up, you reach the end, and you get on with your day.</p>
+      <div class="cards">
+        <article class="card card-wide">
+          <div><h3>Home tabs you choose</h3><p>Make a List of people, pin it, and it sits next to Following.</p></div>
+          <div class="feed">
+            <div class="feed-tabs"><span class="on">Following</span><span>Designers</span><span>Hyderabad</span></div>
+            <div class="feed-post">
+              <span class="avatar avatar-sand" aria-hidden="true">P</span>
+              <div>
+                <p class="who"><strong>Priya S.</strong> <span>12m</span></p>
+                <p>Three things I learned running a weekend book swap in Indiranagar. Which day works best for the next one?</p>
+                <div class="poll"><div style="--share:58%"><span>Saturday</span><span>58%</span></div><div style="--share:42%"><span>Sunday</span><span>42%</span></div></div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PLANS -->
-    <section id="plans" class="plans surface-pearl-deep" aria-labelledby="plans-title">
-      <div class="container plans-grid">
-        <div>
-          <h2 id="plans-title" class="section-title">Say what you want to do. Someone nearby wants that too.</h2>
-          <p class="section-lede">
-            A plan has a real venue, a start time, a length, open spots and who pays, all before anyone asks to join.
-            You choose your area from a fixed list of cities and neighbourhoods, and only you can see it.
-          </p>
-          <ul class="facts">
-            <li><svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg><span>You ask to join with a short note, and the host approves before you meet.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg><span>Coffee, meals, study, sports, walks, shopping, or anything else.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg><span>Share a plan in a post so your followers can find it.</span></li>
-          </ul>
-        </div>
-
-        <div class="plans-demo">
-          <div class="demo-head">
-            <span class="area-pill">Hyderabad, Jubilee Hills</span>
-            <span class="demo-count" id="plans-count" aria-live="polite">4 open plans</span>
-          </div>
-          <div class="filter-pills" role="group" aria-label="Filter plans by activity">
-            <button class="f-pill" type="button" data-cat="all" aria-pressed="true">All</button>
-            <button class="f-pill" type="button" data-cat="coffee" aria-pressed="false">Coffee</button>
-            <button class="f-pill" type="button" data-cat="study" aria-pressed="false">Study</button>
-            <button class="f-pill" type="button" data-cat="walk" aria-pressed="false">Walk</button>
-            <button class="f-pill" type="button" data-cat="sports" aria-pressed="false">Sports</button>
-          </div>
-          <ul class="plan-list" id="plan-list"></ul>
-          <p class="demo-note">This is a sample. Requests here are not sent.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- RANKINGS -->
-    <section id="rankings" class="rankings surface-navy" aria-labelledby="rankings-title">
-      <div class="container">
-        <div class="section-head on-dark">
-          <h2 id="rankings-title" class="section-title">Local recognition for people who actually show up.</h2>
-          <p class="section-lede">
-            Opt in to weekly and monthly Top 10 boards for your district, state and country. Hosting a plan counts most,
-            then videos, articles and posts. You can leave the boards whenever you like.
-          </p>
-        </div>
-
-        <div class="board">
-          <div class="board-bar">
-            <div class="seg" role="tablist" aria-label="Board level">
-              <button class="seg-btn" role="tab" type="button" data-scope="district" aria-selected="true" tabindex="0">District</button>
-              <button class="seg-btn" role="tab" type="button" data-scope="state" aria-selected="false" tabindex="-1">State</button>
-              <button class="seg-btn" role="tab" type="button" data-scope="country" aria-selected="false" tabindex="-1">Country</button>
-            </div>
-            <p class="board-label"><strong id="board-label">Hyderabad district</strong><span>This week</span></p>
-          </div>
-          <ol class="board-rows" id="board-rows" aria-live="polite"></ol>
-          <dl class="weights">
-            <div><dt>Plan hosted</dt><dd>+25</dd></div>
-            <div><dt>Video</dt><dd>+8</dd></div>
-            <div><dt>Article</dt><dd>+6</dd></div>
-            <div><dt>Post</dt><dd>+2 to +4</dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECURITY -->
-    <section id="security" class="security surface-navy-deep" aria-labelledby="security-title">
-      <div class="container security-grid">
-        <div>
-          <h2 id="security-title" class="section-title">Built so we can't read your messages.</h2>
-          <p class="section-lede">
-            Privacy here is how the system is built, not a setting you have to find. This is what that means in practice.
-          </p>
-
-          <dl class="sec-list">
-            <div>
-              <dt>Messages stay on your devices</dt>
-              <dd>Direct messages are encrypted on your phone with Messaging Layer Security (MLS). Our servers pass along scrambled data they have no key for.</dd>
-            </div>
-            <div>
-              <dt>Each device has its own keys</dt>
-              <dd>Lost a phone? Sign it out from another device, and it stops receiving new messages.</dd>
-            </div>
-            <div>
-              <dt>Check who you are talking to</dt>
-              <dd>Every encrypted chat has a security code. Compare it in person to be sure nobody is in between.</dd>
-            </div>
-            <div>
-              <dt>No GPS, no ad trackers</dt>
-              <dd>Plans use an area you choose from a list. We don't sell your data or run behavioural ads.</dd>
-            </div>
-            <div>
-              <dt>Only our servers touch the database</dt>
-              <dd>The app can't read or write the database directly, and every request is checked to come from the real app.</dd>
-            </div>
-            <div>
-              <dt>Reporting with real follow-up</dt>
-              <dd>Report a post, profile or chat in two taps. Reports are reviewed, and content that breaks the rules is removed.</dd>
-            </div>
-          </dl>
-
-          <p class="doc-links">Read the details in plain English: <a href="/privacy.html">Privacy Policy</a>, <a href="/terms.html">Terms of Service</a> and <a href="/rules.html">Community rules</a>.</p>
-        </div>
-
-        <figure class="mls-card" id="mls-diagram">
-          <svg class="mls-svg" viewBox="0 0 460 300" fill="none" role="img" aria-labelledby="mls-title">
-            <title id="mls-title">Your phone and your friend's phone agree on keys. The server in the middle only relays ciphertext.</title>
-            <rect x="8" y="90" width="128" height="120" rx="22" fill="#1B2A44" stroke="#19D3BE" stroke-opacity=".4"/>
-            <text x="72" y="144" text-anchor="middle" fill="#F6F4EF" font-size="18" font-weight="700">Your phone</text>
-            <text x="72" y="170" text-anchor="middle" fill="#A9B3C6" font-size="15">has the keys</text>
-            <rect x="324" y="90" width="128" height="120" rx="22" fill="#1B2A44" stroke="#19D3BE" stroke-opacity=".4"/>
-            <text x="388" y="144" text-anchor="middle" fill="#F6F4EF" font-size="18" font-weight="700">Their phone</text>
-            <text x="388" y="170" text-anchor="middle" fill="#A9B3C6" font-size="15">has the keys</text>
-            <path class="mls-arc" d="M136 122C186 50 274 50 324 122" stroke="#19D3BE" stroke-width="2.5" stroke-linecap="round"/>
-            <path class="mls-arc" d="M324 178C274 250 186 250 136 178" stroke="#12B8A6" stroke-width="2.5" stroke-linecap="round"/>
-            <circle cx="230" cy="150" r="48" fill="#19D3BE" fill-opacity=".08" stroke="#19D3BE" stroke-opacity=".3"/>
-            <path id="mls-shackle" d="M216 144v-12a14 14 0 0 1 28 0v12" stroke="#19D3BE" stroke-width="4" stroke-linecap="round"/>
-            <rect x="208" y="144" width="44" height="32" rx="8" fill="#0D1528" stroke="#19D3BE" stroke-width="2.5"/>
-            <circle cx="230" cy="160" r="4" fill="#19D3BE"/>
-            <text x="230" y="284" text-anchor="middle" fill="#A9B3C6" font-size="15">Our server only relays scrambled data</text>
-          </svg>
-          <figcaption>MLS (RFC 9420) is the IETF standard for end-to-end encrypted messaging. Our implementation runs in Rust on your device.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- WAITLIST / DOWNLOAD -->
-    <section id="waitlist" class="waitlist surface-pearl" aria-labelledby="waitlist-title">
-      <div class="container waitlist-grid">
-        <div class="waitlist-copy">
-          <h2 id="waitlist-title" class="section-title">Get the app the day it launches.</h2>
-          <p class="section-lede">
-            The Android and iPhone apps are in final testing. Leave your email and pick your phone, and we'll write once when
-            it's in the store. You can already use DZEROTH on the web if you have an invite.
-          </p>
-          <div class="store-row store-row-light" role="group" aria-label="Choose a store">
-            <a class="store-badge" href="#waitlist-form" data-platform="android" data-source="download_play" aria-label="Google Play, coming soon. Choose Android">
-              <svg class="store-icon" aria-hidden="true"><use href="#ic-play"/></svg>
-              <span class="store-text"><small>Get it on</small><strong>Google Play</strong></span>
-              <span class="soon-tag" aria-hidden="true">Soon</span>
-            </a>
-            <a class="store-badge" href="#waitlist-form" data-platform="ios" data-source="download_appstore" aria-label="App Store, coming soon. Choose iPhone">
-              <svg class="store-icon store-icon-apple" aria-hidden="true"><use href="#ic-apple"/></svg>
-              <span class="store-text"><small>Download on the</small><strong>App Store</strong></span>
-              <span class="soon-tag" aria-hidden="true">Soon</span>
-            </a>
-          </div>
-        </div>
-
-        <div class="waitlist-card">
-          <form id="waitlist-form" class="waitlist-form" novalidate action="/api/waitlist" method="post">
-            <div class="field">
-              <label for="wl-email">Email address</label>
-              <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="254" required aria-describedby="wl-email-error" placeholder="you@example.com">
-              <p class="field-error" id="wl-email-error"></p>
-            </div>
-
-            <fieldset class="field">
-              <legend>Which phone do you use?</legend>
-              <div class="platform-seg">
-                <input type="radio" id="wl-android" name="platform" value="android"><label for="wl-android">Android</label>
-                <input type="radio" id="wl-ios" name="platform" value="ios"><label for="wl-ios">iPhone</label>
-                <input type="radio" id="wl-both" name="platform" value="both" checked><label for="wl-both">Both</label>
-              </div>
-            </fieldset>
-
-            <div class="hp" aria-hidden="true">
-              <label for="wl-website">Leave this empty</label>
-              <input id="wl-website" name="website" type="text" tabindex="-1" autocomplete="off">
-            </div>
-            <input type="hidden" name="source" id="wl-source" value="download">
-
-            <button class="btn btn-navy btn-lg btn-block" type="submit" id="wl-submit">
-              <span class="btn-label">Join the waitlist</span>
-              <span class="spinner" aria-hidden="true"></span>
-            </button>
-            <p class="form-alert" id="wl-alert" role="alert"></p>
-            <p class="form-fine">One email when the app launches, nothing else. See our <a href="/privacy.html#waitlist">Privacy Policy</a>.</p>
-          </form>
-
-          <div class="waitlist-done" id="wl-done" tabindex="-1" hidden>
-            <svg class="done-icon" aria-hidden="true"><use href="#ic-check"/></svg>
-            <h3 id="wl-done-title">You're on the list.</h3>
-            <p id="wl-done-text">We'll email you when the app is out.</p>
-            <button class="link-btn" type="button" id="wl-again">Add another email</button>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer surface-navy-deep">
-    <div class="container">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a class="brand-link" href="/" aria-label="DZEROTH home">
-            <svg class="brand-mark" viewBox="0 0 1000 1000" aria-hidden="true"><rect width="1000" height="1000" rx="220" fill="#1B2A44"/><use href="#dz-mark" fill="#FFFFFF" color="#FFFFFF"/></svg>
-            <span class="wordmark">DZEROTH</span>
-          </a>
-          <p>A social app for posts, articles and plans with people near you. Built in India.</p>
-        </div>
-        <nav class="footer-cols" aria-label="Footer">
-          <div>
-            <h2>Product</h2>
-            <a href="#inside">Inside the app</a>
-            <a href="#plans">Plans</a>
-            <a href="#rankings">Rankings</a>
-            <a href="#security">Privacy &amp; security</a>
-            <a href="#waitlist" data-source="footer">Join the waitlist</a>
-          </div>
-          <div>
-            <h2>Company</h2>
-            <a href="/about.html">About</a>
-            <a href="/help.html">Help centre</a>
-            <a href="mailto:privacy@dzeroth.com">Contact</a>
-            <a href="/welcome">Sign in</a>
-          </div>
-          <div>
-            <h2>Legal</h2>
-            <a href="/privacy.html">Privacy Policy</a>
-            <a href="/terms.html">Terms of Service</a>
-            <a href="/rules.html">Community rules</a>
-          </div>
-        </nav>
-      </div>
-      <div class="footer-bottom">
-        <p>&copy; <span id="year">2026</span> DZEROTH. All rights reserved.</p>
-        <p>You must be 13 or older to use DZEROTH. See the <a href="/terms.html#1-using-dzeroth">Terms of Service</a>.</p>
-        <p class="legal-tm">Google Play and the Google Play logo are trademarks of Google LLC. App Store is a service mark of Apple Inc.</p>
+        </article>
+        <article class="card card-navy">
+          <div><h3>Articles with their own reader</h3><p>For the thought that doesn't fit in a post.</p></div>
+          <div class="teaser"><p class="by">Rahul M., 4 min read</p><p class="title">Why calm social wins</p><p>A chronological feed has a bottom. You reach it, and you are done.</p></div>
+        </article>
+        <article class="card card-sage">
+          <div><h3>Communities</h3><p>Join around an interest and post to the people who share it.</p></div>
+          <ul><li>Hyderabad Runners</li><li>Film Photography</li><li>Bengaluru Book Club</li></ul>
+        </article>
+        <article class="card card-wide">
+          <div><h3>Full Story <span class="tag">In preview</span></h3><p>What came before and after a post, with sources, rated by the community before it shows.</p></div>
+          <ol class="timeline">
+            <li><strong>Before</strong>The city announced the flyover closure on 2 Dec.</li>
+            <li class="now"><strong>This post</strong>"Road near Hitech City shut all week?"</li>
+            <li><strong>After</strong>It reopened on 9 Dec, two days early.</li>
+          </ol>
+        </article>
       </div>
     </div>
-  </footer>
+  </section>
 
-  <script src="/assets/landing/vendor/gsap.min.js" defer></script>
-  <script src="/landing.js" defer></script>
+  <section id="rankings" class="rankings">
+    <div class="wrap section rankings-grid">
+      <div class="rankings-copy">
+        <h2 class="display">Known in your city for showing up</h2>
+        <p class="lede">Opt in to weekly and monthly Top 10 boards for your city, state and country. Leave whenever you like.</p>
+        <dl class="points">
+          <div><dt>Someone checks in to your plan</dt><dd>+25</dd></div>
+          <div><dt>Video watched</dt><dd>+8</dd></div>
+          <div><dt>Article read</dt><dd>+6</dd></div>
+          <div><dt>Post liked, shared or saved</dt><dd>+2 to +4</dd></div>
+        </dl>
+      </div>
+      <div class="board">
+        <div class="board-top">
+          <div class="seg" role="group" aria-label="Board level">
+            <button class="seg-btn" type="button" data-scope="city" aria-pressed="true">City</button>
+            <button class="seg-btn" type="button" data-scope="state" aria-pressed="false">State</button>
+            <button class="seg-btn" type="button" data-scope="country" aria-pressed="false">Country</button>
+          </div>
+          <p aria-live="polite"><strong id="board-label">Hyderabad</strong>, this week</p>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Rank</th><th scope="col">Creator</th><th scope="col">Points</th></tr></thead>
+          <tbody id="board-rows">
+            <tr><td>1</td><th scope="row">Suresh K.<span>Plans, posts</span></th><td>24,500</td></tr>
+            <tr><td>2</td><th scope="row">Ananya R.<span>Plans, articles</span></th><td>18,200</td></tr>
+            <tr><td>3</td><th scope="row">Rahul M.<span>Articles</span></th><td>15,800</td></tr>
+            <tr><td>4</td><th scope="row">Priya S.<span>Plans, videos</span></th><td>12,400</td></tr>
+            <tr><td>5</td><th scope="row">Amit R.<span>Videos</span></th><td>11,800</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Sample board, first five of ten.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="security" class="security">
+    <div class="wrap section">
+      <h2>We cannot read your messages.</h2>
+      <div class="keys-row">
+        <div class="keys" role="img" aria-label="Your phone and their phone hold the keys. The Dzeroth server in the middle passes along scrambled text.">
+          <div><strong>Your phone</strong><span>See you at 6:30</span><span class="has">Has the key</span></div>
+          <div><strong>Our server</strong><span>9f2c a71e 04bd 58e3</span><span class="none">No key</span></div>
+          <div><strong>Their phone</strong><span>See you at 6:30</span><span class="has">Has the key</span></div>
+        </div>
+        <p>Direct messages are encrypted on your device with Messaging Layer Security (RFC 9420), on Android and the web today. The iPhone app does not have encrypted messages yet.</p>
+      </div>
+      <dl class="promises">
+        <div><dt>No GPS</dt><dd>You pick an area from a list. The app never asks your phone where you are.</dd></div>
+        <div><dt>A code to compare</dt><dd>Every encrypted chat has a security code you can check in person.</dd></div>
+        <div><dt>No ad trackers</dt><dd>We don't sell your data or run behavioural ads.</dd></div>
+        <div><dt>Yours to take or delete</dt><dd>Download your data or delete your account from Settings.</dd></div>
+      </dl>
+      <p class="docs">The details are in the <a href="/privacy.html">Privacy Policy</a>, the <a href="/terms.html">Terms of Service</a> and the <a href="/rules.html">community rules</a>.</p>
+    </div>
+  </section>
+
+  <section id="waitlist" class="waitlist" aria-labelledby="waitlist-title">
+    <div class="wrap waitlist-grid">
+      <div class="waitlist-copy">
+        <h2 id="waitlist-title">Get the app the day it launches</h2>
+        <p>The Android and iPhone apps are in final testing. We'll write once, when yours is in the store.</p>
+      </div>
+      <div class="waitlist-card">
+        <form id="waitlist-form" class="waitlist-form" novalidate action="/api/waitlist" method="post">
+          <div class="field">
+            <label for="wl-email">Email address</label>
+            <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" maxlength="254" required aria-describedby="wl-email-error" placeholder="you@example.com">
+            <p class="field-error" id="wl-email-error"></p>
+          </div>
+
+          <fieldset class="field">
+            <legend>Which phone do you use?</legend>
+            <div class="phones">
+              <input type="radio" id="wl-android" name="platform" value="android"><label for="wl-android">Android</label>
+              <input type="radio" id="wl-ios" name="platform" value="ios"><label for="wl-ios">iPhone</label>
+              <input type="radio" id="wl-both" name="platform" value="both" checked><label for="wl-both">Both</label>
+            </div>
+          </fieldset>
+
+          <div class="hp" aria-hidden="true">
+            <label for="wl-website">Leave this empty</label>
+            <input id="wl-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <input type="hidden" name="source" id="wl-source" value="download">
+
+          <button class="btn btn-primary" type="submit" id="wl-submit">
+            <span class="btn-label">Join the waitlist</span>
+          </button>
+          <p class="form-alert" id="wl-alert" role="alert"></p>
+          <p class="form-fine">One email when the app launches, nothing else. See our <a href="/privacy.html#waitlist">Privacy Policy</a>.</p>
+        </form>
+
+        <div class="waitlist-done" id="wl-done" tabindex="-1" hidden>
+          <h3 id="wl-done-title">You're on the list.</h3>
+          <p id="wl-done-text">We'll email you when the app is out.</p>
+          <button class="btn btn-outline btn-sm" type="button" id="wl-again">Add another email</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap landing-footer">
+    <div><p class="wordmark">DZEROTH</p><p>Posts, articles and plans with people near you. Built in India.</p></div>
+    <nav aria-label="Footer">
+      <a href="/about.html">About</a>
+      <a href="/help.html">Help</a>
+      <a href="/rules.html">Community rules</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="mailto:privacy@dzeroth.com">Contact</a>
+      <a href="/welcome">Sign in</a>
+    </nav>
+    <p class="fine">&copy; <span id="year">2026</span> Dzeroth. You must be 13 or older to use Dzeroth. See the <a href="/terms.html#1-using-dzeroth">Terms of Service</a>.</p>
+  </div>
+</footer>
+
+<script src="/landing.js" defer></script>
 </body>
 </html>

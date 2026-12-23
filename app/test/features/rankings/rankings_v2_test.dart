@@ -58,7 +58,7 @@ class _Repo implements RankingsRepository {
     final geo = geoCode.isNotEmpty
         ? geoCode
         : switch (scope) {
-            RankingScope.district => 'in.hyd',
+            RankingScope.city => 'in.hyd',
             RankingScope.state => 'IN-TG',
             RankingScope.country => 'IN',
             RankingScope.global => 'GLOBAL',

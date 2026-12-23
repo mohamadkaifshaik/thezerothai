@@ -157,7 +157,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		return nil, err
 	}
 	if scope == "" {
-		scope = ScopeDistrict
+		scope = ScopeCity
 	}
 	if window == "" {
 		window = WindowWeek
@@ -387,7 +387,7 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 
 	regionLabel := ""
 	if optedIn {
-		regionLabel = rp.DistrictName
+		regionLabel = rp.CityName
 	}
 
 	return &CreatorBreakdownView{
@@ -421,20 +421,20 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 
 	now := s.now().UTC()
 	next := RankingProfile{
-		UID:          callerUID,
-		OptedIn:      true,
-		AreaID:       areaID,
-		CountryCode:  h.CountryCode,
-		CountryName:  h.CountryName,
-		StateCode:    h.StateCode,
-		StateName:    h.StateName,
-		DistrictCode: h.DistrictCode,
-		DistrictName: h.DistrictName,
-		UpdatedAt:    now,
+		UID:         callerUID,
+		OptedIn:     true,
+		AreaID:      areaID,
+		CountryCode: h.CountryCode,
+		CountryName: h.CountryName,
+		StateCode:   h.StateCode,
+		StateName:   h.StateName,
+		CityCode:    h.CityCode,
+		CityName:    h.CityName,
+		UpdatedAt:   now,
 	}
 
 	fullKey := idempotency.Key(callerUID, "rankings.SetRankingRegion", idemKey)
-	reqHash := hashBody("set_region|" + h.DistrictCode)
+	reqHash := hashBody("set_region|" + h.CityCode)
 	saved, _, err := s.repo.SetProfile(ctx, callerUID, fullKey, reqHash, next, now)
 	if err != nil {
 		if errors.Is(err, ErrKeyReused) {
@@ -450,8 +450,8 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 	s.InvalidateBoardCache()
 	return &ViewerRankView{
 		OptedIn:          saved.OptedIn,
-		GeoCode:          saved.DistrictCode,
-		RegionLabel:      saved.DistrictName,
+		GeoCode:          saved.CityCode,
+		RegionLabel:      saved.CityName,
 		GeoCooldownUntil: saved.GeoCooldownUntil,
 		GraceUntil:       saved.GraceUntil,
 	}, nil
@@ -720,7 +720,7 @@ func (s *Service) canonicalProfile(p RankingProfile) RankingProfile {
 	}
 	src := p.AreaID
 	if src == "" {
-		src = p.DistrictCode
+		src = p.CityCode
 	}
 	if src == "" {
 		return p
@@ -731,7 +731,7 @@ func (s *Service) canonicalProfile(p RankingProfile) RankingProfile {
 	}
 	p.CountryCode, p.CountryName = h.CountryCode, h.CountryName
 	p.StateCode, p.StateName = h.StateCode, h.StateName
-	p.DistrictCode, p.DistrictName = h.DistrictCode, h.DistrictName
+	p.CityCode, p.CityName = h.CityCode, h.CityName
 	return p
 }
 

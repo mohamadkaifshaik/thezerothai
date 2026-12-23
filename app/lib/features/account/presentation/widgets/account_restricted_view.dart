@@ -72,7 +72,7 @@ class AccountRestrictedView extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    // States-Account.dc.html: the gradient pill.
+                    // States-Account.dc.html: the teal pill.
                     AppPillButton(
                       label: 'Sign out',
                       onPressed: () => unawaited(requestSignOut(context)),

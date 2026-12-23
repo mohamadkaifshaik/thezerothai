@@ -10,10 +10,10 @@ import (
 type Scope string
 
 const (
-	ScopeDistrict Scope = "district"
-	ScopeState    Scope = "state"
-	ScopeCountry  Scope = "country"
-	ScopeGlobal   Scope = "global"
+	ScopeCity    Scope = "city"
+	ScopeState   Scope = "state"
+	ScopeCountry Scope = "country"
+	ScopeGlobal  Scope = "global"
 )
 
 // Window is the rolling aggregation window of a leaderboard.
@@ -108,8 +108,8 @@ type RankingProfile struct {
 	CountryName      string    `firestore:"countryName"`
 	StateCode        string    `firestore:"stateCode"`
 	StateName        string    `firestore:"stateName"`
-	DistrictCode     string    `firestore:"districtCode"`
-	DistrictName     string    `firestore:"districtName"`
+	CityCode         string    `firestore:"cityCode"`
+	CityName         string    `firestore:"cityName"`
 	GeoCooldownUntil time.Time `firestore:"geoCooldownUntil"`
 	// GraceUntil ends the one free region change after a change made with no cooldown running (zero once used).
 	GraceUntil time.Time `firestore:"graceUntil,omitempty"`
@@ -129,7 +129,7 @@ func (p RankingProfile) GeoCodeFor(scope Scope) string {
 	case ScopeState:
 		return p.StateCode
 	default:
-		return p.DistrictCode
+		return p.CityCode
 	}
 }
 
@@ -143,21 +143,21 @@ func (p RankingProfile) RegionLabelFor(scope Scope) string {
 	case ScopeState:
 		return p.StateName
 	default:
-		return p.DistrictName
+		return p.CityName
 	}
 }
 
 // DailyScore is stored at rankingsDaily/{uid}_{yyyymmdd}.
 type DailyScore struct {
-	RegionEpoch  string         `firestore:"regionEpoch,omitempty"`
-	UID          string         `firestore:"uid"`
-	Day          string         `firestore:"day"` // YYYYMMDD in IST
-	CountryCode  string         `firestore:"countryCode"`
-	StateCode    string         `firestore:"stateCode"`
-	DistrictCode string         `firestore:"districtCode"`
-	Breakdown    ScoreBreakdown `firestore:"breakdown"`
-	UpdatedAt    time.Time      `firestore:"updatedAt"`
-	ExpireAt     time.Time      `firestore:"expireAt"`
+	RegionEpoch string         `firestore:"regionEpoch,omitempty"`
+	UID         string         `firestore:"uid"`
+	Day         string         `firestore:"day"` // YYYYMMDD in IST
+	CountryCode string         `firestore:"countryCode"`
+	StateCode   string         `firestore:"stateCode"`
+	CityCode    string         `firestore:"cityCode"`
+	Breakdown   ScoreBreakdown `firestore:"breakdown"`
+	UpdatedAt   time.Time      `firestore:"updatedAt"`
+	ExpireAt    time.Time      `firestore:"expireAt"`
 }
 
 // SnapshotEntry is one Top-10 ranked creator in a materialized board snapshot.
@@ -204,6 +204,8 @@ type RollupMeta struct {
 	Creators      int       `firestore:"creators"`
 	BoardsWritten int       `firestore:"boardsWritten"`
 	BoardsSkipped int       `firestore:"boardsSkipped"`
+	// CityKeys is false on a run stored before the City tier was renamed: its boards are under the old keys.
+	CityKeys bool `firestore:"cityKeys"`
 }
 
 // userRanksDoc contains one creator's ranks for one edition in a single document.

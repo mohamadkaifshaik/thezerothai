@@ -130,8 +130,8 @@ func newTestHandler(flagsOff bool) *Handler {
 		}},
 		Rankings: fakeRankings{
 			boards: map[string]*LeaderboardPreview{
-				"district|in.hyd|week|all": {
-					Scope:       "district",
+				"city|in.hyd|week|all": {
+					Scope:       "city",
 					GeoCode:     "in.hyd",
 					RegionLabel: "Hyderabad",
 					Window:      "week",
@@ -162,7 +162,7 @@ func newTestHandler(flagsOff bool) *Handler {
 					Window:          "week",
 					PrimaryStrength: "Plan Host",
 					Breakdown:       ScoreBreakdown{PlansPoints: 900, VideosPoints: 300, ArticlesPoints: 120, PostsPoints: 100, TotalPoints: 1420},
-					DistrictRank:    &ScopeRankPreview{Scope: "district", GeoCode: "in.hyd", RegionLabel: "Hyderabad", Rank: 1, TotalPoints: 1420},
+					CityRank:        &ScopeRankPreview{Scope: "city", GeoCode: "in.hyd", RegionLabel: "Hyderabad", Rank: 1, TotalPoints: 1420},
 					StateRank:       &ScopeRankPreview{Scope: "state", GeoCode: "IN-TG", RegionLabel: "Telangana", Rank: 3, TotalPoints: 1420},
 					CountryRank:     &ScopeRankPreview{Scope: "country", GeoCode: "IN", RegionLabel: "India", Rank: 12, TotalPoints: 1420},
 				},
@@ -188,7 +188,7 @@ func TestServePlan_RichOGAndHTML(t *testing.T) {
 		`2 of 4 spots left`,
 		`Hosted by @maya`,
 		`Roastery Coffee House`,
-		`Open in Dzeroth`,
+		`Open the app`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("plan preview HTML missing %q", want)
@@ -240,7 +240,7 @@ func TestServeRankings_BoardAndCreator(t *testing.T) {
 
 	// Regional Top-10 leaderboard.
 	rec := httptest.NewRecorder()
-	h.ServeRankings(rec, httptest.NewRequest(http.MethodGet, "/rankings/district/in.hyd/week/all", nil))
+	h.ServeRankings(rec, httptest.NewRequest(http.MethodGet, "/rankings/city/in.hyd/week/all", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("rankings status = %d, want 200", rec.Code)
 	}
@@ -249,11 +249,18 @@ func TestServeRankings_BoardAndCreator(t *testing.T) {
 		`Top 10 Creators in Hyderabad (This Week)`,
 		`#1 @maya (1.4K pts)`,
 		`/rankings/creator/maya/week`,
-		`/og/rankings/district/in.hyd/week/all.png`,
+		`/og/rankings/city/in.hyd/week/all.png`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("rankings preview missing %q", want)
 		}
+	}
+
+	// A link shared when the tier was called "district" goes to the city link, with no lookup.
+	recOld := httptest.NewRecorder()
+	h.ServeRankings(recOld, httptest.NewRequest(http.MethodGet, "/rankings/district/in.hyd/week/all", nil))
+	if loc := recOld.Header().Get("Location"); recOld.Code != http.StatusMovedPermanently || loc != "/rankings/city/in.hyd/week/all" {
+		t.Fatalf("old district link = %d %q", recOld.Code, loc)
 	}
 
 	// Individual creator rank addressed strictly by @handle.
@@ -267,7 +274,7 @@ func TestServeRankings_BoardAndCreator(t *testing.T) {
 		`#1 in Hyderabad — Maya Rao (@maya)`,
 		`Plan Host`,
 		`/og/creator/maya/week.png`,
-		`/rankings/district/in.hyd/week/all`,
+		`/rankings/city/in.hyd/week/all`,
 	} {
 		if !strings.Contains(crBody, want) {
 			t.Errorf("creator rank preview missing %q", want)
@@ -281,7 +288,7 @@ func TestServeOGImages_Valid1200x630PNG(t *testing.T) {
 		"/og/default.png",
 		"/og/plan/" + testPlanID + ".png",
 		"/og/post/" + testPostID + ".png",
-		"/og/rankings/district/in.hyd/week/all.png",
+		"/og/rankings/city/in.hyd/week/all.png",
 		"/og/creator/maya/week.png",
 	}
 	for _, p := range paths {

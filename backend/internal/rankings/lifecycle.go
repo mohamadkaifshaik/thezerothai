@@ -24,7 +24,7 @@ func ApplyRegionChange(cur *RankingProfile, next RankingProfile, now time.Time) 
 	next.OptedIn = true
 	next.UpdatedAt = now
 
-	if cur != nil && cur.DistrictCode != "" && cur.DistrictCode == next.DistrictCode {
+	if cur != nil && cur.CityCode != "" && cur.CityCode == next.CityCode {
 		next.GeoCooldownUntil = cur.GeoCooldownUntil
 		next.GraceUntil = cur.GraceUntil
 		if cur.OptedIn && cur.RegionSince != "" {
@@ -42,7 +42,7 @@ func ApplyRegionChange(cur *RankingProfile, next RankingProfile, now time.Time) 
 	case cur != nil && cur.OptedIn && now.Before(cur.GraceUntil):
 		next.GeoCooldownUntil = now.Add(GeoChangeCooldown)
 		next.GraceUntil = time.Time{}
-	case cur != nil && cur.DistrictCode != "" && now.Before(cur.GeoCooldownUntil):
+	case cur != nil && cur.CityCode != "" && now.Before(cur.GeoCooldownUntil):
 		return RankingProfile{}, ErrGeoCooldownActive
 	default:
 		next.GeoCooldownUntil = now.Add(GeoChangeCooldown)
@@ -56,13 +56,13 @@ func ApplyRegionChange(cur *RankingProfile, next RankingProfile, now time.Time) 
 // and the cooldown end), with no names, state or picked area. It keeps a leave-and-rejoin from skipping the cooldown.
 // No tombstone is kept when no cooldown is running (nothing to enforce).
 func WithdrawalTombstone(cur *RankingProfile, now time.Time) (RankingProfile, bool) {
-	if cur == nil || cur.DistrictCode == "" || !now.Before(cur.GeoCooldownUntil) {
+	if cur == nil || cur.CityCode == "" || !now.Before(cur.GeoCooldownUntil) {
 		return RankingProfile{}, false
 	}
 	return RankingProfile{
 		UID:              cur.UID,
 		OptedIn:          false,
-		DistrictCode:     cur.DistrictCode,
+		CityCode:         cur.CityCode,
 		GeoCooldownUntil: cur.GeoCooldownUntil,
 		UpdatedAt:        now.UTC(),
 	}, true

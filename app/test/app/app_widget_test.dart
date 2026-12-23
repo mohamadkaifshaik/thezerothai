@@ -1867,7 +1867,7 @@ void main() {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
 
       expect(app.theme!.colorScheme.surface, AppPalette.pearl);
-      expect(app.darkTheme!.colorScheme.surface, AppPalette.navy);
+      expect(app.darkTheme!.colorScheme.surface, AppPalette.darkSurface);
     });
   });
 

@@ -269,8 +269,8 @@ func buildCreatorRankMeta(origin string, cr *CreatorRankPreview) PageMeta {
 		descParts = append(descParts, cr.PrimaryStrength)
 	}
 	descParts = append(descParts, fmt.Sprintf("%s pts (%s)", formatCompactCount(cr.Breakdown.TotalPoints), winLabel))
-	if cr.DistrictRank != nil && cr.DistrictRank.Rank > 0 {
-		descParts = append(descParts, fmt.Sprintf("#%d %s", cr.DistrictRank.Rank, cr.DistrictRank.RegionLabel))
+	if cr.CityRank != nil && cr.CityRank.Rank > 0 {
+		descParts = append(descParts, fmt.Sprintf("#%d %s", cr.CityRank.Rank, cr.CityRank.RegionLabel))
 	}
 	if cr.StateRank != nil && cr.StateRank.Rank > 0 {
 		descParts = append(descParts, fmt.Sprintf("#%d %s", cr.StateRank.Rank, cr.StateRank.RegionLabel))
@@ -491,8 +491,8 @@ func chatPrefLabel(c string) string {
 
 func scopeLabel(s string) string {
 	switch s {
-	case "district":
-		return "District"
+	case "city":
+		return "City"
 	case "state":
 		return "State"
 	case "country":

@@ -85,7 +85,7 @@ void main() {
           scaffold.backgroundColor ??
           Theme.of(tester.element(find.byType(_Gallery)))
               .scaffoldBackgroundColor;
-      expect(page, env.isDark ? AppPalette.navy : AppPalette.pearl);
+      expect(page, env.isDark ? AppPalette.darkSurface : AppPalette.pearl);
       await expectGolden(tester, find.byType(_Gallery), 'palette_gallery', env);
     },
     widths: kRedesignWidths,

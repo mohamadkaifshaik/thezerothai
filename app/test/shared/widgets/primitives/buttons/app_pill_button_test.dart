@@ -322,7 +322,8 @@ void main() {
       final d =
           tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
       expect(d.boxShadow, AppShadows.primaryGlow);
-      expect(d.gradient, AppGradients.primaryButton);
+      expect(d.color, AppPalette.tealElectric);
+      expect(d.gradient, isNull);
     });
 
     testWidgets('singleLine ellipsizes (the form header caps the width)', (
@@ -353,22 +354,23 @@ void main() {
       expect(b.size, AppButtonSize.regular);
     });
 
-    testWidgets('primary paints the gradient and glow; disabled is flat', (
+    testWidgets('primary is flat teal with a glow; disabled has no glow', (
       tester,
     ) async {
       await tester.pumpWidget(
         _host(AppPillButton(label: 'Post', onPressed: () {})),
       );
       var d = tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
-      expect(d.gradient, AppGradients.primaryButton);
+      expect(d.color, AppPalette.tealElectric);
+      expect(d.gradient, isNull);
       expect(d.boxShadow, AppShadows.primaryGlow);
 
       await tester.pumpWidget(
         _host(const AppPillButton(label: 'Post', onPressed: null)),
       );
       d = tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
-      expect(d.gradient, isNull);
-      expect(d.color, isNotNull);
+      expect(d.boxShadow, isNull);
+      expect(d.color, isNot(AppPalette.tealElectric));
     });
 
     testWidgets('large is 52dp tall', (tester) async {
@@ -390,9 +392,7 @@ void main() {
         final c = theme.extension<AppColors>()!;
         final page = theme.scaffoldBackgroundColor;
         final pairs = <String, double>{
-          // Gradient: check the label against both stops.
-          for (final (i, stop) in AppGradients.primaryButton.colors.indexed)
-            'primary stop $i': _contrast(c.primaryFillLabel, stop),
+          'primary': _contrast(c.primaryFillLabel, c.primaryFill),
           'navy': _contrast(c.strongPillLabel, c.strongPillFill),
           'danger': _contrast(c.onDangerFill, c.dangerFill),
           'white': _contrast(AppPalette.navy, AppPalette.white),

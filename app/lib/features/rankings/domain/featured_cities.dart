@@ -26,7 +26,7 @@ kFeaturedRankingCities = [
 /// board. Each code is a geo_code `GetLeaderboard` accepts for the tier.
 List<({String code, String name})> browsableRegions(RankingScope scope) {
   switch (scope) {
-    case RankingScope.district:
+    case RankingScope.city:
       return [
         for (final c in kFeaturedRankingCities) (code: c.id, name: c.name),
       ];

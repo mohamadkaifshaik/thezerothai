@@ -201,7 +201,7 @@ func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool
 	key := fmt.Sprintf("%s_%s", p.CreatorUID, p.Day)
 	ds := m.daily[key]
 	ds.UID, ds.Day = p.CreatorUID, p.Day
-	ds.CountryCode, ds.StateCode, ds.DistrictCode = creator.CountryCode, creator.StateCode, creator.DistrictCode
+	ds.CountryCode, ds.StateCode, ds.CityCode = creator.CountryCode, creator.StateCode, creator.CityCode
 	ds.Breakdown.Add(p.Delta)
 	ds.UpdatedAt = p.Now
 	m.daily[key] = ds
@@ -376,7 +376,7 @@ func TestGeoResolver_AllEmbeddedCitiesHaveState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ResolveArea(%s): %v", a.ID, err)
 		}
-		if h.CountryCode != "IN" || h.DistrictCode == "" || h.StateCode == "" || h.StateCode == "IN-UN" {
+		if h.CountryCode != "IN" || h.CityCode == "" || h.StateCode == "" || h.StateCode == "IN-UN" {
 			t.Errorf("area %s (%s): unexpected hierarchy %+v", a.ID, a.Name, h)
 		}
 	}
@@ -438,7 +438,7 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 	ctx := context.Background()
 
 	// u3 has not opted in: no region is guessed for them, so the City board has no region.
-	lb, err := svc.GetLeaderboard(ctx, "u3", ScopeDistrict, "", WindowWeek, CategoryAll)
+	lb, err := svc.GetLeaderboard(ctx, "u3", ScopeCity, "", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatalf("GetLeaderboard: %v", err)
 	}
@@ -475,7 +475,7 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 		t.Fatal("expected materialized boards")
 	}
 
-	lb, err = svc.GetLeaderboard(ctx, "u2", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	lb, err = svc.GetLeaderboard(ctx, "u2", ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatalf("GetLeaderboard after rollup: %v", err)
 	}

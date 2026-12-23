@@ -62,8 +62,8 @@ func SeedLocalDemo(ctx context.Context, client *firestore.Client, geo *GeoResolv
 			CountryName:      h.CountryName,
 			StateCode:        h.StateCode,
 			StateName:        h.StateName,
-			DistrictCode:     h.DistrictCode,
-			DistrictName:     h.DistrictName,
+			CityCode:         h.CityCode,
+			CityName:         h.CityName,
 			GeoCooldownUntil: now.Add(GeoChangeCooldown),
 			UpdatedAt:        now,
 		}
@@ -72,11 +72,11 @@ func SeedLocalDemo(ctx context.Context, client *firestore.Client, geo *GeoResolv
 		}
 		total := c.plans + c.videos + c.articles + c.posts
 		ds := DailyScore{
-			UID:          c.uid,
-			Day:          day,
-			CountryCode:  h.CountryCode,
-			StateCode:    h.StateCode,
-			DistrictCode: h.DistrictCode,
+			UID:         c.uid,
+			Day:         day,
+			CountryCode: h.CountryCode,
+			StateCode:   h.StateCode,
+			CityCode:    h.CityCode,
 			Breakdown: ScoreBreakdown{
 				PlansPoints:    c.plans,
 				VideosPoints:   c.videos,

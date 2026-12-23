@@ -45,7 +45,7 @@ func apiCode(t *testing.T, err error) connect.Code {
 }
 
 func optedIn(uid, city, state string) RankingProfile {
-	return RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: state, DistrictCode: city}
+	return RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: state, CityCode: city}
 }
 
 func TestGetLeaderboard_RejectsUnknownGeo(t *testing.T) {
@@ -54,12 +54,12 @@ func TestGetLeaderboard_RejectsUnknownGeo(t *testing.T) {
 		scope Scope
 		geo   string
 	}{
-		{"unknown city", ScopeDistrict, "in.nowhere"},
-		{"state code as city", ScopeDistrict, "IN-TG"},
+		{"unknown city", ScopeCity, "in.nowhere"},
+		{"state code as city", ScopeCity, "IN-TG"},
 		{"unknown state", ScopeState, "IN-XX"},
 		{"city as state", ScopeState, "in.hyd"},
 		{"other country", ScopeCountry, "US"},
-		{"injection-shaped key", ScopeDistrict, "in.hyd_week_all"},
+		{"injection-shaped key", ScopeCity, "in.hyd_week_all"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -87,8 +87,8 @@ func TestGetLeaderboard_CanonicalisesGeo(t *testing.T) {
 	}{
 		{ScopeState, "in-tg", "IN-TG", "Telangana"},
 		{ScopeCountry, "in", "IN", "India"},
-		{ScopeDistrict, "IN.HYD", "in.hyd", "Hyderabad"},
-		{ScopeDistrict, "in.hyd.gachibowli", "in.hyd", "Hyderabad"}, // an AREA folds into its city
+		{ScopeCity, "IN.HYD", "in.hyd", "Hyderabad"},
+		{ScopeCity, "in.hyd.gachibowli", "in.hyd", "Hyderabad"}, // an AREA folds into its city
 	}
 	for _, tc := range cases {
 		svc := newGuardTestService(t, newMemRepo())
@@ -115,7 +115,7 @@ func TestGetLeaderboard_NoRegionNeverGuessesHyderabad(t *testing.T) {
 		t.Fatalf("country default = %q, want IN", lb.GeoCode)
 	}
 
-	for _, scope := range []Scope{ScopeDistrict, ScopeState} {
+	for _, scope := range []Scope{ScopeCity, ScopeState} {
 		repo.snapshotReads = 0
 		lb, err := svc.GetLeaderboard(ctx, "u1", scope, "", WindowWeek, CategoryAll)
 		if err != nil {
@@ -135,9 +135,9 @@ func TestLeaderboards_HideWithdrawnAndMovedCreators(t *testing.T) {
 	repo.profiles["u1"] = optedIn("u1", "in.hyd", "IN-TG")
 	// u2 withdrew (no profile); u3 moved to Bengaluru after the last rollup.
 	repo.profiles["u3"] = optedIn("u3", "in.blr", "IN-KA")
-	key := BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	key := BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	repo.snapshots[key] = BoardSnapshot{
-		BoardKey: key, Scope: ScopeDistrict, GeoCode: "in.hyd", Window: WindowWeek, Category: CategoryAll,
+		BoardKey: key, Scope: ScopeCity, GeoCode: "in.hyd", Window: WindowWeek, Category: CategoryAll,
 		Entries: []SnapshotEntry{
 			{Rank: 1, UID: "u2", TotalPoints: 90},
 			{Rank: 2, UID: "u1", TotalPoints: 50},
@@ -147,7 +147,7 @@ func TestLeaderboards_HideWithdrawnAndMovedCreators(t *testing.T) {
 	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 
-	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestLeaderboards_HideWithdrawnAndMovedCreators(t *testing.T) {
 		t.Fatalf("authenticated board entries = %+v, want only u1", lb.Entries)
 	}
 
-	pub, err := svc.GetPublicLeaderboard(ctx, ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	pub, err := svc.GetPublicLeaderboard(ctx, ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}

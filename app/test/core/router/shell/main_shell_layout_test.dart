@@ -1559,8 +1559,8 @@ void main() {
       });
 
       for (final brightness in Brightness.values) {
-        testWidgets('$w ${brightness.name}: the compose label reads on both '
-            'gradient stops', (tester) async {
+        testWidgets('$w ${brightness.name}: the compose label reads on '
+            'its fill', (tester) async {
           await pump(tester, width: width, brightness: brightness);
           final colors = brightness == Brightness.dark
               ? AppColors.dark
@@ -1570,9 +1570,10 @@ void main() {
               ? painted(tester, find.widgetWithText(AppPillButton, 'Post'))
               : painted(tester, inRail(byNavIcon(Icons.edit_outlined)));
           expect(label, colors.primaryFillLabel);
-          for (final stop in colors.primaryFillGradient.colors) {
-            expect(contrast(label, stop), greaterThanOrEqualTo(4.5));
-          }
+          expect(
+            contrast(label, colors.primaryFill),
+            greaterThanOrEqualTo(4.5),
+          );
           expectMinTarget(tester, inRail(find.byUiTooltip('New post')));
 
           await tester.tap(find.byUiTooltip('New post'));

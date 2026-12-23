@@ -6,7 +6,7 @@ import '../feedback/app_spinner.dart';
 
 /// How an [AppPillButton] is filled (dz.css `.btn.*`).
 enum AppButtonVariant {
-  /// The gradient call to action: teal gradient, navy label, static glow.
+  /// The main call to action: flat teal, navy label, static glow.
   primary,
 
   /// The inverse pill: navy on light, pearl on dark.
@@ -177,7 +177,6 @@ class AppPillButton extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: radius,
                 color: enabled ? look.fill : disabledFill ?? look.fill,
-                gradient: look.gradient,
                 boxShadow: look.shadow,
                 border: look.border == null
                     ? null
@@ -253,7 +252,7 @@ class AppPillButton extends StatelessWidget {
       case AppButtonVariant.primary:
         if (!enabled) return disabled;
         return _ButtonLook(
-          gradient: colors.primaryFillGradient,
+          fill: colors.primaryFill,
           label: colors.primaryFillLabel,
           shadow: AppShadows.primaryGlow,
         );
@@ -341,17 +340,10 @@ class _RenderBoxTapsToPill extends RenderProxyBox {
 }
 
 class _ButtonLook {
-  const _ButtonLook({
-    required this.label,
-    this.fill,
-    this.gradient,
-    this.border,
-    this.shadow,
-  });
+  const _ButtonLook({required this.label, this.fill, this.border, this.shadow});
 
   final Color label;
   final Color? fill;
-  final Gradient? gradient;
   final Color? border;
   final List<BoxShadow>? shadow;
 }

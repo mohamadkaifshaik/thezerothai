@@ -38,7 +38,7 @@ func TestFirestoreRepo_GetProfiles(t *testing.T) {
 	a, b, missing := itUID("a"), itUID("b"), itUID("missing")
 
 	for _, uid := range []string{a, b} {
-		p := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", UpdatedAt: now}
+		p := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", UpdatedAt: now}
 		if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "h-"+uid, p, now); err != nil {
 			t.Fatalf("SetProfile %s: %v", uid, err)
 		}
@@ -51,7 +51,7 @@ func TestFirestoreRepo_GetProfiles(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("got %d profiles, want 2 (missing, duplicate and empty uids skipped)", len(got))
 	}
-	if !got[a].OptedIn || got[b].DistrictCode != "in.hyd" {
+	if !got[a].OptedIn || got[b].CityCode != "in.hyd" {
 		t.Fatalf("unexpected profiles: %+v", got)
 	}
 
@@ -67,7 +67,7 @@ func TestFirestoreRepo_SetProfileCooldownAndIdempotency(t *testing.T) {
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	uid := itUID("cool")
 	key := itKey(t)
-	hyd := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", GeoCooldownUntil: now.Add(GeoChangeCooldown), UpdatedAt: now}
+	hyd := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", GeoCooldownUntil: now.Add(GeoChangeCooldown), UpdatedAt: now}
 
 	if _, replayed, err := repo.SetProfile(ctx, uid, key, "hyd", hyd, now); err != nil || replayed {
 		t.Fatalf("first SetProfile: replayed=%v err=%v", replayed, err)
@@ -80,7 +80,7 @@ func TestFirestoreRepo_SetProfileCooldownAndIdempotency(t *testing.T) {
 	}
 
 	blr := hyd
-	blr.StateCode, blr.DistrictCode = "IN-KA", "in.blr"
+	blr.StateCode, blr.CityCode = "IN-KA", "in.blr"
 	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "blr", blr, now.Add(24*time.Hour)); !errors.Is(err, ErrGeoCooldownActive) {
 		t.Fatalf("move inside cooldown: err=%v, want ErrGeoCooldownActive", err)
 	}
@@ -141,7 +141,7 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	uid, other := itUID("tomb"), itUID("other")
-	hyd := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", DistrictName: "Hyderabad", AreaID: "in.hyd.gachibowli", UpdatedAt: now}
+	hyd := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", CityName: "Hyderabad", AreaID: "in.hyd.gachibowli", UpdatedAt: now}
 	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "hyd", hyd, now); err != nil {
 		t.Fatal(err)
 	}
@@ -154,13 +154,13 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 	if err != nil || tomb == nil {
 		t.Fatalf("tombstone missing: %v", err)
 	}
-	if tomb.OptedIn || tomb.StateCode != "" || tomb.AreaID != "" || tomb.DistrictName != "" || tomb.DistrictCode != "in.hyd" || !tomb.GeoCooldownUntil.Equal(now.Add(GeoChangeCooldown)) {
+	if tomb.OptedIn || tomb.StateCode != "" || tomb.AreaID != "" || tomb.CityName != "" || tomb.CityCode != "in.hyd" || !tomb.GeoCooldownUntil.Equal(now.Add(GeoChangeCooldown)) {
 		t.Fatalf("tombstone = %+v", tomb)
 	}
 
 	// Rejoining another city is refused; the same city is allowed.
 	blr := hyd
-	blr.StateCode, blr.DistrictCode, blr.AreaID = "IN-KA", "in.blr", ""
+	blr.StateCode, blr.CityCode, blr.AreaID = "IN-KA", "in.blr", ""
 	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "blr", blr, now.Add(72*time.Hour)); !errors.Is(err, ErrGeoCooldownActive) {
 		t.Fatalf("rejoin elsewhere: %v, want cooldown", err)
 	}
@@ -180,7 +180,7 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 	var docs []UserRankDoc
 	for _, u := range []string{uid, other} {
 		for _, w := range []Window{WindowWeek, WindowMonth} {
-			docs = append(docs, UserRankDoc{UID: u, BoardKey: BoardKey(ScopeDistrict, "in.hyd", w, CategoryAll), Scope: ScopeDistrict, GeoCode: "in.hyd", Window: w, Category: CategoryAll, Rank: 1})
+			docs = append(docs, UserRankDoc{UID: u, BoardKey: BoardKey(ScopeCity, "in.hyd", w, CategoryAll), Scope: ScopeCity, GeoCode: "in.hyd", Window: w, Category: CategoryAll, Rank: 1})
 		}
 	}
 	if err := repo.PutUserRanks(ctx, docs); err != nil {
@@ -190,7 +190,7 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []Window{WindowWeek, WindowMonth} {
-		key := BoardKey(ScopeDistrict, "in.hyd", w, CategoryAll)
+		key := BoardKey(ScopeCity, "in.hyd", w, CategoryAll)
 		if d, err := getRank(ctx, repo, uid, key); err != nil || d != nil {
 			t.Fatalf("withdrawn user's rank %s = %+v, %v", key, d, err)
 		}
@@ -202,7 +202,7 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 
 func optIn(t *testing.T, repo *FirestoreRepo, uid string, now time.Time) {
 	t.Helper()
-	p := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", UpdatedAt: now}
+	p := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", UpdatedAt: now}
 	if _, _, err := repo.SetProfile(context.Background(), uid, itKey(t), "h-"+uid, p, now); err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +321,7 @@ func TestFirestoreRepo_RollupStorage(t *testing.T) {
 
 	// One rank document per creator; a later run replaces the whole set.
 	uid := itUID("ranks")
-	k1, k2 := BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll), BoardKey(ScopeState, "IN-TG", WindowWeek, CategoryAll)
+	k1, k2 := BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll), BoardKey(ScopeState, "IN-TG", WindowWeek, CategoryAll)
 	if err := repo.PutUserRanks(ctx, []UserRankDoc{
 		{UID: uid, BoardKey: k1, Rank: 2, TotalPoints: 9, UpdatedAt: now},
 		{UID: uid, BoardKey: k2, Rank: 5, TotalPoints: 9, UpdatedAt: now},
@@ -385,7 +385,7 @@ func TestPublicationAndSameDayMove(t *testing.T) {
 	if err != nil || snap == nil || len(snap.Entries) != 1 || snap.Generation != meta.Generation {
 		t.Fatalf("global board %v %v", snap, err)
 	}
-	if _, _, err := r.SetProfile(ctx, uid, itKey(t), "move", RankingProfile{UID: uid, CountryCode: "IN", StateCode: "IN-MH", DistrictCode: "in.pune"}, now.Add(time.Second)); err != nil {
+	if _, _, err := r.SetProfile(ctx, uid, itKey(t), "move", RankingProfile{UID: uid, CountryCode: "IN", StateCode: "IN-MH", CityCode: "in.pune"}, now.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	fresh := score("after")

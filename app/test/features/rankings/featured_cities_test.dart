@@ -57,7 +57,7 @@ void main() {
 
   test('browsable regions: featured cities, their states once, no country', () {
     expect(
-      browsableRegions(RankingScope.district).map((r) => r.code),
+      browsableRegions(RankingScope.city).map((r) => r.code),
       kFeaturedRankingCities.map((c) => c.id),
     );
     final states = browsableRegions(RankingScope.state).map((r) => r.code);

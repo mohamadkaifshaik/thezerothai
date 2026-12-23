@@ -68,14 +68,16 @@ void main() {
         expect(tick, app.verified);
         // The Plus tick is the same blue in both themes (owner's choice).
         expect(tick, AppPalette.verifiedBlue);
-        for (final (name, c) in [
-          ('like', like),
-          ('repost', repost),
-          ('bookmark', save),
+        // Rose Red like, teal repost and bookmark (owner's choice, 2026-12-23).
+        expect(like, AppPalette.rose);
+        expect(save, repost);
+        for (final (name, c, min) in [
+          ('like', like, 3.0),
+          ('repost', repost, 4.5),
+          ('bookmark', save, 4.5),
         ]) {
-          expect(contrast(c, page), greaterThanOrEqualTo(4.5), reason: name);
+          expect(contrast(c, page), greaterThanOrEqualTo(min), reason: name);
         }
-        expect({like, repost, save}.length, 3, reason: 'states stay distinct');
         expect(tester.takeException(), isNull);
       });
     }

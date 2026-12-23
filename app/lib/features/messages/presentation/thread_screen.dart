@@ -163,7 +163,7 @@ typedef ThreadBannerBuilder = Widget? Function(
 /// `/messages/:id`: one conversation.
 ///
 /// - A reversed message list (newest at the bottom): own bubbles on the
-///   brand gradient, the peer's on the light bubble, grouped by sender with the time
+///   brand teal, the peer's on the light bubble, grouped by sender with the time
 ///   under the last of a group and a separator per day. Cache first, one
 ///   refresh on open, older pages on scroll up.
 /// - [ThreadPoller] runs while the app is in the foreground and this route is

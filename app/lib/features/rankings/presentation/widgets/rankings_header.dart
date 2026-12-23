@@ -14,7 +14,7 @@ import '../../domain/ranking_models.dart';
 /// The Rankings header: the shared primary header ([AppTopBarStyle.primary],
 /// Title variant: the account avatar, `Rankings`, round Share and Filter
 /// actions) with, floating under it, the shared tab bar
-/// ([AppTabBarStyle.primary]: `District | State | Country`) and the shared
+/// ([AppTabBarStyle.primary]: `City | State | Country`) and the shared
 /// filter pills ([AppFilterPillRow]: `All`, `Plans`, `Videos`, `Articles`,
 /// `Posts`). A sliver: put it in a `NestedScrollView`'s header. The Week /
 /// Month choice lives in the list heading (see `RankingWindowDropdown`).

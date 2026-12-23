@@ -1,90 +1,4 @@
 <!doctype html>
-<!-- Draft — last updated 2026-11-30 (E2EE Direct messages copy updated from Plan 6 §4.3, owner-approved 2026-11-30; earlier: 2026-11-16 location and plan-area text added from docs/location-consent-review-2026-11-16.md M-01/M-04/M-10/M-13; counsel and founder approval required before deploy; earlier: W6-55 full refresh: founder approval of the text required;
-     Polls, Drafts and Lists sections: W6-46, founder-approved in #564 and kept word for word;
-     retained-after-deletion list: ADR-0011 Q10, founder-accepted 2026-10-07, plus the entries accepted later in
-     ADR-0016 (D5, implementation notes, notes of 2026-10-28 with its 2026-10-29 addendum and of 2026-10-30) and
-     ADR-0017 (Consequences), indexed in the ADR-0011 note of 2026-11-01;
-     any new entry needs an ADR-0011 amendment and an update here in the same PR) -->
-<!--
-  MAINTAINERS: this policy is still a DRAFT. Do not remove the Draft marker until ALL of these are resolved:
-  1. Legal/privacy review of the whole text (not done; this is not legal advice). No legal basis, transfer mechanism
-     or jurisdiction is stated on purpose (founder decisions, W6-55 PR).
-  2. Done: T27 (a deleted uid leaves other users' blocked[]/muted[] when the owner next opens the list) is built
-. The "until cleaned up" bullet below describes it.
-  3. Age: the minimum age is 13 (founder decision 2026-12-11; it was 18). No age check exists. The sign-up screen says
-     "By signing up you confirm you're 13 or older" (auth_page_layout.dart), but Google/Apple sign-in from the sign-in
-     screen does not show it, so the policy keeps "does not currently check your age". OPEN: India's DPDP Rules 2025
-     require verifiable parental consent before processing the personal data of anyone under 18; no such flow exists
-     yet. Legal review must settle this before users aged 13-17 are admitted. The location area still asks
-     "I am 18 or older" (location consent, versioned copy) and is unchanged.
-  4. DPDP Grievance Officer: name and contact of the responsible person (none named here).
-  4a. Paid subscriptions (Premium audit Phase C, 2026-12-19): the RevenueCat / store bullet under "Who we share it
-      with" describes the shipped design (docs/design/SUBSCRIPTIONS.md). Before sales open: legal review, RevenueCat's
-      DPA, and whether RevenueCat should also delete its customer record when an account is deleted (today only our
-      binding is erased).
-  5. Governing law / jurisdiction wording (none here).
-  6. ImprovMX terms and retention, and Gmail retention for privacy@ mail: obtain and verify.
-  7. Confirm in a browser network trace that the web app loads CanvasKit, fonts and Firebase SDK scripts
-     from gstatic.com (static inspection of the prod bundle only so far).
-  8. Confirm the Firebase / Google Cloud data processing terms linked below apply to our accounts
-     (accepted/incorporated), and re-check the links.
-  9. Deploy this policy before any real user is allowlisted on any flag.
-  10. Export and deletion paths. Every export and deletion sentence describes the in-app path
-      (FEATURE_ACCOUNT_LIFECYCLE: RequestAccountExport; DeleteAccount is never flag-gated since Accounts Phase A, so
-      in-app deletion is on everywhere; every registered section and step). Prod had the flag off at v0.4.0 (prod
-      tfvars are not in the repo, so re-check); since Phase A that only pauses the in-app export. The
-      manual email path covers only the profile, the Auth record, the
-      graph and posts (media by hand); it misses likes, reposts, bookmarks, poll votes, lists, follow requests,
-      messages, reports, notifications' other-user rows, deviceTokens and exports. So before ANY flag that creates
-      such data leaves off in prod, FEATURE_ACCOUNT_LIFECYCLE must be on in prod for those users, or 3a/3b must be
-      extended to every section and step. Otherwise the "Your rights" and deletion text is untrue for email requests.
-      Decided 2026-11-01 (founder delegated the default): FEATURE_ACCOUNT_LIFECYCLE goes on in prod before any such
-      flag leaves off there; 3a/3b stay the fallback for email requests.
-  11. Every feature section describes code merged on main; prod flags were all off at v0.4.0. Before a feature
-      leaves off in prod, the Firestore TTL policies its retention sentence relies on must be applied there
-      (Terraform modules/firestore ttl_fields: idempotency, notifications, media, exports, reports, report
-      evidence, postRemovals, scheduled, poll votes), and the daily-maintenance Scheduler job must run.
-  12. Drafts (W6-46): re-checked against W6-31 (#574, drafts on shared devices) and W6-45 (30-day expiry), both on
-      main. The #564 sentences stay true and word for word; the "Signing out" bullet gains the sign-out prompt
-      (Delete them / Keep / Cancel, request_sign_out.dart) and the Settings row "Delete unsent posts on this
-      device" (unsent_posts_row.dart, shown while the account has drafts here, whatever the drafts flag says).
-      In-app account deletion still deletes this uid's drafts (delete_account_screen.dart, deleteAll).
-  13. Replaced profile photos and header images: the text says "at the latest when you delete your account",
-      which holds whatever PROFILE_MEDIA_RETIRE is (default off). When prod runs PROFILE_MEDIA_RETIRE=all, change
-      it to "within about 2 days" (ADR-0024 Amendment 1 A4).
-  14. Images in caches: public objects carry Cache-Control "public, max-age=31536000, immutable"
-      (backend/internal/media/gcs.go). How long a deleted public image can still be served from a browser or
-      Google's cache is not measured; "for a while" stays until it is (W6-55 PR, security follow-up).
-  15. The ADR-0017 notification race row is listed under "What can remain after deletion" but is not a T11
-      allowlist entry (lifecycle_collections_guard_test.go: the sweep cannot see a race); ADR-0017 Consequences
-      accepts it and the ADR-0011 note of 2026-11-01 indexes it with the other later Q10 entries.
-  16. iPhone: the app activates App Check with Apple App Attest (bootstrap.dart), and push registration is
-      supported on iOS (push_messaging.dart) though the opt-in card is Android only (push_opt_in.dart). Add Apple
-      to the App Check sentence, and iPhone push, before any iOS build reaches users. Founder 2026-11-01: no iOS
-      build has reached anyone outside the team.
-  17. Web bot protection: bootstrap.dart activates App Check with reCAPTCHA Enterprise on the web whenever the
-      build gets RECAPTCHA_SITE_KEY (GitHub variables DEV_/PROD_RECAPTCHA_SITE_KEY). "Not switched on" holds only
-      while PROD_RECAPTCHA_SITE_KEY is empty; free-tier-budget says $8/month past 10k. Founder 2026-11-01: it is not
-      set.
-  18. GIFs: the "Photos and GIFs" sentence describes W6-30 (#577): the client strips comment, plain-text and
-      non-loop application blocks (XMP, ICC) and trailing bytes without re-encoding (image_processor.dart
-      stripGifBytes), and the server refuses a GIF that still has them (media/gifscan.go). Since W6-58 (#586) the
-      client also reduces the loop block to its loop count and the server refuses any other loop block; the text
-      stays true without naming it.
-  19. "Hard-to-guess web addresses" is true of uploads since W3-39 (128-bit random name suffix, media/service.go).
-      Images uploaded before W3-39 keep "m/{mediaId}.{ext}", which is derived from a time-ordered id. Re-check if
-      any such image exists in prod. Checked 2026-11-01: none can exist. FEATURE_MEDIA has never been on in prod,
-      and the three prod Hosting releases (2026-09-28, 2026-10-11, 2026-10-21, confirmed by the founder from the
-      console) carry no upload code.
-  20. W6-53 (#581, merged 2026-11-01) adds the vote's change count to the poll_votes export, so the Polls "Your
-      export" sentence ends "when you last did, and how many times" (wording chosen 2026-11-01; the founder
-      delegated it).
-  21. Analytics and crash reporting: since TEL-3 the app ships both firebase_analytics and firebase_crashlytics
-      (app/pubspec.yaml), with collection off natively (AndroidManifest meta-data, Info.plist keys, web analytics
-      script ignored) and no Dart call to either SDK until TEL-4. Founder 2026-11-01: neither Google Analytics
-      nor Crashlytics is on for dzeroth-prod in the
-      Firebase console. Keep both off there while the text says we use neither.
--->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -92,1043 +6,1103 @@
   <title>Privacy Policy · Dzeroth</title>
   <meta name="description" content="Dzeroth&#x27;s privacy policy: what we collect, why, where it is stored and your rights.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0D1528" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A1020" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/favicon.png">
+  <link rel="preload" href="/assets/landing/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/legal.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
-  <div class="inner">
-    <a class="wordmark" href="/" aria-label="Dzeroth home">DZEROTH</a>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="band band-navy">
+  <svg class="rings" viewBox="0 0 540 540" aria-hidden="true"><circle cx="270" cy="270" r="96" stroke-opacity=".5"/><circle cx="270" cy="270" r="180" stroke-opacity=".32"/><circle cx="270" cy="270" r="264" stroke-opacity=".2"/></svg>
+  <header class="wrap site-header">
+    <a class="brand" href="/" aria-label="Dzeroth home"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M660 190C660 159.6 684.6 135 715 135L757 135C787.4 135 812 159.6 812 190L812 580C812 738 678 851 502 851C447 851 395 837 349 811L226 866C202 877 180 851 193 830L256 731C220 686 200 633 200 575C200 412 338 281 512 281C567 281 618 297 660 325ZM503 384A173 182 0 1 0 503 748A173 182 0 1 0 503 384Z"/><line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round"/></svg><span class="wordmark">DZEROTH</span></a>
     <nav class="site-nav" aria-label="Site pages">
-      <a href="/privacy.html" aria-current="page">Privacy Policy</a>
-      <a href="/terms.html">Terms</a>
       <a href="/about.html">About</a>
       <a href="/help.html">Help</a>
+      <a href="/rules.html">Rules</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/privacy.html" aria-current="page">Privacy</a>
     </nav>
-  </div>
-</header>
-<main id="main" class="page">
-  <header class="title-block">
-    <p class="eyebrow">Legal</p>
-    <h1>Privacy Policy</h1>
-    <p class="meta">Last updated 19 December 2026</p>
   </header>
-  <details class="toc-mobile">
-    <summary>On this page</summary>
-    <ol>
-      <li><a href="#who-we-are">Who we are</a></li>
-      <li><a href="#data-we-collect">Data we collect</a></li>
-      <li><a href="#why-we-collect-it">Why we collect it</a></li>
-      <li><a href="#following-blocking-and-muting">Following, blocking and muting</a></li>
-      <li><a href="#protected-accounts">Protected accounts</a></li>
-      <li><a href="#posts-likes-and-bookmarks">Posts, likes and bookmarks</a></li>
-      <li><a href="#photos-and-gifs">Photos and GIFs</a></li>
-      <li><a href="#direct-messages">Direct messages</a></li>
-      <li><a href="#notifications-and-push">Notifications and push</a></li>
-      <li><a href="#search-and-trends">Search and trends</a></li>
-      <li><a href="#polls">Polls</a></li>
-      <li><a href="#drafts">Drafts</a></li>
-      <li><a href="#lists">Lists</a></li>
-      <li><a href="#reports-and-moderation">Reports and moderation</a></li>
-      <li><a href="#location-and-plan-areas">Location and plan areas</a></li>
-      <li><a href="#waitlist">App waitlist</a></li>
-      <li><a href="#who-we-share-it-with">Who we share it with</a></li>
-      <li><a href="#where-your-data-is-stored">Where your data is stored</a></li>
-      <li><a href="#how-long-we-keep-it">How long we keep it</a></li>
-      <li><a href="#your-rights">Your rights</a></li>
-      <li><a href="#age-requirement">Age requirement</a></li>
-      <li><a href="#security">Security</a></li>
-      <li><a href="#changes-to-this-policy">Changes to this policy</a></li>
-      <li><a href="#contact">Contact</a></li>
-    </ol>
-  </details>
-  <div class="layout has-toc">
-    <nav class="toc-side" aria-label="On this page">
-      <h2>On this page</h2>
-      <ol>
-        <li><a href="#who-we-are">Who we are</a></li>
-        <li><a href="#data-we-collect">Data we collect</a></li>
-        <li><a href="#why-we-collect-it">Why we collect it</a></li>
-        <li><a href="#following-blocking-and-muting">Following, blocking and muting</a></li>
-        <li><a href="#protected-accounts">Protected accounts</a></li>
-        <li><a href="#posts-likes-and-bookmarks">Posts, likes and bookmarks</a></li>
-        <li><a href="#photos-and-gifs">Photos and GIFs</a></li>
-        <li><a href="#direct-messages">Direct messages</a></li>
-        <li><a href="#notifications-and-push">Notifications and push</a></li>
-        <li><a href="#search-and-trends">Search and trends</a></li>
-        <li><a href="#polls">Polls</a></li>
-        <li><a href="#drafts">Drafts</a></li>
-        <li><a href="#lists">Lists</a></li>
-        <li><a href="#reports-and-moderation">Reports and moderation</a></li>
-        <li><a href="#location-and-plan-areas">Location and plan areas</a></li>
-        <li><a href="#waitlist">App waitlist</a></li>
-        <li><a href="#who-we-share-it-with">Who we share it with</a></li>
-        <li><a href="#where-your-data-is-stored">Where your data is stored</a></li>
-        <li><a href="#how-long-we-keep-it">How long we keep it</a></li>
-        <li><a href="#your-rights">Your rights</a></li>
-        <li><a href="#age-requirement">Age requirement</a></li>
-        <li><a href="#security">Security</a></li>
-        <li><a href="#changes-to-this-policy">Changes to this policy</a></li>
-        <li><a href="#contact">Contact</a></li>
-      </ol>
-    </nav>
-    <article class="prose">
-<p>
-      Dzeroth ("Dzeroth", "we", "us") is a text-first social app at
-      <a href="https://dzeroth.com">dzeroth.com</a>. This page explains what
-      information we collect when you use it, why, where it's stored and how
-      you can control it. We've tried to write it in plain language rather
-      than legal boilerplate — if anything is unclear, email us.
-    </p>
-    <p>
-      We switch features on gradually, so some of the features described
-      below may not be available on your account yet.
-    </p>
-
-    <h2 id="who-we-are">Who we are<a class="h-anchor" href="#who-we-are" aria-label="Link to this section">#</a></h2>
-    <p>
-      Dzeroth is an early-stage, independently-run project built by a single
-      founder based in India. There is no separate data protection team yet —
-      privacy requests go straight to the founder at
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
-    </p>
-
-    <h2 id="data-we-collect">Data we collect<a class="h-anchor" href="#data-we-collect" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Account data.</strong> When you sign up, Firebase
-        Authentication (our identity provider) stores your email address and
-        which sign-in method you used (email and password, Google or Apple),
-        plus when you created the account and last signed in. If you sign
-        in with Google or Apple, we receive your name and email address from
-        them. Email and password accounts must verify their email address
-        before creating a profile. We never see your password in readable
-        form.
-      </li>
-      <li>
-        <strong>Profile data.</strong> Your handle, display name and bio, once
-        you create a profile, and anything else you add to it: a profile
-        photo, a header image, a location and a website (as you type them;
-        the app doesn't use your device's location) and a post you pin. We
-        also store whether your account is protected, when you joined, counts
-        of your posts, followers and following, and your settings, such as
-        the lists you pinned as tabs on your Home screen. Your profile is
-        visible to other signed-in users, also when your account is
-        protected.
-      </li>
-      <li>
-        <strong>Location area and plan areas.</strong> Only if you choose
-        them. An area you pick in Settings &gt; Location, a record of when
-        you agreed to or withdrew it, and the area you give a plan you
-        organise. See "Location and plan areas" below. We never collect
-        coordinates or your device's location.
-      </li>
-      <li>
-        <strong>Social graph.</strong> The accounts you follow and the
-        accounts that follow you, the accounts you block, and the accounts
-        you mute. For each follow we store when it happened. We also keep a
-        follower count and a following count on each profile. Your
-        follower and following counts are visible to other signed-in users.
-        Your follower and following lists are too, unless your account is
-        protected (see "Protected accounts" below). Your blocked and muted
-        lists are not: only you can see them. Blocks and mutes are stored as
-        lists of account IDs without a separate time for each entry. When
-        you block someone, we also record on their side of the graph that
-        you blocked them, so the block can be enforced. That record is
-        never shown to them and never included in an export. If you ask to
-        follow a protected account, or someone asks to follow yours, we
-        store the request (who asked whom, and when) until it is accepted,
-        declined or withdrawn. We also keep small per-day counters of how
-        many follows, blocks and mutes you made, and of other actions such
-        as posts, likes, uploads, reports and new message conversations, to
-        enforce daily limits that prevent abuse.
-      </li>
-      <li>
-        <strong>Posts and activity.</strong> The posts you write, including
-        replies, quotes and reposts: their text, when you posted them, the
-        hashtags and @mentions in them, who can reply, and any labels you
-        add (paid partnership, made with AI). Posts you schedule are stored
-        until they are published or you cancel them. We also store which
-        posts you like and which you bookmark.
-      </li>
-      <li>
-        <strong>Photos and GIFs.</strong> Images you add to posts, and your
-        profile photo and header image, with each image's size, type and
-        upload time, and any image description (alt text) you write. The app
-        resizes and re-encodes photos on your device before uploading them,
-        which removes details embedded in the file, such as the camera model
-        and the location where the photo was taken. GIFs are not re-encoded,
-        so that their animation is kept, but the app removes the comments, embedded
-        text and other metadata blocks a GIF file can carry before uploading
-        it, and our servers refuse a GIF that still contains them. See
-        "Photos and GIFs" below.
-      </li>
-      <li>
-        <strong>Direct messages.</strong> The messages you send and receive,
-        who they are between and when they were sent, whether a conversation
-        is a message request, and when you last read each conversation. See
-        "Direct messages" below.
-      </li>
-      <li>
-        <strong>Notifications.</strong> A list of notifications about
-        activity that involves you (for example new followers, likes,
-        replies, mentions and reposts), each with the account that caused
-        it. If you allow push notifications on Android, we store a push
-        token for each of your devices (up to 5) so that we can send them.
-      </li>
-      <li>
-        <strong>Reports.</strong> If you report a post, an account, a list
-        or a message, we store your report: what you reported, the reason
-        and any note you add. See "Reports and moderation" below.
-      </li>
-      <li>
-        <strong>Searches.</strong> We don't store what you search for on our
-        servers. See "Search and trends" below.
-      </li>
-      <li>
-        <strong>Poll votes and lists.</strong> If you vote in a poll, we
-        store your choice with your account. If you make a list, we store
-        its name, its description, whether it is private and which accounts
-        are on it. The "Polls" and "Lists" sections below explain who can
-        see this and how long we keep it.
-      </li>
-      <li>
-        <strong>On your device.</strong> Your browser or phone keeps your
-        sign-in session and a local cache of what you've recently seen in
-        the app (profiles, the accounts you follow, your timeline,
-        notifications, conversations and messages),
-        so the app loads faster. Drafts of posts you haven't sent are also
-        kept only on your device (see "Drafts" below). We do not use
-        advertising or analytics cookies.
-        The cache and your recent searches are deleted from the device when
-        you sign out.
-      </li>
-      <li>
-        <strong>Technical data.</strong> Our servers keep operational logs
-        with one line per request: which action was called, a shortened
-        one-way hash of your user ID (not the ID itself), timing, result and
-        database usage counts. Our own code does not write your IP address
-        to these logs. The hash is a pseudonym, not anonymous: anyone who
-        already knows your user ID could compute it. Google Cloud, which
-        hosts our infrastructure, also records standard request details
-        (which can include IP address and browser type) in its own platform
-        logs and network security systems.
-      </li>
-    </ul>
-
-    <h2 id="why-we-collect-it">Why we collect it<a class="h-anchor" href="#why-we-collect-it" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>To create and secure your account, and verify it's really you.</li>
-      <li>To run the features of the app: profiles, following, blocking and muting, posts and timelines, likes, reposts and bookmarks, photos and GIFs, direct messages, notifications, search, polls and lists.</li>
-      <li>To keep the service safe — detecting spam, abuse and rate-limit violations, checking uploaded images for unsafe content and reviewing reports.</li>
-      <li>To debug problems and keep the app reliable.</li>
-      <li>To meet legal obligations, such as responding to valid legal requests.</li>
-    </ul>
-    <p>We do not sell your data, and we do not use it for third-party advertising.</p>
-
-    <h2 id="following-blocking-and-muting">Following, blocking and muting<a class="h-anchor" href="#following-blocking-and-muting" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Follows are public.</strong> Other signed-in users can see who
-        you follow and who follows you. People who aren't signed in can't.
-        If your account is protected, only you and the followers you have
-        approved can see these lists.
-      </li>
-      <li>
-        <strong>Blocking.</strong> If you block someone, they can no longer
-        view your profile, follow you or send you messages, and any follow or
-        pending follow request between the two of you is removed in both
-        directions.
-      </li>
-      <li>
-        <strong>Blocks and mutes are not disclosed.</strong> We don't tell
-        someone that you blocked or muted them, and the app doesn't show
-        anyone a list of who blocked them. Muting has no effect on the
-        other person; it only changes what you see.
-      </li>
-      <li>
-        <strong>Limits.</strong> We can't promise that a blocked person
-        can never work out they've been blocked. For example, they will
-        notice that any follow between you disappeared, and that your
-        profile no longer loads for them.
-      </li>
-    </ul>
-
-    <h2 id="protected-accounts">Protected accounts<a class="h-anchor" href="#protected-accounts" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Who sees what.</strong> If you protect your account, your
-        posts, your follower and following lists and your lists are shown
-        only to you and the followers you have approved. Your profile
-        (including your name, handle, photo and bio) stays visible to
-        signed-in users, and your account can still be found by its
-        @handle.
-      </li>
-      <li>
-        <strong>Follow requests.</strong> People who want to follow you send
-        a request. They become a follower only if you accept it. If you
-        switch your account back to public, every pending request is
-        accepted and those people start following you.
-      </li>
-      <li>
-        <strong>Limits.</strong> Protecting your account doesn't take back
-        what people have already seen or saved, and images in your posts
-        are files that anyone with their web address can open (see "Photos
-        and GIFs" below).
-      </li>
-    </ul>
-
-    <h2 id="posts-likes-and-bookmarks">Posts, likes and bookmarks<a class="h-anchor" href="#posts-likes-and-bookmarks" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Posts.</strong> Your posts, replies, quotes and reposts can be
-        seen by other signed-in users, except people you have blocked or who
-        have blocked you, and, if your account is protected, anyone you
-        haven't approved. For each post you choose who can reply.
-      </li>
-      <li>
-        <strong>Likes.</strong> The number of likes on a post is visible to
-        anyone who can see the post, and the person who wrote it can be told
-        in their notifications that you liked it. The list of posts you have
-        liked is visible only to you.
-      </li>
-      <li>
-        <strong>Reposts.</strong> A repost appears on your profile and in your
-        followers' timelines, and the person who wrote the original post
-        can be notified.
-      </li>
-      <li>
-        <strong>Bookmarks.</strong> Only you can see your bookmarks. The
-        person who wrote a post isn't told that you bookmarked it.
-      </li>
-      <li>
-        <strong>Scheduled posts.</strong> A post you schedule is stored on our
-        servers until it is published or you cancel it. After that we keep
-        a short record of it, without its text, for 7 days.
-      </li>
-      <li>
-        <strong>Deleting a post.</strong> When you delete a post, we delete it
-        and, in the background, its images, likes and reposts. Replies and
-        quotes that other people wrote belong to them and stay; a quote then
-        shows that your post is no longer available.
-      </li>
-    </ul>
-
-    <h2 id="photos-and-gifs">Photos and GIFs<a class="h-anchor" href="#photos-and-gifs" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Checking images.</strong> To keep unsafe images off Dzeroth,
-        we send the images you upload to Google Cloud Vision's SafeSearch
-        feature, which rates how likely an image is to contain adult,
-        violent or other unsafe content. For a GIF, we send a few of its
-        frames and its preview image. We use only that rating: we don't ask
-        Cloud Vision to recognise faces or read text. An image that fails
-        the check is not published.
-      </li>
-      <li>
-        <strong>Who can see images.</strong> Images are stored as files with
-        hard-to-guess web addresses. The app shows an image only to people
-        who can see the post or profile it belongs to, but anyone who has an
-        image's web address can open it, even without signing in. This
-        includes images in posts from protected accounts.
-      </li>
-      <li>
-        <strong>Deleting images.</strong> When you delete a post, its images
-        are deleted. An upload that never completes is deleted within about
-        2 days. An image you added to a post but then didn't post may be
-        kept until you delete your account. If you replace or remove your
-        profile photo or header image, the old file is deleted later, at the
-        latest when you delete your account. A browser or a network cache
-        that already holds a copy of an image may keep showing it for a
-        while after we delete it.
-      </li>
-    </ul>
-
-    <h2 id="direct-messages">Direct messages<a class="h-anchor" href="#direct-messages" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>End-to-end encrypted.</strong> Direct messages sent with the
-        current app on Android or on the web are end-to-end encrypted. The text
-        is encrypted on your device and can be decrypted only on the devices in
-        that conversation. We store and deliver the encrypted message but we do
-        not have the keys to read it. When you share a post in a message, we
-        check that the post can be shared, so we know which post you shared.
-        Encrypted messages are not available in the iPhone and iPad app yet.
-      </li>
-      <li>
-        <strong>What we keep.</strong> For each message: who sent it, to whom,
-        when, its approximate size, whether it was read, and its state (for
-        example deleted or removed). We keep the encrypted copy for up to 30
-        days so your devices can receive it, then we delete the encrypted
-        content and keep the record. We keep the record until the sender's
-        account is deleted. We also keep the public keys of your devices and a
-        record of devices you removed, for 90 days.
-      </li>
-      <li>
-        <strong>Messages stay on your devices.</strong> Your messages are stored
-        on your devices, in an encrypted store. We cannot show them again or
-        restore them. A new device starts without your history. Signing out of a
-        device deletes its messages, after a warning. On the web, clearing the
-        browser's data deletes them.
-      </li>
-      <li>
-        <strong>Who can message you.</strong> If you and another person
-        follow each other, their messages go to your inbox. Anyone else can
-        send you up to 3 messages as a message request, which you can accept
-        or ignore. People you have blocked, and people who have blocked
-        you, can't message you. Messages from people you have muted arrive
-        without a notification.
-      </li>
-      <li>
-        <strong>Reports.</strong> When you report a message, your app sends us
-        that message so we can review it. We keep it with the report for up to
-        180 days from the report (90 days after we resolve it, if sooner), even
-        if an account is deleted.
-      </li>
-      <li>
-        <strong>Notifications.</strong> A message notification contains no
-        sender and no text.
-      </li>
-      <li>
-        <strong>Backups.</strong> Our database backups are kept for up to 14
-        days. They contain the same encrypted content and records as the live
-        database.
-      </li>
-      <li>
-        <strong>Your data export.</strong> The export lists your conversations
-        and the dates and states of your messages. It cannot contain the text of
-        encrypted messages, because we do not have it.
-      </li>
-      <li>
-        <strong>Legal requests.</strong> We cannot give anyone the content of an
-        encrypted message, because we do not have it. We may be required to give
-        the information we do have, described above.
-      </li>
-      <li>
-        <strong>If encryption is turned off.</strong> If we ever have to stop
-        requiring encryption, conversations that are already encrypted stay
-        encrypted, and any conversation that is not encrypted says so at the top.
-      </li>
-    </ul>
-
-    <h2 id="notifications-and-push">Notifications and push<a class="h-anchor" href="#notifications-and-push" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Your notifications</strong> are kept for 90 days, then deleted
-        automatically.
-      </li>
-      <li>
-        <strong>Push notifications</strong> are sent only on Android, through
-        Firebase Cloud Messaging (Google), and only if you allow them. A
-        push shows a short general text, such as "New follower", and
-        carries internal IDs that the app uses to open the right screen. It
-        never contains the text of a post or a message, or anyone's handle.
-        When you sign out, the app asks our servers to remove that device's
-        push token. There are no push notifications on the web or on iPhone
-        yet.
-      </li>
-    </ul>
-
-    <h2 id="search-and-trends">Search and trends<a class="h-anchor" href="#search-and-trends" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Search.</strong> Search looks up accounts by their @handle and
-        posts by hashtag. We do not store what you search for on our
-        servers. Your recent searches stay on your device and are deleted
-        when you sign out. On the web, the browser history may keep the
-        search page address.
-      </li>
-      <li>
-        <strong>Being found.</strong> Every account, including protected
-        accounts, can be found by @handle. A protected account shows only
-        its public profile in search.
-      </li>
-      <li>
-        <strong>Trends.</strong> Trends are computed from public posts. Posts
-        by protected accounts are never counted, and no personal data is
-        stored with a trend.
-      </li>
-    </ul>
-
-    <h2 id="polls">Polls<a class="h-anchor" href="#polls" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Your vote is stored with your account.</strong> When you
-        vote in a poll, we store your choice and when you voted. If you
-        change your vote, we also store when you last changed it and how
-        many times you have changed it. This lets us count one vote per
-        account, show you your own vote and let you change it.
-      </li>
-      <li>
-        <strong>Individual choices are hidden from other users.</strong> No
-        other user, including the person who made the poll, can see which
-        choice you picked or a list of who voted. Anyone who can see the
-        poll sees the total number of votes. While the poll is open, the
-        number of votes for each choice is shown to the person who made it
-        and to people who have voted (and to everyone if we pause voting on
-        polls). Once it closes, everyone who can see the poll can see them.
-      </li>
-      <li>
-        <strong>Small polls can give a vote away.</strong> On a poll with
-        only a few votes, someone watching the counts may be able to work
-        out how a particular person voted, for example if they know that
-        person has just voted. Changing your vote moves one choice's count
-        down and another's up while the total stays the same, so it can
-        show the poll's author and people who have already voted both your
-        earlier and your new choice. People who haven't voted see only the
-        total while the poll is open, and a change doesn't move it.
-      </li>
-      <li>
-        <strong>Changing your vote.</strong> You can change your vote while
-        the poll is open, up to a limited number of times. Your earlier
-        choice is overwritten, not kept as a history. Once the poll has
-        closed, votes can't be cast or changed.
-      </li>
-      <li>
-        <strong>Blocking.</strong> If you block the person who made a poll,
-        or they block you, you can't vote in their polls or change your
-        vote. A vote you cast before the block is kept and still counts.
-      </li>
-      <li>
-        <strong>How long we keep your vote.</strong> Until 30 days after the
-        poll closes. After that it is deleted, usually within a day (apart
-        from the database backups described below). If you delete your
-        account, your votes are deleted with it; the poll's totals still
-        include your vote, but the record of how you voted is deleted.
-      </li>
-      <li>
-        <strong>Your export.</strong> Your data export lists the poll votes
-        we still hold: which poll, your choice, when you voted and, if you
-        changed it, when you last did, and how many times.
-      </li>
-      <li>
-        <strong>No polls about sensitive personal information.</strong>
-        Polls must not ask people for sensitive personal information, such
-        as health, religion or beliefs, political opinions, sex life or
-        sexual orientation, ethnicity, union membership, or genetic or
-        biometric data. See our
-        <a href="/rules.html#polls">community rules</a>.
-      </li>
-    </ul>
-
-    <h2 id="drafts">Drafts<a class="h-anchor" href="#drafts" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Drafts stay on your device.</strong> A draft is a post you
-        have started but not sent, saved by you or automatically while you
-        write. It is stored only on the device where you wrote it: in the
-        app's storage, or in your browser's storage if you use the website.
-        A draft keeps the text, any poll choices, who can reply and any
-        labels you chose; photos and GIFs are never saved in a draft.
-        Drafts are not sent to us until you post or schedule them, so we
-        can't see or recover them and they are not part of your data
-        export.
-      </li>
-      <li>
-        <strong>Signing out.</strong> Drafts stay on the device when you
-        sign out, so they are still there when you sign back in. Other
-        accounts used on that device can't see them in the app, but someone
-        with access to the device or browser could read them with technical
-        tools. On a shared device, delete your drafts before you sign out.
-        If your account has drafts on the device when you sign out, the app
-        asks whether to keep them or delete them first. While it has drafts
-        there, Settings also shows "Delete unsent posts on this device".
-      </li>
-      <li>
-        <strong>30-day limit.</strong> A draft you haven't edited for 30
-        days is no longer shown, and it is deleted from that device the
-        next time you open the app (or your drafts) there while signed in to
-        that account.
-      </li>
-      <li>
-        <strong>Deleting your account.</strong> When you delete your account
-        in the app, the account's drafts on that device are deleted at the
-        same time. Drafts on your other devices are not deleted
-        automatically, and neither are drafts on any device if your account
-        is deleted some other way (for example after an email request). To
-        remove them, delete them in Drafts on that device before you delete
-        your account, or clear the app's data or the browser's site data
-        there.
-      </li>
-    </ul>
-
-    <h2 id="lists">Lists<a class="h-anchor" href="#lists" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Your lists.</strong> If you make a list, we store its name,
-        its description, whether it is private and which accounts are on
-        it. A new list is private unless you choose to make it public. Only
-        you can see a private list.
-      </li>
-      <li>
-        <strong>Public lists.</strong> Other signed-in users can see your
-        public lists, including their names, descriptions and members,
-        except people you have blocked. If your account is protected, your
-        lists (public ones included) are visible only to you and the
-        followers you have approved.
-      </li>
-      <li>
-        <strong>Being added to a list.</strong> People aren't told when they
-        are added to a list. Someone can add you only if neither of you has
-        blocked the other and, if your account is protected, only if they
-        are a follower you have approved. If your account is protected,
-        your posts show up in someone's list only for people you have
-        approved.
-      </li>
-      <li>
-        <strong>Your export.</strong> Your data export includes the lists
-        you made, with their name, description, privacy setting and the
-        account IDs of their members. It also covers lists made by other
-        people that include you. A public list is shown with its name and
-        its owner's handle. Every other list that includes you is only
-        counted, with no name, owner or other members: private lists, lists
-        we have hidden for breaking our rules, lists of a protected account
-        you don't follow, and lists whose owner's account is no longer
-        active.
-      </li>
-    </ul>
-
-    <h2 id="reports-and-moderation">Reports and moderation<a class="h-anchor" href="#reports-and-moderation" aria-label="Link to this section">#</a></h2>
-    <ul>
-      <li>
-        <strong>Reporting.</strong> You can report a post, an account, a list
-        or a message. We never tell the person you reported who reported
-        them.
-      </li>
-      <li>
-        <strong>What a report keeps.</strong> A report keeps a copy of what was
-        reported as it was at the time (for example a post's text and its
-        author's handle, or an account's profile details), so we can review
-        it even if it is changed or deleted. Reports are kept until we have
-        dealt with them and then for 90 days, after which they are deleted
-        automatically.
-      </li>
-      <li>
-        <strong>Reported messages.</strong> If someone reports a message you
-        sent them, we keep a copy of that one message (its text, your handle
-        and when it was sent) so we can review it. The copy is kept for at
-        most 180 days after the report, and no longer than 90 days after we
-        resolve it, even if you delete your account in the meantime.
-      </li>
-      <li>
-        <strong>What we can do.</strong> If something breaks our
-        <a href="/rules.html">community rules</a>, we can remove a post or a
-        message, hide a list, clear parts of a profile (such as a website or
-        a photo), or suspend an account. When we remove a post, we keep a
-        short record of it (the post's ID and its author's account ID) for
-        32 days, so that it disappears from everyone's timelines.
-      </li>
-      <li>
-        <strong>Reports you made</strong> are kept as safety evidence. If you
-        delete your account, they are kept without your account ID. A note
-        you added to a report we hadn't dealt with yet stays with that
-        report until it is deleted, 90 days after we resolve it.
-      </li>
-    </ul>
-
-    <h2 id="location-and-plan-areas">Location and plan areas<a class="h-anchor" href="#location-and-plan-areas" aria-label="Link to this section">#</a></h2>
-    <p>
-      Dzeroth never reads your device's location. The app doesn't ask your
-      phone or browser for a location permission, and we store no
-      coordinates. Two things in the app can hold a place, and both are
-      areas picked from a fixed list of cities and neighbourhoods.
-    </p>
-    <ul>
-      <li>
-        <strong>Your area.</strong> If you choose one in Settings &gt;
-        Location (after confirming you are 18 or older), we store the area,
-        that you confirmed you are 18 or older and when, the time you agreed,
-        the version of the notice you agreed to, and the purpose: showing you
-        plans in or near your area. We also keep a record of every time you
-        agreed and every time you withdrew, with the same confirmation and
-        time but not the area. Other users can't see your area; it is not on
-        your profile. We use it to show you plans in Nearby and, on large
-        screens, in a box on your Home screen.
-      </li>
-      <li>
-        <strong>A plan's area.</strong> When you organise a plan you can give
-        it the area where it meets. That area belongs to the plan, not to
-        you: everyone who can see the plan sees it, and people who choose that
-        area see the plan in Nearby. Please pick where the plan meets, never
-        where you live; we don't check this.
-      </li>
-    </ul>
-    <p>
-      You can clear your area at any time in Settings &gt; Location. That
-      deletes the area at once and adds a record that you withdrew; it
-      doesn't change the area of a plan you organised, which you can edit or
-      delete on the plan. We keep your area and the record of your agreeing
-      and withdrawing until you clear the area or delete your account, and
-      then delete the area; the record is deleted when you delete your
-      account. A plan's area is kept as long as the plan. Our server logs
-      note that a location request happened and whether an area was set,
-      never which area. See "How long we keep it" and "Your rights" below.
-    </p>
-
-    <h2 id="waitlist">App waitlist<a class="h-anchor" href="#waitlist" aria-label="Link to this section">#</a></h2>
-    <p>
-      If you join the waitlist on our home page, we store your email address, whether you want the Android app,
-      the iPhone app or both, which button you used to sign up, and when. We use it only to email you when the
-      app you asked for is available, and we record when we sent that email. It is not linked to a Dzeroth account
-      and is not used for advertising. Your email is stored in Google Cloud Firestore with the rest of our data.
-      To be removed from the waitlist at any time, email
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from that address.
-    </p>
-
-    <h2 id="who-we-share-it-with">Who we share it with<a class="h-anchor" href="#who-we-share-it-with" aria-label="Link to this section">#</a></h2>
-    <p>
-      We don't sell your data and we don't use it for advertising. We use
-      these service providers, who process data on our behalf (a
-      "processor" in privacy terminology):
-    </p>
-    <ul>
-      <li>
-        <strong>Google Cloud and Firebase (Google LLC).</strong> Firebase
-        Authentication (sign-in, including Google sign-in), Cloud Firestore
-        (our database), Cloud Run (our servers), Cloud Storage (images and
-        data export files), Pub/Sub and Cloud Scheduler (background tasks),
-        Cloud Logging (server logs), Firebase Hosting (serves the website
-        and passes app requests to our servers), Cloud Vision (checks
-        uploaded images, see "Photos and GIFs"), Firebase Cloud Messaging
-        (push notifications on Android) and Firebase App Check (in the
-        Android app, it uses Google Play Integrity to confirm that requests
-        come from our genuine app). We use Google as a processor. Under Google's
-        <a href="https://firebase.google.com/terms/data-processing-terms">Firebase Data Processing and Security Terms</a>
-        and <a href="https://cloud.google.com/terms/data-processing-addendum">Cloud Data Processing Addendum</a>,
-        Google processes customer data to provide, secure and monitor the
-        services and as we instruct through our use of them. Please read those
-        terms for the details; we don't restate them here.
-      </li>
-      <li>
-        <strong>Google, when you load the web app.</strong> The web app loads
-        its rendering engine, fonts and the Firebase SDK scripts from Google's
-        servers (gstatic.com), and Google sign-in loads Google scripts and a
-        Google sign-in window. When that happens Google may see your IP
-        address and standard request details such as your browser type. This
-        is based on inspecting our published web app; we have not yet
-        confirmed it with a browser network trace. Images are loaded
-        straight from Google Cloud Storage, in the web app and in the mobile
-        app, so Google sees the same request details when an image is shown.
-      </li>
-      <li>
-        <strong>RevenueCat, and Google Play or the App Store (paid
-        subscriptions).</strong> Only if you buy or restore a Plus
-        subscription. Google Play or the App Store takes the payment; we never
-        receive your card or bank details. RevenueCat (RevenueCat, Inc.) keeps
-        the subscription's status in step with the store. We give RevenueCat a
-        random billing ID made for your account, never your name, email,
-        handle or Dzeroth user ID, and RevenueCat holds that ID with your
-        store purchase records (product, price, dates, renewal and refund
-        status). Our servers ask RevenueCat for that status to decide whether
-        your account has Plus. Deleting your Dzeroth account removes our link
-        between that billing ID and your account; it does not cancel a store
-        subscription, which you cancel in Google Play or the App Store.
-      </li>
-      <li>
-        <strong>Apple.</strong> Only if you choose Sign in with Apple. Apple
-        handles that sign-in and passes us your name and email address (or an
-        Apple relay address if you chose to hide your email).
-      </li>
-      <li>
-        <strong>ImprovMX and Gmail (email).</strong> Mail sent to
-        privacy@dzeroth.com is forwarded by ImprovMX, an email forwarding
-        service, to the founder's Gmail inbox (Google). Anything you write in
-        a privacy request, including your email address and account details,
-        passes through those two services. Only email us what is needed for
-        the request.
-      </li>
-    </ul>
-    <p>
-      We don't use analytics or a crash-reporting service, and the app shows
-      no advertising. If we add analytics or crash reporting, we will
-      describe it here before we switch it on. Web bot protection (Firebase
-      App Check with reCAPTCHA) is not switched on; if it is, this section
-      will say so.
-    </p>
-
-    <h2 id="where-your-data-is-stored">Where your data is stored<a class="h-anchor" href="#where-your-data-is-stored" aria-label="Link to this section">#</a></h2>
-    <p>
-      Your profile, social graph, poll votes and lists are stored in Google
-      Cloud's <strong>Mumbai (asia-south1)</strong> region, and our servers
-      run there too. Drafts stay on your device. Sign-in records are held by
-      Firebase Authentication, which does not
-      let us choose a region. Google may process them in other countries.
-      The rest of our database is in Mumbai too, including your posts,
-      likes, bookmarks, direct messages, notifications and reports. Images
-      you upload, and the data export files you request, are stored in
-      Google Cloud's <strong>United States (us-central1, Iowa)</strong>
-      region, because that's where Google Cloud's free storage tier is
-      available. We use Cloud Vision's global service, and Firebase Cloud
-      Messaging does not let us choose a region, so images being checked
-      and push notifications may be processed in other countries. All of
-      it is protected by Google's standard encryption at rest.
-    </p>
-
-    <h2 id="how-long-we-keep-it">How long we keep it<a class="h-anchor" href="#how-long-we-keep-it" aria-label="Link to this section">#</a></h2>
-    <p>
-      Where a time is given below, the automatic deletion usually
-      finishes within a day after it.
-    </p>
-    <ul>
-      <li>Account and profile data: for as long as your account exists.</li>
-      <li>Follows, blocks and mutes: for as long as your account exists, or until you unfollow, unblock or unmute. They are deleted when your account is deleted (see below).</li>
-      <li>Follow requests: until they are accepted, declined or withdrawn, or either account is deleted.</li>
-      <li>Posts, replies, quotes and reposts: until you delete them or your account.</li>
-      <li>Likes and bookmarks: until you undo them or delete your account.</li>
-      <li>Scheduled posts: until they are published or you cancel them; then a record without the post's text for 7 days.</li>
-      <li>Images: as long as the post or profile they belong to. See "Photos and GIFs" above for uploads you don't post and for replaced profile images.</li>
-      <li>Direct messages: encrypted copy up to 30 days, then deleted; record kept until the sender's account is deleted; removed-device records 90 days. See "Direct messages" above.</li>
-      <li>Notifications: 90 days, then deleted automatically.</li>
-      <li>Push tokens: until you sign out on that device, the token stops working or you delete your account. We keep tokens for at most 5 devices per account.</li>
-      <li>Poll votes: until 30 days after the poll closes, then usually deleted within a day; sooner if you delete your account. See "Polls" above.</li>
-      <li>Lists you make: until you delete them or your account.</li>
-      <li>Drafts: only on your device. See "Drafts" above for when they are deleted.</li>
-      <li>Reports: until we have dealt with them, then 90 days; a copy of a reported message at most 180 days. See "Reports and moderation" above.</li>
-      <li>Your location area: until you clear it or delete your account. The record of when you agreed to or withdrew it: until you delete your account. A plan's area: as long as the plan. See "Location and plan areas" above.</li>
-      <li>Duplicate-request records (see below): 24 hours, then deleted automatically, usually within a day.</li>
-      <li>Data export files: 7 days, then deleted.</li>
-      <li>Server logs: kept for about 30 days (Google Cloud Logging's default), then deleted.</li>
-      <li>Database backups: weekly, each kept for 14 days, then deleted.</li>
-      <li>Mail to privacy@dzeroth.com: kept in the founder's Gmail inbox. We have not set a fixed retention period for these emails yet.</li>
-    </ul>
-
-    <h2 id="your-rights">Your rights<a class="h-anchor" href="#your-rights" aria-label="Link to this section">#</a></h2>
-    <p>You can ask us to:</p>
-    <ul>
-      <li><strong>Access</strong> the personal data we hold about you.</li>
-      <li><strong>Correct</strong> inaccurate data.</li>
-      <li><strong>Delete</strong> your account and associated data.</li>
-      <li><strong>Export</strong> your data in a portable format (JSON). An export contains your profile, your sign-in record (email, sign-in method, account creation and last sign-in times) and your social graph: the accounts you follow, your followers, the accounts you blocked and the accounts you muted (IDs and handles), and your pending follow requests. It also contains your posts (including replies, quotes, reposts and scheduled posts), a list of your images with their web addresses (not the image files), the posts you liked, reposted and bookmarked, your notifications, the devices registered for push (platform and dates, never the push token), the reports you made, and your direct messages as described in "Direct messages" above. It never includes who has blocked you, because that is information about other people and revealing it would defeat blocking. It also includes your location area and the record of when you agreed to or withdrew it, and the area of the plans you organised. It also includes your poll votes, the lists you made and the lists made by other people that include you, as described in "Polls" and "Lists" above; drafts are not included, because they are kept only on your device.</li>
-      <li><strong>Withdraw consent</strong> where we rely on it, or raise a grievance about how we've handled your data.</li>
-    </ul>
-    <p>
-      To do any of these, email
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from the
-      email address on your account, so we can confirm it is you. We handle
-      email requests by hand and will get back to you within 30 days; an
-      export is sent to the email address on your account.
-    </p>
-    <p>
-      If <strong>Download my data</strong> and <strong>Delete account</strong>
-      appear in the app's Settings, you can also do those two things
-      yourself. An export you request in the app is usually ready within
-      minutes. Its download link works for 15 minutes (you can get a new
-      link while the file exists), you can request one export a day, and
-      the file is deleted after 7 days. Deleting your account in the app
-      asks you to sign in again first if you haven't signed in recently.
-    </p>
-    <p>
-      When your account is deleted, we delete your profile, your handle
-      (which frees it for others), your sign-in account, your posts
-      (including replies, quotes, reposts and scheduled posts) and their
-      images, your profile photo and header image, your likes and
-      bookmarks, your notifications and push tokens, your follows and
-      followers, your pending follow requests, your blocked and muted
-      lists, any data exports you requested and your daily limit counters.
-      You are also removed from other people's follower, following and
-      block lists and from the notifications you caused in their lists,
-      and the follower, following, like and repost counts on their
-      profiles and posts
-      are corrected. We also delete your location area and the record of when you agreed to or withdrew it, and the plans you organised with their areas. We also delete your poll votes and the lists you made,
-      and remove you from lists made by other people. Drafts are kept on
-      your devices, not by us (see "Drafts" above). Once deletion starts it
-      can't be undone. Your sign-in
-      account is disabled within seconds, and for a typical account the rest
-      is done within minutes.
-    </p>
-    <p>
-      In your direct messages, the text of every message you sent is
-      erased, as described in "Direct messages" above. Reports you made are
-      kept without your account ID.
-    </p>
-    <p id="retained-after-deletion">
-      <strong>What can remain after deletion, and for how long.</strong>
-      Where a time is given in the list below, the automatic deletion
-      usually finishes within a day after it.
-      These are the only records in our systems (including the services
-      Google runs for us) that can still contain your account ID, your
-      handle or something you wrote after your account is deleted:
-    </p>
-    <ul>
-      <li>
-        <strong>Duplicate-request records, up to 24 hours.</strong> To
-        avoid acting twice on the same request, our database keeps a short
-        record of recent actions that contains your account ID (an internal
-        identifier, not your name or handle). Each record is deleted
-        automatically 24 hours after it was made.
-      </li>
-      <li>
-        <strong>Your handle, held for 14 days.</strong> So that nobody else
-        can take your handle and receive links or mentions meant for you, we
-        keep a record that the handle is reserved for 14 days after your
-        account is deleted. The record does not contain your account ID or
-        anything else about you, and the handle shows as taken during that
-        time. The record is then deleted automatically.
-      </li>
-      <li>
-        <strong>Other people's private block and mute lists, until cleaned
-        up.</strong> If someone blocked or muted you, your account ID may
-        stay in that person's private list. Those lists are cleaned up the
-        next time their owner views them, and we have not set a fixed date
-        for a complete clean-up. Only the owner can have the list read back,
-        the app does not show accounts that no longer exist, and the list is
-        not part of any profile.
-      </li>
-      <li>
-        <strong>Mentions and replies in other people's posts.</strong> If
-        someone else mentioned your handle in their post, or replied to one
-        of your posts (a reply keeps the handle it replied to), that post
-        belongs to them and stays as they wrote it.
-      </li>
-      <li>
-        <strong>Reports about you, until 90 days after they are
-        resolved.</strong> If someone reported you or something you posted,
-        the report, with its copy of what was reported and your handle at
-        the time, is kept as safety evidence until 90 days after we resolve
-        it, then deleted automatically.
-      </li>
-      <li>
-        <strong>A reported message, at most 180 days.</strong> If someone
-        reported a message you sent, our copy of that one message is kept
-        for at most 180 days after the report and no longer than 90 days
-        after we resolve it.
-      </li>
-      <li>
-        <strong>A note on a report you made, until 90 days after it is
-        resolved.</strong> If we hadn't dealt with a report you made when
-        your account was deleted, the note you wrote stays with that report
-        (without your account ID) until it is deleted, 90 days after we
-        resolve it.
-      </li>
-      <li>
-        <strong>Identifiers derived from your account ID.</strong> Some
-        internal record IDs, for example those of a conversation you were in
-        or of a report you made, are one-way hashes that include your account
-        ID. They can't be turned back into your account ID, but someone who
-        already knows it could check it against them. They last as long as
-        those records: a conversation until the other person's account is
-        deleted too, a report until 90 days after we resolve it.
-      </li>
-      <li>
-        <strong>A notification created at the moment of deletion, up to 90
-        days.</strong> In rare cases, a notification about something you did
-        (for example a like) can be added to someone's list at the very
-        moment your deletion runs. It then stays until it expires, 90 days
-        after it was made.
-      </li>
-      <li>
-        <strong>Database backups, up to 14 days.</strong> Backups are taken
-        weekly and each is deleted after 14 days. We don't restore deleted
-        accounts from them.
-      </li>
-      <li>
-        <strong>Internal background task messages, up to 7 days.</strong> The
-        deletion, like other background work such as notifications, runs as
-        background tasks. The messages that drive them can contain your
-        account ID and are kept by Google Cloud for at most 1 day, or at
-        most 7 days if a message has to be set aside after repeated
-        failures.
-      </li>
-      <li>
-        <strong>Device-level diagnostics.</strong> The app has no crash
-        reporting or analytics today. If we add them, that data will be tied
-        to your device rather than to your account, so it can't be found or
-        deleted by account; we will describe it on this page before we
-        switch it on.
-      </li>
-      <li>
-        <strong>Server logs, about 30 days.</strong> Our logs contain only a
-        hashed version of your user ID, never the ID itself or your email,
-        and expire after about 30 days.
-      </li>
-      <li>
-        <strong>Email you sent us, with no fixed limit yet.</strong> Mail you
-        sent to privacy@dzeroth.com stays in the founder's Gmail inbox after
-        your account is deleted, with your email address and what you wrote
-        (see "Who we share it with" and "How long we keep it" above).
-      </li>
-    </ul>
-    <p>
-      <strong>Not in that list</strong>, for the reason given with each:
-    </p>
-    <ul>
-      <li>
-        <strong>Drafts on your devices.</strong> Drafts are stored only on
-        your devices, and deleting your account in the app deletes them only
-        on that device (see "Drafts" above). We never hold them.
-      </li>
-      <li>
-        <strong>Poll totals.</strong> Your vote stays counted in the totals of
-        the polls you voted in, but once your votes are deleted nothing we
-        keep links it to you (apart from the database backups listed above).
-      </li>
-      <li>
-        <strong>The other person's side of a conversation.</strong> The
-        messages other people sent you stay in their copy of the
-        conversation (see "Direct messages" above). They are theirs and
-        contain nothing you wrote.
-      </li>
-      <li>
-        <strong>Copies outside our systems.</strong> Anything someone else
-        saved, copied or took a screenshot of, and images still held in a
-        browser or network cache (see "Photos and GIFs" above). We don't
-        hold these copies.
-      </li>
-    </ul>
-
-    <h2 id="age-requirement">Age requirement<a class="h-anchor" href="#age-requirement" aria-label="Link to this section">#</a></h2>
-    <p>
-      Dzeroth is intended for people aged <strong>13 and over</strong>.
-      The app does not currently check your age at sign-up. If you believe
-      someone under 13 has created an account, email us at
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
-    </p>
-
-    <h2 id="security">Security<a class="h-anchor" href="#security" aria-label="Link to this section">#</a></h2>
-    <p>
-      We rely on Firebase Authentication for sign-in and Google Cloud's
-      infrastructure security, encryption at rest and access controls. Every
-      request to our servers needs a valid sign-in, and the database can't
-      be read directly from the app or browser. This means people who aren't
-      signed in can't see profiles or follower lists. The exception is
-      images: anyone who has an image's web address can open it (see
-      "Photos and GIFs" above). Direct messages on Android and the web are
-      end-to-end encrypted (see "Direct messages" above). No
-      system is perfectly secure, but we keep access to production data
-      restricted and monitor for unusual activity.
-    </p>
-
-    <h2 id="changes-to-this-policy">Changes to this policy<a class="h-anchor" href="#changes-to-this-policy" aria-label="Link to this section">#</a></h2>
-    <p>
-      We may update this policy as Dzeroth adds or changes features. We'll
-      update the "Last updated" date above
-      when we do. If a change is significant, we'll try to let you know
-      in-app.
-    </p>
-
-    <h2 id="contact">Contact<a class="h-anchor" href="#contact" aria-label="Link to this section">#</a></h2>
-    <p>
-      Questions, requests or complaints about your data:
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
-    </p>
-    </article>
+  <div class="wrap band-title">
+    <h1>Privacy Policy</h1>
+    <p>What we collect when you use Dzeroth, why, where it is stored and how you can control it.</p>
+    <p class="updated">Last updated 19 December 2026</p>
   </div>
+</div>
+<main id="main">
+<section class="facts" aria-labelledby="short">
+<div class="wrap">
+<h2 id="short">The short version</h2>
+<div class="facts-grid">
+<div><h3>No GPS</h3><p>We never read your device's location, and we store no coordinates.</p></div>
+<div><h3>Encrypted messages</h3><p>On Android and the web, we store the encrypted copy for up to 30 days and do not have the keys.</p></div>
+<div><h3>No ad cookies</h3><p>We do not use advertising or analytics cookies.</p></div>
+<div><h3>Searches stay yours</h3><p>We don't store what you search for on our servers.</p></div>
+<div><h3>Yours to take</h3><p>You can ask for a copy of your data as JSON.</p></div>
+<div><h3>Yours to delete</h3><p>You can ask us to delete your account and its data.</p></div>
+</div>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>Before you read</h2></div>
+<div class="row-body">
+<div class="prose">
+<p>
+Dzeroth ("Dzeroth", "we", "us") is a text-first social app at
+<a href="https://dzeroth.com">dzeroth.com</a>. This page explains what
+information we collect when you use it, why, where it's stored and how
+you can control it. We've tried to write it in plain language rather
+than legal boilerplate — if anything is unclear, email us.
+</p>
+<p>
+We switch features on gradually, so some of the features described
+below may not be available on your account yet.
+</p>
+</div>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>What we collect</h2><p>And what we never ask for.</p></div>
+<div class="row-body">
+<details id="data-we-collect" open>
+<summary>Data we collect</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Account data.</strong> When you sign up, Firebase
+Authentication (our identity provider) stores your email address and
+which sign-in method you used (email and password, Google or Apple),
+plus when you created the account and last signed in. If you sign
+in with Google or Apple, we receive your name and email address from
+them. Email and password accounts must verify their email address
+before creating a profile. We never see your password in readable
+form.
+</li>
+<li>
+<strong>Profile data.</strong> Your handle, display name and bio, once
+you create a profile, and anything else you add to it: a profile
+photo, a header image, a location and a website (as you type them;
+the app doesn't use your device's location) and a post you pin. We
+also store whether your account is protected, when you joined, counts
+of your posts, followers and following, and your settings, such as
+the lists you pinned as tabs on your Home screen. Your profile is
+visible to other signed-in users, also when your account is
+protected.
+</li>
+<li>
+<strong>Location area and plan areas.</strong> Only if you choose
+them. An area you pick in Settings &gt; Location, a record of when
+you agreed to or withdrew it, and the area you give a plan you
+organise. See "Location and plan areas" below. We never collect
+coordinates or your device's location.
+</li>
+<li>
+<strong>Social graph.</strong> The accounts you follow and the
+accounts that follow you, the accounts you block, and the accounts
+you mute. For each follow we store when it happened. We also keep a
+follower count and a following count on each profile. Your
+follower and following counts are visible to other signed-in users.
+Your follower and following lists are too, unless your account is
+protected (see "Protected accounts" below). Your blocked and muted
+lists are not: only you can see them. Blocks and mutes are stored as
+lists of account IDs without a separate time for each entry. When
+you block someone, we also record on their side of the graph that
+you blocked them, so the block can be enforced. That record is
+never shown to them and never included in an export. If you ask to
+follow a protected account, or someone asks to follow yours, we
+store the request (who asked whom, and when) until it is accepted,
+declined or withdrawn. We also keep small per-day counters of how
+many follows, blocks and mutes you made, and of other actions such
+as posts, likes, uploads, reports and new message conversations, to
+enforce daily limits that prevent abuse.
+</li>
+<li>
+<strong>Posts and activity.</strong> The posts you write, including
+replies, quotes and reposts: their text, when you posted them, the
+hashtags and @mentions in them, who can reply, and any labels you
+add (paid partnership, made with AI). Posts you schedule are stored
+until they are published or you cancel them. We also store which
+posts you like and which you bookmark.
+</li>
+<li>
+<strong>Photos and GIFs.</strong> Images you add to posts, and your
+profile photo and header image, with each image's size, type and
+upload time, and any image description (alt text) you write. The app
+resizes and re-encodes photos on your device before uploading them,
+which removes details embedded in the file, such as the camera model
+and the location where the photo was taken. GIFs are not re-encoded,
+so that their animation is kept, but the app removes the comments, embedded
+text and other metadata blocks a GIF file can carry before uploading
+it, and our servers refuse a GIF that still contains them. See
+"Photos and GIFs" below.
+</li>
+<li>
+<strong>Direct messages.</strong> The messages you send and receive,
+who they are between and when they were sent, whether a conversation
+is a message request, and when you last read each conversation. See
+"Direct messages" below.
+</li>
+<li>
+<strong>Notifications.</strong> A list of notifications about
+activity that involves you (for example new followers, likes,
+replies, mentions and reposts), each with the account that caused
+it. If you allow push notifications on Android, we store a push
+token for each of your devices (up to 5) so that we can send them.
+</li>
+<li>
+<strong>Reports.</strong> If you report a post, an account, a list
+or a message, we store your report: what you reported, the reason
+and any note you add. See "Reports and moderation" below.
+</li>
+<li>
+<strong>Searches.</strong> We don't store what you search for on our
+servers. See "Search and trends" below.
+</li>
+<li>
+<strong>Poll votes and lists.</strong> If you vote in a poll, we
+store your choice with your account. If you make a list, we store
+its name, its description, whether it is private and which accounts
+are on it. The "Polls" and "Lists" sections below explain who can
+see this and how long we keep it.
+</li>
+<li>
+<strong>On your device.</strong> Your browser or phone keeps your
+sign-in session and a local cache of what you've recently seen in
+the app (profiles, the accounts you follow, your timeline,
+notifications, conversations and messages),
+so the app loads faster. Drafts of posts you haven't sent are also
+kept only on your device (see "Drafts" below). We do not use
+advertising or analytics cookies.
+The cache and your recent searches are deleted from the device when
+you sign out.
+</li>
+<li>
+<strong>Technical data.</strong> Our servers keep operational logs
+with one line per request: which action was called, a shortened
+one-way hash of your user ID (not the ID itself), timing, result and
+database usage counts. Our own code does not write your IP address
+to these logs. The hash is a pseudonym, not anonymous: anyone who
+already knows your user ID could compute it. Google Cloud, which
+hosts our infrastructure, also records standard request details
+(which can include IP address and browser type) in its own platform
+logs and network security systems.
+</li>
+</ul>
+</div>
+</details>
+<details id="location-and-plan-areas">
+<summary>Location and plan areas</summary>
+<div class="prose">
+<p>
+Dzeroth never reads your device's location. The app doesn't ask your
+phone or browser for a location permission, and we store no
+coordinates. Two things in the app can hold a place, and both are
+areas picked from a fixed list of cities and neighbourhoods.
+</p>
+<ul>
+<li>
+<strong>Your area.</strong> If you choose one in Settings &gt;
+Location (after confirming you are 18 or older), we store the area,
+that you confirmed you are 18 or older and when, the time you agreed,
+the version of the notice you agreed to, and the purpose: showing you
+plans in or near your area. We also keep a record of every time you
+agreed and every time you withdrew, with the same confirmation and
+time but not the area. Other users can't see your area; it is not on
+your profile. We use it to show you plans in Nearby and, on large
+screens, in a box on your Home screen.
+</li>
+<li>
+<strong>A plan's area.</strong> When you organise a plan you can give
+it the area where it meets. That area belongs to the plan, not to
+you: everyone who can see the plan sees it, and people who choose that
+area see the plan in Nearby. Please pick where the plan meets, never
+where you live; we don't check this.
+</li>
+</ul>
+<p>
+You can clear your area at any time in Settings &gt; Location. That
+deletes the area at once and adds a record that you withdrew; it
+doesn't change the area of a plan you organised, which you can edit or
+delete on the plan. We keep your area and the record of your agreeing
+and withdrawing until you clear the area or delete your account, and
+then delete the area; the record is deleted when you delete your
+account. A plan's area is kept as long as the plan. Our server logs
+note that a location request happened and whether an area was set,
+never which area. See "How long we keep it" and "Your rights" below.
+</p>
+</div>
+</details>
+<details id="photos-and-gifs">
+<summary>Photos and GIFs</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Checking images.</strong> To keep unsafe images off Dzeroth,
+we send the images you upload to Google Cloud Vision's SafeSearch
+feature, which rates how likely an image is to contain adult,
+violent or other unsafe content. For a GIF, we send a few of its
+frames and its preview image. We use only that rating: we don't ask
+Cloud Vision to recognise faces or read text. An image that fails
+the check is not published.
+</li>
+<li>
+<strong>Who can see images.</strong> Images are stored as files with
+hard-to-guess web addresses. The app shows an image only to people
+who can see the post or profile it belongs to, but anyone who has an
+image's web address can open it, even without signing in. This
+includes images in posts from protected accounts.
+</li>
+<li>
+<strong>Deleting images.</strong> When you delete a post, its images
+are deleted. An upload that never completes is deleted within about
+2 days. An image you added to a post but then didn't post may be
+kept until you delete your account. If you replace or remove your
+profile photo or header image, the old file is deleted later, at the
+latest when you delete your account. A browser or a network cache
+that already holds a copy of an image may keep showing it for a
+while after we delete it.
+</li>
+</ul>
+</div>
+</details>
+<details id="drafts">
+<summary>Drafts</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Drafts stay on your device.</strong> A draft is a post you
+have started but not sent, saved by you or automatically while you
+write. It is stored only on the device where you wrote it: in the
+app's storage, or in your browser's storage if you use the website.
+A draft keeps the text, any poll choices, who can reply and any
+labels you chose; photos and GIFs are never saved in a draft.
+Drafts are not sent to us until you post or schedule them, so we
+can't see or recover them and they are not part of your data
+export.
+</li>
+<li>
+<strong>Signing out.</strong> Drafts stay on the device when you
+sign out, so they are still there when you sign back in. Other
+accounts used on that device can't see them in the app, but someone
+with access to the device or browser could read them with technical
+tools. On a shared device, delete your drafts before you sign out.
+If your account has drafts on the device when you sign out, the app
+asks whether to keep them or delete them first. While it has drafts
+there, Settings also shows "Delete unsent posts on this device".
+</li>
+<li>
+<strong>30-day limit.</strong> A draft you haven't edited for 30
+days is no longer shown, and it is deleted from that device the
+next time you open the app (or your drafts) there while signed in to
+that account.
+</li>
+<li>
+<strong>Deleting your account.</strong> When you delete your account
+in the app, the account's drafts on that device are deleted at the
+same time. Drafts on your other devices are not deleted
+automatically, and neither are drafts on any device if your account
+is deleted some other way (for example after an email request). To
+remove them, delete them in Drafts on that device before you delete
+your account, or clear the app's data or the browser's site data
+there.
+</li>
+</ul>
+</div>
+</details>
+<details id="search-and-trends">
+<summary>Search and trends</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Search.</strong> Search looks up accounts by their @handle and
+posts by hashtag. We do not store what you search for on our
+servers. Your recent searches stay on your device and are deleted
+when you sign out. On the web, the browser history may keep the
+search page address.
+</li>
+<li>
+<strong>Being found.</strong> Every account, including protected
+accounts, can be found by @handle. A protected account shows only
+its public profile in search.
+</li>
+<li>
+<strong>Trends.</strong> Trends are computed from public posts. Posts
+by protected accounts are never counted, and no personal data is
+stored with a trend.
+</li>
+</ul>
+</div>
+</details>
+<details id="waitlist">
+<summary>App waitlist</summary>
+<div class="prose">
+<p>
+If you join the waitlist on our home page, we store your email address, whether you want the Android app,
+the iPhone app or both, which button you used to sign up, and when. We use it only to email you when the
+app you asked for is available, and we record when we sent that email. It is not linked to a Dzeroth account
+and is not used for advertising. Your email is stored in Google Cloud Firestore with the rest of our data.
+To be removed from the waitlist at any time, email
+<a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from that address.
+</p>
+</div>
+</details>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>How each feature treats it</h2></div>
+<div class="row-body">
+<details id="direct-messages">
+<summary>Direct messages</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>End-to-end encrypted.</strong> Direct messages sent with the
+current app on Android or on the web are end-to-end encrypted. The text
+is encrypted on your device and can be decrypted only on the devices in
+that conversation. We store and deliver the encrypted message but we do
+not have the keys to read it. When you share a post in a message, we
+check that the post can be shared, so we know which post you shared.
+Encrypted messages are not available in the iPhone and iPad app yet.
+</li>
+<li>
+<strong>What we keep.</strong> For each message: who sent it, to whom,
+when, its approximate size, whether it was read, and its state (for
+example deleted or removed). We keep the encrypted copy for up to 30
+days so your devices can receive it, then we delete the encrypted
+content and keep the record. We keep the record until the sender's
+account is deleted. We also keep the public keys of your devices and a
+record of devices you removed, for 90 days.
+</li>
+<li>
+<strong>Messages stay on your devices.</strong> Your messages are stored
+on your devices, in an encrypted store. We cannot show them again or
+restore them. A new device starts without your history. Signing out of a
+device deletes its messages, after a warning. On the web, clearing the
+browser's data deletes them.
+</li>
+<li>
+<strong>Who can message you.</strong> If you and another person
+follow each other, their messages go to your inbox. Anyone else can
+send you up to 3 messages as a message request, which you can accept
+or ignore. People you have blocked, and people who have blocked
+you, can't message you. Messages from people you have muted arrive
+without a notification.
+</li>
+<li>
+<strong>Reports.</strong> When you report a message, your app sends us
+that message so we can review it. We keep it with the report for up to
+180 days from the report (90 days after we resolve it, if sooner), even
+if an account is deleted.
+</li>
+<li>
+<strong>Notifications.</strong> A message notification contains no
+sender and no text.
+</li>
+<li>
+<strong>Backups.</strong> Our database backups are kept for up to 14
+days. They contain the same encrypted content and records as the live
+database.
+</li>
+<li>
+<strong>Your data export.</strong> The export lists your conversations
+and the dates and states of your messages. It cannot contain the text of
+encrypted messages, because we do not have it.
+</li>
+<li>
+<strong>Legal requests.</strong> We cannot give anyone the content of an
+encrypted message, because we do not have it. We may be required to give
+the information we do have, described above.
+</li>
+<li>
+<strong>If encryption is turned off.</strong> If we ever have to stop
+requiring encryption, conversations that are already encrypted stay
+encrypted, and any conversation that is not encrypted says so at the top.
+</li>
+</ul>
+</div>
+</details>
+<details id="posts-likes-and-bookmarks">
+<summary>Posts, likes and bookmarks</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Posts.</strong> Your posts, replies, quotes and reposts can be
+seen by other signed-in users, except people you have blocked or who
+have blocked you, and, if your account is protected, anyone you
+haven't approved. For each post you choose who can reply.
+</li>
+<li>
+<strong>Likes.</strong> The number of likes on a post is visible to
+anyone who can see the post, and the person who wrote it can be told
+in their notifications that you liked it. The list of posts you have
+liked is visible only to you.
+</li>
+<li>
+<strong>Reposts.</strong> A repost appears on your profile and in your
+followers' timelines, and the person who wrote the original post
+can be notified.
+</li>
+<li>
+<strong>Bookmarks.</strong> Only you can see your bookmarks. The
+person who wrote a post isn't told that you bookmarked it.
+</li>
+<li>
+<strong>Scheduled posts.</strong> A post you schedule is stored on our
+servers until it is published or you cancel it. After that we keep
+a short record of it, without its text, for 7 days.
+</li>
+<li>
+<strong>Deleting a post.</strong> When you delete a post, we delete it
+and, in the background, its images, likes and reposts. Replies and
+quotes that other people wrote belong to them and stay; a quote then
+shows that your post is no longer available.
+</li>
+</ul>
+</div>
+</details>
+<details id="following-blocking-and-muting">
+<summary>Following, blocking and muting</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Follows are public.</strong> Other signed-in users can see who
+you follow and who follows you. People who aren't signed in can't.
+If your account is protected, only you and the followers you have
+approved can see these lists.
+</li>
+<li>
+<strong>Blocking.</strong> If you block someone, they can no longer
+view your profile, follow you or send you messages, and any follow or
+pending follow request between the two of you is removed in both
+directions.
+</li>
+<li>
+<strong>Blocks and mutes are not disclosed.</strong> We don't tell
+someone that you blocked or muted them, and the app doesn't show
+anyone a list of who blocked them. Muting has no effect on the
+other person; it only changes what you see.
+</li>
+<li>
+<strong>Limits.</strong> We can't promise that a blocked person
+can never work out they've been blocked. For example, they will
+notice that any follow between you disappeared, and that your
+profile no longer loads for them.
+</li>
+</ul>
+</div>
+</details>
+<details id="protected-accounts">
+<summary>Protected accounts</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Who sees what.</strong> If you protect your account, your
+posts, your follower and following lists and your lists are shown
+only to you and the followers you have approved. Your profile
+(including your name, handle, photo and bio) stays visible to
+signed-in users, and your account can still be found by its
+@handle.
+</li>
+<li>
+<strong>Follow requests.</strong> People who want to follow you send
+a request. They become a follower only if you accept it. If you
+switch your account back to public, every pending request is
+accepted and those people start following you.
+</li>
+<li>
+<strong>Limits.</strong> Protecting your account doesn't take back
+what people have already seen or saved, and images in your posts
+are files that anyone with their web address can open (see "Photos
+and GIFs" below).
+</li>
+</ul>
+</div>
+</details>
+<details id="polls">
+<summary>Polls</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Your vote is stored with your account.</strong> When you
+vote in a poll, we store your choice and when you voted. If you
+change your vote, we also store when you last changed it and how
+many times you have changed it. This lets us count one vote per
+account, show you your own vote and let you change it.
+</li>
+<li>
+<strong>Individual choices are hidden from other users.</strong> No
+other user, including the person who made the poll, can see which
+choice you picked or a list of who voted. Anyone who can see the
+poll sees the total number of votes. While the poll is open, the
+number of votes for each choice is shown to the person who made it
+and to people who have voted (and to everyone if we pause voting on
+polls). Once it closes, everyone who can see the poll can see them.
+</li>
+<li>
+<strong>Small polls can give a vote away.</strong> On a poll with
+only a few votes, someone watching the counts may be able to work
+out how a particular person voted, for example if they know that
+person has just voted. Changing your vote moves one choice's count
+down and another's up while the total stays the same, so it can
+show the poll's author and people who have already voted both your
+earlier and your new choice. People who haven't voted see only the
+total while the poll is open, and a change doesn't move it.
+</li>
+<li>
+<strong>Changing your vote.</strong> You can change your vote while
+the poll is open, up to a limited number of times. Your earlier
+choice is overwritten, not kept as a history. Once the poll has
+closed, votes can't be cast or changed.
+</li>
+<li>
+<strong>Blocking.</strong> If you block the person who made a poll,
+or they block you, you can't vote in their polls or change your
+vote. A vote you cast before the block is kept and still counts.
+</li>
+<li>
+<strong>How long we keep your vote.</strong> Until 30 days after the
+poll closes. After that it is deleted, usually within a day (apart
+from the database backups described below). If you delete your
+account, your votes are deleted with it; the poll's totals still
+include your vote, but the record of how you voted is deleted.
+</li>
+<li>
+<strong>Your export.</strong> Your data export lists the poll votes
+we still hold: which poll, your choice, when you voted and, if you
+changed it, when you last did, and how many times.
+</li>
+<li>
+<strong>No polls about sensitive personal information.</strong>
+Polls must not ask people for sensitive personal information, such
+as health, religion or beliefs, political opinions, sex life or
+sexual orientation, ethnicity, union membership, or genetic or
+biometric data. See our
+<a href="/rules.html#polls">community rules</a>.
+</li>
+</ul>
+</div>
+</details>
+<details id="lists">
+<summary>Lists</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Your lists.</strong> If you make a list, we store its name,
+its description, whether it is private and which accounts are on
+it. A new list is private unless you choose to make it public. Only
+you can see a private list.
+</li>
+<li>
+<strong>Public lists.</strong> Other signed-in users can see your
+public lists, including their names, descriptions and members,
+except people you have blocked. If your account is protected, your
+lists (public ones included) are visible only to you and the
+followers you have approved.
+</li>
+<li>
+<strong>Being added to a list.</strong> People aren't told when they
+are added to a list. Someone can add you only if neither of you has
+blocked the other and, if your account is protected, only if they
+are a follower you have approved. If your account is protected,
+your posts show up in someone's list only for people you have
+approved.
+</li>
+<li>
+<strong>Your export.</strong> Your data export includes the lists
+you made, with their name, description, privacy setting and the
+account IDs of their members. It also covers lists made by other
+people that include you. A public list is shown with its name and
+its owner's handle. Every other list that includes you is only
+counted, with no name, owner or other members: private lists, lists
+we have hidden for breaking our rules, lists of a protected account
+you don't follow, and lists whose owner's account is no longer
+active.
+</li>
+</ul>
+</div>
+</details>
+<details id="notifications-and-push">
+<summary>Notifications and push</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Your notifications</strong> are kept for 90 days, then deleted
+automatically.
+</li>
+<li>
+<strong>Push notifications</strong> are sent only on Android, through
+Firebase Cloud Messaging (Google), and only if you allow them. A
+push shows a short general text, such as "New follower", and
+carries internal IDs that the app uses to open the right screen. It
+never contains the text of a post or a message, or anyone's handle.
+When you sign out, the app asks our servers to remove that device's
+push token. There are no push notifications on the web or on iPhone
+yet.
+</li>
+</ul>
+</div>
+</details>
+<details id="reports-and-moderation">
+<summary>Reports and moderation</summary>
+<div class="prose">
+<ul>
+<li>
+<strong>Reporting.</strong> You can report a post, an account, a list
+or a message. We never tell the person you reported who reported
+them.
+</li>
+<li>
+<strong>What a report keeps.</strong> A report keeps a copy of what was
+reported as it was at the time (for example a post's text and its
+author's handle, or an account's profile details), so we can review
+it even if it is changed or deleted. Reports are kept until we have
+dealt with them and then for 90 days, after which they are deleted
+automatically.
+</li>
+<li>
+<strong>Reported messages.</strong> If someone reports a message you
+sent them, we keep a copy of that one message (its text, your handle
+and when it was sent) so we can review it. The copy is kept for at
+most 180 days after the report, and no longer than 90 days after we
+resolve it, even if you delete your account in the meantime.
+</li>
+<li>
+<strong>What we can do.</strong> If something breaks our
+<a href="/rules.html">community rules</a>, we can remove a post or a
+message, hide a list, clear parts of a profile (such as a website or
+a photo), or suspend an account. When we remove a post, we keep a
+short record of it (the post's ID and its author's account ID) for
+32 days, so that it disappears from everyone's timelines.
+</li>
+<li>
+<strong>Reports you made</strong> are kept as safety evidence. If you
+delete your account, they are kept without your account ID. A note
+you added to a report we hadn't dealt with yet stays with that
+report until it is deleted, 90 days after we resolve it.
+</li>
+</ul>
+</div>
+</details>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>Where it goes</h2></div>
+<div class="row-body">
+<details id="why-we-collect-it">
+<summary>Why we collect it</summary>
+<div class="prose">
+<ul>
+<li>To create and secure your account, and verify it's really you.</li>
+<li>To run the features of the app: profiles, following, blocking and muting, posts and timelines, likes, reposts and bookmarks, photos and GIFs, direct messages, notifications, search, polls and lists.</li>
+<li>To keep the service safe — detecting spam, abuse and rate-limit violations, checking uploaded images for unsafe content and reviewing reports.</li>
+<li>To debug problems and keep the app reliable.</li>
+<li>To meet legal obligations, such as responding to valid legal requests.</li>
+</ul>
+<p>We do not sell your data, and we do not use it for third-party advertising.</p>
+</div>
+</details>
+<details id="who-we-share-it-with">
+<summary>Who we share it with</summary>
+<div class="prose">
+<p>
+We don't sell your data and we don't use it for advertising. We use
+these service providers, who process data on our behalf (a
+"processor" in privacy terminology):
+</p>
+<ul>
+<li>
+<strong>Google Cloud and Firebase (Google LLC).</strong> Firebase
+Authentication (sign-in, including Google sign-in), Cloud Firestore
+(our database), Cloud Run (our servers), Cloud Storage (images and
+data export files), Pub/Sub and Cloud Scheduler (background tasks),
+Cloud Logging (server logs), Firebase Hosting (serves the website
+and passes app requests to our servers), Cloud Vision (checks
+uploaded images, see "Photos and GIFs"), Firebase Cloud Messaging
+(push notifications on Android) and Firebase App Check (in the
+Android app, it uses Google Play Integrity to confirm that requests
+come from our genuine app). We use Google as a processor. Under Google's
+<a href="https://firebase.google.com/terms/data-processing-terms">Firebase Data Processing and Security Terms</a>
+and <a href="https://cloud.google.com/terms/data-processing-addendum">Cloud Data Processing Addendum</a>,
+Google processes customer data to provide, secure and monitor the
+services and as we instruct through our use of them. Please read those
+terms for the details; we don't restate them here.
+</li>
+<li>
+<strong>Google, when you load the web app.</strong> The web app loads
+its rendering engine, fonts and the Firebase SDK scripts from Google's
+servers (gstatic.com), and Google sign-in loads Google scripts and a
+Google sign-in window. When that happens Google may see your IP
+address and standard request details such as your browser type. This
+is based on inspecting our published web app; we have not yet
+confirmed it with a browser network trace. Images are loaded
+straight from Google Cloud Storage, in the web app and in the mobile
+app, so Google sees the same request details when an image is shown.
+</li>
+<li>
+<strong>RevenueCat, and Google Play or the App Store (paid
+subscriptions).</strong> Only if you buy or restore a Plus
+subscription. Google Play or the App Store takes the payment; we never
+receive your card or bank details. RevenueCat (RevenueCat, Inc.) keeps
+the subscription's status in step with the store. We give RevenueCat a
+random billing ID made for your account, never your name, email,
+handle or Dzeroth user ID, and RevenueCat holds that ID with your
+store purchase records (product, price, dates, renewal and refund
+status). Our servers ask RevenueCat for that status to decide whether
+your account has Plus. Deleting your Dzeroth account removes our link
+between that billing ID and your account; it does not cancel a store
+subscription, which you cancel in Google Play or the App Store.
+</li>
+<li>
+<strong>Apple.</strong> Only if you choose Sign in with Apple. Apple
+handles that sign-in and passes us your name and email address (or an
+Apple relay address if you chose to hide your email).
+</li>
+<li>
+<strong>ImprovMX and Gmail (email).</strong> Mail sent to
+privacy@dzeroth.com is forwarded by ImprovMX, an email forwarding
+service, to the founder's Gmail inbox (Google). Anything you write in
+a privacy request, including your email address and account details,
+passes through those two services. Only email us what is needed for
+the request.
+</li>
+</ul>
+<p>
+We don't use analytics or a crash-reporting service, and the app shows
+no advertising. If we add analytics or crash reporting, we will
+describe it here before we switch it on. Web bot protection (Firebase
+App Check with reCAPTCHA) is not switched on; if it is, this section
+will say so.
+</p>
+</div>
+</details>
+<details id="where-your-data-is-stored">
+<summary>Where your data is stored</summary>
+<div class="prose">
+<p>
+Your profile, social graph, poll votes and lists are stored in Google
+Cloud's <strong>Mumbai (asia-south1)</strong> region, and our servers
+run there too. Drafts stay on your device. Sign-in records are held by
+Firebase Authentication, which does not
+let us choose a region. Google may process them in other countries.
+The rest of our database is in Mumbai too, including your posts,
+likes, bookmarks, direct messages, notifications and reports. Images
+you upload, and the data export files you request, are stored in
+Google Cloud's <strong>United States (us-central1, Iowa)</strong>
+region, because that's where Google Cloud's free storage tier is
+available. We use Cloud Vision's global service, and Firebase Cloud
+Messaging does not let us choose a region, so images being checked
+and push notifications may be processed in other countries. All of
+it is protected by Google's standard encryption at rest.
+</p>
+</div>
+</details>
+<details id="how-long-we-keep-it">
+<summary>How long we keep it</summary>
+<div class="prose">
+<p>
+Where a time is given below, the automatic deletion usually
+finishes within a day after it.
+</p>
+<ul>
+<li>Account and profile data: for as long as your account exists.</li>
+<li>Follows, blocks and mutes: for as long as your account exists, or until you unfollow, unblock or unmute. They are deleted when your account is deleted (see below).</li>
+<li>Follow requests: until they are accepted, declined or withdrawn, or either account is deleted.</li>
+<li>Posts, replies, quotes and reposts: until you delete them or your account.</li>
+<li>Likes and bookmarks: until you undo them or delete your account.</li>
+<li>Scheduled posts: until they are published or you cancel them; then a record without the post's text for 7 days.</li>
+<li>Images: as long as the post or profile they belong to. See "Photos and GIFs" above for uploads you don't post and for replaced profile images.</li>
+<li>Direct messages: encrypted copy up to 30 days, then deleted; record kept until the sender's account is deleted; removed-device records 90 days. See "Direct messages" above.</li>
+<li>Notifications: 90 days, then deleted automatically.</li>
+<li>Push tokens: until you sign out on that device, the token stops working or you delete your account. We keep tokens for at most 5 devices per account.</li>
+<li>Poll votes: until 30 days after the poll closes, then usually deleted within a day; sooner if you delete your account. See "Polls" above.</li>
+<li>Lists you make: until you delete them or your account.</li>
+<li>Drafts: only on your device. See "Drafts" above for when they are deleted.</li>
+<li>Reports: until we have dealt with them, then 90 days; a copy of a reported message at most 180 days. See "Reports and moderation" above.</li>
+<li>Your location area: until you clear it or delete your account. The record of when you agreed to or withdrew it: until you delete your account. A plan's area: as long as the plan. See "Location and plan areas" above.</li>
+<li>Duplicate-request records (see below): 24 hours, then deleted automatically, usually within a day.</li>
+<li>Data export files: 7 days, then deleted.</li>
+<li>Server logs: kept for about 30 days (Google Cloud Logging's default), then deleted.</li>
+<li>Database backups: weekly, each kept for 14 days, then deleted.</li>
+<li>Mail to privacy@dzeroth.com: kept in the founder's Gmail inbox. We have not set a fixed retention period for these emails yet.</li>
+</ul>
+</div>
+</details>
+<details id="security">
+<summary>Security</summary>
+<div class="prose">
+<p>
+We rely on Firebase Authentication for sign-in and Google Cloud's
+infrastructure security, encryption at rest and access controls. Every
+request to our servers needs a valid sign-in, and the database can't
+be read directly from the app or browser. This means people who aren't
+signed in can't see profiles or follower lists. The exception is
+images: anyone who has an image's web address can open it (see
+"Photos and GIFs" above). Direct messages on Android and the web are
+end-to-end encrypted (see "Direct messages" above). No
+system is perfectly secure, but we keep access to production data
+restricted and monitor for unusual activity.
+</p>
+</div>
+</details>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>Your control</h2></div>
+<div class="row-body">
+<details id="your-rights">
+<summary>Your rights</summary>
+<div class="prose">
+<p>You can ask us to:</p>
+<ul>
+<li><strong>Access</strong> the personal data we hold about you.</li>
+<li><strong>Correct</strong> inaccurate data.</li>
+<li><strong>Delete</strong> your account and associated data.</li>
+<li><strong>Export</strong> your data in a portable format (JSON). An export contains your profile, your sign-in record (email, sign-in method, account creation and last sign-in times) and your social graph: the accounts you follow, your followers, the accounts you blocked and the accounts you muted (IDs and handles), and your pending follow requests. It also contains your posts (including replies, quotes, reposts and scheduled posts), a list of your images with their web addresses (not the image files), the posts you liked, reposted and bookmarked, your notifications, the devices registered for push (platform and dates, never the push token), the reports you made, and your direct messages as described in "Direct messages" above. It never includes who has blocked you, because that is information about other people and revealing it would defeat blocking. It also includes your location area and the record of when you agreed to or withdrew it, and the area of the plans you organised. It also includes your poll votes, the lists you made and the lists made by other people that include you, as described in "Polls" and "Lists" above; drafts are not included, because they are kept only on your device.</li>
+<li><strong>Withdraw consent</strong> where we rely on it, or raise a grievance about how we've handled your data.</li>
+</ul>
+<p>
+To do any of these, email
+<a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from the
+email address on your account, so we can confirm it is you. We handle
+email requests by hand and will get back to you within 30 days; an
+export is sent to the email address on your account.
+</p>
+<p>
+If <strong>Download my data</strong> and <strong>Delete account</strong>
+appear in the app's Settings, you can also do those two things
+yourself. An export you request in the app is usually ready within
+minutes. Its download link works for 15 minutes (you can get a new
+link while the file exists), you can request one export a day, and
+the file is deleted after 7 days. Deleting your account in the app
+asks you to sign in again first if you haven't signed in recently.
+</p>
+<p>
+When your account is deleted, we delete your profile, your handle
+(which frees it for others), your sign-in account, your posts
+(including replies, quotes, reposts and scheduled posts) and their
+images, your profile photo and header image, your likes and
+bookmarks, your notifications and push tokens, your follows and
+followers, your pending follow requests, your blocked and muted
+lists, any data exports you requested and your daily limit counters.
+You are also removed from other people's follower, following and
+block lists and from the notifications you caused in their lists,
+and the follower, following, like and repost counts on their
+profiles and posts
+are corrected. We also delete your location area and the record of when you agreed to or withdrew it, and the plans you organised with their areas. We also delete your poll votes and the lists you made,
+and remove you from lists made by other people. Drafts are kept on
+your devices, not by us (see "Drafts" above). Once deletion starts it
+can't be undone. Your sign-in
+account is disabled within seconds, and for a typical account the rest
+is done within minutes.
+</p>
+<p>
+In your direct messages, the text of every message you sent is
+erased, as described in "Direct messages" above. Reports you made are
+kept without your account ID.
+</p>
+<p id="retained-after-deletion">
+<strong>What can remain after deletion, and for how long.</strong>
+Where a time is given in the list below, the automatic deletion
+usually finishes within a day after it.
+These are the only records in our systems (including the services
+Google runs for us) that can still contain your account ID, your
+handle or something you wrote after your account is deleted:
+</p>
+<ul>
+<li>
+<strong>Duplicate-request records, up to 24 hours.</strong> To
+avoid acting twice on the same request, our database keeps a short
+record of recent actions that contains your account ID (an internal
+identifier, not your name or handle). Each record is deleted
+automatically 24 hours after it was made.
+</li>
+<li>
+<strong>Your handle, held for 14 days.</strong> So that nobody else
+can take your handle and receive links or mentions meant for you, we
+keep a record that the handle is reserved for 14 days after your
+account is deleted. The record does not contain your account ID or
+anything else about you, and the handle shows as taken during that
+time. The record is then deleted automatically.
+</li>
+<li>
+<strong>Other people's private block and mute lists, until cleaned
+up.</strong> If someone blocked or muted you, your account ID may
+stay in that person's private list. Those lists are cleaned up the
+next time their owner views them, and we have not set a fixed date
+for a complete clean-up. Only the owner can have the list read back,
+the app does not show accounts that no longer exist, and the list is
+not part of any profile.
+</li>
+<li>
+<strong>Mentions and replies in other people's posts.</strong> If
+someone else mentioned your handle in their post, or replied to one
+of your posts (a reply keeps the handle it replied to), that post
+belongs to them and stays as they wrote it.
+</li>
+<li>
+<strong>Reports about you, until 90 days after they are
+resolved.</strong> If someone reported you or something you posted,
+the report, with its copy of what was reported and your handle at
+the time, is kept as safety evidence until 90 days after we resolve
+it, then deleted automatically.
+</li>
+<li>
+<strong>A reported message, at most 180 days.</strong> If someone
+reported a message you sent, our copy of that one message is kept
+for at most 180 days after the report and no longer than 90 days
+after we resolve it.
+</li>
+<li>
+<strong>A note on a report you made, until 90 days after it is
+resolved.</strong> If we hadn't dealt with a report you made when
+your account was deleted, the note you wrote stays with that report
+(without your account ID) until it is deleted, 90 days after we
+resolve it.
+</li>
+<li>
+<strong>Identifiers derived from your account ID.</strong> Some
+internal record IDs, for example those of a conversation you were in
+or of a report you made, are one-way hashes that include your account
+ID. They can't be turned back into your account ID, but someone who
+already knows it could check it against them. They last as long as
+those records: a conversation until the other person's account is
+deleted too, a report until 90 days after we resolve it.
+</li>
+<li>
+<strong>A notification created at the moment of deletion, up to 90
+days.</strong> In rare cases, a notification about something you did
+(for example a like) can be added to someone's list at the very
+moment your deletion runs. It then stays until it expires, 90 days
+after it was made.
+</li>
+<li>
+<strong>Database backups, up to 14 days.</strong> Backups are taken
+weekly and each is deleted after 14 days. We don't restore deleted
+accounts from them.
+</li>
+<li>
+<strong>Internal background task messages, up to 7 days.</strong> The
+deletion, like other background work such as notifications, runs as
+background tasks. The messages that drive them can contain your
+account ID and are kept by Google Cloud for at most 1 day, or at
+most 7 days if a message has to be set aside after repeated
+failures.
+</li>
+<li>
+<strong>Device-level diagnostics.</strong> The app has no crash
+reporting or analytics today. If we add them, that data will be tied
+to your device rather than to your account, so it can't be found or
+deleted by account; we will describe it on this page before we
+switch it on.
+</li>
+<li>
+<strong>Server logs, about 30 days.</strong> Our logs contain only a
+hashed version of your user ID, never the ID itself or your email,
+and expire after about 30 days.
+</li>
+<li>
+<strong>Email you sent us, with no fixed limit yet.</strong> Mail you
+sent to privacy@dzeroth.com stays in the founder's Gmail inbox after
+your account is deleted, with your email address and what you wrote
+(see "Who we share it with" and "How long we keep it" above).
+</li>
+</ul>
+<p>
+<strong>Not in that list</strong>, for the reason given with each:
+</p>
+<ul>
+<li>
+<strong>Drafts on your devices.</strong> Drafts are stored only on
+your devices, and deleting your account in the app deletes them only
+on that device (see "Drafts" above). We never hold them.
+</li>
+<li>
+<strong>Poll totals.</strong> Your vote stays counted in the totals of
+the polls you voted in, but once your votes are deleted nothing we
+keep links it to you (apart from the database backups listed above).
+</li>
+<li>
+<strong>The other person's side of a conversation.</strong> The
+messages other people sent you stay in their copy of the
+conversation (see "Direct messages" above). They are theirs and
+contain nothing you wrote.
+</li>
+<li>
+<strong>Copies outside our systems.</strong> Anything someone else
+saved, copied or took a screenshot of, and images still held in a
+browser or network cache (see "Photos and GIFs" above). We don't
+hold these copies.
+</li>
+</ul>
+</div>
+</details>
+<details id="age-requirement">
+<summary>Age requirement</summary>
+<div class="prose">
+<p>
+Dzeroth is intended for people aged <strong>13 and over</strong>.
+The app does not currently check your age at sign-up. If you believe
+someone under 13 has created an account, email us at
+<a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
+</p>
+</div>
+</details>
+</div>
+</section>
+<section class="wrap row">
+<div class="row-head"><h2>About this policy</h2></div>
+<div class="row-body">
+<details id="who-we-are">
+<summary>Who we are</summary>
+<div class="prose">
+<p>
+Dzeroth is an early-stage, independently-run project built by a single
+founder based in India. There is no separate data protection team yet —
+privacy requests go straight to the founder at
+<a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
+</p>
+</div>
+</details>
+<details id="changes-to-this-policy">
+<summary>Changes to this policy</summary>
+<div class="prose">
+<p>
+We may update this policy as Dzeroth adds or changes features. We'll
+update the "Last updated" date above
+when we do. If a change is significant, we'll try to let you know
+in-app.
+</p>
+</div>
+</details>
+<details id="contact">
+<summary>Contact</summary>
+<div class="prose">
+<p>
+Questions, requests or complaints about your data:
+<a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
+</p>
+</div>
+</details>
+</div>
+</section>
 </main>
 <footer class="site-footer">
-  <div class="inner">
-    <span>&copy; 2026 Dzeroth</span>
+  <div class="wrap">
+    <p>&copy; 2026 Dzeroth. Built in India.</p>
     <nav aria-label="Footer">
-      <a href="/privacy.html">Privacy Policy</a>
-      <a href="/terms.html">Terms</a>
-      <a href="/rules.html">Community rules</a>
       <a href="/about.html">About</a>
       <a href="/help.html">Help</a>
-      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>
+      <a href="/rules.html">Community rules</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="mailto:privacy@dzeroth.com">Contact</a>
     </nav>
   </div>
 </footer>
+<script src="/legal.js" defer></script>
 </body>
 </html>

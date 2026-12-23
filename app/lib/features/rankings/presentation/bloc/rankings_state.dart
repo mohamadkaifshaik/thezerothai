@@ -8,7 +8,7 @@ enum RankingsStatus { initial, loading, ready, failed }
 class RankingsState {
   const RankingsState({
     this.status = RankingsStatus.initial,
-    this.scope = RankingScope.district,
+    this.scope = RankingScope.city,
     this.window = RankingWindow.week,
     this.category = RankingCategory.all,
     this.data,

@@ -16,6 +16,9 @@ type edition struct {
 	generation string
 	slot       int
 	stage      *publication
+	// legacyKeys: this edition was published before the City tier was renamed, so its city boards are stored under
+	// the old keys (city_names.go).
+	legacyKeys bool
 }
 type publication struct {
 	prev       map[string]*BoardSnapshot
@@ -30,11 +33,17 @@ func (e edition) id(key string) string {
 	}
 	return fmt.Sprintf("r%d_%s", e.slot, key)
 }
+func (e edition) boardID(key string) string {
+	if e.legacyKeys {
+		key = legacyBoardKey(key)
+	}
+	return e.id(key)
+}
 func pinned(ctx context.Context) edition { e, _ := ctx.Value(editionKey{}).(edition); return e }
 func withEdition(ctx context.Context, m *RollupMeta, stage *publication) context.Context {
 	e := edition{stage: stage}
 	if m != nil {
-		e.generation, e.slot = m.Generation, m.Slot
+		e.generation, e.slot, e.legacyKeys = m.Generation, m.Slot, !m.CityKeys
 	}
 	return context.WithValue(ctx, editionKey{}, e)
 }
@@ -47,7 +56,7 @@ func (r *FirestoreRepo) current(ctx context.Context) (edition, error) {
 	if err != nil || m == nil {
 		return edition{}, err
 	}
-	return edition{generation: m.Generation, slot: m.Slot}, nil
+	return edition{generation: m.Generation, slot: m.Slot, legacyKeys: !m.CityKeys}, nil
 }
 
 // Every write including the final pointer swap is fenced by the lease document.
@@ -112,12 +121,12 @@ func (r *FirestoreRepo) stageRanks(ctx context.Context, p *publication, grouped 
 // geo/category combinations have no previous ranks and require no point read.
 func (r *FirestoreRepo) previousBoards(ctx context.Context, meta *RollupMeta) (map[string]*BoardSnapshot, error) {
 	prev := make(map[string]*BoardSnapshot, len(meta.Boards))
-	ed := edition{generation: meta.Generation, slot: meta.Slot}
+	ed := edition{generation: meta.Generation, slot: meta.Slot, legacyKeys: !meta.CityKeys}
 	for i := 0; i < len(meta.Boards); i += 100 {
 		keys := meta.Boards[i:min(i+100, len(meta.Boards))]
 		refs := make([]*firestore.DocumentRef, 0, len(keys))
 		for _, key := range keys {
-			refs = append(refs, r.client.Collection(colSnapshots).Doc(ed.id(key)))
+			refs = append(refs, r.client.Collection(colSnapshots).Doc(ed.boardID(key)))
 		}
 		docs, err := r.client.GetAll(ctx, refs)
 		if err != nil {
@@ -127,8 +136,8 @@ func (r *FirestoreRepo) previousBoards(ctx context.Context, meta *RollupMeta) (m
 			if !doc.Exists() {
 				continue
 			}
-			var b BoardSnapshot
-			if err := doc.DataTo(&b); err != nil {
+			b, err := decodeBoard(doc)
+			if err != nil {
 				return nil, err
 			}
 			if b.Generation != ed.generation || b.BoardKey != keys[j] {

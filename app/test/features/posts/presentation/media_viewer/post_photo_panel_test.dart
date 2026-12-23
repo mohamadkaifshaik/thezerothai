@@ -411,7 +411,7 @@ void main() {
       await open(tester, view(liked: true));
       expect(byActionIcon(Icons.favorite_border), findsNothing);
       expect(iconColor(tester, Icons.favorite), AppPhotoPanel.liked);
-      expect(AppPhotoPanel.liked, AppPalette.roseOnDark);
+      expect(AppPhotoPanel.liked, AppPalette.rose);
     });
 
     testWidgets('reposted is Electric Teal', (tester) async {

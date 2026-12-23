@@ -420,10 +420,10 @@ func (a webPreviewRankingsAdapter) GetPublicCreatorRank(ctx context.Context, han
 			PostsPoints:    cr.Breakdown.PostsPoints,
 			TotalPoints:    cr.Breakdown.TotalPoints,
 		},
-		DistrictRank: toScope(cr.DistrictRank),
-		StateRank:    toScope(cr.StateRank),
-		CountryRank:  toScope(cr.CountryRank),
-		ActivePlan:   ap,
+		CityRank:    toScope(cr.CityRank),
+		StateRank:   toScope(cr.StateRank),
+		CountryRank: toScope(cr.CountryRank),
+		ActivePlan:  ap,
 	}, nil
 }
 

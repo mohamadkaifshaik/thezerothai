@@ -38,76 +38,99 @@
   {{if .Meta.OGImageURL}}<meta name="twitter:image" content="{{.Meta.OGImageURL}}">{{end}}
 
   <style>
+    /* Same colours as app/web/site.css: light page #FAFAFA, dark page #0A1020,
+       flat teal main button. The font is served from the site itself. */
+    @font-face { font-family: Inter; src: url("/assets/landing/inter.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
     :root {
-      --bg: #F6F4EF;
+      color-scheme: light dark;
+      --bg: #FAFAFA;
       --surface: #FFFFFF;
-      --surface-subtle: #F1EFE9;
+      --surface-subtle: #EEF1F4;
       --ink: #0D1528;
-      --ink-muted: #51607A;
-      --ink-subtle: #7B879E;
+      --on-ink: #FAFAFA;
+      --ink-muted: #5B6475;
+      --ink-subtle: #5B6475;
+      --control: #7A8392;
       --teal: #19D3BE;
-      --teal-dark: #0D9488;
-      --teal-tint: #E6FAF7;
-      --amber: #B45309;
+      --teal-dark: #087066;
+      --teal-tint: #DCF4EF;
+      --amber: #92400E;
       --amber-tint: #FEF3C7;
-      --danger: #B91C1C;
-      --danger-tint: #FEE2E2;
-      --hairline: rgba(13, 21, 40, 0.10);
-      --radius: 20px;
-      --radius-sm: 12px;
+      --danger: #B42318;
+      --danger-tint: #FEE4E2;
+      --hairline: rgba(13, 21, 40, 0.14);
+      --radius: 28px;
+      --radius-sm: 16px;
     }
+    .page-rankings { --bg: #DCF4EF; --ink-muted: #475063; }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0A1020;
-        --surface: #121B31;
-        --surface-subtle: #1A2540;
-        --ink: #F6F4EF;
-        --ink-muted: #A5B4CE;
-        --ink-subtle: #7B8BA8;
+        --surface: #121C33;
+        --surface-subtle: #1B2A44;
+        --ink: #FAFAFA;
+        --on-ink: #0D1528;
+        --ink-muted: #A4ACBA;
+        --ink-subtle: #A4ACBA;
+        --control: #7B879B;
         --teal-dark: #19D3BE;
-        --teal-tint: rgba(25, 211, 190, 0.14);
-        --amber-tint: rgba(245, 158, 11, 0.16);
-        --danger-tint: rgba(239, 68, 68, 0.16);
-        --hairline: rgba(246, 244, 239, 0.12);
+        --teal-tint: #0F2B33;
+        --amber: #FCD34D;
+        --amber-tint: #3A2A0C;
+        --danger: #F97066;
+        --danger-tint: #3B1618;
+        --hairline: rgba(250, 250, 250, 0.16);
       }
-      .topbar { background: rgba(10, 16, 32, 0.90); }
-      .btn-primary { background: #F6F4EF; color: #0D1528; }
-      .pill-navy { background: #1E2C4D; color: #F6F4EF; }
-      .cta-banner { background: #121B31; border: 1px solid rgba(25, 211, 190, 0.28); }
+      .page-rankings { --bg: #0F2B33; --ink-muted: #C7CDD8; }
     }
+    /* A shared plan and the "not public" page are navy in both modes. */
+    .page-plan, .page-not_found { --bg: #0D1528; --ink: #FAFAFA; --on-ink: #0D1528; --ink-muted: #C7CDD8; --ink-subtle: #C7CDD8; --control: #7B879B; --teal-dark: #19D3BE; --hairline: #22324F; }
+    @media (prefers-color-scheme: dark) { .page-plan, .page-not_found { --bg: #0A1020; } }
+    /* The plan itself is a sage ticket, so its own colours are the light ones. */
+    .ticket { --ink: #0D1528; --on-ink: #FAFAFA; --ink-muted: #2A3446; --surface-subtle: #FFFFFF; --teal-dark: #087066; --teal-tint: #FFFFFF; --amber: #92400E; --amber-tint: #FEF3C7; --danger: #B42318; --danger-tint: #FEE4E2; --hairline: rgba(13, 21, 40, 0.16); color: #0D1528; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 400 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+    :focus-visible { outline: 3px solid var(--teal-dark); outline-offset: 3px; border-radius: 4px; }
     a { color: inherit; text-decoration: none; }
-    .topbar { position: sticky; top: 0; z-index: 20; background: rgba(246, 244, 239, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--hairline); }
-    .topbar-inner { max-width: 680px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.06em; font-size: 15px; color: var(--ink); }
+    .topbar { width: 100%; max-width: 680px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; letter-spacing: 0.13em; font-size: 14px; color: var(--ink); }
     .brand svg { width: 32px; height: 32px; flex-shrink: 0; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 10px 18px; border: 1px solid transparent; cursor: pointer; transition: opacity .15s ease; }
-    .btn:hover { opacity: 0.9; }
-    .btn-primary { background: var(--ink); color: #FFFFFF; }
-    .btn-teal { background: var(--teal); color: var(--ink); }
-    .btn-outline { background: transparent; border-color: var(--hairline); color: var(--ink); }
-    .btn-block { width: 100%; padding: 13px 20px; font-size: 15px; }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 20px 16px 56px; }
-    .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 22px; box-shadow: 0 2px 12px rgba(13, 21, 40, 0.04); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 0 18px; border: 1.5px solid transparent; text-align: center; }
+    .btn-primary { background: var(--teal); color: #0D1528; }
+    .btn-primary:hover { background: #12B8A6; }
+    .btn-outline { border-color: var(--control); color: var(--ink); }
+    .btn-outline:hover { border-color: currentColor; }
+    .btn-block { width: 100%; min-height: 56px; font-size: 17px; }
+    .wrap { width: 100%; max-width: 680px; margin: 0 auto; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 24px; }
+    .lead { margin: 0; font-size: 17px; color: var(--ink-muted); }
+    .lead strong { color: var(--ink); }
+    .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 24px; }
+    .ticket { background: #DDF0DA; border: 0; }
     .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; padding: 5px 11px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-muted); }
+    .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-muted); }
     .pill-teal { background: var(--teal-tint); color: var(--teal-dark); }
-    .pill-navy { background: var(--ink); color: #FFFFFF; }
+    .pill-navy { background: var(--ink); color: var(--on-ink); }
     .pill-amber { background: var(--amber-tint); color: var(--amber); }
     .pill-danger { background: var(--danger-tint); color: var(--danger); }
     .author-row { display: flex; align-items: center; gap: 12px; }
-    .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--ink); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #BFE9E2; color: #0D1528; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
     .avatar-sm { width: 34px; height: 34px; font-size: 13px; }
     .author-name { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 5px; }
-    .author-handle { font-size: 13px; color: var(--ink-muted); }
-    .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--teal); color: var(--ink); font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
+    .author-handle { font-size: 14px; color: var(--ink-muted); }
+    .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--teal); color: #0D1528; font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
     .tick-blue { background: #2563EB; color: #FFFFFF; }
-    .h1 { font-size: clamp(22px, 4vw, 28px); line-height: 1.22; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.025em; }
+    .h1 { font-size: clamp(32px, 8vw, 44px); line-height: 1.04; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; }
+    .page-rankings .h1, .page-not_found .h1 { font-size: clamp(40px, 11vw, 56px); line-height: 1; margin: 0; }
+    .kicker { margin: 0 0 8px; font-weight: 700; color: var(--teal-dark); }
+    .facts { margin: 20px 0 0; }
+    .facts > div { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+    .facts dt { color: var(--ink-muted); }
+    .facts dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+    .facts small { display: block; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
     .body-text { font-size: 16px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; margin: 14px 0; }
     .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
     .meta-box { background: var(--surface-subtle); border-radius: var(--radius-sm); padding: 12px 14px; }
-    .meta-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-subtle); font-weight: 700; }
+    .meta-label { font-size: 13px; color: var(--ink-subtle); font-weight: 600; }
     .meta-val { font-size: 14px; font-weight: 600; margin-top: 3px; color: var(--ink); }
     .media-grid { display: grid; gap: 6px; margin: 14px 0; border-radius: 14px; overflow: hidden; }
     .media-grid-1 { grid-template-columns: 1fr; }
@@ -115,7 +138,7 @@
     .media-img { width: 100%; max-height: 480px; object-fit: cover; display: block; background: #0D1528; }
     .video-wrap { margin: 14px 0; border-radius: 14px; overflow: hidden; background: #000; }
     .video-wrap video { width: 100%; max-height: 560px; display: block; }
-    .cw-box { background: var(--ink); color: #FFFFFF; border-radius: 14px; padding: 18px; margin: 14px 0; }
+    .cw-box { background: #0D1528; color: #FAFAFA; border-radius: 14px; padding: 18px; margin: 14px 0; }
     .cw-box summary { cursor: pointer; font-weight: 700; color: var(--teal); list-style: none; }
     .poll-box { margin: 14px 0; display: flex; flex-direction: column; gap: 8px; }
     .poll-choice { position: relative; border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 14px; overflow: hidden; display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
@@ -123,43 +146,44 @@
     .poll-choice span { position: relative; z-index: 1; }
     .embed-card { border: 1px solid var(--hairline); border-radius: 14px; padding: 14px; margin: 14px 0; background: var(--surface-subtle); display: block; }
     .stats-row { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--ink-muted); font-weight: 600; }
-    .cta-banner { margin-top: 18px; background: radial-gradient(circle at top right, rgba(25, 211, 190, 0.18), transparent 55%), #0D1528; color: #FFFFFF; border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
-    .cta-banner p { margin: 4px 0 0; font-size: 14px; color: rgba(255,255,255,0.80); }
-    .cta-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-    .cta-pill { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.86); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 4px 10px; }
-    .rank-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-    .rank-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface); }
-    .rank-row:hover { border-color: var(--teal-dark); }
-    .rank-num { width: 32px; text-align: center; font-weight: 800; font-size: 16px; color: var(--ink); flex-shrink: 0; }
+    .cta { display: flex; flex-direction: column; gap: 12px; }
+    .cta p { margin: 0; font-size: 15px; color: var(--ink-muted); text-align: center; }
+    .about { margin: 8px 0 0; padding-top: 20px; border-top: 1px solid var(--hairline); font-size: 15px; color: var(--ink-muted); }
+    .rank-list { margin: 0; padding: 6px 18px; border-radius: 24px; background: var(--surface); list-style: none; }
+    .rank-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+    .rank-row:first-child { border-top: 0; }
+    .rank-num { width: 36px; font-weight: 800; font-size: 19px; color: var(--ink-muted); flex-shrink: 0; font-variant-numeric: tabular-nums; }
     .rank-num-top { color: var(--teal-dark); }
     .rank-delta { font-size: 11px; font-weight: 700; display: block; }
-    .delta-up { color: #059669; }
-    .delta-down { color: #DC2626; }
+    .delta-up { color: var(--teal-dark); }
+    .delta-down { color: var(--danger); }
     .rank-pts { margin-left: auto; text-align: right; flex-shrink: 0; }
     .rank-pts strong { display: block; font-size: 15px; color: var(--ink); }
-    .rank-pts span { font-size: 11px; color: var(--ink-subtle); }
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .tab { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-subtle); color: var(--ink-muted); }
-    .tab-active { background: var(--ink); color: #FFFFFF; }
+    .rank-pts span { font-size: 13px; color: var(--ink-subtle); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .card .tabs { margin-top: 16px; }
+    .tab { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 700; background: var(--surface); color: var(--ink); }
+    .card .tab { background: var(--surface-subtle); }
+    .tab-active, .card .tab-active { background: var(--ink); color: var(--on-ink); }
+    .empty { padding: 32px 20px; border-radius: 24px; background: var(--surface); text-align: center; color: var(--ink-muted); }
     .pillar-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
     .pillar-box { background: var(--surface-subtle); border-radius: 12px; padding: 12px; }
-    .footer { max-width: 680px; margin: 28px auto 0; padding: 0 16px; font-size: 12px; color: var(--ink-subtle); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-    .footer a:hover { color: var(--ink); }
+    .footer { width: 100%; max-width: 680px; margin: auto auto 0; padding: 20px 20px 24px; display: flex; flex-wrap: wrap; gap: 0 22px; font-size: 14px; font-weight: 600; color: var(--ink); }
+    .footer a { padding: 12px 0; }
+    .footer a:hover { text-decoration: underline; }
+    .orbit { width: 260px; height: 260px; margin: 0 auto; stroke: #19D3BE; stroke-width: 1.5; fill: none; }
   </style>
 </head>
-<body>
+<body class="page-{{.Kind}}">
   <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="Dzeroth home">
-        <svg viewBox="0 0 1000 1000" fill="none" aria-hidden="true">
-          <rect width="1000" height="1000" rx="220" fill="#0D1528" />
-          <path fill="#FFFFFF" fill-rule="evenodd" d="M 660 190 C 660 159.6 684.6 135 715 135 L 757 135 C 787.4 135 812 159.6 812 190 L 812 580 C 812 738 678 851 502 851 C 447 851 395 837 349 811 L 226 866 C 202 877 180 851 193 830 L 256 731 C 220 686 200 633 200 575 C 200 412 338 281 512 281 C 567 281 618 297 660 325 Z M 503 384 A 173 182 0 1 0 503 748 A 173 182 0 1 0 503 384 Z" />
-          <line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round" />
-        </svg>
-        <span>DZEROTH</span>
-      </a>
-      <a class="btn btn-primary" href="{{.Meta.OpenAppPath}}">Open in Dzeroth</a>
-    </div>
+    <a class="brand" href="/" aria-label="Dzeroth home">
+      <svg viewBox="0 0 1000 1000" fill="none" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" d="M660 190C660 159.6 684.6 135 715 135L757 135C787.4 135 812 159.6 812 190L812 580C812 738 678 851 502 851C447 851 395 837 349 811L226 866C202 877 180 851 193 830L256 731C220 686 200 633 200 575C200 412 338 281 512 281C567 281 618 297 660 325ZM503 384A173 182 0 1 0 503 748A173 182 0 1 0 503 384Z" />
+        <line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round" />
+      </svg>
+      <span>DZEROTH</span>
+    </a>
+    <a class="btn btn-outline" href="{{.Meta.OpenAppPath}}">Open the app</a>
   </header>
 
   <main class="wrap">
@@ -174,39 +198,8 @@
     {{end}}
 
     {{if ne .Kind "not_found"}}
-    <section class="cta-banner">
-      <div>
-        {{if eq .Kind "plan"}}
-          {{if eq .Plan.Status "open"}}
-            <strong style="font-size:18px;">Want in on this plan?</strong>
-            <p>Request a spot, message @{{.Plan.Organiser.Handle}} with end-to-end encryption, and meet up in real life.</p>
-          {{else}}
-            <strong style="font-size:18px;">Explore plans happening nearby</strong>
-            <p>See open hangouts, coffee runs, and local meetups around your area on Dzeroth.</p>
-          {{end}}
-        {{else if eq .Kind "article"}}
-          <strong style="font-size:18px;">Read the full article on Dzeroth</strong>
-          <p>Calm long-form reading with zero ads, zero rage-bait, and thoughtful replies.</p>
-        {{else if eq .Kind "community"}}
-          <strong style="font-size:18px;">Join {{.Community.Name}} on Dzeroth</strong>
-          <p>Pin this community to your Home tabs. No algorithm hiding the posts you came for.</p>
-        {{else if eq .Kind "post"}}
-          <strong style="font-size:18px;">Join the conversation on Dzeroth</strong>
-          <p>Reply without bots or rage-bait feeds, follow @{{.Post.Author.Handle}}, and own your timeline.</p>
-        {{else if eq .Kind "profile"}}
-          <strong style="font-size:18px;">Follow @{{.Profile.User.Handle}} on Dzeroth</strong>
-          <p>Read their posts, long-form articles, and local plans in a clean chronological feed.</p>
-        {{else}}
-          <strong style="font-size:18px;">Continue on Dzeroth</strong>
-          <p>Meet founders, builders, and thoughtful people nearby. Calm feeds, long reads, and E2EE DMs.</p>
-        {{end}}
-      </div>
-      <div class="cta-pills" aria-label="Why Dzeroth">
-        <span class="cta-pill">No ads</span>
-        <span class="cta-pill">Chronological tabs</span>
-        <span class="cta-pill">E2EE DMs</span>
-      </div>
-      <a class="btn btn-teal btn-block" href="{{.Meta.OpenAppPath}}">
+    <section class="cta" aria-label="Continue on Dzeroth">
+      <a class="btn btn-primary btn-block" href="{{.Meta.OpenAppPath}}">
         {{if and (eq .Kind "plan") (eq .Plan.Status "open")}}Request to join on Dzeroth
         {{else if eq .Kind "article"}}Read full article on Dzeroth
         {{else if eq .Kind "community"}}Join community on Dzeroth
@@ -215,17 +208,17 @@
         {{else}}Open in Dzeroth
         {{end}}
       </a>
+      {{if and (eq .Kind "plan") (eq .Plan.Status "open")}}<p>You send a short note, and the host approves.</p>{{end}}
     </section>
+    <p class="about">Dzeroth is a social app for posts, articles and plans with people near you. It never reads your location.</p>
     {{end}}
   </main>
 
   <footer class="footer">
-    <span>© Dzeroth · Zero Distance</span>
-    <div style="display:flex; gap:14px;">
-      <a href="/about.html">About</a>
-      <a href="/privacy.html">Privacy</a>
-      <a href="/terms.html">Terms</a>
-    </div>
+    <a href="/about.html">About</a>
+    <a href="/privacy.html">Privacy</a>
+    <a href="/terms.html">Terms</a>
+    <a href="/rules.html">Rules</a>
   </footer>
 </body>
 </html>{{end}}

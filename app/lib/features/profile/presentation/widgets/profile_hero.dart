@@ -833,7 +833,7 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
-/// A full-width action pill of the hero: teal gradient with the glow
+/// A full-width action pill of the hero: flat teal with the glow
 /// ([filled]) or a pearl outline. A real Filled / Outlined button, so focus,
 /// ripple and semantics are the platform's; the gradient sits behind a
 /// transparent filled button.
@@ -879,33 +879,20 @@ class _HeroPill extends StatelessWidget {
         child: label,
       );
     }
-    // One button: the gradient is its own background, so the pair of pills
-    // are the same height (the glow is the button's elevation shadow).
+    // The glow is the button's elevation shadow, so the pair of pills are the
+    // same height.
     return Opacity(
       opacity: enabled ? 1 : AppProfileLayout.disabledOpacity,
       child: FilledButton(
         style: FilledButton.styleFrom(
           minimumSize: size,
-          backgroundColor: flat ? AppPalette.tealElectric : AppPalette.teal,
-          disabledBackgroundColor: flat
-              ? AppPalette.tealElectric
-              : AppPalette.teal,
+          backgroundColor: AppPalette.tealElectric,
+          disabledBackgroundColor: AppPalette.tealElectric,
           foregroundColor: AppPalette.navy,
           disabledForegroundColor: AppPalette.navy,
           elevation: enabled && !flat ? AppProfileLayout.pillGlowElevation : 0,
           shadowColor: AppProfileLayout.pillGlow,
           shape: const StadiumBorder(),
-          backgroundBuilder: flat
-              ? null
-              : (context, states, child) => DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: AppGradients.primaryButton,
-                    borderRadius: BorderRadius.all(
-                      Radius.circular(AppRadius.pill),
-                    ),
-                  ),
-                  child: child,
-                ),
         ),
         onPressed: onPressed,
         child: label,

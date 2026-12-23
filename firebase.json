@@ -50,7 +50,7 @@
         }
       },
       {
-        "regex": "^/rankings/(creator/[A-Za-z0-9_]{1,30}(/(week|month))?|(district|state|country)/[A-Za-z0-9._-]+/(week|month)/(all|plans|videos|articles|posts))$",
+        "regex": "^/rankings/(creator/[A-Za-z0-9_]{1,30}(/(week|month))?|(city|district|state|country)/[A-Za-z0-9._-]+/(week|month)/(all|plans|videos|articles|posts))$",
         "run": {
           "serviceId": "api",
           "region": "asia-south1"

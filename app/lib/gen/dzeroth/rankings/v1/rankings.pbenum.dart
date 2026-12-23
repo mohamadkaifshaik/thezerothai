@@ -17,8 +17,8 @@ import 'package:protobuf/protobuf.dart' as $pb;
 class RankingScope extends $pb.ProtobufEnum {
   static const RankingScope RANKING_SCOPE_UNSPECIFIED =
       RankingScope._(0, _omitEnumNames ? '' : 'RANKING_SCOPE_UNSPECIFIED');
-  static const RankingScope RANKING_SCOPE_DISTRICT =
-      RankingScope._(1, _omitEnumNames ? '' : 'RANKING_SCOPE_DISTRICT');
+  static const RankingScope RANKING_SCOPE_CITY =
+      RankingScope._(1, _omitEnumNames ? '' : 'RANKING_SCOPE_CITY');
   static const RankingScope RANKING_SCOPE_STATE =
       RankingScope._(2, _omitEnumNames ? '' : 'RANKING_SCOPE_STATE');
   static const RankingScope RANKING_SCOPE_COUNTRY =
@@ -26,9 +26,11 @@ class RankingScope extends $pb.ProtobufEnum {
   static const RankingScope RANKING_SCOPE_GLOBAL =
       RankingScope._(4, _omitEnumNames ? '' : 'RANKING_SCOPE_GLOBAL');
 
+  static const RankingScope RANKING_SCOPE_DISTRICT = RANKING_SCOPE_CITY;
+
   static const $core.List<RankingScope> values = <RankingScope>[
     RANKING_SCOPE_UNSPECIFIED,
-    RANKING_SCOPE_DISTRICT,
+    RANKING_SCOPE_CITY,
     RANKING_SCOPE_STATE,
     RANKING_SCOPE_COUNTRY,
     RANKING_SCOPE_GLOBAL,
