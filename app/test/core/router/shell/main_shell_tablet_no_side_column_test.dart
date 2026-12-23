@@ -12,11 +12,15 @@ import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/theme_harness.dart';
 
-/// The tablet layout has no side column: none of the tablet designs has one.
-/// Band B (840-1199 dp) draws exactly what band A (600-839 dp) draws, in the
-/// real `MainShell`: the rail and the page across the whole content, so every
-/// page keeps its inline sections. List-detail pages keep their list pane in
-/// band B; desktop (>= 1200 dp) keeps its side column.
+/// A page without the column.
+const _page = '/bookmarks';
+
+/// On the tablet layout a page keeps the whole content beside the rail,
+/// except those that share a wide tablet with the side column (Home:
+/// `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
+/// exactly what band A (600-839 dp) draws, in the real `MainShell`.
+/// List-detail pages keep their list pane in band B; desktop (>= 1200 dp)
+/// has its side column everywhere.
 void main() {
   /// The page's header (the stub page's top bar spans the page).
   Rect primaryRect(WidgetTester tester) =>
@@ -35,7 +39,7 @@ void main() {
         tester,
       ) async {
         final rig = ContextPaneRig();
-        await rig.pump(tester, width: width, height: 834);
+        await rig.pump(tester, location: _page, width: width, height: 834);
 
         final rail = tester.getRect(find.byType(AppNavRail));
         final header = primaryRect(tester);
@@ -57,6 +61,7 @@ void main() {
       final rig = ContextPaneRig();
       await rig.pump(
         tester,
+        location: _page,
         width: 932,
         height: 430,
         padding: const EdgeInsets.fromLTRB(44, 24, 30, 20),
@@ -77,7 +82,7 @@ void main() {
       tester,
     ) async {
       final rig = ContextPaneRig();
-      await rig.pump(tester, textDirection: TextDirection.rtl);
+      await rig.pump(tester, location: _page, textDirection: TextDirection.rtl);
 
       expect(
         tester.getRect(find.byType(AppNavRail)),
@@ -93,7 +98,7 @@ void main() {
       testWidgets('${width.toInt()} dp: no pane, nothing fetched for one; '
           'the page keeps the whole content', (tester) async {
         final rig = ContextPaneRig();
-        await rig.pump(tester, width: width, height: 1133);
+        await rig.pump(tester, location: _page, width: width, height: 1133);
 
         expectNoPane(tester, rig);
         expect(primaryRect(tester).width, width - 80);
@@ -105,7 +110,7 @@ void main() {
       testWidgets('desktop (${width.toInt()} dp): no pane, the side column '
           'as before', (tester) async {
         final rig = ContextPaneRig();
-        await rig.pump(tester, width: width, height: 900);
+        await rig.pump(tester, location: _page, width: width, height: 900);
 
         expect(find.byType(AppSideColumn), findsOneWidget);
         Finder inColumn(Finder f) =>
@@ -120,7 +125,7 @@ void main() {
       tester,
     ) async {
       final rig = ContextPaneRig();
-      await rig.pump(tester, width: 839);
+      await rig.pump(tester, location: _page, width: 839);
       expectNoPane(tester, rig);
       expect(primaryRect(tester).width, 759);
 
@@ -140,8 +145,7 @@ void main() {
   group('flag modes: no flag mode draws a pane', () {
     // Both sides of every boundary, plus a phone and the iPad landscape.
     final widths = {360.0, ...kBoundaryWidths, 1024.0}.toList()..sort();
-    final base = {...kContextPaneFlags}
-      ..removeAll(<String>{});
+    final base = {...kContextPaneFlags}..removeAll(<String>{});
     for (final MapEntry(key: mode, value: modeFlags)
         in kTabletFlagModes.entries) {
       final tablet = true;
@@ -152,6 +156,7 @@ void main() {
           final rig = ContextPaneRig();
           await rig.pump(
             tester,
+            location: width < AppBreakpoints.mobile ? '/home' : _page,
             width: width,
             height: 900,
             flags: {...base, ...modeFlags},
@@ -194,7 +199,6 @@ void main() {
 
   group('every route: no pane in band B, the page keeps the content', () {
     for (final location in [
-      '/home',
       '/bookmarks',
       '/plans/b1/edit',
       '/explore',
@@ -241,7 +245,7 @@ void main() {
       tester,
     ) async {
       final rig = ContextPaneRig();
-      await rig.pump(tester);
+      await rig.pump(tester, location: _page);
       expectNoPane(tester, rig);
 
       rig.router.go('/notifications');
@@ -272,7 +276,12 @@ void main() {
         testWidgets('${entry.key}, ${profile ? 'with' : 'without'} a profile: '
             'no pane, nothing asked', (tester) async {
           final rig = ContextPaneRig();
-          await rig.pump(tester, flags: entry.value, profile: profile);
+          await rig.pump(
+            tester,
+            location: _page,
+            flags: entry.value,
+            profile: profile,
+          );
 
           expectNoPane(tester, rig);
         });

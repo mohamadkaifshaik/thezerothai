@@ -143,6 +143,16 @@ class ShellGeometry extends InheritedWidget {
       .floorToDouble()
       .clamp(AppSize.listPaneMin, AppSize.listPaneMax);
 
+  /// The width of the page on a tablet that shows a side column, for a
+  /// content area [contentWidth] wide: the feed's 600 dp, growing to 680 once
+  /// the column has its full width. Null where the two do not fit (below
+  /// 1024 dp): the page then keeps the whole content.
+  static double? tabletFeedWidthFor(double contentWidth) {
+    if (contentWidth < AppSize.contentMax + AppSize.tabletSideMin) return null;
+    return (contentWidth - AppSize.sideColumn - 2 * AppSize.tabletSideGutter)
+        .clamp(AppSize.contentMax, AppSize.readableMax);
+  }
+
   /// The feed column of the desktop shell (`ResponsiveScaffold` at >= 1200
   /// dp) in window coordinates, for a [window] with the safe-area [padding]
   /// (a pure function: no `BuildContext`). It mirrors that layout: inside

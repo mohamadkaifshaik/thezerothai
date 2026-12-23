@@ -26,12 +26,11 @@ export '../shell/app_nav_destination.dart';
 ///   inset (a strip in the page colour fills it) and gets the top and bottom
 ///   ones (its header pads by the top inset, its scrollables by the bottom
 ///   one). The pane is exactly the content of its [ShellGeometry].
-///   The body keeps the whole content (no side column on the tablet
-///   layout). From 840dp a [masterPane] (list-detail: Settings,
-///   Plans) comes before the body instead, as the list pane of
-///   `ShellGeometry.listPaneWidthFor` and a 1dp hairline; the body is then
-///   the detail. [sideColumn] is not shown
-///   there, and neither is [masterPane] below 840.
+///   The body keeps the whole content, or from 1024dp shares it with the
+///   [sideColumn] when [sideColumnOnTablet]. From 840dp a [masterPane]
+///   (list-detail: Settings, Plans) comes before the body instead, as the
+///   list pane of `ShellGeometry.listPaneWidthFor` and a 1dp hairline; the
+///   body is then the detail.
 /// - `>= 1200dp` (desktop/web): an extended `NavigationRail` with the "Post"
 ///   pill on top and the account chip at the bottom, the 600dp content column
 ///   between two hairlines, and the 350dp [sideColumn] when a screen provides
@@ -51,6 +50,7 @@ class ResponsiveScaffold extends StatefulWidget {
     required this.destinations,
     required this.body,
     this.sideColumn,
+    this.sideColumnOnTablet = false,
     this.onCompose,
     this.fab,
     this.extendBodyUnderStatusBar = false,
@@ -78,8 +78,11 @@ class ResponsiveScaffold extends StatefulWidget {
   final List<AppNavDestination> destinations;
   final Widget body;
 
-  /// Extra content shown only at desktop widths (cards: who to follow, trends).
+  /// The boxes beside the page (cards: your next plans, trends) at desktop
+  /// widths, and with [sideColumnOnTablet] on a tablet wide enough for both
+  /// ([ShellGeometry.tabletFeedWidthFor]).
   final Widget? sideColumn;
+  final bool sideColumnOnTablet;
 
   /// Starts a new post; null hides every compose control.
   final VoidCallback? onCompose;
@@ -237,6 +240,10 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     // Band B list-detail (Settings, Plans): the list pane before the body,
     // which is then the detail.
     final master = bandB ? widget.masterPane : null;
+    final feed =
+        master == null && widget.sideColumn != null && widget.sideColumnOnTablet
+        ? ShellGeometry.tabletFeedWidthFor(geometry.content.width)
+        : null;
     final colors = context.appColors;
     return Scaffold(
       body: Theme(
@@ -302,6 +309,35 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               ),
             ),
           ),
+          if (feed != null)
+            Container(
+              key: const ValueKey('tablet-side-column'),
+              width: geometry.content.width - feed,
+              alignment: AlignmentDirectional.topStart,
+              decoration: BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(color: colors.hairline),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSize.tabletSideGutter,
+              ),
+              child: SafeArea(
+                left: false,
+                right: false,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSize.sideColumn,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.md,
+                    ),
+                    child: FocusTraversalGroup(child: widget.sideColumn!),
+                  ),
+                ),
+              ),
+            ),
           // The trailing inset (a landscape notch), in the page colour.
           SizedBox(
             width: trailing,

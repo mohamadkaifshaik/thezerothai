@@ -221,7 +221,6 @@ Widget exploreTrendRow(
 }) => TrendRow(
   key: ValueKey(trend.tag),
   trend: trend,
-  ranked: true,
   last: last,
   onTap: () => _openTag(context, trend.tag),
 );
@@ -238,7 +237,6 @@ Widget exploreLatestRow(
 }) => TrendRow(
   key: ValueKey('latest-${latest.tag}'),
   trend: latest,
-  ranked: true,
   last: true,
   kicker: kicker,
   onTap: () => _openTag(context, latest.tag),

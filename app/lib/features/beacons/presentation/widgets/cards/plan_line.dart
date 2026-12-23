@@ -1,0 +1,129 @@
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/scheduled_time.dart';
+import '../../../domain/beacon_labels.dart';
+
+/// What a [PlanLine] says after the time: the viewer's part in the plan, or
+/// the spots left when they have none. A plan that is off says that instead.
+String planLineNote(pb.BeaconView view) {
+  final b = view.beacon;
+  if (b.status == pb.BeaconStatus.BEACON_STATUS_CANCELLED ||
+      b.status == pb.BeaconStatus.BEACON_STATUS_ENDED) {
+    return statusLabel(b.status).toLowerCase();
+  }
+  final viewer = view.viewer;
+  if (viewer.canManage || viewer.role == pb.ViewerRole.VIEWER_ROLE_ORGANISER) {
+    return "you're hosting";
+  }
+  return switch (viewer.participantState) {
+    pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED => "you're going",
+    pb.ParticipantState.PARTICIPANT_STATE_REQUESTED =>
+      'waiting for ${b.organiser.displayName.isEmpty ? '@${b.organiser.handle}' : b.organiser.displayName}',
+    _ => planSpotsText(b).toLowerCase(),
+  };
+}
+
+/// One plan in a box of the side column: the day on a mint tile, the title,
+/// and the time with [planLineNote].
+class PlanLine extends StatelessWidget {
+  const PlanLine({super.key, required this.view, required this.onTap});
+
+  final pb.BeaconView view;
+  final VoidCallback onTap;
+
+  static const _tile = Size(48, 52);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final b = view.beacon;
+    final start = b.startAt.toDateTime().toLocal();
+    final note = planLineNote(view);
+    return Semantics(
+      button: true,
+      label: '${b.title}, ${formatScheduledTime(start)}, $note',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 6,
+          ),
+          child: Row(
+            spacing: AppSpacing.smd,
+            children: [
+              _day(context, start),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${formatScheduledClock(start)}, $note',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _day(BuildContext context, DateTime start) {
+    final colors = context.appColors;
+    final locale = Localizations.localeOf(context).toString();
+    TextStyle line(double size, FontWeight weight) => TextStyle(
+      fontFamily: AppFonts.body,
+      color: colors.accentText,
+      fontSize: size,
+      fontWeight: weight,
+      height: 1.16,
+    );
+    return Container(
+      constraints: BoxConstraints(
+        minWidth: _tile.width,
+        minHeight: _tile.height,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppPalette.drawerTileTealDark
+            : AppPalette.drawerTileTeal,
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            DateFormat.E(locale).format(start),
+            style: line(AppFontSize.badge, FontWeight.w700),
+          ),
+          Text(
+            DateFormat.d(locale).format(start),
+            style: line(AppFontSize.heading, FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}

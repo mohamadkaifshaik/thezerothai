@@ -28,7 +28,8 @@ const Map<String, String> _allowlist = {
       'full date; the plan card only prints its date',
   'looks/home_look_test.dart':
       'the posts are from 2020, so a post is always old enough to print the '
-      'full date',
+      'full date; the plans are in 2099, ahead of the real clock, and only '
+      'print their day and time',
   'looks/plans_look_test.dart':
       'the plans start in 2099, so they are ahead of the real clock; the '
       'cards only print the date',

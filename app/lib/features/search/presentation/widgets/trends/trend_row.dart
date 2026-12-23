@@ -4,30 +4,24 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/format/view_count.dart';
 import '../../../data/search_repository.dart' show Trend;
 
-/// One trending hashtag (X's trend row): a grey "N - Trending" meta
-/// line (the rank), the bold `#tag`, and a grey "N posts" line. The whole row is
-/// one button (>= 48dp) that calls [onTap] (it opens the tag's results). Grows
-/// with the text scale; the tag wraps to two lines before it is cut.
-///
-/// [ranked] is Explore's look (the Explore reference): the plain rank number
-/// in front, the bold tag over "1.8M posts", a hairline under the row (not
-/// drawn under the last one, [last]). The default is the compact side
-/// card's row.
+/// One trending hashtag: the plain rank number in front, the bold `#tag` over
+/// "1.8M posts", a hairline under the row (not drawn under the last one,
+/// [last]). The whole row is one button (>= 48dp) that calls [onTap] (it opens
+/// the tag's results). Grows with the text scale; the tag wraps to two lines
+/// before it is cut.
 class TrendRow extends StatelessWidget {
   const TrendRow({
     super.key,
     required this.trend,
     required this.onTap,
-    this.ranked = false,
     this.last = false,
     this.kicker,
   });
 
   final Trend trend;
   final VoidCallback onTap;
-  final bool ranked;
 
-  /// The last row of a ranked list: no hairline under it.
+  /// The last row of a list, or a row of a card: no hairline under it.
   final bool last;
 
   /// The Latest row's small label above the tag ("Latest", "Just posted"). With it the row has no rank
@@ -49,13 +43,6 @@ class TrendRow extends StatelessWidget {
         if (kicked != null)
           Text(
             kicked,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-          ),
-        if (kicked == null && !ranked)
-          Text(
-            '${trend.rank} · Trending',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
@@ -93,7 +80,7 @@ class TrendRow extends StatelessWidget {
           onTap: onTap,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: ranked && !last
+              border: !last
                   ? Border(
                       bottom: BorderSide(
                         color: theme.colorScheme.outlineVariant,
@@ -107,35 +94,33 @@ class TrendRow extends StatelessWidget {
               ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: ranked ? side : AppSpacing.md,
+                  horizontal: side,
                   vertical: AppSpacing.sm,
                 ),
-                child: ranked
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (kicked != null)
-                            Expanded(child: texts)
-                          else ...[
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: AppExplorePeopleLayout.trendRankWidth,
-                              ),
-                              child: Text(
-                                trend.rank.toString(),
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(
-                              width: AppExplorePeopleLayout.trendRankGap,
-                            ),
-                            Expanded(child: texts),
-                          ],
-                        ],
-                      )
-                    : texts,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (kicked != null)
+                      Expanded(child: texts)
+                    else ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: AppExplorePeopleLayout.trendRankWidth,
+                        ),
+                        child: Text(
+                          trend.rank.toString(),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(
+                        width: AppExplorePeopleLayout.trendRankGap,
+                      ),
+                      Expanded(child: texts),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

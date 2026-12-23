@@ -8,6 +8,7 @@ import '../../features/beacons/domain/beacons_feature_flag.dart';
 import '../../features/beacons/domain/plans_list_detail.dart';
 import '../../features/beacons/presentation/bloc/plans_session.dart';
 import '../../features/beacons/presentation/widgets/cards/happening_nearby_card.dart';
+import '../../features/beacons/presentation/widgets/cards/next_plans_card.dart';
 import '../../features/beacons/presentation/widgets/cards/upcoming_plans_card.dart';
 import '../../features/beacons/presentation/plans_list_detail.dart';
 import '../../features/engagement/domain/bookmarks_feature_flag.dart';
@@ -626,12 +627,10 @@ class MainShell extends StatelessWidget {
         : null;
     final sideLinks = [
       AppSideLink(
-        icon: Icons.settings_outlined,
         label: 'Settings',
         onTap: () => context.go(AppRouter.settingsPath),
       ),
       AppSideLink(
-        icon: Icons.privacy_tip_outlined,
         label: 'Privacy Policy',
         onTap: () => launchPrivacyPolicy(context),
       ),
@@ -727,17 +726,23 @@ class MainShell extends StatelessWidget {
               !refreshFailed,
           drawer: const AppDrawer(),
           accountChipBuilder: (extended) => AppAccountChip(extended: extended),
+          sideColumnOnTablet: _tabletSideColumn(sidePaneLocation),
           sideColumn: ShellSideColumnView(
             location: sidePaneLocation,
             links: sideLinks,
-            header: searchPill,
+            header: tabletLayout ? null : searchPill,
             fallback: AppSideColumn(
-              header: searchPill,
+              header: tabletLayout ? null : searchPill,
               // "You might like": `graph` and
               // `follow_suggestions` all on. The card draws nothing until the shared
               // list has rows, so the column is unchanged otherwise.
               sections: [
-                // The desktop "Happening nearby" hero, first in the column on
+                // "Your next plans", first on Home.
+                if (sidePaneLocation == AppRouter.homePath &&
+                    isFeatureEnabled(context, kFeatureBeacons))
+                  if (context.read<PlansSession?>() case final session?)
+                    NextPlansCard(session: session),
+                // The desktop "Happening nearby" hero, on top of the column on
                 // Home, Drafts, Plans and My plans; draws nothing without an answer.
                 if (happeningNearbyOnLocation(sidePaneLocation))
                   const HappeningNearbyCard(),
@@ -761,7 +766,11 @@ class MainShell extends StatelessWidget {
                 // trends themselves.
                 if (exploreEntry &&
                     !sidePaneLocation.startsWith(AppRouter.explorePath))
-                  const WhatsHappeningCard(),
+                  WhatsHappeningCard(
+                    rows: tabletLayout
+                        ? kWhatsHappeningTabletRows
+                        : kWhatsHappeningRows,
+                  ),
                 // The profile's latest images (the desktop Profile mock's Media
                 // grid): the page lends the strip over its own Media tab feed,
                 // through a slot. Only on a profile, with `posts` and
@@ -775,7 +784,7 @@ class MainShell extends StatelessWidget {
                   ),
                 if (sidePaneLocation == AppRouter.rankingsPath)
                   const ContextPaneSlot(location: AppRouter.rankingsPath),
-                if (isFollowSuggestionsEnabled(context))
+                if (!tabletLayout && isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard(
                     title: 'You might like',
                     homeReferenceStyle: true,
@@ -868,6 +877,10 @@ String? _shellTopLocation(BuildContext context) {
   }
   return null;
 }
+
+/// The pages that share a wide tablet with the side column. The others keep
+/// the whole width.
+bool _tabletSideColumn(String location) => location == AppRouter.homePath;
 
 /// Where the desktop side column draws the "Upcoming plans" card: Explore, a
 /// post's page (not its photo) and My plans, as the desktop mocks do.

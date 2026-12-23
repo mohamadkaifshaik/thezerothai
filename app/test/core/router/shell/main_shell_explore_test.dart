@@ -32,6 +32,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_explore_feed_repository.dart';
 import '../../../support/fakes/fake_search_repository.dart';
@@ -616,7 +617,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('search q=#tag3'), findsOneWidget);
       });
-
     });
 
     testWidgets('a row shows the rank, name and post count; tap searches', (
@@ -680,7 +680,7 @@ void main() {
       expect(find.textContaining('loaded'), findsNothing);
     });
 
-    testWidgets('side column card: top 5, Show more goes to Explore', (
+    testWidgets('side column card: top 5, See all goes to Explore', (
       tester,
     ) async {
       final search = repo(8);
@@ -694,7 +694,7 @@ void main() {
       expect(find.text("Talked about today"), findsOneWidget);
       expect(find.text('#tag5'), findsOneWidget);
       expect(find.text('#tag6'), findsNothing);
-      await tester.tap(find.text('Show more'));
+      await tester.tap(find.text('See all'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/explore');
       // The trends live on For you: the link must open that tab.

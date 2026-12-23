@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../theme/app_theme.dart';
 
@@ -15,7 +16,9 @@ class ContextPaneCard extends StatelessWidget {
     this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
     this.titleTrailing,
     this.titleSemanticsLabel,
-  });
+    this.actionLabel,
+    this.onAction,
+  }) : assert((actionLabel == null) == (onAction == null));
 
   final String title;
   final Widget child;
@@ -27,29 +30,59 @@ class ContextPaneCard extends StatelessWidget {
   /// What the heading says instead of [title] (the title with its count).
   final String? titleSemanticsLabel;
 
+  /// The way to all of it, at the end of the title's line ("See all").
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final heading = Semantics(
+      header: true,
+      label: titleSemanticsLabel,
+      excludeSemantics: titleSemanticsLabel != null,
+      child: _titleRow(theme),
+    );
     return AppSurface(
       margin: margin,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.xs,
+          if (onAction case final onAction?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.md,
+                end: AppSpacing.xs,
+                top: AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(flex: 2, child: heading),
+                  // Wraps inside its button instead of overflowing.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: AppPillButton(
+                        label: actionLabel!,
+                        variant: AppButtonVariant.text,
+                        onPressed: onAction,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: heading,
             ),
-            child: Semantics(
-              header: true,
-              label: titleSemanticsLabel,
-              excludeSemantics: titleSemanticsLabel != null,
-              child: _titleRow(theme),
-            ),
-          ),
           child,
         ],
       ),
