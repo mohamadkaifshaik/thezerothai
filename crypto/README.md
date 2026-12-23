@@ -19,8 +19,9 @@ direct message actually moves through them.
 
 Dzeroth (see the root `README.md`) is a text-first social app: a Go backend, a Flutter client (web, Android, iOS
 deferred), protobuf contracts and Google Cloud. This crypto workspace exists for **one feature: end-to-end encrypted
-direct messages (DMs)**, behind the server flag `e2ee_dm` (default off); encrypted group chats build on it, behind
-`groups`. With `e2ee_dm`, a 1:1 conversation becomes one MLS (RFC 9420) group whose members are the *encryption
+messages**. Direct messages (DMs) are behind the server flag `e2ee_dm`; encrypted group chats build on them, behind
+`groups`; photos, voice messages, files, videos, the message history for a new device and the message backup build on
+both, each behind a flag of its own (all default off). With `e2ee_dm`, a 1:1 conversation becomes one MLS (RFC 9420) group whose members are the *encryption
 devices* of both people. The server stores and routes ciphertext but can never read a message. Everything else in the app (posts, timeline, communities, lists, search) is not
 encrypted by this code.
 
@@ -64,7 +65,9 @@ comments are the authoritative behaviour spec (errors, limits, flags, retention)
 1. **A device exists.** Once the flag is on and the vault is open, `DeviceKeysService.ensureReady()` creates a device
    (`create_device`: a device id plus an Ed25519 signature key), calls `RegisterKeyDevice`, and uploads batches of
    one-time key packages plus one last-resort package (`generate_key_packages`, `UploadKeyPackages`). At most 5 devices
-   per user; a device not seen for 30 days is inactive, so the app re-registers about daily.
+   per user; a device not seen for 30 days is inactive, so the app re-registers about daily. With the flag `device_hold`,
+   a new device of someone who already has one gets no new messages for 24 hours, or until another of their devices
+   approves it (`approve_device`, `ApproveKeyDevice`).
 2. **Alice starts a conversation with Bob.** She looks up Bob's devices (`GetKeyDevices`) and claims one key package per
    device (`ClaimKeyPackages`). The server answers `CANNOT_MESSAGE` for a block, an unknown or inactive user or a
    messaging refusal, with one identical error. Her client checks that each claimed package's credential and
@@ -127,18 +130,24 @@ snippet. See the proto header for the full list.
 | Web or Android engine loading, deadlines | `app/lib/core/crypto/` (`web_crypto_engine.dart`, `native_crypto_engine.dart`, `guarded_crypto_engine.dart`), `app/web/mls_worker.js` |
 | Local encrypted storage, schema, wipe rules | `app/lib/core/vault/`, "Local storage (the vault)" below |
 | Device registration, key package upkeep | `app/lib/features/keys/domain/`, `backend/internal/keys`, `keys.proto` |
-| Starting, joining, sending, receiving | `app/lib/features/messages/domain/e2ee/` (`group_starter_*`, `conversation_welcomes.dart`, `encrypted_sender*.dart`, `message_receiver*.dart`) |
-| Device removal, membership upkeep | `removal_queue_runner*.dart`, `membership_upkeep*.dart`, `membership_rules.dart` |
+| Starting, joining, sending, receiving | `app/lib/features/messages/domain/e2ee/`, folders `group_starter/`, `conversation/` (`conversation_welcomes.dart`), `sender/` and `receiver/` |
+| Device removal, membership upkeep | the same place, folder `membership/` (`removal_queue_runner*.dart`, `membership_upkeep*.dart`, `membership_rules.dart`) |
+| Group chats: messages, repair, reset | `app/lib/features/messages/groups/domain/`, `backend/internal/messaging/groups_*.go`, [the group encryption runbook](../docs/runbooks/group-encryption.md) |
+| Search in encrypted chats | `app/lib/features/messages/domain/e2ee/search/`, table `vault_search` |
+| History for a new device, backup | `app/lib/features/messages/domain/history/`, `backend/internal/messaging/archives.go`, [history](../docs/audits/message-history-transfer.md) and [backup](../docs/audits/message-backup.md) notes |
+| Message text in an Android notification | `app/lib/features/messages/domain/e2ee/push_preview.dart`, `app/lib/app/background_push.dart` |
 | Server ordering, welcomes, retention | `backend/internal/messaging` (`mls.go`, `service_mls.go`, `repo_mls.go`), `messaging.proto` |
 | Encrypted-message reports | `moderation.proto`, `backend/internal/moderation`, `mls.go` (`ReportCommitmentPrefix`) |
 | App start-up, resume, sign-out wiring | `app/lib/app/bootstrap.dart`, `e2ee_wiring.dart`, `session_wiring.dart` |
 
 ### Not done yet
 
-iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`). Encryption covers 1:1 direct messages
-and, behind the server flag `groups`, group chats of up to 32 members (`app/lib/features/messages/groups/`,
-`backend/internal/messaging/groups_mls.go`). Firefox and Safari are not run.
-See the "Not yet proven" and stated-limit lists below.
+iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`), so `scripts/promotion/checks/check-ios-crypto.sh`
+stops an iOS release build while prod may require encryption. Encryption covers 1:1 direct messages and, behind the
+server flag `groups`, group chats of up to 32 members, or 64 with `groups_large`: the most whose welcome fits in 64 KiB
+when everyone has five devices ([measurements](../docs/audits/messages-larger-groups-2026-12-22.md)). The history
+transfer (`history_transfer`) and the backup (`encrypted_backup`) need an outside security review before they are on for
+people. Firefox and Safari are not run. See the "Not yet proven" and stated-limit lists below.
 
 Operations (`dzmls`; the binding and the worker op use the camelCase name):
 
@@ -153,6 +162,7 @@ Operations (`dzmls`; the binding and the worker op use the camelCase name):
 | `join_from_welcome` | Joins from a Welcome. |
 | `encrypt`, `process`, `wire_epoch` | Application messages and other members' commits. |
 | `describe`, `security_code` | Read a group blob; the 60-digit code two users compare. |
+| `approve_device` | Not MLS: signs, with this device's signature key, that another device of the same user may join (label `dzeroth/device-approval/v1`). |
 | `seal`, `open`, `random_bytes` | Not MLS: AES-256-GCM for local storage, `nonce (12) \|\| ciphertext \|\| tag (16)` under a 32-byte key, aad not stored, plaintext at most 1 MiB; 1 to 64 bytes from the provider's CSPRNG. Input and authentication failures (key length, sizes, a value that does not open) are `bad_input`; a failure of the random source or of the cipher is `internal`. An RNG failure at the OS level (seeding) panics inside the provider, as for every other operation. |
 
 ```
@@ -183,7 +193,7 @@ The toolchain is pinned to Rust `1.100.0` in `rust-toolchain.toml`. On Windows, 
 From the repo root:
 
 ```
-make crypto-test   # rustfmt check, clippy on all targets (-D warnings), host tests incl. the vectors replay, cargo deny (if installed)
+make crypto-test   # advisory review dates, rustfmt check, clippy here and in app/rust (-D warnings), host tests incl. the vectors replay, cargo deny (if installed)
 make crypto-web    # wasm build + wasm-bindgen into app/web/mls/ (gitignored)
 ```
 
@@ -201,22 +211,31 @@ Pinned versions (bump each with the file named beside it, and re-run the checks)
 any source but crates.io. A finding is fixed by a dependency change or goes to the owner; an ignore entry is added only on
 the owner's decision, with a reason and a review date.
 
-**Accepted findings (owner decision 2026-11-18, review by 2027-02-16).** `deny.toml` ignores two advisories:
+**Accepted findings.** `deny.toml` ignores three advisories, each with the owner's decision and a review date. Once a date
+has passed, `scripts/crypto/check-advisory-policy.py` fails (it runs in `make crypto-test` and in the weekly
+`rust-policy.yml`).
 
 - RUSTSEC-2026-0387 (`crypto-bigint` 0.5.5, operations meant to be constant-time can leak timing; fixed in 0.7.6, but
   `elliptic-curve` 0.13 requires `^0.5`). It is reached only through the NIST-curve crates (`p256`, `p384`, `k256`,
   `ecdsa`). The one suite this workspace uses is X25519 + Ed25519, whose crates do not depend on it, and `dzmls` refuses
   every other suite. Check with `cargo tree -p dzmls -i crypto-bigint --edges normal`. Remove the entry when
-  `elliptic-curve` can take the fixed version, and re-check it if another cipher suite is ever enabled.
+  `elliptic-curve` can take the fixed version, and re-check it if another cipher suite is ever enabled. Accepted
+  2026-11-18, review by 2027-02-16.
 - RUSTSEC-2026-0173 (`proc-macro-error2` is unmaintained; a build-time macro crate reached through `hpke-rs`, no fixed
-  version). It is not in any shipped binary.
+  version). It is not in any shipped binary. Accepted 2026-11-18, review by 2027-02-16.
+- RUSTSEC-2026-0620 (`curve25519-dalek` 4.1.3, wrong arithmetic in the AVX-512 backend). It needs nightly Rust on an
+  AVX-512 processor, and every build here uses stable Rust. `ed25519-dalek` 2.2.0 and `x25519-dalek` 2.0.1 still require
+  `^4`, which has no patch. Accepted 2026-11-30, review by 2027-02-27.
 
 Do not extend the review date or add an entry without asking the owner again.
 
-`osv-scanner` on `Cargo.lock` reports those two and RUSTSEC-2026-0330 and RUSTSEC-2026-0331 (`libcrux-kem` 0.0.9, fix 0.0.10;
-the crate is in `Cargo.lock` but not in the build graph of any target, so cargo-deny does not see it). CI runs cargo-deny
-but does not run `osv-scanner` on `Cargo.lock` yet; when the proposed CI change adds that scan, those findings need the
-owner's decision in `osv-scanner.toml` too.
+RUSTSEC-2026-0330 and RUSTSEC-2026-0331 (`libcrux-kem` 0.0.9, fix 0.0.10) are not in that list: the crate is in
+`Cargo.lock` but not in the build graph of the web or Android target, so cargo-deny does not see it, and
+`check-advisory-policy.py` fails if it ever enters one.
+
+CI runs `make crypto-test`, cargo-deny included, when the Rust code changes, and `cargo deny` again every week for both
+lockfiles. Its `osv-scanner` step reads only `backend/go.mod` and `app/pubspec.lock`. A scan of `Cargo.lock` with it also
+reports 0330 and 0331; adding one to CI needs the owner's decision in `osv-scanner.toml`.
 
 ### Updating OpenMLS
 
@@ -388,31 +407,46 @@ one key to about 2^32 seals; a device writes far fewer rows than that over the l
 **Rules a change must not break:**
 - Only `VaultSession` wipes a vault or deletes a key. Nothing else calls the wipe or key-delete functions.
 - Code outside `core/vault` reaches the vault through `VaultSession`, `SecureVault` (with its record types in
-  `vault_records.dart`, which is public), `VaultStatus` and `KeyedMutex` only, with one exception: at start-up
-  `app/lib/app/bootstrap.dart` wires the production cipher, markers, opener and owner into the session (`openVaultCipher`, `deleteVaultKeyForAlias`, `DriftVaultMarkers`, `vaultMarkersPersistent`,
-  `openVault`, `wipeVaultFileForAlias`, `createVaultOwner`); the guard allowlists the files that may be imported from
-  outside `core/vault` (the five above for everyone; the four wiring files only for `bootstrap.dart`), never a
-  platform implementation file, and exempts only those two destructive tear-offs in `bootstrap.dart`.
+  `vault_records.dart`, which is public), `VaultStatus` and `KeyedMutex` only, with three exceptions:
+  - At start-up `app/lib/app/bootstrap.dart` wires the production cipher, markers, opener and owner into the session
+    (`openVaultCipher`, `deleteVaultKeyForAlias`, `DriftVaultMarkers`, `vaultMarkersPersistent`, `openVault`,
+    `wipeVaultFileForAlias`, `createVaultOwner`).
+  - `app/lib/app/background_push.dart` opens the vault **read only** (`openVaultReadOnly`, with a key that exists already)
+    in the isolate that shows an Android notification, when the user asked for message text there.
+  - `app/lib/features/notifications/data/message_preview_setting.dart` uses `vaultKeyAlias` only, to name the account
+    without its uid.
+
+  The guard allowlists the files that may be imported from outside `core/vault` (the five above for everyone; the wiring
+  files only for these three), never a platform implementation file, and exempts only the two destructive tear-offs in
+  `bootstrap.dart`.
 - The vault never opens in memory, and on the web never on the per-tab ("unsafe") IndexedDB storage.
 - A lost key (`keyLost`) is acted on only after it is seen on two separate launches at least one hour apart
   (`kVaultKeyLossConfirmAfter`). `unavailable` and `storageChanged` never wipe; every `unavailable` outcome of
   opening the vault, and every `storageChanged` launch, clears the streak.
 - An explicit sign-out or account deletion wipes. A DIFFERENT user signing in on the device wipes the previous
-  user's vault. A key loss confirmed as above wipes, and so does the explicit reset of a `storageChanged` vault
-  (`resetByUser`, API only, not yet called by any UI). A session that ends any other way (revoked token, auth
+  user's vault. A key loss confirmed as above wipes, and so does the explicit reset in Settings, Encrypted messages
+  (`resetByUser`, called only by `reset_encryption_screen.dart`). A session that ends any other way (revoked token, auth
   stream error, start-up without a restored user) keeps the vault.
 
-**Schema (now v4; v2 is described first).** The vault has ten tables (`vaultTables`) and two version numbers.
-`kVaultSqlVersion` (4) is SQLite's `user_version`. `kVaultSchemaVersion` (3) is stamped into `vault_meta` and names the
-**oldest** schema whose app may still open the file: an app refuses a file stamped above its own (`unavailable`, nothing
-changed). Version 3 adds only columns on `vault_messages` (hidden-for-me, last edit time, expiry, delivery state, delivered
-and seen times and a control kind, with an index on the expiry). Version 4 adds only six more columns and four indexes on
-it (which message an edit or a delete is about, its sender device, whether it is waiting and until when, the slot of an
-edit, 1 to 5, and the sealed content as first received). A version 3 app ignores them, so the stamp stays at 3 and the app
-can be rolled back. That app sets `user_version` back to 3, so **the step to 4 runs again after every rollback and each
-part of it must be safe to repeat** (`_addColumn` checks `PRAGMA table_info`, the indexes use `IF NOT EXISTS`). What a
-version 3 app leaves behind (an edit it did not link, the text of an edit whose message expired) is put right by
-`ControlRepair` at every open. The v2 tables hold the
+**Schema (now v6).** The vault has thirteen tables (`vaultTables`) and two version numbers. `kVaultSqlVersion` (6) is
+SQLite's `user_version`. `kVaultSchemaVersion` (3) is stamped into `vault_meta` and names the **oldest** schema whose app
+may still open the file: an app refuses a file stamped above its own (`unavailable`, nothing changed).
+
+| Version | What it adds |
+|---|---|
+| 2 | the tables of conversations, members, sent digests and group states, described below |
+| 3 | columns on `vault_messages`: hidden for me, last edit time, expiry, delivery state, delivered and seen times, a control kind; an index on the expiry |
+| 4 | six more columns and four indexes on it: which message an edit or a delete is about, its sender device, whether it is waiting and until when, the slot of an edit (1 to 5), and the sealed content as first received |
+| 5 | `vault_media`, the encrypted files of the messages in parts of at most 1 MiB (as the server has them; the key is in the sealed message), and `vault_media_sends`, the files on their way out. Triggers delete a file with the text of its message |
+| 6 | `vault_search`: the text of some hundred messages of one conversation, sealed as one block, so a search opens a few blocks. Triggers delete a block when one of its messages changes or goes; the next search builds it again |
+
+A version 3 app ignores what versions 4 to 6 add, so the stamp stays at 3 and the app can be rolled back. That app sets
+`user_version` back to its own, so **the later steps run again after every rollback and each part of them must be safe to
+repeat** (`_addColumn` checks `PRAGMA table_info`; the tables, indexes and triggers use `IF NOT EXISTS`). What a version 3
+app leaves behind (an edit it did not link, the text of an edit whose message expired) is put right by `ControlRepair` at
+every open.
+
+The v2 tables hold the
 conversations, their members, the sent-message log and the group state (`vault_group_states`); `vault_groups` is the v1
 table and stays, with its rows, copied and never read again (a sealed table is never renamed or re-keyed). The outbox
 gains a stable `local_id`. The migration has two parts. First, drift's `onUpgrade` (`from < 2`) adds the tables and
@@ -445,14 +479,15 @@ vault storage and no key (the empty key store itself may be created before the o
 What `app/test/guards/vault_guard_test.dart` enforces, each rule with a self-test: who wipes (the `wipeVault*`,
 `deleteVaultKey*`, `.wipe` and `.destroy` names appear outside `core/vault` only in bootstrap's exact wiring); who may
 end or reset the session (`onSessionEnded` only from `app/lib/app/session_wiring.dart`, the session's
-`noteAccountDeleted` only from `bootstrap.dart`, `resetByUser` from nowhere outside `core/vault`); the
+`noteAccountDeleted` only from `bootstrap.dart`, `resetByUser` only from `reset_encryption_screen.dart`); the
+background reader's read-only open; the
 import boundary above; no in-memory database names and no message cap in vault code; no log or report of
 secret-named values (in the vault and keys code, `app/lib/core/crypto/` without `frb_generated/`, and
 `app/lib/features/messages/domain/e2ee/`; the names include `commit`, `welcome`, `pending`, `init`, `digest`,
 `payload`, `reportKey`) and only pinned `toString`s (the vault and keys list plus `MlsPair`; `KeyPackageInfo`,
 `DecodedContent`, `PendingCommit`, `MemberRecord`, `ConversationSync`, `ConversationRecord`, `SystemLineContent` and
 `RemovalQueue*` define none); no `setUint64`, `getUint64`, `setInt64` or `getInt64` under `app/lib/` outside the
-generated code (a web `int` is a double); the app stamp (3) and the ten tables; no app code assigns the vault's
+generated code (a web `int` is a double); the app stamp (3) and the thirteen tables; no app code assigns the vault's
 `debug*` test hooks; and the four flag-off inertness tests by name (the fourth is the pipeline's). The rules for
 the message pipeline are listed under "Message pipeline" below. The accepted
 web storages (and the refusal of `inMemory` and `unsafeIndexedDb`) are pinned by `app/test/core/vault/open/vault_open_test.dart`.
@@ -474,7 +509,8 @@ browser's default IndexedDB durability applies to the database file).
 
 The pipeline (`app/lib/features/messages/domain/e2ee/`, Plan 5a) joins conversations, applies commits, decrypts,
 sends and keeps membership up to date. Screens reach it only through the port `EncryptedMessaging`
-(`encrypted_messaging.dart`). The server is treated as the adversary: a device trusts what it pinned in its own vault.
+(`pipeline/encrypted_messaging.dart`). This section is about one-to-one conversations; group chats have their own
+pipeline in `app/lib/features/messages/groups/domain/`, with the same engine, vault and rules. The server is treated as the adversary: a device trusts what it pinned in its own vault.
 
 **Lock order.** One rule for every part:
 
@@ -532,7 +568,8 @@ are sent in order; a failed head row holds the ones behind it. The first message
   `toString`.
 
 **The web barrier (Task 7): a stated limit.** R7 asks that, on the web, the stage-`encrypted` write is confirmed
-through a second, independent connection before the network call. drift 2.35.4 cannot do this. Its worker protocol has
+through a second, independent connection before the network call. drift cannot do this (checked with 2.35.4; the app now
+locks 2.36.0). Its worker protocol has
 no read-only mode. A second worker for a `sharedIndexedDb` vault could only open it as `unsafeIndexedDb`. An
 `opfsShared` file is held by an exclusive access handle. So `confirmStored` is a same-connection check of the row's
 stage, and persistence before send is not proven on the web. Android has a durable commit when the transaction
@@ -759,12 +796,13 @@ the MLS spike proved. The owner may want to weigh this choice.
 ## Licences
 
 `deny.toml` allows MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib, Unlicense and MPL-2.0. Everything
-else fails the check. These three crates are covered by the MPL-2.0 entry; all other locked crates are under the
+else fails the check. These crates are covered by the MPL-2.0 entry; all other locked crates are under the
 other, permissive licences (most dual MIT or Apache-2.0):
 
 - `hpke-rs` 0.7.0
 - `hpke-rs-crypto` 0.7.0
 - `hpke-rs-rust-crypto` 0.7.0
+- `hpke-rs-libcrux` 0.7.0 (an optional provider: in `Cargo.lock`, not in the build)
 
 MPL-2.0 is file-level copyleft: changes to those crates' own files must be published under MPL-2.0, and linking them
 into a larger work does not extend the licence to it. We use them unmodified from crates.io. **The owner's counsel should
