@@ -18,9 +18,12 @@ import 'plan_line.dart';
 /// so one call serves both. Draws nothing without plans, while loading or
 /// after a failure.
 class NextPlansCard extends StatefulWidget {
-  const NextPlansCard({super.key, required this.session});
+  const NextPlansCard({super.key, required this.session, this.link = true});
 
   final PlansSession session;
+
+  /// The way to My plans; the Plans page has it in its header.
+  final bool link;
 
   @override
   State<NextPlansCard> createState() => _NextPlansCardState();
@@ -50,8 +53,10 @@ class _NextPlansCardState extends State<NextPlansCard> {
         return ContextPaneCard(
           key: const ValueKey('next-plans'),
           title: 'Your next plans',
-          actionLabel: 'My plans',
-          onAction: () => context.push(AppRouter.plansMinePath),
+          actionLabel: widget.link ? 'My plans' : null,
+          onAction: widget.link
+              ? () => context.push(AppRouter.plansMinePath)
+              : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -5,12 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../icons/dz_icons.dart';
 
 import '../../features/beacons/domain/beacons_feature_flag.dart';
-import '../../features/beacons/domain/plans_list_detail.dart';
 import '../../features/beacons/presentation/bloc/plans_session.dart';
 import '../../features/beacons/presentation/widgets/cards/happening_nearby_card.dart';
 import '../../features/beacons/presentation/widgets/cards/next_plans_card.dart';
 import '../../features/beacons/presentation/widgets/cards/upcoming_plans_card.dart';
-import '../../features/beacons/presentation/plans_list_detail.dart';
 import '../../features/engagement/domain/bookmarks_feature_flag.dart';
 import '../../features/engagement/presentation/saved_copy.dart';
 import '../../features/communities/domain/communities_feature_flag.dart';
@@ -503,37 +501,17 @@ class MainShell extends StatelessWidget {
         (onSettings || onSidePage) && band == ShellBand.desktop;
     final settingsListDetail =
         tabletLayout && onSettings && band == ShellBand.expanded;
-    // Plans is list-detail in band B too (T5), on `/plans` and `/plans/:id`
-    // only, with `beacons` on and the app's hoisted list (`PlansSession`).
-    // The decision is published to the page ([PlansMasterScope]), which then
-    // draws the placeholder (`/plans`) or drops its back arrow (the plan).
-    final beaconsOn = isFeatureEnabled(context, kFeatureBeacons);
-    final plansBandB = tabletLayout && band == ShellBand.expanded;
-    // The top page of the shell's own navigator decides, not the shell's
-    // base route: My plans, New plan, a plan's People or Edit (or a profile)
-    // pushed over `/plans` or `/plans/:id` have no list pane beside them,
-    // and popping back to the plan brings it back. A root
-    // page over the shell (a dialog page, the composer) changes nothing.
     // The split page is a root route: the shell navigator under it belongs
-    // to another page, so neither its top page nor Plans decide anything here.
+    // to another page, so its top page decides nothing here.
     final split = splitFolder != null || rootPage;
-    final plansMatch = split
-        ? null
-        : plansMasterMatch(
-            plansBandB ? _shellTopLocation(context) ?? location : location,
-          );
-    final plansListDetail =
-        plansBandB &&
-        beaconsOn &&
-        plansMatch != null &&
-        context.read<PlansSession?>() != null;
     // Messages is list-detail from 840dp, band B and desktop (T6, roadmap
     // P1-4), with the app's hoisted folders (`ConversationsSession`): on the
     // shell's `/messages` and `/messages/requests` (read from the shell
-    // navigator's top page, as Plans) beside the route's placeholder, and in
+    // navigator's top page) beside the route's placeholder, and in
     // the split page beside the thread.
     final messagesListDetail =
-        (plansBandB || band == ShellBand.desktop) &&
+        ((tabletLayout && band == ShellBand.expanded) ||
+            band == ShellBand.desktop) &&
         context.read<ConversationsSession?>() != null &&
         !featureNeedsUpdate(context, kFeatureMessaging);
     final messagesMaster = !messagesListDetail
@@ -680,6 +658,9 @@ class MainShell extends StatelessWidget {
           // The thread lends the peer's boxes to the side column; keep it
           // beside the Messages list where the window fits both.
           sideBesideMaster: messagesMaster != null,
+          // Plans fills the side column's room with its own: the area and the
+          // viewer's next plans.
+          widePage: sidePaneLocation == AppRouter.plansPath,
           masterPane: masterDetail
               // The desktop mock: the categories beside the open one (Your
               // account when none is chosen) or its leaf page.
@@ -697,8 +678,6 @@ class MainShell extends StatelessWidget {
               ? SettingsCategoriesPane(
                   selected: settingsCategoryForUri(uri ?? Uri.parse(location)),
                 )
-              : plansListDetail
-              ? PlansListPane(selectedId: plansMatch.selectedId)
               : messagesMaster != null
               ? ConversationsListPane(
                   // The folder decides the list; a new folder is a new list.
@@ -843,11 +822,6 @@ class MainShell extends StatelessWidget {
                       removeTop: inset > 0,
                       // Present at every width and in every mode, so the tree
                       // around the shell navigator keeps its shape at 840.
-                      child: PlansMasterScope(
-                        shown: plansListDetail,
-                        selectedId: plansListDetail
-                            ? plansMatch.selectedId
-                            : null,
                         child: ConversationsMasterScope(
                           shown: messagesMaster != null && !split,
                           child:
@@ -858,7 +832,6 @@ class MainShell extends StatelessWidget {
                                 )
                               : child,
                         ),
-                      ),
                     ),
                   ),
                 ],

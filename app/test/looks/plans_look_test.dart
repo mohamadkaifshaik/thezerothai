@@ -1,8 +1,11 @@
 import 'package:dzeroth/features/beacons/presentation/widgets/form/discard_plan_dialog.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/fakes/fake_location_repository.dart';
 import '../support/fixtures/beacons_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
@@ -22,6 +25,7 @@ void main() {
     ScreenLook look, {
     String location = '/plans',
     bool organiser = false,
+    bool near = false,
   }) async {
     final rig = PlansTabletRig();
     var hour = 9;
@@ -34,6 +38,39 @@ void main() {
           title: b.title,
           venue: b.venue,
           canManage: organiser,
+        );
+      }
+    }
+    if (near) {
+      rig.location = FakeLocationRepository(
+        settings: const LocationSettingsData(
+          area: fakeAreaOne,
+          consent: ConsentInfo(granted: true, copyVersion: 2),
+        ),
+      );
+      rig.server
+        ..nearbyArea = fakeAreaOne
+        ..nearbyCount = (pb.NearbyCount()..plans = 12);
+      const plans = [
+        ('Filter coffee and sketching', BeaconActivity.BEACON_ACTIVITY_COFFEE),
+        ('Doubles, all levels', BeaconActivity.BEACON_ACTIVITY_SPORTS),
+        ('Dosa trail, four stops', BeaconActivity.BEACON_ACTIVITY_MEAL),
+        ('Sunrise walk', BeaconActivity.BEACON_ACTIVITY_WALK),
+        ('Quiet study hour', BeaconActivity.BEACON_ACTIVITY_STUDY),
+      ];
+      for (final (i, (title, activity)) in plans.indexed) {
+        rig.server.nearby.add(
+          pb.NearbyBeacon(
+            view: beaconView(
+              startAt: DateTime(2099, 6, 5 + i ~/ 2, 9 + i),
+              id: '$i',
+              title: title,
+              venue: 'Venue of plan ${i + 1}',
+              activity: activity,
+              accepted: i,
+            ),
+            proximity: pb.AreaProximity.AREA_PROXIMITY_SAME_AREA,
+          ),
         );
       }
     }
@@ -63,7 +100,20 @@ void main() {
 
   final plan = '/plans/${kRigPlans.first.$1}';
 
-  pictureScreen('plans', open, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen(
+    'plans',
+    (tester, look) => open(tester, look, near: true),
+    looks: [
+      ...kScreenLooks,
+      kPhoneLargeText,
+      const ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
+    ],
+  );
+  pictureScreen('plans_place', (tester, look) async {
+    await open(tester, look, near: true);
+    await tester.tap(find.text('Alpha Nagar').first);
+    await tester.pumpAndSettle();
+  }, looks: kOverlayLooks);
   pictureScreen(
     'plans_mine',
     (tester, look) => open(tester, look, location: '/plans/mine'),

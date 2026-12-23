@@ -22,8 +22,8 @@ import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/my_beacons_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/plans_list_detail.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -57,9 +57,7 @@ class _MemoryThemeStore implements ThemeModeStore {
 }
 
 /// Plans (`beacons`) and the tablet shell's two flags.
-const kPlansTabletFlags = <String>{
-  kFeatureBeacons,
-};
+const kPlansTabletFlags = <String>{kFeatureBeacons};
 
 /// The flag sets the tablet tests run under, by name. One shell since
 /// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
@@ -120,6 +118,9 @@ class PlansTabletRig {
 
   final server = FakeBeaconsServer();
   late GoRouter router;
+
+  /// The viewer's saved area (null: location is off).
+  LocationRepository? location;
 
   /// The hoisted session, or null with `hoisted: false`.
   PlansSession? session;
@@ -211,7 +212,10 @@ class PlansTabletRig {
     final graph = _MockGraph();
     when(() => graph.followRequestsUnavailable).thenReturn(false);
     if (hoisted) {
-      final s = session = PlansSession(repository: server);
+      final s = session = PlansSession(
+        repository: server,
+        location: this.location,
+      );
       addTearDown(s.dispose);
     }
 
@@ -361,15 +365,7 @@ class PlansTabletRig {
   }
 }
 
-/// Band B's list pane, or nothing.
-Finder findPlansPane() => find.byType(PlansListPane);
-
-/// [finder] inside the list pane.
-Finder inPlansPane(Finder finder) =>
-    find.descendant(of: findPlansPane(), matching: finder);
-
-/// The shell page (the primary pane, or the whole body off the tablet
-/// layout): the route child, not the list pane.
+/// The shell page: the route child.
 Finder findShellPage() => find.byWidgetPredicate(
   (w) =>
       w is BeaconsScreen ||

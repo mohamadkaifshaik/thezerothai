@@ -21,8 +21,7 @@ import 'plan_card_frame.dart';
 /// and the viewer's part ([badge]) or "Ask to join".
 ///
 /// To a screen reader the card is one button that says [spoken], and the
-/// action is a button of its own inside it. [selected] outlines, and says, the
-/// plan open beside the list.
+/// action is a button of its own inside it.
 class PlanCard extends StatelessWidget {
   const PlanCard({
     super.key,
@@ -32,7 +31,7 @@ class PlanCard extends StatelessWidget {
     required this.onOpen,
     this.onJoined,
     this.proximity,
-    this.selected = false,
+    this.margin = defaultMargin,
   });
 
   final pb.BeaconView view;
@@ -46,14 +45,19 @@ class PlanCard extends StatelessWidget {
 
   /// See `BeaconRow.proximity`.
   final pb.AreaProximity? proximity;
-  final bool selected;
+
+  /// Around the card; two cards side by side share the gutter between them.
+  final EdgeInsetsGeometry margin;
+  static const EdgeInsetsGeometry defaultMargin = EdgeInsets.symmetric(
+    horizontal: AppPlansLayout.wideGutter,
+    vertical: 6,
+  );
 
   /// The drawing's side.
   static const double _scene = 76;
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.card);
     final card = PlanCardFrame(
       onTap: onOpen,
       child: Padding(
@@ -78,25 +82,12 @@ class PlanCard extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppPlansLayout.wideGutter,
-        vertical: 6,
-      ),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: selected
-              ? Border.all(color: context.appColors.selectedIndicator, width: 2)
-              : null,
-        ),
-        child: Semantics(
-          button: onOpen != null,
-          selected: selected ? true : null,
-          label: spoken,
-          onTap: onOpen,
-          child: card,
-        ),
+      padding: margin,
+      child: Semantics(
+        button: onOpen != null,
+        label: spoken,
+        onTap: onOpen,
+        child: card,
       ),
     );
   }
@@ -133,7 +124,10 @@ class PlanCard extends StatelessWidget {
               ),
               Text(
                 plan.title,
-                maxLines: 2,
+                // Large text takes more lines, so the title stays whole.
+                maxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+                    ? 4
+                    : 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.dzCardTitle(theme)
                     .copyWith(fontSize: AppFontSize.heading),

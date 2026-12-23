@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../domain/plan_day.dart';
 
 /// [loading] nothing to show yet (skeleton), [ready] rows or the empty state,
 /// [error] the call failed and there is nothing to show.
@@ -11,12 +12,12 @@ enum BeaconsLoad { loading, ready, error }
 /// the caller's joined communities. Equal by [id].
 @immutable
 class BeaconsAudience {
-  const BeaconsAudience.public() : id = '', name = 'Public';
-  const BeaconsAudience.community(this.id, this.name);
+  const BeaconsAudience.public() : id = '', name = 'Public', areaName = null;
+  const BeaconsAudience.community(this.id, this.name) : areaName = null;
 
   /// Public plans in and around the caller's saved area (ListNearbyBeacons
   /// at Area scope), named after it: "Near Whitefield".
-  const BeaconsAudience.nearby(String areaName)
+  const BeaconsAudience.nearby(String this.areaName)
     : id = nearbyId,
       name = 'Near $areaName';
 
@@ -25,6 +26,9 @@ class BeaconsAudience {
 
   final String id;
   final String name;
+
+  /// The area alone, of [BeaconsAudience.nearby].
+  final String? areaName;
   bool get isPublic => id.isEmpty;
   bool get isNearby => id == nearbyId;
 
@@ -52,6 +56,8 @@ class BeaconsState {
     this.selected = const BeaconsAudience.public(),
     this.activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
     this.areaPrompt = false,
+    this.day = PlanDay.any,
+    this.nearbyCount,
   });
 
   final BeaconsLoad status;
@@ -77,8 +83,16 @@ class BeaconsState {
   /// The activity chip (F29): UNSPECIFIED is "All".
   final pb.BeaconActivity activity;
 
-  /// A chip other than "All" is selected.
+  /// How many plans the near list has, as the server says it ("a few" under
+  /// five); null elsewhere and when it did not count.
+  final pb.NearbyCount? nearbyCount;
+
+  /// The day chip: when the plans start.
+  final PlanDay day;
+
+  /// The rows are narrowed: a day, or an activity other than "All".
   bool get filtered =>
+      day != PlanDay.any ||
       activity != pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED;
 
   BeaconsState copyWith({
@@ -92,6 +106,9 @@ class BeaconsState {
     BeaconsAudience? selected,
     pb.BeaconActivity? activity,
     bool? areaPrompt,
+    PlanDay? day,
+    pb.NearbyCount? nearbyCount,
+    bool clearCount = false,
   }) => BeaconsState(
     status: status ?? this.status,
     views: views ?? this.views,
@@ -102,5 +119,7 @@ class BeaconsState {
     selected: selected ?? this.selected,
     activity: activity ?? this.activity,
     areaPrompt: areaPrompt ?? this.areaPrompt,
+    day: day ?? this.day,
+    nearbyCount: clearCount ? null : (nearbyCount ?? this.nearbyCount),
   );
 }

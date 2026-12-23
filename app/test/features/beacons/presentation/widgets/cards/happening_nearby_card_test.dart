@@ -47,7 +47,7 @@ class _MemoryThemeStore implements ThemeModeStore {
 }
 
 const _all = {'posts', 'beacons', 'location', 'search'};
-const _pages = ['/home', '/drafts', '/plans', '/plans/mine'];
+const _pages = ['/home', '/drafts', '/plans/mine'];
 
 void main() {
   late FakeBeaconsServer beacons;
@@ -255,6 +255,12 @@ void main() {
         expect(location.calls, isEmpty);
       });
     }
+
+    testWidgets('Plans: it has the area beside its own cards', (tester) async {
+      await pump(tester, location: '/plans');
+      expect(card, findsNothing);
+      expect(nearbyCalls(), 0);
+    });
 
     testWidgets('no saved area', (tester) async {
       location.settings = const LocationSettingsData();

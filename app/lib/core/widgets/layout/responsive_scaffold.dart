@@ -58,6 +58,7 @@ class ResponsiveScaffold extends StatefulWidget {
     this.accountChipBuilder,
     this.masterPane,
     this.sideBesideMaster = false,
+    this.widePage = false,
     this.showBottomBar = true,
     this.hideBottomBarOnScroll = true,
     this.moreHasOwnRows = true,
@@ -105,7 +106,7 @@ class ResponsiveScaffold extends StatefulWidget {
   final Widget Function(bool extended)? accountChipBuilder;
 
   /// A list pane between the rail and the [body] (master-detail: Settings,
-  /// Messages; on the tablet layout Plans too).
+  /// Messages).
   /// Shown at desktop widths, where it takes the place of the [sideColumn]
   /// (unless [sideBesideMaster]), and on the tablet layout from 840dp
   /// (band B), where it takes the place of the context pane. Ignored on
@@ -116,6 +117,10 @@ class ResponsiveScaffold extends StatefulWidget {
   /// window fits both ([ShellGeometry.desktopFourColumnsMin]): Messages,
   /// whose thread lends the peer's boxes to the column.
   final bool sideBesideMaster;
+
+  /// On the desktop, the page takes the side column's room as well
+  /// ([AppSize.widePage]): it has a column of its own (Plans).
+  final bool widePage;
 
   final bool showBottomBar;
   final bool hideBottomBarOnScroll;
@@ -237,7 +242,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   ) {
     final compose = widget.onCompose;
     final bandB = geometry.band == ShellBand.expanded;
-    // Band B list-detail (Settings, Plans): the list pane before the body,
+    // Band B list-detail (Settings, Messages): the list pane before the body,
     // which is then the detail.
     final master = bandB ? widget.masterPane : null;
     final feed =
@@ -573,8 +578,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final baseTheme = Theme.of(context);
     final colors = baseTheme.colorScheme;
     final master = widget.masterPane;
+    final wide = widget.widePage && master == null;
     final side =
-        master == null ||
+        !wide && master == null ||
             (widget.sideBesideMaster &&
                 MediaQuery.sizeOf(context).width >=
                     ShellGeometry.desktopFourColumnsMin)
@@ -610,13 +616,16 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                   child: group(master),
                 ),
               ),
-            // The feed column: at most 600dp, between two hairlines.
+            // The feed column: at most 600dp (a wide page: 974dp), between
+            // two hairlines.
             // Keyed so inserting or removing `master` before it never
             // unmounts `widget.body` or reparents the shell navigator.
             Flexible(
               key: const ValueKey('desktop-primary'),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: AppSize.contentMax),
+                constraints: BoxConstraints(
+                  maxWidth: wide ? AppSize.widePage : AppSize.contentMax,
+                ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     border: Border.symmetric(
@@ -650,6 +659,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       master: master != null,
       side: side != null,
       sideBesideMaster: master != null && side != null,
+      wide: wide,
       railWidth: _railWidth,
     );
     _publish(slots);

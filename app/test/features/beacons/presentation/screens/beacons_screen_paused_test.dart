@@ -148,7 +148,7 @@ void main() {
     expect(find.text(body), findsNothing);
     expect(find.byType(AppStateView), findsNothing);
     expect(_inRow('Coffee'), findsOneWidget);
-    expect(find.byUiTooltip('New plan'), findsOneWidget);
+    expect(find.text('New plan'), findsOneWidget);
     expect(server.calls, ['list:']);
   });
 
@@ -342,7 +342,7 @@ void main() {
 
     expect(find.text(title), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.byUiTooltip('New plan'), findsOneWidget);
+    expect(find.text('New plan'), findsOneWidget);
   });
 
   testWidgets('paused, then Plans is back: the list loads again', (

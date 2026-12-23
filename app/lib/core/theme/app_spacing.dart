@@ -338,6 +338,10 @@ abstract final class AppSize {
   /// The side column (cards: who to follow, trends) on wide screens.
   static const double sideColumn = 350;
 
+  /// A desktop page that takes the side column's room: the column, the gap
+  /// and the side column.
+  static const double widePage = contentMax + AppSpacing.lg + sideColumn;
+
   /// The side column of a tablet on its side: the least room it takes beside
   /// a page, and the space on each side of it.
   static const double tabletSideMin = 344;

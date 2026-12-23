@@ -12,14 +12,12 @@ import 'beacons_cubit.dart';
 import 'my_beacons_cubit.dart';
 import 'pending_beacon_blocks.dart';
 
-/// The `/plans` list and its "Your plans" section, hoisted above both of
-/// their placements: the band A list (the route
-/// child) and the band B list pane (built by `MainShell`) are different
-/// widgets, so crossing 840dp would otherwise load the list again.
+/// The `/plans` list and the viewer's next plans, hoisted above the pages:
+/// the side column of the others shows them too, from the same load.
 ///
 /// - **Lazy.** Nothing is created until a placement reads [list] or
 ///   [yourPlans], and reading sends nothing: the route's open loads
-///   (`refresh`), the list pane only makes sure a load was started
+///   (`refresh`), a card elsewhere only makes sure a load was started
 ///   (`ensureLoaded`). Plans with `beacons` off builds no cubit (the paused
 ///   page), so nothing exists then either.
 /// - **Per account.** `AppWidget` registers [reset] with the account reset
@@ -46,7 +44,7 @@ class PlansSession {
   /// organiser's plans at once.
   final Stream<RelationshipChange>? _relationshipChanges;
 
-  /// The "Your plans" page size (limit 2).
+  /// How many next plans are asked for.
   static const yourPlansLimit = 2;
 
   final BeaconsRepository _repository;
@@ -84,7 +82,7 @@ class PlansSession {
   /// The `/plans` list (created on first read; nothing is sent).
   BeaconsCubit get list => _list ??= _newList();
 
-  /// The "Your plans" section: the caller's next plans, 2 of them.
+  /// The caller's next plans, 2 of them.
   MyBeaconsCubit get yourPlans => _yourPlans ??= MyBeaconsCubit(
     repository: _repository,
     pageSize: yourPlansLimit,
@@ -140,9 +138,8 @@ class PlansSession {
     if (_drop()) _notify();
   }
 
-  /// A write in the band B detail (cancel, join, leave, an edit): the list
-  /// pane beside it never left the screen, so it reloads what was loaded.
-  /// Band A and phones reload on return instead.
+  /// A plan was joined from a card: what was loaded is asked for again, on
+  /// the page that never left the screen.
   void refreshAfterWrite() {
     if (_list case final list? when list.started) unawaited(list.load());
     if (_yourPlans case final mine? when mine.started) {

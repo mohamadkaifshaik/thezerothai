@@ -19,7 +19,6 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +32,6 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200, 1440];
 final _hero = find.byKey(const ValueKey('plan-hero'));
 final _peopleCard = find.byKey(const ValueKey('plan-people-card'));
-final _headline = find.byKey(const ValueKey('plans-headline'));
 
 /// The rig's first plan as the caller's own (Organising, Edit, Cancel).
 void _organise(PlansTabletRig rig, {int accepted = 1}) {
@@ -54,7 +52,7 @@ Finder _inCard(String title, Finder f) => find.descendant(
 /// visitor states, PlanPeople, My plans). The forms are covered in
 /// `plans_form_tablet_test.dart` and `edit_beacon_screen_test.dart`.
 void main() {
-  group('Plans list: cards and the headline', () {
+  group('Plans list: cards', () {
     testWidgets('390 dp phone chrome and cards follow screen 7 dimensions', (
       tester,
     ) async {
@@ -96,10 +94,12 @@ void main() {
         tester.getSize(find.byType(AppRoundAction)),
         const Size.square(44),
       );
-      final fab = tester.getRect(find.byType(AppGradientFab));
-      expect(fab.size, const Size.square(58));
-      expect(fab.right, 374);
-      expect(fab.bottom, 748);
+      // New plan is in the header: nothing floats over Ask to join.
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(
+        tester.getRect(find.widgetWithText(AppPillButton, 'New plan')).right,
+        374,
+      );
       final bar = find.byType(AppFloatingBottomBar);
       final nav = find
           .descendant(of: bar, matching: find.byType(Material))
@@ -157,12 +157,11 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 100));
       await tester.pumpAndSettle();
       expect(tester.getRect(nav), const Rect.fromLTWH(16, 766, 358, 64));
-      expect(tester.getRect(find.byType(AppGradientFab)), fab);
     });
 
     for (final w in _widths) {
       testWidgets('at ${w.toInt()}: plan cards with their spots and the '
-          'viewer\'s part; the headline on the page only', (tester) async {
+          'viewer\'s part', (tester) async {
         final rig = PlansTabletRig();
         _organise(rig);
         await rig.pump(tester, width: w, height: 1000);
@@ -179,8 +178,6 @@ void main() {
         );
         // Not the caller's: no part to say.
         expect(_inCard('Evening walk', find.text('Organising')), findsNothing);
-        final pane = findPlansPane().evaluate().isNotEmpty;
-        expect(_headline, pane ? findsNothing : findsOneWidget);
         expectMinTarget(tester, find.byType(BeaconRow).first);
       });
     }
@@ -218,15 +215,19 @@ void main() {
   });
 
   group('Plans list: order and loading', () {
-    testWidgets('the page reads headline, then the activity pills, then the '
-        'cards', (tester) async {
+    testWidgets('the page reads the days, then the activity pills, then the '
+        'day and its cards', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(tester, width: 360, height: 1000);
-      final headline = tester.getTopLeft(_headline).dy;
+      final days = tester.getTopLeft(find.text('This weekend')).dy;
       final pills = tester.getTopLeft(find.byKey(kPlansActivityFilterKey)).dy;
       final card = tester.getTopLeft(find.byType(BeaconRow).first).dy;
-      expect(headline, lessThan(pills));
-      expect(pills, lessThan(card));
+      final heading = tester
+          .getTopLeft(find.textContaining(RegExp('^(Today|Tomorrow), ')).first)
+          .dy;
+      expect(days, lessThan(pills));
+      expect(pills, lessThan(heading));
+      expect(heading, lessThan(card));
     });
 
     testWidgets('the pills stay reachable with no plans and on an error', (

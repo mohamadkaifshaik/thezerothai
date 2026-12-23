@@ -12,7 +12,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
@@ -44,8 +43,6 @@ import 'beacon_people_screen.dart' show kPeopleListNote;
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_detail_cubit.dart';
 import 'bloc/beacon_detail_state.dart';
-import 'bloc/plans_session.dart';
-import 'plans_list_detail.dart';
 import 'widgets/detail/join_note_sheet.dart';
 import 'widgets/detail/plan_detail_phone.dart';
 import 'widgets/detail/plan_share.dart';
@@ -60,8 +57,7 @@ const kReportBeaconNotFound = "This plan isn't available to report any more.";
 /// `ViewerState`. On phones, the participation footer and inline request
 /// editor follow screen 14. Every write reloads the server view (R35).
 ///
-/// In band B the Plans list sits beside this page ([PlansMasterScope]) and
-/// reloads after writes and on return from Edit or People.
+/// The list under it reloads when it comes back into view.
 class BeaconScreen extends StatefulWidget {
   const BeaconScreen({super.key, required this.beaconId});
 
@@ -83,8 +79,8 @@ class _BeaconScreenState extends State<BeaconScreen> {
     beaconId: widget.beaconId,
   )..load();
 
-  /// Another plan in the same page: band B's list pane replaces the detail
-  /// with `go`, which keeps this page and hands it the new id.
+  /// Another plan in the same page: `go` from one plan to another keeps this
+  /// page and hands it the new id.
   @override
   void didUpdateWidget(BeaconScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -131,23 +127,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
     return confirmed && mounted;
   }
 
-  /// Band B: the list pane beside this page reloads what it shows (a
-  /// cancelled plan, a seat taken, "Your plans"). Elsewhere the list reloads
-  /// when it comes back into view, as before.
-  ///
-  /// Decided by the band, not by [PlansMasterScope]: on the way back from a
-  /// pushed Edit or People the shell has not put the pane back yet.
-  void _listChanged() {
-    if (!mounted) return;
-    final geometry = ShellGeometry.maybeOf(context);
-    if (geometry == null ||
-        !geometry.tablet ||
-        geometry.band != ShellBand.expanded) {
-      return;
-    }
-    context.read<PlansSession?>()?.refreshAfterWrite();
-  }
-
   Future<void> _cancel() async {
     if (!await _confirm(
       title: 'Cancel this plan?',
@@ -158,7 +137,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
       return;
     }
     await _cubit.cancel();
-    _listChanged();
   }
 
   Future<void> _request() async {
@@ -176,7 +154,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
     );
     if (note == null || !mounted) return;
     await _cubit.request(note);
-    _listChanged();
   }
 
   /// "I'm in": RequestToJoin with an empty note; a `note_required` answer
@@ -187,7 +164,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
       _cubit,
       title: _cubit.state.view?.beacon.title ?? 'this plan',
     );
-    _listChanged();
   }
 
   void _startNote({required bool requiredNote}) {
@@ -220,7 +196,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
         (cubit.state.view?.viewer.canRequest ?? false)) {
       _startNote(requiredNote: true);
     }
-    _listChanged();
   }
 
   void _clearNote() {
@@ -234,7 +209,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   Future<void> _withdraw() async {
     await _cubit.withdraw();
-    _listChanged();
   }
 
   Future<void> _leave() async {
@@ -247,7 +221,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
       return;
     }
     await _cubit.leave();
-    _listChanged();
   }
 
   /// Opens [path] and reloads the view on return (an edit or a removal there).
@@ -255,7 +228,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
     await context.push(path);
     if (!mounted) return;
     await _cubit.load();
-    _listChanged();
   }
 
   Future<void> _report(pb.Beacon b) async {
@@ -307,11 +279,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
                 ? SizedBox.expand(child: _wideReady(context, state))
                 : Column(
                     children: [
-                      AppBackHeader(
-                        title: 'Plan',
-                        onBack: _back,
-                        showBack: !PlansMasterScope.shownOf(context),
-                      ),
+                      AppBackHeader(title: 'Plan', onBack: _back),
                       Expanded(child: _unready(state)),
                     ],
                   ),
@@ -442,18 +410,14 @@ class _BeaconScreenState extends State<BeaconScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Band B: the list is beside it, so no back arrow.
-        if (PlansMasterScope.shownOf(context))
-          const SizedBox.shrink()
-        else
-          _HeroButton(
-            child: AppIconButton(
-              icon: Icons.arrow_back,
-              tooltip: 'Back',
-              color: AppPalette.pearl,
-              onPressed: _back,
-            ),
+        _HeroButton(
+          child: AppIconButton(
+            icon: Icons.arrow_back,
+            tooltip: 'Back',
+            color: AppPalette.pearl,
+            onPressed: _back,
           ),
+        ),
         ?trailing,
       ],
     );

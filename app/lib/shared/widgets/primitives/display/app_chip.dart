@@ -122,10 +122,18 @@ class AppFilterPill extends StatelessWidget {
     required this.onPressed,
     this.maxLines = 1,
     this.semanticsLabel,
+    this.icon,
+    this.opens = false,
   });
 
   final String label;
   final bool selected;
+
+  /// Before the label (the place of the Plans list); null: text only.
+  final IconData? icon;
+
+  /// The pill opens a choice: a chevron after the label says so.
+  final bool opens;
 
   /// Spoken label when it differs from [label] (default: [label]).
   final String? semanticsLabel;
@@ -172,6 +180,10 @@ class AppFilterPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (icon case final icon?) ...[
+            Icon(icon, size: AppIconSize.sm, color: labelColor),
+            const SizedBox(width: 6),
+          ],
           Flexible(
             child: Text(
               label,
@@ -181,6 +193,14 @@ class AppFilterPill extends StatelessWidget {
               style: AppTextStyles.dzChip(theme).copyWith(color: labelColor),
             ),
           ),
+          if (opens) ...[
+            const SizedBox(width: 4),
+            Icon(
+              Icons.keyboard_arrow_down,
+              size: AppIconSize.sm,
+              color: labelColor,
+            ),
+          ],
         ],
       ),
     );

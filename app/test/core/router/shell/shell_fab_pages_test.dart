@@ -10,8 +10,8 @@ import '../../../support/rigs/lists_tablet_rig.dart';
 import '../../../support/rigs/plans_tablet_rig.dart';
 import '../../../support/rigs/profile_tablet_rig.dart';
 
-// The phone's floating button follows the page (final polish 6a): Plans
-// starts a plan, and a community posts there. Lists has an inline New List button.
+// The phone's floating button follows the page (final polish 6a): a
+// community posts there. Plans has New plan in its header. Lists has an inline New List button.
 // The Communities directory has a Create card. A profile, a community's members and the create
 // form have none. Home's New post and Messages' New message are covered by
 // main_shell_layout_test and conversations_screen_test. Each page runs
@@ -29,15 +29,12 @@ String? _fabTooltip(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('Plans: New plan, which opens the form', (tester) async {
+  testWidgets('Plans: none; New plan is in the header', (tester) async {
     final rig = PlansTabletRig();
     await rig.pump(tester, width: _phone);
 
-    expect(_fabTooltip(tester), 'New plan');
-    // The header leaves its own New plan out on a phone.
-    expect(find.byTooltip('New plan'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('New plan'));
+    expect(_fabTooltip(tester), isNull);
+    await tester.tap(find.text('New plan'));
     await tester.pumpAndSettle();
     expect(find.text('New plan stub'), findsOneWidget);
   });

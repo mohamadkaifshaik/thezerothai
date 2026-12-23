@@ -159,8 +159,8 @@ class ShellGeometry extends InheritedWidget {
   /// the safe area, one centred row of the extended rail ([railWidth]), then
   /// the [master] pane (350, Settings), the column (at most 600, taking what
   /// is left) and, without a master pane, the [side] column (24 + 350).
-  /// [textDirection] decides which side is leading: the rail sits there.
-  /// The rect spans the safe area's height.
+  /// A [wide] page takes the side column's room too. [textDirection] decides
+  /// which side is leading: the rail sits there. The rect spans the safe area's height.
   /// The narrowest desktop window that fits a master pane and the side
   /// column together: the extended rail, the 350 dp pane, a full 600 dp
   /// column and the 24 + 350 dp side column (1,580 dp). Messages keeps the
@@ -178,6 +178,7 @@ class ShellGeometry extends InheritedWidget {
     required bool master,
     required bool side,
     bool sideBesideMaster = false,
+    bool wide = false,
     double railWidth = AppSize.railExtended,
     TextDirection textDirection = TextDirection.ltr,
   }) {
@@ -186,7 +187,10 @@ class ShellGeometry extends InheritedWidget {
     final after = side && (!master || sideBesideMaster)
         ? AppSpacing.lg + AppSize.sideColumn
         : 0.0;
-    final column = (inner - before - after).clamp(0.0, AppSize.contentMax);
+    final column = (inner - before - after).clamp(
+      0.0,
+      wide ? AppSize.widePage : AppSize.contentMax,
+    );
     // `MainAxisAlignment.center`: the free space is split on both ends.
     final lead = math.max(0.0, (inner - before - column - after) / 2);
     final left = textDirection == TextDirection.ltr
