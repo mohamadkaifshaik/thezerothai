@@ -50,7 +50,7 @@ abstract final class AppPhotoPanel {
   static const Color replyField = Color(0xFF202327);
 
   /// X's grey pills and circles on the phone viewer (sampled on the device):
-  /// the action pills, the Follow pill.
+  /// the round controls, the Follow pill.
   static const Color pill = Color(0xFF1A2127);
 
   /// X's reply bar under the phone viewer (sampled on the device).
@@ -87,7 +87,7 @@ abstract final class AppPhotoPanel {
   static const double replyFieldHeight = 40;
   static const double actionIcon = AppIconSize.actionViewer;
 
-  /// The phone viewer's action pills and circles (X): 40 dp tall.
+  /// The round "2x" badge while a hold speeds a video up (X): 40 dp.
   static const double pillHeight = 40.0;
 }
 
@@ -161,7 +161,29 @@ abstract final class AppPostsLayout {
 
   /// The pearl wash behind them, over the black stage.
   static const double photoButtonTint = 0.12;
+
+  /// Behind the controls over a photo on a phone held sideways.
   static const double photoScrimTopHeight = 120;
+
+  /// Tablet and desktop: the row of controls over the photo or video, the
+  /// least window height that has room for it and the thumbnails (under it is
+  /// a phone on its side), and the photo's side margins while the post is
+  /// hidden, clear of the arrows.
+  static const double viewerBar = 68;
+  static const double viewerMinHeight = 480;
+  static const double viewerSideMargin = 80;
+  static const double viewerArrow = 48;
+
+  /// The thumbnails under the photo, and in the one row that is left while
+  /// the post is hidden.
+  static const double viewerThumb = 52;
+  static const double viewerThumbRow = 48;
+  static const double viewerAltCardMax = 460;
+
+  /// The post beside the photo or video.
+  static const double viewerPaneTablet = 344;
+  static const double viewerPaneDesktop = 384;
+  static const double viewerPaneMaxShare = 0.4;
 
   /// The phone viewer: where its round Close and More options sit in the
   /// safe area's top corners (10 dp down; 20 dp in, as on X).

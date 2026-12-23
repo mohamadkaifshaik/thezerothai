@@ -16,7 +16,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/media/media_prefetch.dart';
 import '../../../../shared/widgets/post/media/post_media.dart'
     show postPhotoHeroTag;
-import '../../../../core/widgets/layout/tablet_layout.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
@@ -35,6 +34,8 @@ import '../../domain/composer_attachment_rules.dart' show kFeatureGif;
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_pickers.dart';
 import '../thread/post_detail_screen.dart';
+import 'viewer_post_pane.dart';
+import 'viewer_wide_chrome.dart';
 import 'post_video_viewer.dart';
 import 'viewer_display_mode.dart';
 import 'viewer_decode.dart';
@@ -303,8 +304,8 @@ void closePostPhoto(BuildContext context, String postId) {
   }
 }
 
-/// The top-start close/back button of the photo and video viewers: a round
-/// grey back-arrow pill on phones, and a pearl-wash close button on wider
+/// The top-start close/back button of the photo and video viewers, a round
+/// grey pill: a back arrow on phones, a cross in the top row of wider
 /// windows.
 class PhotoCloseButton extends StatelessWidget {
   const PhotoCloseButton({
@@ -322,7 +323,12 @@ class PhotoCloseButton extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: phone
         ? kPhotoPhoneHeaderPadding
-        : const EdgeInsets.all(AppSpacing.sm),
+        : EdgeInsets.symmetric(
+            horizontal:
+                viewerBarPadding(MediaQuery.sizeOf(context).width) -
+                kPhotoTapInset,
+            vertical: (AppPostsLayout.viewerBar - AppSpacing.minTapTarget) / 2,
+          ),
     child: _PhotoButton(
       tooltip: tooltip,
       onPressed: onPressed,
@@ -335,20 +341,18 @@ class PhotoCloseButton extends StatelessWidget {
               color: AppColors.onPhotoBackground,
             )
           : null,
-      fill: phone ? AppPhotoPanel.pill : null,
     ),
   );
 }
 
-/// A round control over the black stage: a pearl wash (or [fill]) and a
-/// white glyph (the PostPhoto designs).
+/// A round grey control over the black stage, with a white glyph.
 class _PhotoButton extends StatelessWidget {
   const _PhotoButton({
     required this.tooltip,
     required this.onPressed,
     required this.icon,
     this.glyph,
-    this.fill,
+    this.size = AppPostsLayout.photoButton,
   });
 
   final String tooltip;
@@ -357,9 +361,7 @@ class _PhotoButton extends StatelessWidget {
 
   /// Drawn instead of [icon] (the phone's Dz glyphs).
   final Widget? glyph;
-
-  /// The circle's colour instead of the pearl wash (X's grey on phones).
-  final Color? fill;
+  final double size;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -367,52 +369,17 @@ class _PhotoButton extends StatelessWidget {
     onPressed: onPressed,
     icon: glyph ?? Icon(icon),
     style: IconButton.styleFrom(
-      minimumSize: const Size.square(AppPostsLayout.photoButton),
-      backgroundColor:
-          fill ??
-          AppColors.onPhotoBackground.withValues(
-            alpha: AppPostsLayout.photoButtonTint,
-          ),
+      minimumSize: Size.square(size),
+      backgroundColor: AppPhotoPanel.pill,
       foregroundColor: AppColors.onPhotoBackground,
-    ),
-  );
-}
-
-/// "2 / 3" in a pill at the top centre of the stage (tablet and desktop).
-class _PhotoCounter extends StatelessWidget {
-  const _PhotoCounter({required this.index, required this.count});
-
-  final int index;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: AppColors.onPhotoBackground.withValues(
-        alpha: AppPostsLayout.photoButtonTint,
-      ),
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs + 2,
-      ),
-      child: Text(
-        '$index / $count',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: AppColors.onPhotoBackground,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
     ),
   );
 }
 
 /// The full-screen photo stage and chrome used by [PostPhotoScreen] and
 /// Explore's viewer: zoomable photos, horizontal gallery paging, thumbnail
-/// strip (phone) or arrows/counter/details pane (wide), More menu, long-press
-/// actions sheet, and [PhotoBottomPanel].
+/// strip, ALT and More menu; on a phone the long-press actions sheet and
+/// [PhotoBottomPanel], wider the arrows, the counter and the post beside it.
 class PostPhotoViewer extends StatefulWidget {
   const PostPhotoViewer({
     super.key,
@@ -426,6 +393,7 @@ class PostPhotoViewer extends StatefulWidget {
     this.onClose,
     this.enableHero = true,
     this.onZoomChanged,
+    this.label,
   });
   final pb.PostView view;
 
@@ -457,6 +425,10 @@ class PostPhotoViewer extends StatefulWidget {
   /// Called when the active photo enters or leaves zoomed state.
   final ValueChanged<bool>? onZoomChanged;
 
+  /// Stands in the top row beside the counter on tablets and desktop (which
+  /// Explore feed the post came from).
+  final Widget? label;
+
   @override
   State<PostPhotoViewer> createState() => _PostPhotoViewerState();
 }
@@ -465,10 +437,13 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     with SingleTickerProviderStateMixin {
   /// The height the bottom panel (with the dots and the safe area under it)
   /// takes while it is shown; the photo is contained in the area above it,
-  /// as on X. Zero without a panel (the details pane, or controls hidden).
+  /// as on X.
   final _panelInset = ValueNotifier<double>(0);
 
   bool _showDetails = true;
+
+  /// Tablets and desktop: ALT is on, for every photo that has alt text.
+  bool _altShown = false;
   bool _zoomed = false;
 
   /// The photo is being loaded for Post Photo or Share: another hold (and
@@ -632,32 +607,35 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     if (!mounted || action == null || _busy) return;
     switch (action) {
       case PhotoSheetAction.post:
-        await _withPhotoBytes(item, (bytes) {
-          // The viewer stays mounted under the composer, so its restore on
-          // leaving does not run: bring the controls, and with them the
-          // system bars, back before the composer shows.
-          widget.chrome.value = true;
-          unawaited(
-            this.context.push(
-              AppRouter.composePath,
-              extra: ComposePhotoSeed(bytes),
-            ),
-          );
-        });
+        await _postPhoto(item);
       case PhotoSheetAction.save:
         await _save(item);
       case PhotoSheetAction.share:
-        // The viewer's rect: an iPad in a narrow window is a "phone" here,
-        // and its share popover needs an anchor.
-        final box = this.context.findRenderObject() as RenderBox?;
-        final anchor = box != null && box.hasSize
-            ? box.localToGlobal(Offset.zero) & box.size
-            : null;
-        await _withPhotoBytes(
-          item,
-          (bytes) => widget.photoIo.share(bytes, anchor: anchor),
-        );
+        await _share(item);
     }
+  }
+
+  Future<void> _postPhoto(common.MediaRef item) =>
+      _withPhotoBytes(item, (bytes) {
+        // The viewer stays mounted under the composer, so its restore on
+        // leaving does not run: bring the controls, and with them the system
+        // bars, back before the composer shows.
+        widget.chrome.value = true;
+        unawaited(
+          context.push(AppRouter.composePath, extra: ComposePhotoSeed(bytes)),
+        );
+      });
+
+  Future<void> _share(common.MediaRef item) {
+    // The viewer's rect: an iPad's share popover needs an anchor.
+    final box = context.findRenderObject() as RenderBox?;
+    final anchor = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    return _withPhotoBytes(
+      item,
+      (bytes) => widget.photoIo.share(bytes, anchor: anchor),
+    );
   }
 
   /// Post Photo and Share: hands the photo's bytes to [use]. When they can't
@@ -681,15 +659,8 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     }
   }
 
-  /// The details pane's width outside the tablet layout (and its cap on
-  /// it).
-  static const double _paneWidth = 380;
-
-  /// The viewer width the pane needs outside the tablet layout.
-  static const double _legacyPaneFrom = 1000;
-
-  /// Band A of the tablet layout: the post and its replies in a side sheet
-  /// (code SS) over the photo, instead of a page pushed over it.
+  /// Without room for the pane: the post and its replies in a side sheet over
+  /// the photo, instead of a page pushed over it.
   void _showPostSheet(BuildContext context) => showAppSideSheet<void>(
     context: context,
     semanticLabel: 'Post',
@@ -714,18 +685,22 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     }
   }
 
-  /// The ⋮ menu's Save photo: the photo's bytes to the gallery, and a
-  /// snackbar either way, also when the viewer was closed meanwhile (the
+  /// The ⋮ menu's Save photo: the photo's bytes to the gallery (a browser
+  /// downloads them), and a snackbar either way, also when the viewer was closed meanwhile (the
   /// messenger is the app's, above the viewer).
   Future<void> _save(common.MediaRef item) async {
     final messenger = ScaffoldMessenger.of(context);
-    var message = 'Saved to gallery.';
+    final io = widget.photoIo;
+    final download = !widget.canSave && io.canDownload;
+    var message = download ? 'Photo downloaded.' : 'Saved to gallery.';
     try {
-      final bytes = await widget.photoIo.bytesOf(item.url);
+      final bytes = await io.bytesOf(item.url);
       // Awaited inside the try: `save` may also throw before its future.
-      await widget.photoIo.save(bytes);
+      await (download ? io.download(bytes) : io.save(bytes));
     } on Object {
-      message = 'Could not save the photo to your gallery.';
+      message = download
+          ? 'Could not download the photo.'
+          : 'Could not save the photo to your gallery.';
     }
     messenger.showAppSnack(message);
   }
@@ -812,172 +787,279 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     _prefetchAdjacent(page);
   }
 
-  /// Everything that sits over the picture and hides on a tap: the top
-  /// scrim, previous/next, the post button, the counter and the bottom
-  /// panel (author, text, actions, reply bar; beside the details pane it is
-  /// not shown, the pane holds the same). A phone (X's phone app) has none
-  /// of the scrim, arrows, post button or counter: More options (Save photo,
-  /// View post) at the top end, across from the screen's Close, and the
-  /// phone panel with the gallery's thumbnail strip.
-  Widget _chromeLayer(
+  /// The bottom of the controls: reports its height, so the photo can keep
+  /// clear of it.
+  Widget _bottom(Widget child) => Align(
+    // Keyed: the arrows before it come and go (zoom, gallery ends) and must
+    // not take over its element.
+    key: const ValueKey('photo-panel'),
+    alignment: Alignment.bottomCenter,
+    child: _SizeReporter(
+      onHeight: (height) =>
+          _panelInset.value = height + MediaQuery.paddingOf(context).bottom,
+      onGone: () {
+        if (mounted) _panelInset.value = 0;
+      },
+      child: child,
+    ),
+  );
+
+  void _viewPost() =>
+      unawaited(context.push(AppRouter.postPath(widget.view.post.postId)));
+
+  /// A phone's controls (X's phone app), over the photo: More options (Save
+  /// photo, View post) at the top end, across from the screen's Close, and
+  /// the panel with the gallery's thumbnail strip. No arrows or counter: the
+  /// strip and swiping turn the page.
+  Widget _phoneControls(List<common.MediaRef> media, bool engagement) {
+    final item = media[_currentIndex - 1];
+    return SafeArea(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Padding(
+              padding: kPhotoPhoneHeaderPadding,
+              child: PhotoMoreMenu(
+                onViewPost: _viewPost,
+                // A GIF is shown as a still frame: no saving one frame of an
+                // animation.
+                onSave: widget.canSave && item.contentType != kGifContentType
+                    ? () => unawaited(_save(item))
+                    : null,
+              ),
+            ),
+          ),
+          _bottom(
+            PhotoBottomPanel(
+              view: widget.view,
+              engagement: engagement,
+              phone: true,
+              altText: item.altText,
+              strip: media.length > 1 && !_zoomed
+                  ? PhotoThumbStrip(
+                      media: media,
+                      current: _currentIndex - 1,
+                      onSelect: (i) => _move(i - (_currentIndex - 1)),
+                    )
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tablets and desktop: everything stands around the photo and only the
+  /// two arrows on it. The top row holds the counter, ALT, More options and
+  /// Hide or Show post; under the photo are the alt text while ALT is on and
+  /// the thumbnails, then what the post beside it ([pane]) would show: one
+  /// row while that is hidden, the panel where a window has no room for it.
+  Widget _wideControls(
     BuildContext context, {
     required List<common.MediaRef> media,
-    required bool wide,
-    required bool sheet,
-    required double window,
+    required bool pane,
     required bool engagement,
   }) {
-    final captionShown = !(wide && _showDetails);
-    final phone = window < AppBreakpoints.mobile;
     final item = media[_currentIndex - 1];
+    final options = _sheetFor(context, item);
+    final still = item.contentType == kGifContentType;
+    final canSave = widget.canSave || widget.photoIo.canDownload;
+    final alt = item.altText.trim();
     // The pages run with the reading direction (the PageView mirrors in a
     // right-to-left language), so Previous sits at the start and its chevron
     // points toward the start.
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    Widget arrow(String tooltip, int offset, IconData icon) => Align(
+      alignment: offset < 0
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.smd),
+        child: _PhotoButton(
+          tooltip: tooltip,
+          onPressed: () => _move(offset),
+          icon: icon,
+          size: AppPostsLayout.viewerArrow,
+        ),
+      ),
+    );
+    final hidden = pane && !_showDetails;
+    // A phone on its side has no height for the thumbnails.
+    final strip = media.length > 1 && !_short(context)
+        ? PhotoThumbStrip(
+            media: media,
+            current: _currentIndex - 1,
+            onSelect: (i) => _move(i - (_currentIndex - 1)),
+            thumb: hidden
+                ? AppPostsLayout.viewerThumbRow
+                : AppPostsLayout.viewerThumb,
+          )
+        : null;
+    final controls = SafeArea(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!_zoomed && _currentIndex > 1)
+            arrow(
+              'Previous image',
+              -1,
+              rtl ? Icons.chevron_right : Icons.chevron_left,
+            ),
+          if (!_zoomed && _currentIndex < media.length)
+            arrow(
+              'Next image',
+              1,
+              rtl ? Icons.chevron_left : Icons.chevron_right,
+            ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ViewerTopBar(
+              title: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.smd,
+                children: [
+                  ?widget.label,
+                  if (media.length > 1)
+                    ViewerCounter(index: _currentIndex, count: media.length),
+                ],
+              ),
+              actions: [
+                if (alt.isNotEmpty)
+                  AltChip(
+                    shown: _altShown,
+                    onPressed: () => setState(() => _altShown = !_altShown),
+                  ),
+                PhotoMoreMenu(
+                  onViewPost: _viewPost,
+                  onSave: canSave && !still
+                      ? () => unawaited(_save(item))
+                      : null,
+                  onPost: options?.post ?? false
+                      ? () => unawaited(_postPhoto(item))
+                      : null,
+                  onShare: options?.share ?? false
+                      ? () => unawaited(_share(item))
+                      : null,
+                ),
+              ],
+              post: ViewerPostButton(
+                shown: pane && _showDetails,
+                onPressed: () => pane
+                    ? setState(() => _showDetails = !_showDetails)
+                    : _showPostSheet(context),
+              ),
+            ),
+          ),
+          _bottom(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_altShown && alt.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppPostsLayout.viewerAltCardMax,
+                      ),
+                      child: AltCard(text: alt),
+                    ),
+                  ),
+                if (strip != null && !hidden)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.smd,
+                    ),
+                    child: strip,
+                  ),
+                if (hidden)
+                  ViewerPostRow(
+                    view: widget.view,
+                    engagement: engagement,
+                    middle: strip == null
+                        ? null
+                        : SizedBox(
+                            width: math.min(
+                              media.length * strip.box,
+                              MediaQuery.sizeOf(context).width / 3,
+                            ),
+                            child: strip,
+                          ),
+                  )
+                else if (!pane)
+                  PhotoBottomPanel(view: widget.view, engagement: engagement),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!_short(context)) return controls;
+    // The top row is over the photo here: a scrim, so white reads on any.
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Light scrims so white controls read over any photo (the phone's
-        // round buttons have their own grey).
-        if (!phone)
-          const PositionedDirectional(
-            top: 0,
-            start: 0,
-            end: 0,
-            height: AppPostsLayout.photoScrimTopHeight,
-            child: IgnorePointer(
-              child: _Scrim(gradient: AppGradients.photoScrimTop),
+        const Align(
+          alignment: Alignment.topCenter,
+          child: IgnorePointer(
+            child: SizedBox(
+              height: AppPostsLayout.photoScrimTopHeight,
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppGradients.photoScrimTop),
+              ),
             ),
           ),
-        SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // The phone has no arrows (X): the strip and swiping turn the
-              // page.
-              if (!phone && !_zoomed && _currentIndex > 1)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.smd),
-                    child: _PhotoButton(
-                      tooltip: 'Previous image',
-                      onPressed: () => _move(-1),
-                      icon: rtl ? Icons.chevron_right : Icons.chevron_left,
-                    ),
-                  ),
-                ),
-              if (!phone && !_zoomed && _currentIndex < media.length)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.smd),
-                    child: _PhotoButton(
-                      tooltip: 'Next image',
-                      onPressed: () => _move(1),
-                      icon: rtl ? Icons.chevron_left : Icons.chevron_right,
-                    ),
-                  ),
-                ),
-              if (phone)
-                Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Padding(
-                    padding: kPhotoPhoneHeaderPadding,
-                    child: PhotoMoreMenu(
-                      onViewPost: () => context.push(
-                        AppRouter.postPath(widget.view.post.postId),
-                      ),
-                      // A GIF is shown as a still frame: no saving one frame
-                      // of an animation.
-                      onSave:
-                          widget.canSave && item.contentType != kGifContentType
-                          ? () => unawaited(_save(item))
-                          : null,
-                    ),
-                  ),
-                ),
-              if (!phone) ...[
-                PositionedDirectional(
-                  top: AppSpacing.sm,
-                  end: AppSpacing.sm,
-                  child: _PhotoButton(
-                    tooltip: wide
-                        ? (_showDetails ? 'Hide post' : 'Show post')
-                        : sheet
-                        ? 'Show post'
-                        : 'View post',
-                    onPressed: () => wide
-                        ? setState(() => _showDetails = !_showDetails)
-                        : sheet
-                        ? _showPostSheet(context)
-                        : context.push(
-                            AppRouter.postPath(widget.view.post.postId),
-                          ),
-                    icon: wide && _showDetails
-                        ? Icons.chevron_right
-                        : Icons.open_in_new,
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.md),
-                    child: _PhotoCounter(
-                      index: _currentIndex,
-                      count: media.length,
-                    ),
-                  ),
-                ),
-              ],
-              if (captionShown)
-                Align(
-                  // Keyed: the arrows before it come and go (zoom, gallery
-                  // ends) and must not take over its element.
-                  key: const ValueKey('photo-panel'),
-                  alignment: Alignment.bottomCenter,
-                  child: _SizeReporter(
-                    onHeight: (height) => _panelInset.value =
-                        height + MediaQuery.paddingOf(context).bottom,
-                    onGone: () {
-                      if (mounted) _panelInset.value = 0;
-                    },
-                    child: PhotoBottomPanel(
-                      view: widget.view,
-                      engagement: engagement,
-                      phone: phone,
-                      altText: item.altText,
-                      strip: phone && media.length > 1 && !_zoomed
-                          ? PhotoThumbStrip(
-                              media: media,
-                              current: _currentIndex - 1,
-                              onSelect: (i) => _move(i - (_currentIndex - 1)),
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-            ],
-          ),
         ),
+        controls,
       ],
     );
   }
 
-  Widget _abovePanel(Widget content) => ListenableBuilder(
-    listenable: Listenable.merge([_panelInset, widget.chrome]),
-    builder: (context, child) => AnimatedPadding(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.chromeFade,
-      curve: Curves.easeOut,
-      padding: EdgeInsets.only(
-        bottom: widget.chrome.value ? _panelInset.value : 0,
-      ),
-      child: child,
-    ),
-    child: content,
-  );
+  /// A phone on its side: as wide as a tablet, but the photo keeps the whole
+  /// height.
+  bool _short(BuildContext context) =>
+      MediaQuery.sizeOf(context).height < AppPostsLayout.viewerMinHeight;
+
+  /// Tablets and desktop: the photo in the space the controls leave, and the
+  /// whole area while they are hidden.
+  Widget _betweenControls(BuildContext context, Widget content) =>
+      ListenableBuilder(
+        listenable: Listenable.merge([_panelInset, widget.chrome]),
+        builder: (context, child) => AnimatedPadding(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.chromeFade,
+          curve: Curves.easeOut,
+          padding: !widget.chrome.value
+              ? EdgeInsets.zero
+              : EdgeInsets.only(
+                  top: _short(context)
+                      ? 0
+                      : MediaQuery.paddingOf(context).top +
+                            AppPostsLayout.viewerBar,
+                  bottom: _panelInset.value,
+                  left: _sideMargin(context),
+                  right: _sideMargin(context),
+                ),
+          child: child,
+        ),
+        child: content,
+      );
+
+  /// Room for the arrows beside the photo while the post is hidden.
+  double _sideMargin(BuildContext context) =>
+      _hasPane(context) && !_showDetails ? AppPostsLayout.viewerSideMargin : 0;
+
+  bool _hasPane(BuildContext context) =>
+      ViewerPostPane.widthFor(MediaQuery.sizeOf(context).width) != null;
 
   Widget _page(BuildContext context, int i, List<common.MediaRef> media) {
     final item = media[i];
@@ -1069,9 +1151,8 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         },
         // On a phone (X) the photo always takes the whole screen, under the
         // controls, so hiding them does not move it; a swipe to close
-        // carries it. Wider, it sits in the area above the panel while the
-        // controls are shown and takes the whole screen when they are
-        // hidden.
+        // carries it. Wider, it sits between the controls while they are
+        // shown and takes the whole area when they are hidden.
         child: phone
             ? (widget.dismiss == null
                   ? photo
@@ -1083,7 +1164,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
                         child: photo,
                       ),
                     ))
-            : _abovePanel(photo),
+            : _betweenControls(context, photo),
       );
     }
 
@@ -1106,97 +1187,104 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         ),
       );
     }
-    // The tablet layout (both flags, 600-1199dp) decides on the window width:
-    // the details pane from 840dp (band B), `min(380, 0.4 * W)` wide; below it
-    // (band A) "Show post" opens the details in a side sheet. Elsewhere today's
-    // rule: the pane from 1000dp of the viewer's width, 380 wide, and "View
-    // post" pushes the post (phones, desktop: ruling R-1).
-    final tablet = tabletLayoutAt(context);
+    // The window decides, not the viewer's own box: under 600 dp the phone's
+    // controls; from 840 dp the post stands beside the photo; between them
+    // "Show post" opens it in a side sheet.
     final window = MediaQuery.sizeOf(context).width;
+    final phone = window < AppBreakpoints.mobile;
+    final paneWidth = ViewerPostPane.widthFor(window);
     final engagement = isFeatureEnabled(context, kFeatureEngagement);
-    // The arrow keys follow the pages, which mirror in a right-to-left
-    // language: the left arrow then moves to the next image.
-    final dir = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-dir),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(dir),
-      },
-      child: Focus(
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = tablet
-                ? window >= AppBreakpoints.expanded
-                : constraints.maxWidth >= _legacyPaneFrom;
-            final paneWidth = tablet
-                ? math.min(_paneWidth, window * .4)
-                : _paneWidth;
-            final sheet = tablet && !wide;
-            final chromeChild = _ChromeFade(
-              chrome: widget.chrome,
-              child: _chromeLayer(
-                context,
-                media: media,
-                wide: wide,
-                sheet: sheet,
-                window: window,
-                engagement: engagement,
-              ),
-            );
-            return Row(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      // The picture fills the whole area, edge to edge.
-                      Positioned.fill(
-                        // A mouse drag is turned into a page drag here: the
-                        // zoom area's gesture claims it first otherwise.
-                        child: Listener(
-                          onPointerDown: _mouseDown,
-                          onPointerMove: _mouseMove,
-                          onPointerUp: _mouseEnd,
-                          onPointerCancel: _mouseEnd,
-                          child: PageView.builder(
-                            controller: _pages,
-                            physics: _zoomed
-                                ? const NeverScrollableScrollPhysics()
-                                : const PageScrollPhysics(),
-                            itemCount: media.length,
-                            onPageChanged: _onPage,
-                            itemBuilder: (context, i) =>
-                                _page(context, i, media),
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: widget.dismiss == null
-                            ? chromeChild
-                            : _DismissFade(
-                                dismiss: widget.dismiss!,
-                                child: chromeChild,
-                              ),
-                      ),
-                    ],
-                  ),
+    final controls = _ChromeFade(
+      chrome: widget.chrome,
+      child: phone
+          ? _phoneControls(media, engagement)
+          : Theme(
+              data: appViewerTheme,
+              child: Builder(
+                builder: (context) => _wideControls(
+                  context,
+                  media: media,
+                  pane: paneWidth != null,
+                  engagement: engagement,
                 ),
-                if (wide && _showDetails)
-                  _SlidingPane(
-                    chrome: widget.chrome,
-                    width: paneWidth,
-                    child: SafeArea(
-                      left: false,
-                      child: PostDetailScreen(postId: widget.view.post.postId),
+              ),
+            ),
+    );
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) => _onKey(context, event),
+      child: Row(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                // The picture fills the whole area, edge to edge.
+                Positioned.fill(
+                  // A mouse drag is turned into a page drag here: the zoom
+                  // area's gesture claims it first otherwise.
+                  child: Listener(
+                    onPointerDown: _mouseDown,
+                    onPointerMove: _mouseMove,
+                    onPointerUp: _mouseEnd,
+                    onPointerCancel: _mouseEnd,
+                    child: PageView.builder(
+                      controller: _pages,
+                      physics: _zoomed
+                          ? const NeverScrollableScrollPhysics()
+                          : const PageScrollPhysics(),
+                      itemCount: media.length,
+                      onPageChanged: _onPage,
+                      itemBuilder: (context, i) => _page(context, i, media),
                     ),
                   ),
+                ),
+                Positioned.fill(
+                  child: widget.dismiss == null
+                      ? controls
+                      : _DismissFade(dismiss: widget.dismiss!, child: controls),
+                ),
               ],
-            );
-          },
-        ),
+            ),
+          ),
+          if (paneWidth != null && _showDetails)
+            _SlidingPane(
+              chrome: widget.chrome,
+              width: paneWidth,
+              child: SafeArea(
+                left: false,
+                child: ViewerPostPane(
+                  postId: widget.view.post.postId,
+                  width: paneWidth,
+                ),
+              ),
+            ),
+        ],
       ),
     );
+  }
+
+  /// Escape closes the viewer; the arrow keys turn the page, but not while a
+  /// reply is typed beside the photo (they move its caret).
+  KeyEventResult _onKey(BuildContext context, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      _close();
+      return KeyEventResult.handled;
+    }
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      _ => 0,
+    };
+    final typing =
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null;
+    if (step == 0 || typing) return KeyEventResult.ignored;
+    // The pages mirror in a right-to-left language: the left arrow then moves
+    // to the next image.
+    _move(Directionality.of(context) == TextDirection.rtl ? -step : step);
+    return KeyEventResult.handled;
   }
 }
 
@@ -1252,17 +1340,6 @@ class _SizeReporterState extends State<_SizeReporter> {
       child: SizeChangedLayoutNotifier(child: widget.child),
     );
   }
-}
-
-/// A dark gradient behind the top or bottom controls.
-class _Scrim extends StatelessWidget {
-  const _Scrim({required this.gradient});
-
-  final Gradient gradient;
-
-  @override
-  Widget build(BuildContext context) =>
-      DecoratedBox(decoration: BoxDecoration(gradient: gradient));
 }
 
 /// The details pane beside the photo. It is part of the controls: while they

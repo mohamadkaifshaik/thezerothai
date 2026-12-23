@@ -414,6 +414,24 @@ void main() {
       }
     });
 
+    testWidgets('a photo on a wide window has its source in the top row, off '
+        'the photo and the post', (tester) async {
+      await pumpApp(
+        tester,
+        items: _items(3),
+        openAt: 0,
+        size: const Size(1024, 768),
+      );
+      final label = tester.getRect(source());
+      final close = tester.getRect(find.byTooltip('Back'));
+      expect(label.center.dy, closeTo(close.center.dy, 1));
+      expect(label.left, greaterThan(close.right));
+      expect(
+        label.right,
+        lessThan(tester.getRect(find.text('Hide post')).left),
+      );
+    });
+
     testWidgets('the grid tile and the preview show no source label', (
       tester,
     ) async {

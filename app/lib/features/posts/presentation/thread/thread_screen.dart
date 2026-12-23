@@ -173,9 +173,13 @@ class ThreadScreen extends StatelessWidget {
     super.key,
     required this.postId,
     required this.fallbackBuilder,
+    this.inViewer = false,
   });
 
   final String postId;
+
+  /// See `PostDetailScreen.inViewer`.
+  final bool inViewer;
 
   /// The pre-replies post screen, used when replies are unavailable.
   final WidgetBuilder fallbackBuilder;
@@ -229,7 +233,7 @@ class ThreadScreen extends StatelessWidget {
           ),
         ),
       ],
-      child: _ThreadView(fallbackBuilder: fallbackBuilder),
+      child: _ThreadView(fallbackBuilder: fallbackBuilder, inViewer: inViewer),
     );
   }
 }

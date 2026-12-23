@@ -8,10 +8,11 @@ import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;
 
-/// The tap box of one thumbnail; neighbouring boxes touch.
-const double _kBox = 48;
+/// How much larger a thumbnail's tap box is than the thumbnail; neighbouring
+/// boxes touch.
+const double _kBoxInset = 8;
 
-/// The drawn thumbnail inside its box.
+/// The drawn thumbnail on a phone.
 const double _kThumb = 40;
 
 const double _kRadius = 4;
@@ -27,12 +28,16 @@ const double _kDimmed = 0.5;
 /// The row scrolls. Its side padding is half the width less half a box, so
 /// item `i` is centred at scroll offset `i * 48`: it opens there and moves
 /// there when [current] changes (a jump under reduced motion).
+///
+/// Tablets and desktop pass their own [thumb]: the current one then has a
+/// white ring, and thumbnails that all fit stand still in the middle.
 class PhotoThumbStrip extends StatefulWidget {
   const PhotoThumbStrip({
     super.key,
     required this.media,
     required this.current,
     required this.onSelect,
+    this.thumb,
   });
 
   final List<common.MediaRef> media;
@@ -42,20 +47,26 @@ class PhotoThumbStrip extends StatefulWidget {
 
   final ValueChanged<int> onSelect;
 
+  /// The size of a thumbnail on tablets and desktop; null on a phone.
+  final double? thumb;
+
+  /// The size of one tap box.
+  double get box => (thumb ?? _kThumb) + _kBoxInset;
+
   @override
   State<PhotoThumbStrip> createState() => _PhotoThumbStripState();
 }
 
 class _PhotoThumbStripState extends State<PhotoThumbStrip> {
   late final ScrollController _scroll = ScrollController(
-    initialScrollOffset: widget.current * _kBox,
+    initialScrollOffset: widget.current * widget.box,
   );
 
   @override
   void didUpdateWidget(PhotoThumbStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.current == oldWidget.current || !_scroll.hasClients) return;
-    final target = widget.current * _kBox;
+    final target = widget.current * widget.box;
     if (MediaQuery.disableAnimationsOf(context)) {
       _scroll.jumpTo(target);
     } else {
@@ -76,32 +87,48 @@ class _PhotoThumbStripState extends State<PhotoThumbStrip> {
   @override
   Widget build(BuildContext context) {
     final media = widget.media;
+    final box = widget.box;
     return SizedBox(
-      height: _kBox,
+      height: box,
       child: LayoutBuilder(
-        builder: (context, constraints) => ListView.builder(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          itemExtent: _kBox,
-          padding: EdgeInsets.symmetric(
-            horizontal: math.max(0, (constraints.maxWidth - _kBox) / 2),
-          ),
-          itemCount: media.length,
-          itemBuilder: (context, i) => _Thumb(
+        builder: (context, constraints) {
+          Widget thumb(int i) => _Thumb(
             key: ValueKey('photo-thumb-$i'),
             item: media[i],
             index: i,
             count: media.length,
             selected: i == widget.current,
             onTap: () => widget.onSelect(i),
-          ),
-        ),
+            size: widget.thumb ?? _kThumb,
+            ringed: widget.thumb != null,
+          );
+          if (widget.thumb != null &&
+              media.length * box <= constraints.maxWidth) {
+            return Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [for (var i = 0; i < media.length; i++) thumb(i)],
+              ),
+            );
+          }
+          return ListView.builder(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            itemExtent: box,
+            padding: EdgeInsets.symmetric(
+              horizontal: math.max(0, (constraints.maxWidth - box) / 2),
+            ),
+            itemCount: media.length,
+            itemBuilder: (context, i) => thumb(i),
+          );
+        },
       ),
     );
   }
 }
 
-/// One 48 dp tap box holding the 40 dp rounded thumbnail.
+/// One tap box holding the rounded thumbnail of [size], with a white ring
+/// around the selected one when [ringed].
 class _Thumb extends StatelessWidget {
   const _Thumb({
     super.key,
@@ -110,6 +137,8 @@ class _Thumb extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
+    required this.size,
+    required this.ringed,
   });
 
   final common.MediaRef item;
@@ -117,6 +146,8 @@ class _Thumb extends StatelessWidget {
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final double size;
+  final bool ringed;
 
   /// The still to draw: the thumbnail, else (for a photo) the photo itself.
   /// A GIF or a video without a still draws nothing rather than the moving
@@ -144,20 +175,33 @@ class _Thumb extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox.square(
-          dimension: _kBox,
-          child: Center(
+          dimension: size + _kBoxInset,
+          child: Container(
+            alignment: Alignment.center,
+            margin: const EdgeInsets.all(1),
+            foregroundDecoration: ringed && selected
+                ? BoxDecoration(
+                    border: Border.all(
+                      color: AppColors.onPhotoBackground,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.thumb),
+                  )
+                : null,
             child: Opacity(
               opacity: selected ? 1 : _kDimmed,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(_kRadius),
+                borderRadius: BorderRadius.circular(
+                  ringed ? AppRadius.tag : _kRadius,
+                ),
                 child: SizedBox.square(
-                  dimension: _kThumb,
+                  dimension: size,
                   child: url.isEmpty
                       ? square
                       : AppNetworkImage(
                           url,
                           decodeWidth:
-                              (_kThumb * MediaQuery.devicePixelRatioOf(context))
+                              (size * MediaQuery.devicePixelRatioOf(context))
                                   .round(),
                           placeholder: square,
                           errorBuilder: (_) => square,

@@ -35,15 +35,15 @@ import '../../../../core/session/user_ids.dart';
 
 /// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
 /// box.
-const double _kTapInset =
+const double kPhotoTapInset =
     (AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2;
 
 /// The phone viewers' padding around their round top controls' 48 dp boxes
 /// (Close and More options), at the top corners of the safe area: it takes
-/// [_kTapInset] off so the circles land on X's edges (20 dp in, 10 dp down).
+/// [kPhotoTapInset] off so the circles land on X's edges (20 dp in, 10 dp down).
 const EdgeInsets kPhotoPhoneHeaderPadding = EdgeInsets.symmetric(
-  horizontal: AppPostsLayout.photoHeaderPadH - _kTapInset,
-  vertical: AppPostsLayout.photoHeaderPadV - _kTapInset,
+  horizontal: AppPostsLayout.photoHeaderPadH - kPhotoTapInset,
+  vertical: AppPostsLayout.photoHeaderPadV - kPhotoTapInset,
 );
 
 /// The most of the screen's height the bottom panel may take; the photo keeps
@@ -174,6 +174,12 @@ class PhotoBottomPanel extends StatelessWidget {
   }
 }
 
+/// Opens [userId]'s profile from a viewer; null for an author that is gone.
+VoidCallback? viewerProfileOpener(BuildContext context, String userId) =>
+    userId.isEmpty || isUnavailableUserId(userId)
+    ? null
+    : () => context.go(AppRouter.profileByIdPath(userId));
+
 /// Avatar (40 dp), bold display name with the verified badge, grey @handle,
 /// and the shared [FollowButton]. A tap on the avatar or name opens the
 /// profile. Follow is hidden on the viewer's own posts and with `graph` off.
@@ -185,13 +191,6 @@ class _AuthorRow extends StatelessWidget {
 
   final pb.Post post;
   final bool phone;
-
-  void _openProfile(BuildContext context) {
-    if (post.author.userId.isEmpty || isUnavailableUserId(post.author.userId)) {
-      return;
-    }
-    context.go(AppRouter.profileByIdPath(post.author.userId));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -230,9 +229,7 @@ class _AuthorRow extends StatelessWidget {
       ),
     );
     final who = InkWell(
-      onTap: isUnavailableUserId(author.userId)
-          ? null
-          : () => _openProfile(context),
+      onTap: viewerProfileOpener(context, author.userId),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
         child: Row(
@@ -770,7 +767,7 @@ class _PhonePanelState extends State<_PhonePanel> {
                             const SizedBox(height: AppSpacing.sm),
                           ],
                           if (altShown) ...[
-                            _AltCard(text: alt),
+                            AltCard(text: alt),
                             const SizedBox(height: AppSpacing.sm),
                           ],
                           if (widget.sideBySide)
@@ -828,7 +825,7 @@ class _PhonePanelState extends State<_PhonePanel> {
                                   ),
                                   if (alt.isNotEmpty) ...[
                                     const SizedBox(width: AppSpacing.sm),
-                                    _AltChip(
+                                    AltChip(
                                       shown: altShown,
                                       onPressed: () => setState(
                                         () => _altShown = !_altShown,
@@ -876,8 +873,8 @@ class _PhonePanelState extends State<_PhonePanel> {
 /// "ALT": a white-outlined chip that shows or hides the photo's alt text
 /// (announced as a toggle, like the design's `aria-pressed`). A faint wash
 /// marks it on. Its tap area is 48 dp.
-class _AltChip extends StatelessWidget {
-  const _AltChip({required this.shown, required this.onPressed});
+class AltChip extends StatelessWidget {
+  const AltChip({super.key, required this.shown, required this.onPressed});
 
   final bool shown;
   final VoidCallback onPressed;
@@ -935,8 +932,8 @@ class _AltChip extends StatelessWidget {
 }
 
 /// "Alt text: …" in a navy card above the author row (14/20, white).
-class _AltCard extends StatelessWidget {
-  const _AltCard({required this.text});
+class AltCard extends StatelessWidget {
+  const AltCard({super.key, required this.text});
 
   final String text;
 
@@ -968,24 +965,37 @@ class _AltCard extends StatelessWidget {
 }
 
 /// An entry of [PhotoMoreMenu].
-enum _MoreAction { save, viewPost }
+enum _MoreAction { save, post, share, viewPost }
 
-/// The phone viewer's "More options": X's round grey ⋮ button at the top
-/// end of the viewer, opening Save photo (only with [onSave]: the device can
-/// save and the item is not a GIF) and View post. The menu is X's: a
+/// The viewer's "More options": X's round grey ⋮ button at the top end of the
+/// viewer, opening Save photo, Post photo and Share (each only with its
+/// callback) and View post. A phone passes no [onPost] or [onShare]: they are
+/// in the sheet a hold on the photo opens. The menu is X's: a
 /// near-black surface with no border and regular-weight labels, dropping
 /// below the button.
 class PhotoMoreMenu extends StatelessWidget {
-  const PhotoMoreMenu({super.key, required this.onViewPost, this.onSave});
+  const PhotoMoreMenu({
+    super.key,
+    required this.onViewPost,
+    this.onSave,
+    this.onPost,
+    this.onShare,
+  });
 
   final VoidCallback onViewPost;
   final VoidCallback? onSave;
+  final VoidCallback? onPost;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
     final entries = <(_MoreAction, String, Widget)>[
       if (onSave != null)
         (_MoreAction.save, 'Save photo', const DzIcon(DzIcons.download)),
+      if (onPost != null)
+        (_MoreAction.post, 'Post photo', const DzIcon(DzIcons.compose)),
+      if (onShare != null)
+        (_MoreAction.share, 'Share', const DzIcon(DzIcons.share)),
       (_MoreAction.viewPost, 'View post', const Icon(Icons.open_in_new)),
     ];
     final dark = appViewerTheme;
@@ -1012,6 +1022,8 @@ class PhotoMoreMenu extends StatelessWidget {
         tooltip: 'More options',
         onSelected: (action) => switch (action) {
           _MoreAction.save => onSave?.call(),
+          _MoreAction.post => onPost?.call(),
+          _MoreAction.share => onShare?.call(),
           _MoreAction.viewPost => onViewPost(),
         },
         // The circle is 44 dp from its minimum size either way; with no

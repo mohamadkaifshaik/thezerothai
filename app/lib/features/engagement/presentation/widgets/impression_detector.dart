@@ -104,7 +104,9 @@ class _ImpressionDetectorState extends State<ImpressionDetector> {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return false;
     final item = box.localToGlobal(Offset.zero) & box.size;
-    final screen = Offset.zero & MediaQuery.sizeOf(context);
+    // The window, also where a pane tells its content a narrower size.
+    final window = View.of(context);
+    final screen = Offset.zero & window.physicalSize / window.devicePixelRatio;
     var viewport = screen;
     final scrollBox = Scrollable.maybeOf(context)?.context.findRenderObject();
     if (scrollBox is RenderBox && scrollBox.attached && scrollBox.hasSize) {

@@ -68,7 +68,12 @@ Future<void> showPostShareMenu(
   final canShareVia = nativeShare.isAvailable;
   final canSend = onSendInMessage != null;
   final canPost = onPostAbout != null;
-  final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+  // The window's width, also from a pane that tells its content a narrower
+  // one.
+  final window = View.of(context);
+  final wide =
+      window.physicalSize.width / window.devicePixelRatio >=
+      AppBreakpoints.mobile;
   Animation<double>? sheetAnimation;
   final choice = wide
       ? await _showAnchoredMenu(

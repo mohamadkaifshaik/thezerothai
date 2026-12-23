@@ -26,6 +26,9 @@ enum AppButtonVariant {
 
   /// A white pill with a soft shadow, for use on photos and dark surfaces.
   white,
+
+  /// The photo and video viewers' near-black pill, on their black stage.
+  dark,
 }
 
 /// The height of an [AppPillButton] (dz.css `.btn` and `.btn.lg`).
@@ -286,6 +289,12 @@ class AppPillButton extends StatelessWidget {
           fill: AppPalette.white,
           label: AppPalette.navy,
           shadow: AppShadows.card,
+        );
+      case AppButtonVariant.dark:
+        if (!enabled) return disabled;
+        return const _ButtonLook(
+          fill: AppPhotoPanel.pill,
+          label: AppPalette.white,
         );
     }
   }

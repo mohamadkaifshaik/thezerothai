@@ -39,9 +39,8 @@ const _tabletFlags = {kFeaturePosts};
 const _modes = <String, Set<String>>{'tablet layout': _tabletFlags};
 
 /// The photo viewer on the tablet layout: the details pane from 840 dp,
-/// `min(380, 0.4 * W)` wide, and a side sheet for "Show post" in band A.
-/// Phones, desktop and either flag off keep today's 1000 dp / 380 pane and the
-/// pushed post.
+/// `min(344, 0.4 * W)` wide (384 on desktop), and a side sheet for "Show
+/// post" in band A. Phones push the post.
 void main() {
   late _Posts posts;
   late pb.PostView view;
@@ -135,7 +134,7 @@ void main() {
           expect(find.byTooltip('Next image'), findsNothing);
           expect(find.byType(PhotoThumbStrip), findsOneWidget);
         } else {
-          expect(find.text('1 / 2'), findsOneWidget);
+          expect(find.text('1 of 2'), findsOneWidget);
           expect(find.byTooltip('Next image'), findsOneWidget);
         }
         expect(find.byTooltip('Close media'), findsOneWidget);
@@ -199,24 +198,21 @@ void main() {
         1200,
         1440,
       ]) {
-        final tablet = width >= 600 && width < 1200;
-        final wide = tablet ? width >= 840 : width >= 1000;
-        final paneWidth = tablet ? math.min(380.0, width * .4) : 380.0;
+        final wide = width >= 840;
+        final paneWidth = width >= 1200 ? 384.0 : math.min(344.0, width * .4);
         // A phone (screen 37) keeps View post in its More options menu.
         final control = wide
-            ? 'Hide post'
-            : tablet
-            ? 'Show post'
-            : width < 600
-            ? 'More options'
-            : 'View post';
+            ? find.text('Hide post')
+            : width >= 600
+            ? find.text('Show post')
+            : find.byTooltip('More options');
         testWidgets('$mode at ${width.toInt()}: '
-            '${wide ? 'pane ${paneWidth.toStringAsFixed(0)}' : control}', (
+            '${wide ? 'pane ${paneWidth.toStringAsFixed(0)}' : 'no pane'}', (
           tester,
         ) async {
           await open(tester, width: width, flags: flags);
           expect(tester.takeException(), isNull);
-          expect(find.byTooltip(control), findsOneWidget);
+          expect(control, findsOneWidget);
           if (wide) {
             expect(pane(), findsOneWidget);
             expect(
@@ -232,18 +228,18 @@ void main() {
     }
   });
 
-  testWidgets('the plan\'s widths: 336 at 840, 380 from 950', (tester) async {
+  testWidgets('the pane is 336 wide at 840, 344 from 860', (tester) async {
     await open(tester, width: 840);
     expect(tester.getSize(pane()).width, 336);
-    await resize(tester, 950);
-    expect(tester.getSize(pane()).width, 380);
+    await resize(tester, 860);
+    expect(tester.getSize(pane()).width, 344);
   });
 
   group('band A: "Show post" opens a side sheet', () {
     for (final width in <double>[600, 744, 839]) {
       testWidgets('${width.toInt()}', (tester) async {
         final router = await open(tester, width: width, height: 1000);
-        await tester.tap(find.byTooltip('Show post'));
+        await tester.tap(find.text('Show post'));
         await tester.pumpAndSettle();
         // No page is pushed: the URL is still the photo.
         expect(router.state.uri.path, AppRouter.postPhotoPath(postId(1), 1));
@@ -259,7 +255,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(pane(), findsNothing);
-        expect(find.text('1 / 2'), findsOneWidget);
+        expect(find.text('1 of 2'), findsOneWidget);
       });
     }
   });
@@ -278,7 +274,7 @@ void main() {
 
   testWidgets('the pane toggle survives 840 and 1200', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('Hide post'));
+    await tester.tap(find.text('Hide post'));
     await tester.pumpAndSettle();
     expect(pane(), findsNothing);
     for (final (width, control) in [
@@ -288,24 +284,24 @@ void main() {
       (1199.0, 'Show post'),
     ]) {
       await resize(tester, width);
-      expect(find.byTooltip(control), findsOneWidget, reason: '$width');
+      expect(find.text(control), findsOneWidget, reason: '$width');
       expect(pane(), findsNothing, reason: '$width');
     }
-    await tester.tap(find.byTooltip('Show post'));
+    await tester.tap(find.text('Show post'));
     await tester.pumpAndSettle();
     expect(pane(), findsOneWidget);
     await resize(tester, 840);
     expect(pane(), findsOneWidget);
-    expect(find.byTooltip('Hide post'), findsOneWidget);
+    expect(find.text('Hide post'), findsOneWidget);
   });
 
   testWidgets('the image index survives crossing 840', (tester) async {
     await open(tester, width: 839);
     await tester.tap(find.byTooltip('Next image'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
     await resize(tester, 840);
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
     expect(pane(), findsOneWidget);
   });
 }

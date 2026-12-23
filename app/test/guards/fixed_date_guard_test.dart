@@ -27,6 +27,9 @@ const Map<String, String> _allowlist = {
   'looks/posts_look_test.dart':
       'the posts are from 2020, so a post is always old enough to print the '
       'full date',
+  'support/rigs/photo_viewer_rig.dart':
+      'the post and its replies are from 2020 (pictured), so they are always '
+      'old enough to print the full date',
   'looks/profile_look_test.dart':
       'the created time is only formatted into "Joined March 2026"; nothing '
       'compares it with the real clock',

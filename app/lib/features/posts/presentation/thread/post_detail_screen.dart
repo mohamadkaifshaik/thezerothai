@@ -30,15 +30,24 @@ import '../../../../core/session/user_ids.dart';
 /// the viewer blocks sits behind a "You blocked @x - Show post" banner
 /// (from the local relationship cache).
 class PostDetailScreen extends StatelessWidget {
-  const PostDetailScreen({super.key, required this.postId});
+  const PostDetailScreen({
+    super.key,
+    required this.postId,
+    this.inViewer = false,
+  });
 
   final String postId;
+
+  /// Beside its own photo or video in the viewer: no page header, and the
+  /// opened post does not show its photos and videos again.
+  final bool inViewer;
 
   @override
   Widget build(BuildContext context) {
     if (!isFeatureEnabled(context, kFeaturePosts)) {
-      return const _Frame(
-        child: AppErrorView(
+      return _Frame(
+        header: !inViewer,
+        child: const AppErrorView(
           error: FeatureDisabledException('Posts are not available.'),
         ),
       );
@@ -47,7 +56,11 @@ class PostDetailScreen extends StatelessWidget {
     // (GetPost) with zero thread RPCs; a server FEATURE_DISABLED degrades to
     // the same plain view.
     if (isFeatureEnabled(context, kPostsSubFeatureReplies)) {
-      return ThreadScreen(postId: postId, fallbackBuilder: _plainPost);
+      return ThreadScreen(
+        postId: postId,
+        fallbackBuilder: _plainPost,
+        inViewer: inViewer,
+      );
     }
     return _plainPost(context);
   }
@@ -60,21 +73,22 @@ class PostDetailScreen extends StatelessWidget {
         postId: postId,
         onOpened: postOpenRecorder(context),
       )..load(),
-      child: const _PostDetailView(),
+      child: _PostDetailView(inViewer: inViewer),
     );
   }
 }
 
 class _Frame extends StatelessWidget {
-  const _Frame({required this.child});
+  const _Frame({required this.child, this.header = true});
 
   final Widget child;
+  final bool header;
 
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: phone
+      appBar: phone || !header
           ? null
           : AppTopBar.of(
               context,
@@ -85,7 +99,7 @@ class _Frame extends StatelessWidget {
       // ends with the bar's inset.
       body: SafeArea(
         bottom: false,
-        child: phone
+        child: phone && header
             ? Column(
                 children: [
                   const PostPageHeader(),
@@ -99,7 +113,9 @@ class _Frame extends StatelessWidget {
 }
 
 class _PostDetailView extends StatefulWidget {
-  const _PostDetailView();
+  const _PostDetailView({required this.inViewer});
+
+  final bool inViewer;
 
   @override
   State<_PostDetailView> createState() => _PostDetailViewState();
@@ -114,6 +130,7 @@ class _PostDetailViewState extends State<_PostDetailView> {
       builder: (context, state) {
         final cubit = context.read<PostDetailCubit>();
         return _Frame(
+          header: !widget.inViewer,
           child: switch (state.status) {
             // The opened post's shape, not a bare spinner. A deleted post is
             // leaving: the same shape, announced as nothing.
@@ -137,6 +154,7 @@ class _PostDetailViewState extends State<_PostDetailView> {
             ),
             PostDetailStatus.ready => _ReadyPost(
               state: state,
+              showMedia: !widget.inViewer,
               // The request can outlive this screen.
               onRelationshipChanged: () {
                 if (mounted) setState(() {});
@@ -150,9 +168,14 @@ class _PostDetailViewState extends State<_PostDetailView> {
 }
 
 class _ReadyPost extends StatelessWidget {
-  const _ReadyPost({required this.state, required this.onRelationshipChanged});
+  const _ReadyPost({
+    required this.state,
+    required this.showMedia,
+    required this.onRelationshipChanged,
+  });
 
   final PostDetailState state;
+  final bool showMedia;
   final VoidCallback onRelationshipChanged;
 
   @override
@@ -178,6 +201,7 @@ class _ReadyPost extends StatelessWidget {
             child: PostCard(
               view: view,
               focal: true,
+              showMedia: showMedia,
               viewerUserId: viewerUserId,
               graphActionsEnabled: graphEnabled,
               reportsEnabled: reportsEnabled,
