@@ -68,6 +68,7 @@ type service struct {
 	postTextLimit func(context.Context, string) (int, error)
 	repo          Repo
 	cache         *Cache
+	threads       *threadCache // the shared first rows of open threads (thread_cache.go)
 	events        PostEvents
 	jobs          PostDeleteJobs
 	outbox        PostDeleteOutbox
@@ -139,6 +140,7 @@ func New(d Deps, opts ...Option) Service {
 	if s.now == nil {
 		s.now = time.Now
 	}
+	s.threads = newThreadCache(func() time.Time { return s.now() })
 	if s.sweep.Log == nil {
 		s.sweep.Log = slog.New(slog.DiscardHandler)
 	}

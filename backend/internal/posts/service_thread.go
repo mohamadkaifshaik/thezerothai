@@ -241,91 +241,88 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 	out.ReplyPermission = s.threadReplyPermission(ctx, callerUID, snap, focal, out)
 
 	wantAuthorThread := in.PageToken == "" && (focal.IsAuthorThread || (out.Root != nil && out.Root.IsAuthorThread))
-	readAt := s.now()
 	var (
 		docs       []*Post
 		authorDocs []*Post
-		replyErr   error
 		authorErr  error
 	)
 
-	// Top sort inside the frozen window reads the list again from its start, one page past the replies handed out.
+	// The head of each list is shared between viewers for a few seconds (thread_cache.go); every rule about who may see a
+	// row runs below, on what it returns. Top sort inside the frozen window reads the list again from its start, one page
+	// past the replies handed out.
 	frozenTop := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP && topAfter == nil
 	frozenFull := false
-	if structuredSort {
-		byLikes := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP
-		var wg sync.WaitGroup
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			replyErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/top_replies", func() error {
-				if !frozenTop {
-					var err error
-					docs, err = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
-					return err
-				}
-				read := len(topSeen) + limit
-				all, err := s.repo.TopLevelReplies(ctx, root, true, nil, read)
-				if err != nil {
-					return err
-				}
-				frozenFull = len(all) >= read
-				docs = takeUnseen(all, topSeen, limit)
-				return nil
-			})()
-		}()
-		if wantAuthorThread {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				authorErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/author_thread", func() error {
-					var err error
-					authorDocs, err = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
-					return err
-				})()
-			}()
-		}
-		wg.Wait()
-	} else {
-		// Legacy chronological conversation page. The root is skipped by starting strictly after its position,
-		// which a Snowflake id carries (no read, and it works when the root is deleted).
-		if after == nil {
-			if t, err := snowflake.Time(root); err == nil {
-				after = &Position{CreatedAt: t, ID: root}
+	readReplies := func() error {
+		switch {
+		case frozenTop:
+			need, maxAge := len(topSeen)+limit, threadPollTTL
+			ask := need
+			if len(topSeen) > 0 {
+				// Someone is paging: read ahead, so the pages after this one are already here.
+				maxAge, ask = threadPagingTTL, max(need, min(2*need, topSortReadMax))
 			}
+			head, err := s.threadHead(ctx, threadKey{root, threadTop}, need, ask, maxAge, func(ctx context.Context, n int) ([]*Post, error) {
+				return s.repo.TopLevelReplies(ctx, root, true, nil, n)
+			})
+			if err != nil {
+				return err
+			}
+			frozenFull = len(head.rows) >= need
+			docs = takeUnseen(head.first(need), topSeen, limit)
+			return nil
+		case structuredSort && topAfter == nil:
+			head, err := s.threadHead(ctx, threadKey{root, threadNewest}, limit, limit, threadPollTTL, func(ctx context.Context, n int) ([]*Post, error) {
+				return s.repo.TopLevelReplies(ctx, root, false, nil, n)
+			})
+			docs = head.first(limit)
+			return err
+		case !structuredSort && after == nil:
+			// Legacy chronological conversation page. The root is skipped by starting strictly after its position,
+			// which a Snowflake id carries (no read, and it works when the root is deleted).
+			var start *Position
+			if t, err := snowflake.Time(root); err == nil {
+				start = &Position{CreatedAt: t, ID: root}
+			}
+			head, err := s.threadHead(ctx, threadKey{root, threadChronological}, limit, limit, threadPollTTL, func(ctx context.Context, n int) ([]*Post, error) {
+				return s.repo.Conversation(ctx, root, start, n)
+			})
+			docs = head.first(limit)
+			return err
 		}
-		var wg sync.WaitGroup
+		// A later page reads strictly after its cursor and is not shared.
+		readAt := s.now()
+		var err error
+		if structuredSort {
+			docs, err = s.repo.TopLevelReplies(ctx, root, in.Sort == postsv1.ReplySort_REPLY_SORT_TOP, topAfter, limit)
+		} else {
+			docs, err = s.repo.Conversation(ctx, root, after, limit)
+		}
+		if err == nil {
+			s.fill(docs, readAt)
+		}
+		return err
+	}
+	var wg sync.WaitGroup
+	if wantAuthorThread {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			replyErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/conversation", func() error {
-				var err error
-				docs, err = s.repo.Conversation(ctx, root, after, limit)
+			authorErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/author_thread", func() error {
+				head, err := s.threadHead(ctx, threadKey{root, threadAuthor}, AuthorThreadMaxParts, AuthorThreadMaxParts, threadPollTTL, func(ctx context.Context, n int) ([]*Post, error) {
+					return s.repo.AuthorThread(ctx, root, n)
+				})
+				authorDocs = head.rows
 				return err
 			})()
 		}()
-		if wantAuthorThread {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				authorErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/author_thread", func() error {
-					var err error
-					authorDocs, err = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
-					return err
-				})()
-			}()
-		}
-		wg.Wait()
 	}
+	replyErr := mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/replies", readReplies)()
+	wg.Wait()
 	if replyErr != nil {
 		return nil, logger.RedactErr(fmt.Errorf("posts: thread: conversation: %w", replyErr), callerUID)
 	}
 	if authorErr != nil {
 		return nil, logger.RedactErr(fmt.Errorf("posts: thread: author thread: %w", authorErr), callerUID)
-	}
-	s.fill(docs, readAt)
-	if len(authorDocs) > 0 {
-		s.fill(authorDocs, readAt)
 	}
 
 	skip := map[string]bool{focal.ID: true, root: true, focal.ReplyToID: true}
@@ -1020,5 +1017,6 @@ func (s *service) SetReplyHidden(ctx context.Context, callerUID, idempotencyKey,
 		return false, logger.RedactErr(fmt.Errorf("posts: set_reply_hidden: write: %w", err), callerUID)
 	}
 	s.cache.DeletePost(replyPostID)
+	s.threads.forget(reply.ConversationID)
 	return hidden, nil
 }

@@ -27,7 +27,7 @@ func keepMediaFeed(p *posts.Post) bool {
 // call, keepMediaFeed).
 func (r *postsRuntime) exploreMedia(ctx context.Context, uid string, pageSize int32, token string) (*searchv1.ExploreMediaResponse, error) {
 	views, next, err := r.explore(ctx, uid, pageSize, token, exploreFeed{
-		label: "media feed", binding: mediaFeedBinding, scan: mediaFeedWindow, query: r.d.Posts.ByMediaFeed, keep: keepMediaFeed,
+		label: "media feed", binding: mediaFeedBinding, scan: mediaFeedWindow, query: r.d.Posts.ByMediaFeed, keep: keepMediaFeed, head: &r.mediaHead,
 	})
 	if err != nil {
 		return nil, err

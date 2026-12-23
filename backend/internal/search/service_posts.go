@@ -139,6 +139,8 @@ type postsRuntime struct {
 	// signals is the Explore feed's affinity source (nil: no recommended source); window the shared candidate window.
 	signals AffinitySignals
 	window  windowCache
+	// mediaHead and postsHead are the shared first pages of ExploreMedia and ExplorePosts (exploreRows).
+	mediaHead, postsHead windowCache
 }
 
 type tabKind int

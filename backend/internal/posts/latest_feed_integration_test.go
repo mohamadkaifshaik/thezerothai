@@ -8,17 +8,16 @@ import (
 	"testing"
 )
 
-// Emulator test: ByLatestFeed (the Trending newest-posts feed). The query has no filter, only ORDER BY createdAt DESC,
-// __name__ DESC, which the automatic single-field index of createdAt serves (the emulator does not enforce indexes; the
-// same shape as Recent runs on dzeroth-dev), so there is no firestore.indexes.json change. It proves the order, the
-// window (StartAfter on createdAt + doc id, equal timestamps included), the Limit and that nothing is filtered.
+// Emulator test: ByLatestFeed (the Trending newest-posts feed), isReply == false ORDER BY createdAt DESC, __name__ DESC on
+// the composite index posts(isReply, createdAt DESC) (the emulator does not enforce indexes). It proves the order, the
+// window (StartAfter on createdAt + doc id, equal timestamps included), the Limit and that only replies are left out.
 func TestRepo_Integration_ByLatestFeed(t *testing.T) {
 	client := newTestClient(t)
 	svc, _ := integrationSvc(client)
 	ctx := context.Background()
 
 	// Posts 1..8 at createdAt 1000*n; 9 and 10 share createdAt 9000 (the id breaks the tie, descending); 4 is a reply,
-	// 6 a REPOST, 7 has images, 3 is taken down: the reader returns every one of them, unfiltered.
+	// 6 a REPOST, 7 has images, 3 is taken down: the reader returns every one but the reply.
 	for n := 1; n <= 8; n++ {
 		kind := KindPost
 		switch n {
@@ -37,7 +36,7 @@ func TestRepo_Integration_ByLatestFeed(t *testing.T) {
 	seedTabPost(t, client, pid(10), "b", KindPost, 9000, 0)
 	takeDown(t, client, pid(3))
 
-	want := []string{pid(10), pid(9), pid(8), pid(7), pid(6), pid(5), pid(4), pid(3), pid(2), pid(1)}
+	want := []string{pid(10), pid(9), pid(8), pid(7), pid(6), pid(5), pid(3), pid(2), pid(1)}
 	all, err := svc.ByLatestFeed(ctx, Window{}, 50)
 	if err != nil {
 		t.Fatal(err)
@@ -45,8 +44,8 @@ func TestRepo_Integration_ByLatestFeed(t *testing.T) {
 	if got := idList(all); !reflect.DeepEqual(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
-	if all[2].Hidden() == all[7].Hidden() || !all[7].Hidden() {
-		t.Fatalf("hidden flags: post 8 %v, post 3 %v; want only post 3 hidden (unfiltered reader)", all[2].Hidden(), all[7].Hidden())
+	if all[2].Hidden() == all[6].Hidden() || !all[6].Hidden() {
+		t.Fatalf("hidden flags: post 8 %v, post 3 %v; want only post 3 hidden (unfiltered reader)", all[2].Hidden(), all[6].Hidden())
 	}
 
 	// Pages of 3 resuming after the last row of each page: every post once, in order, the equal-timestamp pair split cleanly.
