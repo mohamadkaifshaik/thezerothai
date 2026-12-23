@@ -4,6 +4,7 @@ package hotcount
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"cloud.google.com/go/firestore"
 
@@ -98,7 +100,8 @@ func TestIntegration_FoldMovesEverythingOnce(t *testing.T) {
 	}
 }
 
-// Writers, and two folds that overlap (a Scheduler retry), lose and repeat nothing.
+// Writers, and two folds that overlap (a Scheduler retry), lose and repeat nothing: the count is exactly the writes that
+// committed. A writer retries contention as every real caller does (a transaction, or store.CommitWithRetry).
 func TestIntegration_FoldDuringWrites(t *testing.T) {
 	ctx := context.Background()
 	client := testClient(t)
@@ -108,12 +111,20 @@ func TestIntegration_FoldDuringWrites(t *testing.T) {
 	c := New(client, fam, 1)
 	var writers, folds sync.WaitGroup
 	var stop atomic.Bool
+	var committed atomic.Int64
 	for range 6 {
 		writers.Add(1)
 		go func() {
 			defer writers.Done()
 			for range 25 {
-				stage(t, c, "star", 1)
+				res, err := store.CommitWithRetry(ctx, func() *store.FirestoreBatch { return store.NewFirestoreBatch(client) },
+					store.RetryConfig{MaxAttempts: 5, Backoff: 50 * time.Millisecond}, func(b store.Batch) { c.Stage(b, "star", 1) })
+				switch {
+				case res.Committed:
+					committed.Add(1)
+				case !errors.Is(err, store.ErrContended):
+					t.Errorf("write: %v", err)
+				}
 			}
 		}()
 	}
@@ -136,8 +147,11 @@ func TestIntegration_FoldDuringWrites(t *testing.T) {
 			break
 		}
 	}
-	if n := parentCount(t, client, "star"); n != 150 || leftOver(t, client) != 0 {
-		t.Errorf("count = %d with %d pending documents, want 150 and 0", n, leftOver(t, client))
+	if committed.Load() == 0 {
+		t.Fatal("no write committed")
+	}
+	if n := parentCount(t, client, "star"); n != committed.Load() || leftOver(t, client) != 0 {
+		t.Errorf("count = %d with %d pending documents, want the %d committed writes and 0", n, leftOver(t, client), committed.Load())
 	}
 }
 
