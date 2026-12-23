@@ -115,7 +115,7 @@ class EditorTopBar extends StatelessWidget {
 }
 
 /// The editors' pill: teal for the main action, the tools' grey for any
-/// other ([primary] false), white while [selected].
+/// other, white where [light] (an open Eraser, a tool's own main action).
 class EditorPill extends StatelessWidget {
   const EditorPill({
     super.key,
@@ -123,7 +123,7 @@ class EditorPill extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.primary = false,
-    this.selected = false,
+    this.light = false,
     this.stretch = false,
   });
 
@@ -131,7 +131,7 @@ class EditorPill extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool primary;
-  final bool selected;
+  final bool light;
   final bool stretch;
 
   @override
@@ -140,10 +140,10 @@ class EditorPill extends StatelessWidget {
     icon: icon,
     variant: primary
         ? AppButtonVariant.primary
-        : selected
+        : light
         ? AppButtonVariant.white
         : AppButtonVariant.dark,
-    fill: primary || selected ? null : EditorColors.button,
+    fill: primary || light ? null : EditorColors.button,
     disabledFill: EditorColors.button,
     singleLine: true,
     stretch: stretch,
@@ -202,22 +202,19 @@ class EditorRoundButton extends StatelessWidget {
   }
 }
 
-/// One of the main screen's tools: a 52 dp rounded square with [label]
-/// below; white with a black icon when [selected] (the open tool). Disabled
-/// while [onPressed] is null.
+/// One of the main screen's tools on a phone: a 52 dp rounded square with
+/// [label] below. Disabled while [onPressed] is null.
 class EditorToolButton extends StatelessWidget {
   const EditorToolButton({
     super.key,
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -225,7 +222,6 @@ class EditorToolButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
-      selected: selected,
       label: label,
       excludeSemantics: true,
       child: Material(
@@ -240,16 +236,12 @@ class EditorToolButton extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: selected ? EditorColors.onButton : EditorColors.button,
+                  color: EditorColors.button,
                   borderRadius: BorderRadius.circular(AppRadius.field),
                 ),
                 child: Icon(
                   icon,
-                  color:
-                      (selected
-                              ? EditorColors.background
-                              : EditorColors.onButton)
-                          .withValues(alpha: alpha),
+                  color: EditorColors.onButton.withValues(alpha: alpha),
                 ),
               ),
               const SizedBox(height: 4),

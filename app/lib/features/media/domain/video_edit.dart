@@ -25,6 +25,9 @@ enum VideoLabel {
   ];
 }
 
+/// The longest caption, as the server and an imported file allow.
+const kMaxCaptionLength = 240;
+
 typedef VideoCaption = ({Duration start, Duration end, String text});
 typedef VideoAudioWindow = ({Duration start, Duration length});
 typedef VideoLayer = ({
@@ -180,7 +183,7 @@ List<VideoCaption> parseVideoCaptions(String input) {
         .join('\n')
         .replaceAll(RegExp(r'</?[A-Za-z][^>]*>'), '')
         .trim();
-    if (end <= start || text.isEmpty || text.runes.length > 240) {
+    if (end <= start || text.isEmpty || text.runes.length > kMaxCaptionLength) {
       throw const FormatException(
         'Each caption needs a valid range and 1–240 characters.',
       );

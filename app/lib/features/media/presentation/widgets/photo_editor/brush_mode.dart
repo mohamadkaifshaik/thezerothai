@@ -249,7 +249,7 @@ class _BrushModeState extends State<BrushMode> {
                       child: EditorPill(
                         label: 'Eraser',
                         icon: Icons.auto_fix_normal,
-                        selected: _eraser,
+                        light: _eraser,
                         onPressed: () => setState(() => _eraser = !_eraser),
                       ),
                     ),

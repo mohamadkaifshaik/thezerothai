@@ -3,6 +3,7 @@ import '../../../../../core/theme/app_theme.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -35,7 +36,8 @@ Rect fitVideoRect(Size space, double aspect) {
 /// as they are burned in (the same painter, at the same fractions).
 ///
 /// With [onOverlayChanged] the text is an item: one finger drags it, two
-/// pinch and turn it, a tap edits it ([onEditOverlay]); while it moves the
+/// pinch and turn it, the mouse wheel over it resizes it, a tap edits it
+/// ([onEditOverlay]); while it moves the
 /// trash shows, and letting go over it removes the text (null).
 ///
 /// [cover] is shown in place of the video (an uploaded cover). [overlay]
@@ -79,6 +81,16 @@ class _VideoStageState extends State<VideoStage> {
   TextLayer? _base;
   Offset _start = Offset.zero;
   bool _overTrash = false;
+
+  /// The text as the mouse wheel left it, until the host has shown it: two
+  /// notches may fall in one frame.
+  TextLayer? _wheeled;
+
+  @override
+  void didUpdateWidget(VideoStage old) {
+    super.didUpdateWidget(old);
+    _wheeled = null;
+  }
 
   TextLayer? get _shown => _moving ?? widget.overlay;
 
@@ -210,25 +222,39 @@ class _VideoStageState extends State<VideoStage> {
           button: true,
           label: 'Video text: ${text.text}',
           hint: 'Double tap to edit',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onEditOverlay,
-            onScaleStart: (d) {
-              setState(() {
-                _base = widget.overlay;
-                _moving = widget.overlay;
-                _start = d.focalPoint;
-                _overTrash = false;
-              });
+          child: Listener(
+            onPointerSignal: (event) {
+              if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) {
+                return;
+              }
+              final factor = event.scrollDelta.dy < 0 ? 1.05 : 1 / 1.05;
+              final from = _wheeled ?? text;
+              final next = from.copyWith(
+                scale: (from.scale * factor).clamp(0.2, 8.0),
+              );
+              _wheeled = next;
+              widget.onOverlayChanged?.call(next);
             },
-            onScaleUpdate: (d) => _move(d, rect),
-            onScaleEnd: (_) => _drop(),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: _moving == null
-                    ? null
-                    : Border.all(color: EditorColors.accent, width: 1.5),
-                borderRadius: BorderRadius.circular(AppRadius.tag),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onEditOverlay,
+              onScaleStart: (d) {
+                setState(() {
+                  _base = widget.overlay;
+                  _moving = widget.overlay;
+                  _start = d.focalPoint;
+                  _overTrash = false;
+                });
+              },
+              onScaleUpdate: (d) => _move(d, rect),
+              onScaleEnd: (_) => _drop(),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: _moving == null
+                      ? null
+                      : Border.all(color: EditorColors.accent, width: 1.5),
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
+                ),
               ),
             ),
           ),

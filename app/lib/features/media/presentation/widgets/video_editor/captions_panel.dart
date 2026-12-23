@@ -1,0 +1,400 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../domain/video_edit.dart';
+import '../photo_editor/editor_chrome.dart';
+import '../photo_editor/editor_controls.dart';
+import 'video_timeline.dart';
+
+/// The Captions tool: the spoken language and Generate (with
+/// [onGenerate]), a file to import, and the captions themselves. A tap on
+/// one ([onOpen]) opens it for correction in its place ([open]).
+class CaptionsPanel extends StatelessWidget {
+  const CaptionsPanel({
+    super.key,
+    required this.wide,
+    required this.captions,
+    required this.open,
+    required this.languageCode,
+    required this.busy,
+    required this.onLanguage,
+    required this.onGenerate,
+    required this.onImport,
+    required this.onRemoveAll,
+    required this.onOpen,
+    required this.onText,
+    required this.onClose,
+    required this.onRemove,
+  });
+
+  final bool wide;
+  final List<VideoCaption> captions;
+  final int? open;
+  final String languageCode;
+  final bool busy;
+  final ValueChanged<String> onLanguage;
+
+  /// Null where captions cannot be generated.
+  final VoidCallback? onGenerate;
+  final VoidCallback onImport;
+  final VoidCallback onRemoveAll;
+  final ValueChanged<int> onOpen;
+
+  /// The open caption's text as typed.
+  final ValueChanged<String> onText;
+
+  /// The open caption is corrected.
+  final VoidCallback onClose;
+  final VoidCallback onRemove;
+
+  static const _languages = [
+    ('en-US', 'English (US)'),
+    ('en-IN', 'English (India)'),
+    ('hi-IN', 'Hindi'),
+    ('te-IN', 'Telugu'),
+    ('ta-IN', 'Tamil'),
+    ('es-ES', 'Spanish'),
+    ('fr-FR', 'French'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final onGenerate = this.onGenerate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onGenerate != null)
+          EditorSection(
+            wide: wide,
+            child: _languageAndGenerate(
+              EditorPill(
+                label: 'Generate',
+                icon: Icons.closed_caption_outlined,
+                light: true,
+                onPressed: busy ? null : onGenerate,
+              ),
+            ),
+          ),
+        if (captions.isEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: EditorHint(
+              onGenerate == null
+                  ? 'Import a caption file (SRT or WebVTT).'
+                  : 'Generate captions from what is said, or import a caption '
+                        'file.',
+              wide: wide,
+            ),
+          ),
+          EditorSection(
+            wide: wide,
+            child: EditorPill(
+              label: 'Import file',
+              icon: Icons.upload_file_outlined,
+              stretch: true,
+              onPressed: busy ? null : onImport,
+            ),
+          ),
+        ] else
+          EditorSection(
+            wide: wide,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _head(),
+                for (final (i, cue) in captions.indexed)
+                  if (i == open)
+                    _OpenCaption(
+                      key: ValueKey(cue.start),
+                      cue: cue,
+                      onText: onText,
+                      onClose: onClose,
+                      onRemove: onRemove,
+                    )
+                  else
+                    _ClosedCaption(
+                      cue: cue,
+                      onTap: busy ? null : () => onOpen(i),
+                    ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Side by side, or one under the other where that would cut the
+  /// language's name (the tablet's panel, larger text).
+  Widget _languageAndGenerate(Widget generate) => LayoutBuilder(
+    builder: (context, box) =>
+        box.maxWidth < MediaQuery.textScalerOf(context).scale(310)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.sm,
+            children: [_language(), generate],
+          )
+        : Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(child: _language()),
+              generate,
+            ],
+          ),
+  );
+
+  Widget _head() => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          captions.length == 1 ? '1 caption' : '${captions.length} captions',
+          style: const TextStyle(
+            color: EditorColors.onButton,
+            fontSize: AppFontSize.row,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      Wrap(
+        children: [
+          AppPillButton(
+            label: 'Replace',
+            icon: Icons.upload_file_outlined,
+            variant: AppButtonVariant.text,
+            onPressed: busy ? null : onImport,
+          ),
+          AppPillButton(
+            label: 'Remove',
+            icon: Icons.delete_outline,
+            variant: AppButtonVariant.text,
+            semanticsLabel: 'Remove all captions',
+            onPressed: busy ? null : onRemoveAll,
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _language() {
+    final name = _languages.firstWhere((l) => l.$1 == languageCode).$2;
+    return PopupMenuButton<String>(
+      tooltip: 'Spoken language',
+      enabled: !busy,
+      initialValue: languageCode,
+      onSelected: onLanguage,
+      itemBuilder: (_) => [
+        for (final (code, name) in _languages)
+          PopupMenuItem(
+            value: code,
+            child: AppMenuItemRow(
+              icon: Icons.language,
+              label: name,
+              selected: code == languageCode,
+            ),
+          ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: EditorColors.fieldEdge),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            const Icon(
+              Icons.language,
+              size: AppIconSize.sm,
+              color: EditorColors.onButton,
+            ),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EditorColors.onButton,
+                  fontSize: AppFontSize.label,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.expand_more,
+              size: AppIconSize.sm,
+              color: EditorColors.onButton,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _times(VideoCaption cue) =>
+    '${videoClock(cue.start)} to ${videoClock(cue.end)}';
+
+const _timesStyle = TextStyle(
+  color: EditorColors.hint,
+  fontSize: AppFontSize.caption,
+  height: 18 / AppFontSize.caption,
+  fontFeatures: [FontFeature.tabularFigures()],
+);
+
+class _ClosedCaption extends StatelessWidget {
+  const _ClosedCaption({required this.cue, required this.onTap});
+
+  final VideoCaption cue;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: '${cue.text}\n${_times(cue)}',
+    hint: 'Correct this caption',
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cue.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EditorColors.onButton,
+                        fontSize: AppFontSize.row,
+                        height: 21 / AppFontSize.row,
+                      ),
+                    ),
+                    Text(_times(cue), style: _timesStyle),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.edit_outlined,
+                size: AppIconSize.sm,
+                color: EditorColors.hint,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _OpenCaption extends StatefulWidget {
+  const _OpenCaption({
+    super.key,
+    required this.cue,
+    required this.onText,
+    required this.onClose,
+    required this.onRemove,
+  });
+
+  final VideoCaption cue;
+  final ValueChanged<String> onText;
+  final VoidCallback onClose;
+  final VoidCallback onRemove;
+
+  @override
+  State<_OpenCaption> createState() => _OpenCaptionState();
+}
+
+class _OpenCaptionState extends State<_OpenCaption> {
+  late final _text = TextEditingController(text: widget.cue.text);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    OutlineInputBorder border(double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.thumb),
+      borderSide: BorderSide(color: EditorColors.accent, width: width),
+    );
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, AppSpacing.smd),
+      decoration: BoxDecoration(
+        color: EditorColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(_times(widget.cue), style: _timesStyle)),
+              AppIconButton(
+                icon: Icons.delete_outline,
+                tooltip: 'Remove this caption',
+                color: EditorColors.hint,
+                onPressed: widget.onRemove,
+              ),
+            ],
+          ),
+          Semantics(
+            label: 'Caption',
+            child: TextField(
+              controller: _text,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              // Enter finishes the caption; a pasted line break may stay.
+              textInputAction: TextInputAction.done,
+              keyboardType: TextInputType.text,
+              textCapitalization: TextCapitalization.sentences,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(kMaxCaptionLength),
+              ],
+              onChanged: widget.onText,
+              onSubmitted: (_) => widget.onClose(),
+              cursorColor: EditorColors.accent,
+              style: const TextStyle(
+                color: EditorColors.onButton,
+                fontSize: AppFontSize.row,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Left empty, this caption is removed',
+                hintStyle: const TextStyle(color: EditorColors.hint),
+                isDense: true,
+                filled: false,
+                contentPadding: const EdgeInsets.all(AppSpacing.smd),
+                border: border(1),
+                enabledBorder: border(1),
+                focusedBorder: border(2),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -631,10 +631,7 @@ class AppMotion {
   const AppMotion._({required this.movement});
 
   static const Curve expoOut = Cubic(0.16, 1, 0.3, 1);
-  static const Curve backOut = Cubic(0.34, 1.56, 0.64, 1);
   static const Duration expoOutShort = Duration(milliseconds: 300);
-  static const Duration expoOutLong = Duration(milliseconds: 450);
-  static const Duration backOutDuration = Duration(milliseconds: 350);
 
   /// The photo viewer's controls fading out and back on a tap.
   static const Duration chromeFade = Duration(milliseconds: 180);
@@ -646,8 +643,6 @@ class AppMotion {
 
   /// How far a page slides in, as a fraction of its width.
   static const double pageSlide = 0.04;
-  static const Duration headlineStaggerMin = Duration(milliseconds: 80);
-  static const Duration headlineStaggerMax = Duration(milliseconds: 200);
 
   static const AppMotion full = AppMotion._(movement: true);
   static const AppMotion reduced = AppMotion._(movement: false);

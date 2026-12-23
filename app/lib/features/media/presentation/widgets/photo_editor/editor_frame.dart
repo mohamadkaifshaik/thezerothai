@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
@@ -5,6 +7,7 @@ import 'editor_chrome.dart';
 
 /// Shows [builder] over the whole window on the tablet and desktop layouts:
 /// an editor needs the room, and nothing under it may take a stray drag.
+/// [builder]'s content keeps clear of the device's own bars.
 Future<T?> showEditorWindow<T>(
   BuildContext context, {
   required String semanticLabel,
@@ -30,13 +33,47 @@ Future<T?> showEditorWindow<T>(
             onInvoke: (_) => Navigator.of(context).maybePop(),
           ),
         },
-        child: FocusScope(autofocus: true, child: builder(context)),
+        child: FocusScope(
+          autofocus: true,
+          child: ColoredBox(
+            color: EditorColors.background,
+            child: SafeArea(child: builder(context)),
+          ),
+        ),
       ),
     ),
     transitionsBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
 );
+
+/// What both editors stand on, in the phone's sheet and in the window: dark
+/// whatever the app's theme is, and lifted over the keyboard (neither host
+/// does that by itself).
+class EditorSurface extends StatelessWidget {
+  const EditorSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: EditorColors.background,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height,
+          child: Theme(
+            data: buildAppTheme(brightness: Brightness.dark),
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Whether an editor in a box [width] wide stands its tools and settings
 /// beside the picture; narrower, they go under it.
@@ -60,6 +97,13 @@ class EditorTool {
   final bool selected;
 }
 
+/// Builds an editor's timeline; `short` when the window has no height for
+/// all of it.
+typedef EditorTimelineBuilder = Widget Function(
+  BuildContext context, {
+  required bool short,
+});
+
 /// What stays around the tools on a wide window: the editor's name, its
 /// Close, its Save and the tools. The shell provides it to the modes'
 /// [EditorFrame]s.
@@ -70,6 +114,7 @@ class EditorHost extends InheritedWidget {
     required this.onClose,
     required this.toolsWith,
     this.onSave,
+    this.timeline,
     required super.child,
   });
 
@@ -86,6 +131,9 @@ class EditorHost extends InheritedWidget {
   /// Saves a copy, with the open tool's changes (`finish` keeps them); null
   /// where the device cannot.
   final void Function(VoidCallback finish)? onSave;
+
+  /// What stands under the picture on a wide window (the video's timeline).
+  final EditorTimelineBuilder? timeline;
 
   static EditorHost? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<EditorHost>();
@@ -106,6 +154,7 @@ class EditorFrame extends StatelessWidget {
     required this.onCancel,
     required this.onDone,
     this.padStage = true,
+    this.timelineAcross = false,
   });
 
   final String title;
@@ -123,6 +172,9 @@ class EditorFrame extends StatelessWidget {
   /// False for a stage that needs the room around the picture (the crop
   /// handles).
   final bool padStage;
+
+  /// The timeline runs under the settings too (Trim needs its length).
+  final bool timelineAcross;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +205,8 @@ class EditorFrame extends StatelessWidget {
               onAction: onDone,
             ),
       tools: host?.toolsWith(onDone),
+      timeline: host?.timeline,
+      timelineAcross: timelineAcross,
       stage: stage,
       padStage: padStage,
       panelTitle: title,
@@ -181,6 +235,8 @@ class EditorLayout extends StatelessWidget {
     required this.bar,
     this.notice,
     this.tools,
+    this.timeline,
+    this.timelineAcross = false,
     required this.stage,
     this.padStage = true,
     required this.panelTitle,
@@ -193,6 +249,8 @@ class EditorLayout extends StatelessWidget {
   /// A line under the bar.
   final Widget? notice;
   final List<EditorTool>? tools;
+  final EditorTimelineBuilder? timeline;
+  final bool timelineAcross;
   final Widget stage;
   final bool padStage;
   final String panelTitle;
@@ -216,7 +274,11 @@ class EditorLayout extends StatelessWidget {
             ?notice,
             Expanded(
               child: wide
-                  ? _beside(context, desktop: box.maxWidth >= 1200)
+                  ? _beside(
+                      context,
+                      desktop: box.maxWidth >= 1200,
+                      short: box.maxHeight < AppPhotoEditor.shortWindow,
+                    )
                   : _under(context),
             ),
           ],
@@ -255,8 +317,27 @@ class EditorLayout extends StatelessWidget {
     ),
   );
 
-  Widget _beside(BuildContext context, {required bool desktop}) {
+  Widget _beside(
+    BuildContext context, {
+    required bool desktop,
+    required bool short,
+  }) {
     final tools = this.tools;
+    final line = timeline?.call(context, short: short);
+    final picture = Expanded(
+      child: Padding(
+        padding: EdgeInsets.all(
+          !padStage
+              ? 0
+              : short
+              ? AppSpacing.sm
+              : desktop
+              ? AppSpacing.xl
+              : 20,
+        ),
+        child: stage,
+      ),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -282,77 +363,118 @@ class EditorLayout extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: Padding(
-            padding: EdgeInsets.all(
-              !padStage
-                  ? 0
-                  : desktop
-                  ? AppSpacing.xl
-                  : 20,
-            ),
-            child: stage,
-          ),
-        ),
-        Container(
-          width: desktop
-              ? AppPhotoEditor.panelDesktop
-              : AppPhotoEditor.panelTablet,
-          decoration: const BoxDecoration(
-            color: EditorColors.sheet,
-            border: BorderDirectional(
-              start: BorderSide(color: EditorColors.line),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            left: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            panelTitle,
-                            style: const TextStyle(
-                              color: EditorColors.onButton,
-                              fontSize: 20,
-                              height: 1.3,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        panel(context, true),
-                      ],
-                    ),
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    picture,
+                    if (timelineAcross) _settings(context, desktop),
+                  ],
                 ),
-                if (footer case final footer?)
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: EditorColors.line)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: footer,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              ?line,
+            ],
           ),
         ),
+        if (!timelineAcross) _settings(context, desktop),
       ],
     );
   }
+
+  Widget _settings(BuildContext context, bool desktop) => Container(
+    width: desktop ? AppPhotoEditor.panelDesktop : AppPhotoEditor.panelTablet,
+    decoration: const BoxDecoration(
+      color: EditorColors.sheet,
+      border: BorderDirectional(start: BorderSide(color: EditorColors.line)),
+    ),
+    child: SafeArea(
+      top: false,
+      left: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      panelTitle,
+                      style: const TextStyle(
+                        color: EditorColors.onButton,
+                        fontSize: 20,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  panel(context, true),
+                ],
+              ),
+            ),
+          ),
+          if (footer case final footer?)
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: EditorColors.line)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: AppSpacing.md,
+                ),
+                child: footer,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// An editor's tools under the picture on a phone: six across, fewer where
+/// larger text would cut the names.
+class EditorToolGrid extends StatelessWidget {
+  const EditorToolGrid({super.key, required this.tools});
+
+  final List<EditorTool> tools;
+
+  /// The room a tool's name needs.
+  static const double _nameWidth = 58;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final name = MediaQuery.textScalerOf(context).scale(_nameWidth);
+      final across = (box.maxWidth / name).floor().clamp(
+        3,
+        math.min(6, tools.length),
+      );
+      return Wrap(
+        runSpacing: AppSpacing.smd,
+        children: [
+          for (final tool in tools)
+            SizedBox(
+              width: box.maxWidth / across - 0.01,
+              child: Center(
+                child: EditorToolButton(
+                  icon: tool.icon,
+                  label: tool.label,
+                  onPressed: tool.onPressed,
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// A tool beside the picture: its icon over its name, white while it is
