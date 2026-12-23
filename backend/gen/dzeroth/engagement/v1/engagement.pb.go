@@ -9,7 +9,7 @@
 // Collections owned: likes/{postId}_{uid}, reposts/{postId}_{uid}, userLikes/{uid}, and bookmarks at
 // users/{uid}/bookmarks/{postId}, pollVotes/{postId}_{uid}, and postShares/{postId}_{uid} (one marker per account that
 // shared a post, behind Post.share_count; written by RecordPostShare and by messaging's post share through an
-// engagement seam), and users/{uid}/impressions/{postId}_{yyyymmdd} (one per viewer, post and IST day, behind
+// engagement seam), and users/{uid}/impressions/{yyyymmdd} (one per viewer and IST day, behind
 // Post.view_count; TTL expireAt 48 h; written by RecordImpressions). The counters (likeCount,
 // repostCount) live on the parent posts/{postId} doc and are changed with FieldValue.Increment in the same atomic
 // unit as the like/repost doc. A repost is also a posts/{id} doc with kind REPOST so pull timelines include it with

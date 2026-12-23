@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ type fakeRepo struct {
 	err       error
 	calls     int
 
+	amongMu    sync.Mutex // ListEdgesToAmong runs in parallel
 	batchCalls int
 	batchUIDs  [][]string
 	batchErr   error
@@ -259,7 +261,9 @@ func (f *fakeRepo) WithdrawRequest(_ context.Context, _, _ string, _ time.Time) 
 
 // ListEdgesToAmong serves ListMutuals from f.edges: edges into followee whose follower is in followers.
 func (f *fakeRepo) ListEdgesToAmong(_ context.Context, followee string, followers []string) ([]Edge, error) {
+	f.amongMu.Lock()
 	f.amongCalls++
+	f.amongMu.Unlock()
 	in := map[string]bool{}
 	for _, u := range followers {
 		in[u] = true

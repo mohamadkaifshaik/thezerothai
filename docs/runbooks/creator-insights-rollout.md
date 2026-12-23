@@ -73,7 +73,7 @@ about 4 stat writes a second, summed over every like, repost, reply, quote and f
 like or follow that carries the stat contends with others and can be retried or fail, not just the stat.
 
 Hot **posts** already move their likes and reposts to the counter rollup once `HOT_COUNTER_THRESHOLD` is set, which
-writes the day once per fold. Follows and replies, and creators whose likes spread over many posts, are not covered.
+writes the day once per fold. `HOT_SOCIAL_COUNTER_THRESHOLD` does the same for the follower count, but not for this daily stat. Follows and replies, and creators whose likes spread over many posts, are not covered.
 
 `loadtest/scenarios/creator_hot.js` drives about 10 writes a second into one creator's day and checks that nothing is
 lost. The emulator does not enforce the per-document limit, so it proves behaviour, not capacity.

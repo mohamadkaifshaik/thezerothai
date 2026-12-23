@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"slices"
 	"time"
@@ -198,29 +199,28 @@ func (r *FirestoreRepo) UpdateReporterOutcome(ctx context.Context, uid string, u
 	})
 }
 
-// ListOpenClusters returns open moderation cases ordered by priority DESC for opsctl cluster triage.
+// ListOpenClusters returns the PENDING moderation cases for opsctl cluster triage, highest priority first, then oldest
+// first: the order of ListCases, served by the same composite index (state, priority DESC, firstReportedAt, __name__).
+// Ordering by priority alone would need an index of its own. A failed query is an error, never an empty list.
 func (r *FirestoreRepo) ListOpenClusters(ctx context.Context, limit int) ([]Case, error) {
 	limit = limits.Clamp(limit, DefaultListLimit, MaxListLimit)
-	iter := r.client.Collection(casesCollection).
+	docs, err := r.client.Collection(casesCollection).
 		Where("state", "==", string(CaseStatePending)).
 		OrderBy("priority", firestore.Desc).
+		OrderBy("firstReportedAt", firestore.Asc).
+		OrderBy(firestore.DocumentID, firestore.Asc).
 		Limit(limit).
-		Documents(ctx)
-	defer iter.Stop()
-	var out []Case
-	for {
-		snap, err := iter.Next()
-		if err != nil {
-			if err.Error() == "no more items in iterator" {
-				break
-			}
-			break
-		}
+		Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("moderation: list open clusters: %w", err)
+	}
+	out := make([]Case, 0, len(docs))
+	for _, s := range docs {
 		var d caseDoc
-		if err := snap.DataTo(&d); err != nil {
-			return nil, err
+		if err := s.DataTo(&d); err != nil {
+			return nil, fmt.Errorf("moderation: decode case %s: %w", s.Ref.ID, err)
 		}
-		out = append(out, d.toCase(snap.Ref.ID))
+		out = append(out, d.toCase(s.Ref.ID))
 	}
 	return out, nil
 }

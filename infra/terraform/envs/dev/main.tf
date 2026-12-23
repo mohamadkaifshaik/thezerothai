@@ -162,6 +162,8 @@ locals {
     { name = "CACHE_AUTHOR_RECENT_ENTRIES", value = "2000" },
     { name = "RATE_LIMIT_TIMELINE_PER_MIN", value = "15" },
     { name = "HOT_COUNTER_THRESHOLD", value = "50" },
+    { name = "HOT_SOCIAL_COUNTER_THRESHOLD", value = "1000" }, # followers or members from which a follow or join no longer writes the one popular document (pkg/platform/hotcount)
+    { name = "GROUP_READ_POSITIONS", value = "true" },         # a read of a group chat writes the reader's own document (messaging/groups_read_marks.go)
     { name = "RATE_LIMIT_USER_TIMELINE_PER_MIN", value = "30" },
     { name = "RATE_LIMIT_POST_CREATE_PER_MIN", value = "10" },
     { name = "RATE_LIMIT_POST_DELETE_PER_MIN", value = "20" },

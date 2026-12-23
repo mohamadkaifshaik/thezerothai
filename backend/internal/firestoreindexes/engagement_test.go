@@ -17,7 +17,7 @@ func TestEngagementIndexOverrides(t *testing.T) {
 	for _, k := range [][2]string{
 		{"likes", "createdAt"},
 		{"reposts", "createdAt"}, {"reposts", "repostPostId"},
-		{"impressions", "postId"}, {"impressions", "day"}, {"impressions", "createdAt"},
+		{"impressions", "postId"}, {"impressions", "day"}, {"impressions", "createdAt"}, {"impressions", "posts"},
 	} {
 		o, ok := ov[k]
 		if !ok || o.Indexes == nil || len(o.Indexes) != 0 {

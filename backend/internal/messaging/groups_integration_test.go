@@ -352,6 +352,9 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := e.repo.SetGroupMark(context.Background(), bob, gid, GroupMark{Read: 1, JoinedAt: e.now()}); err != nil {
+		t.Fatal(err)
+	}
 	files := &fakeChatMedia{}
 	er := NewEraser(e.repo, files, nil)
 	var cp []byte
@@ -377,5 +380,58 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 	}
 	if left := e.docsIn("users/" + bob + "/groupWelcomes"); len(left) != 0 {
 		t.Errorf("bob's group welcomes left: %d", len(left))
+	}
+	if left := e.docsIn("users/" + bob + "/groupReads"); len(left) != 0 {
+		t.Errorf("bob's group read marks left: %d", len(left))
+	}
+}
+
+// GROUP_READ_POSITIONS on Firestore: marks of two groups live in one document, survive each other, and match the stored
+// join time; a read leaves the group document untouched.
+func TestGroupReadPositions_Integration(t *testing.T) {
+	e, svc := groupIT(t)
+	svc.d.GroupReadPositions = true
+	ctx := verifiedCtx()
+	var gids []string
+	for range 2 {
+		g, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "G", MemberIds: []string{bob}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gids = append(gids, g.GetGroup().GetId())
+	}
+	unread := func(gid string) int64 {
+		t.Helper()
+		g, err := svc.GetGroup(ctx, bob, &messagingv1.GetGroupRequest{GroupId: gid})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.GetGroup().GetUnreadCount()
+	}
+	for _, gid := range gids {
+		for range 2 {
+			if _, err := svc.SendGroupMessage(ctx, alice, &messagingv1.SendGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, Text: "hi"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before, err := e.repo.groupRef(gid).Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := unread(gid); n != 2 {
+			t.Fatalf("unread = %d, want 2", n)
+		}
+		if _, err := svc.MarkGroupRead(ctx, bob, &messagingv1.MarkGroupReadRequest{GroupId: gid}); err != nil {
+			t.Fatal(err)
+		}
+		if after, err := e.repo.groupRef(gid).Get(ctx); err != nil || !after.UpdateTime.Equal(before.UpdateTime) {
+			t.Fatalf("a read wrote the group document (%v)", err)
+		}
+	}
+	if a, b := unread(gids[0]), unread(gids[1]); a != 0 || b != 0 {
+		t.Fatalf("unread = %d and %d after reading both, want 0", a, b)
+	}
+	if docs := e.docsIn("users/" + bob + "/groupReads"); len(docs) != 1 {
+		t.Fatalf("%d read documents, want 1", len(docs))
 	}
 }

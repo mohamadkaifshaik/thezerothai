@@ -16,7 +16,7 @@
 // A poll is built here per attempt from the validated draft (closesAt = this attempt's createdAt + the duration); it
 // needs no extra read or write.
 //
-// A replay reads only the idempotency doc and writes nothing. The post id (and so createdAt, the Snowflake's
+// A replay reads only those first documents and writes nothing. The post id (and so createdAt, the Snowflake's
 // millisecond) is drawn inside every attempt, so a retried attempt never commits a stale timestamp, which the
 // timeline's settle watermark depends on (D13).
 package posts
@@ -224,7 +224,18 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 }
 
 func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transaction, p CreateParams, attempt int) (CreateResult, func(), error) {
-	rec, err := r.w.Idempotency.Get(ctx, tx, p.IdemKey)
+	// The idempotency and quota documents in one round trip. The daily cap itself is checked after the replay (a replay is
+	// never charged), so a replay reads the quota document for nothing: one read, on a retry only.
+	capOn := p.QuotaLimit > 0 && r.w.Quotas != nil
+	refs := []*firestore.DocumentRef{r.w.Idempotency.Ref(p.IdemKey)}
+	if capOn {
+		refs = append(refs, r.w.Quotas.Ref(p.AuthorID))
+	}
+	head, err := tx.GetAll(refs)
+	if err != nil {
+		return CreateResult{}, nil, fmt.Errorf("posts: idempotency and quota lookup: %w", err)
+	}
+	rec, err := idempotency.FromSnapshot(p.IdemKey, head[0])
 	switch {
 	case err == nil:
 		if rec.RequestHash != p.RequestHash {
@@ -243,11 +254,10 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 		return CreateResult{}, nil, p.TextAccessError
 	}
 
-	// The daily post cap, read after the replay check (a replay is never charged) and before anything is staged.
+	// The daily post cap, before anything is staged.
 	var qrec quota.Record
-	capOn := p.QuotaLimit > 0 && r.w.Quotas != nil
 	if capOn {
-		if qrec, err = r.w.Quotas.Get(ctx, tx, p.AuthorID); err != nil {
+		if qrec, err = quota.FromSnapshot(p.AuthorID, head[1]); err != nil {
 			return CreateResult{}, nil, fmt.Errorf("posts: quota lookup: %w", err)
 		}
 		if qrec.HasRecentPost(p.PostTextKey) {

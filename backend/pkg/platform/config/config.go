@@ -356,6 +356,11 @@ type Config struct {
 	// Not a feature flag: no RPC changes, every count stays exact; a hot post's count lags by at most one rollup window
 	// plus one tick. Raise it only when engagement_txn_contention shows hot posts.
 	HotCounterThreshold int64
+	// HotSocialCounterThreshold is HOT_SOCIAL_COUNTER_THRESHOLD (default 0 = off, at least 0): the number of followers of an
+	// account or list, or members of a community, at which a follow, join, unfollow or leave no longer writes the count on
+	// that one document but in the pending documents the publish-scheduled tick folds back (pkg/platform/hotcount). Counts stay
+	// exact; a hot one lags by up to a tick. Turning it off again is safe: the fold goes on until nothing is pending.
+	HotSocialCounterThreshold int64
 	// FeatureBeaconQuickJoin is the flag (wire name `beacon_quick_join`) gating the follow-gated empty note of
 	// BeaconService.RequestToJoin: with it on for the caller, an empty note is accepted only when the organiser follows the
 	// caller (else FAILED_PRECONDITION "note_required"), and ViewerState.quick_join_allowed is computed by GetBeacon and the
@@ -624,6 +629,10 @@ type Config struct {
 	// account's posting restriction is active, LikePost and VotePoll are refused too. false restores the earlier
 	// behavior, where a posting-restricted account can still like and vote (Engagement audit E-08).
 	RestrictedBlocksEngagement bool
+	// GroupReadPositions is GROUP_READ_POSITIONS (default false): opening a group chat notes the read in the reader's own
+	// document (users/{uid}/groupReads) instead of writing the group's, so a busy group's sends do not wait for its readers.
+	// Turning it off again shows a group's whole count as unread until it is opened once (messaging/groups_read_marks.go).
+	GroupReadPositions bool
 	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
 	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
 	// design is redone (no cross-instance delivery, 30 s Cloud Run request timeout, unchecked typing frames; production
@@ -1275,6 +1284,14 @@ func Load() (Config, error) {
 	if rl.SharedDailyCaps, err = strconv.ParseBool(getenv("RATE_LIMIT_SHARED_DAILY_CAPS", "false")); err != nil {
 		return Config{}, fmt.Errorf("config: invalid RATE_LIMIT_SHARED_DAILY_CAPS (want true|false)")
 	}
+	groupReadPositions := false
+	switch v := strings.ToLower(getenv("GROUP_READ_POSITIONS", "false")); v {
+	case "true", "1":
+		groupReadPositions = true
+	case "false", "0":
+	default:
+		return Config{}, fmt.Errorf("config: invalid GROUP_READ_POSITIONS %q (want true|false)", v)
+	}
 	realtimeWS := false
 	switch v := strings.ToLower(getenv("REALTIME_WS", "false")); v {
 	case "true", "1":
@@ -1512,6 +1529,13 @@ func Load() (Config, error) {
 	}
 	if hotCounterThreshold < 0 {
 		return Config{}, fmt.Errorf("config: HOT_COUNTER_THRESHOLD must be >= 0 (got %d)", hotCounterThreshold)
+	}
+	hotSocialCounterThreshold, err := getInt("HOT_SOCIAL_COUNTER_THRESHOLD", 0)
+	if err != nil {
+		return Config{}, err
+	}
+	if hotSocialCounterThreshold < 0 {
+		return Config{}, fmt.Errorf("config: HOT_SOCIAL_COUNTER_THRESHOLD must be >= 0 (got %d)", hotSocialCounterThreshold)
 	}
 	featureBeaconQuickJoin, err := flags.LoadSpec("BEACON_QUICK_JOIN", "beacon_quick_join", flags.Off)
 	if err != nil {
@@ -1844,6 +1868,7 @@ func Load() (Config, error) {
 		CreatorInsightsStatsSince:    creatorInsightsStatsSince,
 		PostViewsPublicThreshold:     int64(postViewsPublicThreshold),
 		HotCounterThreshold:          int64(hotCounterThreshold),
+		HotSocialCounterThreshold:    int64(hotSocialCounterThreshold),
 		FeatureBeaconQuickJoin:       featureBeaconQuickJoin,
 		FeatureReadReceipts:          featureReadReceipts,
 		FeatureProfileExtras:         featureProfileExtras,
@@ -1909,6 +1934,7 @@ func Load() (Config, error) {
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
 		RestrictedBlocksEngagement:   restrictedBlocksEngagement,
+		GroupReadPositions:           groupReadPositions,
 		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,

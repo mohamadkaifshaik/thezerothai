@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/namekey"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
@@ -67,6 +68,23 @@ type FirestoreRepo struct {
 	now    func() time.Time
 	// txProfiles reads the target's users document inside the AddMember transaction (/ L-4). SetTxProfiles wires it.
 	txProfiles identity.TxProfiles
+	hot        *hotcount.Counter // see SetHotFollowers
+}
+
+// FollowersFamily is lists/{id}.followerCount for pkg/platform/hotcount.
+var FollowersFamily = hotcount.Family{Name: "listFollowers", Collection: listsCollection, Field: "followerCount"}
+
+// SetHotFollowers takes the follows and unfollows of a very popular list off its document (HOT_SOCIAL_COUNTER_THRESHOLD);
+// nil is off.
+func (r *FirestoreRepo) SetHotFollowers(c *hotcount.Counter) { r.hot = c }
+
+// addFollower appends one followerCount change of a list read in the same transaction at known followers.
+func (r *FirestoreRepo) addFollower(b store.Batch, id string, delta, known int) {
+	if r.hot.Hot(int64(known)) {
+		r.hot.Stage(b, id, int64(delta))
+		return
+	}
+	b.Update(r.ref(id), []firestore.Update{{Path: "followerCount", Value: firestore.Increment(delta)}})
 }
 
 var _ Repo = (*FirestoreRepo)(nil)

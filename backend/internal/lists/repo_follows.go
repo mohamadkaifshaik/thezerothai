@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
@@ -151,7 +152,7 @@ func (r *FirestoreRepo) Follow(ctx context.Context, p FollowParams) (FollowResul
 			}
 		}
 		b.Create(r.followRef(p.ListID, p.UID), followDoc{ListID: p.ListID, UID: p.UID, CreatedAt: r.now().UTC()})
-		b.Update(r.ref(p.ListID), []firestore.Update{{Path: "followerCount", Value: firestore.Increment(1)}})
+		r.addFollower(b, p.ListID, 1, l.FollowerCount)
 		r.putIdem(b, p.UID, p.IdemKey, rpcFollowList, p.RequestHash, map[string]string{"id": p.ListID})
 		if err := b.Err(); err != nil {
 			return err
@@ -196,7 +197,11 @@ func (r *FirestoreRepo) Unfollow(ctx context.Context, p UnfollowParams) (Unfollo
 				return fmt.Errorf("lists: unfollow read list: %w", lerr)
 			}
 			if lerr == nil && lSnap.Exists() {
-				b.Update(lRef, []firestore.Update{{Path: "followerCount", Value: firestore.Increment(-1)}})
+				var d listDoc
+				if err := lSnap.DataTo(&d); err != nil {
+					return logger.RedactErr(fmt.Errorf("lists: decode list: %w", err), p.ListID)
+				}
+				r.addFollower(b, p.ListID, -1, int(d.FollowerCount))
 			}
 			b.Delete(mRef)
 			outcome = Written
@@ -498,7 +503,11 @@ func (r *FirestoreRepo) RecountFollowers(ctx context.Context, listID string, wri
 		if err != nil {
 			return FollowRecount{}, logger.RedactErr(err, listID)
 		}
-		return FollowRecount{Stored: d.FollowerCount, Counted: n, Missing: !hasFollowerCount(snap)}, nil
+		waiting, _, err := hotcount.Pending(ctx, r.client, nil, FollowersFamily, listID)
+		if err != nil {
+			return FollowRecount{}, logger.RedactErr(err, listID)
+		}
+		return FollowRecount{Stored: d.FollowerCount + waiting, Counted: n, Missing: !hasFollowerCount(snap)}, nil
 	}
 	var out FollowRecount
 	_, err := r.run(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
@@ -517,12 +526,21 @@ func (r *FirestoreRepo) RecountFollowers(ctx context.Context, listID string, wri
 		if err != nil {
 			return err
 		}
-		out = FollowRecount{Stored: d.FollowerCount, Counted: n, Missing: !hasFollowerCount(snap)}
+		// Follows still waiting in the pending documents (hotcount) are part of the stored count, and of the counted one that
+		// replaces it, so a write takes them away.
+		waiting, pending, err := hotcount.Pending(ctx, r.client, tx, FollowersFamily, listID)
+		if err != nil {
+			return err
+		}
+		out = FollowRecount{Stored: d.FollowerCount + waiting, Counted: n, Missing: !hasFollowerCount(snap)}
 		if out.InStep() {
 			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Update(r.ref(listID), []firestore.Update{{Path: "followerCount", Value: n}})
+		for _, ref := range pending {
+			b.Delete(ref)
+		}
 		if err := b.Err(); err != nil {
 			return err
 		}

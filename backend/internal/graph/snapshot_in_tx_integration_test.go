@@ -96,3 +96,35 @@ func TestSnapshotInTx_Integration_MissingDocIsEmpty(t *testing.T) {
 		t.Errorf("snapshot of a missing doc = %+v, want empty", snap)
 	}
 }
+
+// The send's reader leaves out what others did to the user, and keeps everything a send asks.
+func TestOwnSideTxReader_Integration(t *testing.T) {
+	w := newWired(t)
+	for uid, handle := range map[string]string{"uid-a": "usera", "uid-b": "userb", "uid-c": "userc", "uid-d": "userd"} {
+		mustCreateProfile(t, w.identity, uid, handle)
+	}
+	ctx := context.Background()
+	own := w.graph.repo.OwnSideTxReader()
+	if s := snapshotInTx(t, w.client, own, "ghost-uid"); len(s.Following)+len(s.Blocked)+len(s.Muted) != 0 {
+		t.Errorf("missing document = %+v, want empty", s)
+	}
+	if _, err := w.graph.Follow(ctx, "uid-b", key1, "uid-a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.graph.Block(ctx, "uid-b", key1, "uid-c"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.graph.Mute(ctx, "uid-b", key1, "uid-a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.graph.Block(ctx, "uid-d", key1, "uid-b"); err != nil {
+		t.Fatal(err)
+	}
+	full, got := snapshotInTx(t, w.client, w.graph.repo, "uid-b"), snapshotInTx(t, w.client, own, "uid-b")
+	if !full.BlockedBy["uid-d"] {
+		t.Fatalf("fixture: blockedBy = %v", full.BlockedBy)
+	}
+	if !got.Following["uid-a"] || !got.Blocked["uid-c"] || !got.Muted["uid-a"] || len(got.BlockedBy) != 0 {
+		t.Errorf("own side = %+v, want following a, blocking c, muting a and no blockedBy", got)
+	}
+}

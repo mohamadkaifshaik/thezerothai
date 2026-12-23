@@ -240,7 +240,7 @@ func registerMessaging(routes *routeTable, cfg config.Config, log *slog.Logger, 
 		realtimeHub = realtime.NewHub(nil, log, time.Now)
 	}
 	messagingSvc := messaging.New(featureFlags, messaging.Deps{
-		Repo: messagingRepo, Groups: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
+		Repo: messagingRepo, Groups: messagingRepo, GroupReadPositions: cfg.GroupReadPositions, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
 		TxSocial: graphRepo, TxProfiles: identityRepo, AllowAnonymous: cfg.AuthEmulator, // Recipient graph and users doc in the send transaction
 		Badge: identity.NewMessageBadgeCache(identityCache), SharedCaps: sharedCaps,
 		Limits: messaging.Limits{

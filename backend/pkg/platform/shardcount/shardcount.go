@@ -36,6 +36,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/firestore"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -248,6 +249,41 @@ func (c Counter) Read(ctx context.Context, g Getter, parents []*firestore.Docume
 		return nil, fmt.Errorf("shardcount: read %s shards: got %d documents for %d refs", c.sub, len(snaps), len(refs))
 	}
 	return c.sumSnapshots(snaps, len(parents), fields), nil
+}
+
+// readExistingWorkers bounds the parallel queries of ReadExisting.
+const readExistingWorkers = 10
+
+// ReadExisting is Read by one query per parent instead of a GetAll of all N refs: it is billed for the shards that exist
+// (minimum 1 per parent) rather than for N, a tenth for a parent with one write, at the price of len(parents) round trips,
+// ten at a time. For background work such as a rollup; it cannot run inside a transaction.
+func (c Counter) ReadExisting(ctx context.Context, parents []*firestore.DocumentRef, fields ...firestore.FieldPath) ([]Totals, error) {
+	if len(parents)*c.shards > MaxReadDocs {
+		return nil, ErrTooManyDocs
+	}
+	out := make([]Totals, len(parents))
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(readExistingWorkers)
+	for i, p := range parents {
+		g.Go(func() error {
+			snaps, err := p.Collection(c.sub).Limit(MaxShards).Documents(gctx).GetAll()
+			if err != nil {
+				return fmt.Errorf("shardcount: read %s shards: %w", c.sub, err)
+			}
+			docs := make([]map[string]any, 0, len(snaps))
+			for _, s := range snaps {
+				if n, err := strconv.Atoi(s.Ref.ID); err == nil && n >= 0 && n < c.shards {
+					docs = append(docs, s.Data())
+				}
+			}
+			out[i] = Sum(docs, fields...)
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // sumSnapshots splits GetAll's answer (parents x N, in Refs order) into one Totals per parent.

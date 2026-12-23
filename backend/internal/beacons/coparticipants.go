@@ -7,9 +7,14 @@ package beacons
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"slices"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // CoParticipant is one person the caller shared an ended plan with, and that plan's activity.
@@ -50,20 +55,28 @@ func (s *service) RecentCoParticipants(ctx context.Context, uid string, since ti
 	if err != nil {
 		return nil, logger.RedactErr(fmt.Errorf("beacons: co-participants plans: %w", err), uid)
 	}
-	var out []CoParticipant
-	for _, id := range ids {
+	listed := slices.DeleteFunc(ids, func(id string) bool {
 		b, ok := plans[id]
-		if !ok || b.Hidden || b.Status == StatusCancelled {
-			continue
-		}
+		return !ok || b.Hidden || b.Status == StatusCancelled
+	})
+	pages := make([][]Participant, len(listed))
+	g, gctx := errgroup.WithContext(ctx)
+	for i, id := range listed { // at most maxCoPlans, at the same time
+		g.Go(mw.RecoverGo(ctx, slog.Default(), "beacons/co_participants", func() (err error) {
+			pages[i], err = s.d.Repo.ListParticipants(gctx, ParticipantQuery{BeaconID: id, State: PStateAccepted, Limit: perPlan})
+			return err
+		}))
+	}
+	if err := g.Wait(); err != nil {
+		return nil, logger.RedactErr(fmt.Errorf("beacons: co-participants rows: %w", err), uid)
+	}
+	var out []CoParticipant
+	for i, id := range listed {
+		b := plans[id]
 		if b.OrganiserID != "" && b.OrganiserID != uid {
 			out = append(out, CoParticipant{UID: b.OrganiserID, Activity: b.Activity})
 		}
-		ps, err := s.d.Repo.ListParticipants(ctx, ParticipantQuery{BeaconID: id, State: PStateAccepted, Limit: perPlan})
-		if err != nil {
-			return nil, logger.RedactErr(fmt.Errorf("beacons: co-participants rows: %w", err), uid)
-		}
-		for _, p := range ps {
+		for _, p := range pages[i] {
 			if p.UID != uid && p.UID != b.OrganiserID {
 				out = append(out, CoParticipant{UID: p.UID, Activity: b.Activity})
 			}

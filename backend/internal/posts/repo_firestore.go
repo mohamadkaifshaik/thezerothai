@@ -42,7 +42,7 @@ type Repo interface {
 	ByHashtag(ctx context.Context, tag string, w Window, limit int) ([]*Post, error)
 	// ByMediaFeed is the global media feed (Trending): hasMedia == true, newest first, on posts(hasMedia ASC, createdAt DESC).
 	ByMediaFeed(ctx context.Context, w Window, limit int) ([]*Post, error)
-	// ByLatestFeed is the global newest-posts feed (Trending): no filter, newest first, on the automatic createdAt index.
+	// ByLatestFeed is the global newest-posts feed (Trending): every post but replies, newest first, on posts(isReply ASC, createdAt DESC).
 	ByLatestFeed(ctx context.Context, w Window, limit int) ([]*Post, error)
 	// ByCommunity is the community feed query (repo_community.go): its own `communityId == C ORDER BY __name__ DESC` shape, never run().
 	ByCommunity(ctx context.Context, cid string, w Window, limit int) ([]*Post, error)
@@ -575,13 +575,11 @@ func (r *FirestoreRepo) ByMediaFeed(ctx context.Context, w Window, limit int) ([
 	return r.run(ctx, q, w, limit)
 }
 
-// ByLatestFeed implements Repo (the global newest-posts feed): `ORDER BY createdAt DESC, __name__ DESC` over the whole
-// collection with no filter. No equality filter means no composite index: the automatic single-field index of createdAt
-// serves it (as it serves Recent), and firebase/firestore.indexes.json exempts no posts.createdAt field. An equality filter
-// such as isReply == false would need a composite posts(isReply, createdAt DESC) that does not exist, so the caller drops
-// replies in memory instead.
+// ByLatestFeed implements Repo (the global newest-posts feed): `isReply == false ORDER BY createdAt DESC, __name__ DESC`,
+// served by the composite index posts(isReply ASC, createdAt DESC). The feed never shows a reply, so reading them would
+// only be billed and dropped. isReply is stored on every post, false included.
 func (r *FirestoreRepo) ByLatestFeed(ctx context.Context, w Window, limit int) ([]*Post, error) {
-	return r.run(ctx, r.client.Collection(postsCollection).Query, w, limit)
+	return r.run(ctx, r.client.Collection(postsCollection).Where("isReply", "==", false), w, limit)
 }
 
 // createdAfterFields is the projection of CreatedAfter (and of Recent: the same fields).

@@ -5,6 +5,7 @@ package engagement
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func (e *repoEnv) viewShardSum(t *testing.T, postID string) int64 {
 	return n
 }
 
-// RecordImpressions on the emulator: one impression doc per (viewer, post, IST day) with expireAt = createdAt + 48 h,
+// RecordImpressions on the emulator: one impression doc per (viewer, IST day) listing the posts, with expireAt = createdAt + 48 h,
 // one shard increment per counted view, a rollup marker per post; a repeat the same day counts nothing; concurrent calls
 // of one viewer count once; the next IST day counts again.
 func TestRepo_RecordImpressionsDedupe(t *testing.T) {
@@ -41,7 +42,7 @@ func TestRepo_RecordImpressionsDedupe(t *testing.T) {
 	if err != nil || n != 2 {
 		t.Fatalf("first = %d, %v; want 2", n, err)
 	}
-	s, err := e.client.Doc("users/" + uid + "/impressions/" + p1 + "_20261114").Get(ctx)
+	s, err := e.client.Doc("users/" + uid + "/impressions/20261114").Get(ctx)
 	if err != nil {
 		t.Fatalf("impression doc: %v", err)
 	}
@@ -49,7 +50,7 @@ func TestRepo_RecordImpressionsDedupe(t *testing.T) {
 	if err := s.DataTo(&d); err != nil {
 		t.Fatal(err)
 	}
-	if d.PostID != p1 || d.Day != "20261114" || !d.ExpireAt.Equal(d.CreatedAt.Add(48*time.Hour)) || len(s.Data()) != 4 {
+	if !slices.Equal(d.Posts, []string{p1, p2}) || d.Day != "20261114" || !d.ExpireAt.Equal(d.CreatedAt.Add(48*time.Hour)) || len(s.Data()) != 4 {
 		t.Fatalf("impression doc = %+v (%v), want the TTL field expireAt = createdAt + 48h", d, s.Data())
 	}
 	markers, err := e.client.Collection("viewDirty").Where("postId", "==", p1).Limit(5).Documents(ctx).GetAll()
@@ -93,12 +94,12 @@ func TestRepo_RecordImpressionsDedupe(t *testing.T) {
 	if total != 1 || e.viewShardSum(t, p1) != 2 {
 		t.Fatalf("next day counted %d (shards %d), want exactly 1 more", total, e.viewShardSum(t, p1))
 	}
-	if !e.exists(t, "users/"+uid+"/impressions/"+p1+"_20261115") {
+	if !e.exists(t, "users/"+uid+"/impressions/20261115") {
 		t.Fatal("no impression doc for the next IST day")
 	}
 }
 
-// The erasure step deletes every users/{uid}/impressions doc (more than one page) and leaves another viewer's alone.
+// The erasure step deletes every users/{uid}/impressions doc, those of the old one-per-post layout too (more than one page), and leaves another viewer's alone.
 func TestRepo_PurgeImpressionsCoversTheSubcollection(t *testing.T) {
 	e := newRepoEnv(t)
 	ctx := context.Background()
@@ -107,7 +108,7 @@ func TestRepo_PurgeImpressionsCoversTheSubcollection(t *testing.T) {
 	for start := 0; start < impressionPage+20; start += 400 {
 		b := e.client.BulkWriter(ctx)
 		for i := start; i < min(start+400, impressionPage+20); i++ {
-			if _, err := b.Set(col.Doc(fmt.Sprintf("%019d_20261114", i)), newImpressionDoc(fmt.Sprintf("%019d", i), "20261114", time.Now())); err != nil {
+			if _, err := b.Set(col.Doc(fmt.Sprintf("%019d_20261114", i)), map[string]any{"postId": fmt.Sprintf("%019d", i), "day": "20261114"}); err != nil {
 				t.Fatal(err)
 			}
 		}

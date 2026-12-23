@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -81,6 +83,13 @@ func (r *FirestoreRepo) VerifyCounts(ctx context.Context, uid string, write bool
 		}
 		rep.StoredFollowers = intField(snap, "followersCount")
 		rep.StoredFollowing = intField(snap, "followingCount")
+		// Follows of a very popular account may still wait in its pending documents (hotcount): they are part of the stored
+		// count, and a repair sets the counted value, which has them, so it takes them away in the same transaction.
+		waiting, pending, err := hotcount.Pending(ctx, r.client, tx, identity.FollowersFamily, uid)
+		if err != nil {
+			return err
+		}
+		rep.StoredFollowers += waiting
 		var g doc
 		if tx != nil {
 			g, _, err = r.getGraphTx(ctx, tx, uid)
@@ -101,6 +110,11 @@ func (r *FirestoreRepo) VerifyCounts(ctx context.Context, uid string, write bool
 			return nil
 		}
 		rep.Repaired = true
+		for _, ref := range pending {
+			if err := tx.Delete(ref); err != nil {
+				return err
+			}
+		}
 		return tx.Update(userRef, []firestore.Update{
 			{Path: "followersCount", Value: rep.CountedFollowers},
 			{Path: "followingCount", Value: rep.CountedFollowing},

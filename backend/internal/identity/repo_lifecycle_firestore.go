@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
@@ -445,6 +446,7 @@ func (r *FirestoreRepo) DeleteUserDoc(ctx context.Context, uid string, seq int64
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Delete(r.userRef(uid))
+		hotcount.StageDrop(b, r.client, FollowersFamily, uid) // their ids name the account
 		return b.Err()
 	})
 	if err != nil {

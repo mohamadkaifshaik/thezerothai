@@ -325,6 +325,7 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		s.cache.AdjustCounts(post.QuoteOfID, 0, 0, 1) // the quoted post's quoteCount moved in the same commit (on its shards when hot: this instance shows it at once)
 	}
 	if post.IsReply {
+		s.threads.forget(post.ConversationID) // the author sees their reply in the thread at once
 		// Replies are not root posts: they stay out of the author-recent entry (the Posts tab and Home feed
 		// cache). The parent's cached copy has a stale replyCount; an author-thread extension also updates the root.
 		s.cache.DeletePost(post.ReplyToID)

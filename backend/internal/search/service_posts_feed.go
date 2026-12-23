@@ -9,10 +9,10 @@ import (
 )
 
 // postsFeedWindow is how many posts one ExplorePosts call scans: the largest page (limits.MaxPageSize, the same size as
-// the wide LATEST tier), because replies and REPOSTs dilute the newest rows and are dropped in memory (the query has no
-// isReply filter: that would need a composite index that does not exist).
+// the wide LATEST tier), because REPOSTs dilute the newest rows and are dropped in memory.
 //
-// Cost per call (page_size 1..50): 1 query billing max(rows, 1) post reads, at most postsFeedWindow = 50; one graph
+// Cost per call (page_size 1..50): 1 query billing max(rows, 1) post reads, at most postsFeedWindow = 50, which the first
+// page shares between callers for 60 s (exploreRows); one graph
 // snapshot (60 s instance cache); one cache-first identity.Directory.GetProfiles over the candidates' authors and embedded
 // authors (batches of 50, so at most 2); one cached userLikes read when a row is returned and engagement or bookmarks is
 // on; at most one batched plan-preview GetAll when a returned row carries a plan. Nothing is written.
@@ -36,7 +36,7 @@ func keepPostsFeed(p *posts.Post) bool {
 // call, keepPostsFeed).
 func (r *postsRuntime) explorePosts(ctx context.Context, uid string, pageSize int32, token string) (*searchv1.ExplorePostsResponse, error) {
 	views, next, err := r.explore(ctx, uid, pageSize, token, exploreFeed{
-		label: "posts feed", binding: postsFeedBinding, scan: postsFeedWindow, query: r.d.Posts.ByLatestFeed, keep: keepPostsFeed,
+		label: "posts feed", binding: postsFeedBinding, scan: postsFeedWindow, query: r.d.Posts.ByLatestFeed, keep: keepPostsFeed, head: &r.postsHead,
 	})
 	if err != nil {
 		return nil, err

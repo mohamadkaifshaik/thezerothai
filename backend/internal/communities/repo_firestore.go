@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/namekey"
@@ -186,6 +187,7 @@ type FirestoreRepo struct {
 	client *firestore.Client
 	idem   *idempotency.Store
 	now    func() time.Time
+	hot    *hotcount.Counter // see WithHotMembers
 	// moderator is the posts-side seam of Hide and Restore (A12).
 	moderator PostModerator
 	// hidden is the posts-side listing and restore of the platform recovery (D14a, opsctl only).
@@ -194,6 +196,16 @@ type FirestoreRepo struct {
 	avatars AvatarLoader
 	// retireAvatar stages the retire job of a replaced or removed avatar in the same transaction (apiserver: the outbox).
 	retireAvatar func(b store.Batch, uid, communityID string, old Avatar, changedAt time.Time) error
+}
+
+// MembersFamily is communities/{cid}.memberCount for pkg/platform/hotcount.
+var MembersFamily = hotcount.Family{Name: "members", Collection: communitiesCollection, Field: "memberCount"}
+
+// WithHotMembers takes the joins and leaves of a very popular community off its document (HOT_SOCIAL_COUNTER_THRESHOLD); nil
+// is off.
+func (r *FirestoreRepo) WithHotMembers(c *hotcount.Counter) *FirestoreRepo {
+	r.hot = c
+	return r
 }
 
 var _ Repo = (*FirestoreRepo)(nil)

@@ -56,6 +56,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/fsclient"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/health"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
@@ -290,6 +291,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// since identity.Service itself only exposes the Connect-handler-facing RPC methods.
 	graphSvc.SetDirectory(identitySvc.(identity.Directory))
 	lateDirectory.d = identitySvc.(identity.Directory)
+	// HOT_SOCIAL_COUNTER_THRESHOLD (0 = off): the follower count of a very popular account leaves its users document
+	// (hot_counter_wiring.go); communities and lists below.
+	hotSocial := func(f hotcount.Family) *hotcount.Counter {
+		if cfg.HotSocialCounterThreshold <= 0 {
+			return nil
+		}
+		return hotcount.New(fsClient, f, cfg.HotSocialCounterThreshold)
+	}
+	graphRepo.SetHotFollowers(hotSocial(identity.FollowersFamily), knownFollowers(identitySvc.(identity.Directory)))
 
 	// --- notifications (notifications_wiring.go): rows + FCM push, fed by graph and posts through the emitter slot.
 	notifRepo.WithDirectory(identitySvc.(identity.Directory))
@@ -466,6 +476,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// (timeline.HomeTabsStore); the same adapter is lists.Pins, so DeleteList unpins and UpdateList retitles. Routes are mounted below.
 	listsRepo := lists.NewFirestoreRepo(fsClient, quota.New(fsClient), idempotency.New(fsClient))
 	listsRepo.SetTxProfiles(identityRepo) // W5-45 / L-4: the target's status is read fresh inside the AddListMember transaction
+	listsRepo.SetHotFollowers(hotSocial(lists.FollowersFamily))
 	homeTabs := identity.NewHomeTabs(identityRepo, idempotency.New(fsClient), identityCache)
 	listsSvc := lists.New(lists.Deps{
 		Repo: listsRepo, Directory: identitySvc.(identity.Directory), IDs: snowflakeNode, Graph: graphSvc, CursorKey: cfg.CursorHMACKey,
@@ -479,6 +490,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// and export section are registered whether or not FEATURE_COMMUNITIES is on); the service and routes are wired with the lists routes.
 	postModerator := posts.NewCommunityModerator(fsClient)
 	communitiesRepo := communities.NewFirestoreRepo(fsClient, idempotency.New(fsClient)).
+		WithHotMembers(hotSocial(communities.MembersFamily)).
 		WithPostModerator(postModerator).                         // the Hide / Restore post write (A12)
 		WithHiddenPosts(postModerator).                           // the Hidden posts queue (ListHiddenCommunityPosts)
 		WithAvatars(communityAvatarLoader{lib: mediaMod.library}) // UpdateCommunity's avatar attach
@@ -714,7 +726,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// Messaging (messaging_wiring.go): the service, its routes and the realtime hub; the suggestion sources and the key
 	// directory are late-bound below, once beacons, communities and keys exist.
 	msgWiring, err := registerMessaging(routes, cfg, log, messagingDeps{
-		messagingRepo: messagingRepo, graphSvc: graphSvc, graphRepo: graphRepo, identitySvc: identitySvc, identityRepo: identityRepo,
+		messagingRepo: messagingRepo, graphSvc: graphSvc, graphRepo: graphRepo.OwnSideTxReader(), identitySvc: identitySvc, identityRepo: identityRepo,
 		identityCache: identityCache, sharedCaps: sharedCaps, notifSlot: notifSlot, postsSvc: postsSvc, engagementMod: engagementMod,
 		lateMessages: lateMessages, floors: floors, featureFlags: featureFlags, chatMedia: chatMediaStore,
 	})
@@ -883,6 +895,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	})
 
 	registerInternalRoutes(routes, cfg, log, internalRouteDeps{
+		fsClient:  fsClient,
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
 		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,

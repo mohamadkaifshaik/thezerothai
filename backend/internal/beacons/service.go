@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -255,6 +257,9 @@ func (s *service) communityVerdict(ctx context.Context, uid, communityID string,
 	return ErrNotMember
 }
 
+// communityVerdictWorkers bounds the community lookups of one page in flight.
+const communityVerdictWorkers = 5
+
 // communityVerdicts answers communityVerdict (read) for each distinct community of a list page: true renders. A refusal
 // (not a member, suspended, missing, FEATURE_COMMUNITIES globally off) is false; any other error fails the page.
 func (s *service) communityVerdicts(ctx context.Context, uid string, cids []string) (map[string]bool, error) {
@@ -262,9 +267,22 @@ func (s *service) communityVerdicts(ctx context.Context, uid string, cids []stri
 	if len(cids) == 0 || s.d.CommunityFlags == nil || s.d.CommunityFlags.GloballyOff(communities.FlagName) {
 		return out, nil
 	}
-	for _, cid := range cids {
-		err := s.communityVerdict(ctx, uid, cid, false)
-		switch {
+	errs := make([]error, len(cids))
+	// The first one alone: it fills the caller's memberships (cached), which every other verdict then reads from there.
+	errs[0] = s.communityVerdict(ctx, uid, cids[0], false)
+	var g errgroup.Group
+	g.SetLimit(communityVerdictWorkers)
+	for i, cid := range cids[1:] {
+		g.Go(mw.RecoverGo(ctx, slog.Default(), "beacons/community_verdict", func() error {
+			errs[i+1] = s.communityVerdict(ctx, uid, cid, false)
+			return nil
+		}))
+	}
+	if err := g.Wait(); err != nil { // only a recovered panic
+		return nil, err
+	}
+	for i, cid := range cids {
+		switch err := errs[i]; {
 		case err == nil:
 			out[cid] = true
 		case errors.Is(err, ErrNotMember), errors.Is(err, ErrNotFound):

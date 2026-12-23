@@ -287,7 +287,8 @@ type Devices interface {
 
 // TxSocial is the seam to graph.TxReader (*graph.FirestoreRepo satisfies it): the recipient's graph/{uid} read INSIDE
 // the send transaction, uncached, so a Block, Mute or Unfollow by the recipient that committed on any instance decides
-// the send, and a concurrent one conflicts with it. messaging never builds a graph path.
+// the send, and a concurrent one conflicts with it. messaging never builds a graph path. It asks only whom the recipient
+// follows, mutes and blocks, so graph.OwnSideTxReader is enough.
 type TxSocial interface {
 	SnapshotInTx(ctx context.Context, tx *firestore.Transaction, uid string) (graph.Snapshot, error)
 }

@@ -69,3 +69,35 @@ func TestStepChainRunsEveryStep(t *testing.T) {
 		t.Fatalf("ran %d steps, err %v", n, err)
 	}
 }
+
+type errStep struct{ err error }
+
+func (e errStep) Refresh(context.Context) error { return e.err }
+
+// A step that succeeds after a failed one must not hide the failure.
+func TestStepChainJoinsErrors(t *testing.T) {
+	t.Parallel()
+	first, n := errors.New("digest query needs an index"), 0
+	err := (stepChain{errStep{first}, countStep{&n}}).Refresh(context.Background())
+	if !errors.Is(err, first) || n != 1 {
+		t.Fatalf("err = %v after %d later steps, want the first step's error and 1", err, n)
+	}
+}
+
+func TestReportedStepReportsTheError(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	boom := errors.New("query requires an index")
+	step := reportedStep{op: "cron/test/step", log: slog.New(slog.NewJSONHandler(&buf, nil)), step: errStep{boom}}
+	if err := step.Refresh(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("Refresh = %v, want the step's error", err)
+	}
+	if got := buf.String(); !strings.Contains(got, "cron/test/step") || !strings.Contains(got, "requires an index") {
+		t.Errorf("log = %s, want the operation and the cause", got)
+	}
+	buf.Reset()
+	step.step = errStep{}
+	if err := step.Refresh(context.Background()); err != nil || buf.Len() != 0 {
+		t.Errorf("a good run: err %v, log %q; want neither", err, buf.String())
+	}
+}

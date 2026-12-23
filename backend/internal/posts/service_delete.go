@@ -105,6 +105,9 @@ func (s *service) Delete(ctx context.Context, uid, idempotencyKey, postID string
 	}
 	// The post is gone either way (a concurrent delete won when !deleted): drop it from this instance's caches.
 	s.cache.RemoveOwn(uid, postID)
+	if p.IsReply {
+		s.threads.forget(p.ConversationID)
+	}
 	if !deleted {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeNoop)
 		return nil

@@ -10,6 +10,7 @@ package apiserver
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -60,14 +61,32 @@ func (s pollVoteSweepStep) Refresh(ctx context.Context) error {
 	return nil
 }
 
-// stepChain runs its steps in order and returns the last error (the maintenance wrapper drops it anyway).
+// stepChain runs its steps in order, whatever the ones before them returned, and returns every error joined. The
+// maintenance wrapper drops that error, so a step reports its own failures or is wrapped in reportedStep.
 type stepChain []trendsStep
 
 // Refresh implements trendsStep.
 func (c stepChain) Refresh(ctx context.Context) error {
 	var err error
 	for _, s := range c {
-		err = s.Refresh(ctx)
+		err = errors.Join(err, s.Refresh(ctx))
+	}
+	return err
+}
+
+// reportedStep logs and reports the error of a step that does neither itself. Without it such a step could fail on
+// every run and leave no trace.
+type reportedStep struct {
+	op   string // the Error Reporting operation, "cron/daily-maintenance/<step>"
+	step trendsStep
+	log  *slog.Logger
+}
+
+// Refresh implements trendsStep.
+func (s reportedStep) Refresh(ctx context.Context) error {
+	err := s.step.Refresh(ctx)
+	if err != nil {
+		mw.ReportError(ctx, s.log.With(logger.TraceAttrs(ctx)...), s.op, logger.ScrubErr(err))
 	}
 	return err
 }

@@ -373,3 +373,46 @@ func TestExplorePosts_ViewerFlags(t *testing.T) {
 		t.Fatalf("empty feed: viewer reads %d graph reads %d, want 0 0", empty.viewer.calls.Load(), empty.graph.calls.Load())
 	}
 }
+
+// The first page is the same rows for every caller: one read per candidateWindowTTL, whatever the page size, with the
+// per-viewer rules applied after it. Later pages always read.
+func TestExplorePosts_FirstPageIsShared(t *testing.T) {
+	t.Parallel()
+	feed := make([]*posts.Post, 0, 60)
+	for i := 60; i > 0; i-- {
+		feed = append(feed, mkPost(i, "a"))
+	}
+	r := newFeedRig(feed)
+	first := explorePosts(t, r, "u1", 10, "")
+	explorePosts(t, r, "u2", 20, "")
+	r.graph.snap = graph.Snapshot{Blocked: map[string]bool{"a": true}}
+	if got := postIDs(explorePosts(t, r, "u3", 10, "")); len(got) != 0 {
+		t.Errorf("a viewer who blocked the author got %v from the shared page", got)
+	}
+	if n := len(r.reader.latestCalls); n != 1 {
+		t.Fatalf("three first pages ran %d queries, want 1", n)
+	}
+	r.graph.snap = snapshot()
+	explorePosts(t, r, "u1", 10, first.GetNextPageToken())
+	if n := len(r.reader.latestCalls); n != 2 {
+		t.Errorf("after a second page: %d queries, want 2", n)
+	}
+	r.clock = r.clock.Add(candidateWindowTTL)
+	explorePosts(t, r, "u1", 10, "")
+	if n := len(r.reader.latestCalls); n != 3 {
+		t.Errorf("after %v: %d queries, want 3", candidateWindowTTL, n)
+	}
+}
+
+func TestExplorePosts_FailedFirstPageIsNotShared(t *testing.T) {
+	t.Parallel()
+	r := newFeedRig([]*posts.Post{mkPost(1, "a")})
+	r.reader.err = errors.New("firestore down")
+	if _, err := r.svc.ExplorePosts(context.Background(), "u1", 10, ""); err == nil {
+		t.Fatal("want the query error")
+	}
+	r.reader.err = nil
+	if got := postIDs(explorePosts(t, r, "u1", 10, "")); len(got) != 1 {
+		t.Errorf("after recovery: %v, want the one post", got)
+	}
+}

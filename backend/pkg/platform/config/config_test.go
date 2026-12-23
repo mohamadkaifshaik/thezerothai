@@ -99,7 +99,7 @@ func clearEnv(t *testing.T) {
 		"RATE_LIMIT_RANKINGS_SIGNALS_PER_MIN", "RATE_LIMIT_RANKINGS_REGION_PER_MIN", "RANKINGS_SIGNALS_PER_DAY", "RANKINGS_REGION_CHANGES_PER_DAY",
 		"FEATURE_POST_VIEWS", "FEATURE_POST_VIEWS_ALLOWLIST", "FEATURE_POST_VIEWS_PERCENT", "POST_VIEWS_PUBLIC_THRESHOLD",
 		"FEATURE_CREATOR_INSIGHTS", "FEATURE_CREATOR_INSIGHTS_ALLOWLIST", "FEATURE_CREATOR_INSIGHTS_PERCENT", "RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN", "CREATOR_INSIGHTS_STATS_SINCE",
-		"HOT_COUNTER_THRESHOLD",
+		"HOT_COUNTER_THRESHOLD", "HOT_SOCIAL_COUNTER_THRESHOLD", "GROUP_READ_POSITIONS",
 		"RATE_LIMIT_IMPRESSIONS_PER_MIN", "IMPRESSIONS_RECORDED_PER_DAY",
 		"FEATURE_VERIFIED_TICKS", "FEATURE_VERIFIED_TICKS_ALLOWLIST", "FEATURE_VERIFIED_TICKS_PERCENT",
 		"RATE_LIMIT_BEACONS_WRITE_PER_MIN", "RATE_LIMIT_BEACONS_ACTION_PER_MIN", "RATE_LIMIT_BEACONS_READ_PER_MIN", "BEACONS_CREATED_PER_DAY", "BEACONS_CANCELLED_PER_DAY",
@@ -1005,6 +1005,43 @@ func TestLoad_BeaconQuickJoin(t *testing.T) {
 
 // TestLoad_PostViews (F1 post views): the flag defaults off, the public threshold defaults to 1000 and must be >= 1, and
 // the RecordImpressions bucket and daily call cap have their defaults and refuse a zero cap.
+func TestLoad_GroupReadPositions(t *testing.T) {
+	for value, want := range map[string]bool{"false": false, "true": true, "1": true} {
+		clearEnv(t)
+		t.Setenv("GROUP_READ_POSITIONS", value)
+		if cfg, err := Load(); err != nil || cfg.GroupReadPositions != want {
+			t.Errorf("%q: %v, %v; want %v", value, cfg.GroupReadPositions, err, want)
+		}
+	}
+	clearEnv(t)
+	if cfg, err := Load(); err != nil || cfg.GroupReadPositions {
+		t.Errorf("default: %v, %v; want off", cfg.GroupReadPositions, err)
+	}
+	t.Setenv("GROUP_READ_POSITIONS", "maybe")
+	if _, err := Load(); err == nil {
+		t.Error("an unknown value must be refused")
+	}
+}
+
+func TestLoad_HotSocialCounterThreshold(t *testing.T) {
+	for value, want := range map[string]int64{"": 0, "0": 0, "1000": 1000} {
+		clearEnv(t)
+		if value != "" {
+			t.Setenv("HOT_SOCIAL_COUNTER_THRESHOLD", value)
+		}
+		if cfg, err := Load(); err != nil || cfg.HotSocialCounterThreshold != want {
+			t.Errorf("%q: %d, %v; want %d", value, cfg.HotSocialCounterThreshold, err, want)
+		}
+	}
+	for _, bad := range []string{"-1", "many"} {
+		clearEnv(t)
+		t.Setenv("HOT_SOCIAL_COUNTER_THRESHOLD", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "HOT_SOCIAL_COUNTER_THRESHOLD") {
+			t.Errorf("%q: error = %v, want it refused by name", bad, err)
+		}
+	}
+}
+
 func TestLoad_HotCounterThreshold(t *testing.T) {
 	clearEnv(t)
 	cfg, err := Load()

@@ -426,6 +426,8 @@ type JoinParams struct {
 	MaxJoined                     int
 	// Private makes the join a request (state REQUESTED): the transaction then reads the community for the pending cap.
 	Private bool
+	// MemberCount is the count of the cached community: it decides whether the +1 goes to the pending documents (hotcount).
+	MemberCount int64
 }
 
 // JoinResult is what Repo.Join answers. State is the caller's member state after the call (JOINED, or REQUESTED for a private
@@ -442,6 +444,7 @@ type LeaveParams struct {
 	UID, ID, IdemKey, RequestHash string
 	ModeratorHint                 bool
 	ModlogMax                     int
+	MemberCount                   int64 // as in JoinParams
 }
 
 // LeaveResult is what Repo.Leave answers. State is the caller's member state after the call (none, or BANNED when the ban stays).

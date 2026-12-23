@@ -11,13 +11,17 @@ package graph
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 const (
@@ -26,6 +30,11 @@ const (
 	// mutualsMaxChunks bounds one call's scan (300 followees): a page may come back short with a token.
 	mutualsMaxChunks = 10
 )
+
+// mutualsWaves is how many chunks are asked about at the same time, wave after wave (mutualsMaxChunks in all). The first
+// chunk goes alone because it often fills the page; after it the scan is a search, and three round trips beat ten. At most
+// the rest of one wave (5 queries, one read each when empty) is read for nothing.
+var mutualsWaves = []int{1, 3, 6}
 
 func mutualsBinding(callerUID, targetUID string) string { return callerUID + "|mutuals|" + targetUID }
 
@@ -88,22 +97,15 @@ func (s *service) ListMutuals(ctx context.Context, callerUID, targetUID string, 
 	}
 	var hits []hit
 	next := start // the newest followee not yet scanned; -1 when the scan is complete
-	for chunks := 0; next >= 0 && chunks < mutualsMaxChunks && len(hits) < size; chunks++ {
-		lo := max(0, next-mutualsChunk+1)
-		chunk := make([]string, 0, next-lo+1)
-		for i := next; i >= lo; i-- { // newest first within the chunk too
-			if following[i] != targetUID {
-				chunk = append(chunk, following[i])
-			}
+	for _, wave := range mutualsWaves {
+		if next < 0 || len(hits) >= size {
+			break
 		}
-		edges, err := s.repo.ListEdgesToAmong(ctx, targetUID, chunk)
+		found, err := s.mutualEdges(ctx, targetUID, following, next, wave)
 		if err != nil {
 			return Page{}, logger.RedactErr(fmt.Errorf("graph: list mutuals: %w", err), callerUID, targetUID)
 		}
-		found := make(map[string]time.Time, len(edges))
-		for _, e := range edges {
-			found[e.FollowerID] = e.CreatedAt
-		}
+		lo := max(0, next-wave*mutualsChunk+1)
 		i := next
 		for ; i >= lo && len(hits) < size; i-- {
 			if at, ok := found[following[i]]; ok {
@@ -141,6 +143,39 @@ func (s *service) ListMutuals(ctx context.Context, callerUID, targetUID string, 
 	}
 	logger.SetRequestField(ctx, fieldRowsDropped, dropped)
 	return page, nil
+}
+
+// mutualEdges asks, for `chunks` chunks of following from index next down, which of them follow targetUID and since when,
+// one query per chunk, all at the same time.
+func (s *service) mutualEdges(ctx context.Context, targetUID string, following []string, next, chunks int) (map[string]time.Time, error) {
+	g, gctx := errgroup.WithContext(ctx)
+	results := make([][]Edge, chunks)
+	for n := range chunks {
+		hi := next - n*mutualsChunk
+		if hi < 0 {
+			break
+		}
+		chunk := make([]string, 0, mutualsChunk)
+		for i := hi; i >= max(0, hi-mutualsChunk+1); i-- {
+			if following[i] != targetUID {
+				chunk = append(chunk, following[i])
+			}
+		}
+		g.Go(mw.RecoverGo(ctx, slog.Default(), "graph/list_mutuals", func() (err error) {
+			results[n], err = s.repo.ListEdgesToAmong(gctx, targetUID, chunk)
+			return err
+		}))
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	found := map[string]time.Time{}
+	for _, edges := range results {
+		for _, e := range edges {
+			found[e.FollowerID] = e.CreatedAt
+		}
+	}
+	return found, nil
 }
 
 // resumeIndex is the position just after the cursor's followee in following (so scanning resumes at index-1). The

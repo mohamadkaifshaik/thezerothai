@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"cloud.google.com/go/firestore"
+
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -27,6 +29,7 @@ import (
 
 // internalRouteDeps is what the internal routes read from the modules build has already wired.
 type internalRouteDeps struct {
+	fsClient        *firestore.Client
 	lifecycle       *identity.Lifecycle
 	messagingRepo   *messaging.FirestoreRepo
 	engagementRepo  *engagement.FirestoreRepo
@@ -70,20 +73,20 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 		trendsRefresher,
 		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		ciphertextStep,
-		notifications.DigestSweep{
+		reportedStep{op: "cron/daily-maintenance/digest", log: log, step: notifications.DigestSweep{
 			Lister:      d.notifRepo,
 			GloballyOff: func() bool { return featureFlags.GloballyOff(notifications.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,
 			Now:         time.Now,
-		},
-		beacons.RecurringSweep{
+		}},
+		reportedStep{op: "cron/daily-maintenance/recurring_beacons", log: log, step: beacons.RecurringSweep{
 			Store:       beacons.OccurrenceStore{Repo: d.beaconsRepo, Service: d.beaconsSvc, Flags: featureFlags},
 			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,
 			Now:         time.Now,
-		},
+		}},
 	}, log, cfg.ProjectID, time.Now))
 	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
@@ -100,13 +103,17 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The view rollup (F1 post views) rides the same tick last, under its own 15-minute gate (view_rollup_wiring.go);
 	// /internal/cron/view-rollup runs it alone. Skipped while FEATURE_POST_VIEWS is globally off or under DEGRADED_MODE=readonly.
 	viewRollupTick, viewRollupRoute := newViewRollups(postsRepo, func() bool { return featureFlags.GloballyOff(posts.ViewsFlagName) }, cfg.Degraded == config.DegradedReadonly, postsCache.DeletePost)
+	// The fold of the hot social counters runs before the view rollup, 5 s at most (hot_counter_wiring.go).
+	hotStep := newHotCounterStep(d.fsClient, cfg.Degraded == config.DegradedReadonly, log)
 	// Cap the chained scheduled-post sweep at 10 s (out of the 28 s total cutoff) so a burst of due posts
 	// cannot starve the downstream outbox sweep (6 s max), billing webhook recovery (12 s max, >10 s provider budget),
 	// and view rollup steps.
 	const chainedPublishSweepDeadline = 10 * time.Second
-	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withHotCounterFold(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), hotStep, cfg.ProjectID, time.Now), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
+	// The fold of the hot social counters alone (dev has no Scheduler jobs); in prod it rides the publish-scheduled tick.
+	routes.internal("/internal/cron/hot-counter-fold", cronStepHandler(hotStep.run, hotCounterOp, viewRollupRouteDeadline, log, cfg.ProjectID))
 	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))
 	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
 	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then

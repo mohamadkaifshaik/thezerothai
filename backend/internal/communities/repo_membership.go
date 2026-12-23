@@ -112,6 +112,12 @@ func (r *FirestoreRepo) Join(ctx context.Context, p JoinParams) (JoinResult, err
 		if len(ms.Joined) >= p.MaxJoined {
 			return ErrJoinedLimit
 		}
+		hot := !p.Private && r.hot.Hot(p.MemberCount)
+		if hot { // the pending document does not notice a deleted community, as the plain Update does
+			if _, err := tx.Get(r.ref(p.ID)); err != nil {
+				return err
+			}
+		}
 		now := r.now().UTC()
 		if p.Private {
 			if err := r.stageRequest(ctx, tx, b, p, d, ms, exists, now); err != nil {
@@ -131,7 +137,11 @@ func (r *FirestoreRepo) Join(ctx context.Context, p JoinParams) (JoinResult, err
 				Joined: []string{p.ID}, Owned: []string{}, Banned: []string{}, Modlogged: []string{}, UpdatedAt: now,
 			})
 		}
-		b.Update(r.ref(p.ID), []firestore.Update{memberCountDelta(1)})
+		if hot {
+			r.hot.Stage(b, p.ID, 1)
+		} else {
+			b.Update(r.ref(p.ID), []firestore.Update{memberCountDelta(1)})
+		}
 		r.putIdem(b, p.UID, p.IdemKey, rpcJoinCommunity, p.RequestHash, p.ID)
 		if err := b.Err(); err != nil {
 			return err
@@ -270,11 +280,23 @@ func (r *FirestoreRepo) Leave(ctx context.Context, p LeaveParams) (LeaveResult, 
 			}
 			written = &next
 		}
+		// Only a leave that writes nothing else to a very popular community goes to the pending documents. A write that follows a
+		// fresh read of the community has it in hand; a plain leave checks that it is still there, as the plain Update does.
+		hot := written == nil && r.hot.Hot(p.MemberCount)
+		if hot {
+			if _, err := tx.Get(r.ref(p.ID)); err != nil {
+				return err
+			}
+		}
 		b.Delete(r.memberRef(p.ID, p.UID), firestore.Exists)
 		if exists {
 			b.Update(r.membershipsRef(p.UID), memUpdates)
 		}
-		b.Update(r.ref(p.ID), comUpdates)
+		if hot {
+			r.hot.Stage(b, p.ID, -1)
+		} else {
+			b.Update(r.ref(p.ID), comUpdates)
+		}
 		r.putIdem(b, p.UID, p.IdemKey, rpcLeaveCommunity, p.RequestHash, p.ID)
 		if err := b.Err(); err != nil {
 			return err

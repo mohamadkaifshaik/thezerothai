@@ -130,9 +130,13 @@ func (s *service) ListGroups(ctx context.Context, uid string, req *messagingv1.L
 
 // groupProtos is rows as the list shows them, without members.
 func (s *service) groupProtos(ctx context.Context, uid string, rows []GroupRow) ([]*messagingv1.Group, error) {
+	marks, err := s.groupMarks(ctx, uid, rows...)
+	if err != nil {
+		return nil, err
+	}
 	var out []*messagingv1.Group
 	for _, r := range rows {
-		g, err := s.groupProto(ctx, uid, r.ID, r.GroupDoc, false)
+		g, err := s.groupProtoMarked(ctx, uid, r.ID, r.GroupDoc, marks[r.ID], false)
 		if err != nil {
 			return nil, err
 		}
@@ -281,9 +285,18 @@ func clampPage(n int32, def, max int) int {
 // groupProto is the wire Group for the caller. withMembers looks up every member's live profile (one batched,
 // cache-first call); a member the directory does not list as active reads "Deleted account".
 func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, withMembers bool) (*messagingv1.Group, error) {
+	marks, err := s.groupMarks(ctx, uid, GroupRow{ID: gid, GroupDoc: g})
+	if err != nil {
+		return nil, err
+	}
+	return s.groupProtoMarked(ctx, uid, gid, g, marks[gid], withMembers)
+}
+
+// groupProtoMarked is groupProto with the caller's read mark in hand (a list reads all marks at once).
+func (s *service) groupProtoMarked(ctx context.Context, uid, gid string, g GroupDoc, mark GroupMark, withMembers bool) (*messagingv1.Group, error) {
 	out := &messagingv1.Group{
 		Id: gid, Name: g.Name, MemberCount: memberCount(g.Members), CallerIsAdmin: g.isAdmin(uid),
-		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.Unread[uid],
+		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.unreadAfter(uid, mark),
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
 		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: g.mutedFor(uid, s.d.Now(), s.organizes(uid)),
 	}

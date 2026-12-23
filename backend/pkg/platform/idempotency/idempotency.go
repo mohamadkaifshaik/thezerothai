@@ -95,6 +95,14 @@ func (s *Store) Get(ctx context.Context, tx *firestore.Transaction, key string) 
 		}
 		return Record{}, fmt.Errorf("idempotency: get %s: %w", key, err)
 	}
+	return FromSnapshot(key, snap)
+}
+
+// FromSnapshot is Get for a caller that read Ref(key) itself, together with other documents (tx.GetAll).
+func FromSnapshot(key string, snap *firestore.DocumentSnapshot) (Record, error) {
+	if !snap.Exists() {
+		return Record{}, ErrNotFound
+	}
 	var rec Record
 	if err := snap.DataTo(&rec); err != nil {
 		return Record{}, fmt.Errorf("idempotency: decode %s: %w", key, err)

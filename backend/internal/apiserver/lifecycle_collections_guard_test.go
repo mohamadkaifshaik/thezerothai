@@ -206,6 +206,7 @@ var lifecycleCollections = []collectionRow{
 	// history kept with the group until its 30-day expiry. Opaque MLS records the user cannot read: not exported.
 	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
+	{Name: "groupReads", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "one document of read marks (group ids and counts), not content; the groups themselves are in the messages section", Owner: "messaging", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-3; ADR-0027 D8 (the messaging step)"},
 	{Name: "groupWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "pointers to opaque MLS Welcomes for the user's devices, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	// Message archives (archives.go): users/{uid}/messageArchives/{id} {sender, target, welcome, header}: an offer of one device
 	// of the user to another. The step deletes them after the group welcomes, and with them the keys of the files, whose
@@ -245,7 +246,7 @@ var lifecycleCollections = []collectionRow{
 	// uid the item is about, an opaque payload (for post_delete: uid, post id, media ids), attempts and times, with a 30-day
 	// expireAt TTL backstop. The `outbox` step (BeforeIdentity, appended after beacons) deletes every item with uid == the
 	// deleted user, so the sweep finds no residue; nothing is exported (an operational pointer, not user content).
-	// F1 post views. users/{uid}/impressions/{postId}_{day} {postId, day, createdAt, expireAt}: the viewer's dedupe record,
+	// F1 post views. users/{uid}/impressions/{day} {day, posts, createdAt, expireAt}: the viewer's dedupe record,
 	// 48 h TTL, deleted by the `impressions` step (TTL is too late to count as erasure). posts/{id}/viewShards/{n} {count}
 	// and viewDirty/{window}_{postId} {postId, window} hold counts and post ids only, never a viewer: the shards go with
 	// their post (posts step, post_delete), the markers are deleted by the view rollup. Hot posts' engagement counter
@@ -259,6 +260,10 @@ var lifecycleCollections = []collectionRow{
 	{Name: "dailyStats", Sub: true, Disposition: erasedByStep, Step: "daily_stats", Section: "daily_stats", Owner: "identity", Cite: "erasure and export follow the ADR-0011 Q1 pattern; F2 creator insights design 2026-11-15 (owner-approved right-to-delete path), ADR pending"},
 	{Name: "viewShards", Sub: true, Disposition: notPersonal, ExportNote: "view counter shards under posts/{id}: counts only, no viewer; the post's viewCount is in the posts section", Owner: "posts", Cite: "ADR-0011 Q10: no user data (F1 post views brief 2026-11-09: no per-viewer list, ever), ADR pending"},
 	{Name: "viewRollup", Disposition: notPersonal, ExportNote: "one state doc (lastRunAt) of the view rollup gate, no user data", Owner: "posts", Cite: "ADR-0011 Q10: no user data (F1 post views brief 2026-11-09), ADR pending"},
+	// hotCounters/{family}_{id}_{shard} {family, id, n} (pkg/platform/hotcount): a change of a very popular account's follower
+	// count (or a community's or list's) that is not on its document yet. The id is the account's; the identity step deletes
+	// the documents together with users/{uid}, and the five-minute fold removes any whose parent is gone.
+	{Name: "hotCounters", Disposition: erasedByStep, Step: "identity", ExportNote: "a number that is moved into followersCount within minutes; the count itself is in the profile section", Owner: "graph", Cite: "docs/audits/firestore-performance-2026-12-23.md P1-2, P2-5; erasure follows the ADR-0011 Q1 pattern"},
 	{Name: "viewDirty", Disposition: notPersonal, ExportNote: "rollup markers: a post id and a 5-minute window, no user data, deleted by the rollup", Owner: "posts", Cite: "ADR-0011 Q10: no user data (F1 post views brief 2026-11-09), ADR pending"},
 	// postCounterReleases/{postId}_{reply|quote} {targetId} holds two post ids and nothing else: a deleted reply's or quote's
 	// pending replyCount or quoteCount release, deleted by the release itself (Posts audit P2-1).
