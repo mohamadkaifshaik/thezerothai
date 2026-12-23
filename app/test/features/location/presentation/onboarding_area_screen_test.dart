@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -18,6 +19,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/fakes/fake_location_repository.dart';
@@ -150,17 +153,15 @@ void main() {
 
     // The catalogue's cities with neighbourhoods, the most first: no city is
     // built into the app, and nothing is chosen for the user.
-    final chips = find.byType(OutlinedButton);
+    final chips = find.byType(AppFilterPill);
     expect(
-      tester
-          .widgetList<OutlinedButton>(chips)
-          .map((b) => (b.child! as Text).data),
+      tester.widgetList<AppFilterPill>(chips).map((b) => b.label),
       orderedEquals(['Bengaluru', 'Testville', 'Otherton']),
     );
     expect(find.text('Choose an area'), findsOneWidget);
     expect(find.text('See plans'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester.widget<AppPillButton>(find.byType(AppPillButton)).onPressed,
       isNull,
     );
     expect(tester.getSize(chips.first).height, 38);
@@ -170,7 +171,7 @@ void main() {
       const Rect.fromLTWH(20, 383, 350, 54),
     );
     expect(
-      tester.getRect(find.byType(FilledButton)),
+      tester.getRect(find.byType(AppPillButton)),
       const Rect.fromLTWH(20, 722, 350, 54),
     );
 
@@ -196,7 +197,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No areas found'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester.widget<AppPillButton>(find.byType(AppPillButton)).onPressed,
       isNull,
     );
 

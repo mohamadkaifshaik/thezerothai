@@ -15,6 +15,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/media/media_prefetch.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -744,13 +745,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Center(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
-                onPressed: cubit.retryLoadMore,
-                child: const Text("Couldn't load more posts. Retry"),
-              ),
+              child: AppPillButton(label: "Couldn't load more posts. Retry", variant: AppButtonVariant.text, onPressed: cubit.retryLoadMore,),
             ),
           );
         }

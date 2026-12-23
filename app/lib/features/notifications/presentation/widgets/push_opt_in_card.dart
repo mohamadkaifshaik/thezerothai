@@ -128,14 +128,12 @@ class _Card extends StatelessWidget {
                 busy: requesting,
                 onPressed: () => context.read<PushOptInCubit>().turnOn(),
               ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
+              AppPillButton(
+                label: 'Not now',
+                variant: AppButtonVariant.text,
                 onPressed: requesting
                     ? null
                     : () => context.read<PushOptInCubit>().notNow(),
-                child: const Text('Not now'),
               ),
             ],
           ),

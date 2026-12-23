@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../location/domain/location_copy.dart';
 import '../../location/domain/location_feature_flag.dart';
@@ -204,31 +206,16 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = SettingsPhoneStyle.isDark(context);
-    final ink = dark ? theme.colorScheme.error : AppPalette.settingsSignOutInk;
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OutlinedButton(
+          AppPillButton(
+            label: 'Sign out',
+            variant: AppButtonVariant.dangerText,
+            size: AppButtonSize.large,
             onPressed: widget.onLogout,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: SettingsPhoneStyle.card(context),
-              foregroundColor: ink,
-              minimumSize: const Size(0, 52),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const RoundedRectangleBorder(
-                borderRadius: SettingsPhoneStyle.radius,
-              ),
-              side: BorderSide(
-                color: dark ? ink : AppPalette.settingsSignOutBorder,
-              ),
-              textStyle: SettingsPhoneStyle.title(context),
-            ),
-            child: const Text('Sign out'),
           ),
           const SizedBox(height: 12),
           FutureBuilder<PackageInfo>(

@@ -1,12 +1,14 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_search_field.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_side_boxes.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -91,8 +93,8 @@ void main() {
           expect(_inColumn(find.byType(CommunityPreview)), findsOneWidget);
           expect(find.text('PREVIEW'), findsOneWidget);
           // No Preview dialog action beside it.
-          expect(find.widgetWithText(TextButton, 'Preview'), findsNothing);
-          expect(find.widgetWithText(OutlinedButton, 'Preview'), findsNothing);
+          expect(find.widgetWithText(AppPillButton, 'Preview'), findsNothing);
+          expect(find.widgetWithText(AppPillButton, 'Preview'), findsNothing);
           // It follows the form.
           await tester.enterText(find.byType(TextField).first, 'Quiet readers');
           await tester.pump();
@@ -111,9 +113,9 @@ void main() {
           size,
           flags: {...kCommunitiesTabletFlags, 'community_member_search'},
         );
-        expect(find.byType(CommunitySearchField), findsOneWidget);
+        expect(find.byType(AppSearchBox), findsOneWidget);
         if (desktop) {
-          expect(_inColumn(find.byType(CommunitySearchField)), findsOneWidget);
+          expect(_inColumn(find.byType(AppSearchBox)), findsOneWidget);
         }
       });
     });

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../premium/presentation/plus_upsell.dart';
 import '../../domain/post_text_rules.dart';
 import '../post_subscription_policy.dart';
@@ -31,9 +32,10 @@ class PostLimitHint extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(kPlusUpsellText, style: style),
-            TextButton(
+            AppPillButton(
+              label: 'Upgrade',
+              variant: AppButtonVariant.text,
               onPressed: () => openPlusUpsell(context),
-              child: const Text('Upgrade'),
             ),
           ],
         ),

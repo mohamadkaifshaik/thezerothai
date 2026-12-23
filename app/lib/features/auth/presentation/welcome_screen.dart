@@ -123,20 +123,13 @@ class _WelcomeActions extends StatelessWidget {
         ),
         const SizedBox(height: AppWelcomeLayout.providerGap),
         onDark
-            ? OutlinedButton(
+            ? AppPillButton(
+                label: 'Sign in',
+                variant: AppButtonVariant.outline,
+                size: AppButtonSize.large,
+                onDark: true,
+                stretch: true,
                 onPressed: busy ? null : () => context.go(AppRouter.signInPath),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(
-                    AppAuthLayout.socialHeight,
-                  ),
-                  side: _outline,
-                  shape: const StadiumBorder(),
-                  foregroundColor: AppPalette.white,
-                  textStyle: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: AppFontSize.row,
-                  ),
-                ),
-                child: const Text('Sign in'),
               )
             : AppPillButton(
                 label: 'Sign in',
@@ -224,7 +217,6 @@ class _WelcomeTrustPill extends StatelessWidget {
 const _navy = AppPalette.navy;
 const _teal = AppPalette.tealElectric;
 const _muted = AppPalette.welcomeBody;
-const _outline = BorderSide(color: AppPalette.uiBorderOnDark, width: 1.5);
 
 class _PhoneWelcome extends StatelessWidget {
   const _PhoneWelcome({required this.state, required this.actions});

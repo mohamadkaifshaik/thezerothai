@@ -15,8 +15,10 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -42,7 +44,7 @@ import 'community_moderation_log_screen.dart';
 import 'widgets/community_directory_phone.dart';
 import 'widgets/community_member_actions.dart';
 import 'widgets/community_row.dart';
-import 'widgets/community_search_field.dart';
+import 'widgets/community_search_copy.dart';
 import 'widgets/community_tabs.dart';
 import 'widgets/community_unavailable_view.dart';
 import '../../../core/session/user_ids.dart';
@@ -116,20 +118,12 @@ class _ModerationLogLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: TextButton(
+      child: AppPillButton(
+        label: 'View moderation log',
+        variant: AppButtonVariant.text,
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          foregroundColor: context.appColors.accentText,
-          minimumSize: const Size(0, AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          textStyle: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        child: const Text('View moderation log'),
       ),
     );
   }
@@ -456,7 +450,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         buildWhen: (a, b) => a.unavailable != b.unavailable,
         builder: (context, state) => state.unavailable
             ? const SizedBox.shrink()
-            : CommunitySearchField(
+            : AppSearchBox(
                 hint: filled
                     ? switch (_memberCount) {
                         null => 'Search members',
@@ -465,7 +459,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                           'Search ${formatCompactCount(count)} members',
                       }
                     : kSearchMembersHint,
-                filled: filled,
                 label: kSearchMembersLabel,
                 helperFor: (text) =>
                     memberSearchInputOf(text) == MemberSearchInput.tooShort
@@ -473,7 +466,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                     : null,
                 controller: _searchText,
                 onChanged: _search.textChanged,
-                margin: EdgeInsets.zero,
               ),
       );
 
@@ -814,15 +806,14 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
           if (state.status == UserListStatus.loadingMore) {
             return const Center(child: AppSpinner(size: AppIconSize.xl));
           }
-          return TextButton(
+          return AppPillButton(
+            label: state.error == null
+                ? 'Load more $label'
+                : "Couldn't load $label. Retry",
+            variant: AppButtonVariant.text,
             onPressed: state.error == null
                 ? cubit.loadMore
                 : cubit.loadFirstPage,
-            child: Text(
-              state.error == null
-                  ? 'Load more $label'
-                  : "Couldn't load $label. Retry",
-            ),
           );
         },
       ),

@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -287,8 +289,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ),
                   ),
                   if (canEdit)
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined),
+                    AppIconButton(
+                      icon: Icons.edit_outlined,
                       tooltip: 'Rename group',
                       onPressed: busy ? null : () => _rename(cubit, group),
                     ),
@@ -319,37 +321,40 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               ),
             const Divider(),
             if (widget.onFound != null && thread.encrypted && thread.joined)
-              ListTile(
+              SettingsRow(
                 key: GroupInfoScreen.searchMessagesKey,
-                leading: const Icon(Icons.search),
-                title: const Text(kMessageSearchHint),
+                icon: Icons.search,
+                title: kMessageSearchHint,
                 onTap: () => unawaited(_searchMessages(group.id)),
               ),
-            SwitchListTile(
+            SettingsRow(
               key: GroupInfoScreen.muteKey,
-              secondary: Icon(
-                group.callerMuted
-                    ? Icons.notifications_off_outlined
-                    : Icons.notifications_none_outlined,
-              ),
-              title: const Text(kGroupMuteTitle),
-              subtitle: Text(
-                chatMutedUntilText(context, group.settings) ??
-                    kGroupMuteSubtitle,
-              ),
-              value: group.callerMuted,
-              onChanged: busy ? null : (on) => unawaited(_mute(cubit, on)),
+              icon: group.callerMuted
+                  ? Icons.notifications_off_outlined
+                  : Icons.notifications_none_outlined,
+              title: kGroupMuteTitle,
+              subtitle:
+                  chatMutedUntilText(context, group.settings) ??
+                  kGroupMuteSubtitle,
+              subtitleMaxLines: null,
+              toggled: group.callerMuted,
+              onTap: busy
+                  ? null
+                  : () => unawaited(_mute(cubit, !group.callerMuted)),
             ),
             if (group.callerIsAdmin)
-              SwitchListTile(
+              SettingsRow(
                 key: GroupInfoScreen.adminsOnlyKey,
-                secondary: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text(kGroupInfoAdminsOnlyTitle),
-                subtitle: const Text(kGroupInfoAdminsOnlySubtitle),
-                value: group.infoAdminsOnly,
-                onChanged: busy
+                icon: Icons.admin_panel_settings_outlined,
+                title: kGroupInfoAdminsOnlyTitle,
+                subtitle: kGroupInfoAdminsOnlySubtitle,
+                subtitleMaxLines: null,
+                toggled: group.infoAdminsOnly,
+                onTap: busy
                     ? null
-                    : (v) => cubit.updateSettings(infoAdminsOnly: v),
+                    : () => cubit.updateSettings(
+                        infoAdminsOnly: !group.infoAdminsOnly,
+                      ),
               ),
             if (thread.encrypted && thread.joined)
               _TimerTile(
@@ -357,29 +362,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 cubit: cubit,
                 enabled: !busy,
               ),
-            ListTile(
+            SettingsRow(
               key: GroupInfoScreen.securityKey,
-              leading: Icon(
-                thread.encrypted
-                    ? Icons.lock_outline
-                    : Icons.lock_open_outlined,
-              ),
-              title: Text(
-                thread.encrypted ? kGroupEncryptedNote : kGroupPlainNote,
-              ),
-              trailing: thread.encrypted
-                  ? const Icon(Icons.chevron_right)
-                  : null,
+              icon: thread.encrypted
+                  ? Icons.lock_outline
+                  : Icons.lock_open_outlined,
+              title: thread.encrypted ? kGroupEncryptedNote : kGroupPlainNote,
               onTap: thread.encrypted ? () => _security(thread) : null,
             ),
             if (thread.encrypted &&
                 thread.trust != null &&
                 thread.trust!.membersWithoutDevice.isNotEmpty)
-              ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(
-                  '${thread.trust!.membersWithoutDevice.map((id) => groupNameOf(group, id, ownUserId: widget.ownUserId)).join(', ')} can\'t read new messages yet.',
-                ),
+              SettingsRow(
+                icon: Icons.info_outline,
+                title:
+                    '${thread.trust!.membersWithoutDevice.map((id) => groupNameOf(group, id, ownUserId: widget.ownUserId)).join(', ')} can\'t read new messages yet.',
               ),
             const Divider(),
             Padding(
@@ -395,27 +392,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             if (group.members.length > kGroupMemberSearchFrom)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: TextField(
+                child: AppSearchBox(
                   key: GroupInfoScreen.searchKey,
                   controller: _search,
+                  hint: kGroupSearchMembers,
                   onChanged: (v) => setState(() => _query = v.trim()),
-                  decoration: InputDecoration(
-                    hintText: kGroupSearchMembers,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                    ),
-                  ),
                 ),
               ),
             if (group.callerIsAdmin &&
                 group.members.length < groupMembersLimit(context) &&
                 _query.isEmpty)
-              ListTile(
-                leading: const Icon(Icons.person_add_alt),
-                title: const Text('Add people'),
+              SettingsRow(
+                icon: Icons.person_add_alt,
+                title: 'Add people',
                 onTap: busy ? null : () => _add(cubit, group),
+                showChevron: false,
               ),
             if (members.isEmpty)
               const ListTile(title: Text(kGroupNoMemberMatch)),
@@ -439,12 +430,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 onTap: () => _memberActions(cubit, group, m),
               ),
             const Divider(),
-            ListTile(
-              leading: Icon(Icons.logout, color: theme.colorScheme.error),
-              title: Text(
-                'Leave group',
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
+            SettingsRow(
+              icon: Icons.logout,
+              title: 'Leave group',
+              destructive: true,
+              showChevron: false,
               onTap: busy ? null : () => _leave(cubit),
             ),
             const SizedBox(height: 24),
@@ -503,11 +493,10 @@ class _TimerTileState extends State<_TimerTile> {
   @override
   Widget build(BuildContext context) {
     final ttl = _ttl;
-    return ListTile(
-      leading: const Icon(Icons.timer_outlined),
-      title: const Text(kMessageTimerTitle),
-      subtitle: Text(ttl == null ? '…' : messageTimerLabel(ttl)),
-      trailing: const Icon(Icons.chevron_right),
+    return SettingsRow(
+      icon: Icons.timer_outlined,
+      title: kMessageTimerTitle,
+      subtitle: ttl == null ? '…' : messageTimerLabel(ttl),
       onTap: widget.enabled && ttl != null ? _choose : null,
     );
   }

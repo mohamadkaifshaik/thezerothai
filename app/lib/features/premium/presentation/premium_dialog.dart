@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'bloc/subscription_cubit.dart';
 import 'premium_phone.dart';
 import 'subscription_view.dart';
@@ -71,9 +73,9 @@ class PremiumDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
+              AppIconButton(
+                icon: Icons.close,
                 tooltip: 'Close',
-                icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -152,11 +154,12 @@ class _SubscriptionActions extends StatelessWidget {
               if (busy) const LinearProgressIndicator(),
               if (canBuy) ...[
                 const SizedBox(height: AppSpacing.md),
-                FilledButton(
+                AppPillButton(
+                  label:
+                      'Get Plus · ${state.offerings.single.localizedPrice}/month',
+                  variant: AppButtonVariant.navy,
+                  stretch: true,
                   onPressed: () => cubit.purchase(state.offerings.single),
-                  child: Text(
-                    'Get Plus · ${state.offerings.single.localizedPrice}/month',
-                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 const Text(
@@ -164,13 +167,15 @@ class _SubscriptionActions extends StatelessWidget {
                 ),
                 Wrap(
                   children: [
-                    TextButton(
+                    AppPillButton(
+                      label: 'Terms of Service',
+                      variant: AppButtonVariant.text,
                       onPressed: () => launchTerms(context),
-                      child: const Text('Terms of Service'),
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: 'Privacy Policy',
+                      variant: AppButtonVariant.text,
                       onPressed: () => launchPrivacyPolicy(context),
-                      child: const Text('Privacy Policy'),
                     ),
                   ],
                 ),
@@ -179,33 +184,35 @@ class _SubscriptionActions extends StatelessWidget {
                 Wrap(
                   spacing: AppSpacing.sm,
                   children: [
-                    TextButton(
+                    AppPillButton(
+                      label: 'Refresh status',
+                      variant: AppButtonVariant.text,
                       onPressed: busy
                           ? null
                           : () => cubit.refresh(loadOfferings: true),
-                      child: const Text('Refresh status'),
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: hasStoreUi
+                          ? 'Restore purchases'
+                          : 'Recover subscription status',
+                      variant: AppButtonVariant.text,
                       onPressed:
                           busy || state.phase == SubscriptionPhase.pending
                           ? null
                           : cubit.restore,
-                      child: Text(
-                        hasStoreUi
-                            ? 'Restore purchases'
-                            : 'Recover subscription status',
-                      ),
                     ),
                     if (state.phase == SubscriptionPhase.pending ||
                         state.phase == SubscriptionPhase.verifying)
-                      TextButton(
+                      AppPillButton(
+                        label: 'Get help',
+                        variant: AppButtonVariant.text,
                         onPressed: () => launchHelpPage(context),
-                        child: const Text('Get help'),
                       ),
                     if (hasStoreUi && tier != SubscriptionTier.free)
-                      TextButton(
+                      AppPillButton(
+                        label: 'Manage subscription',
+                        variant: AppButtonVariant.text,
                         onPressed: busy ? null : cubit.manageSubscription,
-                        child: const Text('Manage subscription'),
                       ),
                   ],
                 ),

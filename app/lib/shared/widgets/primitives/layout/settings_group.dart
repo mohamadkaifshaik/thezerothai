@@ -264,6 +264,7 @@ class SettingsRow extends StatelessWidget {
     this.valueLabel,
     this.subtitleMaxLines = 2,
     this.busy = false,
+    this.padding,
   }) : assert(
          value == null || onTap == null,
          'a value is for static rows; a tappable row uses trailing',
@@ -297,6 +298,10 @@ class SettingsRow extends StatelessWidget {
   /// A switch row whose change is being saved: an 18 dp progress indicator
   /// takes the switch's place, announced as "Saving" (and disabled).
   final bool busy;
+
+  /// The space around the content; the group's own when null. A row in a form
+  /// that already has side margins passes its own.
+  final EdgeInsetsGeometry? padding;
 
   /// The progress indicator's size while [busy].
   static const double busySize = 18;
@@ -382,21 +387,23 @@ class SettingsRow extends StatelessWidget {
         },
       ),
       child: Padding(
-        padding: switch (style) {
-          SettingsGroupStyle.raised => const EdgeInsets.symmetric(
-            horizontal: AppSettingsLayout.raisedRowPaddingH,
-            vertical: AppSettingsLayout.raisedRowPaddingV,
-          ),
-          SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
-          SettingsGroupStyle.flat => const EdgeInsets.symmetric(
-            horizontal: AppSettingsLayout.flatRowPaddingH,
-            vertical: AppSettingsLayout.flatRowPaddingV,
-          ),
-          SettingsGroupStyle.plain => const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-        },
+        padding:
+            padding ??
+            switch (style) {
+              SettingsGroupStyle.raised => const EdgeInsets.symmetric(
+                horizontal: AppSettingsLayout.raisedRowPaddingH,
+                vertical: AppSettingsLayout.raisedRowPaddingV,
+              ),
+              SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
+              SettingsGroupStyle.flat => const EdgeInsets.symmetric(
+                horizontal: AppSettingsLayout.flatRowPaddingH,
+                vertical: AppSettingsLayout.flatRowPaddingV,
+              ),
+              SettingsGroupStyle.plain => const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+            },
         child: LayoutBuilder(
           builder: (context, box) {
             final narrow = box.maxWidth < stackValueWidth;

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../lists/domain/list_text_rules.dart' show normalizeListText;
@@ -111,11 +112,13 @@ class _JoinNoteSheetState extends State<JoinNoteSheet> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton(
+          AppPillButton(
+            label: 'Send request',
+            variant: AppButtonVariant.navy,
+            stretch: true,
             onPressed: issue == null && !missing
                 ? () => Navigator.of(context).pop(normalizeListText(_note.text))
                 : null,
-            child: const Text('Send request'),
           ),
         ],
       ),

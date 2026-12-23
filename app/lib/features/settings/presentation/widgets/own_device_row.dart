@@ -235,30 +235,13 @@ class OwnDeviceRow extends StatelessWidget {
                                 minWidth: AppSpacing.minTapTarget,
                                 minHeight: phone ? 0 : AppSpacing.minTapTarget,
                               ),
-                              child: TextButton(
+                              child: AppPillButton(
+                                label: kDeviceRemoveAction,
+                                variant: phone
+                                    ? AppButtonVariant.outline
+                                    : AppButtonVariant.text,
+                                compact: phone,
                                 onPressed: onRemove,
-                                style: phone
-                                    ? TextButton.styleFrom(
-                                        foregroundColor:
-                                            theme.colorScheme.onSurface,
-                                        minimumSize: const Size(0, 36),
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.padded,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                        ),
-                                        side: const BorderSide(
-                                          color: AppPalette.uiBorderOnLight,
-                                          width: 1.5,
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontFamily: AppFonts.body,
-                                          fontSize: AppFontSize.small,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      )
-                                    : null,
-                                child: const Text(kDeviceRemoveAction),
                               ),
                             ),
                           ),
@@ -293,12 +276,10 @@ class OwnDeviceRow extends StatelessWidget {
                 padding: EdgeInsetsDirectional.only(
                   start: phone ? 42 : AppSpacing.xs,
                 ),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  ),
+                child: AppPillButton(
+                  label: kHistoryTitle,
+                  variant: AppButtonVariant.text,
                   onPressed: onHistory,
-                  child: const Text(kHistoryTitle),
                 ),
               ),
             ),

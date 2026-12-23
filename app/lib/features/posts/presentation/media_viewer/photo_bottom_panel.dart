@@ -6,8 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -15,7 +13,9 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../engagement/presentation/widgets/post_engagement_bar.dart';
@@ -510,9 +510,10 @@ class _ReplyBar extends StatelessWidget {
     final gif = pickers.gif;
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => IconButton(
+    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
+      icon: data,
       tooltip: label,
-      icon: Icon(data, color: AppPhotoPanel.accent),
+      color: AppPhotoPanel.accent,
       onPressed: () => _open(context, start),
     );
     return Row(
@@ -603,9 +604,10 @@ class _PhoneReplyBar extends StatelessWidget {
     ).photo;
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => IconButton(
+    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
+      icon: data,
       tooltip: label,
-      icon: Icon(data, color: AppPhotoPanel.accent),
+      color: AppPhotoPanel.accent,
       onPressed: () => _open(context, start),
     );
     return DecoratedBox(
@@ -980,10 +982,10 @@ class PhotoMoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entries = <(_MoreAction, String, Widget)>[
+    final entries = <(_MoreAction, String, IconData)>[
       if (onSave != null)
-        (_MoreAction.save, 'Save photo', const DzIcon(DzIcons.download)),
-      (_MoreAction.viewPost, 'View post', const Icon(Icons.open_in_new)),
+        (_MoreAction.save, 'Save photo', Icons.download_outlined),
+      (_MoreAction.viewPost, 'View post', Icons.open_in_new),
     ];
     final dark = appViewerTheme;
     return Theme(
@@ -1029,13 +1031,7 @@ class PhotoMoreMenu extends StatelessWidget {
           for (final (action, label, icon) in entries)
             PopupMenuItem<_MoreAction>(
               value: action,
-              child: Row(
-                children: [
-                  icon,
-                  const SizedBox(width: AppSpacing.smd),
-                  Flexible(child: Text(label)),
-                ],
-              ),
+              child: AppMenuItemRow(icon: icon, label: label),
             ),
         ],
       ),

@@ -323,12 +323,12 @@ void main() {
       expect(find.text('Discard reply?'), findsOneWidget);
       expect(find.text('Your reply won’t be saved.'), findsOneWidget);
       expect(
-        tester.getSize(find.widgetWithText(FilledButton, 'Discard')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Discard')).height,
         AppReplyPage.actionHeight,
       );
       expect(
         tester
-            .getSize(find.widgetWithText(OutlinedButton, 'Keep editing'))
+            .getSize(find.widgetWithText(AppPillButton, 'Keep editing'))
             .height,
         AppReplyPage.actionHeight,
       );

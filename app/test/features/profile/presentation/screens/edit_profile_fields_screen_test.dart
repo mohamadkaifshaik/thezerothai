@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(save());
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
     await tester.pumpAndSettle();
 
     expect(find.text('@kaif_new'), findsOneWidget);
@@ -154,7 +154,7 @@ void main() {
         );
         expect(
           tester
-              .widget<FilledButton>(
+              .widget<AppPillButton>(
                 find.byKey(const ValueKey('edit-links-save')),
               )
               .onPressed,
@@ -168,7 +168,7 @@ void main() {
         await tester.pump();
         expect(
           tester
-              .widget<FilledButton>(
+              .widget<AppPillButton>(
                 find.byKey(const ValueKey('edit-links-save')),
               )
               .onPressed,

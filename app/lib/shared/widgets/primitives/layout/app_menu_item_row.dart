@@ -22,6 +22,7 @@ class AppMenuItemRow extends StatelessWidget {
     required this.label,
     this.destructive = false,
     this.selected,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -31,17 +32,24 @@ class AppMenuItemRow extends StatelessWidget {
   /// Null: not a choice. True or false: a choice, announced as such.
   final bool? selected;
 
+  /// False draws the row dimmed, for an entry whose `PopupMenuItem` is off.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = context.appColors.accentText;
     final isSelected = selected == true;
-    final color = destructive
+    final color = !enabled
+        ? theme.disabledColor
+        : destructive
         ? theme.colorScheme.error
         : isSelected
         ? accent
         : theme.colorScheme.onSurface;
-    final iconColor = destructive
+    final iconColor = !enabled
+        ? theme.disabledColor
+        : destructive
         ? theme.colorScheme.error
         : isSelected
         ? accent

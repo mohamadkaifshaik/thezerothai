@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
@@ -102,9 +103,10 @@ class _DataExportScreenState extends State<DataExportScreen> {
                     const Text(
                       'Your export is still available here. You may lose access if you restart the app.',
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: 'Retry saving',
+                      variant: AppButtonVariant.text,
                       onPressed: _export.retrySaving,
-                      child: const Text('Retry saving'),
                     ),
                   ],
                 ),

@@ -231,7 +231,7 @@ void main() {
       // Chips are 40 high inside a 48dp target.
       final hashtag = find.ancestor(
         of: find.text('Hashtag'),
-        matching: find.byType(OutlinedButton),
+        matching: find.byType(AppPillButton),
       );
       expect(tester.getSize(hashtag).height, 48);
     });

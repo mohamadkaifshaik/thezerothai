@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_navy_hero.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
@@ -14,7 +15,6 @@ import '../../../posts/domain/post_text_parser.dart';
 import 'list_follow_button.dart';
 import '../bloc/list_detail_state.dart';
 import 'list_row.dart';
-import 'list_unavailable_view.dart';
 import 'lists_page_chrome.dart';
 
 /// The phone hero uses 44 dp controls from the List detail design.
@@ -79,10 +79,11 @@ class ListDetailHeader extends StatelessWidget {
             child: Text('List', style: NavyHeroDisplayTitle.styleOf(theme)),
           ),
           if (state.headerFailed)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppPalette.pearl),
+            AppPillButton(
+              label: "Couldn't load List details. Retry",
+              variant: AppButtonVariant.text,
+              onDark: true,
               onPressed: onRetry,
-              child: const Text("Couldn't load List details. Retry"),
             ),
         ],
       );
@@ -250,10 +251,11 @@ class ListDetailHeader extends StatelessWidget {
                 onToggle: onToggleFollow ?? () {},
               ),
             if (isOwner)
-              OutlinedButton(
-                style: kListOnDarkOutlinedButtonStyle,
+              AppPillButton(
+                label: 'Edit List',
+                variant: AppButtonVariant.outline,
+                onDark: true,
                 onPressed: onEdit,
-                child: const Text('Edit List'),
               ),
           ],
         ),
@@ -346,10 +348,11 @@ class _PhoneListHero extends StatelessWidget {
             child: Text(list?.name.trim() ?? 'List', style: _title),
           ),
           if (list == null && state.headerFailed)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppPalette.white),
+            AppPillButton(
+              label: "Couldn't load List details. Retry",
+              variant: AppButtonVariant.text,
+              onDark: true,
               onPressed: header.onRetry,
-              child: const Text("Couldn't load List details. Retry"),
             ),
           if (list != null) ..._details(list),
         ],
@@ -477,10 +480,15 @@ class _PhoneListHero extends StatelessWidget {
           Expanded(
             child: Semantics(
               hint: state.pinned ? 'Unpin from Home' : null,
-              child: OutlinedButton(
-                style: navyHeroActionStyle(selected: state.pinned),
+              child: AppPillButton(
+                label: state.pinned ? 'Pinned to Home' : 'Pin to Home',
+                variant: state.pinned
+                    ? AppButtonVariant.primary
+                    : AppButtonVariant.outline,
+                compact: true,
+                onDark: true,
+                stretch: true,
                 onPressed: canPin ? header.onTogglePin : null,
-                child: Text(state.pinned ? 'Pinned to Home' : 'Pin to Home'),
               ),
             ),
           ),
@@ -488,10 +496,13 @@ class _PhoneListHero extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: header.isOwner
-                  ? OutlinedButton(
-                      style: navyHeroActionStyle(),
+                  ? AppPillButton(
+                      label: 'Edit List',
+                      variant: AppButtonVariant.outline,
+                      compact: true,
+                      onDark: true,
+                      stretch: true,
                       onPressed: header.onEdit,
-                      child: const Text('Edit List'),
                     )
                   : ListFollowButton(
                       listName: list.name,

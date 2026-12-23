@@ -9,6 +9,8 @@ import '../../../../features/media/domain/video_edit.dart';
 import '../../../../features/media/data/image/photo_gallery.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
+import '../../primitives/buttons/app_icon_button.dart';
+import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
@@ -610,7 +612,9 @@ class _PostVideoState extends State<PostVideo>
                   warnings.map((label) => label.label).join(' · '),
                   textAlign: TextAlign.center,
                 ),
-                TextButton(
+                AppPillButton(
+                  label: 'Show video',
+                  variant: AppButtonVariant.text,
                   onPressed: () {
                     setState(() => _revealed = true);
                     // Opened in the viewer, the clip starts as it would have
@@ -623,7 +627,6 @@ class _PostVideoState extends State<PostVideo>
                     }
                     autoplayChanged();
                   },
-                  child: const Text('Show video'),
                 ),
               ],
             ),
@@ -746,9 +749,10 @@ class _PostVideoState extends State<PostVideo>
       builder: (context, value, _) {
         if (value.hasError) {
           return Center(
-            child: TextButton(
+            child: AppPillButton(
+              label: 'Video unavailable. Try again',
+              variant: AppButtonVariant.text,
               onPressed: _start,
-              child: const Text('Video unavailable. Try again'),
             ),
           );
         }
@@ -790,13 +794,10 @@ class _PostVideoState extends State<PostVideo>
                       : colors.surfaceContainerHigh,
                   child: Row(
                     children: [
-                      IconButton(
+                      AppIconButton(
+                        icon: value.isPlaying ? Icons.pause : Icons.play_arrow,
                         tooltip: value.isPlaying ? 'Pause video' : 'Play video',
-                        color: colors.onSurface,
                         onPressed: value.isPlaying ? _pause : _play,
-                        icon: Icon(
-                          value.isPlaying ? Icons.pause : Icons.play_arrow,
-                        ),
                       ),
                       Expanded(
                         child: VideoProgressIndicator(
@@ -813,18 +814,15 @@ class _PostVideoState extends State<PostVideo>
                               : const VideoProgressColors(),
                         ),
                       ),
-                      IconButton(
+                      AppIconButton(
+                        icon: value.volume == 0
+                            ? Icons.volume_off
+                            : Icons.volume_up,
                         tooltip: value.volume == 0
                             ? 'Unmute video'
                             : 'Mute video',
-                        color: colors.onSurface,
                         onPressed: () =>
                             player.setVolume(value.volume == 0 ? 1 : 0),
-                        icon: Icon(
-                          value.volume == 0
-                              ? Icons.volume_off
-                              : Icons.volume_up,
-                        ),
                       ),
                     ],
                   ),

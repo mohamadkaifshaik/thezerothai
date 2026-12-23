@@ -40,8 +40,10 @@ import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../stories/domain/stories_feature_flag.dart';
@@ -682,10 +684,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                     ? const []
                     : [
                         if (widget.articleId == null)
-                          IconButton(
+                          AppIconButton(
+                            icon: Icons.edit_note,
                             tooltip: 'Create article',
                             onPressed: _creating ? null : _create,
-                            icon: const Icon(Icons.edit_note),
                           ),
                         if (_record != null && !_record!.published)
                           ..._draftActions(phone: phone, read: read),

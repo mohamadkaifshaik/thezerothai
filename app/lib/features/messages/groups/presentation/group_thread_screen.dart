@@ -9,6 +9,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -631,9 +633,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                               icon: Icons.error_outline,
                               title:
                                   state.error ?? 'This group isn\'t available.',
-                              action: TextButton(
+                              action: AppPillButton(
+                                label: 'Try again',
+                                variant: AppButtonVariant.text,
                                 onPressed: cubit.load,
-                                child: const Text('Try again'),
                               ),
                             ),
                           );
@@ -1133,9 +1136,9 @@ class _GroupHeader extends StatelessWidget {
         onTap: onOpenInfo,
       ),
       actions: [
-        IconButton(
+        AppIconButton(
+          icon: Icons.info_outline,
           tooltip: kGroupInfoTitle,
-          icon: const Icon(Icons.info_outline, size: 22),
           onPressed: onOpenInfo,
         ),
       ],
@@ -1216,12 +1219,11 @@ class _RepairNotice extends StatelessWidget {
           if (canReset)
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: AppPillButton(
+                label: kGroupRepairReset,
+                busy: busy,
+                variant: AppButtonVariant.text,
                 onPressed: busy ? null : onReset,
-                child: busy
-                    ? const AppSpinner()
-                    : const Text(kGroupRepairReset),
               ),
             )
           else

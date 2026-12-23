@@ -235,7 +235,7 @@ void main() {
       await pumpFeed(tester, [open(authorId: 'viewer')]);
       expect(choice(0), findsOneWidget);
       expect(
-        find.descendant(of: choice(0), matching: find.byType(OutlinedButton)),
+        find.descendant(of: choice(0), matching: find.byType(AppPillButton)),
         findsNothing,
       );
       await tester.tap(choice(0));
@@ -339,7 +339,7 @@ void main() {
       expect(find.text("Voting isn't available right now."), findsOneWidget);
       expect(cubit.votingOff, isTrue);
       expect(
-        find.descendant(of: choice(0), matching: find.byType(OutlinedButton)),
+        find.descendant(of: choice(0), matching: find.byType(AppPillButton)),
         findsNothing,
       );
       await tester.tap(choice(0));
@@ -498,7 +498,7 @@ void main() {
       expect(find.text('Best colour?'), findsOneWidget);
       expect(choice(0), findsOneWidget);
       expect(
-        find.descendant(of: choice(0), matching: find.byType(OutlinedButton)),
+        find.descendant(of: choice(0), matching: find.byType(AppPillButton)),
         findsNothing,
       );
       expect(find.text('0 votes · 2 days left'), findsOneWidget);
@@ -511,7 +511,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Voting isn't available right now."), findsOneWidget);
       expect(
-        find.descendant(of: choice(1), matching: find.byType(OutlinedButton)),
+        find.descendant(of: choice(1), matching: find.byType(AppPillButton)),
         findsNothing,
       );
 

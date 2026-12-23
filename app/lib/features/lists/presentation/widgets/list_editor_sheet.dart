@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../data/lists_repository.dart';
 import '../../domain/list_text_rules.dart';
@@ -169,48 +171,22 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       buildCounter: _counter(kListDescriptionMaxLength),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    MergeSemantics(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: AppSpacing.minTapTarget,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Private',
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                  Text(
-                                    goingPrivate
-                                        ? 'Only you will see this List. Its '
-                                              'followers are removed and '
-                                              "won't come back if you make "
-                                              'it public again.'
-                                        : _private
-                                        ? 'Only you can see this List.'
-                                        : 'Anyone can see this List and who '
-                                              'is in it.',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Switch(
-                              value: _private,
-                              onChanged: busy
-                                  ? null
-                                  : (v) => setState(() => _private = v),
-                            ),
-                          ],
-                        ),
+                    SettingsRow(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
                       ),
+                      icon: Icons.lock_outline,
+                      title: 'Private',
+                      subtitle: goingPrivate
+                          ? 'Only you will see this List. Its followers are removed and won\'t come back if you make it public again.'
+                          : _private
+                          ? 'Only you can see this List.'
+                          : 'Anyone can see this List and who is in it.',
+                      subtitleMaxLines: null,
+                      toggled: _private,
+                      onTap: busy
+                          ? null
+                          : () => setState(() => _private = !_private),
                     ),
                     if (state.error != null) ...[
                       const SizedBox(height: AppSpacing.md),
@@ -226,15 +202,11 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                     ],
                     if (editing) ...[
                       const SizedBox(height: AppSpacing.lg),
-                      TextButton(
+                      AppPillButton(
+                        label: 'Delete List',
+                        variant: AppButtonVariant.dangerText,
+                        stretch: true,
                         onPressed: busy ? null : _confirmDelete,
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                          minimumSize: const Size.fromHeight(
-                            AppSpacing.minTapTarget,
-                          ),
-                        ),
-                        child: const Text('Delete List'),
                       ),
                     ],
                   ],

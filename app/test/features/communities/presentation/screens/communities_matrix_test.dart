@@ -569,7 +569,7 @@ void main() {
           expectNoOverflow(tester);
           if (env.size.width < AppBreakpoints.mobile) {
             await tester.longPress(
-              find.widgetWithText(OutlinedButton, 'Make mod'),
+              find.widgetWithText(AppPillButton, 'Make mod'),
             );
             await tester.pumpAndSettle();
             expectNoOverflow(tester);
@@ -582,7 +582,7 @@ void main() {
           }
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
-          expect(find.widgetWithText(FilledButton, 'Ban'), findsOneWidget);
+          expect(find.widgetWithText(AppPillButton, 'Ban'), findsOneWidget);
           expect(find.text('Cancel'), findsOneWidget);
         },
         textScales: kMatrixTextScalesLarge,

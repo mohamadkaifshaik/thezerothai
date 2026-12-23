@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart'
     as notif_proto;
 
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
+
 /// Opt-in calm digest selector (Off / Daily / Weekly) for notification settings
 /// (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
 class DigestModeSelector extends StatelessWidget {
@@ -40,27 +42,15 @@ class DigestModeSelector extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SegmentedButton<notif_proto.DigestMode>(
-          segments: const [
-            ButtonSegment(
-              value: notif_proto.DigestMode.DIGEST_MODE_OFF,
-              label: Text('Off'),
-            ),
-            ButtonSegment(
-              value: notif_proto.DigestMode.DIGEST_MODE_DAILY,
-              label: Text('Daily'),
-            ),
-            ButtonSegment(
-              value: notif_proto.DigestMode.DIGEST_MODE_WEEKLY,
-              label: Text('Weekly'),
-            ),
+        AppSegmentedChoice<notif_proto.DigestMode>(
+          label: 'Calm digest',
+          choices: const [
+            (notif_proto.DigestMode.DIGEST_MODE_OFF, 'Off'),
+            (notif_proto.DigestMode.DIGEST_MODE_DAILY, 'Daily'),
+            (notif_proto.DigestMode.DIGEST_MODE_WEEKLY, 'Weekly'),
           ],
-          selected: {effective},
-          onSelectionChanged: (selection) {
-            if (selection.isNotEmpty) {
-              onChanged(selection.first);
-            }
-          },
+          selected: effective,
+          onChanged: onChanged,
         ),
       ],
     );

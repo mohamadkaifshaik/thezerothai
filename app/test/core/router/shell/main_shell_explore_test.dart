@@ -31,6 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_explore_feed_repository.dart';
 import '../../../support/fakes/fake_search_repository.dart';
@@ -440,7 +441,7 @@ void main() {
         expect(find.text('Cancel'), findsOneWidget);
 
         // Cancel: 48 dp tall, as a node too; a tap at its edge unfocuses.
-        final cancel = find.widgetWithText(TextButton, 'Cancel');
+        final cancel = find.widgetWithText(AppPillButton, 'Cancel');
         final cancelBox = tester.getRect(cancel);
         expect(cancelBox.height, greaterThanOrEqualTo(48));
         expect(

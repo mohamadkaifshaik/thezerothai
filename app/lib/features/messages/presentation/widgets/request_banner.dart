@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../e2ee/widgets/conversation_encryption_note.dart';
 
 /// Messages a sender may send to a request before the recipient accepts it
@@ -140,7 +140,6 @@ class RequestBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final busy = actions.busy;
-    const minSize = Size(0, AppSpacing.minTapTarget);
     return Semantics(
       container: true,
       liveRegion: true,
@@ -173,29 +172,26 @@ class RequestBanner extends StatelessWidget {
               runSpacing: AppSpacing.sm,
               children: [
                 if (actions.accept != null)
-                  FilledButton(
+                  AppPillButton(
                     key: acceptKey,
-                    style: FilledButton.styleFrom(minimumSize: minSize),
+                    label: 'Accept',
+                    busy: actions.accepting,
+                    busySemanticsLabel: 'Accepting',
+                    variant: AppButtonVariant.navy,
                     onPressed: busy ? null : actions.accept,
-                    child: actions.accepting
-                        ? const AppSpinner(semanticsLabel: 'Accepting')
-                        : const Text('Accept'),
                   ),
-                OutlinedButton(
+                AppPillButton(
                   key: deleteKey,
-                  style: OutlinedButton.styleFrom(minimumSize: minSize),
+                  label: 'Delete',
+                  variant: AppButtonVariant.outline,
                   onPressed: busy ? null : actions.delete,
-                  child: const Text('Delete'),
                 ),
                 if (actions.block != null)
-                  OutlinedButton(
+                  AppPillButton(
                     key: blockKey,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: minSize,
-                      foregroundColor: colors.error,
-                    ),
+                    label: 'Block',
+                    variant: AppButtonVariant.dangerText,
                     onPressed: busy ? null : actions.block,
-                    child: const Text('Block'),
                   ),
               ],
             ),

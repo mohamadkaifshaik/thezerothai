@@ -29,6 +29,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
@@ -990,13 +992,17 @@ void main() {
         );
         expect(
           tester
-              .widget<TextButton>(find.byKey(ConversationStateNotice.blockKey))
+              .widget<AppPillButton>(
+                find.byKey(ConversationStateNotice.blockKey),
+              )
               .autofocus,
           isFalse,
         );
         expect(
           tester
-              .widget<TextButton>(find.byKey(ConversationStateNotice.resetKey))
+              .widget<AppPillButton>(
+                find.byKey(ConversationStateNotice.resetKey),
+              )
               .autofocus,
           isFalse,
         );

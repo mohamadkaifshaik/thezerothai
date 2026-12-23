@@ -142,10 +142,6 @@ class TrendingFooter extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onLoadMore;
 
-  static final ButtonStyle _style = TextButton.styleFrom(
-    minimumSize: const Size(0, AppSpacing.minTapTarget),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -167,10 +163,10 @@ class TrendingFooter extends StatelessWidget {
                   ),
                 ),
               Center(
-                child: TextButton(
-                  style: _style,
+                child: AppPillButton(
+                  label: failedLabel,
+                  variant: AppButtonVariant.text,
                   onPressed: onRetry,
-                  child: Text(failedLabel),
                 ),
               ),
             ],
@@ -180,10 +176,10 @@ class TrendingFooter extends StatelessWidget {
     }
     if (stalled) {
       return Center(
-        child: TextButton(
-          style: _style,
+        child: AppPillButton(
+          label: stalledLabel,
+          variant: AppButtonVariant.text,
           onPressed: onLoadMore,
-          child: Text(stalledLabel),
         ),
       );
     }

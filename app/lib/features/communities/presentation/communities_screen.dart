@@ -14,6 +14,7 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -32,7 +33,7 @@ import 'communities_error_messages.dart';
 import 'widgets/communities_phone.dart';
 import 'widgets/community_join_control.dart';
 import 'widgets/community_row.dart';
-import 'widgets/community_search_field.dart';
+import 'widgets/community_search_copy.dart';
 import 'widgets/community_tabs.dart';
 
 /// The first tab (F23).
@@ -274,10 +275,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                                 AppSpacing.md,
                                 AppSpacing.xs,
                               ),
-                              child: CommunitySearchField(
+                              child: AppSearchBox(
                                 hint: kSearchCommunitiesHint,
                                 controller: _query,
-                                margin: EdgeInsets.zero,
                               ),
                             ),
                           ),
@@ -347,11 +347,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         if (_showSearch)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: CommunitySearchField(
+            child: AppSearchBox(
               hint: kSearchCommunitiesHint,
               controller: _query,
               focusNode: _searchFocus,
-              margin: EdgeInsets.zero,
             ),
           ),
         Expanded(
@@ -570,19 +569,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         note,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(
-                AppSpacing.minTapTarget,
-                AppSpacing.minTapTarget,
-              ),
-            ),
+          child: AppPillButton(
+            label: tab == _Tab.explore
+                ? 'See $n in Explore'
+                : 'See $n in $kMyCommunitiesTitle',
+            variant: AppButtonVariant.text,
             onPressed: () => setState(() => _tab = tab),
-            child: Text(
-              tab == _Tab.explore
-                  ? 'See $n in Explore'
-                  : 'See $n in $kMyCommunitiesTitle',
-            ),
           ),
         ),
       ],

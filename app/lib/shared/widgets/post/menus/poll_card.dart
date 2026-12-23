@@ -4,7 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../features/engagement/domain/poll_display.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../format/poll_time.dart';
-import '../../primitives/feedback/app_spinner.dart';
+import '../../primitives/buttons/app_pill_button.dart';
 
 /// Founder, 2026-10-31, finding L-3: shown under the results. Never
 /// promise secrecy of votes: in a small poll the totals can reveal a choice.
@@ -153,20 +153,12 @@ class PollCard extends StatelessWidget {
                 enabled: !refreshing,
                 label: 'See final results',
                 excludeSemantics: true,
-                child: TextButton(
+                child: AppPillButton(
                   key: const ValueKey('poll-see-final'),
+                  label: 'See final results',
+                  busy: refreshing,
+                  variant: AppButtonVariant.text,
                   onPressed: refreshing ? null : onSeeFinalResults,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(
-                      AppSpacing.minTapTarget,
-                      AppSpacing.minTapTarget,
-                    ),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  child: refreshing
-                      ? const AppSpinner()
-                      : const Text('See final results'),
                 ),
               ),
             ),
@@ -210,18 +202,10 @@ class _FooterButton extends StatelessWidget {
             button: true,
             label: semanticLabel,
             excludeSemantics: true,
-            child: TextButton(
+            child: AppPillButton(
+              label: label,
+              variant: AppButtonVariant.text,
               onPressed: onPressed,
-              style: TextButton.styleFrom(
-                foregroundColor: context.appColors.accentText,
-                minimumSize: const Size(
-                  AppSpacing.minTapTarget,
-                  AppSpacing.minTapTarget,
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
-              child: Text(label),
             ),
           ),
         ),

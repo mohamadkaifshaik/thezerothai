@@ -8,7 +8,10 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../onboarding/domain/onboarding_steps.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
@@ -19,7 +22,6 @@ import 'bloc/area_picker_cubit.dart';
 import 'bloc/location_settings_cubit.dart';
 import 'location_error_messages.dart';
 import 'widgets/location_settings_scope.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 
 class OnboardingAreaScreen extends StatelessWidget {
   const OnboardingAreaScreen({super.key});
@@ -117,10 +119,6 @@ class _AreaStepState extends State<_AreaStep> {
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
     final accent = colors.primary;
-    final outline = colors.outline;
-    final fieldFill = colors.surfaceContainerLowest;
-    final actionFill = dark ? AppPalette.pearl : AppPalette.navy;
-    final actionInk = dark ? AppPalette.navy : AppPalette.white;
     // The last sign-up step: "N of N", counting only the steps this
     // account's flags show (no photo step with `media` off).
     final step = onboardingStepPosition(
@@ -134,10 +132,6 @@ class _AreaStepState extends State<_AreaStep> {
         ? (suggested.isEmpty ? matches.take(5) : suggested)
         : matches.take(30);
     final area = selected;
-    final searchBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.field),
-      borderSide: BorderSide(color: outline),
-    );
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -223,45 +217,10 @@ class _AreaStepState extends State<_AreaStep> {
                         style: _areaText(14, 17, FontWeight.w600, ink),
                       ),
                       const SizedBox(height: 6),
-                      Semantics(
+                      AppSearchBox(
                         label: 'Search an area',
-                        child: TextField(
-                          onChanged: context.read<AreaPickerCubit>().search,
-                          textInputAction: TextInputAction.search,
-                          style: _areaText(16, 20, FontWeight.w400, ink),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            constraints: const BoxConstraints(minHeight: 54),
-                            filled: true,
-                            fillColor: fieldFill,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 17,
-                            ),
-                            border: searchBorder,
-                            enabledBorder: searchBorder,
-                            focusedBorder: searchBorder.copyWith(
-                              borderSide: BorderSide(color: accent, width: 2),
-                            ),
-                            hintText: 'Neighbourhood or city',
-                            hintStyle: _areaText(
-                              16,
-                              20,
-                              FontWeight.w400,
-                              muted,
-                            ),
-                            prefixIconConstraints: const BoxConstraints(
-                              minWidth: 39,
-                            ),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 15,
-                                right: 6,
-                              ),
-                              child: _AreaIcon.search(muted),
-                            ),
-                          ),
-                        ),
+                        hint: 'Neighbourhood or city',
+                        onChanged: context.read<AreaPickerCubit>().search,
                       ),
                       const SizedBox(height: 12),
                       if (state.load == AreaPickerLoad.loading)
@@ -336,45 +295,22 @@ class _AreaStepState extends State<_AreaStep> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 8,
                     children: [
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: actionFill,
-                          foregroundColor: actionInk,
-                          minimumSize: const Size(0, 54),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.standard,
-                          shape: const StadiumBorder(),
-                          textStyle: _areaText(16, 20, FontWeight.w700),
-                        ),
+                      AppPillButton(
+                        label: area == null
+                            ? 'See plans'
+                            : 'See plans in ${area.name}',
+                        variant: AppButtonVariant.navy,
+                        size: AppButtonSize.large,
                         onPressed: area == null || saving
                             ? null
                             : () => save(area),
-                        child: Text(
-                          area == null
-                              ? 'See plans'
-                              : 'See plans in ${area.name}',
-                          textAlign: TextAlign.center,
-                        ),
                       ),
-                      AppTapArea(
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: muted,
-                            minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.standard,
-                            textStyle: _areaText(14, 17, FontWeight.w600),
-                          ),
-                          onPressed: saving
-                              ? null
-                              : () => leave(AppRouter.homePath),
-                          child: const Text('Skip for now'),
-                        ),
+                      AppPillButton(
+                        label: 'Skip for now',
+                        variant: AppButtonVariant.text,
+                        onPressed: saving
+                            ? null
+                            : () => leave(AppRouter.homePath),
                       ),
                     ],
                   ),
@@ -416,37 +352,8 @@ class _AreaSuggestion extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final fill = selected ? colors.secondary : colors.surfaceContainerLowest;
-    final ink = selected
-        ? (colors.brightness == Brightness.light
-              ? AppPalette.white
-              : colors.onSecondary)
-        : colors.onSurface;
-    return Semantics(
-      selected: selected,
-      child: AppTapArea(
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: ink,
-            backgroundColor: fill,
-            disabledForegroundColor: ink,
-            disabledBackgroundColor: fill,
-            side: BorderSide(color: selected ? fill : colors.outline),
-            minimumSize: const Size(0, 38),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.standard,
-            shape: const StadiumBorder(),
-            textStyle: _areaText(14, 17, FontWeight.w600),
-          ),
-          onPressed: onPressed,
-          child: Text(name),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AppFilterPill(label: name, selected: selected, onPressed: onPressed);
 }
 
 class _AreaMap extends StatelessWidget {
@@ -494,24 +401,21 @@ class _AreaMap extends StatelessWidget {
 }
 
 class _AreaIcon extends StatelessWidget {
-  const _AreaIcon.search(this.color) : isSearch = true;
-  const _AreaIcon.shield(this.color) : isSearch = false;
+  const _AreaIcon.shield(this.color);
 
   final Color color;
-  final bool isSearch;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: Size.square(isSearch ? 18 : 20),
-    painter: _AreaIconPainter(color, isSearch),
+    size: const Size.square(20),
+    painter: _AreaIconPainter(color),
   );
 }
 
 class _AreaIconPainter extends CustomPainter {
-  const _AreaIconPainter(this.color, this.isSearch);
+  const _AreaIconPainter(this.color);
 
   final Color color;
-  final bool isSearch;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -522,27 +426,22 @@ class _AreaIconPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
-    if (isSearch) {
-      canvas.drawCircle(const Offset(11, 11), 7, paint);
-      canvas.drawLine(const Offset(16.5, 16.5), const Offset(20, 20), paint);
-    } else {
-      canvas.drawPath(
-        Path()
-          ..moveTo(12, 3)
-          ..lineTo(20, 6)
-          ..lineTo(20, 12)
-          ..cubicTo(20, 17, 16.5, 20, 12, 21)
-          ..cubicTo(7.5, 20, 4, 17, 4, 12)
-          ..lineTo(4, 6)
-          ..close(),
-        paint,
-      );
-    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(12, 3)
+        ..lineTo(20, 6)
+        ..lineTo(20, 12)
+        ..cubicTo(20, 17, 16.5, 20, 12, 21)
+        ..cubicTo(7.5, 20, 4, 17, 4, 12)
+        ..lineTo(4, 6)
+        ..close(),
+      paint,
+    );
   }
 
   @override
   bool shouldRepaint(_AreaIconPainter oldDelegate) =>
-      color != oldDelegate.color || isSearch != oldDelegate.isSearch;
+      color != oldDelegate.color;
 }
 
 class _AreaIllustration extends CustomPainter {

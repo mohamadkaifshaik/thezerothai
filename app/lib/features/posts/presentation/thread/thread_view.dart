@@ -213,12 +213,13 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                       onBack: () => leavePostScreen(context),
                       actions: [
                         if (chain.backToRootPostId case final rootId?)
-                          TextButton.icon(
+                          AppPillButton(
                             key: const ValueKey('back-to-root-post'),
+                            label: 'Back to Post',
+                            icon: Icons.turn_left_rounded,
+                            variant: AppButtonVariant.text,
                             onPressed: () =>
                                 navigateBackToRootPost(context, rootId),
-                            icon: const Icon(Icons.turn_left_rounded, size: 16),
-                            label: const Text('Back to Post'),
                           ),
                       ],
                     ),

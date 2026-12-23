@@ -2,6 +2,7 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -217,9 +218,10 @@ class _CommunityModerationLogScreenState
           final i = index - lead;
           if (i == state.entries.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _log.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             return const AppLoadMoreFooter.loading();

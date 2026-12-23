@@ -188,7 +188,7 @@ void main() {
     final router = await open(tester);
     await fillValid(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
-    await tapVisible(tester, find.widgetWithText(TextButton, 'Study'));
+    await tapVisible(tester, find.widgetWithText(AppPillButton, 'Study'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Open to chat'));
     await tapVisible(tester, find.byUiTooltip('More spots'));
@@ -241,7 +241,7 @@ void main() {
     await open(tester, communities: communities);
     await fillValid(tester);
 
-    await tapVisible(tester, find.widgetWithText(TextButton, 'Gardeners'));
+    await tapVisible(tester, find.widgetWithText(AppPillButton, 'Gardeners'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
 
@@ -315,7 +315,7 @@ void main() {
       field('Meeting point'),
       field('Details'),
       find.text('Who can join'),
-      find.widgetWithText(TextButton, 'Public'),
+      find.widgetWithText(AppPillButton, 'Public'),
     ]) {
       expect(
         screen.contains(tester.getBottomLeft(f)),

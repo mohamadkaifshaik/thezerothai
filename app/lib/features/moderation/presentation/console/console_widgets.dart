@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import 'console_copy.dart';
@@ -62,10 +63,12 @@ class ConsoleListFooter extends StatelessWidget {
               ),
             ),
           if (hasMore || e != null)
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('console-load-more'),
+              label: e == null ? 'Load more' : 'Try again',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: onMore,
-              child: Text(e == null ? 'Load more' : 'Try again'),
             ),
         ],
       ),

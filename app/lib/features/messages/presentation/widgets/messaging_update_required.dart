@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/page_reload.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../messaging_update_copy.dart';
 
 /// What Messages shows, in place of the inbox, when `messaging` is off for this
@@ -84,7 +85,12 @@ class MessagingUpdateRequired extends StatelessWidget {
         ],
         if (label != null && action != null) ...[
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(onPressed: action, child: Text(label)),
+          AppPillButton(
+            label: label,
+            variant: AppButtonVariant.navy,
+            stretch: true,
+            onPressed: action,
+          ),
         ],
       ],
     );

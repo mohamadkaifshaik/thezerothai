@@ -381,7 +381,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// designs' PlanPeople): halves of the row, never cut at large text.
   Widget _requestActions(pb.Participant p, BeaconPeopleCubit requests) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final size = phone ? AppButtonSize.planRequest : AppButtonSize.regular;
     final busy = requests.state.busyUserId != null;
     final busyHere = requests.state.busyUserId == p.user.userId;
     return Row(
@@ -390,7 +389,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Decline',
-            size: size,
             variant: AppButtonVariant.outline,
             onPressed: busy ? null : () => _decline(p, block: false),
           ),
@@ -399,7 +397,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Accept',
-            size: size,
             variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
@@ -432,7 +429,11 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'block',
-          child: AppMenuItemRow(icon: Icons.block, label: 'Decline and block'),
+          child: AppMenuItemRow(
+            icon: Icons.block,
+            label: 'Decline and block',
+            destructive: true,
+          ),
         ),
       ],
     );
@@ -673,9 +674,10 @@ class _List extends StatelessWidget {
                   child: state.loadingMore
                       ? const Center(child: AppSpinner(size: AppIconSize.lg))
                       : Center(
-                          child: TextButton(
+                          child: AppPillButton(
+                            label: 'Load more',
+                            variant: AppButtonVariant.text,
                             onPressed: cubit.loadMore,
-                            child: const Text('Load more'),
                           ),
                         ),
                 ),

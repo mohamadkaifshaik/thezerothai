@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../encryption_copy.dart';
 
@@ -92,7 +92,6 @@ class ConversationStateNotice extends StatelessWidget {
     final stacked =
         MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ||
         MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    const minSize = Size(0, AppSpacing.minTapTarget);
     // Never focus a blocking or destructive action by itself: changesBlocked
     // offers Block and Reset only.
     final canFocus =
@@ -107,24 +106,21 @@ class ConversationStateNotice extends StatelessWidget {
 
     final actions = <Widget>[
       if (onBlock != null)
-        TextButton(
+        AppPillButton(
           key: blockKey,
-          style: TextButton.styleFrom(
-            minimumSize: minSize,
-            foregroundColor: colors.error,
-          ),
+          label: 'Block',
+          variant: AppButtonVariant.dangerText,
           onPressed: onBlock,
-          child: const Text('Block'),
         ),
       if (showReset)
-        TextButton(
+        AppPillButton(
           key: resetKey,
+          label: kConversationResetAction,
+          busy: resetting,
+          busySemanticsLabel: kResetRunningLabel,
+          variant: AppButtonVariant.text,
           autofocus: takeFocus(),
-          style: TextButton.styleFrom(minimumSize: minSize),
           onPressed: resetting ? null : onReset,
-          child: resetting
-              ? const AppSpinner(semanticsLabel: kResetRunningLabel)
-              : const Text(kConversationResetAction),
         ),
     ];
     return Semantics(

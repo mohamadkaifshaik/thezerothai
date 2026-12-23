@@ -21,6 +21,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/creator_insights_fixtures.dart';
 import '../../../../support/helpers/app_fonts.dart';
 
@@ -433,7 +435,7 @@ void main() {
     testWidgets('the window buttons are at least 44 px tall', (tester) async {
       await _pump(tester);
       for (final label in ['7 days', '28 days']) {
-        final button = find.widgetWithText(TextButton, label);
+        final button = find.widgetWithText(AppPillButton, label);
         expect(button, findsOneWidget);
         expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
       }

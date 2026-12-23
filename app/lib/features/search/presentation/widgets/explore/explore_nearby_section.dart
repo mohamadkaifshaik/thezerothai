@@ -11,6 +11,7 @@ import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -119,9 +120,11 @@ class ExploreNearbySection extends StatelessWidget {
                   icon: Icons.place_outlined,
                   title: kNearbyPromptTitle,
                   subtitle: kNearbyPromptBody,
-                  action: FilledButton(
+                  action: AppPillButton(
+                    label: kNearbyChooseArea,
+                    variant: AppButtonVariant.navy,
+                    stretch: true,
                     onPressed: () => unawaited(chooseArea(context, cubit)),
-                    child: const Text(kNearbyChooseArea),
                   ),
                 ),
               ),
@@ -133,9 +136,10 @@ class ExploreNearbySection extends StatelessWidget {
                 child: AppEmptyView(
                   icon: Icons.error_outline,
                   title: beaconsErrorMessage(state.error!),
-                  action: TextButton(
+                  action: AppPillButton(
+                    label: 'Try again',
+                    variant: AppButtonVariant.text,
                     onPressed: () => unawaited(cubit.load()),
-                    child: const Text('Try again'),
                   ),
                 ),
               ),
@@ -243,25 +247,10 @@ class _NearbyPreview extends StatelessWidget {
                             ),
                           ],
                         ),
-                        AppTapArea(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: AppPalette.tealElectric,
-                              foregroundColor: AppPalette.navy,
-                              textStyle: explorePhoneText(
-                                14,
-                                18,
-                                weight: FontWeight.w700,
-                              ),
-                            ),
-                            onPressed: () => context.push(AppRouter.plansPath),
-                            child: const Text('See plans'),
-                          ),
+                        AppPillButton(
+                          label: 'See plans',
+                          compact: true,
+                          onPressed: () => context.push(AppRouter.plansPath),
                         ),
                       ],
                     ),
@@ -429,10 +418,11 @@ class _Header extends StatelessWidget {
             ],
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
+              child: AppPillButton(
+                label: kNearbyChangeArea,
+                variant: AppButtonVariant.text,
                 onPressed: () =>
                     unawaited(ExploreNearbySection.chooseArea(context, cubit)),
-                child: const Text(kNearbyChangeArea),
               ),
             ),
           ],
@@ -474,9 +464,10 @@ class _LoadMore extends StatelessWidget {
                 child: const AppSpinner(size: AppIconSize.lg),
               )
             else
-              TextButton(
+              AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: () => unawaited(cubit.loadMore()),
-                child: const Text('Load more'),
               ),
           ],
         ),

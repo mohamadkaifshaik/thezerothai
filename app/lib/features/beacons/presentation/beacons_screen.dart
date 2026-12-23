@@ -523,11 +523,12 @@ class PlansList extends StatelessWidget {
                       icon: Icons.event_outlined,
                       title: plansFilteredEmptyTitle(state.activity),
                       subtitle: 'Try another activity, or create one.',
-                      action: TextButton(
+                      action: AppPillButton(
+                        label: 'See all plans',
+                        variant: AppButtonVariant.text,
                         onPressed: () => cubit.selectActivity(
                           pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
                         ),
-                        child: const Text('See all plans'),
                       ),
                     )
                   : AppEmptyView(
@@ -728,7 +729,11 @@ class PlansLoadMore extends StatelessWidget {
               child: AppSpinner(size: AppIconSize.lg),
             )
           else
-            TextButton(onPressed: onLoadMore, child: const Text('Load more')),
+            AppPillButton(
+              label: 'Load more',
+              variant: AppButtonVariant.text,
+              onPressed: onLoadMore,
+            ),
         ],
       ),
     );

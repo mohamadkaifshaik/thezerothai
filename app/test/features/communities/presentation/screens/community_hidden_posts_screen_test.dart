@@ -12,6 +12,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -199,7 +201,7 @@ void main() {
     await tester.pumpAndSettle();
     expectNoOverflow(tester);
     expect(
-      tester.getSize(find.widgetWithText(OutlinedButton, 'Restore')).height,
+      tester.getSize(find.widgetWithText(AppPillButton, 'Restore')).height,
       greaterThanOrEqualTo(48),
     );
   });

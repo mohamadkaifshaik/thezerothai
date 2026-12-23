@@ -267,12 +267,10 @@ class _BlockedPostsBanner extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          AppPillButton(
+            label: 'Show posts',
+            variant: AppButtonVariant.text,
             onPressed: onShow,
-            child: const Text('Show posts'),
           ),
         ],
       ),

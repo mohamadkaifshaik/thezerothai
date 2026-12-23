@@ -65,11 +65,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                 Expanded(
                   child: Text('Articles', style: theme.textTheme.titleLarge),
                 ),
-                IconButton(
-                  tooltip: 'Create article',
-                  onPressed: _creating ? null : _create,
-                  icon: const Icon(Icons.edit_note),
-                ),
+                AppIconButton(icon: Icons.edit_note, tooltip: 'Create article', onPressed: _creating ? null : _create,),
               ],
             ),
           ),
@@ -255,22 +251,10 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                   _LibraryAction.delete => unawaited(_delete(record)),
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: _LibraryAction.open,
-                    child: Text(record.published ? 'Read' : 'Edit'),
-                  ),
+                  PopupMenuItem(value: _LibraryAction.open, child: AppMenuItemRow(icon: record.published ? Icons.article_outlined : Icons.edit_outlined, label: record.published ? 'Read' : 'Edit',),),
                   if (shareUrl != null)
-                    const PopupMenuItem(
-                      value: _LibraryAction.copyLink,
-                      child: Text('Copy link'),
-                    ),
-                  PopupMenuItem(
-                    value: _LibraryAction.delete,
-                    child: Text(
-                      'Delete',
-                      style: TextStyle(color: colors.error),
-                    ),
-                  ),
+                    PopupMenuItem(value: _LibraryAction.copyLink, child: AppMenuItemRow(icon: Icons.link, label: 'Copy link',),),
+                  PopupMenuItem(value: _LibraryAction.delete, child: AppMenuItemRow(icon: Icons.delete_outline, label: 'Delete', destructive: true,),),
                 ],
               ),
           ],

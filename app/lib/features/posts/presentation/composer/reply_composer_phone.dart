@@ -30,7 +30,6 @@ class _ReplyDiscardSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final ink = theme.colorScheme.onSurface;
     final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
@@ -53,39 +52,20 @@ class _ReplyDiscardSheet extends StatelessWidget {
             style: AppTextStyles.dzBody(theme).copyWith(color: muted),
           ),
           const SizedBox(height: 18),
-          FilledButton(
+          AppPillButton(
+            label: 'Discard',
+            variant: AppButtonVariant.danger,
+            size: AppButtonSize.large,
+            stretch: true,
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppPalette.danger,
-              foregroundColor: AppPalette.white,
-              minimumSize: const Size.fromHeight(AppReplyPage.actionHeight),
-              shape: const StadiumBorder(),
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.row,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Discard'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(
+          AppPillButton(
+            label: 'Keep editing',
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            stretch: true,
             onPressed: () => Navigator.pop(context, false),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: ink,
-              minimumSize: const Size.fromHeight(AppReplyPage.actionHeight),
-              shape: const StadiumBorder(),
-              side: BorderSide(
-                width: 1.5,
-                color: light
-                    ? AppReplyPage.keepBorder
-                    : theme.colorScheme.outline,
-              ),
-              textStyle: const TextStyle(
-                fontSize: AppFontSize.row,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Keep editing'),
           ),
         ],
       ),
@@ -349,7 +329,6 @@ class _ReplyPhoneHeader extends StatelessWidget {
                 label: sending ? 'Sending…' : 'Reply',
                 variant: AppButtonVariant.navy,
                 compact: true,
-                size: AppButtonSize.composeHeader,
                 busy: sending,
                 busySemanticsLabel: 'Sending reply',
                 onPressed: onSend,

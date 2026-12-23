@@ -15,6 +15,8 @@ import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
@@ -138,7 +140,7 @@ void main() {
 
       await tester.tap(find.text("It's spam"));
       await tester.pump();
-      final send = find.widgetWithText(FilledButton, 'Send report');
+      final send = find.widgetWithText(AppPillButton, 'Send report');
       await tester.ensureVisible(send);
       await tester.tap(send);
       await tester.pumpAndSettle();
@@ -181,7 +183,7 @@ void main() {
         expect(find.textContaining(kReportEncryptedDetail), findsOneWidget);
         await tester.tap(find.text("It's spam"));
         await tester.pump();
-        final send = find.widgetWithText(FilledButton, 'Send report');
+        final send = find.widgetWithText(AppPillButton, 'Send report');
         await tester.ensureVisible(send);
         await tester.tap(send);
         await tester.pumpAndSettle();

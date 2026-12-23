@@ -18,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../support/rigs/theme_harness.dart';
 
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
@@ -211,7 +212,7 @@ void main() {
 
   Finder paneSettings() => find.text('Publish settings');
 
-  Finder dialog() => find.byType(AlertDialog);
+  Finder dialog() => find.byType(AppDialog);
 
   Finder inDialog(Finder finder) =>
       find.descendant(of: dialog(), matching: finder);

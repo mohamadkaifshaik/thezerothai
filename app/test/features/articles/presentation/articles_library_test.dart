@@ -272,7 +272,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Delete published article?'), findsOneWidget);
       expect(find.textContaining('replies'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.byTooltip('More options'), findsNothing);

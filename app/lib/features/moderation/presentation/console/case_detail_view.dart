@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -250,19 +251,26 @@ class _Actions extends StatelessWidget {
         runSpacing: AppSpacing.sm,
         children: [
           if (canClaim)
-            FilledButton.tonal(
+            AppPillButton(
               key: const ValueKey('case-claim'),
+              label: mine ? 'Renew claim' : 'Claim',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy ? null : cubit.claim,
-              child: Text(mine ? 'Renew claim' : 'Claim'),
             ),
           if (mine) ...[
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('case-release'),
+              label: 'Release',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy ? null : cubit.release,
-              child: const Text('Release'),
             ),
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('case-enforce'),
+              label: 'Enforce on account',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy
                   ? null
                   : () async {
@@ -275,10 +283,12 @@ class _Actions extends StatelessWidget {
                         note: choice.note,
                       );
                     },
-              child: const Text('Enforce on account'),
             ),
-            FilledButton(
+            AppPillButton(
               key: const ValueKey('case-resolve'),
+              label: 'Resolve',
+              variant: AppButtonVariant.navy,
+              stretch: true,
               onPressed: busy
                   ? null
                   : () async {
@@ -293,7 +303,6 @@ class _Actions extends StatelessWidget {
                         note: choice.note,
                       );
                     },
-              child: const Text('Resolve'),
             ),
           ],
         ],

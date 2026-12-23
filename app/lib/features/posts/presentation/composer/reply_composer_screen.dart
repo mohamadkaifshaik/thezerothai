@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -657,11 +658,7 @@ class _ReplyHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSize.headerRow),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Close',
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
-          ),
+          AppIconButton(icon: Icons.close, tooltip: 'Close', onPressed: onClose,),
           const Spacer(),
           ?reply,
         ],

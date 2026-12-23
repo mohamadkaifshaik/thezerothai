@@ -19,9 +19,11 @@ import '../../../../shared/format/joined_date.dart';
 import '../../../../shared/format/profile_website.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
@@ -573,17 +575,7 @@ class _ProfileHeaderBody extends StatelessWidget {
       );
     }
     if (onEditProfile != null) {
-      return OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, AppSize.pillCompact),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-        ),
-        onPressed: onEditProfile,
-        child: const Text('Edit profile'),
-      );
+      return AppPillButton(label: 'Edit profile', variant: AppButtonVariant.outline, compact: true, onPressed: onEditProfile,);
     }
     return null;
   }
@@ -669,17 +661,9 @@ class _BlockedBanner extends StatelessWidget {
                     ?.copyWith(color: onDark ? AppPalette.pearl : null),
               ),
             ),
-            TextButton(
-              style: onDark
-                  ? TextButton.styleFrom(
-                      foregroundColor: AppPalette.tealElectric,
-                    )
-                  : null,
-              onPressed: state.isUpdating
+            AppPillButton(label: 'Unblock', variant: AppButtonVariant.text, onDark: onDark, onPressed: state.isUpdating
                   ? null
-                  : () => context.read<RelationshipCubit>().unblock(),
-              child: const Text('Unblock'),
-            ),
+                  : () => context.read<RelationshipCubit>().unblock(),),
           ],
         );
         if (!onDark) return AppSurface(child: row);
@@ -733,12 +717,9 @@ List<PopupMenuEntry<String>> _listsMenuItems({
   required bool canView,
 }) => [
   if (canAdd)
-    const PopupMenuItem(
-      value: _addToListsValue,
-      child: Text('Add or remove from Lists'),
-    ),
+    PopupMenuItem(value: _addToListsValue, child: AppMenuItemRow(icon: Icons.playlist_add, label: 'Add or remove from Lists',),),
   if (canView)
-    const PopupMenuItem(value: _viewListsValue, child: Text('View Lists')),
+    PopupMenuItem(value: _viewListsValue, child: AppMenuItemRow(icon: Icons.list_alt, label: 'View Lists',),),
 ];
 
 /// Runs a Lists menu row; false when [value] is not one of them.
@@ -819,10 +800,7 @@ class _ReportOnlyMenu extends StatelessWidget {
               canView: _canViewLists(profile, following: null),
             ),
           if (canReport)
-            PopupMenuItem(
-              value: 'report',
-              child: Text('Report @${profile.handle}'),
-            ),
+            PopupMenuItem(value: 'report', child: AppMenuItemRow(icon: Icons.flag_outlined, label: 'Report @${profile.handle}',),),
         ],
       ),
     );
@@ -892,14 +870,8 @@ class _OverflowMenu extends StatelessWidget {
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: relationship.muting ? 'unmute' : 'mute',
-                child: Text(relationship.muting ? 'Unmute' : 'Mute'),
-              ),
-              PopupMenuItem(
-                value: relationship.blocking ? 'unblock' : 'block',
-                child: Text(relationship.blocking ? 'Unblock' : 'Block'),
-              ),
+              PopupMenuItem(value: relationship.muting ? 'unmute' : 'mute', child: AppMenuItemRow(icon: relationship.muting ? Icons.volume_up_outlined : Icons.volume_off_outlined, label: relationship.muting ? 'Unmute' : 'Mute',),),
+              PopupMenuItem(value: relationship.blocking ? 'unblock' : 'block', child: AppMenuItemRow(icon: relationship.blocking ? Icons.lock_open_outlined : Icons.block, label: relationship.blocking ? 'Unblock' : 'Block', destructive: !relationship.blocking,),),
               if (listsEnabled)
                 ..._listsMenuItems(
                   canAdd: !relationship.blocking,
@@ -911,10 +883,7 @@ class _OverflowMenu extends StatelessWidget {
                   ),
                 ),
               if (canReport)
-                PopupMenuItem(
-                  value: 'report',
-                  child: Text('Report @${profile.handle}'),
-                ),
+                PopupMenuItem(value: 'report', child: AppMenuItemRow(icon: Icons.flag_outlined, label: 'Report @${profile.handle}',),),
             ],
           ),
         );

@@ -13,6 +13,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 void main() {
@@ -64,7 +66,7 @@ void main() {
       await tester.pump();
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Resend email'))
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Resend email'))
             .onPressed,
         isNull,
       );
@@ -88,7 +90,7 @@ void main() {
       expect(find.textContaining('provider details'), findsNothing);
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Resend email'))
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Resend email'))
             .onPressed,
         isNotNull,
       );
@@ -174,9 +176,9 @@ void main() {
       submittingAction: AuthSubmitAction.verification,
     );
 
-    TextButton resendButton(WidgetTester tester, String label) {
-      return tester.widget<TextButton>(
-        find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+    AppPillButton resendButton(WidgetTester tester, String label) {
+      return tester.widget<AppPillButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(AppPillButton)),
       );
     }
 

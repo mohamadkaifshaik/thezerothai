@@ -254,12 +254,10 @@ class _RepliesRetry extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          AppPillButton(
+            label: 'Retry',
+            variant: AppButtonVariant.text,
             onPressed: onRetry,
-            child: const Text('Retry'),
           ),
         ],
       ),

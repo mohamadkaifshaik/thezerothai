@@ -194,7 +194,7 @@ void main() {
         find.text('An account with this email already exists.'),
         findsOneWidget,
       );
-      final logIn = find.widgetWithText(TextButton, 'Sign in instead');
+      final logIn = find.widgetWithText(AppPillButton, 'Sign in instead');
       await tester.ensureVisible(logIn);
       await tester.tap(logIn);
       await tester.pumpAndSettle();
@@ -204,7 +204,7 @@ void main() {
     testWidgets('navigates back to sign-in', (tester) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      final signInLink = find.widgetWithText(TextButton, 'Sign in');
+      final signInLink = find.widgetWithText(AppPillButton, 'Sign in');
       await tester.ensureVisible(signInLink);
       await tester.tap(signInLink);
       await tester.pumpAndSettle();

@@ -160,7 +160,7 @@ void main() {
     );
     await open(tester);
     expect(find.text(kPlanEditCancelled), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Back'), findsOneWidget);
+    expect(find.widgetWithText(AppPillButton, 'Back'), findsOneWidget);
     expect(find.widgetWithText(AppPillButton, 'Save'), findsNothing);
     expect(chip('Public'), findsNothing);
     expect(find.byKey(const ValueKey('field-Title')), findsNothing);
@@ -179,7 +179,7 @@ void main() {
     expect(find.text(kPlanEditNotOrganiser), findsOneWidget);
     expect(find.widgetWithText(AppPillButton, 'Save'), findsNothing);
     expect(find.byKey(const ValueKey('field-Title')), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'Back'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Back'));
     await tester.pumpAndSettle();
     expect(find.text('plan $kBeaconIdA'), findsOneWidget);
   });

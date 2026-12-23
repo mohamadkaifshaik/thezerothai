@@ -372,6 +372,7 @@ class _PostMenuState extends State<_PostMenu> {
                     relationship.blocking
                         ? 'Unblock @$handle'
                         : 'Block @$handle',
+                    destructive: !relationship.blocking,
                   ),
                   _item(
                     context,

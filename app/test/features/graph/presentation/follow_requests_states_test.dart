@@ -223,7 +223,7 @@ void main() {
                   widget is Semantics &&
                   widget.properties.label == 'Follow back @user1',
             )
-          : find.widgetWithText(TextButton, 'Follow back');
+          : find.widgetWithText(AppPillButton, 'Follow back');
       expect(action, findsOneWidget);
       expectMinTarget(tester, action, reason: 'Follow back');
       expectInsideHorizontally(tester, action, env.size.width);

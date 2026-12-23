@@ -12,6 +12,8 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
@@ -170,7 +172,7 @@ void main() {
         // Band A: the inbox bar's action; band B: the placeholder's button.
         await tester.tap(
           width >= 840
-              ? find.widgetWithText(FilledButton, kNewMessageLabel)
+              ? find.widgetWithText(AppPillButton, kNewMessageLabel)
               : find.byUiTooltip(kNewMessageLabel),
         );
         await tester.pumpAndSettle();

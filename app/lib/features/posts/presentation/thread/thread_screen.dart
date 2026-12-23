@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -66,7 +67,6 @@ import '../drafts/draft_problem_hint.dart';
 import '../shared/post_unavailable_view.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 part 'thread_context.dart';
 part 'thread_footer.dart';

@@ -36,6 +36,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/fixtures/bookmarks_fixtures.dart';
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/helpers/geometry.dart';
@@ -208,7 +210,7 @@ void main() {
   Finder cards() =>
       find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
   Finder boxes() => find.byType(ProtectedPostBox);
-  Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+  Finder button(String label) => find.widgetWithText(AppPillButton, label);
 
   /// The withheld row of [withheldView]`(leak: true)` shows its author and
   /// nothing else: no text, hashtag, count or photo.

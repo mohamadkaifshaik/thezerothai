@@ -30,10 +30,10 @@ Widget _editProfilePhoneHeader(
         padding: const EdgeInsetsDirectional.fromSTEB(6, 14, 12, 14),
         child: Row(
           children: [
-            IconButton(
+            AppIconButton(
+              icon: Icons.close,
               tooltip: 'Close',
               onPressed: onClose,
-              icon: Icon(Icons.close, color: ink, size: 22),
             ),
             const SizedBox(width: 4),
             Expanded(
@@ -49,7 +49,6 @@ Widget _editProfilePhoneHeader(
             ),
             AppPillButton(
               label: 'Save',
-              size: AppButtonSize.composeHeader,
               variant: AppButtonVariant.navy,
               compact: true,
               disabledFill: theme.brightness == Brightness.light

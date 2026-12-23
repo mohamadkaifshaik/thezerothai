@@ -12,8 +12,6 @@ import '../../../../shared/widgets/user/user_facepile.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
     show CommunityStatus;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../lists/presentation/widgets/list_unavailable_view.dart'
-    show kListOnDarkOutlinedButtonStyle;
 import '../../domain/community_role.dart';
 import '../bloc/community_detail_state.dart';
 import 'community_avatar.dart';
@@ -143,10 +141,11 @@ class CommunityHeader extends StatelessWidget {
       body = state.status == CommunityDetailStatus.error
           ? Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                style: TextButton.styleFrom(foregroundColor: AppPalette.pearl),
+              child: AppPillButton(
+                label: "Couldn't load Community details. Retry",
+                variant: AppButtonVariant.text,
+                onDark: true,
                 onPressed: onRetry,
-                child: const Text("Couldn't load Community details. Retry"),
               ),
             )
           : _HeaderPlaceholder(wide: wide);
@@ -347,22 +346,28 @@ class CommunityHeader extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   hint: state.pinned ? 'Unpin from Home' : null,
-                  child: OutlinedButton(
-                    style: navyHeroActionStyle(selected: state.pinned),
+                  child: AppPillButton(
+                    label: state.pinned ? 'Pinned to Home' : 'Pin to Home',
+                    variant: state.pinned
+                        ? AppButtonVariant.primary
+                        : AppButtonVariant.outline,
+                    compact: true,
+                    onDark: true,
+                    stretch: true,
                     onPressed: canPin ? onTogglePin : null,
-                    child: Text(
-                      state.pinned ? 'Pinned to Home' : 'Pin to Home',
-                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: community.role.isOwner
-                    ? OutlinedButton(
-                        style: navyHeroActionStyle(),
+                    ? AppPillButton(
+                        label: 'Edit community',
+                        variant: AppButtonVariant.outline,
+                        compact: true,
+                        onDark: true,
+                        stretch: true,
                         onPressed: onEdit,
-                        child: const Text('Edit community'),
                       )
                     : _joinButton(equal: true),
               ),
@@ -458,16 +463,18 @@ class CommunityHeader extends StatelessWidget {
               ),
               if (!community.role.isOwner) _joinButton(),
               if (onEdit != null)
-                OutlinedButton(
-                  style: kListOnDarkOutlinedButtonStyle,
+                AppPillButton(
+                  label: 'Edit community',
+                  variant: AppButtonVariant.outline,
+                  onDark: true,
                   onPressed: onEdit,
-                  child: const Text('Edit community'),
                 ),
               if (onModerationLog != null)
-                OutlinedButton(
-                  style: kListOnDarkOutlinedButtonStyle,
+                AppPillButton(
+                  label: 'Moderation log',
+                  variant: AppButtonVariant.outline,
+                  onDark: true,
                   onPressed: onModerationLog,
-                  child: const Text('Moderation log'),
                 ),
             ],
           ),

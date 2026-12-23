@@ -15,6 +15,7 @@ import '../../../../../shared/format/relative_time.dart';
 import '../../../../../shared/widgets/post/card/post_card.dart';
 import '../../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../../domain/search_query.dart';
@@ -49,14 +50,23 @@ class SearchResultsPhoneFilters extends StatelessWidget {
             initialValue: fromFollowing,
             onSelected: onChanged,
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: false,
-                child: Text(kSearchFromAnyoneLabel),
+                child: AppMenuItemRow(
+                  icon: Icons.public,
+                  label: kSearchFromAnyoneLabel,
+                  selected: !fromFollowing,
+                ),
               ),
               PopupMenuItem(
                 value: true,
                 enabled: followingEnabled,
-                child: const Text(kSearchFromFollowingLabel),
+                child: AppMenuItemRow(
+                  icon: Icons.people_outline,
+                  label: kSearchFromFollowingLabel,
+                  selected: fromFollowing,
+                  enabled: followingEnabled,
+                ),
               ),
             ],
             child: _FilterChipLabel(

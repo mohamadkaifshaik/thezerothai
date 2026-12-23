@@ -173,7 +173,7 @@ void main() {
             width: width,
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           );
-          final edit = tester.getRect(find.widgetWithText(TextButton, 'Edit'));
+          final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
           if (rtl) {
             expect(back(tester).right, moreOrLessEquals(width - AppSpacing.xs));
             expect(edit.left, moreOrLessEquals(AppSpacing.xs));
@@ -191,7 +191,7 @@ void main() {
           // Both controls take real taps where they now sit.
           await tester.tapAt(edit.center);
           await tester.pumpAndSettle();
-          expect(find.widgetWithText(TextButton, 'Done'), findsOneWidget);
+          expect(find.widgetWithText(AppPillButton, 'Done'), findsOneWidget);
           await tester.tapAt(back(tester).center);
           await tester.pumpAndSettle();
           expect(find.text('came from'), findsOneWidget);
@@ -205,7 +205,7 @@ void main() {
       await open(tester, '/drafts', width: 600, textScale: 2);
       expect(tester.takeException(), isNull);
       expect(back(tester).left, moreOrLessEquals(AppSpacing.xs));
-      final edit = tester.getRect(find.widgetWithText(TextButton, 'Edit'));
+      final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
       expect(edit.right, moreOrLessEquals(600 - AppSpacing.xs));
     });
 
@@ -225,7 +225,7 @@ void main() {
             legacyColumnLeft(width) + (phone ? AppSpacing.sm : AppSpacing.xs),
           ),
         );
-        final edit = tester.getRect(find.widgetWithText(TextButton, 'Edit'));
+        final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
         final columnRight = width < 600 ? width : (width + 600) / 2;
         expect(
           edit.right,

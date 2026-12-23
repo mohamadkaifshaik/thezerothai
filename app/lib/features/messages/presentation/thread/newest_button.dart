@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 
 /// Scrolled further than this from the newest message, a thread shows its
 /// [NewestButton].
@@ -39,18 +40,14 @@ class NewestButton extends StatelessWidget {
           color: theme.colorScheme.surfaceContainerHigh,
           shape: const CircleBorder(),
           elevation: 2,
-          child: IconButton(
+          child: AppIconButton(
             key: buttonKey,
-            constraints: const BoxConstraints.tightFor(
-              width: AppSpacing.minTapTarget,
-              height: AppSpacing.minTapTarget,
-            ),
+            icon: Icons.keyboard_arrow_down,
             tooltip: switch (count) {
               0 => 'Jump to newest',
               1 => '1 new message',
               _ => '$count new messages',
             },
-            icon: const Icon(Icons.keyboard_arrow_down),
             onPressed: onPressed,
           ),
         ),

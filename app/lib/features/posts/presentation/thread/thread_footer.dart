@@ -37,12 +37,10 @@ class _Footer extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
               ),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, AppSpacing.minTapTarget),
-              ),
+            AppPillButton(
+              label: 'Retry',
+              variant: AppButtonVariant.text,
               onPressed: cubit.retryLoadMore,
-              child: const Text('Retry'),
             ),
           ],
         ),
@@ -50,12 +48,10 @@ class _Footer extends StatelessWidget {
     } else if (state.hasMore) {
       // Pages can come back short; the button always makes progress.
       page = Center(
-        child: TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-          ),
+        child: AppPillButton(
+          label: 'Show more replies',
+          variant: AppButtonVariant.text,
           onPressed: cubit.loadMore,
-          child: const Text('Show more replies'),
         ),
       );
     } else if (empty) {
@@ -129,7 +125,6 @@ class _BackgroundReplies extends StatelessWidget {
         final author = viewerAuthorSnapshot(
           context.read<OnboardingBloc>().state.profile,
         );
-        final theme = Theme.of(context);
         return Column(
           children: [
             for (final r in here) ...[
@@ -161,16 +156,15 @@ class _BackgroundReplies extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      TextButton(
+                      AppPillButton(
+                        label: 'Retry',
+                        variant: AppButtonVariant.text,
                         onPressed: () => sender.retry(r.localId),
-                        child: const Text('Retry'),
                       ),
-                      TextButton(
+                      AppPillButton(
+                        label: 'Discard',
+                        variant: AppButtonVariant.text,
                         onPressed: () => sender.dismiss(r.localId),
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        child: const Text('Discard'),
                       ),
                     ],
                   ),
@@ -322,9 +316,10 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             gifSub: posts.subFeatureEnabled(kFeatureGif),
           ).photo;
           Widget open(IconData data, String label, ReplyStart start) =>
-              IconButton(
+              AppIconButton(
+                icon: data,
                 tooltip: label,
-                icon: Icon(data, color: theme.colorScheme.primary),
+                color: theme.colorScheme.primary,
                 onPressed: () => context.push(
                   AppRouter.composeReplyPath(postId!, start: start),
                 ),
@@ -378,7 +373,6 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                             AppPillButton(
                               label: 'Reply',
                               compact: true,
-                              size: AppButtonSize.replyDock,
                               variant: AppButtonVariant.navy,
                               busy: state.isSubmitting,
                               busySemanticsLabel: 'Sending reply',

@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -299,14 +300,10 @@ class ChatImageViewer extends StatelessWidget {
             PositionedDirectional(
               top: AppSpacing.sm,
               start: AppSpacing.sm,
-              child: IconButton(
+              child: AppIconButton(
+                icon: Icons.close,
                 tooltip: ChatImageCopy.close,
                 color: AppColors.onPhotoBackground,
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-                icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),

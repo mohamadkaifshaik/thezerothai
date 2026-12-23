@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The note's heading: names no method and no provider (auth audit P2-1).
 const kLinkPendingTitle = 'This email already uses another sign-in method.';
@@ -28,13 +29,6 @@ class LinkPendingNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
-    final actionStyle = TextButton.styleFrom(
-      foregroundColor: colors.accentText,
-      // 48 dp targets on every platform (the mobile layout is the reference).
-      minimumSize: const Size(48, 48),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-    );
     return Semantics(
       liveRegion: true,
       container: true,
@@ -82,15 +76,15 @@ class LinkPendingNotice extends StatelessWidget {
             spacing: AppSpacing.xs,
             children: [
               if (onSignIn != null)
-                TextButton(
-                  style: actionStyle,
+                AppPillButton(
+                  label: 'Sign in instead',
+                  variant: AppButtonVariant.text,
                   onPressed: onSignIn,
-                  child: const Text('Sign in instead'),
                 ),
-              TextButton(
-                style: actionStyle,
+              AppPillButton(
+                label: 'Not now',
+                variant: AppButtonVariant.text,
                 onPressed: onDismiss,
-                child: const Text('Not now'),
               ),
             ],
           ),

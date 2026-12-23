@@ -7,6 +7,9 @@ import 'package:dzeroth/features/location/presentation/location_rationale_screen
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../support/fakes/fake_location_repository.dart';
 import '../../../support/rigs/settings_tablet_rig.dart';
 
@@ -75,8 +78,8 @@ void main() {
         findsOne,
       );
 
-      FilledButton continueButton() => tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, kLocationContinue),
+      AppPillButton continueButton() => tester.widget<AppPillButton>(
+        find.widgetWithText(AppPillButton, kLocationContinue),
       );
       expect(continueButton().onPressed, isNull);
       await tester.tap(find.text(kLocationAdultTick));
@@ -190,7 +193,7 @@ void main() {
       await tester.tap(find.text(kLocationClearArea));
       await tester.pump();
       await tester.pump();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       expect(find.text(kLocationCleared), findsOneWidget);
       expect(repo.calls, ['get', 'clear']);
       await tester.pumpAndSettle();

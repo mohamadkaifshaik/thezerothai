@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/calendar_day.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../bloc/data_export_cubit.dart';
@@ -148,29 +149,11 @@ class DataExportPhone extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                 child: Semantics(
                   liveRegion: true,
-                  child: FilledButton(
+                  child: AppPillButton(
+                    label: label,
+                    variant: AppButtonVariant.navy,
+                    size: AppButtonSize.large,
                     onPressed: action,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: context.appColors.strongPillFill,
-                      foregroundColor: SettingsPhoneStyle.isDark(context)
-                          ? context.appColors.strongPillLabel
-                          : AppPalette.white,
-                      disabledBackgroundColor:
-                          context.appColors.disabledPillFill,
-                      disabledForegroundColor:
-                          SettingsPhoneStyle.isDark(context)
-                          ? context.appColors.disabledPillLabel
-                          : AppPalette.text2,
-                      minimumSize: const Size(0, 54),
-                      animationDuration: Duration.zero,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      textStyle: _text(ink, 16, 20, weight: FontWeight.w700),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(label, textAlign: TextAlign.center),
                   ),
                 ),
               ),

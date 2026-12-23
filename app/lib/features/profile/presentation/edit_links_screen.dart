@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/profile_extras_rules.dart';
 import '../domain/social_links.dart';
 import 'profile_edit_error_messages.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// Result returned when the user saves changes in [EditLinksScreen].
@@ -182,11 +183,7 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
+                  AppIconButton(icon: Icons.close, tooltip: 'Close', onPressed: () => Navigator.of(context).pop(),),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Semantics(
@@ -194,21 +191,7 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
                       child: Text('Links', style: AppTextStyles.dzTitle(theme)),
                     ),
                   ),
-                  AppTapArea(
-                    child: FilledButton(
-                      key: const ValueKey('edit-links-save'),
-                      onPressed: canSave ? _save : null,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, AppSize.dzHeaderAction),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                        ),
-                      ),
-                      child: const Text('Save'),
-                    ),
-                  ),
+                  AppPillButton(key: const ValueKey('edit-links-save'), label: 'Save', variant: AppButtonVariant.navy, compact: true, onPressed: canSave ? _save : null,),
                 ],
               ),
             ),

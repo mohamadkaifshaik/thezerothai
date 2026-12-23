@@ -11,6 +11,8 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/fixtures/notifications_fixtures.dart';
 
 void main() {
@@ -255,12 +257,12 @@ void main() {
     );
     // The button sits between the sentence and the time (the design's order).
     final sentence = tester.getRect(find.text('Alice followed you'));
-    final button = tester.getRect(find.byType(FilledButton));
+    final button = tester.getRect(find.byType(AppPillButton));
     final time = tester.getRect(find.text('5m'));
     expect(button.top, greaterThanOrEqualTo(sentence.bottom));
     expect(time.top, greaterThanOrEqualTo(button.bottom));
 
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byType(AppPillButton));
     expect((rowTaps, actionTaps), (0, 1));
     await tester.tap(find.text('Alice followed you'));
     expect((rowTaps, actionTaps), (1, 1));

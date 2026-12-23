@@ -114,9 +114,10 @@ class _PhotoStepView extends StatelessWidget {
       builder: (context, state) {
         final chosen = state.avatarPreview != null;
         final busy = state.isSaving || state.isPreparingAvatar;
-        final skip = TextButton(
+        final skip = AppPillButton(
+          label: 'Skip',
+          variant: AppButtonVariant.text,
           onPressed: state.isSaving ? null : () => _finish(context),
-          child: const Text('Skip'),
         );
         return AuthFrame(
           eyebrow: 'Welcome to Dzeroth',
@@ -139,9 +140,10 @@ class _PhotoStepView extends StatelessWidget {
               ),
               if (chosen && !busy) ...[
                 const SizedBox(height: AppSpacing.sm),
-                TextButton(
+                AppPillButton(
+                  label: 'Choose a different photo',
+                  variant: AppButtonVariant.text,
                   onPressed: () => unawaited(cubit.pickAvatar()),
-                  child: const Text('Choose a different photo'),
                 ),
               ],
             ],

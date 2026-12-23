@@ -87,9 +87,19 @@ extension _ArticlesLayout on _ArticlesScreenState {
               PopupMenuItem(
                 value: mode,
                 enabled: modeEnabled,
-                child: Text(modeLabel),
+                child: AppMenuItemRow(
+                  icon: Icons.visibility_outlined,
+                  label: modeLabel,
+                  enabled: modeEnabled,
+                ),
               ),
-            PopupMenuItem(value: focus, child: const Text('Focus mode')),
+            PopupMenuItem(
+              value: focus,
+              child: AppMenuItemRow(
+                icon: Icons.fullscreen,
+                label: 'Focus mode',
+              ),
+            ),
           ],
         ),
       ];
@@ -104,10 +114,10 @@ extension _ArticlesLayout on _ArticlesScreenState {
         ),
       const SizedBox(width: AppSpacing.sm),
       publish,
-      IconButton(
+      AppIconButton(
+        icon: widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
         tooltip: 'Focus mode',
         onPressed: focus,
-        icon: Icon(widget.focus ? Icons.fullscreen_exit : Icons.fullscreen),
       ),
       const SizedBox(width: AppSpacing.sm),
     ];

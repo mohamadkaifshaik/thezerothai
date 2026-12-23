@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('no Drafts button and no "Save post?" offer', (tester) async {
     await open(tester);
-    expect(find.widgetWithText(TextButton, 'Drafts'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Drafts'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'not kept');
     await tester.pump();

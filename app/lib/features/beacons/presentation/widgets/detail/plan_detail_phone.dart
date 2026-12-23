@@ -551,13 +551,8 @@ class PlanDetailPhoneNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
     final label = requiredNote ? 'Note' : 'Note (optional)';
     final issue = beaconNoteIssue(controller.text);
-    OutlineInputBorder fieldBorder(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.tile),
-      borderSide: BorderSide(color: color),
-    );
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
@@ -589,26 +584,11 @@ class PlanDetailPhoneNote extends StatelessWidget {
                 onChanged: onChanged,
                 style: AppTextStyles.dzBody(theme),
                 decoration: InputDecoration(
-                  filled: true,
-                  fillColor: colors.surface,
                   hintText: 'Hi! I sketch on weekends too.',
                   hintStyle: AppTextStyles.dzBody(theme)
                       .copyWith(color: colors.onSurfaceVariant),
                   errorText: beaconFieldError(issue, max: kBeaconNoteMaxLength),
                   contentPadding: const EdgeInsets.fromLTRB(12, 5, 12, 27),
-                  border: fieldBorder(
-                    light
-                        ? AppPalette.uiBorderOnLight
-                        : AppPalette.uiBorderOnDark,
-                  ),
-                  enabledBorder: fieldBorder(
-                    light
-                        ? AppPalette.uiBorderOnLight
-                        : AppPalette.uiBorderOnDark,
-                  ),
-                  focusedBorder: fieldBorder(
-                    light ? AppPalette.tealText : AppPalette.tealElectric,
-                  ),
                 ),
               ),
             ),

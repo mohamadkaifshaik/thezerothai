@@ -16,6 +16,7 @@ import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -278,70 +279,13 @@ class _WindowSelector extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      container: true,
-      label: 'Time range',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.brightness == Brightness.light
-              ? AppPalette.segmentedTrackLight
-              : colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadius.panel),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            key: const ValueKey('insights-window'),
-            spacing: 6,
-            children: [
-              for (final days in kInsightsWindows)
-                Expanded(
-                  child: Semantics(
-                    selected: days == selected,
-                    child: TextButton(
-                      onPressed: () => onSelected(days),
-                      style: TextButton.styleFrom(
-                        // 44 px drawn; the padded tap target makes it 48 on
-                        // touch platforms (Android's minimum).
-                        minimumSize: const Size(
-                          0,
-                          InsightsPanel.windowButtonHeight,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.padded,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        foregroundColor: days == selected
-                            ? colors.onSurface
-                            : colors.onSurfaceVariant,
-                        backgroundColor: days == selected
-                            ? colors.surfaceContainerLowest
-                            : null,
-                        elevation: days == selected ? 2 : 0,
-                        shadowColor: AppShadows.navy12,
-                        textStyle: theme.textTheme.bodyMedium?.copyWith(
-                          letterSpacing: 0,
-                          fontSize: AppFontSize.label,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: Text('$days days', textAlign: TextAlign.center),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppSegmentedChoice<int>(
+    key: const ValueKey('insights-window'),
+    label: 'Time range',
+    choices: [for (final days in kInsightsWindows) (days, '$days days')],
+    selected: selected,
+    onChanged: onSelected,
+  );
 }
 
 class _Loading extends StatelessWidget {

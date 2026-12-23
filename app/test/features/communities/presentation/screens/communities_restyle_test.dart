@@ -12,7 +12,7 @@ import 'package:dzeroth/features/communities/presentation/widgets/communities_ph
 import 'package:dzeroth/features/communities/presentation/widgets/community_header.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_search_field.dart';
+import 'package:dzeroth/features/communities/presentation/widgets/community_search_copy.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
@@ -21,6 +21,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -387,7 +389,7 @@ void main() {
       expect(find.text('Joined'), findsNothing);
       expect(find.bySemanticsLabel('Joined Chess club, leave'), findsNothing);
       expect(
-        find.widgetWithText(OutlinedButton, 'Edit community'),
+        find.widgetWithText(AppPillButton, 'Edit community'),
         findsOneWidget,
       );
       handle.dispose();

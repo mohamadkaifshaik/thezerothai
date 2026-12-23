@@ -251,23 +251,15 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           if (_phoneSignIn) const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: context.appColors.accentText,
-                padding: _phoneSignIn ? EdgeInsets.zero : null,
-                minimumSize: _phoneSignIn ? const Size(0, 48) : null,
-                tapTargetSize: _phoneSignIn
-                    ? MaterialTapTargetSize.shrinkWrap
-                    : null,
-                textStyle: _phoneSignIn ? theme.textTheme.labelMedium : null,
-              ),
+            child: AppPillButton(
+              label: 'Forgot password?',
+              variant: AppButtonVariant.text,
               onPressed: widget.isSubmitting
                   ? null
                   : () => showPasswordResetDialog(
                       context,
                       _emailController.text.trim(),
                     ),
-              child: const Text('Forgot password?'),
             ),
           ),
         ],
@@ -307,7 +299,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               ? AppButtonVariant.navy
               : AppButtonVariant.primary,
           busy: widget.isSubmitting && widget.showSubmitSpinner,
-          size: _phoneSignIn ? AppButtonSize.authSubmit : AppButtonSize.large,
+          size: AppButtonSize.large,
           onPressed:
               widget.isSubmitting ||
                   (_phoneSignIn &&

@@ -155,15 +155,17 @@ class _CommunityPendingPostsScreenState
         itemBuilder: (context, i) {
           if (i == state.posts.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _pending.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             if (state.status != PendingPostsStatus.loadingMore) {
-              return TextButton(
+              return AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: _pending.loadMore,
-                child: const Text('Load more'),
               );
             }
             return const AppLoadMoreFooter.loading();

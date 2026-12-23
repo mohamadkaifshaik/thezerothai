@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../data/search_repository.dart';
 import '../../../../../core/network/app_exception.dart';
@@ -63,13 +64,10 @@ class TrendsErrorNotice extends StatelessWidget {
               ),
             ),
             if (onRetry != null && trendsErrorCanRetry(error))
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  padding: EdgeInsets.zero,
-                ),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
                 onPressed: onRetry,
-                child: const Text('Retry'),
               ),
           ],
         ),

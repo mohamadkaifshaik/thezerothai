@@ -323,15 +323,14 @@ class _ListsScreenState extends State<ListsScreen> {
               if (followed.hasMore || followed.loadMoreFailed)
                 SliverToBoxAdapter(
                   child: Center(
-                    child: TextButton(
+                    child: AppPillButton(
+                      label: followed.loadMoreFailed
+                          ? "Couldn't load more. Retry"
+                          : 'Show more',
+                      variant: AppButtonVariant.text,
                       onPressed: followed.loadingMore
                           ? null
                           : _followedCubit().loadMore,
-                      child: Text(
-                        followed.loadMoreFailed
-                            ? "Couldn't load more. Retry"
-                            : 'Show more',
-                      ),
                     ),
                   ),
                 ),

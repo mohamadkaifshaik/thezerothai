@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class _Repository
@@ -110,7 +112,7 @@ void main() {
       canBuy: true,
     );
     expect(find.text(kPlusUpsellText), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Upgrade'), findsOneWidget);
+    expect(find.widgetWithText(AppPillButton, 'Upgrade'), findsOneWidget);
   });
 
   testWidgets('over 280 without upsell shows neutral copy', (tester) async {

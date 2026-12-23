@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../posts/data/posts_repository.dart';
@@ -106,14 +107,15 @@ class _OpenedPostsView extends StatelessWidget {
               : hasRows
               ? Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
+                  child: AppPillButton(
+                    label: 'Clear history',
+                    variant: AppButtonVariant.text,
                     onPressed: () async {
                       if (await confirmClearPostHistory(context) &&
                           !cubit.isClosed) {
                         await cubit.clear();
                       }
                     },
-                    child: const Text('Clear history'),
                   ),
                 )
               : null,

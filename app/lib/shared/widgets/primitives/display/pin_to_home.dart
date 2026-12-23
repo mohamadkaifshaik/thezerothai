@@ -2,8 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../features/lists/domain/lists_feature_flag.dart'
     show kMaxPinnedHomeTabs;
-import '../../../../features/lists/presentation/widgets/list_unavailable_view.dart'
-    show kListOnDarkOutlinedButtonStyle;
 import '../buttons/app_pill_button.dart';
 
 /// The "Pin to Home" / "Unpin from Home" button of a List or Community page.
@@ -35,10 +33,12 @@ class PinToHomeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (pinned && onDark) {
-      return OutlinedButton(
-        style: kListOnDarkOutlinedButtonStyle,
+      return AppPillButton(
+        label: 'Unpin from Home',
+        variant: AppButtonVariant.outline,
+        compact: true,
+        onDark: true,
         onPressed: busy ? null : onToggle,
-        child: const Text('Unpin from Home'),
       );
     }
     if (pinned) {

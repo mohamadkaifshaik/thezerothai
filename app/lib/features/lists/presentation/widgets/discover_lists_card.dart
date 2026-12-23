@@ -6,6 +6,7 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/lists_repository.dart';
@@ -121,17 +122,7 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    textStyle: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  onPressed: () => context.push(AppRouter.discoverListsPath),
-                  child: const Text('See all'),
-                ),
+                child: AppPillButton(label: 'See all', variant: AppButtonVariant.text, onPressed: () => context.push(AppRouter.discoverListsPath),),
               ),
             ],
           ),

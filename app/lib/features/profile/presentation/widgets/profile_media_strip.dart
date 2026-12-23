@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../media/domain/video_edit.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -126,19 +127,11 @@ class ProfileMediaStrip extends StatelessWidget {
             else
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(
-                      AppSpacing.minTapTarget,
-                      AppSpacing.minTapTarget,
-                    ),
-                  ),
+                child: AppPillButton(
+                  label: 'See all',
+                  variant: AppButtonVariant.text,
+                  semanticsLabel: 'See all media',
                   onPressed: onSeeAll,
-                  child: Semantics(
-                    label: 'See all media',
-                    excludeSemantics: true,
-                    child: const Text('See all'),
-                  ),
                 ),
               ),
           ],

@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/fixtures/scheduled_fixtures.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 
@@ -451,22 +453,22 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsOneWidget);
-      final primary = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Cancel post'),
+      expect(find.byType(AppDialog), findsOneWidget);
+      final primary = tester.widget<AppPillButton>(
+        find.widgetWithText(AppPillButton, 'Cancel post'),
       );
-      final colors = Theme.of(tester.element(find.byType(AlertDialog)))
-          .colorScheme;
-      expect(primary.style!.backgroundColor!.resolve({}), colors.error);
-      expect(find.widgetWithText(OutlinedButton, 'Keep'), findsOneWidget);
+      expect(primary.variant, AppButtonVariant.danger);
+      expect(find.widgetWithText(AppPillButton, 'Keep'), findsOneWidget);
       expect(
-        tester.getSize(find.widgetWithText(FilledButton, 'Cancel post')).height,
+        tester
+            .getSize(find.widgetWithText(AppPillButton, 'Cancel post'))
+            .height,
         greaterThanOrEqualTo(48),
       );
       // Full width: both pills are as wide as each other.
       expect(
-        tester.getSize(find.widgetWithText(FilledButton, 'Cancel post')).width,
-        tester.getSize(find.widgetWithText(OutlinedButton, 'Keep')).width,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Cancel post')).width,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Keep')).width,
       );
     });
 
@@ -575,7 +577,7 @@ void main() {
       await tester.tap(find.text('Dismiss'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       expect(cancelled, [failed.scheduledId]);
       expect(find.text('It could not be sent in time.'), findsNothing);
       expect(find.text('Nothing scheduled'), findsOneWidget);

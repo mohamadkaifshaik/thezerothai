@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+
 /// Above the field of a composer: what is being replied to or edited, with a
 /// button to leave it. For a one-to-one chat and a group alike.
 class ComposerBanner extends StatelessWidget {
@@ -50,8 +52,8 @@ class ComposerBanner extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.close),
+          AppIconButton(
+            icon: Icons.close,
             tooltip: 'Cancel',
             onPressed: onClose,
           ),

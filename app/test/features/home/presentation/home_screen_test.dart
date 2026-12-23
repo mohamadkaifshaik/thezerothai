@@ -805,7 +805,7 @@ void main() {
     await open(tester, theme: appDarkTheme);
 
     final pill = tester.getSize(
-      find.byWidgetPredicate((widget) => widget is FilledButton),
+      find.byWidgetPredicate((widget) => widget is AppPillButton),
     );
     expect(pill.height, greaterThanOrEqualTo(48));
   });

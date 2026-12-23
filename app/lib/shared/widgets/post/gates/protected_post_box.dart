@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
+import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/display/app_avatar.dart';
 import '../../user/verified_badge.dart';
 
@@ -96,15 +97,10 @@ class ProtectedPostBox extends StatelessWidget {
             label: actionSemanticLabel ?? label,
             excludeSemantics: true,
             onTap: onAction,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(
-                  AppSpacing.minButtonWidth,
-                  AppSpacing.minTapTarget,
-                ),
-              ),
+            child: AppPillButton(
+              label: label,
+              variant: AppButtonVariant.outline,
               onPressed: onAction,
-              child: Text(label),
             ),
           ),
         ),

@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 ArticleBlock _paragraph(String text) => ArticleBlock(
   kind: ArticleBlockKind.paragraph,
   runs: [ArticleTextRun(text: text)],
@@ -510,7 +512,7 @@ void main() {
         find.byKey(const Key('article-link-url')),
         'not a link',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Insert'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Insert'));
       await tester.pump();
       expect(find.textContaining('Enter a web address'), findsOneWidget);
 
@@ -518,7 +520,7 @@ void main() {
         find.byKey(const Key('article-link-url')),
         'example.com',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Insert'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Insert'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(body.runs.first.link, 'https://example.com');

@@ -113,7 +113,7 @@ void main() {
   }
 
   Finder cont(Size size) => size == phone
-      ? find.widgetWithText(FilledButton, 'Continue')
+      ? find.widgetWithText(AppPillButton, 'Continue')
       : find.widgetWithText(AppPillButton, 'Continue');
 
   testWidgets('phone: Sign out below Continue, actions pinned to the bottom, '
@@ -121,7 +121,7 @@ void main() {
     await open(tester, size: phone);
     expect(find.text('Create your profile.'), findsOneWidget);
     expect(
-      tester.getRect(find.widgetWithText(TextButton, 'Sign out')).top,
+      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
       greaterThan(tester.getRect(cont(phone)).bottom),
     );
     expect(tester.getRect(cont(phone)), const Rect.fromLTWH(20, 726, 350, 54));
@@ -150,7 +150,7 @@ void main() {
       ),
     );
     await open(tester, size: phone, imagePicker: imagePicker);
-    expect(tester.widget<FilledButton>(cont(phone)).onPressed, isNull);
+    expect(tester.widget<AppPillButton>(cont(phone)).onPressed, isNull);
     expect(find.text('That handle is taken.'), findsOneWidget);
     final photo = find.byKey(const ValueKey('photo-step-circle'));
     expect(tester.getRect(photo), const Rect.fromLTWH(20, 178, 84, 84));
@@ -158,7 +158,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(imagePicker.pickAvatar).called(1);
 
-    await tester.tap(find.widgetWithText(TextButton, '@kaif_builds'));
+    await tester.tap(find.widgetWithText(AppPillButton, '@kaif_builds'));
     await tester.pump();
     expect(
       tester.widget<TextField>(find.byType(TextField).last).controller?.text,
@@ -202,7 +202,7 @@ void main() {
     expect(column.width, AppAuthLayout.tabletFormWidth);
     expect(column.center.dx, moreOrLessEquals(tablet.width / 2));
     expect(
-      tester.getRect(find.widgetWithText(TextButton, 'Sign out')).top,
+      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
       greaterThan(column.bottom),
     );
   });
@@ -214,7 +214,7 @@ void main() {
     expect(find.textContaining('Pick a handle.'), findsOneWidget);
     expect(tester.getRect(cont(desktop)).left, greaterThan(desktop.width * .6));
     expect(
-      tester.getRect(find.widgetWithText(TextButton, 'Sign out')).top,
+      tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
       greaterThan(tester.getRect(cont(desktop)).bottom),
     );
   });
@@ -223,7 +223,7 @@ void main() {
     for (final size in [phone, tablet, desktop]) {
       await open(tester, size: size);
       await tester.tap(cont(size));
-      final delete = find.widgetWithText(TextButton, 'Delete account');
+      final delete = find.widgetWithText(AppPillButton, 'Delete account');
       if (size == phone) {
         expect(delete.hitTestable(), findsNothing);
         await tester.drag(

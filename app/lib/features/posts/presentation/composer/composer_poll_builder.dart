@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart'
     show launchCommunityRules;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/composer_draft.dart' show DraftPoll;
@@ -163,16 +165,11 @@ class _ComposerPollBuilderState extends State<ComposerPollBuilder> {
               if (canAdd)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
+                  child: AppPillButton(
+                    label: 'Add a choice',
+                    icon: Icons.add,
+                    variant: AppButtonVariant.text,
                     onPressed: widget.enabled ? widget.onChoiceAdded : null,
-                    icon: const Icon(Icons.add, size: AppIconSize.md),
-                    label: const Text('Add a choice'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(
-                        AppSpacing.minButtonWidth,
-                        AppSpacing.minTapTarget,
-                      ),
-                    ),
                   ),
                 ),
               const Divider(height: AppSpacing.md),
@@ -203,16 +200,10 @@ class _ComposerPollBuilderState extends State<ComposerPollBuilder> {
               const Divider(height: AppSpacing.lg),
               Align(
                 alignment: AlignmentDirectional.center,
-                child: TextButton(
+                child: AppPillButton(
+                  label: 'Remove poll',
+                  variant: AppButtonVariant.dangerText,
                   onPressed: widget.enabled ? widget.onRemove : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                    minimumSize: const Size(
-                      AppSpacing.minButtonWidth,
-                      AppSpacing.minTapTarget,
-                    ),
-                  ),
-                  child: const Text('Remove poll'),
                 ),
               ),
             ],
@@ -347,9 +338,9 @@ class _ChoiceRow extends StatelessWidget {
         if (onRemove != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: IconButton(
+            child: AppIconButton(
+              icon: Icons.close,
               tooltip: 'Remove choice ${index + 1}',
-              icon: const Icon(Icons.close),
               onPressed: enabled ? onRemove : null,
             ),
           ),
@@ -548,11 +539,13 @@ class _PollLengthSheetState extends State<_PollLengthSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              FilledButton(
+              AppPillButton(
+                label: 'Done',
+                variant: AppButtonVariant.navy,
+                stretch: true,
                 onPressed: () =>
                     Navigator.of(context)
                         .pop(_days * 1440 + _hours * 60 + _minutes),
-                child: const Text('Done'),
               ),
             ],
           ),

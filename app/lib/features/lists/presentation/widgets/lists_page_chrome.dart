@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'list_row.dart';
 
 /// Whether the window is a phone (the dzeroth-mobile mocks); tablet and
@@ -69,7 +71,11 @@ class ListsSectionHeader extends StatelessWidget {
             ),
           ),
           if (onAction != null)
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            AppPillButton(
+              label: actionLabel!,
+              variant: AppButtonVariant.text,
+              onPressed: onAction,
+            ),
         ],
       ),
     );
@@ -98,11 +104,7 @@ class ListsRaisedIconButton extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         boxShadow: AppShadows.searchRaised,
       ),
-      child: IconButton(
-        tooltip: tooltip,
-        icon: Icon(icon),
-        onPressed: onPressed,
-      ),
+      child: AppIconButton(icon: icon, tooltip: tooltip, onPressed: onPressed),
     );
   }
 }

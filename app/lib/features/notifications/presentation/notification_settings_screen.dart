@@ -11,6 +11,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -321,7 +322,6 @@ class _DevicePermissionBanner extends StatelessWidget {
     }
     final theme = Theme.of(context);
     final dark = SettingsPhoneStyle.isDark(context);
-    final ink = SettingsPhoneStyle.ink(context);
     final canRequest = push.permission == PushPermission.notDetermined;
     final optIn = context.read<PushOptInCubit?>();
     return Container(
@@ -364,23 +364,13 @@ class _DevicePermissionBanner extends StatelessWidget {
                 ),
                 if (canRequest) ...[
                   const SizedBox(height: 10),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      backgroundColor: ink,
-                      foregroundColor: SettingsPhoneStyle.background(context),
-                      textStyle: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: AppFontSize.label,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                  AppPillButton(
+                    label: 'Turn on',
+                    variant: AppButtonVariant.navy,
+                    compact: true,
                     onPressed: push.canPrompt
                         ? (optIn?.turnOn ?? context.read<PushCubit>().enable)
                         : null,
-                    child: const Text('Turn on'),
                   ),
                 ],
               ],

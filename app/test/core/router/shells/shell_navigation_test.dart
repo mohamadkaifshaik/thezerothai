@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -442,10 +443,10 @@ void main() {
                 matching: find.byWidgetPredicate(
                   (w) =>
                       w is IconButton ||
-                      w is TextButton ||
+                      w is AppPillButton ||
                       w is ElevatedButton ||
-                      w is FilledButton ||
-                      w is OutlinedButton,
+                      w is AppPillButton ||
+                      w is AppPillButton,
                 ),
               ),
               findsOneWidget,

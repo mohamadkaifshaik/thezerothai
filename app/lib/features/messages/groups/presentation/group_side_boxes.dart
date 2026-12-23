@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import 'group_copy.dart';
@@ -88,10 +89,11 @@ class GroupSideBoxes extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
+              child: AppPillButton(
+                label: kGroupInfoTitle,
+                icon: Icons.info_outline,
+                variant: AppButtonVariant.text,
                 onPressed: onOpenInfo,
-                icon: const Icon(Icons.info_outline),
-                label: const Text(kGroupInfoTitle),
               ),
             ),
           ],

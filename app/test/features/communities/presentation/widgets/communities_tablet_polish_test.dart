@@ -161,7 +161,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.byType(CommunityPreview), findsNothing);
-      expect(find.widgetWithText(TextButton, 'Preview'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Preview'), findsOneWidget);
     });
   });
 
@@ -278,7 +278,7 @@ void main() {
           width: w,
           height: 1100,
         );
-        await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
         await tester.pumpAndSettle();
         final preview = find.byType(CommunityPreview);
         expect(preview, findsOneWidget);
@@ -319,7 +319,7 @@ void main() {
           height: 1100,
         );
         await _fillRule(tester, title: 'No spam', details: 'Ask first.');
-        await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
         await tester.pumpAndSettle();
         final dialog = find.byType(Dialog);
         Finder inDialog(Finder f) => find.descendant(of: dialog, matching: f);
@@ -397,7 +397,7 @@ void main() {
         height: 1100,
       );
       await _fillRule(tester, details: 'Links only when asked.');
-      await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
       await tester.pumpAndSettle();
       final row = find.descendant(
         of: find.byType(Dialog),

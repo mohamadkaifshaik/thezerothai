@@ -22,6 +22,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
@@ -211,10 +213,10 @@ void main() {
 
       final hero = find.byKey(const ValueKey('list-hero'));
       final pin = tester.getRect(
-        find.widgetWithText(OutlinedButton, 'Pin to Home'),
+        find.widgetWithText(AppPillButton, 'Pin to Home'),
       );
       final edit = tester.getRect(
-        find.widgetWithText(OutlinedButton, 'Edit List'),
+        find.widgetWithText(AppPillButton, 'Edit List'),
       );
       // Drawn 44 dp tall, in a 48 dp target.
       expect(pin.size, const Size(174, 48));

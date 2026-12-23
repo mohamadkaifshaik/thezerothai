@@ -6,6 +6,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
@@ -133,9 +134,11 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                       icon: Icons.cloud_off_outlined,
                       title: "Couldn't check your access.",
                       error: true,
-                      action: OutlinedButton(
+                      action: AppPillButton(
+                        label: 'Try again',
+                        variant: AppButtonVariant.outline,
+                        stretch: true,
                         onPressed: () => _role.load(refresh: true),
-                        child: const Text('Try again'),
                       ),
                     ),
                   ),

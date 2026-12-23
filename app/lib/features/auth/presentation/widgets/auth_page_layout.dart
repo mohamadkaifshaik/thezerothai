@@ -10,7 +10,9 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/display/app_rings.dart';
@@ -224,13 +226,10 @@ class AuthPageLayout extends StatelessWidget {
                       children: [
                         // The phone mocks' "All sign-in options" link, as an
                         // icon so the wordmark and controls keep the row.
-                        IconButton(
+                        AppIconButton(
+                          icon: Icons.arrow_back,
                           tooltip: _backLabel,
                           onPressed: onBack,
-                          icon: const Icon(
-                            Icons.arrow_back,
-                            size: AppIconSize.md,
-                          ),
                         ),
                         const Expanded(child: _Wordmark()),
                         const AuthAppearanceControl(),
@@ -1047,20 +1046,10 @@ class AuthSwitchLine extends StatelessWidget {
       spacing: phoneSignIn ? 4 : 0,
       children: [
         Text(prompt, style: promptStyle),
-        TextButton(
+        AppPillButton(
+          label: action,
+          variant: AppButtonVariant.text,
           onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: context.appColors.accentText,
-            padding: phoneSignIn ? EdgeInsets.zero : null,
-            minimumSize: phoneSignIn ? const Size(0, 48) : null,
-            tapTargetSize: phoneSignIn
-                ? MaterialTapTargetSize.shrinkWrap
-                : null,
-            textStyle: phoneSignIn
-                ? promptStyle?.copyWith(fontWeight: FontWeight.w700)
-                : null,
-          ),
-          child: Text(action),
         ),
       ],
     );
@@ -1078,14 +1067,11 @@ class _BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,
-    child: TextButton.icon(
+    child: AppPillButton(
+      label: _backLabel,
+      icon: Icons.arrow_back,
+      variant: AppButtonVariant.text,
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: context.appColors.accentText,
-        padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-      ),
-      icon: const Icon(Icons.arrow_back, size: AppIconSize.md),
-      label: const Text(_backLabel),
     ),
   );
 }
@@ -1142,10 +1128,10 @@ class _HelpButton extends StatelessWidget {
   const _HelpButton();
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => AppIconButton(
+    icon: Icons.help_outline,
     tooltip: 'Help',
     onPressed: () => showAuthHelp(context),
-    icon: const Icon(Icons.help_outline, size: AppIconSize.md),
   );
 }
 
@@ -1205,11 +1191,18 @@ class AuthAppearanceControl extends StatelessWidget {
             ThemeMode.dark,
             ThemeMode.system,
           ])
-            CheckedPopupMenuItem(
+            PopupMenuItem(
               value: choice,
-              checked: choice == mode,
-              child: Text(
-                choice == ThemeMode.system ? 'System' : themeModeLabel(choice),
+              child: AppMenuItemRow(
+                icon: switch (choice) {
+                  ThemeMode.system => Icons.brightness_auto_outlined,
+                  ThemeMode.light => Icons.light_mode_outlined,
+                  ThemeMode.dark => Icons.dark_mode_outlined,
+                },
+                label: choice == ThemeMode.system
+                    ? 'System'
+                    : themeModeLabel(choice),
+                selected: choice == mode,
               ),
             ),
         ],

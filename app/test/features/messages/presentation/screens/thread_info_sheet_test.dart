@@ -455,7 +455,7 @@ void main() {
       await tester.tap(find.text('Delete conversation'));
       await tester.pumpAndSettle();
       expect(find.text('Delete this conversation?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
       await tester.pumpAndSettle();
       verify(
         () => repo.deleteConversation(
@@ -479,7 +479,7 @@ void main() {
       await openInfo(tester);
       await tester.tap(find.text('Delete conversation'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.byType(ThreadScreen), findsOneWidget);

@@ -18,6 +18,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/rigs/theme_harness.dart';
@@ -106,15 +108,15 @@ void main() {
       ),
     );
     for (final button in [
-      find.widgetWithText(TextButton, 'Keep request'),
-      find.widgetWithText(FilledButton, 'Cancel request'),
+      find.widgetWithText(AppPillButton, 'Keep request'),
+      find.widgetWithText(AppPillButton, 'Cancel request'),
     ]) {
       await tester.ensureVisible(button);
       expectMinTarget(tester, button);
       expectInsideHorizontally(tester, button, env.size.width);
     }
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Cancel request'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel request'));
     await tester.pumpAndSettle();
     verify(
       () => graphRepo.unfollow(

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_actions.dart';
 import '../../domain/message_controls.dart';
@@ -245,10 +246,10 @@ class MessageSelectionBar extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 60),
                   child: Row(
                     children: [
-                      IconButton(
+                      AppIconButton(
                         key: closeKey,
+                        icon: Icons.close,
                         tooltip: kSelectMessagesCancelLabel,
-                        icon: const Icon(Icons.close),
                         onPressed: selection.clear,
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -260,26 +261,26 @@ class MessageSelectionBar extends StatelessWidget {
                           ),
                         ),
                       ),
-                      IconButton(
+                      AppIconButton(
                         key: copyKey,
+                        icon: Icons.copy_outlined,
                         tooltip: kMessageCopyLabel,
-                        icon: const Icon(Icons.copy_outlined),
                         onPressed:
                             messages.any((m) => m.can(MessageAction.copy))
                             ? () => unawaited(_copy(context))
                             : null,
                       ),
                       if (messages.any((m) => m.can(MessageAction.forward)))
-                        IconButton(
+                        AppIconButton(
                           key: forwardKey,
+                          icon: Icons.shortcut,
                           tooltip: kForwardLabel,
-                          icon: const Icon(Icons.shortcut),
                           onPressed: () => unawaited(_forward(context)),
                         ),
-                      IconButton(
+                      AppIconButton(
                         key: deleteKey,
+                        icon: Icons.delete_outline,
                         tooltip: 'Delete',
-                        icon: const Icon(Icons.delete_outline),
                         onPressed: canDelete
                             ? () => unawaited(_delete(context))
                             : null,

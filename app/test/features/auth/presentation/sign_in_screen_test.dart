@@ -111,9 +111,9 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
 
       await tester.ensureVisible(
-        find.widgetWithText(TextButton, 'Create an account'),
+        find.widgetWithText(AppPillButton, 'Create an account'),
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Create an account'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Create an account'));
       await tester.pumpAndSettle();
 
       expect(find.text('A plan starts here.'), findsOneWidget);

@@ -80,7 +80,7 @@ void main() {
   }
 
   final pill = find.widgetWithText(PlansPhoneButton, 'Join');
-  final sendButton = find.widgetWithText(FilledButton, 'Send request');
+  final sendButton = find.widgetWithText(AppPillButton, 'Send request');
   final inlineSend = find.widgetWithText(PlanDetailPhoneButton, 'Send request');
 
   group('plan card pill', () {
@@ -109,7 +109,7 @@ void main() {
       await tester.tap(pill);
       await tester.pumpAndSettle();
       expect(find.text(kJoinNoteRequiredLine), findsOneWidget);
-      expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
+      expect(tester.widget<AppPillButton>(sendButton).onPressed, isNull);
       await tester.enterText(find.byType(TextField), 'friend of Sana');
       await tester.pump();
       await tester.tap(sendButton);
@@ -183,7 +183,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JoinNoteSheet), findsOneWidget);
       expect(find.text(kJoinNoteRequiredLine), findsOneWidget);
-      expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
+      expect(tester.widget<AppPillButton>(sendButton).onPressed, isNull);
       await tester.enterText(find.byType(TextField), 'friend of Sana');
       await tester.pump();
       await tester.tap(sendButton);

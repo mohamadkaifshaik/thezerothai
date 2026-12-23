@@ -17,6 +17,7 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -446,12 +447,10 @@ class _BeaconScreenState extends State<BeaconScreen> {
           const SizedBox.shrink()
         else
           _HeroButton(
-            child: IconButton(
+            child: AppIconButton(
+              icon: Icons.arrow_back,
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: AppPalette.pearl),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(AppPlansLayout.heroButton),
-              ),
+              color: AppPalette.pearl,
               onPressed: _back,
             ),
           ),

@@ -24,6 +24,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -265,7 +267,7 @@ void main() {
             if (width < AppBreakpoints.mobile) {
               expect(shown, _phoneRows);
               expect(
-                find.widgetWithText(OutlinedButton, 'Sign out'),
+                find.widgetWithText(AppPillButton, 'Sign out'),
                 findsOneWidget,
               );
             } else {

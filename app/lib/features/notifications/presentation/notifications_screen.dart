@@ -11,7 +11,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -670,12 +669,10 @@ class _NotificationsViewState extends State<_NotificationsView>
               children: [
                 empty,
                 if (state.hasMore)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, AppSpacing.minTapTarget),
-                    ),
+                  AppPillButton(
+                    label: 'Look through older notifications',
+                    variant: AppButtonVariant.text,
                     onPressed: state.loadingMore ? null : cubit.loadMore,
-                    child: const Text('Look through older notifications'),
                   ),
               ],
             ),
@@ -866,12 +863,10 @@ class _NotificationsViewState extends State<_NotificationsView>
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: "Couldn't load more. Retry",
+            variant: AppButtonVariant.text,
             onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load more. Retry"),
           ),
         ),
       );
@@ -893,35 +888,14 @@ class _ReviewRequest extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isBeaconId(beaconId)) return const SizedBox.shrink();
     void openRequest() => context.push(AppRouter.planPeoplePath(beaconId));
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: phone
-          ? AppTapArea(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  backgroundColor: theme.brightness == Brightness.light
-                      ? AppPalette.navy
-                      : colors.primaryContainer,
-                  foregroundColor: theme.brightness == Brightness.light
-                      ? AppPalette.white
-                      : colors.onPrimaryContainer,
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  textStyle: AppTextStyles.dzCount(theme).copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [],
-                  ),
-                ),
-                onPressed: openRequest,
-                child: const Text('Review request'),
-              ),
+          ? AppPillButton(
+              label: 'Review request',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: openRequest,
             )
           : AppPillButton(
               label: 'Review request',

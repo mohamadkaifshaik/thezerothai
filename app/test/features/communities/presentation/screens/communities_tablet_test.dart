@@ -14,6 +14,9 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/rigs/communities_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/rigs/theme_harness.dart';
@@ -272,7 +275,7 @@ void main() {
           tester
               .getSize(
                 // The on-dark button of the navy hero.
-                find.ancestor(of: link, matching: find.byType(OutlinedButton)),
+                find.ancestor(of: link, matching: find.byType(AppPillButton)),
               )
               .height,
           greaterThanOrEqualTo(AppSpacing.minTapTarget),
@@ -382,7 +385,7 @@ void main() {
         await rig.pump(tester, location: _communityPath, width: w);
         await tester.tap(inCommunitiesPage(find.text('Joined')));
         await tester.pumpAndSettle();
-        final dialog = find.byType(AlertDialog);
+        final dialog = find.byType(AppDialog);
         expect(dialog, findsOneWidget);
         expect(find.text('Leave Chess club?'), findsOneWidget);
         final rect = openDialogRect(tester);
@@ -460,7 +463,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.textContaining('Ban').last);
         await tester.pumpAndSettle();
-        final dialog = find.byType(AlertDialog);
+        final dialog = find.byType(AppDialog);
         expect(dialog, findsOneWidget);
         final rect = openDialogRect(tester);
         expect(rect.width, inInclusiveRange(280, 400));
@@ -565,7 +568,7 @@ void main() {
           expect(tester.takeException(), isNull);
 
           expect(
-            find.widgetWithText(TextButton, 'Preview'),
+            find.widgetWithText(AppPillButton, 'Preview'),
             wide && !desktop ? findsOneWidget : findsNothing,
           );
           expect(
@@ -603,7 +606,7 @@ void main() {
           height: 1100,
         );
         await fill(tester);
-        await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
         await tester.pumpAndSettle();
 
         final dialog = find.byType(Dialog);
@@ -678,13 +681,13 @@ void main() {
         );
         expect(field.textEditingValue.text, '  Go club ');
         expect(
-          find.widgetWithText(TextButton, 'Preview'),
+          find.widgetWithText(AppPillButton, 'Preview'),
           w >= 600 && w < 1200 ? findsOneWidget : findsNothing,
           reason: '$w',
         );
       }
       // Back at 839, the dialog shows the typed form.
-      await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
       await tester.pumpAndSettle();
       expect(
         find.descendant(

@@ -11,6 +11,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
@@ -111,7 +113,9 @@ void main() {
         expectFrame(tester, frameOf(tester, find.byType(BlockedPostGate)));
         expect(find.text('Show post'), findsOneWidget);
         expect(
-          tester.getSize(find.widgetWithText(TextButton, 'Show post')).height,
+          tester
+              .getSize(find.widgetWithText(AppPillButton, 'Show post'))
+              .height,
           greaterThanOrEqualTo(48),
         );
 

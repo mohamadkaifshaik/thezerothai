@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 
 /// "This List is unavailable": the one calm state for a List the
@@ -27,10 +28,10 @@ class ListUnavailableView extends StatelessWidget {
               constraints: const BoxConstraints(
                 minHeight: AppSpacing.minTapTarget,
               ),
-              child: OutlinedButton(
-                style: kListOutlinedButtonStyle,
+              child: AppPillButton(
+                label: 'Unpin from Home',
+                variant: AppButtonVariant.outline,
                 onPressed: busy ? null : onUnpin,
-                child: const Text('Unpin from Home'),
               ),
             ),
     );

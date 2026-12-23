@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/fakes/fake_search_repository.dart';
 import '../../../support/rigs/search_field_rig.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -325,7 +327,7 @@ void main() {
       expect(find.text('Recent'), findsOneWidget);
       expect(find.text('Clear all'), findsOneWidget);
       expect(
-        tester.getSize(find.widgetWithText(TextButton, 'Clear all')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Clear all')).height,
         greaterThanOrEqualTo(48),
       );
       expect(tester.takeException(), isNull);

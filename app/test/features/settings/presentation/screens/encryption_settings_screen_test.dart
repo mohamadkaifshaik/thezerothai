@@ -79,7 +79,8 @@ final _newer = OwnDevice(
   inConversations: true,
 );
 
-Finder _removeButtons() => find.widgetWithText(TextButton, kDeviceRemoveAction);
+Finder _removeButtons() =>
+    find.widgetWithText(AppPillButton, kDeviceRemoveAction);
 
 Finder _inDialog(String text) => find.descendant(
   of: find.byType(AppConfirmDialog),

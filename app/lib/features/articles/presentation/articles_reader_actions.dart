@@ -59,16 +59,13 @@ extension _ArticleReaderActions on _ArticlesScreenState {
             GoRouter.maybeOf(context) != null) ...[
           SizedBox.square(
             dimension: AppArticleReader.actionSize,
-            child: IconButton(
+            child: AppIconButton(
+              icon: widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
               tooltip: widget.focus ? 'Exit focus mode' : 'Focus mode',
               color: ink,
-              iconSize: 22,
               onPressed: () => context.replace(
                 '${AppRouter.articlePath(record.draft.id)}'
                 '${widget.focus ? '' : '/focus'}',
-              ),
-              icon: Icon(
-                widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
               ),
             ),
           ),
@@ -103,7 +100,6 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         _readerFeature(context, kFeatureReports) &&
         context.read<ModerationRepository?>() != null;
     if (shareUrl == null && !mine && !canReport) return null;
-    final colors = Theme.of(context).colorScheme;
     return PopupMenuButton<_ReaderAction>(
       key: const ValueKey('article-reader-menu'),
       tooltip: 'More options',
@@ -117,24 +113,34 @@ extension _ArticleReaderActions on _ArticlesScreenState {
       },
       itemBuilder: (_) => [
         if (shareUrl != null)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _ReaderAction.copyLink,
-            child: Text('Copy link'),
+            child: AppMenuItemRow(icon: Icons.link, label: 'Copy link'),
           ),
         if (canReport)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _ReaderAction.report,
-            child: Text('Report article'),
+            child: AppMenuItemRow(
+              icon: Icons.flag_outlined,
+              label: 'Report article',
+            ),
           ),
         if (mine)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _ReaderAction.edit,
-            child: Text('Edit article'),
+            child: AppMenuItemRow(
+              icon: Icons.edit_outlined,
+              label: 'Edit article',
+            ),
           ),
         if (mine)
           PopupMenuItem(
             value: _ReaderAction.delete,
-            child: Text('Delete', style: TextStyle(color: colors.error)),
+            child: AppMenuItemRow(
+              icon: Icons.delete_outline,
+              label: 'Delete',
+              destructive: true,
+            ),
           ),
       ],
     );

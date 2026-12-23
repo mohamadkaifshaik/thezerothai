@@ -34,6 +34,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
+
 import '../../../support/fixtures/bookmarks_fixtures.dart';
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_transport.dart';
@@ -334,10 +336,10 @@ void main() {
         server.pages[''] = () => _rows([1]);
         await open(tester);
 
-        expect(find.byType(SavedPhoneHeader), findsOneWidget);
+        expect(find.byType(AppBackHeader), findsOneWidget);
         expect(
           find.descendant(
-            of: find.byType(SavedPhoneHeader),
+            of: find.byType(AppBackHeader),
             matching: find.text('Saved'),
           ),
           findsOneWidget,
@@ -346,7 +348,7 @@ void main() {
         // Likes tab, behind the likes_list flag).
         expect(find.byType(AppTabBar), findsNothing);
         expect(
-          tester.getSemantics(find.byType(SavedPhoneHeader).first),
+          tester.getSemantics(find.byType(AppBackHeader).first),
           isNotNull,
         );
         handle.dispose();
@@ -726,9 +728,7 @@ void main() {
               expect(filledBookmark(), findsWidgets);
               // The column is capped on wide screens.
               final header = tester
-                  .getSize(
-                    find.byType(width < 600 ? SavedPhoneHeader : AppTopBar),
-                  )
+                  .getSize(find.byType(width < 600 ? AppBackHeader : AppTopBar))
                   .width;
               expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
             },

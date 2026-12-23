@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
@@ -317,9 +318,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
             PlanPreview(beacon: draft, showOrganiser: draft.hasOrganiser()),
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Close'),
         ),
       ],
     ),
@@ -765,9 +767,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                         extras: [
                           ?area,
                           more,
-                          TextButton(
+                          AppPillButton(
+                            label: kPlanPreviewTitle,
+                            variant: AppButtonVariant.text,
                             onPressed: busy ? null : _openPreview,
-                            child: const Text(kPlanPreviewTitle),
                           ),
                           tips,
                         ],

@@ -1,4 +1,6 @@
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
@@ -545,9 +547,10 @@ class _ComposerViewState extends State<_ComposerView> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(message),
-              TextButton(
+              AppPillButton(
+                label: 'Keep',
+                variant: AppButtonVariant.text,
                 onPressed: messenger.hideCurrentSnackBar,
-                child: const Text('Keep'),
               ),
             ],
           ),
@@ -1185,9 +1188,6 @@ class _ComposerViewState extends State<_ComposerView> {
           label: scheduling ? 'Schedule' : 'Post',
           variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
           compact: true,
-          size: mobilePost
-              ? AppButtonSize.composeHeader
-              : AppButtonSize.regular,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,
           onPressed: snapshot.canSubmit ? cubit.submit : null,

@@ -33,10 +33,10 @@ class _ComposerHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSize.headerRow),
       child: Row(
         children: [
-          IconButton(
+          AppIconButton(
+            icon: Icons.close,
             tooltip: 'Close',
             onPressed: onClose,
-            icon: const Icon(Icons.close),
           ),
           if (post == null)
             Semantics(
@@ -66,18 +66,12 @@ class _ComposerHeader extends StatelessWidget {
                 children: [
                   if (onDrafts != null)
                     Flexible(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size.square(
-                            AppSpacing.minTapTarget,
-                          ),
-                        ),
+                      child: AppPillButton(
+                        label: 'Drafts',
+                        variant: AppButtonVariant.text,
+                        singleLine: true,
+                        compact: true,
                         onPressed: onDrafts,
-                        child: const Text(
-                          'Drafts',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     ),
                   if (post case final post?) Flexible(child: post),
@@ -92,7 +86,6 @@ class _ComposerHeader extends StatelessWidget {
 
   Widget _mobileHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final ink = theme.colorScheme.onSurface;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -135,28 +128,12 @@ class _ComposerHeader extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   fit: FlexFit.loose,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: const StadiumBorder(),
-                      backgroundColor: light
-                          ? AppPostDetail.authorFillLight
-                          : theme.colorScheme.secondaryContainer,
-                      foregroundColor: light
-                          ? AppPostDetail.authorInkLight
-                          : theme.colorScheme.onSecondaryContainer,
-                      textStyle: const TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  child: AppPillButton(
+                    label: 'Drafts',
+                    variant: AppButtonVariant.text,
+                    singleLine: true,
+                    compact: true,
                     onPressed: onDrafts,
-                    child: const Text(
-                      'Drafts',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                   ),
                 ),
               ],
@@ -336,9 +313,9 @@ class _PlanPreview extends StatelessWidget {
                     preview: true,
                   ),
           ),
-          IconButton(
+          AppIconButton(
+            icon: Icons.close,
             tooltip: 'Remove plan',
-            icon: const Icon(Icons.close),
             onPressed: onRemove,
           ),
         ],
@@ -450,8 +427,20 @@ class _AddVideoButton extends StatelessWidget {
       enabled: enabled,
       onSelected: pick,
       itemBuilder: (_) => const [
-        PopupMenuItem(value: false, child: Text('Photo library')),
-        PopupMenuItem(value: true, child: Text('Browse files')),
+        PopupMenuItem(
+          value: false,
+          child: AppMenuItemRow(
+            icon: Icons.photo_library_outlined,
+            label: 'Photo library',
+          ),
+        ),
+        PopupMenuItem(
+          value: true,
+          child: AppMenuItemRow(
+            icon: Icons.folder_open_outlined,
+            label: 'Browse files',
+          ),
+        ),
       ],
     );
   }

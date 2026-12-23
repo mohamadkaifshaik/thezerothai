@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
@@ -320,22 +321,18 @@ class _MessageInputBarState extends State<MessageInputBar> {
                       if (widget.onAttach != null || widget.attachBusy) ...[
                         SizedBox.square(
                           dimension: height,
-                          child: IconButton(
+                          child: AppIconButton(
                             key: MessageInputBar.attachKey,
+                            icon: widget.attachPhotosOnly
+                                ? Icons.photo_outlined
+                                : Icons.add,
                             tooltip: widget.attachPhotosOnly
                                 ? 'Send a photo'
                                 : 'Send photos, a video or a file',
+                            busy: widget.attachBusy,
                             onPressed: widget.attachBusy
                                 ? null
                                 : widget.onAttach,
-                            icon: widget.attachBusy
-                                ? const AppSpinner()
-                                : Icon(
-                                    widget.attachPhotosOnly
-                                        ? Icons.photo_outlined
-                                        : Icons.add,
-                                    size: 22,
-                                  ),
                           ),
                         ),
                         const SizedBox(width: 4),

@@ -191,7 +191,7 @@ void main() {
       expect(widget.style, FollowPillStyle.outlined);
       expect(widget.onDark, isTrue);
       final pin = tester.getRect(
-        _inPage(find.widgetWithText(OutlinedButton, 'Pin to Home')),
+        _inPage(find.widgetWithText(AppPillButton, 'Pin to Home')),
       );
       // Drawn 44 dp, in a 48 dp target.
       expect(pin.height, 48);
@@ -522,7 +522,7 @@ void main() {
       await tester.pumpAndSettle();
       // No pane at any tablet width: the preview is the dialog behind the
       // header action.
-      await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
       await tester.pumpAndSettle();
       Finder inDialog(Finder f) =>
           find.descendant(of: find.byType(Dialog), matching: f);

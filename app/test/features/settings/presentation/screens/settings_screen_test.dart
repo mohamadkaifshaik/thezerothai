@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../support/fakes/free_upsell_repository.dart';
 
 class _MemoryThemeStore implements ThemeModeStore {
@@ -348,7 +349,7 @@ void main() {
   });
 
   group('under the shell bar (bottom inset)', () {
-    Finder signOut() => find.widgetWithText(OutlinedButton, 'Sign out');
+    Finder signOut() => find.widgetWithText(AppPillButton, 'Sign out');
 
     /// The height at which Sign out ends 40 dp above the
     /// bottom edge: inside the 78 dp of the floating bar, on a list that

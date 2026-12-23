@@ -811,9 +811,10 @@ class _ConversationsViewState extends State<ConversationsList>
           icon: Icons.error_outline,
           title: messagingErrorMessage(state.error!),
           action: noticeCanRetry(state.error!)
-              ? FilledButton.tonal(
+              ? AppPillButton(
+                  label: 'Retry',
+                  variant: AppButtonVariant.outline,
                   onPressed: () => _refresh(cubit),
-                  child: const Text('Retry'),
                 )
               : null,
         );
@@ -1040,12 +1041,10 @@ class _ConversationsViewState extends State<ConversationsList>
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: "Couldn't load more. Retry",
+            variant: AppButtonVariant.text,
             onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load more. Retry"),
           ),
         ),
       );
@@ -1053,15 +1052,13 @@ class _ConversationsViewState extends State<ConversationsList>
     final chatsMore = _filter != InboxFilter.groups && state.hasMore;
     if (filtering && (chatsMore || groupsMore)) {
       return Center(
-        child: TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-          ),
+        child: AppPillButton(
+          label: 'Load more conversations',
+          variant: AppButtonVariant.text,
           onPressed: () {
             if (chatsMore) unawaited(cubit.loadMore());
             if (groupsMore) unawaited(_groups!.loadMore());
           },
-          child: const Text('Load more conversations'),
         ),
       );
     }

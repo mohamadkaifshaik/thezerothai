@@ -6,7 +6,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 class DeleteAccountPhone extends StatelessWidget {
   const DeleteAccountPhone({
@@ -145,23 +144,15 @@ class DeleteAccountPhone extends StatelessWidget {
                     label: 'Delete my account',
                     onPressed: onDelete,
                     variant: AppButtonVariant.danger,
-                    size: AppButtonSize.authSubmit,
+                    size: AppButtonSize.large,
                     busy: working,
                     busySemanticsLabel: 'Deleting account',
                   ),
                   const SizedBox(height: 8),
-                  AppTapArea(
-                    child: TextButton(
-                      onPressed: onCancel,
-                      style: TextButton.styleFrom(
-                        foregroundColor: ink,
-                        minimumSize: const Size(0, 44),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        textStyle: _text(ink, 15, 18, FontWeight.w700),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
+                  AppPillButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.text,
+                    onPressed: onCancel,
                   ),
                 ],
               ),

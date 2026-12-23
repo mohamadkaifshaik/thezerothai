@@ -18,6 +18,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -165,13 +167,13 @@ void main() {
         expect(find.textContaining('for up to five minutes'), findsOneWidget);
         expect(tester.takeException(), isNull);
         for (final label in ['Cancel', kProtectConfirmAction]) {
-          final button = find.widgetWithText(TextButton, label);
+          final button = find.widgetWithText(AppPillButton, label);
           await tester.ensureVisible(button);
           expectMinTarget(tester, button, reason: label);
         }
 
         await tester.tap(
-          find.widgetWithText(TextButton, kProtectConfirmAction),
+          find.widgetWithText(AppPillButton, kProtectConfirmAction),
         );
         await tester.pumpAndSettle();
         expect(fake.calls.map((c) => c.protect), [true]);
@@ -205,7 +207,7 @@ void main() {
         expect(find.text(kUnprotectConfirmBody), findsOneWidget);
         expect(find.textContaining('approved automatically'), findsOneWidget);
         final confirm = find.widgetWithText(
-          TextButton,
+          AppPillButton,
           kUnprotectConfirmAction,
         );
         await tester.ensureVisible(confirm);
@@ -285,7 +287,7 @@ void main() {
     await reveal(tester);
     await tester.tap(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
     await tester.pumpAndSettle();
     expect(fake.calls, isEmpty);
     expect(switchValue(tester), isFalse);
@@ -295,7 +297,9 @@ void main() {
     Future<void> turnOn(WidgetTester tester) async {
       await tester.tap(row);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, kProtectConfirmAction));
+      await tester.tap(
+        find.widgetWithText(AppPillButton, kProtectConfirmAction),
+      );
       await tester.pumpAndSettle();
     }
 

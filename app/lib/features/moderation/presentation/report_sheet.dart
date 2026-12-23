@@ -9,7 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
     show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
-import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../data/moderation_repository.dart';
@@ -267,14 +267,11 @@ class _Form extends StatelessWidget {
             builder: (context, state) {
               return SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  ),
+                child: AppPillButton(
+                  label: 'Send report',
+                  busy: state.submitting,
+                  variant: AppButtonVariant.navy,
                   onPressed: state.canSubmit ? cubit.submit : null,
-                  child: state.submitting
-                      ? const AppSpinner()
-                      : const Text('Send report'),
                 ),
               );
             },
@@ -381,27 +378,23 @@ class _Confirmation extends StatelessWidget {
             if (blockLabel != null) ...[
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  ),
+                child: AppPillButton(
+                  label: blockLabel!,
+                  variant: AppButtonVariant.outline,
                   onPressed: () =>
                       Navigator.of(context).pop(ReportOutcome.blockRequested),
-                  child: Text(blockLabel!),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
+              child: AppPillButton(
+                label: 'Done',
+                variant: AppButtonVariant.navy,
                 onPressed: () => Navigator.of(context).pop(
                   already ? ReportOutcome.alreadyReported : ReportOutcome.sent,
                 ),
-                child: const Text('Done'),
               ),
             ),
           ],

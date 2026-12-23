@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
@@ -84,12 +84,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppPageBar.close(title: kNewGroupTitle, busy: _creating, onBack: widget.onCancel, actions: [
-          TextButton(
-            onPressed: _ready ? _create : null,
-            child: _creating
-                ? const AppSpinner()
-                : const Text('Create'),
-          ),
+          AppPillButton(label: 'Create', busy: _creating, variant: AppButtonVariant.text, compact: true, onPressed: _ready ? _create : null,),
         ],),
       body: // A readable column on tablet and desktop (the form does not stretch
       // across a wide window).
@@ -139,12 +134,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                 onTap: _creating ? null : _pick,
                 trailing: _members.isEmpty
                     ? null
-                    : TextButton(
-                        onPressed: _creating
+                    : AppPillButton(label: 'Clear', variant: AppButtonVariant.text, onPressed: _creating
                             ? null
-                            : () => setState(() => _members = const []),
-                        child: const Text('Clear'),
-                      ),
+                            : () => setState(() => _members = const []),),
               ),
               if (_error != null)
                 Padding(

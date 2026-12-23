@@ -31,6 +31,7 @@ import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../support/fakes/fake_drafts_repository.dart';
 import '../../../support/fakes/free_upsell_repository.dart';
 
@@ -762,7 +763,7 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       expect(passwordSeen, 's3cret');
       verifyDeletes(1);
       verifyNever(() => auth.canSkipDeleteReauth);
@@ -1159,7 +1160,7 @@ void main() {
       expect(enabled(tester), isFalse);
       expect(tester.getRect(button()), const Rect.fromLTWH(20, 718, 350, 54));
       expect(
-        tester.getRect(find.widgetWithText(TextButton, 'Cancel')),
+        tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')),
         const Rect.fromLTWH(20, 780, 350, 44),
       );
       tester.view.physicalSize = const Size(390, 640);

@@ -11,8 +11,8 @@ import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacon_labels.dart';
@@ -392,64 +392,16 @@ class _JoinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: kPlanJoinMaxWidth),
-      child: TextButton(
+      child: AppPillButton(
+        label: kPlanAskToJoin,
+        busy: busy,
+        busySemanticsLabel: 'Sending request',
+        variant: AppButtonVariant.outline,
+        compact: true,
+        onDark: true,
         onPressed: busy ? null : onPressed,
-        style:
-            TextButton.styleFrom(
-              foregroundColor: AppPlanStrip.accent,
-              disabledForegroundColor: AppPalette.mutedOnDark,
-              minimumSize: const Size(
-                AppSpacing.minTapTarget,
-                AppSpacing.minTapTarget,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smd),
-              textStyle: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              side: const BorderSide(
-                color: AppPlanStrip.accent,
-                width: AppSize.componentBorder,
-              ),
-              shape: const StadiumBorder(),
-            ).copyWith(
-              // Pearl overlays: the default teal-on-navy focus would barely show.
-              overlayColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.focused)
-                    ? AppPlanStrip.focusOverlay
-                    : states.contains(WidgetState.pressed)
-                    ? AppPlanStrip.pressOverlay
-                    : states.contains(WidgetState.hovered)
-                    ? AppPlanStrip.hoverOverlay
-                    : null,
-              ),
-              // Keyboard focus: a 2 dp pearl ring instead of the teal one.
-              side: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.focused)
-                    ? const BorderSide(
-                        color: AppPalette.pearl,
-                        width: AppPlanStrip.focusRingWidth,
-                      )
-                    : states.contains(WidgetState.disabled)
-                    ? const BorderSide(
-                        color: AppPalette.mutedOnDark,
-                        width: AppSize.componentBorder,
-                      )
-                    : const BorderSide(
-                        color: AppPlanStrip.accent,
-                        width: AppSize.componentBorder,
-                      ),
-              ),
-            ),
-        child: busy
-            ? const AppSpinner(
-                size: AppIconSize.sm,
-                color: AppPlanStrip.accent,
-                semanticsLabel: 'Sending request',
-              )
-            : const Text(kPlanAskToJoin, textAlign: TextAlign.center),
       ),
     );
   }

@@ -104,7 +104,7 @@ void main() {
       ),
     );
 
-    final link = find.widgetWithText(TextButton, 'Delete account');
+    final link = find.widgetWithText(AppPillButton, 'Delete account');
     expect(link, findsOneWidget);
     expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(link);
@@ -189,7 +189,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    final signOut = find.widgetWithText(TextButton, 'Sign out');
+    final signOut = find.widgetWithText(AppPillButton, 'Sign out');
     await tester.ensureVisible(signOut);
     await tester.tap(signOut);
     await tester.pump();

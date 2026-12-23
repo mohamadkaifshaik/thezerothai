@@ -316,8 +316,11 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                   ],
                 ),
               if (phone && offered.length > 1)
-                SavedPhoneTabs(
-                  labels: [for (final tab in offered) tab.label],
+                AppTabBar(
+                  segmented: true,
+                  compactSegments: true,
+                  semanticLabel: 'Saved sections',
+                  tabs: [for (final tab in offered) AppTab(label: tab.label)],
                   selectedIndex: offered.indexOf(current),
                   onChanged: select,
                 )

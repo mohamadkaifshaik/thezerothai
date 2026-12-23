@@ -155,15 +155,17 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
         itemBuilder: (context, i) {
           if (i == state.requests.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _requests.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             if (state.status != CommunityRequestsStatus.loadingMore) {
-              return TextButton(
+              return AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: _requests.loadMore,
-                child: const Text('Load more'),
               );
             }
             return const AppLoadMoreFooter.loading();

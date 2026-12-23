@@ -183,11 +183,6 @@ class SharePostBar extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: 'Add a caption (optional)',
                             isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.field,
-                              ),
-                            ),
                           ),
                         ),
                       ),

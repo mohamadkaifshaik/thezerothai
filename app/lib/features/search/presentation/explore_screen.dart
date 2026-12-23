@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/explore_retap_signal.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
@@ -279,9 +280,7 @@ class _ExploreScreenState extends State<ExploreScreen>
       height: searchTarget,
       child: AppSearchField(
         hintText: 'Search Dzeroth',
-        phoneExplore: true,
         focusNode: _searchFocusNode,
-        touchPadding: (searchTarget - searchHeight) / 2,
         onFocusChanged: (focused) {
           if (_searchFocused != focused && mounted) {
             setState(() => _searchFocused = focused);
@@ -292,15 +291,12 @@ class _ExploreScreenState extends State<ExploreScreen>
     final collapseChrome = phone && _searchFocused;
     final headerActions = collapseChrome
         ? [
-            TextButton(
+            AppPillButton(
               key: const ValueKey('explore-search-cancel'),
+              label: 'Cancel',
+              variant: AppButtonVariant.text,
+              compact: true,
               onPressed: _searchFocusNode.unfocus,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                foregroundColor: Theme.of(context).colorScheme.onSurface,
-              ),
-              child: const Text('Cancel'),
             ),
           ]
         : actions;

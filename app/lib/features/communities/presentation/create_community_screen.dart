@@ -1,3 +1,4 @@
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -9,6 +10,7 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
@@ -185,9 +187,10 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             CommunityPreview(draft: draft, inset: 0),
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Close'),
         ),
       ],
     ),
@@ -720,9 +723,9 @@ class _RuleEditor extends StatelessWidget {
                     ),
                   ),
                 ),
-                IconButton(
+                AppIconButton(
+                  icon: Icons.delete_outline,
                   tooltip: 'Remove rule $number',
-                  icon: const Icon(Icons.delete_outline),
                   onPressed: enabled ? onRemove : null,
                 ),
               ],
@@ -799,49 +802,15 @@ class CommunityPrivateSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return MergeSemantics(
-      child: InkWell(
-        key: const ValueKey('community-private-switch'),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: enabled ? () => onChanged(!value) : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Row(
-            children: [
-              Icon(
-                Icons.lock_outline,
-                size: AppIconSize.md,
-                color: theme.colorScheme.onSurface,
-              ),
-              const SizedBox(width: AppSpacing.smd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Private community',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Only members see posts and members. People ask to '
-                      "join and you approve them. This can't be changed "
-                      'later.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Switch(value: value, onChanged: enabled ? onChanged : null),
-            ],
-          ),
-        ),
-      ),
+    return SettingsRow(
+      key: const ValueKey('community-private-switch'),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      icon: Icons.lock_outline,
+      title: 'Private community',
+      subtitle: 'Only members see posts and members. People ask to join and you approve them. This can\'t be changed later.',
+      subtitleMaxLines: null,
+      toggled: value,
+      onTap: enabled ? () => onChanged(!value) : null,
     );
   }
 }

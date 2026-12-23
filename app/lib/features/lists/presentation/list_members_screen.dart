@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -269,10 +270,10 @@ class _RemoveButton extends StatelessWidget {
       label: 'Remove @$handle from this List',
       excludeSemantics: true,
       onTap: onPressed,
-      child: OutlinedButton(
-        style: kListOutlinedButtonStyle,
+      child: AppPillButton(
+        label: 'Remove',
+        variant: AppButtonVariant.outline,
         onPressed: onPressed,
-        child: const Text('Remove'),
       ),
     );
   }

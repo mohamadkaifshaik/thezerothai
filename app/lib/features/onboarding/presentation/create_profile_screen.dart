@@ -156,9 +156,10 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           );
         }
         final colors = Theme.of(context).colorScheme;
-        final signOut = TextButton(
+        final signOut = AppPillButton(
+          label: 'Sign out',
+          variant: AppButtonVariant.text,
           onPressed: () => unawaited(requestSignOut(context)),
-          child: const Text('Sign out'),
         );
         return AuthFrame(
           eyebrow: 'Welcome to Dzeroth',

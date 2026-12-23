@@ -5,7 +5,8 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -190,39 +191,29 @@ class _AddContextFormState extends State<AddContextForm> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            SegmentedButton<StoryType>(
+            AppSegmentedChoice<StoryType>(
               key: const ValueKey('add-context-type'),
-              segments: const [
-                ButtonSegment(
-                  value: StoryType.STORY_TYPE_EVENT,
-                  label: Text('An event'),
-                ),
-                ButtonSegment(
-                  value: StoryType.STORY_TYPE_CLAIM,
-                  label: Text('A claim'),
-                ),
+              label: 'Story type',
+              choices: const [
+                (StoryType.STORY_TYPE_EVENT, 'An event'),
+                (StoryType.STORY_TYPE_CLAIM, 'A claim'),
               ],
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() => _type = s.first),
+              selected: _type,
+              onChanged: (type) => setState(() => _type = type),
             ),
             const SizedBox(height: AppSpacing.md),
           ],
           Text('Where does it go?', style: theme.textTheme.labelLarge),
           const SizedBox(height: AppSpacing.sm),
-          SegmentedButton<StoryPhase>(
+          AppSegmentedChoice<StoryPhase>(
             key: const ValueKey('add-context-phase'),
-            segments: [
-              ButtonSegment(
-                value: StoryPhase.STORY_PHASE_BEFORE,
-                label: Text(cap(labels.before)),
-              ),
-              ButtonSegment(
-                value: StoryPhase.STORY_PHASE_AFTER,
-                label: Text(cap(labels.after)),
-              ),
+            label: 'Where does it go?',
+            choices: [
+              (StoryPhase.STORY_PHASE_BEFORE, cap(labels.before)),
+              (StoryPhase.STORY_PHASE_AFTER, cap(labels.after)),
             ],
-            selected: {_phase},
-            onSelectionChanged: (s) => setState(() => _phase = s.first),
+            selected: _phase,
+            onChanged: (phase) => setState(() => _phase = phase),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
@@ -266,12 +257,13 @@ class _AddContextFormState extends State<AddContextForm> {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          FilledButton(
+          AppPillButton(
             key: const ValueKey('add-context-submit'),
+            label: 'Submit for review',
+            busy: _sending,
+            variant: AppButtonVariant.navy,
+            stretch: true,
             onPressed: _canSend ? _submit : null,
-            child: _sending
-                ? const AppSpinner()
-                : const Text('Submit for review'),
           ),
         ],
       ),

@@ -13,6 +13,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -429,23 +430,11 @@ class _SignInMethodRow extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   if (isUnconfirmed)
-                    FilledButton.tonal(
-                      onPressed: anyBusy ? null : onConfirm,
-                      child: const Text('Confirm'),
-                    ),
+                    AppPillButton(label: 'Confirm', variant: AppButtonVariant.outline, stretch: true, onPressed: anyBusy ? null : onConfirm,),
                   if (onChangePassword != null)
-                    TextButton(
-                      onPressed: anyBusy ? null : onChangePassword,
-                      child: const Text('Change password'),
-                    ),
+                    AppPillButton(label: 'Change password', variant: AppButtonVariant.text, onPressed: anyBusy ? null : onChangePassword,),
                   if (canRemove)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.error,
-                      ),
-                      onPressed: anyBusy ? null : onRemove,
-                      child: const Text('Remove'),
-                    ),
+                    AppPillButton(label: 'Remove', variant: AppButtonVariant.dangerText, onPressed: anyBusy ? null : onRemove,),
                 ],
               ),
             ),

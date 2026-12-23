@@ -8,6 +8,7 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
@@ -346,17 +347,9 @@ class UserListRow extends StatelessWidget {
                           ),
                         ),
                     if (onDismiss != null)
-                      IconButton(
+                      AppIconButton(
+                        icon: Icons.close,
                         tooltip: 'Dismiss @${user.handle}',
-                        constraints: const BoxConstraints.tightFor(
-                          width: AppSpacing.minTapTarget,
-                          height: AppSpacing.minTapTarget,
-                        ),
-                        icon: Icon(
-                          Icons.close,
-                          size: homeSuggestion ? 18 : AppIconSize.md,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
                         onPressed: onDismiss,
                       ),
                   ],

@@ -11,6 +11,7 @@ import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../features/posts/domain/content_label.dart';
+import '../../primitives/buttons/app_pill_button.dart';
 import '../card/post_content_label_badge.dart';
 import '../../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
@@ -1061,10 +1062,7 @@ Widget _cached(
           return ColoredBox(
             color: colors.surfaceContainerHigh,
             child: Center(
-              child: TextButton(
-                onPressed: onRetry,
-                child: const Text('Reload media'),
-              ),
+              child: AppPillButton(label: 'Reload media', variant: AppButtonVariant.text, onPressed: onRetry,),
             ),
           );
         }

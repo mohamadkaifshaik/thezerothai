@@ -844,7 +844,7 @@ void main() {
       await tester.tap(find.text('Delete conversation'));
       await tester.pumpAndSettle();
       expect(find.text('Delete this conversation?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
       await tester.pumpAndSettle();
 
       verify(
@@ -882,7 +882,7 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text('Delete conversation'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(
@@ -998,9 +998,9 @@ void main() {
       await openRequest(tester);
 
       expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Block'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Accept'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Delete'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Block'), findsOneWidget);
       expect(composer(), findsNothing);
     });
 
@@ -1144,7 +1144,7 @@ void main() {
         stubAccept();
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
         await tester.pumpAndSettle();
 
         verify(
@@ -1166,7 +1166,7 @@ void main() {
         stubAccept(() async => throw const NotFoundException('raw-not-found'));
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
         await tester.pumpAndSettle();
 
         expect(find.text(kThreadUnavailableText), findsOneWidget);
@@ -1183,19 +1183,19 @@ void main() {
         stubAccept(() => gate.future);
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
         await tester.pump();
 
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
         expect(
           tester
-              .widget<OutlinedButton>(find.byKey(RequestBanner.deleteKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.deleteKey))
               .onPressed,
           isNull,
         );
         expect(
           tester
-              .widget<OutlinedButton>(find.byKey(RequestBanner.blockKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.blockKey))
               .onPressed,
           isNull,
         );
@@ -1244,7 +1244,7 @@ void main() {
           stubAccept(() async => throw error);
           await openRequest(tester);
 
-          await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
           await tester.pumpAndSettle();
 
           expect(find.text(text), findsOneWidget);
@@ -1257,7 +1257,7 @@ void main() {
           expect(composer(), findsNothing);
           expect(
             tester
-                .widget<FilledButton>(find.byKey(RequestBanner.acceptKey))
+                .widget<AppPillButton>(find.byKey(RequestBanner.acceptKey))
                 .onPressed,
             isNotNull,
           );
@@ -1273,14 +1273,14 @@ void main() {
         });
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
         await tester.pumpAndSettle();
         fail = false;
         // The error snackbar floats over the banner for a few seconds.
         ScaffoldMessenger.of(tester.element(find.byType(ThreadScreen)))
             .hideCurrentSnackBar();
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Accept'));
         await tester.pumpAndSettle();
 
         final keys = verify(
@@ -1302,10 +1302,10 @@ void main() {
         stubDelete();
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
         expect(find.text('Delete this request?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
 
         verify(
@@ -1321,7 +1321,7 @@ void main() {
       testWidgets('Cancel sends nothing', (tester) async {
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -1341,9 +1341,9 @@ void main() {
         stubDelete(() async => throw const NetworkException('raw-socket'));
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
 
         expect(
@@ -1354,7 +1354,7 @@ void main() {
         expect(find.text('Sam Rivera wants to message you'), findsOneWidget);
         expect(
           tester
-              .widget<OutlinedButton>(find.byKey(RequestBanner.deleteKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.deleteKey))
               .onPressed,
           isNotNull,
         );
@@ -1390,9 +1390,9 @@ void main() {
           stubDelete(() async => throw error);
           await openRequest(tester);
 
-          await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
           await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
           await tester.pumpAndSettle();
 
           expect(find.text(text), findsOneWidget);
@@ -1407,7 +1407,7 @@ void main() {
       ) async {
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Delete'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
         await tester.pumpAndSettle();
 
         expect(find.text('Delete this request?'), findsOneWidget);
@@ -1464,7 +1464,7 @@ void main() {
         stubBlock();
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         expect(find.text('Block this account?'), findsOneWidget);
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
@@ -1493,7 +1493,7 @@ void main() {
         stubBlock(() => gate.future);
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pump();
@@ -1502,19 +1502,19 @@ void main() {
         expect(find.byKey(RequestBanner.blockKey), findsOneWidget);
         expect(
           tester
-              .widget<FilledButton>(find.byKey(RequestBanner.acceptKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.acceptKey))
               .onPressed,
           isNull,
         );
         expect(
           tester
-              .widget<OutlinedButton>(find.byKey(RequestBanner.deleteKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.deleteKey))
               .onPressed,
           isNull,
         );
         expect(
           tester
-              .widget<OutlinedButton>(find.byKey(RequestBanner.blockKey))
+              .widget<AppPillButton>(find.byKey(RequestBanner.blockKey))
               .onPressed,
           isNull,
         );
@@ -1538,7 +1538,7 @@ void main() {
         stubBlock(() async => throw const NetworkException('raw-socket'));
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
@@ -1558,7 +1558,7 @@ void main() {
         stubBlock();
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
@@ -1576,7 +1576,7 @@ void main() {
         stubBlock(() async => throw const NetworkException('raw-socket'));
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
@@ -1587,7 +1587,7 @@ void main() {
       testWidgets('Cancel blocks nobody', (tester) async {
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -1605,7 +1605,7 @@ void main() {
         stubBlock(() async => throw const NetworkException('raw-socket'));
         await openRequest(tester);
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'Block'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppPillButton, 'Block'));
         await tester.pumpAndSettle();
@@ -1709,7 +1709,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder sendButton() => find.widgetWithText(FilledButton, 'Send report');
+    Finder sendButton() => find.widgetWithText(AppPillButton, 'Send report');
 
     forEachThemeAndWidth('the menu and the sheet fit', (tester, env) async {
       stubReport();

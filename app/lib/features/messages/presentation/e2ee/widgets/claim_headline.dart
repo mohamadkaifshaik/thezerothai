@@ -15,6 +15,7 @@ import '../../../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/vault/vault_status.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../domain/e2ee/device/encryption_claim.dart';
 import '../../../domain/e2ee/device/encryption_device.dart';
@@ -265,14 +266,11 @@ class ClaimHeadlineBody extends StatelessWidget {
             ),
           ],
         ),
-        TextButton(
+        AppPillButton(
           key: coversKey,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-            textStyle: theme.textTheme.bodyMedium,
-          ),
+          label: kClaimCoversLink,
+          variant: AppButtonVariant.text,
           onPressed: open,
-          child: const Text(kClaimCoversLink),
         ),
       ],
     );

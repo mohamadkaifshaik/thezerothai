@@ -22,16 +22,25 @@ const _home = 'lib/shared/widgets/primitives/';
 /// Raw part -> (places that may still build it, what to use).
 const Map<String, (int, String)> _ceilings = {
   'AlertDialog': (0, 'AppConfirmDialog, or AppDialog in showAppDialog'),
-  'AppBar': (35, 'AppBackHeader, or AppTopBar on a primary screen'),
+  // The article reader's two bars fade with the scroll; the profile's bar
+  // carries the cover's own buttons.
+  'AppBar': (3, 'AppPageBar, or AppBackHeader in a column'),
   'CircularProgressIndicator': (0, 'AppSpinner, or AppLoadingView for a page'),
   'CircleAvatar': (7, 'AppAvatar'),
-  'FilledButton': (56, 'AppPillButton'),
-  'IconButton': (143, 'AppIconButton, or AppBackButton in a header'),
-  'OutlinedButton': (48, 'AppPillButton with AppButtonVariant.outline'),
-  'SegmentedButton': (3, 'AppTabBar with segmented: true'),
+  // The Post button of the narrow rail, Get Plus on the Premium art, the
+  // profile cover's pill, and the New posts pill with its faces.
+  'FilledButton': (4, 'AppPillButton'),
+  // Buttons over photos and videos, and the composer's toolbar.
+  'IconButton': (50, 'AppIconButton, or AppBackButton in a header'),
+  // The sign-in providers, the profile cover's pill, the tiles of the
+  // composer's tray and of the plan form.
+  'OutlinedButton': (4, 'AppPillButton with AppButtonVariant.outline'),
+  'SegmentedButton': (0, 'AppSegmentedChoice, or a segmented AppTabBar'),
   // The post that lost its poll or its plan offers Keep and Delete at once.
   'SnackBar': (1, 'showAppSnack'),
-  'TextButton': (242, 'AppPillButton with AppButtonVariant.text'),
+  // The legal links under sign-in, the tiles of the plan form, the buttons
+  // over an attached photo, and the Premium footer.
+  'TextButton': (11, 'AppPillButton with AppButtonVariant.text'),
 };
 
 /// Constructor calls of [part] in [source], as 1-based lines. Line comments

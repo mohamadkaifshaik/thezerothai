@@ -55,11 +55,7 @@ class _ProfilePhoneHeader extends StatelessWidget {
     } else if (hero.isOwnProfile) {
       primary = hero.onEditProfile == null
           ? null
-          : _PhonePill(
-              filled: true,
-              onPressed: hero.onEditProfile,
-              label: 'Edit profile',
-            );
+          : AppPillButton(label: 'Edit profile', variant: AppButtonVariant.navy, compact: true, stretch: true, onPressed: hero.onEditProfile,);
       // Share lives in the top toolbar so Edit profile stays prominent.
       secondary = null;
     } else {
@@ -75,11 +71,7 @@ class _ProfilePhoneHeader extends StatelessWidget {
       secondary = hero.onMessage != null && !hero.isBlocking
           ? Tooltip(
               message: 'Message @${profile.handle}',
-              child: _PhonePill(
-                filled: false,
-                onPressed: hero.onMessage,
-                label: 'Message',
-              ),
+              child: AppPillButton(label: 'Message', variant: AppButtonVariant.outline, compact: true, stretch: true, onPressed: hero.onMessage,),
             )
           : null;
     }
@@ -529,58 +521,3 @@ class _PhoneStat extends StatelessWidget {
   }
 }
 
-/// A 36 dp action pill: navy ([filled]) or outlined. Real Filled / Outlined
-/// buttons, so focus, ripple and semantics are the platform's.
-class _PhonePill extends StatelessWidget {
-  const _PhonePill({
-    required this.filled,
-    required this.onPressed,
-    required this.label,
-  });
-
-  final bool filled;
-  final VoidCallback? onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    const size = Size(0, AppProfilePhone.buttonHeight);
-    final text = Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: AppProfilePhone.buttonSize,
-        fontWeight: FontWeight.w600,
-      ),
-    );
-    if (filled) {
-      return FilledButton(
-        style: FilledButton.styleFrom(
-          minimumSize: size,
-          backgroundColor: colors.onSurface,
-          foregroundColor: colors.surface,
-          shape: const StadiumBorder(),
-        ),
-        onPressed: onPressed,
-        child: text,
-      );
-    }
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        minimumSize: size,
-        foregroundColor: colors.onSurface,
-        side: BorderSide(
-          color: theme.brightness == Brightness.light
-              ? AppProfilePhone.outlineLight
-              : colors.outline,
-        ),
-        shape: const StadiumBorder(),
-      ),
-      onPressed: onPressed,
-      child: text,
-    );
-  }
-}

@@ -330,10 +330,7 @@ class _OnboardingCommunitiesScreenState
                         ),
                       ),
                       const SizedBox(width: 4),
-                      TextButton(
-                        onPressed: _saving ? null : _finishAndGoHome,
-                        child: const Text('Skip'),
-                      ),
+                      AppPillButton(label: 'Skip', variant: AppButtonVariant.text, onPressed: _saving ? null : _finishAndGoHome,),
                     ],
                   ),
                 ),
@@ -712,7 +709,7 @@ class _LoadErrorCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          AppPillButton(label: 'Retry', variant: AppButtonVariant.text, onPressed: onRetry,),
         ],
       ),
     );

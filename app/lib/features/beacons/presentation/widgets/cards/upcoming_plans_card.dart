@@ -8,6 +8,7 @@ import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../bloc/beacons_cubit.dart';
@@ -91,16 +92,10 @@ class _UpcomingPlansCardState extends State<UpcomingPlansCard> {
                     ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, AppSpacing.minTapTarget),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                        ),
-                        textStyle: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                    child: AppPillButton(
+                      label: 'See all plans',
+                      variant: AppButtonVariant.text,
                       onPressed: () => context.go(AppRouter.plansPath),
-                      child: const Text('See all plans'),
                     ),
                   ),
                 ],

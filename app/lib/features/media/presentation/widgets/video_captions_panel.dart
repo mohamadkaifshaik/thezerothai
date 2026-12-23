@@ -71,7 +71,14 @@ class _VideoCaptionsPanel extends StatelessWidget {
                   onSelected: onLanguage,
                   itemBuilder: (_) => [
                     for (final (code, name) in _languages)
-                      PopupMenuItem(value: code, child: Text(name)),
+                      PopupMenuItem(
+                        value: code,
+                        child: AppMenuItemRow(
+                          icon: Icons.language,
+                          label: name,
+                          selected: code == languageCode,
+                        ),
+                      ),
                   ],
                   child: _DarkPill(
                     label: language,

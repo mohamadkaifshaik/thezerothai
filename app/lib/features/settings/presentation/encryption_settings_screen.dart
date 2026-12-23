@@ -95,16 +95,18 @@ class EncryptionSettingsScreen extends StatelessWidget {
                           : kEncryptionSettingsUnavailableBody,
                     ),
                     if (access == EncryptionAccess.unsupported) ...[
-                      TextButton(
+                      AppPillButton(
+                        label: 'About encrypted messages',
+                        variant: AppButtonVariant.text,
                         onPressed: () =>
                             context.push(AppRouter.encryptionAboutPath),
-                        child: const Text('About encrypted messages'),
                       ),
                       if (isFeatureEnabled(context, kFeatureSignInMethods))
-                        TextButton(
+                        AppPillButton(
+                          label: 'Sign-in methods',
+                          variant: AppButtonVariant.text,
                           onPressed: () =>
                               context.push(AppRouter.signInMethodsPath),
-                          child: const Text('Sign-in methods'),
                         ),
                     ],
                   ],
@@ -713,9 +715,10 @@ class _DevicesView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: kStatusTryAgain,
+                      variant: AppButtonVariant.text,
                       onPressed: cubit.load,
-                      child: const Text(kStatusTryAgain),
                     ),
                   ],
                 ),

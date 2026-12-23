@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -109,31 +110,13 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
       CommunityRole.banned => 'Banned',
       _ => 'Member',
     };
-    final outline = light
-        ? AppPalette.uiBorderOnLight
-        : AppPalette.uiBorderOnDark;
     final control = isSelf || primary != null
-        ? OutlinedButton(
-            onPressed: busy || primary == null ? null : () => onAction(primary),
+        ? AppPillButton(
+            label: label,
+            variant: AppButtonVariant.outline,
+            compact: true,
             onLongPress: !busy && others.isNotEmpty ? more : null,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: scheme.onSurface,
-              disabledForegroundColor: isSelf
-                  ? scheme.onSurface
-                  : scheme.onSurfaceVariant,
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              side: BorderSide(color: outline),
-              shape: const StadiumBorder(),
-              tapTargetSize: MaterialTapTargetSize.padded,
-              textStyle: theme.textTheme.labelLarge?.copyWith(
-                fontSize: AppFontSize.small,
-                height: 16 / 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0,
-              ),
-            ),
-            child: Text(label),
+            onPressed: busy || primary == null ? null : () => onAction(primary),
           )
         : null;
     final action = others.isNotEmpty

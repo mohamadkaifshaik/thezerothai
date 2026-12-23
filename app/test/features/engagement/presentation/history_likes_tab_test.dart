@@ -50,6 +50,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../support/fixtures/bookmarks_fixtures.dart';
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/helpers/dz_finders.dart';
@@ -243,7 +244,7 @@ void main() {
   Finder rows() =>
       find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
   Finder tabBar() =>
-      find.byWidgetPredicate((w) => w is AppTabBar || w is SavedPhoneTabs);
+      find.byType(AppTabBar);
   Finder tab(String label) =>
       find.descendant(of: tabBar(), matching: find.text(label));
   Finder likedHearts() => find.byTooltip('Unlike');
@@ -262,7 +263,7 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byType(SavedPhoneHeader),
+          of: find.byType(AppBackHeader),
           matching: find.text('Saved'),
         ),
         findsOneWidget,
@@ -856,7 +857,7 @@ void main() {
         final header = tester
             .getSize(
               find.byType(
-                env.size.width < 600 ? SavedPhoneHeader : AppTopBar,
+                env.size.width < 600 ? AppBackHeader : AppTopBar,
               ),
             )
             .width;
@@ -1099,12 +1100,12 @@ void main() {
       expect(rows(), findsNWidgets(3));
       expect(find.byTooltip('Remove bookmark'), findsNWidgets(3));
       expect(
-        tester.getRect(find.byType(SavedPhoneHeader)),
+        tester.getRect(find.byType(AppBackHeader)),
         const Rect.fromLTWH(0, 0, 390, 77),
       );
       expect(tester.getTopLeft(rows().first).dx, 0);
       expect(
-        tester.getRect(find.byType(SavedPhoneTabs)),
+        tester.getRect(find.byType(AppTabBar)),
         const Rect.fromLTWH(0, 77, 390, 64),
       );
       final hint = tester.getRect(find.byType(SavedPhoneHint));

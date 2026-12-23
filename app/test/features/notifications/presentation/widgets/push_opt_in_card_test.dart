@@ -398,7 +398,7 @@ void main() {
       final pill = tester.getSize(find.byType(AppPillButton));
       expect(pill.height, greaterThanOrEqualTo(48));
       expect(
-        tester.getSize(find.widgetWithText(TextButton, 'Not now')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Not now')).height,
         greaterThanOrEqualTo(48),
       );
     });
@@ -434,7 +434,7 @@ void main() {
               expect(find.text('Not now'), findsNWidgets(2));
               for (final f in [
                 find.byType(AppPillButton),
-                find.widgetWithText(TextButton, 'Not now'),
+                find.widgetWithText(AppPillButton, 'Not now'),
               ]) {
                 for (var i = 0; i < 2; i++) {
                   expect(

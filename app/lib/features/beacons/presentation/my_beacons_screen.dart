@@ -264,9 +264,10 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: state.loadingMore
                       ? const Center(child: AppSpinner(size: AppIconSize.lg))
-                      : TextButton(
+                      : AppPillButton(
+                          label: 'Load more',
+                          variant: AppButtonVariant.text,
                           onPressed: _cubit.loadMore,
-                          child: const Text('Load more'),
                         ),
                 );
               }

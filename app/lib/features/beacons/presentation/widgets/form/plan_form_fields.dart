@@ -6,6 +6,8 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../location/domain/location_models.dart';
 
 /// Shows the date picker; null when dismissed. A seam so tests need not drive
@@ -436,14 +438,6 @@ class PlanSpotsStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = IconButton.styleFrom(
-      backgroundColor: theme.brightness == Brightness.dark
-          ? theme.colorScheme.surfaceContainerHigh
-          : AppPalette.white,
-      elevation: 1,
-      shadowColor: AppPalette.navy.withValues(alpha: 0.2),
-      minimumSize: const Size.square(AppSpacing.minTapTarget),
-    );
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
       child: Column(
@@ -457,10 +451,9 @@ class PlanSpotsStepper extends StatelessWidget {
                   child: Text('Open spots', style: theme.textTheme.titleSmall),
                 ),
               ),
-              IconButton(
+              AppIconButton(
+                icon: Icons.remove_circle_outline,
                 tooltip: 'Fewer spots',
-                style: style,
-                icon: const Icon(Icons.remove_circle_outline),
                 onPressed: enabled && value > min
                     ? () => onChanged(value - 1)
                     : null,
@@ -472,10 +465,9 @@ class PlanSpotsStepper extends StatelessWidget {
                 child: Text('$value', style: theme.textTheme.titleLarge),
               ),
               const SizedBox(width: AppSpacing.smd),
-              IconButton(
+              AppIconButton(
+                icon: Icons.add_circle_outline,
                 tooltip: 'More spots',
-                style: style,
-                icon: const Icon(Icons.add_circle_outline),
                 onPressed: enabled && value < max
                     ? () => onChanged(value + 1)
                     : null,
@@ -644,17 +636,18 @@ class PlanAreaField extends StatelessWidget {
               ),
             ),
             if (has)
-              IconButton(
+              AppIconButton(
                 key: const ValueKey('plan-area-clear'),
+                icon: Icons.close,
                 tooltip: kPlanAreaClear,
-                icon: const Icon(Icons.close),
                 onPressed: enabled ? onClear : null,
               )
             else if (onUseMine != null)
-              TextButton(
+              AppPillButton(
                 key: const ValueKey('plan-area-use-mine'),
+                label: kPlanAreaUseMine,
+                variant: AppButtonVariant.text,
                 onPressed: enabled ? onUseMine : null,
-                child: const Text(kPlanAreaUseMine),
               ),
           ],
         ),

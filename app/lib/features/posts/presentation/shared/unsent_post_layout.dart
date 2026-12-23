@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 Color unsentRule(BuildContext context) =>
     Theme.of(context).brightness == Brightness.light
@@ -173,16 +174,6 @@ class UnsentSelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    const size = Size.fromHeight(50);
-    const shape = StadiumBorder();
-    const textStyle = TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: AppFontSize.body,
-      fontWeight: FontWeight.w700,
-    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -192,43 +183,20 @@ class UnsentSelectionBar extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: size,
-                    shape: shape,
-                    textStyle: textStyle,
-                    foregroundColor: colors.onSurface,
-                    side: BorderSide(
-                      width: 1.5,
-                      color: light
-                          ? AppPalette.uiBorderOnLight
-                          : colors.outline,
-                    ),
-                  ),
+                child: AppPillButton(
+                  label: allSelected ? 'Deselect all' : 'Select all',
+                  variant: AppButtonVariant.outline,
+                  stretch: true,
                   onPressed: onSelectAll,
-                  child: Text(
-                    allSelected ? 'Deselect all' : 'Select all',
-                    textAlign: TextAlign.center,
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: size,
-                    shape: shape,
-                    textStyle: textStyle,
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                    disabledBackgroundColor: unsentRule(context),
-                    disabledForegroundColor: colors.onSurfaceVariant,
-                  ),
+                child: AppPillButton(
+                  label: count == 0 ? 'Delete' : 'Delete ($count)',
+                  variant: AppButtonVariant.danger,
+                  stretch: true,
                   onPressed: count == 0 ? null : onDelete,
-                  child: Text(
-                    count == 0 ? 'Delete' : 'Delete ($count)',
-                    textAlign: TextAlign.center,
-                  ),
                 ),
               ),
             ],

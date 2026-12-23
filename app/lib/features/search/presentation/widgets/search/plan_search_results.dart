@@ -8,6 +8,8 @@ import '../../../../../core/router/app_router.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../beacons/data/beacons_repository.dart';
@@ -38,13 +40,15 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (location)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: FilterChip(
-              label: const Text('In your area'),
-              selected: nearby,
-              onSelected: (v) => setState(() => nearby = v),
-            ),
+          AppFilterPillRow(
+            label: 'Filter plans',
+            pills: [
+              AppFilterPill(
+                label: 'In your area',
+                selected: nearby,
+                onPressed: () => setState(() => nearby = !nearby),
+              ),
+            ],
           ),
         Expanded(
           child: nearby && location
@@ -58,10 +62,11 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
                       final cubit = context.read<NearbyPlansCubit>();
                       if (state.load == NearbyLoad.noArea) {
                         return Center(
-                          child: TextButton(
+                          child: AppPillButton(
+                            label: 'Choose your area',
+                            variant: AppButtonVariant.text,
                             onPressed: () =>
                                 ExploreNearbySection.chooseArea(context, cubit),
-                            child: const Text('Choose your area'),
                           ),
                         );
                       }
@@ -152,9 +157,10 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
           }
           if (error != null) return AppErrorView(error: error, onRetry: retry);
           if (hasMore) {
-            return TextButton(
+            return AppPillButton(
+              label: loadingMore ? 'Loading' : 'Search more plans',
+              variant: AppButtonVariant.text,
               onPressed: loadingMore ? null : more,
-              child: Text(loadingMore ? 'Loading' : 'Search more plans'),
             );
           }
           return matches.isEmpty

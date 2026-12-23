@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../domain/lists_feature_flag.dart';
 
@@ -195,9 +196,9 @@ class ListRow extends StatelessWidget {
           ),
         ),
         if (onEdit != null)
-          IconButton(
+          AppIconButton(
+            icon: Icons.edit_outlined,
             tooltip: 'Edit ${list.name}',
-            icon: const Icon(Icons.edit_outlined),
             onPressed: onEdit,
           )
         else

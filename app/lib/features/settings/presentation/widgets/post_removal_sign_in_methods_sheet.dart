@@ -53,9 +53,10 @@ Future<void> showPostRemovalSignInMethodsSheet(
                 onPressed: () => Navigator.of(sheetContext).pop(true),
               ),
               const SizedBox(height: AppSpacing.xs),
-              TextButton(
+              AppPillButton(
+                label: 'Not now',
+                variant: AppButtonVariant.text,
                 onPressed: () => Navigator.of(sheetContext).pop(false),
-                child: const Text('Not now'),
               ),
             ],
           ),

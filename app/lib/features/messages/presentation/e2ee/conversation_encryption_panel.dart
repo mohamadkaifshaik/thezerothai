@@ -510,12 +510,10 @@ class ConversationEncryptionPanel extends StatelessWidget {
       if (onCheckDevices != null && access != EncryptionAccess.unsupported)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: kOwnDeviceAlertAction,
+            variant: AppButtonVariant.text,
             onPressed: onCheckDevices,
-            child: const Text(kOwnDeviceAlertAction),
           ),
         ),
     ];

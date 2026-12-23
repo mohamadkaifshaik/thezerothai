@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 TextStyle explorePhoneText(
   double size,
@@ -47,7 +48,6 @@ class ExplorePhoneHeading extends StatelessWidget {
         child: heading,
       );
     }
-    final accent = context.appColors.accentText;
     // The 48 dp link is centred on the title's line, so the title sits where
     // it does without the link (13 dp of the link above it).
     return Padding(
@@ -60,32 +60,12 @@ class ExplorePhoneHeading extends StatelessWidget {
             label: 'See all ${title.toLowerCase()}',
             excludeSemantics: true,
             onTap: seeAll,
-            child: TextButton(
+            child: AppPillButton(
               key: ValueKey('explore-see-all-${title.toLowerCase()}'),
+              label: 'See all',
+              variant: AppButtonVariant.text,
+              trailingIcon: Icons.chevron_right,
               onPressed: seeAll,
-              style: TextButton.styleFrom(
-                foregroundColor: accent,
-                minimumSize: const Size(
-                  AppSpacing.minTapTarget,
-                  AppSpacing.minTapTarget,
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'See all',
-                    style: explorePhoneText(
-                      15,
-                      18,
-                      weight: FontWeight.w700,
-                      color: accent,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, size: 20, color: accent),
-                ],
-              ),
             ),
           ),
         ],

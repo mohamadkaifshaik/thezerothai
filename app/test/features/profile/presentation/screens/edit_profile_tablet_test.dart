@@ -14,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/rigs/profile_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart'
     show openDialogRect, tabletContentRect;
@@ -110,7 +112,7 @@ void main() {
         // Nothing unsaved yet: no line about it.
         expect(find.text(kEditProfilePreviewUnsaved), findsNothing);
 
-        final close = find.widgetWithText(TextButton, 'Close');
+        final close = find.widgetWithText(AppPillButton, 'Close');
         expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
         await tester.tap(close);
         await tester.pumpAndSettle();
@@ -288,7 +290,7 @@ void main() {
           expect(tester.takeException(), isNull);
           final dialog = openDialogRect(tester);
           expect(dialog.bottom, lessThanOrEqualTo(h));
-          final close = find.widgetWithText(TextButton, 'Close');
+          final close = find.widgetWithText(AppPillButton, 'Close');
           await tester.ensureVisible(close);
           expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
         });
@@ -323,7 +325,7 @@ void main() {
     ) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 1024);
-      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(SettingsCategoriesPane), findsNothing);
@@ -341,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(AppSearchField), findsNothing);

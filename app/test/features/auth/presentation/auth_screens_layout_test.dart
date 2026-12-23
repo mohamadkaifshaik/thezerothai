@@ -206,7 +206,7 @@ void main() {
               );
               expect(
                 find.widgetWithText(
-                  TextButton,
+                  AppPillButton,
                   phoneSignIn ? phoneSwitch : copy.switchAction,
                 ),
                 findsOneWidget,
@@ -273,7 +273,7 @@ void main() {
         expect(lastField.height, 74);
         expect(button.height, 54);
         expect(
-          tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
+          tester.getSize(find.widgetWithText(AppPillButton, 'Google')).height,
           50,
         );
         // "Forgot password?" (a 48 dp target, auth audit Phase 3), the 8 dp
@@ -375,8 +375,8 @@ void main() {
           settle: false,
         );
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
-        final providers = tester.widgetList<OutlinedButton>(
-          find.byType(OutlinedButton),
+        final providers = tester.widgetList<AppPillButton>(
+          find.byType(AppPillButton),
         );
         expect(providers, hasLength(2));
         for (final button in providers) {
@@ -384,7 +384,7 @@ void main() {
         }
         expect(
           tester
-              .widget<TextButton>(find.widgetWithText(TextButton, phoneSwitch))
+              .widget<AppPillButton>(find.widgetWithText(AppPillButton, phoneSwitch))
               .onPressed,
           isNull,
         );
@@ -490,13 +490,13 @@ void main() {
           expect(apple, phone ? findsOne : findsNothing);
           expect(tester.takeException(), isNull);
           final google = tester.getRect(
-            find.widgetWithText(OutlinedButton, 'Google'),
+            find.widgetWithText(AppPillButton, 'Google'),
           );
           final submit = tester.getRect(submitButton('Sign in'));
           if (phone) {
-            final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
+            final appleButton = find.widgetWithText(AppPillButton, 'Apple');
             expect(
-              tester.widget<OutlinedButton>(appleButton).onPressed,
+              tester.widget<AppPillButton>(appleButton).onPressed,
               isNull,
             );
             expect(google.width, (submit.width - 10) / 2);
@@ -518,8 +518,8 @@ void main() {
       expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Apple'),
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'Apple'),
             )
             .onPressed,
         isNull,
@@ -573,12 +573,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final toSignUp = find.widgetWithText(TextButton, 'Create an account');
+        final toSignUp = find.widgetWithText(AppPillButton, 'Create an account');
         await tester.ensureVisible(toSignUp);
         await tester.tap(toSignUp);
         await tester.pumpAndSettle();
         expect(find.text('A plan starts here.'), findsOneWidget);
-        final toSignIn = find.widgetWithText(TextButton, 'Sign in');
+        final toSignIn = find.widgetWithText(AppPillButton, 'Sign in');
         await tester.ensureVisible(toSignIn);
         await tester.tap(toSignIn);
         await tester.pumpAndSettle();
@@ -596,7 +596,7 @@ void main() {
 
   testWidgets('desktop help explains the options', (tester) async {
     await open(tester, const SignInScreen(), size: const Size(1440, 900));
-    final help = find.widgetWithText(TextButton, 'Help');
+    final help = find.widgetWithText(AppPillButton, 'Help');
     await tester.ensureVisible(help);
     await tester.tap(help);
     await tester.pumpAndSettle();
@@ -749,10 +749,10 @@ void main() {
                 );
               }
               expect(
-                find.widgetWithText(TextButton, 'Sign in instead'),
+                find.widgetWithText(AppPillButton, 'Sign in instead'),
                 signup ? findsOneWidget : findsNothing,
               );
-              expect(find.widgetWithText(TextButton, 'Not now'), findsOneWidget);
+              expect(find.widgetWithText(AppPillButton, 'Not now'), findsOneWidget);
               await _capture(
                 tester,
                 'link_${mode}_${brightness.name}_${size.width.toInt()}',
@@ -771,9 +771,9 @@ void main() {
             linkPending: true,
           ),
         );
-        final notNow = find.widgetWithText(TextButton, 'Not now');
+        final notNow = find.widgetWithText(AppPillButton, 'Not now');
         await tester.ensureVisible(notNow);
-        tester.widget<TextButton>(notNow).onPressed!();
+        tester.widget<AppPillButton>(notNow).onPressed!();
         verify(() => bloc.add(const AuthPendingLinkDismissed())).called(1);
       });
     }

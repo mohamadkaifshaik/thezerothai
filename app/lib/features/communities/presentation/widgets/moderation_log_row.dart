@@ -10,8 +10,7 @@ import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
     show ModerationLogAction;
 import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../lists/presentation/widgets/list_unavailable_view.dart'
-    show kListOutlinedButtonStyle;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'community_directory_phone.dart';
 
 /// "@mod removed a post" for one log entry. A deleted actor or target
@@ -251,10 +250,10 @@ class ModerationLogRow extends StatelessWidget {
                 label: 'Restore post',
                 excludeSemantics: true,
                 onTap: busy ? null : onRestore,
-                child: OutlinedButton(
-                  style: kListOutlinedButtonStyle,
+                child: AppPillButton(
+                  label: 'Restore',
+                  variant: AppButtonVariant.outline,
                   onPressed: busy ? null : onRestore,
-                  child: const Text('Restore'),
                 ),
               ),
             ],
@@ -371,10 +370,10 @@ class ModerationLogRow extends StatelessWidget {
                   if (restored)
                     Text('Restored', style: theme.textTheme.bodySmall)
                   else if (onRestore != null)
-                    OutlinedButton(
-                      style: kListOutlinedButtonStyle,
+                    AppPillButton(
+                      label: 'Restore',
+                      variant: AppButtonVariant.outline,
                       onPressed: busy ? null : onRestore,
-                      child: const Text('Restore'),
                     ),
                 ],
               ),

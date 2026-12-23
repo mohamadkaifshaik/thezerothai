@@ -180,11 +180,7 @@ class _ReauthMethodPickerDialogState extends State<_ReauthMethodPickerDialog> {
           for (final providerId in widget.providers)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: OutlinedButton.icon(
-                onPressed: () => _pick(providerId),
-                icon: Icon(signInProviderIcon(providerId)),
-                label: Text(signInProviderLabel(providerId)),
-              ),
+              child: AppPillButton(label: signInProviderLabel(providerId), icon: signInProviderIcon(providerId), variant: AppButtonVariant.outline, stretch: true, onPressed: () => _pick(providerId),),
             ),
         ],
       ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.of(context).pop(),),],);

@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/rigs/theme_harness.dart';
 
 const _url = 'https://dzeroth.com/post/1234567890123456789';
@@ -250,7 +252,9 @@ void main() {
         await open(tester, share, width: width);
         // The popover anchors at the button that opened the menu, wherever
         // it sits.
-        final button = tester.getRect(find.widgetWithText(TextButton, 'open'));
+        final button = tester.getRect(
+          find.widgetWithText(AppPillButton, 'open'),
+        );
         await tester.tap(find.text('Share via...'));
         await tester.pumpAndSettle();
 

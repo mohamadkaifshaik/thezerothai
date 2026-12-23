@@ -13,6 +13,7 @@ import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/communities_error_messages.dart';
@@ -22,7 +23,6 @@ import '../../domain/home_tab_entry.dart';
 import '../bloc/home_tabs_cubit.dart';
 import '../bloc/home_tabs_state.dart';
 import '../lists_error_messages.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 class ListsPhoneDirectory extends StatefulWidget {
   const ListsPhoneDirectory({
@@ -288,11 +288,10 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                               child: Text("You haven't created any Lists yet."),
                             ),
                           if (widget.communities != null && joined.hasError)
-                            TextButton(
+                            AppPillButton(
+                              label: "Couldn't load communities. Retry",
+                              variant: AppButtonVariant.text,
                               onPressed: _reloadCommunities,
-                              child: const Text(
-                                "Couldn't load communities. Retry",
-                              ),
                             ),
                         ],
                       ),
@@ -500,23 +499,11 @@ class _DirectoryHeading extends StatelessWidget {
           ),
           Tooltip(
             message: tooltip,
-            child: AppTapArea(
-              child: FilledButton(
-                onPressed: onCreate,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12.5),
-                  backgroundColor: AppPalette.navy,
-                  foregroundColor: AppPalette.white,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  side: theme.brightness == Brightness.dark
-                      ? const BorderSide(color: AppPalette.uiBorderOnDark)
-                      : BorderSide.none,
-                  textStyle: _type(13, FontWeight.w700),
-                ),
-                child: const Text('New List'),
-              ),
+            child: AppPillButton(
+              label: 'New List',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: onCreate,
             ),
           ),
         ],

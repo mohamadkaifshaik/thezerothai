@@ -8,6 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -242,13 +243,9 @@ class _EditProfileViewState extends State<_EditProfileView> {
                         backIcon: Icons.close,
                         onBack: state.isSaving ? null : () => _close(context),
                         actions: [
-                          IconButton(
-                            tooltip: kEditProfilePreviewTitle,
-                            icon: const Icon(Icons.visibility_outlined),
-                            onPressed: state.isSaving
+                          AppIconButton(icon: Icons.visibility_outlined, tooltip: kEditProfilePreviewTitle, onPressed: state.isSaving
                                 ? null
-                                : () => _openPreview(context),
-                          ),
+                                : () => _openPreview(context),),
                           AppPillButton(
                             label: 'Save',
                             singleLine: true,
@@ -444,10 +441,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             enabled: !state.isSaving,
             hint: wide ? null : 'City or area',
             suffixIcon: featureEnabledSnapshot(context, kFeatureLocation)
-                ? IconButton(
-                    tooltip: 'Choose a public city',
-                    icon: const Icon(Icons.location_city_outlined),
-                    onPressed: state.isSaving
+                ? AppIconButton(icon: Icons.location_city_outlined, tooltip: 'Choose a public city', onPressed: state.isSaving
                         ? null
                         : () async {
                             final place = await context.push<AreaRef>(
@@ -457,8 +451,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                               return;
                             }
                             cubit.citySelected(place);
-                          },
-                  )
+                          },)
                 : null,
             textInputAction: wide ? TextInputAction.next : TextInputAction.done,
             textCapitalization: TextCapitalization.words,
@@ -575,11 +568,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       helperMaxLines: 3,
       suffixIcon: removed || !canRemove
           ? null
-          : IconButton(
-              tooltip: 'Remove $noun',
-              icon: const Icon(Icons.close),
-              onPressed: state.isSaving ? null : onRemove,
-            ),
+          : AppIconButton(icon: Icons.close, tooltip: 'Remove $noun', onPressed: state.isSaving ? null : onRemove,),
     );
   }
 }
@@ -635,15 +624,7 @@ class _PhotoBand extends StatelessWidget {
             PositionedDirectional(
               start: inset + disc + AppExplorePeopleLayout.editAvatarGap,
               bottom: AppSpacing.sm,
-              child: OutlinedButton(
-                // The theme's outlined button spans its parent; this one
-                // is the size of its label.
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
-                onPressed: busy ? null : onChange,
-                child: const Text('Change photo'),
-              ),
+              child: AppPillButton(label: 'Change photo', variant: AppButtonVariant.outline, onPressed: busy ? null : onChange,),
             ),
         ],
       ),

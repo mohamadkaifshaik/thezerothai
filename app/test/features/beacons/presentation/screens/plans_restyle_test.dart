@@ -434,7 +434,7 @@ void main() {
       );
       // No side column on the tablet layout: the preview is the header's
       // Preview dialog.
-      await tester.tap(find.widgetWithText(TextButton, kPlanPreviewTitle));
+      await tester.tap(find.widgetWithText(AppPillButton, kPlanPreviewTitle));
       await tester.pumpAndSettle();
       expect(
         find.descendant(

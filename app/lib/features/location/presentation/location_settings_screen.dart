@@ -7,6 +7,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -174,9 +175,11 @@ class _Body extends StatelessWidget {
         _Note(kLocationExplainer),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: FilledButton(
+          child: AppPillButton(
+            label: kLocationChooseArea,
+            variant: AppButtonVariant.navy,
+            stretch: true,
             onPressed: state.busy ? null : () => chooseArea(context),
-            child: const Text(kLocationChooseArea),
           ),
         ),
       ];

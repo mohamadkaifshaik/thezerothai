@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
-import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../data/moderation_repository.dart';
@@ -116,15 +116,12 @@ class AppealSheet extends StatelessWidget {
                   const SizedBox(height: AppSpacing.md),
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
+                    child: AppPillButton(
                       key: const ValueKey('appeal-send'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, AppSpacing.minTapTarget),
-                      ),
+                      label: 'Send appeal',
+                      busy: state.submitting,
+                      variant: AppButtonVariant.navy,
                       onPressed: state.canSubmit ? cubit.submit : null,
-                      child: state.submitting
-                          ? const AppSpinner()
-                          : const Text('Send appeal'),
                     ),
                   ),
                 ],

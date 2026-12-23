@@ -20,6 +20,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import 'fake_group_chats.dart';
 
 // What people see when a group stopped at an update their device can't apply
@@ -121,7 +123,7 @@ void main() {
     expect(find.text('see you there'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     expect(find.text(kGroupRepairHint), findsOneWidget);
-    final button = find.widgetWithText(TextButton, kGroupRepairReset);
+    final button = find.widgetWithText(AppPillButton, kGroupRepairReset);
     expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
 
     // Cancelled: nothing happens.
@@ -182,8 +184,8 @@ void main() {
     expect(find.byKey(GroupThreadScreen.repairKey), findsOneWidget);
     expect(
       tester
-          .widget<TextButton>(
-            find.widgetWithText(TextButton, kGroupRepairReset),
+          .widget<AppPillButton>(
+            find.widgetWithText(AppPillButton, kGroupRepairReset),
           )
           .onPressed,
       isNotNull,

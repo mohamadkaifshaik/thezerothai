@@ -7,6 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -131,13 +133,15 @@ class FullStorySheet extends StatelessWidget {
                           AppSpacing.md,
                           AppSpacing.md,
                         ),
-                        child: FilledButton.icon(
+                        child: AppPillButton(
                           key: const ValueKey('full-story-add'),
+                          label: 'Add Missing Context',
+                          icon: Icons.add,
+                          variant: AppButtonVariant.navy,
+                          stretch: true,
                           onPressed: postId.isEmpty
                               ? null
                               : () => _add(context),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Missing Context'),
                         ),
                       ),
                     ),
@@ -218,7 +222,11 @@ class _Failed extends StatelessWidget {
           ),
           if (!featureOff) ...[
             const SizedBox(height: AppSpacing.sm),
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
+            AppPillButton(
+              label: 'Try again',
+              variant: AppButtonVariant.text,
+              onPressed: onRetry,
+            ),
           ],
         ],
       ),
@@ -477,10 +485,10 @@ class _NodeCard extends StatelessWidget {
                 ],
                 const Spacer(),
                 if (canReport)
-                  IconButton(
+                  AppIconButton(
                     key: ValueKey('story-report-${node.nodeId}'),
+                    icon: Icons.outlined_flag,
                     tooltip: 'Report this note',
-                    icon: const Icon(Icons.outlined_flag, size: 18),
                     onPressed: () async {
                       if (await confirmReportNote(context)) {
                         await cubit.report(node.nodeId);
@@ -560,10 +568,8 @@ class _VoteRow extends StatelessWidget {
     final cubit = context.read<FullStoryCubit>();
     Widget button(StoryVote v, String label, int count, IconData icon) {
       final selected = node.viewerVote == v;
-      final text = Text('$label · $count');
       final key = ValueKey('vote-${v.name}-${node.nodeId}');
       void tap() => cubit.vote(node.nodeId, v);
-      const minSize = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
       final votes = count == 1 ? '1 vote' : '$count votes';
       return Semantics(
         selected: selected,
@@ -571,19 +577,19 @@ class _VoteRow extends StatelessWidget {
         label: 'Rate $label, $votes${selected ? ', your rating' : ''}',
         excludeSemantics: true,
         child: selected
-            ? FilledButton.tonalIcon(
+            ? AppPillButton(
                 key: key,
+                label: '$label · $count',
+                variant: AppButtonVariant.navy,
+                icon: icon,
                 onPressed: tap,
-                style: FilledButton.styleFrom(minimumSize: minSize),
-                icon: Icon(icon, size: 16),
-                label: text,
               )
-            : OutlinedButton.icon(
+            : AppPillButton(
                 key: key,
+                label: '$label · $count',
+                variant: AppButtonVariant.outline,
+                icon: icon,
                 onPressed: tap,
-                style: OutlinedButton.styleFrom(minimumSize: minSize),
-                icon: Icon(icon, size: 16),
-                label: text,
               ),
       );
     }

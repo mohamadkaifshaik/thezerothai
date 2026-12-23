@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -438,10 +439,10 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
             PositionedDirectional(
               top: AppSpacing.sm,
               start: AppSpacing.sm,
-              child: IconButton(
+              child: AppIconButton(
+                icon: Icons.close,
                 tooltip: VideoCopy.close,
                 color: AppColors.onPhotoBackground,
-                icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -450,11 +451,11 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 top: AppSpacing.sm,
                 end: AppSpacing.sm,
                 child: _saving == null
-                    ? IconButton(
+                    ? AppIconButton(
                         key: ChatVideoScreen.saveKey,
+                        icon: Icons.download_outlined,
                         tooltip: VideoCopy.save,
                         color: AppColors.onPhotoBackground,
-                        icon: const Icon(Icons.download_outlined),
                         onPressed: () => unawaited(_save()),
                       )
                     : Padding(
@@ -534,16 +535,14 @@ class _Controls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Row(
               children: [
-                IconButton(
+                AppIconButton(
                   key: ChatVideoScreen.playKey,
+                  icon: now.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                   tooltip: now.isPlaying ? VideoCopy.pause : VideoCopy.play,
                   color: AppColors.onPhotoBackground,
                   onPressed: onToggle,
-                  icon: Icon(
-                    now.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
                 ),
                 Text(clockOf(now.position), style: style),
                 Expanded(

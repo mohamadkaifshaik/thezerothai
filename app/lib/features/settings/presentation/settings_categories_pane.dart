@@ -343,9 +343,18 @@ class _CategoriesListState extends State<_CategoriesList> {
         bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        _SettingsSearchField(
-          controller: _search,
-          onChanged: (value) => setState(() => _query = value),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSettingsLayout.searchBottom,
+          ),
+          child: AppSearchBox(
+            controller: _search,
+            hint: 'Search settings',
+            onChanged: (value) => setState(() => _query = value),
+          ),
         ),
         // Flat rows (no card): the mocks' category list.
         SettingsGroupScope(
@@ -381,67 +390,3 @@ String _sidePageSummary(ShellKind kind) => switch (kind) {
   ShellKind.creatorStudio => 'Your reach',
   _ => 'Coming soon',
 };
-
-/// The "Search settings" pill of the tablet / desktop mocks (dz.css
-/// `.search`): white, a hairline, fully rounded, a search icon.
-class _SettingsSearchField extends StatelessWidget {
-  const _SettingsSearchField({
-    required this.controller,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSettingsLayout.searchBottom,
-      ),
-      child: Container(
-        constraints: const BoxConstraints(
-          minHeight: AppSettingsLayout.searchHeight,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSettingsLayout.searchPaddingH,
-        ),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer,
-          border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.search,
-              size: AppIconSize.md,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSettingsLayout.searchGap),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                onChanged: onChanged,
-                textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  hintText: 'Search settings',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

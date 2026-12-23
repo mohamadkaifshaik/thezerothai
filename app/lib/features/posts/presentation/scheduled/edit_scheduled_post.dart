@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/post_text_rules.dart';
@@ -175,9 +176,9 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
           ),
           child: Row(
             children: [
-              IconButton(
+              AppIconButton(
+                icon: Icons.close,
                 tooltip: 'Close',
-                icon: const Icon(Icons.close),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -262,9 +263,10 @@ class _EditScheduledPostViewState extends State<EditScheduledPostView> {
                         ),
                       ),
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: 'Change',
+                      variant: AppButtonVariant.text,
                       onPressed: _saving ? null : _changeTime,
-                      child: const Text('Change'),
                     ),
                   ],
                 ),

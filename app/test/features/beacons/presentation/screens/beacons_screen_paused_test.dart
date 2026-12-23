@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
@@ -83,8 +85,8 @@ void main() {
     // Nothing to create or open from here.
     expect(find.byUiTooltip('New plan'), findsNothing);
     expect(find.byUiTooltip('My plans'), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(AppPillButton), findsNothing);
+    expect(find.byType(AppPillButton), findsNothing);
     expect(find.byType(BeaconRow), findsNothing);
     expect(find.text('Coffee'), findsNothing);
     expect(server.calls, isEmpty);
@@ -250,7 +252,7 @@ void main() {
     expect(find.byUiTooltip('My plans'), findsNothing);
     // Nothing on the page can ask again: no pull-to-refresh, no button.
     expect(find.byType(RefreshIndicator), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
+    expect(find.byType(AppPillButton), findsNothing);
     await tester.drag(find.byType(AppStateView), const Offset(0, 300));
     await tester.pumpAndSettle();
     expect(transport.calledProcedures, [

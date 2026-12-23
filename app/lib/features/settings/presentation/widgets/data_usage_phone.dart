@@ -4,7 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../media/domain/image_size_plan.dart';
@@ -13,7 +15,6 @@ import '../../domain/data_usage.dart';
 import '../bloc/data_usage_cubit.dart';
 import '../data_usage_messages.dart';
 import 'unsent_posts_row.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 class DataUsagePhone extends StatelessWidget {
   const DataUsagePhone({super.key, required this.onBack, this.onOpenDrafts});
@@ -23,10 +24,7 @@ class DataUsagePhone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = SettingsPhoneStyle.isDark(context);
     final background = SettingsPhoneStyle.background(context);
-    final ink = SettingsPhoneStyle.ink(context);
     final cubit = context.read<DataUsageCubit>();
     final state = context.watch<DataUsageCubit>().state;
     return Scaffold(
@@ -109,31 +107,11 @@ class DataUsagePhone extends StatelessWidget {
             const _SectionLabel('ON THIS DEVICE'),
             _StorageCard(storage: cubit.deviceStorage),
             const SizedBox(height: 12),
-            OutlinedButton(
+            AppPillButton(
+              label: kUnsentPostsRowTitle,
+              variant: AppButtonVariant.dangerText,
               onPressed:
                   onOpenDrafts ?? () => confirmDeleteUnsentPosts(context),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: SettingsPhoneStyle.card(context),
-                foregroundColor: dark
-                    ? theme.colorScheme.error
-                    : AppPalette.danger,
-                alignment: AlignmentDirectional.centerStart,
-                minimumSize: const Size(0, 49),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 14,
-                ),
-                side: BorderSide(
-                  color: dark
-                      ? theme.colorScheme.outline
-                      : AppPalette.settingsSignOutBorder,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: SettingsPhoneStyle.radius,
-                ),
-                textStyle: _text(ink, 15, 19, FontWeight.w700),
-              ),
-              child: const Text(kUnsentPostsRowTitle),
             ),
           ],
         ),
@@ -150,18 +128,10 @@ class _DataSaverCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = SettingsPhoneStyle.isDark(context);
     final ink = value ? AppPalette.white : SettingsPhoneStyle.ink(context);
     final muted = value
         ? AppPalette.mutedOnDark
         : SettingsPhoneStyle.muted(context);
-    final track = value ? AppPalette.tealElectric : muted;
-    final fill = value
-        ? track
-        : dark
-        ? theme.colorScheme.surfaceContainerHighest
-        : AppPalette.lightContainerHigh;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -198,31 +168,9 @@ class _DataSaverCard extends StatelessWidget {
                 child: InkWell(
                   onTap: onPressed,
                   borderRadius: BorderRadius.circular(AppRadius.panel),
-                  child: SizedBox(
-                    width: 52,
-                    height: 44,
-                    child: Center(
-                      child: Container(
-                        width: 50,
-                        height: 30,
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        alignment: value
-                            ? AlignmentDirectional.centerEnd
-                            : AlignmentDirectional.centerStart,
-                        decoration: BoxDecoration(
-                          color: fill,
-                          border: Border.all(color: track, width: 2),
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: value ? AppPalette.navy : muted,
-                          ),
-                          child: const SizedBox.square(dimension: 20),
-                        ),
-                      ),
-                    ),
+                  child: SettingsPhoneSwitch(
+                    value: value,
+                    enabled: onPressed != null,
                   ),
                 ),
               ),
@@ -299,96 +247,33 @@ class _SegmentRow extends StatelessWidget {
   final List<_Segment> segments;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = SettingsPhoneStyle.isDark(context);
-    final ink = SettingsPhoneStyle.ink(context);
-    final muted = SettingsPhoneStyle.muted(context);
-    final selectedFill = dark ? colors.surfaceContainerHigh : AppPalette.white;
-    final segmentRadius = BorderRadius.circular(AppRadius.field);
-
-    Widget segment(String title, bool selected, VoidCallback? onPressed) {
-      final label = selected ? ink : muted;
-      return Expanded(
-        child: Semantics(
-          checked: selected,
-          inMutuallyExclusiveGroup: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: segmentRadius,
-              boxShadow: [
-                if (selected && !dark)
-                  const BoxShadow(
-                    color: AppShadows.navy12,
-                    offset: Offset(0, 1),
-                    blurRadius: 4,
-                  ),
-              ],
-            ),
-            child: AppTapArea(
-              child: TextButton(
-                onPressed: onPressed,
-                style: TextButton.styleFrom(
-                  backgroundColor: selected ? selectedFill : Colors.transparent,
-                  disabledBackgroundColor: selected
-                      ? selectedFill
-                      : Colors.transparent,
-                  foregroundColor: label,
-                  disabledForegroundColor: selected || dark
-                      ? label
-                      : AppPalette.mutedOnDark,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 4,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: segmentRadius),
-                  textStyle: _text(ink, 13, 16, FontWeight.w700),
-                ),
-                child: Text(title, textAlign: TextAlign.center),
-              ),
-            ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: _text(
+            SettingsPhoneStyle.ink(context),
+            16,
+            20,
+            FontWeight.w700,
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: _text(ink, 16, 20, FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(subtitle, style: _text(muted, 13, 16)),
-          const SizedBox(height: 10),
-          Semantics(
-            container: true,
-            explicitChildNodes: true,
-            label: title,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-                color: dark
-                    ? colors.surfaceContainerHighest
-                    : AppPalette.segmentedTrackLight,
-              ),
-              child: Row(
-                children: [
-                  for (final (i, s) in segments.indexed) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    segment(s.label, s.selected, s.onPressed),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        const SizedBox(height: 2),
+        Text(subtitle, style: _text(SettingsPhoneStyle.muted(context), 13, 16)),
+        const SizedBox(height: 10),
+        AppSegmentedChoice<int>(
+          label: title,
+          choices: [for (final (i, s) in segments.indexed) (i, s.label)],
+          selected: segments.indexWhere((s) => s.selected),
+          isEnabled: (i) => segments[i].onPressed != null,
+          onChanged: (i) => segments[i].onPressed!(),
+        ),
+      ],
+    ),
+  );
 }
 
 class _StorageCard extends StatefulWidget {
@@ -520,27 +405,10 @@ class _StorageCardState extends State<_StorageCard> {
                 ],
               ),
               const SizedBox(height: 12),
-              AppTapArea(
-                child: OutlinedButton(
-                  onPressed: widget.storage == null || _clearing
-                      ? null
-                      : _clear,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: ink,
-                    minimumSize: const Size(0, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    side: BorderSide(
-                      color: dark
-                          ? theme.colorScheme.outline
-                          : AppPalette.uiBorderOnLight,
-                    ),
-                    textStyle: _text(ink, 14, 17, FontWeight.w700),
-                  ),
-                  child: const Text(
-                    'Clear image cache',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+              AppPillButton(
+                label: 'Clear image cache',
+                variant: AppButtonVariant.outline,
+                onPressed: widget.storage == null || _clearing ? null : _clear,
               ),
             ],
           ),

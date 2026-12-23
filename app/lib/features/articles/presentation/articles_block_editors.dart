@@ -136,13 +136,9 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
   /// [number]: the block's number in its numbered list (0 for other blocks).
   Widget _blockEditor(int index, {int number = 0}) {
     final block = _blocks[index];
-    final removeButton = IconButton(
-      tooltip: block.kind == ArticleBlockKind.image
+    final removeButton = AppIconButton(icon: Icons.close, tooltip: block.kind == ArticleBlockKind.image
           ? 'Remove image'
-          : 'Remove block',
-      onPressed: () => _removeBlock(index),
-      icon: const Icon(Icons.close, size: AppIconSize.sm),
-    );
+          : 'Remove block', onPressed: () => _removeBlock(index),);
     if (block.kind == ArticleBlockKind.image) {
       return _imageEditor(index, block, removeButton);
     }
@@ -286,19 +282,10 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
             ),
             const SizedBox(width: AppSpacing.sm),
             if (failure == null)
-              TextButton(
-                onPressed: () => _cancelImage(pending),
-                child: const Text('Cancel'),
-              )
+              AppPillButton(label: 'Cancel', variant: AppButtonVariant.text, onPressed: () => _cancelImage(pending),)
             else ...[
-              TextButton(
-                onPressed: () => unawaited(_uploadImage(pending)),
-                child: const Text('Retry'),
-              ),
-              TextButton(
-                onPressed: () => _cancelImage(pending),
-                child: const Text('Remove'),
-              ),
+              AppPillButton(label: 'Retry', variant: AppButtonVariant.text, onPressed: () => unawaited(_uploadImage(pending)),),
+              AppPillButton(label: 'Remove', variant: AppButtonVariant.text, onPressed: () => _cancelImage(pending),),
             ],
           ],
         ),

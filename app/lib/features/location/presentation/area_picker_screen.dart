@@ -8,6 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
@@ -56,13 +57,8 @@ class _PickerBody extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: TextField(
-            autofocus: false,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: kLocationSearchHint,
-            ),
+          child: AppSearchBox(
+            hint: kLocationSearchHint,
             onChanged: context.read<AreaPickerCubit>().search,
           ),
         ),

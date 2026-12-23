@@ -80,9 +80,10 @@ class CommunityAvatarEditor extends StatelessWidget {
                       constraints: const BoxConstraints(
                         minHeight: AppSpacing.minTapTarget,
                       ),
-                      child: TextButton(
+                      child: AppPillButton(
+                        label: 'Remove',
+                        variant: AppButtonVariant.text,
                         onPressed: locked ? null : onRemove,
-                        child: const Text('Remove'),
                       ),
                     ),
                 ],

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/unusual_aspect.dart';
 import '../bloc/attachments_cubit.dart';
 import '../media_error_messages.dart';
@@ -94,15 +95,17 @@ class _UnusualPhotoNoticeState extends State<UnusualPhotoNotice> {
               child: Wrap(
                 spacing: AppSpacing.sm,
                 children: [
-                  TextButton(
+                  AppPillButton(
+                    label: kThinPhotoRemove,
+                    variant: AppButtonVariant.text,
                     onPressed: widget.enabled
                         ? () => context.read<AttachmentsCubit>().remove(id)
                         : null,
-                    child: const Text(kThinPhotoRemove),
                   ),
-                  TextButton(
+                  AppPillButton(
+                    label: kThinPhotoKeep,
+                    variant: AppButtonVariant.text,
                     onPressed: () => setState(() => _dismissed = id),
-                    child: const Text(kThinPhotoKeep),
                   ),
                 ],
               ),

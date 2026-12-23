@@ -99,7 +99,7 @@ Future<PlansTabletRig> _open(
 }
 
 final _planPath = AppRouter.planPath(kBeaconIdA);
-final _previewAction = find.widgetWithText(TextButton, kPlanPreviewTitle);
+final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
 final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');

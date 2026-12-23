@@ -137,7 +137,7 @@ void main() {
         .ancestor(
           of: find.text('Pin to Home'),
           matching: find.byWidgetPredicate(
-            (w) => w is OutlinedButton || w is AppPillButton,
+            (w) => w is AppPillButton || w is AppPillButton,
           ),
         )
         .first;

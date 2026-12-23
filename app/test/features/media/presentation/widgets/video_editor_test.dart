@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 /// A player that never reaches the platform: it "loads" a 16:9 clip of
 /// [length] and keeps position, play state and volume in its value.
 class FakeVideoController extends VideoPlayerController {
@@ -440,7 +442,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.enterText(find.byType(TextFormField), 'Discard this');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));

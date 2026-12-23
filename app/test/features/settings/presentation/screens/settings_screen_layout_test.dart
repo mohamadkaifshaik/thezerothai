@@ -29,6 +29,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 const _accountStatus = '$kAccountStatusTitle ($kAccountStatusSubtitle)';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
@@ -436,7 +438,7 @@ void main() {
         await open(tester, flags: flags, email: withEmail ? _email : null);
 
         expect(rows(tester), _regrouped(expected));
-        expect(find.widgetWithText(OutlinedButton, 'Sign out'), findsOneWidget);
+        expect(find.widgetWithText(AppPillButton, 'Sign out'), findsOneWidget);
         // A group header shows only with at least one row in its card.
         final headers = [
           for (final t in groupTitles)
@@ -535,12 +537,12 @@ void main() {
       const Rect.fromLTWH(30, 144, 40, 40),
     );
 
-    final logout = find.widgetWithText(OutlinedButton, 'Sign out');
+    final logout = find.widgetWithText(AppPillButton, 'Sign out');
     await tester.scrollUntilVisible(logout, 200);
     await tester.pumpAndSettle();
-    final button = tester.widget<OutlinedButton>(logout);
+    final button = tester.widget<AppPillButton>(logout);
     expect(tester.getSize(logout), const Size(358, 52));
-    expect(button.style?.side?.resolve({})?.color, const Color(0xfffecdd3));
+    expect(button.variant, AppButtonVariant.dangerText);
     expect(find.text('dzeroth · version 1.2.3'), findsOneWidget);
   });
 
@@ -700,10 +702,11 @@ void main() {
     Color? colorOf(String label) =>
         tester.widget<Text>(find.text(label)).style?.color;
     expect(colorOf('Delete account'), error);
-    final logout = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Sign out'),
+    final logout = tester.widget<AppPillButton>(
+      find.widgetWithText(AppPillButton, 'Sign out'),
     );
-    expect(logout.style?.foregroundColor?.resolve({}), error);
+    expect(logout.variant, AppButtonVariant.dangerText);
+    expect(colorOf('Sign out'), error);
     final icon = tester.widget<DzIcon>(
       find.descendant(
         of: find.widgetWithText(InkWell, 'Delete account'),

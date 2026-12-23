@@ -22,6 +22,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -525,7 +527,7 @@ void main() {
         'Dismiss @user1',
       );
       expect(
-        tester.getSize(find.widgetWithText(TextButton, 'Show more')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Show more')).height,
         greaterThanOrEqualTo(48),
       );
       handle.dispose();
@@ -599,12 +601,12 @@ void main() {
       }
       expectMinTarget(
         tester,
-        find.widgetWithText(TextButton, 'Show more'),
+        find.widgetWithText(AppPillButton, 'Show more'),
         reason: 'Show more',
       );
       expectInsideHorizontally(
         tester,
-        find.widgetWithText(TextButton, 'Show more'),
+        find.widgetWithText(AppPillButton, 'Show more'),
         env.size.width,
       );
     }, textScales: kMatrixTextScalesLarge);

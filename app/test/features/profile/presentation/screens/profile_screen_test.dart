@@ -450,7 +450,7 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(TextButton, 'Unblock'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Unblock'));
     await tester.pumpAndSettle();
 
     verify(

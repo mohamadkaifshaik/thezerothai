@@ -11,12 +11,13 @@ import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
-import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/fixtures/bookmarks_fixtures.dart';
@@ -103,7 +104,7 @@ void main() {
     testWidgets('$name: Saved header fits the layout', (tester) async {
       await _open(tester, size);
       final phone = name == 'phone';
-      final header = find.byType(phone ? SavedPhoneHeader : AppTopBar);
+      final header = find.byType(phone ? AppBackHeader : AppTopBar);
       expect(
         find.descendant(of: header, matching: find.text('Saved')),
         findsOneWidget,

@@ -102,9 +102,10 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
                         children: [
                           _Summary(active: state.hasActive),
                           if (state.error != null)
-                            TextButton(
+                            AppPillButton(
+                              label: 'Retry account status',
+                              variant: AppButtonVariant.text,
                               onPressed: _cubit.load,
-                              child: const Text('Retry account status'),
                             ),
                           for (final e in state.enforcements)
                             _EnforcementCard(

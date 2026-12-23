@@ -133,15 +133,10 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
                   if (collapsed)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, AppSpacing.minTapTarget),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                          ),
-                        ),
+                      child: AppPillButton(
+                        label: 'Show more',
+                        variant: AppButtonVariant.text,
                         onPressed: () => setState(() => _expanded = true),
-                        child: const Text('Show more'),
                       ),
                     ),
                 ],

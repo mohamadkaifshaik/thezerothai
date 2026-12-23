@@ -473,23 +473,23 @@ void main() {
       await openCell(tester, env);
 
       expect(tester.takeException(), isNull);
-      expect(find.widgetWithText(FilledButton, 'Edit profile'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Edit profile'), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       expect(find.widgetWithText(FollowPill, 'Follow'), findsNothing);
       expectMinTarget(
         tester,
-        find.widgetWithText(FilledButton, 'Edit profile'),
+        find.widgetWithText(AppPillButton, 'Edit profile'),
         reason: 'Edit profile',
       );
       expectInsideHorizontally(
         tester,
-        find.widgetWithText(FilledButton, 'Edit profile'),
+        find.widgetWithText(AppPillButton, 'Edit profile'),
         env.size.width,
       );
       if (!isD1Cell(env)) {
         expect(
           tester
-              .getRect(find.widgetWithText(FilledButton, 'Edit profile'))
+              .getRect(find.widgetWithText(AppPillButton, 'Edit profile'))
               .overlaps(tester.getRect(headerName())),
           isFalse,
           reason: 'Edit profile over the display name',
@@ -660,7 +660,7 @@ void main() {
             );
             final action = tester.getRect(
               own
-                  ? find.widgetWithText(FilledButton, 'Edit profile')
+                  ? find.widgetWithText(AppPillButton, 'Edit profile')
                   : find.widgetWithText(FollowPill, 'Follow back'),
             );
             expect(

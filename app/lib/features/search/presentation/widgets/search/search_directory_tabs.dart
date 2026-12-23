@@ -11,6 +11,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
@@ -133,10 +134,7 @@ class _PagingTailState extends State<_PagingTail> {
   Widget build(BuildContext context) {
     if (widget.failed) {
       return Center(
-        child: TextButton(
-          onPressed: widget.onMore,
-          child: const Text("Couldn't load more. Retry"),
-        ),
+        child: AppPillButton(label: "Couldn't load more. Retry", variant: AppButtonVariant.text, onPressed: widget.onMore,),
       );
     }
     return const AppLoadMoreFooter.loading();

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
@@ -80,56 +81,18 @@ class _EnhanceModeState extends State<EnhanceMode> {
   /// The switch row, read and toggled as one control (like a
   /// `SwitchListTile`).
   Widget _card() {
-    return MergeSemantics(
+    return Theme(
+      data: appViewerTheme,
       child: Material(
         color: EditorColors.card,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: SettingsRow(
+          icon: null,
+          title: 'Auto-enhance',
+          subtitle: 'Automatically adjust brightness, contrast, and colour.',
+          toggled: _enhance,
           onTap: () => setState(() => _enhance = !_enhance),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Auto-enhance',
-                        style: TextStyle(
-                          color: EditorColors.onButton,
-                          fontSize: AppFontSize.title,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Automatically adjust brightness, contrast, and '
-                        'colour.',
-                        style: TextStyle(
-                          color: EditorColors.disabledPill,
-                          fontSize: AppFontSize.label,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Switch(
-                  value: _enhance,
-                  onChanged: (value) => setState(() => _enhance = value),
-                  activeThumbColor: EditorColors.onButton,
-                  activeTrackColor: EditorColors.accent,
-                  inactiveThumbColor: EditorColors.disabledPill,
-                  inactiveTrackColor: EditorColors.button,
-                  trackOutlineColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

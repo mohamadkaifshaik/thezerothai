@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -188,7 +190,7 @@ void main() {
     await tester.tap(find.text('Remove').first);
     await tester.pumpAndSettle();
     expect(find.text('Remove @member1?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
     await tester.pumpAndSettle();
 
     verify(
@@ -218,7 +220,7 @@ void main() {
 
     await tester.tap(find.text('Remove').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
     await tester.pumpAndSettle();
 
     expect(find.text('Member 1'), findsOneWidget);

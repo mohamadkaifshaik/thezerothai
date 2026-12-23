@@ -5,6 +5,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/location_copy.dart';
@@ -73,7 +74,10 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
                   title: const Text(kLocationAdultTick),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                FilledButton(
+                AppPillButton(
+                  label: kLocationContinue,
+                  variant: AppButtonVariant.navy,
+                  stretch: true,
                   onPressed: _adult
                       ? () => context.pop(
                           const ConsentGrantData(
@@ -82,7 +86,6 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
                           ),
                         )
                       : null,
-                  child: const Text(kLocationContinue),
                 ),
               ],
             ),

@@ -74,10 +74,17 @@ extension _ArticlesToolbar on _ArticlesScreenState {
                 ArticleBlockKind.heading2,
                 ArticleBlockKind.paragraph,
               ])
-                CheckedPopupMenuItem(
+                PopupMenuItem(
                   value: value,
-                  checked: kind == value,
-                  child: Text(_kindLabel(value)),
+                  child: AppMenuItemRow(
+                    icon: switch (value) {
+                      ArticleBlockKind.heading1 => Icons.title,
+                      ArticleBlockKind.heading2 => Icons.text_fields,
+                      _ => Icons.notes,
+                    },
+                    label: _kindLabel(value),
+                    selected: kind == value,
+                  ),
                 ),
             ],
             child: ConstrainedBox(
@@ -115,18 +122,24 @@ extension _ArticlesToolbar on _ArticlesScreenState {
             tooltip: 'Insert',
             onSelected: _insertBlock,
             itemBuilder: (_) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: ArticleBlockKind.divider,
-                child: Text('Divider'),
+                child: AppMenuItemRow(
+                  icon: Icons.horizontal_rule,
+                  label: 'Divider',
+                ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: ArticleBlockKind.code,
-                child: Text('Code'),
+                child: AppMenuItemRow(icon: Icons.code, label: 'Code'),
               ),
               if (_imagesEnabled(listen: false))
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: ArticleBlockKind.image,
-                  child: Text('Image'),
+                  child: AppMenuItemRow(
+                    icon: Icons.image_outlined,
+                    label: 'Image',
+                  ),
                 ),
             ],
             child: ConstrainedBox(

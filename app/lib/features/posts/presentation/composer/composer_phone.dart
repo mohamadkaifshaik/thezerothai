@@ -1009,11 +1009,12 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
                     style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                   ),
                 ),
-                TextButton(
+                AppPillButton(
+                  label: _asked ? 'Open settings' : 'Allow',
+                  variant: AppButtonVariant.text,
                   onPressed: _asked
                       ? widget.source.openSettings
                       : () => _load(ask: true),
-                  child: Text(_asked ? 'Open settings' : 'Allow'),
                 ),
               ],
             ),
@@ -1066,11 +1067,12 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
                       style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ),
-                  TextButton(
+                  AppPillButton(
+                    label: 'All photos',
+                    variant: AppButtonVariant.text,
                     onPressed: dimmed || attachments.isFull
                         ? null
                         : () => context.read<AttachmentsCubit>().pick(),
-                    child: const Text('All photos'),
                   ),
                 ],
               ),

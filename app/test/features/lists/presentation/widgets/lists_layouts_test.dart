@@ -11,6 +11,8 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/rigs/lists_tablet_rig.dart';
 
@@ -275,7 +277,7 @@ void main() {
         await tester.tap(find.text('Remove').first);
         await tester.pumpAndSettle();
         expect(find.text('Remove @mia?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
         await tester.pumpAndSettle();
         expect(rig.server.count('RemoveListMember'), 1);
         expect(find.text('Members · 2'), findsOneWidget);

@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
@@ -13,7 +14,6 @@ import '../../domain/handle_rules.dart';
 import '../../domain/onboarding_steps.dart';
 import '../bloc/onboarding_state.dart';
 import '../profile_photo_step_screen.dart' show ProfilePhotoCircle;
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 class CreateProfilePhoneView extends StatelessWidget {
   const CreateProfilePhoneView({
@@ -49,7 +49,6 @@ class CreateProfilePhoneView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     final ink = colors.onSurface;
     final muted = colors.onSurfaceVariant;
     final accent = colors.primary;
@@ -185,26 +184,10 @@ class CreateProfilePhoneView extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final handle in suggestions)
-                  AppTapArea(
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        backgroundColor: dark
-                            ? colors.primaryContainer
-                            : AppThread.highlight,
-                        foregroundColor: accent,
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        shape: const StadiumBorder(),
-                        visualDensity: VisualDensity.standard,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        textStyle: _profileText(14, 17, FontWeight.w600),
-                      ),
-                      onPressed: editable ? () => onHandleChosen(handle) : null,
-                      child: Text('@$handle'),
-                    ),
+                  AppFilterPill(
+                    label: '@$handle',
+                    selected: false,
+                    onPressed: editable ? () => onHandleChosen(handle) : null,
                   ),
               ],
             ),
@@ -296,49 +279,16 @@ class CreateProfilePhoneView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        FilledButton(
-          style: FilledButton.styleFrom(
-            // The theme's inverse pair is navy on light and pearl on dark
-            // (app_theme.dart), the same ink this button always used.
-            backgroundColor: colors.inverseSurface,
-            foregroundColor: colors.onInverseSurface,
-            disabledBackgroundColor: colors.surfaceContainerHighest,
-            disabledForegroundColor: colors.onSurfaceVariant,
-            minimumSize: const Size(0, 54),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            shape: const StadiumBorder(),
-            visualDensity: VisualDensity.standard,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: _profileText(16, 20, FontWeight.w700),
-          ),
+        AppPillButton(
+          label: 'Continue',
+          variant: AppButtonVariant.navy,
+          size: AppButtonSize.large,
           onPressed: onSubmit,
-          child: state.isSubmitting
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    AppSpinner(
-                      size: AppIconSize.sm,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    const Flexible(child: Text('Continue')),
-                  ],
-                )
-              : const Text('Continue'),
         ),
-        AppTapArea(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: colors.onSurfaceVariant,
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.standard,
-              textStyle: _profileText(14, 17, FontWeight.w600),
-            ),
-            onPressed: onSignOut,
-            child: const Text('Sign out'),
-          ),
+        AppPillButton(
+          label: 'Sign out',
+          variant: AppButtonVariant.text,
+          onPressed: onSignOut,
         ),
       ],
     ),

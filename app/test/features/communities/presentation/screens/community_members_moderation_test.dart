@@ -21,6 +21,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -299,7 +301,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remove @member3?'), findsOneWidget);
     expect(find.textContaining('they can join again'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Member 3'), findsNothing);
     expect(find.text('Member 4'), findsOneWidget);
@@ -326,7 +328,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Make @member2 the owner?'), findsOneWidget);
     stubViewer(moderator); // the reload after the transfer
-    await tester.tap(find.widgetWithText(FilledButton, 'Make owner'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Make owner'));
     await tester.pumpAndSettle();
     expect(find.text('@member2 is now the owner.'), findsOneWidget);
     verify(
@@ -395,7 +397,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Make moderator'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Make moderator'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Make moderator'));
     await tester.pumpAndSettle();
     expect(find.text('Moderator'), findsOneWidget);
     expect(find.text('@member3 is now a moderator.'), findsOneWidget);
@@ -412,7 +414,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Make moderator'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Make moderator'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Make moderator'));
     await tester.pumpAndSettle();
     expect(find.textContaining('most moderators'), findsOneWidget);
     expect(find.text('Moderator'), findsNothing);
@@ -433,7 +435,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unban'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Unban'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Unban'));
     await tester.pumpAndSettle();
     expect(find.text('Member 9'), findsNothing);
     expect(find.text('Unbanned @member9.'), findsOneWidget);
@@ -458,7 +460,7 @@ void main() {
   }, textScales: kMatrixTextScalesLarge);
 
   group('phone directory', () {
-    Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+    Finder button(String label) => find.widgetWithText(AppPillButton, label);
 
     testWidgets('groups the owner, moderators, members and banned accounts', (
       tester,
@@ -522,7 +524,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('Unban'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Unban'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Unban'));
       await tester.pumpAndSettle();
       expect(find.text('Member 9'), findsNothing);
       expect(find.text('Unbanned @member9.'), findsOneWidget);
@@ -608,7 +610,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Ban from Community'));
           await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(FilledButton, 'Ban'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Ban'));
           await tester.pumpAndSettle();
           if (fails) {
             expect(find.text('Member 3'), findsOneWidget);
@@ -643,7 +645,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove as moderator'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
       await tester.pumpAndSettle();
       expect(find.text('Member 2'), findsNothing);
       expect(find.text('Member 1'), findsOneWidget);
@@ -678,7 +680,9 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Make moderator'));
           await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(FilledButton, 'Make moderator'));
+          await tester.tap(
+            find.widgetWithText(AppPillButton, 'Make moderator'),
+          );
           await tester.pumpAndSettle();
           expect(find.text('@member3 is now a moderator.'), findsOneWidget);
           expect(listed(modsFilter), opened ? 1 : 0);

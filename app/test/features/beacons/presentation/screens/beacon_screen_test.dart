@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
@@ -150,7 +152,7 @@ void main() {
 
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel plan'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan'));
     await tester.pumpAndSettle();
 
     expect(server.receivedKeys, hasLength(1));
@@ -165,7 +167,7 @@ void main() {
 
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel plan'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan'));
     await tester.pumpAndSettle();
 
     expect(find.text('This plan has already ended.'), findsOneWidget);

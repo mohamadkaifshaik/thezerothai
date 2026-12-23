@@ -27,6 +27,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
@@ -385,8 +387,8 @@ void main() {
       await open(tester);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
-      FilledButton delete() =>
-          tester.widget(find.widgetWithText(FilledButton, 'Delete'));
+      AppPillButton delete() =>
+          tester.widget(find.widgetWithText(AppPillButton, 'Delete'));
       expect(delete().onPressed, isNull);
       await tester.tap(find.text('Lunch?'));
       await tester.pumpAndSettle();
@@ -398,8 +400,8 @@ void main() {
       );
       expect(
         tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Delete (1)'),
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'Delete (1)'),
             )
             .onPressed,
         isNotNull,
@@ -416,7 +418,7 @@ void main() {
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       expect(find.text('Deselect all'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete (2)'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete (2)'));
       await tester.pumpAndSettle();
       expect(find.text('Discard unsent posts?'), findsOneWidget);
       // Keep: nothing is removed.
@@ -424,9 +426,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(drafts.rows.where((d) => d.uid == 'uid-1'), hasLength(2));
       // Discard: both go, and the other account's row stays.
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete (2)'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete (2)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Discard'));
       await tester.pumpAndSettle();
       expect(drafts.rows.map((d) => d.id), ['0000000000000003']);
       expect(find.text(kDraftsEmptyTitle), findsOneWidget);
@@ -442,9 +444,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('First thought'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete (1)'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Delete (1)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Discard'));
       await tester.pumpAndSettle();
       expect(find.text('First thought'), findsNothing);
       expect(find.text('Lunch?'), findsOneWidget);
@@ -458,9 +460,9 @@ void main() {
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       for (final finder in [
-        find.widgetWithText(TextButton, 'Done'),
-        find.widgetWithText(OutlinedButton, 'Select all'),
-        find.widgetWithText(FilledButton, 'Delete'),
+        find.widgetWithText(AppPillButton, 'Done'),
+        find.widgetWithText(AppPillButton, 'Select all'),
+        find.widgetWithText(AppPillButton, 'Delete'),
       ]) {
         final size = tester.getSize(finder);
         expect(size.height, greaterThanOrEqualTo(48), reason: '$finder');

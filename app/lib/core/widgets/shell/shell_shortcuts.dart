@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../theme/app_theme.dart';
 
@@ -339,10 +340,7 @@ Future<void> showKeyboardShortcutsHelp(
         children: [for (final (keys, what) in rows) _HelpRow(keys, what)],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Close'),
-        ),
+        AppPillButton(label: 'Close', variant: AppButtonVariant.text, onPressed: () => Navigator.of(dialogContext).pop(),),
       ],
     ),
   );

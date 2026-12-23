@@ -203,7 +203,9 @@ void main() {
       final delete = tester.getRect(pill('Delete my account'));
       expect(delete.width, phone.width - 40);
       expect(delete.bottom, greaterThan(phone.height - 120));
-      final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
+      final cancel = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Cancel'),
+      );
       expect(cancel.width, delete.width);
       expect(cancel.top - delete.bottom, 8);
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
@@ -343,7 +345,7 @@ void main() {
         );
         final request = tester.getRect(
           size == phone
-              ? find.widgetWithText(FilledButton, 'Request export')
+              ? find.widgetWithText(AppPillButton, 'Request export')
               : pill('Request export'),
         );
         if (size == phone) {

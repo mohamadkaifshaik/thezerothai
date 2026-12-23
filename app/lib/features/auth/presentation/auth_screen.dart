@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
@@ -171,14 +171,10 @@ class _AccountExistsNotice extends StatelessWidget {
               color: theme.colorScheme.error,
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: context.appColors.accentText,
-              padding: EdgeInsets.zero,
-              alignment: AlignmentDirectional.centerStart,
-            ),
+          AppPillButton(
+            label: 'Sign in instead',
+            variant: AppButtonVariant.text,
             onPressed: onSignIn,
-            child: const Text('Sign in instead'),
           ),
         ],
       ),

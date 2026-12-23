@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -130,7 +131,7 @@ void main() {
       tester,
     ) async {
       final rig = await open(tester);
-      await tester.tap(find.widgetWithText(FilledButton, kNewMessageLabel));
+      await tester.tap(find.widgetWithText(AppPillButton, kNewMessageLabel));
       await tester.pumpAndSettle();
       expect(rig.path, AppRouter.messageNewPath);
       expect(find.byType(RecipientPickerDialog), findsOneWidget);
@@ -688,7 +689,7 @@ void main() {
 
       expect(findMessagesPane(), findsOneWidget);
       expect(find.text(kSelectAConversation), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, kNewMessageLabel), findsNothing);
+      expect(find.widgetWithText(AppPillButton, kNewMessageLabel), findsNothing);
       expect(find.byUiTooltip(kNewMessageLabel), findsNothing);
       // The rail has no Messages destination in this mode (ADR-0034).
       expect(find.text('Messages'), findsOneWidget);
@@ -746,13 +747,13 @@ void main() {
     final dialog = tester.getRect(
       find
           .descendant(
-            of: find.byType(AlertDialog),
+            of: find.byType(AppDialog),
             matching: find.byType(Material),
           )
           .first,
     );
     expect(dialog.center.dx, closeTo(80 + (1024 - 80) / 2, 1));
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(rig.server.count('/${MessagingService.name}/DeleteConversation'), 1);
