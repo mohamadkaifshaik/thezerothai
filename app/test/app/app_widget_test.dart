@@ -1735,7 +1735,7 @@ void main() {
     ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
         .showSnackBar(
           SnackBar(
-            content: const Text('Removed from Bookmarks'),
+            content: const Text('Removed from Saved'),
             action: SnackBarAction(label: 'Undo', onPressed: () {}),
           ),
         );
@@ -1749,7 +1749,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Removed from Bookmarks'), findsNothing);
+    expect(find.text('Removed from Saved'), findsNothing);
     expect(find.text('Undo'), findsNothing);
   });
 

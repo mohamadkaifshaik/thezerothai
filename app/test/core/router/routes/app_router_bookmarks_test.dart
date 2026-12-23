@@ -23,7 +23,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -198,6 +198,11 @@ void main() {
   group('/bookmarks?tab=likes (W3-18)', () {
     const likesLink = '${AppRouter.bookmarksPath}?tab=likes';
 
+    String chosen(WidgetTester tester) => tester
+        .widgetList<AppFilterPill>(find.byType(AppFilterPill))
+        .singleWhere((pill) => pill.selected)
+        .label;
+
     testWidgets('with likes_list on the link lands on the Likes tab, query '
         'kept; Bookmarks is not asked for', (tester) async {
       final bookmarks = FakeBookmarksServer();
@@ -233,8 +238,8 @@ void main() {
       expect(find.text('Liked post number 4'), findsOneWidget);
     });
 
-    testWidgets('with likes_list off the query is ignored: Bookmarks shows, '
-        'no tab bar, no likes call', (tester) async {
+    testWidgets('with likes_list off the query is ignored: All shows, '
+        'no Likes chip, no likes call', (tester) async {
       final bookmarks = FakeBookmarksServer()
         ..pages[''] = () => bookmarksPage([2, 1]);
       final likes = FakeLikesServer(bookmarks: bookmarks);
@@ -248,7 +253,7 @@ void main() {
 
       expect(path, AppRouter.bookmarksPath);
       expect(find.byType(BookmarksScreen), findsOneWidget);
-      expect(find.byType(AppTabBar), findsNothing);
+      expect(find.text('Likes'), findsNothing);
       expect(find.text(postView(2).post.text), findsOneWidget);
       expect(find.text(kLikesEmptyTitle), findsNothing);
       expect(likes.listCalls, 0);
@@ -312,15 +317,15 @@ void main() {
               expect(find.byType(BookmarksScreen), findsOneWidget);
               final wantsLikes = location == likesLink;
               if (!likesList) {
-                // No tab row, the query is ignored, Bookmarks answers.
-                expect(find.byType(AppTabBar), findsNothing);
+                // No Likes chip, the query is ignored, All answers.
+                expect(find.text('Likes'), findsNothing);
+                expect(chosen(tester), 'All');
                 expect(find.text(postView(2).post.text), findsOneWidget);
                 expect(likes.listCalls, 0);
                 expect(script.listTokens, ['']);
                 return;
               }
-              final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
-              expect(bar.selectedIndex, wantsLikes ? 1 : 0);
+              expect(chosen(tester), wantsLikes ? 'Likes' : 'All');
               expect(likes.listCalls, wantsLikes ? 1 : 0);
               expect(script.listTokens, wantsLikes ? isEmpty : ['']);
             });

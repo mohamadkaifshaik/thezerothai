@@ -127,7 +127,7 @@ void main() {
     expect(find.text('g then m'), findsOneWidget);
     expect(find.text('Like the selected post'), findsOneWidget);
     expect(find.text('Reply to the selected post'), findsOneWidget);
-    expect(find.text('Bookmark the selected post'), findsOneWidget);
+    expect(find.text('Save the selected post'), findsOneWidget);
     expect(find.text('Back to top, or show new posts'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN);

@@ -689,7 +689,7 @@ void main() {
       expect(find.byType(PostActionBar), findsNothing);
       expect(find.bySemanticsLabel(RegExp('^Like')), findsNothing);
       expect(find.bySemanticsLabel(RegExp('^Repost')), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('^Bookmark')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('^Saved?\$')), findsNothing);
       handle.dispose();
     });
 

@@ -26,10 +26,10 @@ String engagementErrorMessage(
       'You can save up to 1,000 posts.',
     ProtectedAccountException() => ProtectedAccountException.userMessage,
     FeatureDisabledException(feature: kFeatureBookmarks) =>
-      "Bookmarks aren't available yet.",
+      "Saving posts isn't available yet.",
     FeatureDisabledException() =>
       bookmarking
-          ? "Bookmarks aren't available yet."
+          ? "Saving posts isn't available yet."
           : "Likes and reposts aren't available yet.",
     NotFoundException() => "This post isn't available any more.",
     _ => commonActionErrorMessage(
@@ -44,7 +44,7 @@ String engagementErrorMessage(
           'Dzeroth is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
       fallback: bookmarking
-          ? "Couldn't update your bookmark. Please try again."
+          ? "Couldn't update your saved posts. Please try again."
           : reposting
           ? "Couldn't update your repost. Please try again."
           : "Couldn't update your like. Please try again.",
@@ -89,12 +89,12 @@ String pollErrorMessage(
   };
 }
 
-/// "Bookmarks aren't available right now": ListBookmarks was refused with
+/// "Saved posts aren't available right now": ListBookmarks was refused with
 /// FEATURE_DISABLED, i.e. bookmarks are switched off for everyone. A state of
-/// its own on the Bookmarks screen, not an error with Retry.
-const kBookmarksUnavailableTitle = "Bookmarks aren't available right now";
+/// its own on the Saved screen, not an error with Retry.
+const kBookmarksUnavailableTitle = "Saved posts aren't available right now";
 
-/// The banner over a History list ([noun]: "bookmarks" or "likes") when a
+/// The banner over a History list ([noun]: "saved posts" or "likes") when a
 /// refresh or page failed and the rows already loaded stay.
 String listNoticeMessage(AppException error, {required String noun}) =>
     commonActionErrorMessage(
@@ -105,4 +105,4 @@ String listNoticeMessage(AppException error, {required String noun}) =>
 
 /// The banner over the Bookmarks list (see [listNoticeMessage]).
 String bookmarksListNoticeMessage(AppException error) =>
-    listNoticeMessage(error, noun: 'bookmarks');
+    listNoticeMessage(error, noun: 'saved posts');

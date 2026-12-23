@@ -12,13 +12,14 @@ import '../../graph/data/graph_repository.dart'
     show GraphRepository, relationshipChangesOf;
 import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../data/likes_repository.dart';
+import '../domain/saved_view.dart';
 import 'bloc/engagement_cubit.dart';
 import 'bloc/engagement_state.dart';
 import 'bloc/likes_list_cubit.dart';
 import 'bloc/likes_list_state.dart';
 import 'engagement_error_messages.dart';
 import 'widgets/history_post_list.dart';
-import 'widgets/saved_phone.dart';
+import 'widgets/saved_rows.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording). It says
 /// how many likes are kept (the server keeps the 1,000 most recent)
@@ -54,7 +55,7 @@ class LikesTab extends StatelessWidget {
     super.key,
     required this.active,
     required this.onUnavailable,
-    this.phone = false,
+    this.query = '',
   });
 
   /// Whether this tab is the one the user is looking at (the other tab keeps
@@ -63,7 +64,9 @@ class LikesTab extends StatelessWidget {
 
   /// The server refused the list for good (FEATURE_DISABLED / UNIMPLEMENTED).
   final VoidCallback onUnavailable;
-  final bool phone;
+
+  /// What the viewer searches for; empty shows every row.
+  final String query;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +103,7 @@ class LikesTab extends StatelessWidget {
       child: _LikesTabView(
         active: active,
         onUnavailable: onUnavailable,
-        phone: phone,
+        query: query.trim(),
       ),
     );
   }
@@ -110,12 +113,12 @@ class _LikesTabView extends StatelessWidget {
   const _LikesTabView({
     required this.active,
     required this.onUnavailable,
-    required this.phone,
+    required this.query,
   });
 
   final bool active;
   final VoidCallback onUnavailable;
-  final bool phone;
+  final String query;
 
   @override
   Widget build(BuildContext context) {
@@ -155,6 +158,9 @@ class _LikesTabView extends StatelessWidget {
       child: BlocBuilder<LikesListCubit, LikesListState>(
         builder: (context, state) => HistoryPostList(
           rows: state.visibleItems,
+          where: query.isEmpty ? null : (post) => savedMatches(post, query),
+          whereKey: query,
+          noMatch: const SavedNoMatches(),
           loading: state.status == LikesListStatus.loading,
           loadingMore: state.status == LikesListStatus.loadingMore,
           hasMore: state.hasMore,
@@ -165,26 +171,17 @@ class _LikesTabView extends StatelessWidget {
           withheldAction: WithheldAction.unlike,
           loadingLabel: 'Loading likes',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'likes'),
-          empty: phone
-              ? const AppEmptyView(
-                  title: kLikesEmptyTitle,
-                  subtitle: kLikesEmptyBody,
-                )
-              : const AppEmptyView(
-                  icon: Icons.favorite_border,
-                  title: kLikesEmptyTitle,
-                  subtitle: kLikesEmptyBody,
-                ),
+          empty: const AppEmptyView(
+            icon: Icons.favorite_border,
+            title: kLikesEmptyTitle,
+            subtitle: kLikesEmptyBody,
+          ),
           unavailable: const AppEmptyView(
             icon: Icons.favorite_border,
             title: kLikesUnavailableTitle,
             subtitle: kLikesUnavailableBody,
           ),
-          savedPhone: phone,
-          header: phone
-              ? const SavedPhoneHint('Posts you like are listed here.')
-              : null,
-          endNote: phone ? null : const _EndNote(),
+          endNote: const _EndNote(),
           onRefresh: cubit.refresh,
           onLoadMore: () => unawaited(cubit.loadMore()),
           onReload: cubit.load,

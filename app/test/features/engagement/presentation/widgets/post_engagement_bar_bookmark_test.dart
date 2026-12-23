@@ -253,13 +253,13 @@ void main() {
   });
 
   testWidgets(
-    'semantics: "Bookmark", a 48 x 40 dp button; "Bookmarked" is selected '
+    'semantics: "Save", a 48 x 40 dp button; "Saved" is selected '
     'and accent',
     (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, _view());
 
-      final off = tester.getSemantics(find.bySemanticsLabel('Bookmark'));
+      final off = tester.getSemantics(find.bySemanticsLabel('Save'));
       expect(off.flagsCollection.isButton, isTrue);
       expect(off.flagsCollection.isSelected, Tristate.isFalse);
       expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
@@ -275,7 +275,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await pump(tester, _view(), serverState: true);
-      final on = tester.getSemantics(find.bySemanticsLabel('Bookmarked'));
+      final on = tester.getSemantics(find.bySemanticsLabel('Saved'));
       expect(on.flagsCollection.isSelected, Tristate.isTrue);
       expect(
         on.rect.size.shortestSide,
@@ -287,7 +287,7 @@ void main() {
   );
 
   testWidgets('tap is optimistic, sends one AddBookmark, then toasts '
-      '"Added to Bookmarks" with no View action while /bookmarks does '
+      '"Saved" with no View action while /bookmarks does '
       'not exist', (tester) async {
     await pump(tester, _view());
 
@@ -298,13 +298,13 @@ void main() {
     expect(outline(), findsNothing);
     expect(calls, hasLength(1));
     expect(calls.single.sentPostId, postId(1));
-    expect(find.text('Added to Bookmarks'), findsNothing);
+    expect(find.text('Saved'), findsNothing);
 
     calls.single.ok(bookmarked: true);
     await tester.pumpAndSettle();
 
     expect(filled(), findsOneWidget);
-    expect(find.text('Added to Bookmarks'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     expect(find.text('View'), findsNothing);
     expect(cubit.state.notice, isNull, reason: 'cleared once shown');
   });
@@ -350,7 +350,7 @@ void main() {
     calls.single.ok(bookmarked: true);
     await tester.pumpAndSettle();
 
-    expect(find.text('Added to Bookmarks'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     expect(find.text('View'), findsNothing);
   });
 
@@ -368,7 +368,7 @@ void main() {
     calls.single.ok(bookmarked: true);
     await tester.pumpAndSettle();
 
-    expect(find.text('Added to Bookmarks'), findsNothing);
+    expect(find.text('Saved'), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -389,7 +389,7 @@ void main() {
   });
 
   testWidgets('removing: outline at once, RemoveBookmark, "Removed from '
-      'Bookmarks" without an action', (tester) async {
+      'Saved" without an action', (tester) async {
     await pump(tester, _view(), serverState: true, viewRoute: '/bookmarks');
     expect(filled(), findsOneWidget);
 
@@ -401,7 +401,7 @@ void main() {
     calls.single.ok(bookmarked: false);
     await tester.pumpAndSettle();
 
-    expect(find.text('Removed from Bookmarks'), findsOneWidget);
+    expect(find.text('Removed from Saved'), findsOneWidget);
     expect(find.text('View'), findsNothing);
   });
 
@@ -456,7 +456,7 @@ void main() {
           metadata: {'feature': 'bookmarks'},
         ),
       );
-      expect(find.text("Bookmarks aren't available yet."), findsOneWidget);
+      expect(find.text("Saving posts isn't available yet."), findsOneWidget);
     });
 
     testWidgets('rate limited', (tester) async {
@@ -516,7 +516,7 @@ void main() {
     calls.single.ok(bookmarked: true);
     await tester.pumpAndSettle();
     expect(filled(), findsNWidgets(2));
-    expect(find.text('Added to Bookmarks'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
   });
 
   testWidgets('bookmarks on but engagement off: the card has no action row, '
@@ -599,7 +599,7 @@ void main() {
                 );
               }
               final target = tester.getSemantics(
-                find.bySemanticsLabel('Bookmarked'),
+                find.bySemanticsLabel('Saved'),
               );
               expect(
                 target.rect.size.shortestSide,
@@ -637,7 +637,7 @@ void main() {
 
     expect(calls, hasLength(1), reason: 'the final intent equals the answer');
     expect(filled(), findsOneWidget);
-    expect(find.text('Added to Bookmarks'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
   });
 
   testWidgets('W2-13: on then off while the first request runs: two RPCs with '
@@ -668,8 +668,8 @@ void main() {
 
     expect(outline(), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
-    expect(find.text('Added to Bookmarks'), findsNothing);
-    expect(find.text('Removed from Bookmarks'), findsNothing);
+    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Removed from Saved'), findsNothing);
   });
 
   testWidgets('W2-13: sign-out while the request runs: the late answer '
@@ -732,7 +732,7 @@ void main() {
     calls.single.ok(bookmarked: true);
     await tester.pumpAndSettle();
     expect(filled(), findsNWidgets(2));
-    expect(find.text('Added to Bookmarks'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
 
     // Removing from the original's own card flips the REPOST row back.
     await tester.tap(filled().last);
@@ -743,7 +743,7 @@ void main() {
     expect(calls[1].sentPostId, postId(1));
     calls[1].ok(bookmarked: false);
     await tester.pumpAndSettle();
-    expect(find.text('Removed from Bookmarks'), findsOneWidget);
+    expect(find.text('Removed from Saved'), findsOneWidget);
   });
 
   testWidgets('W2-13: GetMe drops "bookmarks" while the Add is in flight: the '

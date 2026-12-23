@@ -1141,7 +1141,7 @@ void main() {
       );
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
       expect(find.text('Profile, posts, replies and articles'), findsOneWidget);
-      expect(find.text('Lists, bookmarks and followers'), findsOneWidget);
+      expect(find.text('Lists, saved posts and followers'), findsOneWidget);
       expect(find.text('Keep a copy before you go.'), findsOneWidget);
       final handle = find.byKey(const ValueKey('delete-account-handle'));
       final password = find.byKey(const ValueKey('delete-account-password'));

@@ -324,7 +324,7 @@ Future<void> showKeyboardShortcutsHelp(
     ('Enter', 'Open the selected post'),
     ('l', 'Like the selected post'),
     ('r', 'Reply to the selected post'),
-    ('b', 'Bookmark the selected post'),
+    ('b', 'Save the selected post'),
     ('.', 'Back to top, or show new posts'),
     for (final go in goShortcuts) ('g then ${go.key}', 'Go to ${go.label}'),
     ('?', 'This list'),

@@ -9,6 +9,7 @@ import '../../../features/account/presentation/delete_account_screen.dart';
 import '../../../features/moderation/presentation/account_status_screen.dart';
 import '../../../features/moderation/presentation/console/moderation_console_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
+import '../../../features/engagement/domain/saved_view.dart';
 import '../../../features/engagement/presentation/bookmarks_screen.dart';
 import '../../../features/communities/presentation/communities_screen.dart';
 import '../../../features/communities/presentation/community_members_screen.dart';
@@ -257,10 +258,9 @@ RouteBase shellRoute({
         GoRoute(
           path: AppRouter.bookmarksPath,
           builder: (context, state) => AuthGate(
-            // `?tab=likes` opens the Likes tab; the screen ignores
-            // it while the `likes_list` flag is off.
+            // `?tab=` names a chip; the screen ignores one its flag hides.
             child: BookmarksScreen(
-              initialTab: HistoryTab.fromQuery(
+              initialView: SavedView.fromQuery(
                 state.uri.queryParameters['tab'],
               ),
             ),
