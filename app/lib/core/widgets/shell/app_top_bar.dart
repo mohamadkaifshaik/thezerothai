@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../icons/dz_icon.dart';
 import '../../icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -26,7 +27,7 @@ import '../states/app_tap_area.dart';
 ///   ([AppTextStyles.dzScreenTitle]) and 44 dp [AppRoundAction]s 8 dp apart
 ///   at the end, 16 dp from both edges. Three variants share that frame:
 ///   **Title** ([AppTopBar.title]), **Brand** ([AppTopBar.wordmark]: the
-///   centred DZEROTH wordmark) and **Search** ([AppTopBar.titleWidget]: a
+///   logo and the DZEROTH wordmark, with the avatar at the end) and **Search** ([AppTopBar.titleWidget]: a
 ///   44 dp search pill in the title slot). A 1 dp hairline sits under the
 ///   row unless a tab bar follows ([AppTopBar.divider] false, or the
 ///   sliver's `bottom`): the tab bar's own hairline is then the only
@@ -52,8 +53,7 @@ enum AppTopBarStyle { classic, primary }
 /// * the row is 53dp and **grows with the text scale** instead of scaling the
 ///   title down. A `Scaffold.appBar` reads [preferredSize] without a
 ///   `BuildContext`, so build it with [AppTopBar.of], which measures the
-///   height from the ambient text scale. The sliver measures it itself;
-/// * [wordmark] replaces the title with the "DZEROTH" wordmark (Home).
+///   height from the ambient text scale. The sliver measures it itself.
 
 ///
 /// Use [AppTopBar.of] as a `Scaffold.appBar`, or [AppTopBar.sliver] at the
@@ -177,11 +177,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       return math.max(AppSize.headerRow, titleWidgetHeight.ceilToDouble());
     }
     final text =
-        (wordmark
-            ? line(AppTextStyles.wordmark(theme))
-            : title
-            ? line(theme.textTheme.titleLarge)
-            : 0.0) +
+        (title ? line(theme.textTheme.titleLarge) : 0.0) +
         (subtitle ? line(theme.textTheme.bodyMedium) : 0.0);
     return math.max(
       AppSize.headerRow,
@@ -211,8 +207,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// Centers the title independently of the leading and trailing controls.
   final bool centerTitle;
 
-  /// Draws the centred "DZEROTH" wordmark instead of the
-  /// [title] (Home). The [title] stays the accessible name of the header;
+  /// [AppTopBarStyle.primary] only: draws the logo and the "DZEROTH"
+  /// wordmark at the start instead of the [title], and puts the account
+  /// avatar at the end (Home). The [title] stays the accessible name of the header;
   /// pass no [title] when the screen has a heading of its own, and the
   /// wordmark is then left out of the semantics tree.
   final bool wordmark;
@@ -317,7 +314,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               actions: actions,
               showAccountAvatar: showAccountAvatar,
               centerTitle: centerTitle,
-              wordmark: wordmark,
               onBack: onBack,
               titleWidget: titleWidget,
             ),
@@ -417,7 +413,6 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
         context,
         title: title != null,
         subtitle: subtitle != null,
-        wordmark: wordmark,
         titleWidgetHeight: titleWidget == null ? null : titleWidgetHeight,
       ),
       titleSpacing: 0,
@@ -434,7 +429,6 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
           actions: actions,
           showAccountAvatar: showAccountAvatar,
           centerTitle: centerTitle,
-          wordmark: wordmark,
           onBack: onBack,
           titleWidget: titleWidget,
         ),
@@ -527,7 +521,6 @@ class _BarRow extends StatelessWidget {
     this.actions,
     this.showAccountAvatar = true,
     this.centerTitle = false,
-    this.wordmark = false,
     this.onBack,
     this.titleWidget,
   });
@@ -544,9 +537,6 @@ class _BarRow extends StatelessWidget {
   final bool showAccountAvatar;
   final bool centerTitle;
 
-  /// The wordmark instead of the title.
-  final bool wordmark;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -554,16 +544,12 @@ class _BarRow extends StatelessWidget {
     final scope = AppShellScope.maybeOf(context);
     final showAvatar =
         onBack == null && showAccountAvatar && narrow && scope != null;
-    final showWordmark = wordmark;
-    final centered = centerTitle || showWordmark;
     Widget titleBlock() {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (showWordmark)
-            _Wordmark(label: title)
-          else if (title != null)
+          if (title != null)
             Semantics(
               header: true,
               child: Text(
@@ -625,7 +611,7 @@ class _BarRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [..._spaced(actions), endGap],
     );
-    if (centered) {
+    if (centerTitle) {
       return Row(
         children: [
           Expanded(
@@ -736,6 +722,7 @@ class _DzBarRow extends StatelessWidget {
     // Both leading controls sit in a 48 dp target; the visual gap to the
     // title is [AppHeaderTokens.titleGap].
     const slack = (AppHeaderTokens.target - AppHeaderTokens.avatar) / 2;
+    if (wordmark) return _brand(context, showAvatar: showAvatar);
     final Widget? leading = onBack != null
         ? _BackArrow(onPressed: onBack!)
         : showAvatar
@@ -744,33 +731,8 @@ class _DzBarRow extends StatelessWidget {
             monogram: accountMonogram,
           )
         : null;
-    final trailing = <Widget>[
-      for (final action in actions ?? const <Widget>[])
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppHeaderTokens.actionGap,
-          ),
-          child: action,
-        ),
-    ];
     final Widget middle;
-    if (wordmark) {
-      final text = Text(
-        _wordmark,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.fade,
-        style: AppTextStyles.dzWordmark(theme),
-      );
-      middle = title == null
-          ? ExcludeSemantics(child: text)
-          : Semantics(
-              header: true,
-              label: title,
-              excludeSemantics: true,
-              child: text,
-            );
-    } else if (titleWidget != null) {
+    if (titleWidget != null) {
       middle = titleWidget!;
     } else {
       middle = title == null
@@ -785,38 +747,83 @@ class _DzBarRow extends StatelessWidget {
               ),
             );
     }
-    final Widget content;
-    if (wordmark) {
-      // The wordmark is centred on the screen, whatever the widths of the
-      // controls at either end.
-      content = NavigationToolbar(
-        centerMiddle: true,
-        middleSpacing: AppHeaderTokens.titleGap - slack,
-        leading: leading,
-        middle: middle,
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: trailing),
-      );
-    } else {
-      content = Row(
-        children: [
-          if (leading != null) ...[
-            leading,
-            const SizedBox(width: AppHeaderTokens.titleGap - slack),
-          ] else
-            // No leading control: the title starts at the visual inset.
-            const SizedBox(width: slack),
-          Expanded(child: middle),
-          ...trailing,
-        ],
-      );
-    }
     return AppTapAreaHost(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: AppHeaderTokens.paddingStart,
           end: AppHeaderTokens.paddingEnd,
         ),
-        child: content,
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading,
+              const SizedBox(width: AppHeaderTokens.titleGap - slack),
+            ] else
+              // No leading control: the title starts at the visual inset.
+              const SizedBox(width: slack),
+            Expanded(child: middle),
+            ..._trailing,
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> get _trailing => [
+    for (final action in actions ?? const <Widget>[])
+      Padding(
+        padding: const EdgeInsetsDirectional.only(
+          start: AppHeaderTokens.actionGap,
+        ),
+        child: action,
+      ),
+  ];
+
+  /// Home on a phone: the logo and the wordmark, the account avatar at the
+  /// end.
+  Widget _brand(BuildContext context, {required bool showAvatar}) {
+    final text = Text(
+      _wordmark,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      style: AppTextStyles.dzWordmark(Theme.of(context))
+          .copyWith(fontSize: 16, letterSpacing: 1.3),
+    );
+    const avatarSlack =
+        (AppHeaderTokens.target - AppAvatarButton.avatarSize) / 2;
+    return AppTapAreaHost(
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: AppHeaderTokens.visualInset,
+          end: AppHeaderTokens.visualInset - (showAvatar ? avatarSlack : 0),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.tag),
+                child: const ColoredBox(
+                  color: AppPalette.navy,
+                  child: DzMark(size: 32),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: title == null
+                  ? ExcludeSemantics(child: text)
+                  : Semantics(
+                      header: true,
+                      label: title,
+                      excludeSemantics: true,
+                      child: text,
+                    ),
+            ),
+            ..._trailing,
+            if (showAvatar) AppAvatarButton(monogram: accountMonogram),
+          ],
+        ),
       ),
     );
   }
@@ -858,33 +865,6 @@ class _BackArrow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The "DZEROTH" wordmark of the Home bar. [label] (the screen's name) is its
-/// accessible name and makes it the screen's header; without one the screen
-/// has a heading of its own and the wordmark is decoration.
-class _Wordmark extends StatelessWidget {
-  const _Wordmark({this.label});
-
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Text(
-      _wordmark,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.fade,
-      style: AppTextStyles.wordmark(Theme.of(context)),
-    );
-    if (label == null) return ExcludeSemantics(child: text);
-    return Semantics(
-      header: true,
-      label: label,
-      excludeSemantics: true,
-      child: text,
     );
   }
 }

@@ -171,7 +171,6 @@ void main() {
         'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 19),
         'count': (AppTextStyles.dzCount, 'Inter', 13, FontWeight.w600, 0, 18),
         'chip': (AppTextStyles.dzChip, 'Inter', 15, FontWeight.w600, 0, 20),
-        'badge': (AppTextStyles.dzBadge, 'Inter', 11, FontWeight.w700, 0, 14),
       };
 
   for (final theme in [appLightTheme, appDarkTheme]) {

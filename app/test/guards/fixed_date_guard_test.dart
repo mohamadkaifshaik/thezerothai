@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'looks/home_look_test.dart':
+      'the posts are from 2020, so a post is always old enough to print the '
+      'full date',
   'looks/plans_look_test.dart':
       'the plans start in 2099, so they are ahead of the real clock; the '
       'cards only print the date',

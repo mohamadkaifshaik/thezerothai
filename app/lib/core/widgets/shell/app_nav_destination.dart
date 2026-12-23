@@ -21,14 +21,14 @@ class AppNavDestination {
     required this.label,
     this.badgeLabel = '',
     this.badgeSemanticLabel,
-    this.badgeCount,
     this.group = AppNavGroup.primary,
     this.tooltip,
     this.onActivate,
     this.semanticsLabel,
     this.dzIcon,
     this.dzFilledWhenSelected = false,
-    this.floatingSelectedColor,
+    this.barLabel,
+    this.barLast = false,
   });
 
   /// The design's stroke icon for the floating phone bar (see `DzIcons`);
@@ -36,10 +36,16 @@ class AppNavDestination {
   /// Material pair.
   final DzIconData? dzIcon;
 
-  /// Fill [dzIcon] when selected (the Home house is solid when active; the
-  /// other bar icons only turn teal).
+  /// Fill [dzIcon] when selected (the house and the bell are solid when
+  /// active; the other bar icons only turn teal).
   final bool dzFilledWhenSelected;
-  final Color? floatingSelectedColor;
+
+  /// The shorter name under the phone bar's icon ("Alerts"); defaults to
+  /// [label].
+  final String? barLabel;
+
+  /// Stands at the end of the phone bar, whatever its place on the rail.
+  final bool barLast;
 
   /// Primary (bar and rail) or secondary (rail only, the drawer on phones).
   final AppNavGroup group;
@@ -66,11 +72,8 @@ class AppNavDestination {
 
   String get tooltipText => tooltip ?? label;
 
-  /// The number behind [badgeLabel]. The floating phone bar draws a count
-  /// badge when it is set and the unread dot when it is null (activity).
-  final int? badgeCount;
-
-  /// Short text on a badge over the icon (`3`, `99+`); empty hides it.
+  /// Short text on a badge over the icon (`3`, `99+`; the phone bar draws a
+  /// dot); empty hides it.
   final String badgeLabel;
 
   /// Spoken form of the badge (`3 unread`); defaults to [badgeLabel].

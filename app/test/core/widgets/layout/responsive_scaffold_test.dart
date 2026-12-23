@@ -98,13 +98,13 @@ void main() {
     });
 
     testWidgets('the selected cell shows the filled glyph, the others the '
-        'outline; there are no labels', (tester) async {
+        'outline; each has its name', (tester) async {
       await _pump(tester, _scaffold(selected: 1));
 
       expect(find.byIcon(Icons.notifications), findsOneWidget);
       expect(find.byIcon(Icons.home_outlined), findsOneWidget);
       expect(find.byIcon(Icons.person_outline), findsOneWidget);
-      expect(find.text('Home'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
     });
 
     testWidgets('with no selection every glyph is the outline one', (

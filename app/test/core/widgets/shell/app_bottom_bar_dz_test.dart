@@ -34,7 +34,9 @@ const _bell = AppNavDestination(
   icon: Icons.notifications_none,
   selectedIcon: Icons.notifications,
   label: 'Notifications',
+  barLabel: 'Alerts',
   dzIcon: DzIcons.bell,
+  dzFilledWhenSelected: true,
   badgeLabel: '1',
   badgeSemanticLabel: 'New activity',
 );
@@ -101,22 +103,26 @@ void main() {
       DzIcons.mail,
     ]) {
       expect(findDz(icon), findsOneWidget);
-      expect(tester.getSize(findDz(icon)), const Size.square(24));
+      expect(tester.getSize(findDz(icon)), const Size.square(23));
     }
     expect(find.byType(Icon), findsNothing);
   });
 
-  testWidgets('five 50 dp round items sit in cells wide enough to tap', (
+  testWidgets('every icon stands over its name, in cells wide enough to tap', (
     tester,
   ) async {
     await _pump(tester);
-    final items = find.descendant(
-      of: find.byType(AppFloatingBottomBar),
-      matching: find.byType(AnimatedContainer),
-    );
-    expect(items, findsNWidgets(5));
-    for (var i = 0; i < 5; i++) {
-      expect(tester.getSize(items.at(i)), const Size.square(50));
+    for (final (icon, name) in [
+      (DzIcons.home, 'Home'),
+      (DzIcons.search, 'Explore'),
+      (DzIcons.plans, 'Plans'),
+      (DzIcons.bell, 'Alerts'),
+      (DzIcons.mail, 'Messages'),
+    ]) {
+      final glyph = tester.getRect(findDz(icon));
+      final label = tester.getRect(find.text(name));
+      expect(label.top, greaterThan(glyph.bottom), reason: name);
+      expect(label.center.dx, closeTo(glyph.center.dx, 0.6), reason: name);
     }
     final cells = find.descendant(
       of: find.byType(AppFloatingBottomBar),
@@ -129,33 +135,17 @@ void main() {
     }
   });
 
-  testWidgets('only the selected item has the tinted pill and teal glyph', (
+  testWidgets('only the selected item has the teal icon and name', (
     tester,
   ) async {
     await _pump(tester, selected: 2);
-    final items = find.descendant(
-      of: find.byType(AppFloatingBottomBar),
-      matching: find.byType(AnimatedContainer),
-    );
-    for (var i = 0; i < 5; i++) {
-      final decoration =
-          tester.widget<AnimatedContainer>(items.at(i)).decoration!
-              as ShapeDecoration;
-      expect(
-        decoration.color,
-        i == 2 ? AppFloatingBottomBar.activePill : isNull,
-        reason: 'item $i',
-      );
-    }
-    expect(
-      dzIconOf(tester, DzIcons.plans).color,
-      AppColors.light.navBarSelected,
-    );
-    expect(
-      dzIconOf(tester, DzIcons.home).color,
-      AppColors.light.navBarUnselected,
-    );
-    // Only Home turns solid when selected.
+    final selected = AppColors.light.navBarSelected;
+    final other = AppColors.light.navBarUnselected;
+    expect(dzIconOf(tester, DzIcons.plans).color, selected);
+    expect(tester.widget<Text>(find.text('Plans')).style!.color, selected);
+    expect(dzIconOf(tester, DzIcons.home).color, other);
+    expect(tester.widget<Text>(find.text('Home')).style!.color, other);
+    // Only the house and the bell turn solid when selected.
     expect(paintedFill(tester, DzIcons.plans), 0);
   });
 
@@ -168,76 +158,40 @@ void main() {
     expect(dzIconOf(tester, DzIcons.home).fill, 0);
   });
 
-  testWidgets('no selection: no pill', (tester) async {
-    await _pump(tester, selected: null);
-    final items = find.descendant(
-      of: find.byType(AppFloatingBottomBar),
-      matching: find.byType(AnimatedContainer),
+  testWidgets('semantics: items carry their names, selection, badge', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, selected: 1);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Plans'), findsOneWidget);
+    expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+    expect(find.bySemanticsLabel('Alerts, New activity'), findsOneWidget);
+    final selected = tester.getSemantics(find.bySemanticsLabel('Explore'));
+    expect(selected.flagsCollection.isSelected, Tristate.isTrue);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Home'))
+          .flagsCollection
+          .isSelected,
+      Tristate.isFalse,
     );
-    for (var i = 0; i < 5; i++) {
-      final decoration =
-          tester.widget<AnimatedContainer>(items.at(i)).decoration!
-              as ShapeDecoration;
-      expect(decoration.color, isNull);
-    }
+    handle.dispose();
   });
 
-  testWidgets(
-    'semantics: icon-only items carry their names, selection, badge',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester, selected: 1);
-      expect(find.bySemanticsLabel('Home'), findsOneWidget);
-      expect(find.bySemanticsLabel('Plans'), findsOneWidget);
-      expect(find.bySemanticsLabel('Messages'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Notifications, New activity'),
-        findsOneWidget,
-      );
-      final selected = tester.getSemantics(find.bySemanticsLabel('Explore'));
-      expect(selected.flagsCollection.isSelected, Tristate.isTrue);
-      expect(
-        tester
-            .getSemantics(find.bySemanticsLabel('Home'))
-            .flagsCollection
-            .isSelected,
-        Tristate.isFalse,
-      );
-      handle.dispose();
-    },
-  );
-
-  testWidgets('the unread dot: 8 dp, top 12 / right 12 of the 50 dp item, '
-      'no ring on the bar', (tester) async {
+  testWidgets('the unread dot: red, ringed, on the top end of the icon', (
+    tester,
+  ) async {
     await _pump(tester);
-    final item = tester.getRect(
-      find
-          .ancestor(
-            of: findDz(DzIcons.bell),
-            matching: find.byType(AnimatedContainer),
-          )
-          .first,
-    );
-    expect(item.size, const Size.square(50));
-    final circles = find.descendant(
-      of: find.byType(AppUnreadDot),
-      matching: find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).shape == BoxShape.circle,
-      ),
-    );
-    // One circle: the teal core, no ring around it.
-    expect(circles, findsOneWidget);
-    final dot = tester.getRect(circles);
-    expect(dot.size, const Size.square(AppUnreadDot.size));
-    expect(dot.top - item.top, 12);
-    expect(item.right - dot.right, 12);
-    expect(
-      (tester.widget<DecoratedBox>(circles).decoration as BoxDecoration).color,
-      AppColors.dark.accentText,
-    );
+    final dot = find.byType(AppUnreadDot);
+    expect(dot, findsOneWidget);
+    final widget = tester.widget<AppUnreadDot>(dot);
+    expect(widget.color, AppPalette.phoneNavDot);
+    expect(widget.ringColor, AppColors.light.navBarSurface);
+    final glyph = tester.getRect(findDz(DzIcons.bell));
+    expect(tester.getRect(dot).overlaps(glyph), isTrue);
+    expect(tester.getCenter(dot).dx, greaterThan(glyph.center.dx));
+    expect(tester.getCenter(dot).dy, lessThan(glyph.center.dy));
   });
 
   testWidgets('tapping a cell selects it; the page below gets no tap', (
@@ -250,22 +204,17 @@ void main() {
     expect(taps, [4, 1]);
   });
 
-  testWidgets('the pill change is animated, instant under reduce motion', (
+  testWidgets('the bell fills when Alerts opens, at once under reduce motion', (
     tester,
   ) async {
-    await _pump(tester, selected: 0);
     await _pump(tester, selected: 3);
-    AnimatedContainer item(int i) => tester.widget<AnimatedContainer>(
-      find
-          .descendant(
-            of: find.byType(AppFloatingBottomBar),
-            matching: find.byType(AnimatedContainer),
-          )
-          .at(i),
+    expect(dzIconOf(tester, DzIcons.bell).fill, 1);
+    expect(
+      dzIconOf(tester, DzIcons.bell).fillDuration,
+      AppFloatingBottomBar.fadeTime,
     );
-    expect(item(3).duration, AppFloatingBottomBar.fadeTime);
     await _pump(tester, selected: 0, disableAnimations: true);
-    expect(item(3).duration, Duration.zero);
+    expect(dzIconOf(tester, DzIcons.bell).fillDuration, Duration.zero);
   });
 
   for (final width in [360.0, 390.0, 700.0, 1100.0]) {

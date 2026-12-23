@@ -197,6 +197,9 @@ abstract final class AppPalette {
   static const Color settingsSectionInk = Color(0xFF475569);
   static const Color settingsCardShadow = Color(0x0D0F172A);
   static const Color phoneNavSelection = Color(0xFF123B44);
+
+  /// The unread dot on the navy phone bar.
+  static const Color phoneNavDot = Color(0xFFF43F5E);
 }
 
 /// Redesign gradients. Declared only here. Buttons have none: the primary

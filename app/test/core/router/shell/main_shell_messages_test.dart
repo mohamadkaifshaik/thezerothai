@@ -165,8 +165,8 @@ void main() {
     double x(IconData icon) => tester
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
-    expect(x(Icons.home), lessThan(x(Icons.emoji_events_outlined)));
-    expect(x(Icons.emoji_events_outlined), lessThan(x(Icons.mail_outline)));
+    expect(x(Icons.home), lessThan(x(Icons.notifications_none)));
+    expect(x(Icons.notifications_none), lessThan(x(Icons.mail_outline)));
     expect(
       find.descendant(of: bar, matching: byNavIcon(Icons.person_outline)),
       findsNothing,
@@ -246,25 +246,14 @@ void main() {
         )
         .label;
 
-    testWidgets('shows the count and speaks it', (tester) async {
+    testWidgets('shows a dot and speaks the count', (tester) async {
       final handle = tester.ensureSemantics();
       final badge = MessagesBadgeCubit(3);
       addTearDown(badge.close);
       await pump(tester, messagesBadge: badge);
 
-      // The floating bar draws the count badge of the redesign, inverted for
-      // the navy pill.
-      expect(
-        find.descendant(
-          of: find.byType(AppCountBadge),
-          matching: find.text('3'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.widget<AppCountBadge>(find.byType(AppCountBadge)).onNavy,
-        isTrue,
-      );
+      expect(find.byType(AppUnreadDot), findsOneWidget);
+      expect(find.text('3'), findsNothing);
       expect(spoken(tester), 'Messages, 3 unread conversations');
       handle.dispose();
     });
@@ -285,7 +274,6 @@ void main() {
       addTearDown(badge.close);
       await pump(tester, messagesBadge: badge);
 
-      expect(find.text('99+'), findsOneWidget);
       expect(spoken(tester), 'Messages, 99+ unread conversations');
       handle.dispose();
     });
@@ -365,17 +353,15 @@ void main() {
       final badge = MessagesBadgeCubit();
       addTearDown(badge.close);
       await pump(tester, messagesBadge: badge);
-      expect(find.byType(AppCountBadge), findsNothing);
       expect(find.byType(AppUnreadDot), findsNothing);
       expect(spoken(tester), 'Messages');
 
       badge.seed(2);
       await tester.pumpAndSettle();
-      expect(find.text('2'), findsOneWidget);
+      expect(find.byType(AppUnreadDot), findsOneWidget);
 
       badge.seed(0);
       await tester.pumpAndSettle();
-      expect(find.byType(AppCountBadge), findsNothing);
       expect(find.byType(AppUnreadDot), findsNothing);
       handle.dispose();
     });
@@ -435,7 +421,13 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(byNavIcon(Icons.mail_outline), findsOneWidget);
-      expect(find.text('99+'), findsOneWidget);
+      // Digits on the rail, a dot on the phone bar.
+      expect(
+        env.size.width < AppBreakpoints.mobile
+            ? find.byType(AppUnreadDot)
+            : find.text('99+'),
+        findsOneWidget,
+      );
 
       // On the Messages page too (filled glyph).
       router.go('/messages');

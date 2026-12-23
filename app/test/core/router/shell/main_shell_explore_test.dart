@@ -244,7 +244,7 @@ void main() {
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
     expect(x(Icons.home), lessThan(x(Icons.search)));
-    expect(x(Icons.search), lessThan(x(Icons.emoji_events_outlined)));
+    expect(x(Icons.search), lessThan(x(Icons.track_changes)));
     // Profile is not a phone bar cell any more (ADR-0034).
     expect(
       find.descendant(of: bar, matching: byNavIcon(Icons.person_outline)),

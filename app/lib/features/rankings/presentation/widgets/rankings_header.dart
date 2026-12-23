@@ -12,7 +12,7 @@ import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../domain/ranking_models.dart';
 
 /// The Rankings header: the shared primary header ([AppTopBarStyle.primary],
-/// Title variant: the account avatar, `Rankings`, round Share and Filter
+/// Title variant: a phone's Back arrow, `Rankings`, round Share and Filter
 /// actions) with, floating under it, the shared tab bar
 /// ([AppTabBarStyle.primary]: `City | State | Country`) and the shared
 /// filter pills ([AppFilterPillRow]: `All`, `Plans`, `Videos`, `Articles`,
@@ -27,6 +27,7 @@ class RankingsHeader extends StatelessWidget {
     required this.onCategoryChanged,
     this.onFilter,
     this.onShare,
+    this.onBack,
   });
 
   final RankingScope scope;
@@ -35,6 +36,9 @@ class RankingsHeader extends StatelessWidget {
   final ValueChanged<RankingCategory> onCategoryChanged;
   final VoidCallback? onFilter;
   final void Function(BuildContext anchorContext)? onShare;
+
+  /// The Back arrow of a phone, where Rankings opens from the drawer.
+  final VoidCallback? onBack;
 
   /// The pill row's height at the ambient text scale: the pill (36 dp, or
   /// its label's line when that is taller) in its 48 dp target, plus the
@@ -76,6 +80,7 @@ class RankingsHeader extends StatelessWidget {
     return AppTopBar.sliver(
       style: AppTopBarStyle.primary,
       title: 'Rankings',
+      onBack: onBack,
       actions: [
         if (onShare != null)
           Builder(

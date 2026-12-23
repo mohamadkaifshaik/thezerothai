@@ -398,10 +398,6 @@ abstract final class AppTextStyles {
   static TextStyle dzButtonS(ThemeData t) =>
       _dz(t, _b, 14, FontWeight.w700, line: 20);
 
-  /// Badge ("Author", counts): Inter 11/700.
-  static TextStyle dzBadge(ThemeData t) =>
-      _dz(t, _b, 11, FontWeight.w700, line: 14);
-
   /// The accented part of a display headline, in the accent text colour
   /// (tealText on light, tealElectric on dark; AA at any size). [size] is one
   /// of [AppTypeTokens.displaySizes].

@@ -15,7 +15,7 @@ export '../shell/app_nav_destination.dart';
 
 /// Adaptive shell used by every top-level, authenticated screen:
 ///
-/// - `< 600dp` (phone): the [AppFloatingBottomBar] (icons only) floating over the
+/// - `< 600dp` (phone): the [AppFloatingBottomBar] floating over the
 ///   body as a pill, the avatar [drawer]
 ///   (opened from the screen's top bar through an [AppShellScope]) and the
 ///   page's floating button ([fab]), which drops to the corner while the bar
@@ -319,9 +319,15 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   Widget _narrow(BuildContext context) {
     // The bar leaves out the rail-only destinations; indexes are translated
     // both ways (the selection of a rail-only one is "none").
-    final bar = <int>[
+    final primary = <int>[
       for (var i = 0; i < widget.destinations.length; i++)
         if (widget.destinations[i].group == AppNavGroup.primary) i,
+    ];
+    final bar = <int>[
+      for (final i in primary)
+        if (!widget.destinations[i].barLast) i,
+      for (final i in primary)
+        if (widget.destinations[i].barLast) i,
     ];
     final selected = widget.selectedIndex == null
         ? -1

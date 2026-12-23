@@ -328,7 +328,8 @@ void main() {
 
     expect(path, AppRouter.messagesPath);
     expect(find.byType(ConversationsScreen), findsOneWidget);
-    expect(find.text('Messages'), findsOneWidget);
+    // The page's title, and its name in the phone bar.
+    expect(find.text('Messages'), findsNWidgets(2));
     expect(find.text('hello from a'), findsOneWidget);
     expect(find.text('Message requests'), findsOneWidget);
     verify(() => repo.refreshConversations(Folder.FOLDER_INBOX)).called(1);

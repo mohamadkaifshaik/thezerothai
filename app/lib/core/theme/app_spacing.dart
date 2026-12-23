@@ -475,7 +475,7 @@ abstract final class AppSize {
   static const double floatingNavHeight = 64;
   static const double floatingNavInset = 16;
   static const double floatingNavBottom = 14;
-  static const double floatingNavItem = 50;
+  static const double floatingNavIcon = 23;
 
   /// The compose button's gap above the floating bar (artboards: FAB
   /// `bottom: 96px` = 64 + 14 + 18).

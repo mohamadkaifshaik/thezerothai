@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:dzeroth/features/home/presentation/widgets/home_notifications_button.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -25,6 +24,7 @@ import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.d
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/features/timeline/presentation/widgets/new_posts_pill.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as communities_pb;
@@ -46,9 +46,6 @@ import '../../../support/fakes/fake_transport.dart';
 import '../../../support/rigs/theme_harness.dart';
 import '../../../support/fixtures/timeline_fixtures.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
-
-import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
@@ -258,42 +255,15 @@ void main() {
       // The pinned tabs are built labels in the (scrolling) bar.
       expect(find.text('Friends', skipOffstage: false), findsOneWidget);
       expect(find.text('Mutuals', skipOffstage: false), findsOneWidget);
-      // The round 44 dp disc in the phone's top bar, inside a 48 dp hit
-      // area. Wide layouts have Notifications in the rail instead (P2-1).
-      final plus = find.byUiTooltip('Notifications');
-      if (env.size.width >= 600) {
-        expect(find.byType(HomeNotificationsButton), findsNothing);
-        return;
-      }
-      expect(plus, findsOneWidget);
-      expect(tester.getSize(plus), const Size.square(AppHeaderTokens.action));
+      // Alerts has its place in the phone bar and the rail. Wide layouts
+      // lead to where tabs are pinned.
+      expect(find.byUiTooltip('Notifications'), findsNothing);
       expect(
-        tapAreaOf(tester, plus).size,
-        const Size.square(AppSpacing.minTapTarget),
-      );
-      expect(
-        find.descendant(
-          of: find.byType(AppTabBar),
-          matching: find.byType(HomeNotificationsButton),
-        ),
-        findsNothing,
+        find.byUiTooltip('Manage pinned tabs'),
+        env.size.width >= 600 ? findsOneWidget : findsNothing,
       );
       expect(find.text('post 3'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
-
-    testWidgets('the notifications button is the shared header action '
-        '(AppRoundAction) in both themes', (tester) async {
-      for (final brightness in Brightness.values) {
-        await openHome(tester, brightness: brightness);
-        expect(
-          find.descendant(
-            of: find.byType(HomeNotificationsButton),
-            matching: find.byType(AppRoundAction),
-          ),
-          findsOneWidget,
-        );
-      }
-    });
 
     testWidgets('pull to refresh refreshes the tab on screen', (tester) async {
       await openHome(tester);
@@ -311,6 +281,32 @@ void main() {
       verify(() => timeline.refresh(friends)).called(1);
       verifyNever(() => timeline.refresh(home));
     });
+
+    for (final width in [390.0, 800.0]) {
+      testWidgets('at ${width.toInt()} dp "Show 1 new post" stands right under '
+          'the tabs, also after a scroll', (tester) async {
+        final old = snapshotOf(List.generate(24, (i) => 24 - i));
+        when(() => timeline.cached(home)).thenAnswer((_) async => old);
+        when(
+          () => timeline.refresh(home),
+        ).thenAnswer((_) async => snapshotOf(List.generate(25, (i) => 25 - i)));
+        await openHome(tester, size: Size(width, 844));
+
+        final button = find.byType(NewPostsPill);
+        final tabs = find.byType(AppTabBar);
+        double gap() =>
+            tester.getRect(button).top - tester.getRect(tabs).bottom;
+        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+
+        // Away and back: the header returns above the button.
+        final feed = find.byType(NestedScrollView);
+        await tester.drag(feed, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        await tester.drag(feed, const Offset(0, 300));
+        await tester.pumpAndSettle();
+        expect(gap(), closeTo(AppSpacing.sm, 1.5));
+      });
+    }
 
     testWidgets('no list timeline is asked for before its tab is opened', (
       tester,
@@ -543,8 +539,6 @@ void main() {
     testWidgets('arrow keys move across the tabs', (tester) async {
       await openHome(tester);
 
-      // The bar's Pinned timelines button comes first in focus order.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -553,7 +547,6 @@ void main() {
       expect(find.text('post 11'), findsOneWidget);
       // Each tab has its own bar (it scrolls with its feed), so focus starts
       // again with Tab in the newly shown one.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -681,13 +674,13 @@ void main() {
   });
 
   group('flags off: Home is as before and makes no Lists call', () {
-    testWidgets('lists off: only Following, nothing Lists is touched', (
+    testWidgets('lists off: one feed with no tabs, nothing Lists is touched', (
       tester,
     ) async {
       withFeatures(const {'posts'});
       await openHome(tester);
 
-      expect(find.text('Following'), findsOneWidget);
+      expect(find.byType(AppTabBar), findsNothing);
       expect(find.text('Friends', skipOffstage: false), findsNothing);
       expect(find.text('post 3'), findsOneWidget);
       expect(transport.calledProcedures, isEmpty);
@@ -844,15 +837,7 @@ void main() {
         scale: env.textScale,
       );
       expect(tester.takeException(), isNull);
-      // The bell is the phone's (wide layouts: the rail's Notifications).
-      if (env.size.width >= 600) return;
-      final plus = find.byUiTooltip('Notifications');
-      expect(plus, findsOneWidget);
-      expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));
-      expect(
-        tapAreaOf(tester, plus).width,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
+      expect(find.byType(AppTabBar), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     testWidgets('keyboard focus: after an arrow key switches tab the new tab '

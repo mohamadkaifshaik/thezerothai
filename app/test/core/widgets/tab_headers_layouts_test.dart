@@ -344,16 +344,24 @@ void main() {
               matching: find.byType(AppAvatar),
             );
             expect(avatar, findsOneWidget, reason: '${tab.name} avatar');
-            expect(
-              tester.getSize(avatar),
-              const Size.square(AppHeaderTokens.avatar),
-            );
-            // 16 dp from the screen edge.
-            expect(
-              tester.getRect(avatar).left - pane.left,
-              AppHeaderTokens.visualInset,
-            );
-            avatars[tab] = tester.getTopLeft(avatar);
+            if (tab == _Tab.home) {
+              // The brand header: the avatar ends it, 16 dp in.
+              expect(
+                pane.right - tester.getRect(avatar).right,
+                AppHeaderTokens.visualInset,
+              );
+            } else {
+              expect(
+                tester.getSize(avatar),
+                const Size.square(AppHeaderTokens.avatar),
+              );
+              // 16 dp from the screen edge.
+              expect(
+                tester.getRect(avatar).left - pane.left,
+                AppHeaderTokens.visualInset,
+              );
+              avatars[tab] = tester.getTopLeft(avatar);
+            }
           } else {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
@@ -362,10 +370,11 @@ void main() {
             of: bar(),
             matching: find.byType(AppRoundAction),
           );
-          // Wide Home has no bell: Notifications is in the rail (P2-1, W9).
+          // Home has no bell (Alerts is in the bar and on the rail); wide
+          // Home has "Manage pinned tabs".
           expect(
             actions,
-            tab == _Tab.home && !phone ? findsNothing : findsWidgets,
+            tab == _Tab.home && phone ? findsNothing : findsWidgets,
             reason: '${tab.name} actions',
           );
           for (final a in actions.evaluate()) {
@@ -383,7 +392,7 @@ void main() {
             );
           }
           // The title (Explore carries its search field instead; Home's
-          // phone title is the centred wordmark).
+          // phone title is the wordmark).
           if (tab != _Tab.explore && !(phone && tab == _Tab.home)) {
             final title = find.descendant(
               of: bar(),
@@ -526,17 +535,19 @@ void main() {
     });
   }
 
-  // The "N new posts" pill sits under the top bar and the pinned tab bar at
-  // every text scale.
+  // The "Show N new posts" button sits right under the headers at every text
+  // scale.
   for (final scale in [1.0, 1.3, 2.0]) {
     testWidgets('Home: the new-posts pill top clears the headers at text '
         'x$scale', (tester) async {
       await open(tester, _Tab.home, const Size(390, 844), textScale: scale);
-      final below = tester
-          .widget<TimelineFeedView>(find.byType(TimelineFeedView).first)
-          .newPostsPillTop;
+      // The place is in the feed's own box, wherever that starts.
+      final feed = find.byType(TimelineFeedView).first;
+      final button =
+          tester.getRect(feed).top +
+          tester.widget<TimelineFeedView>(feed).newPostsPillTop;
       final headersBottom = tester.getRect(find.byType(AppTabBar).first).bottom;
-      expect(below - AppSpacing.sm, closeTo(headersBottom, 1.0));
+      expect(button - AppSpacing.sm, closeTo(headersBottom, 1.0));
       expect(tester.takeException(), isNull);
     });
   }

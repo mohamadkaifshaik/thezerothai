@@ -136,7 +136,7 @@ final _pieces = <_Piece>[
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
     contrastPairs: (t) => [
       (AppColors.light.navBarUnselected, AppColors.light.navBarSurface),
-      (AppColors.light.navBarSelected, AppFloatingBottomBar.activePill),
+      (AppColors.light.navBarSelected, AppColors.light.navBarSurface),
     ],
   ),
   _Piece(

@@ -156,6 +156,8 @@ class ContextPaneRig {
     Widget Function(Widget app)? wrap,
     int pendingFollowRequests = 0,
     bool isProtected = false,
+    int unreadAlerts = 0,
+    int unreadMessages = 0,
   }) async {
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -185,9 +187,9 @@ class ContextPaneRig {
     addTearDown(trends.close);
     suggestions = SuggestionsCubit(repository: suggestionsRepository);
     addTearDown(suggestions.close);
-    final unread = UnreadBadgeCubit(0);
+    final unread = UnreadBadgeCubit(unreadAlerts);
     addTearDown(unread.close);
-    final messages = MessagesBadgeCubit();
+    final messages = MessagesBadgeCubit(unreadMessages);
     addTearDown(messages.close);
 
     Widget stub(String path) => Scaffold(

@@ -363,14 +363,14 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final pill = find.text('1 new post');
+          final pill = find.text('Show 1 new post');
           expect(pill, findsOneWidget);
           final bar = tester.getRect(find.byType(AppTabBar));
           expect(tester.getRect(pill).top, greaterThanOrEqualTo(bar.bottom));
 
           await tester.tap(pill);
           await tester.pumpAndSettle();
-          expect(find.text('1 new post'), findsNothing);
+          expect(find.text('Show 1 new post'), findsNothing);
           expect(find.text('post 31'), findsOneWidget);
         },
       );
