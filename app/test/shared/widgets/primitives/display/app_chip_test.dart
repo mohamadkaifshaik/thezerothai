@@ -267,4 +267,46 @@ void main() {
     );
     expect(visual.height, AppFilterPill.minHeight);
   });
+
+  testWidgets('the row brings the chosen pill into view, and moves nothing '
+      'around it', (tester) async {
+    final page = ScrollController(initialScrollOffset: 60);
+    addTearDown(page.dispose);
+    Widget app(int chosen) => MaterialApp(
+      theme: appLightTheme,
+      home: Scaffold(
+        body: SizedBox(
+          width: 240,
+          child: ListView(
+            controller: page,
+            children: [
+              AppFilterPillRow(
+                label: 'Kinds',
+                pills: [
+                  for (var i = 0; i < 6; i++)
+                    AppFilterPill(
+                      label: 'Kind number $i',
+                      selected: i == chosen,
+                      onPressed: () {},
+                    ),
+                ],
+              ),
+              const SizedBox(height: 2000),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(0));
+    await tester.pumpAndSettle();
+    expect(page.offset, 60);
+    await tester.pumpWidget(app(4));
+    await tester.pumpAndSettle();
+    final pill = tester.getRect(
+      find.text('Kind number 4', skipOffstage: false),
+    );
+    expect(pill.left, greaterThanOrEqualTo(0));
+    expect(pill.right, lessThanOrEqualTo(240));
+    expect(page.offset, 60);
+  });
 }

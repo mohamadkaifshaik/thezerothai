@@ -259,12 +259,15 @@ class _AppFilterPillRowState extends State<AppFilterPillRow> {
   void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
     final pill = _shown.currentContext;
     if (!mounted || pill == null) return;
-    // As little as it takes: a pill in view stays where it is.
+    // The row alone, never a page around it; and as little as it takes: a
+    // pill in view stays where it is.
+    final row = Scrollable.of(pill).position;
+    final box = pill.findRenderObject()!;
     for (final edge in const [
       ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     ]) {
-      Scrollable.ensureVisible(pill, alignmentPolicy: edge).ignore();
+      row.ensureVisible(box, alignmentPolicy: edge).ignore();
     }
   });
 
