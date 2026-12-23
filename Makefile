@@ -273,7 +273,7 @@ crypto-test:
 	@if command -v cargo-deny >/dev/null 2>&1; then \
 		(cd crypto && cargo deny check) && (cd app/rust && cargo deny --locked --config ../../crypto/deny.toml check); \
 	else \
-		echo "cargo-deny not installed locally; skipping (CI does not run it yet)"; \
+		echo "cargo-deny not installed locally; skipping (CI runs it)"; \
 	fi
 
 ## crypto-web: build the MLS wasm binding (crypto/dzmls_web) into app/web/mls/ and print its size. Needs the
