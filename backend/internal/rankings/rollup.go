@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	allScopes     = []Scope{ScopeDistrict, ScopeState, ScopeCountry, ScopeGlobal}
+	allScopes     = []Scope{ScopeCity, ScopeState, ScopeCountry, ScopeGlobal}
 	allWindows    = []Window{WindowWeek, WindowMonth}
 	allCategories = []Category{
 		CategoryAll,
@@ -162,7 +162,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		if _, out := disqualified[p.UID]; out {
 			continue
 		}
-		if p.OptedIn && p.DistrictCode != "" && p.StateCode != "" && p.CountryCode != "" {
+		if p.OptedIn && p.CityCode != "" && p.StateCode != "" && p.CountryCode != "" {
 			profByUID[p.UID] = p
 		}
 	}

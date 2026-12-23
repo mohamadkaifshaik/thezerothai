@@ -990,7 +990,7 @@ func uidScanCaseTable() map[string]uidScanCase {
 			return &beaconsv1.CheckInBeaconRequest{BeaconId: w.FBeacon, IdempotencyKey: uidScanKey("bcheckin")}
 		}},
 		rankingsv1connect.RankingServiceGetLeaderboardProcedure: {Phase: uidScanRead, Want: "ok", Build: func(_ *uidScanWorld, _ uidScanView) proto.Message {
-			return &rankingsv1.GetLeaderboardRequest{Scope: rankingsv1.RankingScope_RANKING_SCOPE_DISTRICT, GeoCode: "in.hyd", Window: rankingsv1.RankingWindow_RANKING_WINDOW_WEEK, Category: rankingsv1.RankingCategory_RANKING_CATEGORY_ALL}
+			return &rankingsv1.GetLeaderboardRequest{Scope: rankingsv1.RankingScope_RANKING_SCOPE_CITY, GeoCode: "in.hyd", Window: rankingsv1.RankingWindow_RANKING_WINDOW_WEEK, Category: rankingsv1.RankingCategory_RANKING_CATEGORY_ALL}
 		}},
 		rankingsv1connect.RankingServiceGetCreatorBreakdownProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &rankingsv1.GetCreatorBreakdownRequest{CreatorUserId: v.id(w.A), Window: rankingsv1.RankingWindow_RANKING_WINDOW_WEEK}

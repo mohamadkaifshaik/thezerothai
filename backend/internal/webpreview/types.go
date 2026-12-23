@@ -217,7 +217,7 @@ func (e LeaderboardEntryPreview) RankDelta() int32 {
 
 // LeaderboardPreview is the sanitized public view of a regional Top-10 board.
 type LeaderboardPreview struct {
-	Scope       string // "district" | "state" | "country"
+	Scope       string // "city" | "state" | "country"
 	GeoCode     string
 	RegionLabel string
 	Window      string // "week" | "month"
@@ -241,16 +241,16 @@ type CreatorRankPreview struct {
 	Window          string // "week" | "month"
 	PrimaryStrength string
 	Breakdown       ScoreBreakdown
-	DistrictRank    *ScopeRankPreview
+	CityRank        *ScopeRankPreview
 	StateRank       *ScopeRankPreview
 	CountryRank     *ScopeRankPreview
 	ActivePlan      *ActivePlanTeaser
 }
 
-// BestScopeRank returns the creator's highest-visibility ranked scope (District -> State -> Country).
+// BestScopeRank returns the creator's highest-visibility ranked scope (City -> State -> Country).
 func (c CreatorRankPreview) BestScopeRank() *ScopeRankPreview {
-	if c.DistrictRank != nil && c.DistrictRank.Rank > 0 {
-		return c.DistrictRank
+	if c.CityRank != nil && c.CityRank.Rank > 0 {
+		return c.CityRank
 	}
 	if c.StateRank != nil && c.StateRank.Rank > 0 {
 		return c.StateRank
@@ -258,8 +258,8 @@ func (c CreatorRankPreview) BestScopeRank() *ScopeRankPreview {
 	if c.CountryRank != nil && c.CountryRank.Rank > 0 {
 		return c.CountryRank
 	}
-	if c.DistrictRank != nil {
-		return c.DistrictRank
+	if c.CityRank != nil {
+		return c.CityRank
 	}
 	return c.CountryRank
 }

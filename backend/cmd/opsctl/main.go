@@ -32,6 +32,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/internal/waitlist"
@@ -112,6 +113,8 @@ type backends struct {
 	sleep func(ctx context.Context, d time.Duration) error
 	// waitlist serves `opsctl waitlist counts|export|mark-notified|remove` (pre-launch landing-page signups).
 	waitlist waitlist.Admin
+	// cityNames serves `opsctl rankings migrate-city`: the one-off rename of the stored district fields.
+	cityNames cityNameMigrator
 	// trends serves `trends hide|unhide|list`: search's store of trends/hidden.
 	trends search.TrendsStore
 	// lists serves `lists hide|restore` (security review M-4): the lists module's platform hide of one list.
@@ -270,6 +273,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		profiles:                 identityRepo,
 		trends:                   search.NewTrendsRepo(client),
 		waitlist:                 waitlist.NewFirestoreStore(client),
+		cityNames:                rankings.NewFirestoreRepo(client),
 		lists:                    lists.NewFirestoreRepo(client, nil, nil), // SetHidden and Get need no quota or idempotency store
 		beacons:                  beaconRepo,
 		beaconStats:              beaconRepo,
@@ -329,7 +333,7 @@ const usage = `usage:
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
   opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
                           produces any more; the read paths that accept it can go once this is 0 in every project)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + challengesUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + challengesUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + rankingsUsage + staffUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -347,6 +351,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if cmd == "waitlist" {
 		// `opsctl waitlist counts|export|mark-notified|remove ...`: its own flags, validated before anything is opened.
 		return waitlistCommand(ctx, rest, in, out, errOut, open, now)
+	}
+	if cmd == "rankings" {
+		// `opsctl rankings migrate-city ...`: its own flags, validated before anything is opened.
+		return rankingsCommand(ctx, rest, in, out, errOut, open)
 	}
 	if cmd == "staff" || cmd == "audit" {
 		// `opsctl staff <bootstrap|grant|revoke|list>` and `opsctl audit list`: their own flags (staff.go).

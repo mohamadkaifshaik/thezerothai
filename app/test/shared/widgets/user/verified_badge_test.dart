@@ -119,17 +119,13 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('brand badge is teal with a glow and label Verified brand '
+    testWidgets('brand badge is flat teal and label Verified brand '
         '(${brightness.name})', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpBadge(tester, VerifiedKind.brand, brightness: brightness);
       final glyph = icon(tester);
       expect(glyph.color, AppPalette.tealElectric);
-      expect(glyph.shadows, hasLength(1));
-      final glow = glyph.shadows!.single;
-      expect(glow.color, AppShadows.primaryGlowColor);
-      expect(glow.offset, Offset.zero);
-      expect(glow.blurRadius, AppIconSize.sm / 2);
+      expect(glyph.shadows ?? const <Shadow>[], isEmpty);
       expect(
         tester.getSemantics(find.byType(VerifiedBadge)),
         matchesSemantics(
@@ -176,10 +172,10 @@ void main() {
     expect(glyphs, [AppPalette.tealElectric, AppPhotoPanel.verified]);
   });
 
-  testWidgets('a given size scales the glyph and the glow', (tester) async {
+  testWidgets('a given size scales the glyph', (tester) async {
     await pumpBadge(tester, VerifiedKind.brand, size: 20);
     expect(tester.getSize(find.byType(VerifiedBadge)), const Size.square(20));
-    expect(icon(tester).shadows!.single.blurRadius, 10);
+    expect(icon(tester).size, 20);
   });
 
   group('tapping opens the sheet; Get Plus only when the viewer can upsell', () {

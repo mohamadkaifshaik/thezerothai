@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: dzeroth/rankings/v1/rankings.proto
 
-// Rankings: Regional Influencer Ranking System (District, State, Country Top 10) across Plans (beacons), Videos,
+// Rankings: Regional Influencer Ranking System (City, State, Country Top 10) across Plans (beacons), Videos,
 // Articles, and Posts/Media over rolling Weekly and Monthly windows.
 // Owner module: backend/internal/rankings.
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
@@ -39,23 +39,27 @@ type RankingScope int32
 
 const (
 	RankingScope_RANKING_SCOPE_UNSPECIFIED RankingScope = 0
-	RankingScope_RANKING_SCOPE_DISTRICT    RankingScope = 1
-	RankingScope_RANKING_SCOPE_STATE       RankingScope = 2
-	RankingScope_RANKING_SCOPE_COUNTRY     RankingScope = 3
-	RankingScope_RANKING_SCOPE_GLOBAL      RankingScope = 4
+	RankingScope_RANKING_SCOPE_CITY        RankingScope = 1
+	// Deprecated: Marked as deprecated in dzeroth/rankings/v1/rankings.proto.
+	RankingScope_RANKING_SCOPE_DISTRICT RankingScope = 1
+	RankingScope_RANKING_SCOPE_STATE    RankingScope = 2
+	RankingScope_RANKING_SCOPE_COUNTRY  RankingScope = 3
+	RankingScope_RANKING_SCOPE_GLOBAL   RankingScope = 4
 )
 
 // Enum value maps for RankingScope.
 var (
 	RankingScope_name = map[int32]string{
 		0: "RANKING_SCOPE_UNSPECIFIED",
-		1: "RANKING_SCOPE_DISTRICT",
+		1: "RANKING_SCOPE_CITY",
+		// Duplicate value: 1: "RANKING_SCOPE_DISTRICT",
 		2: "RANKING_SCOPE_STATE",
 		3: "RANKING_SCOPE_COUNTRY",
 		4: "RANKING_SCOPE_GLOBAL",
 	}
 	RankingScope_value = map[string]int32{
 		"RANKING_SCOPE_UNSPECIFIED": 0,
+		"RANKING_SCOPE_CITY":        1,
 		"RANKING_SCOPE_DISTRICT":    1,
 		"RANKING_SCOPE_STATE":       2,
 		"RANKING_SCOPE_COUNTRY":     3,
@@ -976,7 +980,7 @@ func (x *GetCreatorBreakdownResponse) GetRegionLabel() string {
 
 type SetRankingRegionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to district/state/country.
+	// Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to city/state/country.
 	AreaId         string `protobuf:"bytes,1,opt,name=area_id,json=areaId,proto3" json:"area_id,omitempty"`
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -1356,13 +1360,14 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\x0e2&.dzeroth.rankings.v1.ContentSignalKindR\x04kind\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"9\n" +
 	"\x1bRecordContentSignalResponse\x12\x1a\n" +
-	"\brecorded\x18\x01 \x01(\bR\brecorded*\x97\x01\n" +
+	"\brecorded\x18\x01 \x01(\bR\brecorded*\xb7\x01\n" +
 	"\fRankingScope\x12\x1d\n" +
-	"\x19RANKING_SCOPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16RANKING_SCOPE_DISTRICT\x10\x01\x12\x17\n" +
+	"\x19RANKING_SCOPE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12RANKING_SCOPE_CITY\x10\x01\x12\x1e\n" +
+	"\x16RANKING_SCOPE_DISTRICT\x10\x01\x1a\x02\b\x01\x12\x17\n" +
 	"\x13RANKING_SCOPE_STATE\x10\x02\x12\x19\n" +
 	"\x15RANKING_SCOPE_COUNTRY\x10\x03\x12\x18\n" +
-	"\x14RANKING_SCOPE_GLOBAL\x10\x04*b\n" +
+	"\x14RANKING_SCOPE_GLOBAL\x10\x04\x1a\x02\x10\x01*b\n" +
 	"\rRankingWindow\x12\x1e\n" +
 	"\x1aRANKING_WINDOW_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13RANKING_WINDOW_WEEK\x10\x01\x12\x18\n" +

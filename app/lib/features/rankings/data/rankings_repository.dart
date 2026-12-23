@@ -116,7 +116,7 @@ class ApiRankingsRepository implements RankingsRepository {
   });
 
   static pb.RankingScope _toProtoScope(RankingScope s) => switch (s) {
-    RankingScope.district => pb.RankingScope.RANKING_SCOPE_DISTRICT,
+    RankingScope.city => pb.RankingScope.RANKING_SCOPE_CITY,
     RankingScope.state => pb.RankingScope.RANKING_SCOPE_STATE,
     RankingScope.global => pb.RankingScope.RANKING_SCOPE_GLOBAL,
     RankingScope.country => pb.RankingScope.RANKING_SCOPE_COUNTRY,
@@ -126,7 +126,7 @@ class ApiRankingsRepository implements RankingsRepository {
     pb.RankingScope.RANKING_SCOPE_STATE => RankingScope.state,
     pb.RankingScope.RANKING_SCOPE_GLOBAL => RankingScope.global,
     pb.RankingScope.RANKING_SCOPE_COUNTRY => RankingScope.country,
-    _ => RankingScope.district,
+    _ => RankingScope.city,
   };
 
   static pb.RankingWindow _toProtoWindow(RankingWindow w) => switch (w) {

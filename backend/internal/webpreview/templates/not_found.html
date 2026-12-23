@@ -1,10 +1,9 @@
 {{define "not_found_body"}}
-<article class="card" style="text-align:center; padding:36px 24px;">
-  <span class="pill" style="margin-bottom:12px;">Preview Unavailable</span>
-  <h1 class="h1">This link isn't publicly available</h1>
-  <p style="color:var(--ink-muted); font-size:15px; max-width:440px; margin:8px auto 22px;">
-    It may have been removed, belong to a private account or members-only community, or require signing in to Dzeroth.
-  </p>
-  <a class="btn btn-primary" href="/welcome">Open Dzeroth</a>
-</article>
+<svg class="orbit" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="78" stroke-opacity=".55"/><circle cx="150" cy="150" r="146" stroke-opacity=".3" stroke-dasharray="6 9"/><circle cx="150" cy="150" r="10" fill="#19D3BE" stroke="none"/></svg>
+<h1 class="h1">This link isn't public</h1>
+<p class="lead">It may have been removed, or belong to a private account or a members-only community. If it was shared with you, sign in to see it.</p>
+<div class="cta">
+  <a class="btn btn-primary btn-block" href="/welcome">Sign in</a>
+  <a class="btn btn-outline btn-block" href="/">What is Dzeroth?</a>
+</div>
 {{end}}

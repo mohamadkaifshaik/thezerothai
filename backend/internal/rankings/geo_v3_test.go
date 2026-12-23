@@ -14,19 +14,19 @@ func TestGeoResolver_StatesComeFromTheCatalogue(t *testing.T) {
 	}
 	geo := NewGeoResolver(cat)
 	for id, want := range map[string]GeoHierarchy{
-		"in.ncr.gurugram":   {DistrictCode: "in.gurugram", StateCode: "IN-HR", StateName: "Haryana"},
-		"in.gurugram":       {DistrictCode: "in.gurugram", StateCode: "IN-HR", StateName: "Haryana"},
-		"in.ncr.noida":      {DistrictCode: "in.noida", StateCode: "IN-UP", StateName: "Uttar Pradesh"},
-		"in.newdelhi":       {DistrictCode: "in.ncr", StateCode: "IN-DL", StateName: "Delhi"},
-		"in.ncr.saket":      {DistrictCode: "in.ncr", StateCode: "IN-DL", StateName: "Delhi"},
-		"in.hyd.gachibowli": {DistrictCode: "in.hyd", StateCode: "IN-TG", StateName: "Telangana"},
+		"in.ncr.gurugram":   {CityCode: "in.gurugram", StateCode: "IN-HR", StateName: "Haryana"},
+		"in.gurugram":       {CityCode: "in.gurugram", StateCode: "IN-HR", StateName: "Haryana"},
+		"in.ncr.noida":      {CityCode: "in.noida", StateCode: "IN-UP", StateName: "Uttar Pradesh"},
+		"in.newdelhi":       {CityCode: "in.ncr", StateCode: "IN-DL", StateName: "Delhi"},
+		"in.ncr.saket":      {CityCode: "in.ncr", StateCode: "IN-DL", StateName: "Delhi"},
+		"in.hyd.gachibowli": {CityCode: "in.hyd", StateCode: "IN-TG", StateName: "Telangana"},
 	} {
 		h, err := geo.ResolveArea(id)
 		if err != nil {
 			t.Fatalf("ResolveArea(%s): %v", id, err)
 		}
-		if h.DistrictCode != want.DistrictCode || h.StateCode != want.StateCode || h.StateName != want.StateName || h.CountryCode != "IN" {
-			t.Errorf("ResolveArea(%s) = %+v, want city %s state %s (%s)", id, h, want.DistrictCode, want.StateCode, want.StateName)
+		if h.CityCode != want.CityCode || h.StateCode != want.StateCode || h.StateName != want.StateName || h.CountryCode != "IN" {
+			t.Errorf("ResolveArea(%s) = %+v, want city %s state %s (%s)", id, h, want.CityCode, want.StateCode, want.StateName)
 		}
 	}
 	// Retired ids resolve (stored profiles re-bucket) but can never be picked.
@@ -38,7 +38,7 @@ func TestGeoResolver_StatesComeFromTheCatalogue(t *testing.T) {
 	if lbl, ok := geo.LabelFor(ScopeState, "in-hr"); !ok || lbl != "Haryana" {
 		t.Errorf("LabelFor(state, in-hr) = %q, %v", lbl, ok)
 	}
-	if lbl, ok := geo.LabelFor(ScopeDistrict, "in.ncr"); !ok || lbl != "Delhi" {
+	if lbl, ok := geo.LabelFor(ScopeCity, "in.ncr"); !ok || lbl != "Delhi" {
 		t.Errorf("LabelFor(city, in.ncr) = %q, %v", lbl, ok)
 	}
 }
@@ -48,9 +48,9 @@ func TestGeoResolver_StatesComeFromTheCatalogue(t *testing.T) {
 func TestRollup_RebucketsProfilesFromTheCatalogue(t *testing.T) {
 	repo := newMemRepo()
 	repo.profiles["u1"] = RankingProfile{UID: "u1", OptedIn: true, AreaID: "in.ncr.gurugram",
-		CountryCode: "IN", StateCode: "IN-DL", StateName: "Delhi", DistrictCode: "in.ncr", DistrictName: "Delhi NCR"}
+		CountryCode: "IN", StateCode: "IN-DL", StateName: "Delhi", CityCode: "in.ncr", CityName: "Delhi NCR"}
 	repo.profiles["u2"] = RankingProfile{UID: "u2", OptedIn: true, // pre-v3 profile without an area id, on a retired city
-		CountryCode: "IN", StateCode: "IN-DL", DistrictCode: "in.newdelhi"}
+		CountryCode: "IN", StateCode: "IN-DL", CityCode: "in.newdelhi"}
 	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 	at := svc.now()
@@ -70,16 +70,16 @@ func TestRollup_RebucketsProfilesFromTheCatalogue(t *testing.T) {
 		}
 		return uids
 	}
-	if got := board(ScopeDistrict, "in.gurugram"); len(got) != 1 || got[0] != "u1" {
+	if got := board(ScopeCity, "in.gurugram"); len(got) != 1 || got[0] != "u1" {
 		t.Errorf("Gurugram board = %v, want [u1]", got)
 	}
 	if got := board(ScopeState, "IN-HR"); len(got) != 1 || got[0] != "u1" {
 		t.Errorf("Haryana board = %v, want [u1]", got)
 	}
-	if got := board(ScopeDistrict, "in.ncr"); len(got) != 1 || got[0] != "u2" {
+	if got := board(ScopeCity, "in.ncr"); len(got) != 1 || got[0] != "u2" {
 		t.Errorf("Delhi board = %v, want [u2] (in.newdelhi folds into in.ncr)", got)
 	}
-	if got := board(ScopeDistrict, "in.newdelhi"); len(got) != 0 {
+	if got := board(ScopeCity, "in.newdelhi"); len(got) != 0 {
 		t.Errorf("the retired in.newdelhi board must not be written, got %v", got)
 	}
 

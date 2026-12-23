@@ -25,14 +25,14 @@ class _FakeRankingsRepository implements RankingsRepository {
   }) async {
     getCalls++;
     final label = switch (scope) {
-      RankingScope.district => 'Hyderabad',
+      RankingScope.city => 'Hyderabad',
       RankingScope.state => 'Telangana',
       RankingScope.country => 'India',
       RankingScope.global => 'Global',
     };
     return LeaderboardData(
       scope: scope,
-      geoCode: scope == RankingScope.district ? 'in.hyd' : 'IN-TG',
+      geoCode: scope == RankingScope.city ? 'in.hyd' : 'IN-TG',
       regionLabel: label,
       window: window,
       category: category,

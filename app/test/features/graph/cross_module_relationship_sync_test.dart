@@ -74,7 +74,7 @@ LeaderboardEntry _entry(int rank, String uid) => LeaderboardEntry(
 void main() {
   setUpAll(() {
     registerFallbackValue(Folder.FOLDER_INBOX);
-    registerFallbackValue(RankingScope.district);
+    registerFallbackValue(RankingScope.city);
     registerFallbackValue(RankingWindow.week);
     registerFallbackValue(RankingCategory.all);
     registerFallbackValue(pb.NearbyScope.NEARBY_SCOPE_AREA);
@@ -244,7 +244,7 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => LeaderboardData(
-          scope: RankingScope.district,
+          scope: RankingScope.city,
           geoCode: 'g',
           regionLabel: 'G',
           window: RankingWindow.week,

@@ -40,8 +40,8 @@ func TestGetLeaderboard_FailsClosedAndSkipsMissingProfiles(t *testing.T) {
 
 	// Seed a board with u1 (active) and u2 (missing from directory).
 	boardKey := BoardKey(ScopeCountry, DefaultCountryCode, WindowWeek, CategoryAll)
-	repo.profiles["u1"] = RankingProfile{UID: "u1", OptedIn: true, CountryCode: DefaultCountryCode, StateCode: "IN-TG", DistrictCode: "in.hyd"}
-	repo.profiles["u2"] = RankingProfile{UID: "u2", OptedIn: true, CountryCode: DefaultCountryCode, StateCode: "IN-TG", DistrictCode: "in.hyd"}
+	repo.profiles["u1"] = RankingProfile{UID: "u1", OptedIn: true, CountryCode: DefaultCountryCode, StateCode: "IN-TG", CityCode: "in.hyd"}
+	repo.profiles["u2"] = RankingProfile{UID: "u2", OptedIn: true, CountryCode: DefaultCountryCode, StateCode: "IN-TG", CityCode: "in.hyd"}
 	repo.snapshots[boardKey] = BoardSnapshot{
 		BoardKey: boardKey,
 		Scope:    ScopeCountry,

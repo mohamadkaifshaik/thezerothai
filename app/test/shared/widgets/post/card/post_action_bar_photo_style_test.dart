@@ -86,25 +86,25 @@ void main() {
     expect(count.style?.fontSize, 13);
   });
 
-  testWidgets('liked rose, reposted teal, bookmarked amber and filled', (
+  testWidgets('liked rose, reposted teal, bookmarked teal and filled', (
     tester,
   ) async {
     await _pump(tester, liked: true, reposted: true, bookmarked: true);
-    expect(_icon(tester, DzIcons.like).color, AppPalette.roseOnDark);
+    expect(_icon(tester, DzIcons.like).color, AppPalette.rose);
     expect(_icon(tester, DzIcons.like).fill, 1);
     expect(_icon(tester, DzIcons.repost).color, AppPalette.tealElectric);
-    expect(_icon(tester, DzIcons.save).color, AppPalette.amberOnDark);
+    expect(_icon(tester, DzIcons.save).color, AppPalette.tealElectric);
     expect(findDz(DzIcons.save, filled: false), findsNothing);
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('the bookmarked colour is amber on the panel and the theme\'s '
+    testWidgets('the bookmarked colour is teal on the panel and the theme\'s '
         'pair on the feed (${brightness.name})', (tester) async {
       await _pump(tester, bookmarked: true, brightness: brightness);
       // The photo viewer's dark panel: the dark pair whatever the theme.
       expect(_icon(tester, DzIcons.save).color, AppPhotoPanel.bookmarked);
-      expect(AppPhotoPanel.bookmarked, AppPalette.amberOnDark);
-      // The feed's row: the theme's pair (deep amber on light).
+      expect(AppPhotoPanel.bookmarked, AppPalette.tealElectric);
+      // The feed's row: the theme's pair (deep teal on light).
       await _pump(
         tester,
         style: PostActionBarStyle.feed,

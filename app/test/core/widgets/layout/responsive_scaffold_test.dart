@@ -1234,7 +1234,7 @@ void main() {
           }
         });
 
-        testWidgets('$w $b: the compose control is the gradient primary with '
+        testWidgets('$w $b: the compose control is the teal primary with '
             'a navy label that reads on both gradient stops', (tester) async {
           var composed = 0;
           await _pump(
@@ -1263,8 +1263,8 @@ void main() {
               find.descendant(of: pill, matching: find.byType(Ink)),
             );
             final box = ink.decoration! as BoxDecoration;
-            expect(box.gradient, colors.primaryFillGradient);
-            expect(box.gradient, AppGradients.primaryButton);
+            expect(box.color, colors.primaryFill);
+            expect(box.gradient, isNull);
             expect(box.boxShadow, AppShadows.primaryGlow);
             label = painted(tester, find.text('Post')).color!;
             expect(find.byType(FilledButton), findsNothing);
@@ -1277,13 +1277,13 @@ void main() {
                   (w) =>
                       w is DecoratedBox &&
                       w.decoration is ShapeDecoration &&
-                      (w.decoration as ShapeDecoration).gradient != null,
+                      (w.decoration as ShapeDecoration).shadows != null,
                 ),
               ),
             );
             final shape = fill.decoration as ShapeDecoration;
             expect(shape.shape, const CircleBorder());
-            expect(shape.gradient, colors.primaryFillGradient);
+            expect(shape.color, colors.primaryFill);
             expect(shape.shadows, AppShadows.primaryGlow);
             expectSize(
               tester,
@@ -1294,13 +1294,10 @@ void main() {
             label = painted(tester, glyph).color!;
           }
           expect(label, colors.primaryFillLabel);
-          for (final stop in colors.primaryFillGradient.colors) {
-            expect(
-              contrast(label, stop),
-              greaterThanOrEqualTo(4.5),
-              reason: 'label on $stop',
-            );
-          }
+          expect(
+            contrast(label, colors.primaryFill),
+            greaterThanOrEqualTo(4.5),
+          );
 
           await tester.tap(find.byTooltip('New post'));
           expect(composed, 1);
@@ -1586,13 +1583,13 @@ void main() {
             (w) =>
                 w is DecoratedBox &&
                 w.decoration is ShapeDecoration &&
-                (w.decoration as ShapeDecoration).gradient != null,
+                (w.decoration as ShapeDecoration).shadows != null,
           ),
         ),
       );
       expect(
-        (fill.decoration as ShapeDecoration).gradient,
-        AppColors.light.primaryFillGradient,
+        (fill.decoration as ShapeDecoration).color,
+        AppColors.light.primaryFill,
       );
       expectSize(
         tester,

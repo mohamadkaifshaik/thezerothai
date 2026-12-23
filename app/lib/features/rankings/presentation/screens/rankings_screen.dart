@@ -31,7 +31,7 @@ import '../widgets/rank_row_card.dart';
 import '../widgets/rankings_header.dart';
 import '../widgets/your_rank_bar.dart';
 
-/// Regional Influencer Ranking System screen (District, State, Country Top 10).
+/// Regional Influencer Ranking System screen (City, State, Country Top 10).
 ///
 /// Responsive behavior:
 /// - **Phone (`<600dp`)**: single column + sticky Your Rank bar + modal bottom
@@ -544,7 +544,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         ? data!.regionLabel
         : state.browseLabel;
     final wider = switch (state.scope) {
-      RankingScope.district => RankingScope.state,
+      RankingScope.city => RankingScope.state,
       RankingScope.state => RankingScope.country,
       RankingScope.country => RankingScope.global,
       RankingScope.global => null,

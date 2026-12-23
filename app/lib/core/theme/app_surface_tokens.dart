@@ -24,13 +24,13 @@ abstract final class AppPickerLayout {
 }
 
 /// A post's active actions on dark surfaces (the dark theme and both
-/// viewers' black panels): a warm rose like, the brand's Electric Teal
-/// repost and an amber bookmark. Light surfaces use the deeper pairs on
-/// [AppColors] (`like`, `repost`, `bookmark`), so every state clears 3:1.
+/// viewers' black panels): a Rose Red like, and the brand's Electric Teal for
+/// repost and bookmark. Light surfaces use the deeper teal on [AppColors]
+/// (`repost`, `bookmark`), so every state clears 3:1.
 abstract final class AppEngagement {
-  static const Color liked = AppPalette.roseOnDark;
+  static const Color liked = AppPalette.rose;
   static const Color reposted = AppPalette.tealElectric;
-  static const Color bookmarked = AppPalette.amberOnDark;
+  static const Color bookmarked = AppPalette.tealElectric;
 }
 
 /// The photo viewer's bottom panel, as X's phone app draws it over black

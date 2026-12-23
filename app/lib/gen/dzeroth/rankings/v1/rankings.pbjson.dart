@@ -25,18 +25,25 @@ const RankingScope$json = {
   '1': 'RankingScope',
   '2': [
     {'1': 'RANKING_SCOPE_UNSPECIFIED', '2': 0},
-    {'1': 'RANKING_SCOPE_DISTRICT', '2': 1},
+    {'1': 'RANKING_SCOPE_CITY', '2': 1},
+    {
+      '1': 'RANKING_SCOPE_DISTRICT',
+      '2': 1,
+      '3': {'1': true},
+    },
     {'1': 'RANKING_SCOPE_STATE', '2': 2},
     {'1': 'RANKING_SCOPE_COUNTRY', '2': 3},
     {'1': 'RANKING_SCOPE_GLOBAL', '2': 4},
   ],
+  '3': {'2': true},
 };
 
 /// Descriptor for `RankingScope`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List rankingScopeDescriptor = $convert.base64Decode(
-    'CgxSYW5raW5nU2NvcGUSHQoZUkFOS0lOR19TQ09QRV9VTlNQRUNJRklFRBAAEhoKFlJBTktJTk'
-    'dfU0NPUEVfRElTVFJJQ1QQARIXChNSQU5LSU5HX1NDT1BFX1NUQVRFEAISGQoVUkFOS0lOR19T'
-    'Q09QRV9DT1VOVFJZEAMSGAoUUkFOS0lOR19TQ09QRV9HTE9CQUwQBA==');
+    'CgxSYW5raW5nU2NvcGUSHQoZUkFOS0lOR19TQ09QRV9VTlNQRUNJRklFRBAAEhYKElJBTktJTk'
+    'dfU0NPUEVfQ0lUWRABEh4KFlJBTktJTkdfU0NPUEVfRElTVFJJQ1QQARoCCAESFwoTUkFOS0lO'
+    'R19TQ09QRV9TVEFURRACEhkKFVJBTktJTkdfU0NPUEVfQ09VTlRSWRADEhgKFFJBTktJTkdfU0'
+    'NPUEVfR0xPQkFMEAQaAhAB');
 
 @$core.Deprecated('Use rankingWindowDescriptor instead')
 const RankingWindow$json = {

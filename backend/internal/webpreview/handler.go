@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -276,6 +277,10 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 	// Regional Top-10 leaderboard: /rankings/<scope>/<geo>/<window>/<category>
 	if len(parts) == 4 {
 		scope, geo, win, cat := parts[0], parts[1], parts[2], parts[3]
+		if scope == "district" { // the City tier's old name: links shared before the rename
+			http.Redirect(w, r, "/rankings/city/"+url.PathEscape(geo)+"/"+url.PathEscape(win)+"/"+url.PathEscape(cat), http.StatusMovedPermanently)
+			return
+		}
 		lb, err := h.rankings.GetPublicLeaderboard(r.Context(), scope, geo, win, cat)
 		if err != nil || lb == nil {
 			if err != nil && !errors.Is(err, ErrNotFound) {
@@ -403,7 +408,7 @@ func (h *Handler) renderHTML(w http.ResponseWriter, r *http.Request, status int,
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https:; media-src 'self' https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https:; media-src 'self' https://storage.googleapis.com; base-uri 'none'; frame-ancestors 'none'")
 	if status == http.StatusOK {
 		w.Header().Set("Cache-Control", "public, max-age=60, s-maxage=300")
 	} else {

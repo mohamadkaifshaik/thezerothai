@@ -270,7 +270,7 @@ class AppRouter {
   static String planPeoplePath(String beaconId) =>
       '${planPath(beaconId)}/people';
   static String planEditPath(String beaconId) => '${planPath(beaconId)}/edit';
-  // Regional Influencer Rankings (District / State / Country Top 10).
+  // Regional Influencer Rankings (City / State / Country Top 10).
   static const rankingsPath = '/rankings';
 
   /// Shareable regional leaderboard route (no uid or publicId).
@@ -421,8 +421,10 @@ class AppRouter {
     RegExp(r'^/post/\d{19}$'),
     RegExp(r'^/post/\d{19}/photo/[1-4]$'),
     RegExp(r'^/compose/reply/\d{19}$'),
+    // `district` is the City tier's old name: links shared before the rename
+    // still open.
     RegExp(
-      r'^/rankings/(?:district|state|country)/[A-Za-z0-9._-]+/(?:week|month)/(?:all|plans|videos|articles|posts)$',
+      r'^/rankings/(?:city|district|state|country)/[A-Za-z0-9._-]+/(?:week|month)/(?:all|plans|videos|articles|posts)$',
     ),
     RegExp(r'^/rankings/creator/[A-Za-z0-9_]{3,15}(?:/(?:week|month))?$'),
     // A uid is Firebase's alphanumeric id. No `%`: `%2F` and `%0D%0A` never

@@ -67,7 +67,7 @@ func rollupFixture(t *testing.T, minCreators int, points []int) (*Service, *memR
 	at := svc.now()
 	for i, pts := range points {
 		uid := fmt.Sprintf("c%02d", i)
-		repo.profiles[uid] = RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", DistrictName: "Hyderabad"}
+		repo.profiles[uid] = RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", CityName: "Hyderabad"}
 		for j := 0; j < pts/int(PointsPostLike); j++ {
 			if err := svc.RecordEngagement(ctx, EngagementInput{CreatorUID: uid, ActorUID: fmt.Sprintf("fan%d", j), ContentID: fmt.Sprintf("p-%s-%d", uid, j), Kind: EventPostLike, At: at}); err != nil {
 				t.Fatal(err)
@@ -78,7 +78,7 @@ func rollupFixture(t *testing.T, minCreators int, points []int) (*Service, *memR
 }
 
 func hydWeek(repo *memRepo) BoardSnapshot {
-	return repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]
+	return repo.snapshots[BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll)]
 }
 
 func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
@@ -87,7 +87,7 @@ func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]; ok {
+	if _, ok := repo.snapshots[BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll)]; ok {
 		t.Fatal("a board with 2 scored creators was created")
 	}
 	for k, d := range repo.userRanks {
@@ -95,7 +95,7 @@ func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
 			t.Fatalf("rank %d stored for an unpublished board (%s)", d.Rank, k)
 		}
 	}
-	lb, err := svc.GetLeaderboard(ctx, "c00", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	lb, err := svc.GetLeaderboard(ctx, "c00", ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
 	}
 
 	// A third creator with points publishes it.
-	repo.profiles["c09"] = RankingProfile{UID: "c09", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd"}
+	repo.profiles["c09"] = RankingProfile{UID: "c09", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd"}
 	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "c09", ActorUID: "fanx", ContentID: "px", Kind: EventPostLike, At: svc.now()})
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
@@ -278,14 +278,14 @@ func TestGetLeaderboard_ReadsNoDailyDocsAfterARollup(t *testing.T) {
 	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4, 2})
 	ctx := context.Background()
 	// c03 is opted in with no points at all.
-	repo.profiles["c03"] = RankingProfile{UID: "c03", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd"}
+	repo.profiles["c03"] = RankingProfile{UID: "c03", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd"}
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
 	}
 	repo.dailyReads, repo.userRankReads = 0, 0
 	for _, uid := range []string{"c00", "c03"} {
 		for _, cat := range allCategories {
-			lb, err := svc.GetLeaderboard(ctx, uid, ScopeDistrict, "", WindowMonth, cat)
+			lb, err := svc.GetLeaderboard(ctx, uid, ScopeCity, "", WindowMonth, cat)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -301,8 +301,8 @@ func TestGetLeaderboard_ReadsNoDailyDocsAfterARollup(t *testing.T) {
 		t.Fatalf("rank doc reads = %d, want one per request", repo.userRankReads)
 	}
 	// A creator who opted in after the run sums only the days since: today.
-	repo.profiles["c04"] = RankingProfile{UID: "c04", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", RegionSince: ISTDay(svc.now())}
-	if _, err := svc.GetLeaderboard(ctx, "c04", ScopeDistrict, "", WindowMonth, CategoryAll); err != nil {
+	repo.profiles["c04"] = RankingProfile{UID: "c04", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", CityCode: "in.hyd", RegionSince: ISTDay(svc.now())}
+	if _, err := svc.GetLeaderboard(ctx, "c04", ScopeCity, "", WindowMonth, CategoryAll); err != nil {
 		t.Fatal(err)
 	}
 	if repo.dailyReads != 1 {

@@ -39,7 +39,7 @@ type PublicLeaderboard struct {
 	UpdatedAt   time.Time
 }
 
-// PublicScopeRank is a creator's rank in one geographic tier (district, state, or country).
+// PublicScopeRank is a creator's rank in one geographic tier (city, state, or country).
 type PublicScopeRank struct {
 	Scope       Scope
 	GeoCode     string
@@ -59,7 +59,7 @@ type PublicCreatorRank struct {
 	Window               Window
 	PrimaryStrength      string
 	Breakdown            ScoreBreakdown
-	DistrictRank         *PublicScopeRank
+	CityRank             *PublicScopeRank
 	StateRank            *PublicScopeRank
 	CountryRank          *PublicScopeRank
 	ActivePlan           *ActivePlanInfo
@@ -68,8 +68,8 @@ type PublicCreatorRank struct {
 // ParseScope validates a URL scope segment.
 func ParseScope(raw string) (Scope, bool) {
 	switch Scope(strings.ToLower(strings.TrimSpace(raw))) {
-	case ScopeDistrict:
-		return ScopeDistrict, true
+	case ScopeCity, legacyCityScope: // links and preview images shared before the rename
+		return ScopeCity, true
 	case ScopeState:
 		return ScopeState, true
 	case ScopeGlobal:
@@ -286,7 +286,7 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 		Window:               window,
 		PrimaryStrength:      PrimaryStrength(breakdown),
 		Breakdown:            breakdown,
-		DistrictRank:         lookupScope(ScopeDistrict, rp.DistrictCode, rp.DistrictName),
+		CityRank:             lookupScope(ScopeCity, rp.CityCode, rp.CityName),
 		StateRank:            lookupScope(ScopeState, rp.StateCode, rp.StateName),
 		CountryRank:          lookupScope(ScopeCountry, rp.CountryCode, rp.CountryName),
 		ActivePlan:           activePlan,

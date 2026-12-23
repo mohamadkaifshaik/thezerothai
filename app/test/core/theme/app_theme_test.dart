@@ -113,10 +113,9 @@ void main() {
         textOnEveryStep(app.accentText, 'accentText');
         textOnEveryStep(app.text2, 'text2');
         textOnEveryStep(colors.error, 'error (danger text)');
-        // Like, repost and bookmark were retuned to the app's own palette
-        // (owner's decision 2026-12-21, replacing X's pink and green): their
-        // icons and counts are now text-safe in both themes too.
-        textOnEveryStep(app.like, 'like');
+        // Rose Red in both themes is the owner's choice (2026-12-23): an icon
+        // on the page, so 3:1 there, not the text ratio on every step.
+        expect(contrast(app.like, colors.surface), greaterThanOrEqualTo(3));
         textOnEveryStep(app.repost, 'repost');
         textOnEveryStep(app.bookmark, 'bookmark');
         // The Plus tick keeps the same blue in both themes by the owner's
@@ -187,13 +186,11 @@ void main() {
         );
       });
 
-      test('the primary gradient label is >= 4.5:1 on both ends', () {
-        for (final end in app.primaryFillGradient.colors) {
-          expect(
-            contrast(app.primaryFillLabel, end),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
+      test('the primary label is >= 4.5:1 on its flat fill', () {
+        expect(
+          contrast(app.primaryFillLabel, app.primaryFill),
+          greaterThanOrEqualTo(4.5),
+        );
       });
 
       test('the floating nav bar is navy with AA glyphs', () {
@@ -239,7 +236,7 @@ void main() {
 
       test('AppColors lerp and copyWith carry every role', () {
         final other = name == 'dark' ? AppColors.light : AppColors.dark;
-        expect(app.lerp(other, 0).primaryFillGradient, app.primaryFillGradient);
+        expect(app.lerp(other, 0).primaryFill, app.primaryFill);
         expect(app.lerp(other, 1).navBarUnselected, other.navBarUnselected);
         expect(app.lerp(other, 1).text2, other.text2);
         expect(app.copyWith(hairline: other.hairline).hairline, other.hairline);
@@ -271,7 +268,7 @@ void main() {
   test('dark scheme (ADR-0033, navy; D2 and D4)', () {
     final colors = appDarkTheme.colorScheme;
     expect(colors.surfaceContainerLowest, AppPalette.navyDeep);
-    expect(colors.surface, AppPalette.navy);
+    expect(colors.surface, AppPalette.darkSurface);
     expect(colors.surfaceContainerLow, AppPalette.darkContainerLow);
     expect(colors.surfaceContainer, AppPalette.darkContainer);
     expect(colors.surfaceContainerHigh, AppPalette.navy2);
@@ -330,9 +327,9 @@ void main() {
     expect(app.uiBorder, AppPalette.uiBorderOnLight);
     expect(app.hairline, AppPalette.hairlineLight);
     expect(app.text2, AppPalette.text2);
-    expect(app.like, AppPalette.roseOnLight);
+    expect(app.like, AppPalette.rose);
     expect(app.repost, AppPalette.tealText);
-    expect(app.bookmark, AppPalette.amberOnLight);
+    expect(app.bookmark, AppPalette.tealText);
     expect(app.verified, AppPalette.verifiedBlue);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
@@ -340,7 +337,7 @@ void main() {
 
   test('fills shared by both themes', () {
     for (final app in [AppColors.light, AppColors.dark]) {
-      expect(app.primaryFillGradient, AppGradients.primaryButton);
+      expect(app.primaryFill, const Color(0xFF19D3BE));
       expect(app.primaryFillLabel, AppPalette.navy);
       expect(app.dangerFill, AppPalette.danger);
       expect(app.onDangerFill, AppPalette.white);
@@ -456,7 +453,7 @@ void main() {
 
     test('dark container ladder (D4)', () {
       expect(AppPalette.darkContainerLowest, const Color(0xFF08101F));
-      expect(AppPalette.darkSurface, const Color(0xFF0D1528));
+      expect(AppPalette.darkSurface, const Color(0xFF0A1020));
       expect(AppPalette.darkContainerLow, const Color(0xFF121C33));
       expect(AppPalette.darkContainer, const Color(0xFF16223B));
       expect(AppPalette.darkContainerHigh, const Color(0xFF1B2A44));
@@ -478,13 +475,6 @@ void main() {
     });
 
     test('gradients', () {
-      expect(AppGradients.primaryButton.colors, const [
-        Color(0xFF19D3BE),
-        Color(0xFF12B8A6),
-      ]);
-      expect(AppGradients.mineBubble.colors, AppGradients.primaryButton.colors);
-      expect(AppGradients.primaryButton.begin, Alignment.topLeft);
-      expect(AppGradients.primaryButton.end, Alignment.bottomRight);
       expect(AppGradients.card.colors, const [
         Color(0xFFFFFFFF),
         Color(0xFFEEF1F4),
@@ -635,7 +625,7 @@ void main() {
       atLeast(AppPalette.mutedOnLight, AppPalette.white, 4.5, 5.96);
       atLeast(AppPalette.mutedOnDark, AppPalette.navy, 4.5, 7.15);
       atLeast(AppPalette.mutedOnDark, AppPalette.navy2, 4.5, 5.65);
-      // Label on the primary gradient (both ends).
+      // Label on the primary fill, and on the deeper teal.
       atLeast(AppPalette.navy, AppPalette.tealElectric, 4.5, 9.61);
       atLeast(AppPalette.navy, AppPalette.teal, 4.5, 7.30);
       // Teal text and indicator on dark.
@@ -948,7 +938,7 @@ void _componentThemes() {
         final dialog = theme.dialogTheme;
         expect(
           dialog.backgroundColor,
-          isDark ? AppPalette.navy : AppPalette.pearl,
+          isDark ? AppPalette.darkSurface : AppPalette.pearl,
         );
         expect(
           dialog.shape,

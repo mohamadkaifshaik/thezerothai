@@ -10,7 +10,7 @@ DateTime _ms(DateTime d) =>
 LeaderboardData board({String geo = 'in.hyd', int scored = 4}) {
   final now = _ms(DateTime.now());
   return LeaderboardData(
-    scope: RankingScope.district,
+    scope: RankingScope.city,
     geoCode: geo,
     regionLabel: 'Hyderabad',
     window: RankingWindow.week,
@@ -126,7 +126,7 @@ void main() {
   test('sparse and freshness helpers', () {
     final now = DateTime.now();
     final sparse = LeaderboardData(
-      scope: RankingScope.district,
+      scope: RankingScope.city,
       geoCode: 'in.hyd',
       regionLabel: 'Hyderabad',
       window: RankingWindow.week,

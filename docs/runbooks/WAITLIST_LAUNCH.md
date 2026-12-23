@@ -57,8 +57,8 @@ go run ./cmd/opsctl waitlist mark-notified --project dzeroth-prod --store androi
 Repeat with `--store ios` for the App Store. A `both` subscriber gets each notice once and becomes `notified` after
 the second.
 
-When the store links exist, replace the `href="#waitlist"` of the store badges in `landing.html` with the listing URLs
-and swap the hand-drawn badges for the official artwork (Google Play and Apple badge guidelines).
+When the store links exist, add the official Google Play and App Store badges (each has its own badge guidelines) to
+the hero of `landing.html`, linked to the listings, and change "Android and iPhone apps are coming soon."
 
 ## Removal requests
 

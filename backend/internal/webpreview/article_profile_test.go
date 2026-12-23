@@ -148,8 +148,7 @@ func TestServeProfile_PublicAndFailClosed(t *testing.T) {
 		`property="og:type" content="profile"`,
 		`https://dzeroth.com/og/profile/rohan_dev.png`,
 		"Follow @rohan_dev on Dzeroth",
-		"Chronological tabs",
-		"E2EE DMs",
+		"It never reads your location",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("profile HTML missing %q", want)

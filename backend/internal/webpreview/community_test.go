@@ -62,7 +62,7 @@ func TestServeCommunity_RichOGAndHTML(t *testing.T) {
 		`/welcome?next=%2Fcommunities%2F` + testCommunityID,
 		`1.2K members`,
 		`Weekend long runs &lt;b&gt;and&lt;/b&gt; rides.`,
-		`Open in Dzeroth`,
+		`Open the app`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("community preview HTML missing %q", want)

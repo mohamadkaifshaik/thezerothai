@@ -33,9 +33,9 @@ func blockBoard(repo *memRepo) {
 	repo.profiles["u1"] = optedIn("u1", "in.hyd", "IN-TG")
 	repo.profiles["u2"] = optedIn("u2", "in.hyd", "IN-TG")
 	repo.profiles["u3"] = optedIn("u3", "in.hyd", "IN-TG")
-	key := BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	key := BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	repo.snapshots[key] = BoardSnapshot{
-		BoardKey: key, Scope: ScopeDistrict, GeoCode: "in.hyd", Window: WindowWeek, Category: CategoryAll,
+		BoardKey: key, Scope: ScopeCity, GeoCode: "in.hyd", Window: WindowWeek, Category: CategoryAll,
 		Entries: []SnapshotEntry{
 			{Rank: 1, UID: "u2", TotalPoints: 90, ActivePlanTitle: "Run", ActivePlanVenue: "Lake"},
 			{Rank: 2, UID: "u1", TotalPoints: 50},
@@ -51,7 +51,7 @@ func TestGetLeaderboard_HidesCreatorsBlockedEitherWay(t *testing.T) {
 	blocks := &fakeBlocks{hidden: map[string]map[string]bool{"u3": {"u2": true}}}
 	svc.blocks = blocks
 
-	lb, err := svc.GetLeaderboard(context.Background(), "u3", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	lb, err := svc.GetLeaderboard(context.Background(), "u3", ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestGetLeaderboard_HidesCreatorsBlockedEitherWay(t *testing.T) {
 	}
 
 	// Another viewer, with no block, still sees u2.
-	lb, err = svc.GetLeaderboard(context.Background(), "u1", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	lb, err = svc.GetLeaderboard(context.Background(), "u1", ScopeCity, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestGetLeaderboard_BlockLookupErrorFailsClosed(t *testing.T) {
 	blockBoard(repo)
 	svc := newGuardTestService(t, repo)
 	svc.blocks = &fakeBlocks{err: errors.New("graph unavailable")}
-	if _, err := svc.GetLeaderboard(context.Background(), "u3", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll); err == nil {
+	if _, err := svc.GetLeaderboard(context.Background(), "u3", ScopeCity, "in.hyd", WindowWeek, CategoryAll); err == nil {
 		t.Fatal("want an error when the block lookup fails, got a board")
 	}
 }

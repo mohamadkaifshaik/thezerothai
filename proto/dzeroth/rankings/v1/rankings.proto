@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-// Rankings: Regional Influencer Ranking System (District, State, Country Top 10) across Plans (beacons), Videos,
+// Rankings: Regional Influencer Ranking System (City, State, Country Top 10) across Plans (beacons), Videos,
 // Articles, and Posts/Media over rolling Weekly and Monthly windows.
 // Owner module: backend/internal/rankings.
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
@@ -43,8 +43,12 @@ service RankingService {
 }
 
 enum RankingScope {
+  // The City tier's first name stays as an alias of the same number, so the rename breaks no client.
+  // buf:lint:ignore ENUM_NO_ALLOW_ALIAS
+  option allow_alias = true;
   RANKING_SCOPE_UNSPECIFIED = 0;
-  RANKING_SCOPE_DISTRICT = 1;
+  RANKING_SCOPE_CITY = 1;
+  RANKING_SCOPE_DISTRICT = 1 [deprecated = true];
   RANKING_SCOPE_STATE = 2;
   RANKING_SCOPE_COUNTRY = 3;
   RANKING_SCOPE_GLOBAL = 4;
@@ -165,7 +169,7 @@ message GetCreatorBreakdownResponse {
 }
 
 message SetRankingRegionRequest {
-  // Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to district/state/country.
+  // Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to city/state/country.
   string area_id = 1;
   string idempotency_key = 2;
 }

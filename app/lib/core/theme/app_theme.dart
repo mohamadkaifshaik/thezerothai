@@ -164,9 +164,8 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       ),
     ),
     // The default FilledButton is the strong (inverse) pill, the `.btn.navy`:
-    // navy on light, pearl on dark. `ButtonStyle` cannot paint a gradient, so
-    // the teal gradient primary (`AppColors.primaryFillGradient`) is a
-    // primitive (PR 2.1).
+    // navy on light, pearl on dark. The flat teal primary
+    // (`AppColors.primaryFill`) is `AppPillButton`.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: stretchTarget,
@@ -303,13 +302,15 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     scrollbarTheme: ScrollbarThemeData(
       radius: const Radius.circular(AppRadius.pill),
       thickness: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.hovered) ||
+        (states) =>
+            states.contains(WidgetState.hovered) ||
                 states.contains(WidgetState.dragged)
             ? 8
             : 5,
       ),
       thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.hovered) ||
+        (states) =>
+            states.contains(WidgetState.hovered) ||
                 states.contains(WidgetState.dragged)
             ? appColors.text2.withValues(alpha: 0.45)
             : appColors.text2.withValues(alpha: 0.22),

@@ -172,7 +172,7 @@ func fromProtoScope(s rankingsv1.RankingScope) Scope {
 	case rankingsv1.RankingScope_RANKING_SCOPE_COUNTRY:
 		return ScopeCountry
 	default:
-		return ScopeDistrict
+		return ScopeCity
 	}
 }
 
@@ -185,7 +185,7 @@ func toProtoScope(s Scope) rankingsv1.RankingScope {
 	case ScopeCountry:
 		return rankingsv1.RankingScope_RANKING_SCOPE_COUNTRY
 	default:
-		return rankingsv1.RankingScope_RANKING_SCOPE_DISTRICT
+		return rankingsv1.RankingScope_RANKING_SCOPE_CITY
 	}
 }
 

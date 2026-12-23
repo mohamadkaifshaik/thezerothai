@@ -255,7 +255,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 onDestinationSelected: widget.onDestinationSelected,
                 compose: compose == null
                     ? null
-                    : _GradientComposeCircle(onPressed: compose),
+                    : _ComposeCircle(onPressed: compose),
                 account: widget.accountChipBuilder?.call(false),
                 moreHasOwnRows: widget.moreHasOwnRows,
                 onMoreFolded: widget.onMoreFolded,
@@ -656,7 +656,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                     if (compose != null)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: _GradientPostPill(onPressed: compose),
+                        child: _PostPill(onPressed: compose),
                       ),
                     const Spacer(),
                     if (accountChip != null)
@@ -768,10 +768,10 @@ class _RailStyle {
 }
 
 /// The "Post" pill of the extended rail: the primary
-/// button (the brand gradient, a navy label and the glow), 233dp wide and
+/// button (flat teal, a navy label and the glow), 233dp wide and
 /// 52dp tall; it grows taller with the text scale, never wider.
-class _GradientPostPill extends StatelessWidget {
-  const _GradientPostPill({required this.onPressed});
+class _PostPill extends StatelessWidget {
+  const _PostPill({required this.onPressed});
 
   final VoidCallback onPressed;
 
@@ -792,9 +792,9 @@ class _GradientPostPill extends StatelessWidget {
 }
 
 /// The round compose button of the icon-only rail: a 52dp
-/// circle with the brand gradient, a navy glyph and the glow.
-class _GradientComposeCircle extends StatelessWidget {
-  const _GradientComposeCircle({required this.onPressed});
+/// circle in flat teal, with a navy glyph and the glow.
+class _ComposeCircle extends StatelessWidget {
+  const _ComposeCircle({required this.onPressed});
 
   final VoidCallback onPressed;
 
@@ -806,7 +806,7 @@ class _GradientComposeCircle extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: const CircleBorder(),
-          gradient: colors.primaryFillGradient,
+          color: colors.primaryFill,
           shadows: AppShadows.primaryGlow,
         ),
         child: FilledButton(
@@ -816,7 +816,7 @@ class _GradientComposeCircle extends StatelessWidget {
             minimumSize: const Size.square(AppSize.railPostHeight),
             padding: EdgeInsets.zero,
             shape: const CircleBorder(),
-            // The gradient below is the fill; the button keeps its focus,
+            // The circle below is the fill; the button keeps its focus,
             // hover and press overlays in the label colour.
             backgroundColor: Colors.transparent,
             foregroundColor: colors.primaryFillLabel,

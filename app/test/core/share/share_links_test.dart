@@ -64,15 +64,15 @@ void main() {
       expect(AppRouter.deepLinkTarget(Uri(path: Uri.parse(planUrl).path)), '/plans/$_id');
 
       final boardUrl = links.rankingsBoardUrl(
-        scope: 'district',
+        scope: 'city',
         geoCode: 'in.hyd',
         window: 'week',
         category: 'all',
       );
-      expect(boardUrl, 'https://dzeroth.com/rankings/district/in.hyd/week/all');
+      expect(boardUrl, 'https://dzeroth.com/rankings/city/in.hyd/week/all');
       expect(
         AppRouter.deepLinkTarget(Uri(path: Uri.parse(boardUrl).path)),
-        '/rankings/district/in.hyd/week/all',
+        '/rankings/city/in.hyd/week/all',
       );
 
       final creatorUrl = links.creatorRankUrl('maya', window: 'month');

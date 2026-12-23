@@ -2,7 +2,7 @@
 //
 // Source: dzeroth/rankings/v1/rankings.proto
 
-// Rankings: Regional Influencer Ranking System (District, State, Country Top 10) across Plans (beacons), Videos,
+// Rankings: Regional Influencer Ranking System (City, State, Country Top 10) across Plans (beacons), Videos,
 // Articles, and Posts/Media over rolling Weekly and Monthly windows.
 // Owner module: backend/internal/rankings.
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},

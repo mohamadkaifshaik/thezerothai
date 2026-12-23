@@ -581,7 +581,7 @@ class _SendButton extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: const CircleBorder(),
-        gradient: colors.primaryFillGradient,
+        color: colors.primaryFill,
         shadows: AppShadows.primaryGlow,
       ),
       child: button,

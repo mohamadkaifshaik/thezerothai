@@ -113,7 +113,10 @@ abstract final class AppPalette {
 
   // Dark container ladder (D4).
   static const Color darkContainerLowest = navyDeep;
-  static const Color darkSurface = navy;
+
+  /// The dark theme's page (the owner's choice, 2026-12-23): a step below the
+  /// brand [navy], which stays the ink, the hero and the launch splash.
+  static const Color darkSurface = Color(0xFF0A1020);
   static const Color darkContainerLow = Color(0xFF121C33);
   static const Color darkContainer = Color(0xFF16223B);
   static const Color darkContainerHigh = navy2;
@@ -127,12 +130,11 @@ abstract final class AppPalette {
   static const Color notificationUnreadLight = Color(0xFFF0FAF8);
   static const Color notificationPlanTile = Color(0xFFDCF4EF);
   static const Color notificationLikeTile = Color(0xFFFFE4E8);
-  static const Color notificationLikeInk = roseOnLight;
+  static const Color notificationLikeInk = rose;
 
-  /// The like colour: a warm rose, the deep one on light surfaces and the
-  /// soft one on Navy and black (both above 3:1 for icons).
-  static const Color roseOnLight = Color(0xFFBE123C);
-  static const Color roseOnDark = Color(0xFFFB7185);
+  /// The like colour: Rose Red, the same on every surface by the owner's
+  /// choice (2026-12-23). 4.5:1 on Pearl and 4.1:1 on the dark page.
+  static const Color rose = Color(0xFFE11D48);
 
   /// A Plus subscriber's verified tick: the same blue on Pearl, Navy and
   /// black, by the owner's choice (2026-12-21); a brand's tick is Electric
@@ -211,15 +213,9 @@ abstract final class AppPalette {
   static const Color phoneNavSelection = Color(0xFF123B44);
 }
 
-/// Redesign gradients. Declared only here.
+/// Redesign gradients. Declared only here. Buttons have none: the primary
+/// fill is flat teal ([AppColors.primaryFill], the owner's choice, 2026-12-23).
 abstract final class AppGradients {
-  static const LinearGradient primaryButton = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AppPalette.tealElectric, AppPalette.teal],
-  );
-  static const LinearGradient mineBubble = primaryButton;
-
   /// The photo viewer's legibility wash behind its top and bottom controls:
   /// black at 60 % fading to nothing towards the picture.
   static const LinearGradient photoScrimTop = LinearGradient(

@@ -1,4 +1,4 @@
-// Package rankings implements the Regional Influencer Ranking System (District, State, Country Top 10)
+// Package rankings implements the Regional Influencer Ranking System (City, State, Country Top 10)
 // across Plans (beacons), Videos, Articles, and Posts/Media over rolling Weekly and Monthly windows.
 //
 // Collections owned:

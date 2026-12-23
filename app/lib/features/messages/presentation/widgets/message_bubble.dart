@@ -158,7 +158,7 @@ BoxDecoration messageBubbleDecoration(
   }
   if (own) {
     return BoxDecoration(
-      gradient: context.appColors.primaryFillGradient,
+      color: context.appColors.primaryFill,
       borderRadius: shape,
       boxShadow: AppMessagesLayout.mineShadow,
     );
@@ -1149,7 +1149,7 @@ class BubbleAttachment {
 
 /// The inside of a visible bubble: the text, and for a share the card under
 /// it. The card is drawn on its own surface, not on the bubble's fill, so it
-/// reads the same on the caller's gradient, the peer's bubble and dark mode.
+/// reads the same on the caller's teal, the peer's bubble and dark mode.
 Widget _content(
   BuildContext context, {
   BubbleAttachment? attachment,

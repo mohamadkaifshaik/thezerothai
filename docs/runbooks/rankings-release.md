@@ -48,6 +48,23 @@ the upgrade (M1–M7) no Scheduler job called the rollup and prod had no flag at
 4. Ramp: `allowlist` (staff) → `percent` 10 → 50 → `on`. Prod ceiling: on, percent up to 100. Hold each step for at
    least 2 rollups.
 
+## District → city data rename (one-off, per environment)
+
+The first tier used to be stored as "district" (`districtCode`, `districtName`, `scope: "district"`). New code writes
+only the city names and reads both, so nothing breaks before the rename runs. **Old code cannot read the new names**, so
+the order matters:
+
+1. Deploy the new API and jobs to the environment. Check that no old revision still gets traffic. **From here on, do not
+   roll back to a revision from before the rename** (see below).
+2. Look first: `go run ./cmd/opsctl rankings migrate-city --project dzeroth-dev --dry-run` (from `backend/`).
+3. Run it without `--dry-run`. Prod asks you to type the project name.
+4. If it reports pending boards, run it again after the next nightly rollup (02:30 IST). It is safe to repeat.
+
+The no-rollback point is step 1, not the migration: the new code writes the city names from its first write (a region
+change, a scored event, the nightly rollup), and old code reads those documents as having no city. To back out after
+step 1, turn the feature off (Rollback, below) and fix forward. Prod has no rankings data yet, so there the migration
+should report zero. Once both environments report zero, `internal/rankings/city_names.go` can be deleted.
+
 ## Rollback
 
 - **Fast:** set `feature_rankings = "off"` and apply. The RPCs return FeatureDisabled (the app shows a calm "not

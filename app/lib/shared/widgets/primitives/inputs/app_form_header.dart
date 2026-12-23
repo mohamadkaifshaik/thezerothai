@@ -27,7 +27,7 @@ const double _kTabletTitleMin = 16;
 
 /// The header of a full-screen form (compose, Edit profile, Change handle):
 /// Cancel, the [title] (announced as a header) and, with [actionLabel], the
-/// screen's gradient primary action. Cancel is off while [busy]; a null
+/// screen's teal primary action. Cancel is off while [busy]; a null
 /// [onAction] shows the action disabled, and [busy] shows its spinner (the
 /// caller owns both from its bloc state). Each button may take at most 40 %
 /// of the row, so at large text on a small phone its label ellipsizes and the

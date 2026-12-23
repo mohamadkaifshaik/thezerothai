@@ -9,8 +9,8 @@ import (
 
 func TestApplyRegionChange(t *testing.T) {
 	t0 := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
-	hyd := RankingProfile{UID: "u", DistrictCode: "in.hyd", StateCode: "IN-TG", CountryCode: "IN"}
-	blr := RankingProfile{UID: "u", DistrictCode: "in.blr", StateCode: "IN-KA", CountryCode: "IN"}
+	hyd := RankingProfile{UID: "u", CityCode: "in.hyd", StateCode: "IN-TG", CountryCode: "IN"}
+	blr := RankingProfile{UID: "u", CityCode: "in.blr", StateCode: "IN-KA", CountryCode: "IN"}
 
 	first, err := ApplyRegionChange(nil, hyd, t0)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestApplyRegionChange(t *testing.T) {
 	// A tombstone keeps the cooldown: leave and rejoin elsewhere is refused, rejoining the same city is fine and starts
 	// counting again from today.
 	tomb, keep := WithdrawalTombstone(&first, t0.Add(48*time.Hour))
-	if !keep || tomb.OptedIn || tomb.StateCode != "" || tomb.AreaID != "" || tomb.DistrictCode != "in.hyd" {
+	if !keep || tomb.OptedIn || tomb.StateCode != "" || tomb.AreaID != "" || tomb.CityCode != "in.hyd" {
 		t.Fatalf("tombstone = %+v, %v (must hold only the city and the cooldown)", tomb, keep)
 	}
 	if _, err := ApplyRegionChange(&tomb, blr, t0.Add(72*time.Hour)); !errors.Is(err, ErrGeoCooldownActive) {
@@ -107,7 +107,7 @@ func TestClearRankingRegion_KeepsCooldownAndEmptiesBoards(t *testing.T) {
 			t.Fatalf("rank doc %s still stored for the withdrawn creator", d.BoardKey)
 		}
 	}
-	if got := repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]; len(got.Entries) != 1 || got.Entries[0].UID != "u2" {
+	if got := repo.snapshots[BoardKey(ScopeCity, "in.hyd", WindowWeek, CategoryAll)]; len(got.Entries) != 1 || got.Entries[0].UID != "u2" {
 		t.Fatalf("Hyderabad board after withdrawal = %+v, want only u2", got.Entries)
 	}
 
@@ -146,11 +146,11 @@ func TestRollup_PointsDoNotFollowAMove(t *testing.T) {
 	if _, err := svc.RunRollup(ctx); err != nil {
 		t.Fatal(err)
 	}
-	blr := repo.snapshots[BoardKey(ScopeDistrict, "in.blr", WindowWeek, CategoryAll)]
+	blr := repo.snapshots[BoardKey(ScopeCity, "in.blr", WindowWeek, CategoryAll)]
 	if len(blr.Entries) != 1 || blr.Entries[0].TotalPoints != PointsPostLike {
 		t.Fatalf("Bengaluru board = %+v, want u1 with only the %d points earned after the move", blr.Entries, PointsPostLike)
 	}
-	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeDistrict, "", WindowWeek, CategoryAll)
+	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeCity, "", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatal(err)
 	}
