@@ -69,7 +69,12 @@ class ComposerFrame extends StatelessWidget {
       children: [
         Padding(
           key: const ValueKey('composer-header'),
-          padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 12, 6),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.sm,
+            6,
+            12,
+            6,
+          ),
           child: Row(
             children: [
               AppIconButton(
