@@ -633,13 +633,13 @@ void main() {
     }
 
     for (final w in _widths) {
-      testWidgets('$w: a 40 dp tile (navy 6 %, radius 14), the sentence with '
+      testWidgets('$w: a 40 dp tile (navy 6 %, radius 12), the sentence with '
           'its names in bold, a 12 sp time, a hairline', (tester) async {
         await openLog(tester, width: w);
         final tile = find.byKey(const ValueKey('moderation-log-tile')).first;
         expect(tester.getSize(tile), const Size.square(40));
         final box = tester.widget<Container>(tile).decoration! as BoxDecoration;
-        expect(box.borderRadius, BorderRadius.circular(14));
+        expect(box.borderRadius, BorderRadius.circular(AppRadius.thumb));
         final sentence = _inPage(
           find.byWidgetPredicate(
             (w) =>

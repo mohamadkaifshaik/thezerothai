@@ -744,7 +744,7 @@ void main() {
         width: _tablet,
         flags: _fullFlags,
       );
-      // Follow is the x.com pill, 36dp and pale on the navy hero.
+      // Follow is 36dp and pearl on the navy hero.
       final follow = find.widgetWithText(FollowPill, 'Follow');
       expect(tester.getSize(_inHero(follow)).height, 48);
       final fill =
@@ -760,7 +760,7 @@ void main() {
                       .decoration
                   as BoxDecoration)
               .color;
-      expect(fill, const Color(0xFFEFF3F4));
+      expect(fill, AppPalette.pearl);
       // A busy hero Follow draws its spinner in the pill's own ink.
       final pill = tester.widget<FollowPill>(follow);
       expect(pill.onDark, isTrue);

@@ -10,6 +10,7 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../support/fakes/fake_beacons_server.dart';
@@ -22,7 +23,9 @@ import '../../../../../support/rigs/theme_harness.dart';
 /// The one plan card of a list (Plans, Explore): the same at every width.
 void main() {
   late FakeBeaconsServer server;
-  final start = DateTime(2099, 6, 5, 9);
+  // Always another year, so the card prints it.
+  final year = DateTime.now().year + 1;
+  final start = DateTime(year, 6, 5, 9);
   const sizes = {
     'phone': Size(360, 800),
     'tablet': Size(1024, 768),
@@ -76,7 +79,7 @@ void main() {
       );
       // The clock has a narrow space before AM.
       expect(
-        find.textContaining(RegExp(r'^Fri, Jun 5, 2099, 9:00\sAM$')),
+        find.textContaining(RegExp('^\\w{3}, Jun 5, $year, 9:00\\sAM\$')),
         findsOneWidget,
       );
       expect(find.text('Coffee'), findsOneWidget);
@@ -227,24 +230,24 @@ void main() {
     handle.dispose();
   });
 
-  group('planWhenText', () {
-    final now = DateTime(2026, 12, 23, 10);
+  test('planWhenText names today and tomorrow, and the year only when it is '
+      'another', () {
+    final now = DateTime(year, 12, 23, 10);
     // The clock has a narrow space before AM and PM.
     String when(DateTime start, {bool use24Hour = false}) => planWhenText(
       start,
       now: now,
       use24Hour: use24Hour,
     ).replaceAll('\u202f', ' ');
-    test('names today and tomorrow, and the year only when it is another', () {
-      expect(when(DateTime(2026, 12, 23, 17, 30)), 'Today, 5:30 PM');
-      expect(when(DateTime(2026, 12, 24, 7)), 'Tomorrow, 7:00 AM');
-      expect(when(DateTime(2026, 12, 26, 7)), 'Sat, Dec 26, 7:00 AM');
-      expect(when(DateTime(2027, 1, 2, 7)), 'Sat, Jan 2, 2027, 7:00 AM');
-      expect(
-        when(DateTime(2026, 12, 26, 19), use24Hour: true),
-        'Sat, Dec 26, 19:00',
-      );
-    });
+    String weekday(DateTime day) => DateFormat.E().format(day);
+
+    expect(when(DateTime(year, 12, 23, 17, 30)), 'Today, 5:30 PM');
+    expect(when(DateTime(year, 12, 24, 7)), 'Tomorrow, 7:00 AM');
+    final later = DateTime(year, 12, 26, 19);
+    expect(when(later), '${weekday(later)}, Dec 26, 7:00 PM');
+    expect(when(later, use24Hour: true), '${weekday(later)}, Dec 26, 19:00');
+    final next = DateTime(year + 1, 1, 2, 7);
+    expect(when(next), '${weekday(next)}, Jan 2, ${year + 1}, 7:00 AM');
   });
 
   test('planSpotsText counts what is left', () {

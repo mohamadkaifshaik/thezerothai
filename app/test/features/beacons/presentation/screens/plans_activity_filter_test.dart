@@ -106,7 +106,8 @@ void main() {
     testWidgets('at ${w.toInt()}: a chip filters on the server, All brings '
         'every plan back', (tester) async {
       final rig = _rig();
-      await rig.pump(tester, width: w, height: 900);
+      // Tall enough for all three cards under "Your plans".
+      await rig.pump(tester, width: w, height: 1200);
 
       await _tap(tester, 'Walk');
       expect(rig.server.listActivities.last, _walk);
