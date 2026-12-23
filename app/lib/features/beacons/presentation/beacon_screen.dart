@@ -49,6 +49,7 @@ import '../domain/plan_calendar.dart';
 import 'widgets/cards/plan_line.dart';
 import 'widgets/detail/plan_next_step.dart';
 import 'widgets/detail/plan_overview.dart';
+import 'widgets/detail/plan_seats_card.dart';
 import 'widgets/shared/area_label.dart';
 
 /// The NOT_FOUND text of the plan report sheet.

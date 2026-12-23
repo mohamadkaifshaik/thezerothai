@@ -38,6 +38,9 @@ String beaconWhenText(pb.Beacon b) =>
 /// detail layout. The proto only takes a named place.
 const kMeetingPointNote = 'A named place, never coordinates.';
 
+/// Who may see the people going, to those who may not.
+const kPeopleListNote = 'Only people who are going can see the Going list.';
+
 /// "Riya and 2 others are going": the first of [names] and the rest of
 /// [total] ([names] is only the first page). With no names, "N are going".
 String goingSentence(List<String> names, int total) {

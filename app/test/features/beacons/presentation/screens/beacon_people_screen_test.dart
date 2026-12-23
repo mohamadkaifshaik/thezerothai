@@ -97,7 +97,8 @@ void main() {
     expect(find.text('Requests'), findsNothing);
     expect(find.text('Ann'), findsOneWidget);
     expect(find.text('@bea'), findsOneWidget);
-    expect(find.byType(ParticipantRow), findsNWidgets(2));
+    // The two going and the organiser.
+    expect(find.byType(ParticipantRow), findsNWidgets(3));
     expect(find.byTooltip('Participant options'), findsNothing);
 
     await tester.tap(find.text('Ann'));
@@ -110,30 +111,30 @@ void main() {
     seed();
     await open(tester);
 
-    await tester.tap(find.textContaining('Requests ·'));
+    await tester.tap(find.textContaining('Requests, '));
     await tester.pumpAndSettle();
     expect(find.text('Cy'), findsOneWidget);
     expect(find.text('“Can I bring a friend?”'), findsOneWidget);
-    expect(find.text('3/4 going'), findsOneWidget);
+    expect(find.text('1 spot left, 1 person asked'), findsOneWidget);
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'respond:accept'), hasLength(1));
     expect(find.text('Cy'), findsNothing);
-    expect(find.text('4/4 going'), findsOneWidget);
-    await tester.tap(find.textContaining('Going ·'));
+    expect(find.text('Full of 4'), findsOneWidget);
+    await tester.tap(find.textContaining('Going, '));
     await tester.pumpAndSettle();
     expect(find.text('Cy'), findsOneWidget);
-    expect(find.text('Orla (you)'), findsOneWidget);
-    expect(find.text('Organiser'), findsOneWidget);
+    expect(find.text('Orla'), findsOneWidget);
+    expect(find.text('Organiser, you'), findsOneWidget);
     expect(find.byType(ParticipantRow), findsNWidgets(4));
   });
 
   testWidgets('Decline asks first and removes the row', (tester) async {
     seed();
     await open(tester);
-    await tester.tap(find.textContaining('Requests ·'));
+    await tester.tap(find.textContaining('Requests, '));
     await tester.pumpAndSettle();
 
     // R12: Decline is the pill under the request (the designs'
@@ -163,7 +164,7 @@ void main() {
       ),
     ).thenThrow(NetworkException('offline'));
     await open(tester);
-    await tester.tap(find.textContaining('Requests ·'));
+    await tester.tap(find.textContaining('Requests, '));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Request options'));
@@ -187,7 +188,7 @@ void main() {
       findsOneWidget,
     );
     // The row outlives the snackbar (C02).
-    ScaffoldMessenger.of(tester.element(find.text('Requests')))
+    ScaffoldMessenger.of(tester.element(find.text('Requests, 0')))
         .hideCurrentSnackBar();
     await tester.pumpAndSettle();
     expect(find.text('Blocking @cy failed.'), findsOneWidget);
@@ -215,7 +216,7 @@ void main() {
     seed();
     await open(tester);
 
-    await tester.tap(find.textContaining('Going ·'));
+    await tester.tap(find.textContaining('Going, '));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Participant options').first);
     await tester.pumpAndSettle();

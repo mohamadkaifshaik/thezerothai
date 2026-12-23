@@ -33,6 +33,7 @@ class AppBackHeader extends StatelessWidget {
     this.showBack = true,
     this.namesRoute = false,
     this.verticalPadding = AppSpacing.sm,
+    this.wholeTitle = false,
   });
 
   final String title;
@@ -58,6 +59,9 @@ class AppBackHeader extends StatelessWidget {
 
   /// A conversation's header is taller inside, so it needs less around it.
   final double verticalPadding;
+
+  /// Lets a title someone wrote (a plan's) take the lines it needs.
+  final bool wholeTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -120,8 +124,10 @@ class AppBackHeader extends StatelessWidget {
                                       excluding: subtitle.isEmpty,
                                       child: Text(
                                         subtitle.isEmpty ? ' ' : subtitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: wholeTitle ? null : 1,
+                                        overflow: wholeTitle
+                                            ? null
+                                            : TextOverflow.ellipsis,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: theme
@@ -148,8 +154,8 @@ class AppBackHeader extends StatelessWidget {
   Widget _titleText(TextStyle? style) {
     final text = Text(
       title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: wholeTitle ? null : 1,
+      overflow: wholeTitle ? null : TextOverflow.ellipsis,
       style: style,
     );
     final trailing = titleTrailing;

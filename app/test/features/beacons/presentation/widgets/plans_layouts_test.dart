@@ -206,14 +206,14 @@ void main() {
             AppRouter.planPeoplePath(kBeaconIdA),
             organiser: true,
           );
-          // The header names the plan; the tabs carry the counts.
+          // The header names the plan; the seats count who asked.
           expect(find.text(_planTitle), findsOneWidget);
-          final goingTab = find.text(phone ? 'Going · 3' : 'Going · 2');
-          expect(goingTab, findsOneWidget);
-          expect(find.text('Requests · 1'), findsOneWidget);
-          if (phone) {
-            expect(find.text('Kabir'), findsOneWidget);
-            await tester.tap(goingTab);
+          expect(find.text('1 spot left, 1 person asked'), findsOneWidget);
+          expect(find.text('Kabir'), findsOneWidget);
+          // From here on the people going stand beside the requests.
+          if (size.width < 1024) {
+            expect(find.text('Requests, 1'), findsOneWidget);
+            await tester.tap(find.text('Going, 3'));
             await tester.pumpAndSettle();
           }
           expect(find.text('Sana'), findsOneWidget);
@@ -227,8 +227,6 @@ void main() {
             AppRouter.planPeoplePath(kBeaconIdA),
             organiser: true,
           );
-          await tester.tap(find.text('Requests · 1'));
-          await tester.pumpAndSettle();
           expect(find.text('Kabir'), findsOneWidget);
           await tester.tap(find.text('Accept'));
           await tester.pumpAndSettle();

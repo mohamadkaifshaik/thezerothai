@@ -4,7 +4,6 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
-import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
@@ -336,7 +335,7 @@ void main() {
   });
 
   // R-inline: PlanPeople's summary under the header at every width.
-  group('PlanPeople summary (all widths)', () {
+  group('PlanPeople seats (all widths)', () {
     Future<PlansTabletRig> organiser(WidgetTester tester, double width) async {
       final rig = PlansTabletRig();
       rig.server.public[0] = beaconView(
@@ -364,26 +363,16 @@ void main() {
     }
 
     for (final width in const <double>[360, 700, 840, 1024, 1300]) {
-      testWidgets('organiser at ${width.toInt()}: going, requests, open '
-          'spots and the note', (tester) async {
+      testWidgets('organiser at ${width.toInt()}: the seats, the requests '
+          'and the note', (tester) async {
         await organiser(tester, width);
 
-        final summary = find.byKey(const ValueKey('plan-people-summary'));
-        expect(summary, findsOneWidget);
         // The header names the plan.
         expect(find.text(kRigPlans[0].$2), findsOneWidget);
+        expect(find.text('3 spots left, 1 person asked'), findsOneWidget);
         expect(
-          find.descendant(
-            of: summary,
-            matching: find.text(
-              width < 600 ? '2/5 going' : '1 going · 1 request · 3 open spots',
-            ),
-          ),
+          find.text('People who aren’t going can’t see who is.'),
           findsOneWidget,
-        );
-        expect(
-          find.text(kPeopleListNote),
-          width < 600 ? findsNothing : findsOneWidget,
         );
         expectNoOverflow(tester);
       });
@@ -392,17 +381,15 @@ void main() {
     testWidgets('the counts follow an accept', (tester) async {
       final rig = await organiser(tester, 1024);
 
-      await tester.tap(find.textContaining('Requests'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
 
       expect(rig.count('respond:accept'), 1);
-      expect(find.text('2 going · 0 requests · 2 open spots'), findsOneWidget);
+      expect(find.text('2 spots left of 5'), findsOneWidget);
     });
 
-    testWidgets('a visitor who may not list: the counts, no requests, and '
-        'the page says who may see it (once)', (tester) async {
+    testWidgets('a visitor who may not list: no request is read, and the '
+        'page says who may see it', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
@@ -410,8 +397,7 @@ void main() {
         location: AppRouter.planPeoplePath(kBeaconIdA),
       );
 
-      expect(find.text('0 going · 3 open spots'), findsOneWidget);
-      expect(find.text(kPeopleListNote), findsNothing);
+      expect(rig.count('people:requested'), 0);
       expect(
         find.text('Only people who are going can see this list.'),
         findsOneWidget,
