@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../data/image/image_picker_service.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
@@ -27,23 +27,13 @@ import 'text_mode.dart';
 /// X's `Discard edits?` prompt: true for `Discard`, false for
 /// `Keep editing` or a dismiss.
 Future<bool> confirmDiscardEdits(BuildContext context) async {
-  final discard = await showAppMaterialDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Discard edits?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep editing'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Discard'),
-        ),
-      ],
-    ),
+  return showAppAlertConfirm(
+    context,
+    title: 'Discard edits?',
+    confirmLabel: 'Discard',
+    cancelLabel: 'Keep editing',
+    destructive: true,
   );
-  return discard ?? false;
 }
 
 /// The editor's screens: the main one and one per tool.

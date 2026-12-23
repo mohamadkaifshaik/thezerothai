@@ -75,9 +75,7 @@ class _PublishDialogState extends State<_PublishDialog> {
   Widget _dialog(
     BuildContext context, {
     required bool settingsHere,
-  }) => AlertDialog(
-    title: const Text('Publish Article'),
-    content: SizedBox(
+  }) => AppDialog(title: 'Publish Article', body: SizedBox(
       width: AppSize.contentMax,
       child: SingleChildScrollView(
         child: Column(
@@ -168,19 +166,11 @@ class _PublishDialogState extends State<_PublishDialog> {
           ],
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      AppPillButton(
+    ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.pop(context),), AppPillButton(
         label: 'Publish',
         onPressed: () =>
             Navigator.pop(context, _PublishOptions(_caption.text, _policy)),
-      ),
-    ],
-  );
+      ),],);
 }
 
 /// "Publish settings" at the top of the editor's library pane in band B of

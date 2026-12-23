@@ -505,11 +505,9 @@ extension _ArticlesReader on _ArticlesScreenState {
       await _launchArticleLink(uri);
       return;
     }
-    final open = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Open this link?'),
-        content: Column(
+    final open = await showAppDialog<bool>(
+      context: context, maxWidth: AppSize.alertDialogMax,
+      builder: (context) => AppDialog(title: 'Open this link?', body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -528,18 +526,7 @@ extension _ArticlesReader on _ArticlesScreenState {
               ),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Open link'),
-          ),
-        ],
-      ),
+        ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.pop(context, false),), AppPillButton(label: 'Open link', onPressed: () => Navigator.pop(context, true),),],),
     );
     if (open != true || !mounted) return;
     await _launchArticleLink(uri);

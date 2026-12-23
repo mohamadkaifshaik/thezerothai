@@ -10,7 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -140,24 +140,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 
   Future<bool> _confirmDiscard(BuildContext context) async {
-    final discard = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your edits to your profile are not saved yet.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    return discard ?? false;
+    final discard = await showAppAlertConfirm(context, title: 'Discard changes?', message: 'Your edits to your profile are not saved yet.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
+    return discard;
   }
 
   /// Close acts like Back: nothing to discard leaves at once, edits ask

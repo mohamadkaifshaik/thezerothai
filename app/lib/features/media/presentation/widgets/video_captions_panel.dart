@@ -120,11 +120,12 @@ Future<({int index, String text})?> _editCaption(
   BuildContext context,
   List<VideoCaption> captions,
 ) async {
-  final index = await showAppMaterialDialog<int>(
+  final index = await showAppDialog<int>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Review captions'),
-      content: SizedBox(
+    maxWidth: 440,
+    builder: (context) => AppDialog(
+      title: 'Review captions',
+      body: SizedBox(
         width: 440,
         height: MediaQuery.sizeOf(context).height * .45,
         child: ListView.builder(
@@ -144,29 +145,14 @@ Future<({int index, String text})?> _editCaption(
   );
   if (!context.mounted || index == null) return null;
   final cue = captions[index];
-  var edited = cue.text;
-  final text = await showAppMaterialDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Edit caption'),
-      content: TextFormField(
-        initialValue: edited,
-        autofocus: true,
-        maxLength: 240,
-        maxLines: 4,
-        onChanged: (value) => edited = value,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, edited.trim()),
-          child: const Text('Apply'),
-        ),
-      ],
-    ),
+  final text = await showAppPrompt(
+    context,
+    title: 'Edit caption',
+    label: 'Caption',
+    initialText: cue.text,
+    maxLength: 240,
+    multiline: true,
+    confirmLabel: 'Apply',
   );
   return text == null ? null : (index: index, text: text);
 }

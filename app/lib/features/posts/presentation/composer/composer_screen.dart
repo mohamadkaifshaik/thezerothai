@@ -1,4 +1,5 @@
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
 import 'dart:async';
@@ -81,7 +82,6 @@ import '../scheduled/schedule_controls.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
 import '../scheduled/schedule_dialog.dart';
 import 'send_conflict_dialog.dart';
-import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
@@ -1005,28 +1005,17 @@ class _ComposerViewState extends State<_ComposerView> {
       case LeaveAction.none:
         break;
       case LeaveAction.discardMedia:
-        final discard = await showAppMaterialDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Discard this post?'),
-            content: Text(
-              gif
-                  ? 'Your GIF will not be saved.'
-                  : 'Your photos will not be saved.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Keep editing'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Discard'),
-              ),
-            ],
-          ),
+        final discard = await showAppAlertConfirm(
+          context,
+          title: 'Discard this post?',
+          message: gif
+              ? 'Your GIF will not be saved.'
+              : 'Your photos will not be saved.',
+          confirmLabel: 'Discard',
+          cancelLabel: 'Keep editing',
+          destructive: true,
         );
-        if (discard != true || !context.mounted) return;
+        if (!discard || !context.mounted) return;
         await cubit.discardDraft();
       case LeaveAction.savePrompt:
         final choice = await showSavePostDialog(

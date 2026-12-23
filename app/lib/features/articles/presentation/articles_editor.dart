@@ -20,28 +20,14 @@ extension _ArticlesEditor on _ArticlesScreenState {
               if (discard != null)
                 TextButton(
                   onPressed: () async {
-                    final confirmed = await showAppMaterialDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Discard local draft?'),
-                        content: const Text(
-                          'This permanently removes the unreadable copy from this device.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancel'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Discard'),
-                          ),
-                        ],
-                      ),
+                    final confirmed = await showAppAlertConfirm(
+                      context,
+                      title: 'Discard local draft?',
+                      message: 'This permanently removes the unreadable copy from this device.',
+                      confirmLabel: 'Discard',
+                      destructive: true,
                     );
-                    if (confirmed != true ||
-                        !mounted ||
-                        _blockedDraft != problem) {
+                    if (!confirmed || !mounted || _blockedDraft != problem) {
                       return;
                     }
                     try {

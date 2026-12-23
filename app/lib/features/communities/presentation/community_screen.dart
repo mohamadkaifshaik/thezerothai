@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'widgets/community_side_boxes.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -64,7 +65,6 @@ import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
 import 'widgets/community_private_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/session/user_ids.dart';
 
@@ -333,30 +333,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _leave() async {
     final name = _detail.state.community?.name ?? 'this Community';
     final withdraw = _detail.state.community?.role == CommunityRole.requested;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
-        ),
-        content: Text(
-          withdraw
+    final confirmed = await showAppAlertConfirm(context, title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?', message: withdraw
               ? 'You can ask again later.'
-              : 'Its posts will stop showing up in your Communities.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(withdraw ? 'Withdraw' : 'Leave'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+              : 'Its posts will stop showing up in your Communities.', confirmLabel: withdraw ? 'Withdraw' : 'Leave', destructive: true, );
+    if (!confirmed || !mounted) return;
     final error = await _detail.leave();
     if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }

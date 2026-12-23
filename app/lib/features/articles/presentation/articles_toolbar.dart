@@ -440,8 +440,9 @@ extension _ArticlesToolbar on _ArticlesScreenState {
       return;
     }
     final selection = controller.selection;
-    final choice = await showAppMaterialDialog<_LinkChoice>(
+    final choice = await showAppDialog<_LinkChoice>(
       context: context,
+      maxWidth: AppSize.alertDialogMax,
       builder: (_) => _LinkDialog(
         initial:
             controller.selectedLink ??

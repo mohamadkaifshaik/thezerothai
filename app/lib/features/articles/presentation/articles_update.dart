@@ -90,30 +90,17 @@ extension _ArticlesUpdate on _ArticlesScreenState {
   /// Leaving with changes that were not sent: keep editing (the default),
   /// or discard them (the published version stays as it is).
   Future<bool> _confirmDiscardUpdate() async {
-    final discard = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text(
+    final discard = await showAppAlertConfirm(
+      context,
+      title: 'Discard changes?',
+      message:
           'Your changes haven’t been published. The published article '
           'stays as it is.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
     );
-    if (discard != true || !mounted) return false;
+    if (!discard || !mounted) return false;
     _debounce?.cancel();
     _localWrite?.cancel();
     if (_record case final record?) await _clearLocal(record.draft.id);

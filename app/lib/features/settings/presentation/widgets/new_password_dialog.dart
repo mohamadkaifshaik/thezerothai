@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The shortest password the app accepts (the sign-up rule and the weak
@@ -10,8 +12,9 @@ const kMinNewPasswordLength = 8;
 /// at least [kMinNewPasswordLength] characters, or null when the user cancels.
 /// Firebase can still refuse it as weak; the caller shows that.
 Future<String?> showNewPasswordDialog(BuildContext context) {
-  return showAppMaterialDialog<String>(
+  return showAppDialog<String>(
     context: context,
+    maxWidth: AppSize.alertDialogMax,
     builder: (_) => const _NewPasswordDialog(),
   );
 }
@@ -52,9 +55,9 @@ class _NewPasswordDialogState extends State<_NewPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Change password'),
-      content: Column(
+    return AppDialog(
+      title: 'Change password',
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
@@ -79,11 +82,12 @@ class _NewPasswordDialogState extends State<_NewPasswordDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Change')),
+        AppPillButton(label: 'Change', onPressed: _submit),
       ],
     );
   }

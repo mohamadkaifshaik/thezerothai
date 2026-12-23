@@ -137,31 +137,20 @@ extension _ArticlesLeave on _ArticlesScreenState {
   /// the changes kept on this device.
   Future<bool> _confirmLeaveUnsaved() async {
     final kept = _localDrafts != null;
-    final leave = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Changes not saved yet'),
-        content: Text(
-          kept
-              ? 'We couldn’t save your latest changes. They’re kept on '
-                    'this device and will be saved when you open this draft '
-                    'again.'
-              : 'We couldn’t save your latest changes. If you leave now, '
-                    'they’ll be lost.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(kept ? 'Leave' : 'Discard and leave'),
-          ),
-        ],
-      ),
+    final leave = await showAppAlertConfirm(
+      context,
+      title: 'Changes not saved yet',
+      message: kept
+          ? 'We couldn’t save your latest changes. They’re kept on '
+                'this device and will be saved when you open this draft '
+                'again.'
+          : 'We couldn’t save your latest changes. If you leave now, '
+                'they’ll be lost.',
+      confirmLabel: kept ? 'Leave' : 'Discard and leave',
+      cancelLabel: 'Keep editing',
+      destructive: !kept,
     );
-    if (leave != true || !mounted) return false;
+    if (!leave || !mounted) return false;
     _debounce?.cancel();
     if (_localWrite?.isActive ?? false) _localWrite!.cancel();
     await _writeLocal();

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../account/presentation/widgets/password_prompt_dialog.dart';
@@ -81,8 +82,8 @@ Future<bool> confirmItsYou(
   final providers = allowedProviders ?? _safeLinkedProviders(auth);
 
   if (providers.length > 1) {
-    final started = await showAppMaterialDialog<Future<bool>>(
-      context: context,
+    final started = await showAppDialog<Future<bool>>(
+      context: context, maxWidth: AppSize.alertDialogMax,
       builder: (_) => _ReauthMethodPickerDialog(
         body: promptBody,
         providers: providers,
@@ -112,8 +113,8 @@ Future<bool> confirmItsYou(
       ),
     );
     if (providerId == 'password' && !again) return signIn();
-    final started = await showAppMaterialDialog<Future<bool>>(
-      context: context,
+    final started = await showAppDialog<Future<bool>>(
+      context: context, maxWidth: AppSize.alertDialogMax,
       builder: (_) => _ConfirmItsYouDialog(
         body: promptBody,
         onContinue: signIn,
@@ -131,8 +132,8 @@ Future<bool> confirmItsYou(
   // N6: asked again, a password account sees why (the expired text) before
   // its password prompt, like every other account.
   if (password && !again) return signIn();
-  final started = await showAppMaterialDialog<Future<bool>>(
-    context: context,
+  final started = await showAppDialog<Future<bool>>(
+    context: context, maxWidth: AppSize.alertDialogMax,
     builder: (_) => _ConfirmItsYouDialog(
       body: promptBody,
       onContinue: signIn,
@@ -170,9 +171,7 @@ class _ReauthMethodPickerDialogState extends State<_ReauthMethodPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(kConfirmItsYouTitle),
-      content: Column(
+    return AppDialog(title: kConfirmItsYouTitle, body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -188,14 +187,7 @@ class _ReauthMethodPickerDialogState extends State<_ReauthMethodPickerDialog> {
               ),
             ),
         ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-      ],
-    );
+      ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.of(context).pop(),),],);
   }
 }
 
@@ -223,19 +215,6 @@ class _ConfirmItsYouDialogState extends State<_ConfirmItsYouDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(kConfirmItsYouTitle),
-      content: Text(widget.body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _continue,
-          child: const Text(kConfirmItsYouAction),
-        ),
-      ],
-    );
+    return AppDialog(title: kConfirmItsYouTitle, body: Text(widget.body), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.of(context).pop(),), AppPillButton(label: kConfirmItsYouAction, onPressed: _continue,),],);
   }
 }

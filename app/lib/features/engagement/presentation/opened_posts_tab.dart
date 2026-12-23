@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../posts/data/posts_repository.dart';
 import '../data/post_history_repository.dart';
@@ -54,28 +54,16 @@ class OpenedPostsTab extends StatelessWidget {
   }
 }
 
-Future<bool> confirmClearPostHistory(BuildContext context) async =>
-    await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear history?'),
-        content: const Text(
+Future<bool> confirmClearPostHistory(BuildContext context) =>
+    showAppAlertConfirm(
+      context,
+      title: 'Clear history?',
+      message:
           'This removes the posts you opened from this device. The posts '
           'themselves are not affected.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
-    ) ==
-    true;
+      confirmLabel: 'Clear',
+      destructive: true,
+    );
 
 class _OpenedPostsView extends StatelessWidget {
   const _OpenedPostsView({this.phone = false});

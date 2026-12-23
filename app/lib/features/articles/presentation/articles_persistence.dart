@@ -257,7 +257,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         return;
       }
       final record = _record!;
-      final options = await showAppMaterialDialog<_PublishOptions>(
+      final options = await showAppDialog<_PublishOptions>(
         context: context,
         // On the tablet layout a form dialog (D 560): the confirm width (400)
         // cannot hold the reply choices (T2 ruling 4). Elsewhere unchanged.
@@ -392,11 +392,12 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     String title = 'Not ready to publish',
   }) async {
     final colors = Theme.of(context).colorScheme;
-    await showAppMaterialDialog<void>(
+    await showAppDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Column(
+      maxWidth: AppSize.alertDialogMax,
+      builder: (context) => AppDialog(
+        title: title,
+        body: Column(
           key: const ValueKey('article-publish-checklist'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,9 +421,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           ],
         ),
         actions: [
-          TextButton(
+          AppPillButton(
+            label: 'Keep editing',
+            variant: AppButtonVariant.outline,
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep editing'),
           ),
         ],
       ),
@@ -508,33 +510,17 @@ extension _ArticlesPersistence on _ArticlesScreenState {
 
   Future<void> _delete(ArticleRecord article) async {
     if (_deleting.contains(article.draft.id)) return;
-    final colors = Theme.of(context).colorScheme;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          article.published ? 'Delete published article?' : 'Delete draft?',
-        ),
-        content: Text(
-          article.published
-              ? 'This removes the article and its post, with the replies, '
-                    'likes and reposts on it. This can\u2019t be undone.'
-              : 'This draft will be deleted. This can\u2019t be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: colors.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: article.published ? 'Delete published article?' : 'Delete draft?',
+      message: article.published
+          ? 'This removes the article and its post, with the replies, '
+                'likes and reposts on it. This can\u2019t be undone.'
+          : 'This draft will be deleted. This can\u2019t be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => _deleting.add(article.draft.id));
     try {
       await _repository.delete(article);

@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../data/lists_repository.dart';
 import '../../domain/list_text_rules.dart';
 import '../../domain/lists_feature_flag.dart';
@@ -98,30 +99,16 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
   );
 
   Future<void> _confirmDelete() async {
-    final yes = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this List?'),
-        content: const Text(
+    final yes = await showAppAlertConfirm(
+      context,
+      title: 'Delete this List?',
+      message:
           'Its members are removed and it leaves your Home timelines. '
           "This can't be undone.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (yes == true) _cubit.delete();
+    if (yes) _cubit.delete();
   }
 
   @override

@@ -129,14 +129,16 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
 
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
-    if (error != null && mounted)
+    if (error != null && mounted) {
       showAppSnack(context, listsErrorMessage(error));
+    }
   }
 
   Future<void> _toggleFollow() async {
     final error = await _detail.toggleFollow();
-    if (error != null && mounted)
+    if (error != null && mounted) {
       showAppSnack(context, listsErrorMessage(error));
+    }
   }
 
   Future<void> _edit() async {

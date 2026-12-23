@@ -21,7 +21,7 @@ const _home = 'lib/shared/widgets/primitives/';
 
 /// Raw part -> (places that may still build it, what to use).
 const Map<String, (int, String)> _ceilings = {
-  'AlertDialog': (44, 'AppConfirmDialog, or AppDialog in showAppDialog'),
+  'AlertDialog': (0, 'AppConfirmDialog, or AppDialog in showAppDialog'),
   'AppBar': (35, 'AppBackHeader, or AppTopBar on a primary screen'),
   'CircleAvatar': (7, 'AppAvatar'),
   'FilledButton': (56, 'AppPillButton'),

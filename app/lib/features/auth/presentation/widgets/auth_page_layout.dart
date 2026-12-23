@@ -10,6 +10,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'email_password_form.dart';
@@ -1173,11 +1174,12 @@ class _HelpButton extends StatelessWidget {
 }
 
 /// What the auth pages offer, with the Privacy Policy.
-void showAuthHelp(BuildContext context) => showAppMaterialDialog<void>(
+void showAuthHelp(BuildContext context) => showAppDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
-    title: const Text('A plan starts here.'),
-    content: const Text(
+  maxWidth: AppSize.alertDialogMax,
+  builder: (context) => AppDialog(
+    title: 'A plan starts here.',
+    body: const Text(
       'Sign in or create an account with your email, or continue with an available '
       'provider. New email accounts need verification before you can '
       'continue.\n\n'
@@ -1185,17 +1187,19 @@ void showAuthHelp(BuildContext context) => showAppMaterialDialog<void>(
       'you can choose an area later in Settings.',
     ),
     actions: [
-      TextButton(
+      AppPillButton(
+        label: 'Help centre',
+        variant: AppButtonVariant.outline,
         onPressed: () => launchHelpPage(context),
-        child: const Text('Help centre'),
       ),
-      TextButton(
+      AppPillButton(
+        label: 'Privacy Policy',
+        variant: AppButtonVariant.outline,
         onPressed: () => launchPrivacyPolicy(context),
-        child: const Text('Privacy Policy'),
       ),
-      TextButton(
+      AppPillButton(
+        label: 'Got it',
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Got it'),
       ),
     ],
   ),

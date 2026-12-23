@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -57,7 +58,6 @@ import '../post_error_messages.dart';
 import '../drafts/draft_problem_hint.dart';
 import '../shared/loaded_post.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
-import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 
 part 'reply_composer_phone.dart';
@@ -321,23 +321,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
       // The phone page (screen 42) asks in a bottom sheet.
       final discard = _replyPhoneLayout(context)
           ? await _askDiscardSheet(context)
-          : await showAppMaterialDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Discard reply?'),
-                content: const Text('Your reply will be lost.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Keep editing'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Discard'),
-                  ),
-                ],
-              ),
-            );
+          : await showAppAlertConfirm(context, title: 'Discard reply?', message: 'Your reply will be lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
       _asking = false;
       if (!mounted || discard != true) return;
     }

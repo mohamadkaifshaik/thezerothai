@@ -14,6 +14,7 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
 import '../../graph/presentation/bloc/user_list_state.dart';
@@ -26,7 +27,6 @@ import 'lists_error_messages.dart';
 import 'widgets/list_suggested_members_card.dart';
 import 'widgets/lists_page_chrome.dart';
 import 'widgets/list_unavailable_view.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// `/lists/:id/members`: the people on a List, newest first, each
@@ -113,24 +113,14 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
 
   Future<void> _remove(graph.UserListItem item) async {
     final handle = item.user.handle;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove @$handle?'),
-        content: const Text('They will no longer be on this List.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: 'Remove @$handle?',
+      message: 'They will no longer be on this List.',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final userId = item.user.userId;
     final removed = _cubit.removeUser(userId);
     if (removed == null) return;

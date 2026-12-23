@@ -178,12 +178,17 @@ class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
     required this.title,
+    this.titleContent,
     this.body,
     this.actions = const [],
     this.eyebrow,
   });
 
   final String title;
+
+  /// Draws the title in its own way (a display headline); [title] is then only
+  /// the dialog's spoken name.
+  final Widget? titleContent;
   final Widget? body;
   final List<Widget> actions;
 
@@ -225,7 +230,9 @@ class AppDialog extends StatelessWidget {
                     ],
                     Semantics(
                       header: true,
-                      child: Text(title, style: theme.textTheme.headlineSmall),
+                      child:
+                          titleContent ??
+                          Text(title, style: theme.textTheme.headlineSmall),
                     ),
                     if (body != null) ...[
                       const SizedBox(height: AppSpacing.md),
@@ -283,7 +290,7 @@ class AppConfirmDialog extends StatelessWidget {
   const AppConfirmDialog({
     super.key,
     required this.title,
-    required this.message,
+    this.message,
     required this.confirmLabel,
     this.cancelLabel = 'Cancel',
     this.destructive = false,
@@ -291,7 +298,7 @@ class AppConfirmDialog extends StatelessWidget {
   });
 
   final String title;
-  final String message;
+  final String? message;
   final String confirmLabel;
   final String cancelLabel;
   final bool destructive;
@@ -328,7 +335,7 @@ class AppConfirmDialog extends StatelessWidget {
     return AppDialog(
       title: title,
       eyebrow: eyebrow,
-      body: Text(message),
+      body: message == null ? null : Text(message!),
       actions: [
         AppPillButton(
           label: cancelLabel,

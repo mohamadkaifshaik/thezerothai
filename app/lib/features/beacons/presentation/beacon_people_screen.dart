@@ -13,7 +13,7 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -132,24 +132,14 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     required String body,
     required String action,
   }) async {
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: title,
+      message: body,
+      confirmLabel: action,
+      destructive: true,
     );
-    return confirmed == true && mounted;
+    return confirmed && mounted;
   }
 
   Future<void> _decline(pb.Participant p, {required bool block}) async {

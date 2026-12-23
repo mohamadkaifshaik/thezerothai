@@ -20,6 +20,7 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/format/view_count.dart';
 import '../../graph/data/graph_repository.dart';
@@ -42,7 +43,6 @@ import 'widgets/community_row.dart';
 import 'widgets/community_search_field.dart';
 import 'widgets/community_tabs.dart';
 import 'widgets/community_unavailable_view.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// The members search found no one (F36: the search reads only the top 20
@@ -321,31 +321,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     _search.setScope(_scopeOf(tab));
   }
 
-  Future<bool> _confirm({
-    required String title,
-    required String body,
-    required String action,
-  }) async {
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true && mounted;
-  }
-
   /// [action] on [item], from the tab list [list], or from the search
   /// results when [list] is null.
   Future<void> _act(
@@ -404,8 +379,22 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         '@$handle is now the owner.',
       ),
     };
-    if (!await _confirm(title: title, body: body, action: button) ||
-        _moderation.state.isBusy(userId)) {
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: title,
+      message: body,
+      confirmLabel: button,
+      destructive: switch (action) {
+        CommunityMemberAction.unban ||
+        CommunityMemberAction.makeModerator => false,
+        // Only the new owner can undo a handover.
+        CommunityMemberAction.ban ||
+        CommunityMemberAction.removeModerator ||
+        CommunityMemberAction.remove ||
+        CommunityMemberAction.makeOwner => true,
+      },
+    );
+    if (!confirmed || !mounted || _moderation.state.isBusy(userId)) {
       return;
     }
     final leavesList =

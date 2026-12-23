@@ -113,7 +113,6 @@ import 'thread/thread_visibility.dart';
 import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 part 'thread_message_actions.dart';
 part 'thread_screen_builders.dart';
@@ -916,31 +915,17 @@ class _ThreadViewState extends State<_ThreadView>
 
   Future<void> _delete(ThreadCubit cubit, {bool request = false}) async {
     if (cubit.state.accepting || cubit.state.deleting || _blocking) return;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          request ? 'Delete this request?' : 'Delete this conversation?',
-        ),
-        content: Text(
-          request
-              ? kDeleteRequestDetail
-              : 'It only removes the conversation for you. The other person '
-                    'keeps their copy.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: request ? 'Delete this request?' : 'Delete this conversation?',
+      message: request
+          ? kDeleteRequestDetail
+          : 'It only removes the conversation for you. The other person '
+                'keeps their copy.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final error = await cubit.deleteConversation();
     messenger.hideCurrentSnackBar();
