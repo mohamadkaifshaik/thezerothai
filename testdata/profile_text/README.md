@@ -14,8 +14,8 @@ same PR, and review changes like proto changes.
 | `location.json` | `Profile.location` | 11 accept, 17 reject |
 | `website.json` | `Profile.website` | 30 accept, 80 reject |
 | `display_name.json` | `Profile.display_name` | 9 accept, 16 reject |
-| `bio.json` | `Profile.bio` | 11 accept, 13 reject |
-| `single_line_text.json` | the shared one-line rules (display name, location, list name and description); Go and Dart (W5-49) | 12 accept, 30 reject |
+| `bio.json` | `Profile.bio` | 19 accept, 29 reject |
+| `single_line_text.json` | the shared one-line rules (display name, location, list name and description) | 12 accept, 30 reject |
 
 ## Schema
 
@@ -26,7 +26,7 @@ Do not write one raw when you add a row.
 ```
 {
  "_comment": "free text, ignored",
- "field":    "location" | "website" | "display_name" | "bio",
+ "field":    "location" | "website" | "display_name" | "bio" | "single_line_text",
  "accept":   [ { "name": "...", "raw": "...", "stored": "...", "host": "..." } ],
  "reject":   [ { "name": "...", "raw": "...", "why": "..." } ]
 }
@@ -60,9 +60,9 @@ Common to all four fields:
 
 | Field | Valid when |
 |---|---|
-| `display_name` | 1 to 50 code points; no control, line separator or bidi formatting control |. Also (W5-45 on the server, W5-49 in Dart; see "Single-line rules" below) no invisible format character, filler or text without a visible rune
-| `bio` | 0 to 160 code points; no control other than U+000A (LF), no line separator, no bidi formatting control. CR is refused, not folded |
-| `location` | 0 to 30 code points; no control (so one line), no line separator, no bidi formatting control |. The same single-line rules (server and Dart) as display_name (an empty location is still a valid clear)
+| `display_name` | 1 to 50 code points; no control, line separator or bidi formatting control; and the "Single-line rules" below |
+| `bio` | 0 to 160 code points; no control other than U+000A (LF), no line separator, no bidi formatting control. CR is refused, not folded. No format character or filler, with the exceptions of the "Single-line rules" below; a visible rune is not required |
+| `location` | 0 to 30 code points; no control (so one line), no line separator, no bidi formatting control; and the "Single-line rules" below. An empty location is a valid clear |
 | `website` | see below; empty is a clear |
 
 ### Website
@@ -84,17 +84,20 @@ After trim, the text must satisfy all of:
    `xn--[a-z0-9-]+`; and the host is not `localhost`, `local`, `internal` or `home.arpa` nor a subdomain of one. A
    TLD-shaped last label is also what refuses IPv4 literals in dotted, decimal and hex forms.
 
-The Dart runner is `app/test/features/profile/domain/profile_text_fixture_test.dart`: it runs every row through the
-functions the Edit profile screen uses (`websiteIssue`, `locationIssue`, `displayNameIssue`, `bioIssue`) and compares the
-stored form and the host. `parseProfileWebsite` implements rules 1 to 6 and has no length limit on purpose (it also
+## Runners
+
+The Go runner for all five files is `backend/internal/identity/profile_text_fixture_test.go`.
+
+The Dart runner for the four fields is `app/test/features/profile/domain/profile_text_fixture_test.dart`: it runs every
+row through the functions the Edit profile screen uses (`websiteIssue`, `locationIssue`, `displayNameIssue`, `bioIssue`)
+and compares the stored form and the host. `parseProfileWebsite` implements rules 1 to 6 and has no length limit on purpose (it also
 shows websites stored before the limit existed); `websiteIssue` adds the 100 code point limit for a value being written.
 
-The Dart runner is `app/test/features/profile/domain/profile_text_fixture_test.dart` for the four files above and
-`app/test/shared/format/single_line_text_fixture_test.dart` for this one. The Dart port is `app/lib/shared/format/single_line_text.dart`
-(an explicit Cf table, since Dart has no category data) behind `displayNameIssue`, `locationIssue`, `listNameIssue` and
-`listDescriptionIssue`.
+The Dart runner for `single_line_text.json` is `app/test/shared/format/single_line_text_fixture_test.dart`. The Dart port
+is `app/lib/shared/format/single_line_text.dart` (an explicit Cf table, since Dart has no category data) behind
+`displayNameIssue`, `locationIssue`, `listNameIssue` and `listDescriptionIssue`.
 
-## Single-line rules (W5-45, `single_line_text.json`; Go and Dart)
+## Single-line rules (`single_line_text.json`)
 
 Shared by display name, location, list name and list description (`identity.singleLineIssue`). Applied to the normalised
 value being written, in addition to the rules above:
@@ -104,7 +107,6 @@ value being written, in addition to the rules above:
   neither white space, a format character, a control nor a filler (emoji sequences, Persian and Indic shaping). A
   U+E0020-U+E007E only inside a well-formed subdivision flag, U+1F3F4, one or more tags, then U+E007F (England, Scotland,
   Wales); a lone, unterminated or misplaced tag, or one after any other base, is refused.
-  sequences) are refused.
 - No **filler** U+115F, U+1160, U+3164, U+FFA0.
 - A non-empty value needs at least one **visible rune**: a letter, number, punctuation or symbol (emoji are symbols), not
   U+17B4, U+17B5 or U+2800. Marks, spaces and joiners alone do not count. `""` is not refused by this rule.
