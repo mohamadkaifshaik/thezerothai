@@ -16,9 +16,7 @@ const _phonePollIcon = DzIconData([DzPathShape('M5 20V10M12 20V4M19 20v-7')]);
 /// A light snackbar with why a tray tile is off (phones have no hover for
 /// the tooltip).
 void _showBlockedReason(BuildContext context, String reason) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(reason)));
+  showAppSnack(context, reason);
 }
 
 /// The author's avatar and handle, and the audience pill when communities

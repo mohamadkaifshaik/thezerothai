@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../bloc/protect_posts_cubit.dart';
@@ -29,11 +30,7 @@ class ProtectPostsRow extends StatelessWidget {
       listenWhen: (before, after) =>
           after.error != null && before.serial != after.serial,
       listener: (context, state) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(protectPostsErrorMessage(state.error!))),
-          );
+        showAppSnack(context, protectPostsErrorMessage(state.error!));
         // The flag turned off since GetMe listed it: refresh it (0 extra
         // reads) so every other surface follows.
         if (state.refused) {

@@ -9,6 +9,7 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
     show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/message_disclosure.dart';
@@ -127,9 +128,7 @@ Future<void> reportEncryptedMessage(
   }
   if (!context.mounted) return;
   if (disclosure == null || !_validDisclosed(disclosure.payload)) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(kReportUnavailableText)));
+    messenger.showAppSnack(kReportUnavailableText);
     return;
   }
   final outcome = await showReportSheet(
@@ -181,9 +180,7 @@ Future<void> reportGroupMessage(
   final messenger = ScaffoldMessenger.of(context);
   final shared = encrypted ? disclosure : null;
   if (encrypted && (shared == null || !_validDisclosed(shared.payload))) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(kReportUnavailableText)));
+    messenger.showAppSnack(kReportUnavailableText);
     return;
   }
   final outcome = await showReportSheet(
@@ -225,7 +222,5 @@ void thankForReport(ScaffoldMessengerState messenger, ReportOutcome outcome) {
       outcome == ReportOutcome.alreadyReported) {
     return;
   }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text(kReportSentText)));
+  messenger.showAppSnack(kReportSentText);
 }

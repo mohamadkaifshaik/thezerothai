@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_videos.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
@@ -391,9 +392,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
     } finally {
       if (mounted) setState(() => _saving = null);
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(line)));
+    messenger.showAppSnack(line);
   }
 
   @override

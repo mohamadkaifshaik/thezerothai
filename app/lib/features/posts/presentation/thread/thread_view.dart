@@ -97,11 +97,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               after.refreshError != before.refreshError,
           listener: (context, state) {
             final error = state.refreshError!;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(threadRefreshErrorMessage(error))),
-              );
+            showAppSnack(context, threadRefreshErrorMessage(error));
             context.read<ThreadCubit>().refreshErrorShown();
           },
         ),
@@ -134,15 +130,10 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
             final communityName = focal != null && focal.post.hasCommunity()
                 ? focal.post.community.name
                 : '';
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    replyErrorMessage(error, communityName: communityName),
-                  ),
-                ),
-              );
+            showAppSnack(
+              context,
+              replyErrorMessage(error, communityName: communityName),
+            );
             context.read<ComposerCubit>().errorShown();
           },
         ),

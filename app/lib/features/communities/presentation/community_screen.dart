@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import 'widgets/community_side_boxes.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -292,12 +293,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   /// The viewer role the feed was last read again for, so a server that
   /// stamps rows differently than expected cannot cause a reload loop.
   pb.CommunityRole? _reloadedForRole;
@@ -323,15 +318,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
   /// Pull-to-refresh on About: a failure keeps what is shown and says so.
   Future<void> _refreshAbout() async {
     final error = await _detail.load();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   Future<void> _join() async {
     final error = await _detail.join();
     if (!mounted) return;
-    if (error != null) return _say(communitiesErrorMessage(error));
+    if (error != null) return showAppSnack(context, communitiesErrorMessage(error));
     if (_detail.state.community?.role == CommunityRole.requested) {
-      _say("Request sent. We'll let you know when it's approved.");
+      showAppSnack(context, "Request sent. We'll let you know when it's approved.");
     }
   }
 
@@ -363,7 +358,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
     if (confirmed != true || !mounted) return;
     final error = await _detail.leave();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   /// The shared report sheet with the Community target. The owner is
@@ -430,7 +425,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   /// The desktop Community mock's Rules and Moderators boxes, in the shell's

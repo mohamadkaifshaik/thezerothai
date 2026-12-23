@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
@@ -13,6 +12,7 @@ import '../../../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../../../core/telemetry/analytics_event.dart';
 import '../../../../../core/telemetry/usage_reporter.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/format/view_count.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../auth/presentation/bloc/auth_bloc.dart';
@@ -882,8 +882,7 @@ class _Panel extends StatelessWidget {
     );
   }
 
-  static String _postsText(int n) =>
-      n == 1 ? '1 post' : '${NumberFormat.compact().format(n)} posts';
+  static String _postsText(int n) => postsCountText(n);
 }
 
 class _LeadIcon extends StatelessWidget {

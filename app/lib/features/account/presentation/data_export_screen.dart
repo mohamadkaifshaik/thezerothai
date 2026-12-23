@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
@@ -80,11 +81,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       launched = false;
     }
     if (!launched) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't open the download link.")),
-        );
+      messenger.showAppSnack("Couldn't open the download link.");
     }
   }
 

@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/groups/groups_feature_flag.dart';
 import '../../messages/groups/presentation/group_copy.dart' show kNewGroupTitle;
@@ -201,11 +202,7 @@ class _MessagePreviewsRow extends StatelessWidget {
           try {
             await setting.choose(on: !on);
           } on Object catch (_) {
-            messenger
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(content: Text(kMessagePreviewsFailed)),
-              );
+            messenger.showAppSnack(kMessagePreviewsFailed);
           }
         },
       ),

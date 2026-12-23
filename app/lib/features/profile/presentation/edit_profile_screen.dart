@@ -8,6 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
@@ -185,9 +186,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     final message = editProfileErrorMessage(state);
     final error = state.error;
     if (message == null || error == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
     // Whole feature off for this caller: refresh the flag set, which also
     // sends the router's flag redirect back to Settings. (A `profile_extras`
     // answer only hides the extras; the refresh keeps later visits in line.)

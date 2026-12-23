@@ -8,6 +8,7 @@ import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../messages/presentation/report_conversation.dart'
@@ -126,20 +127,16 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
-    if (error != null && mounted) _say(listsErrorMessage(error));
+    if (error != null && mounted)
+      showAppSnack(context, listsErrorMessage(error));
   }
 
   Future<void> _toggleFollow() async {
     final error = await _detail.toggleFollow();
-    if (error != null && mounted) _say(listsErrorMessage(error));
+    if (error != null && mounted)
+      showAppSnack(context, listsErrorMessage(error));
   }
 
   Future<void> _edit() async {

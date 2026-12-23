@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/widgets/shell/home_retap_signal.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/widgets/community_unavailable_view.dart';
 import '../../../lists/domain/home_tab_entry.dart';
@@ -88,9 +89,7 @@ class _HomeListTabState extends State<HomeListTab> {
   Future<void> _unpin() async {
     final error = await context.read<HomeTabsCubit>().unpin(widget.tab);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 

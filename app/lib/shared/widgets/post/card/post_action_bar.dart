@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
@@ -9,6 +8,7 @@ import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../format/view_count.dart';
 import '../menus/post_share_menu.dart';
 import 'post_keyboard_actions.dart';
 import 'post_views_stat.dart';
@@ -666,7 +666,7 @@ class _ActionButtonState extends State<_ActionButton>
                               );
                             },
                             child: Text(
-                              _compact.format(shown),
+                              formatCompactCount(shown),
                               key: ValueKey<int>(shown),
                               maxLines: 1,
                               overflow: TextOverflow.fade,
@@ -705,7 +705,3 @@ class _ActionButtonState extends State<_ActionButton>
     );
   }
 }
-
-/// One formatter for every count ("1.2K"); `NumberFormat.compact()` parses
-/// its locale data on each call.
-final NumberFormat _compact = NumberFormat.compact();

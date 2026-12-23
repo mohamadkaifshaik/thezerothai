@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/format/view_count.dart';
 import '../../../data/search_repository.dart' show Trend;
 
 /// One trending hashtag (X's trend row): a grey "N - Trending" meta
@@ -35,8 +35,7 @@ class TrendRow extends StatelessWidget {
   final String? kicker;
 
   /// "1.2K posts", "1 post".
-  static String postsLabel(int count) =>
-      count == 1 ? '1 post' : '${NumberFormat.compact().format(count)} posts';
+  static String postsLabel(int count) => postsCountText(count);
 
   @override
   Widget build(BuildContext context) {

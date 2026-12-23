@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
@@ -143,19 +144,14 @@ class _DraftsViewState extends State<_DraftsView> {
     if (!ok || !mounted) return;
     final removed = await cubit.deleteSelected();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            removed == 0
-                ? "Couldn't delete. Please try again."
-                : removed == 1
-                ? 'Unsent post discarded.'
-                : '$removed unsent posts discarded.',
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      removed == 0
+          ? "Couldn't delete. Please try again."
+          : removed == 1
+          ? 'Unsent post discarded.'
+          : '$removed unsent posts discarded.',
+    );
   }
 
   @override

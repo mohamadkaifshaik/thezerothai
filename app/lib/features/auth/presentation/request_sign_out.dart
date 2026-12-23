@@ -5,6 +5,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/layout/tablet_modal.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../messages/domain/e2ee/device/encryption_device.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
@@ -138,9 +139,7 @@ Future<void> requestSignOut(BuildContext context) async {
         await drafts.deleteAll(uid);
       } catch (_, stack) {
         report?.call(StateError('Unsent posts could not be deleted.'), stack);
-        messenger
-          ?..clearSnackBars()
-          ..showSnackBar(const SnackBar(content: Text(kSignOutDeleteFailed)));
+        messenger?.showAppSnack(kSignOutDeleteFailed);
         return;
       }
     }

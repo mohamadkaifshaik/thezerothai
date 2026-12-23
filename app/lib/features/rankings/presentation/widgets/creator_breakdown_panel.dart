@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -29,8 +29,6 @@ class CreatorBreakdownPanel extends StatelessWidget {
   final String windowLabel;
   final String windowSlug;
   final bool inSheet;
-
-  static final NumberFormat _ptsFmt = NumberFormat('#,##0');
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +86,7 @@ class CreatorBreakdownPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '${_ptsFmt.format(entry.totalPoints)} pts',
+                    '${formatFullCount(entry.totalPoints)} pts',
                     style: AppTextStyles.dzCount(theme).copyWith(
                       fontSize: AppFontSize.row,
                       fontWeight: FontWeight.w800,
@@ -246,8 +244,6 @@ class _PillarBar extends StatelessWidget {
   final double fraction;
   final Color barColor;
 
-  static final NumberFormat _ptsFmt = NumberFormat('#,##0');
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -267,7 +263,7 @@ class _PillarBar extends StatelessWidget {
               ),
             ),
             Text(
-              '${_ptsFmt.format(points)} pts',
+              '${formatFullCount(points)} pts',
               style: AppTextStyles.dzCount(theme),
             ),
           ],

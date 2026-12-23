@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/location_copy.dart';
@@ -82,13 +83,9 @@ class _Body extends StatelessWidget {
         final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
         final error = state.error;
         if (error != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(locationErrorMessage(error))),
-          );
+          messenger.showAppSnack(locationErrorMessage(error));
         } else if (state.notice == LocationNotice.cleared) {
-          messenger.showSnackBar(
-            const SnackBar(content: Text(kLocationCleared)),
-          );
+          messenger.showAppSnack(kLocationCleared);
         }
       },
       builder: (context, state) {

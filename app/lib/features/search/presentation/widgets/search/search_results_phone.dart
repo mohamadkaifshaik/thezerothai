@@ -13,6 +13,7 @@ import '../../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../../shared/format/relative_time.dart';
 import '../../../../../shared/widgets/post/card/post_card.dart';
+import '../../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../profile/presentation/bloc/user_summary_cubit.dart';
@@ -373,22 +374,8 @@ class SearchResultsPhonePost extends StatelessWidget {
                             context.push(AppRouter.profileByIdPath(userId));
                           }
                         },
-                        onOpenLink: (uri) {
-                          final messenger = ScaffoldMessenger.of(context);
-                          unawaited(
-                            launchPostLink(uri).then((opened) {
-                              if (!opened && messenger.mounted) {
-                                messenger
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    const SnackBar(
-                                      content: Text("Couldn't open link."),
-                                    ),
-                                  );
-                              }
-                            }),
-                          );
-                        },
+                        onOpenLink: (uri) =>
+                            unawaited(openExternalLink(context, uri)),
                       ),
                     ],
                   ],

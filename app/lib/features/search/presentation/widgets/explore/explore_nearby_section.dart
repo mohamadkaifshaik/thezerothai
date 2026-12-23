@@ -9,6 +9,7 @@ import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -35,7 +36,7 @@ String _previewTime(pb.Beacon beacon) {
       ? 'Today'
       : start.isAfter(now) && start.isBefore(weekFromToday)
       ? DateFormat.E().format(start)
-      : DateFormat('EEE, d MMM').format(start);
+      : formatWeekday(start);
   return '$day · ${formatScheduledClock(start)}';
 }
 

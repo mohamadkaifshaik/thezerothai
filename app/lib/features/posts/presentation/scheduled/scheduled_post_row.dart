@@ -1,10 +1,10 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -355,7 +355,7 @@ class UnsentScheduledRow extends StatelessWidget {
         ? (failed ? 'Could not send' : 'Scheduled')
         : failed
         ? 'Could not send on ${formatScheduledTime(due, use24Hour: use24Hour)}'
-        : '${DateFormat('EEE d MMM').format(due)} · '
+        : '${formatWeekday(due)} · '
               '${formatScheduledClock(due, use24Hour: use24Hour)}';
     final text = failed
         ? scheduledFailureMessage(item.failure)

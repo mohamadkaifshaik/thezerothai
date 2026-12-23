@@ -8,8 +8,10 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -43,7 +45,6 @@ import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_selection.dart';
 import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/thread/newest_button.dart';
-import '../../presentation/thread/open_message_link.dart';
 import '../../presentation/thread/thread_lines.dart';
 import '../../presentation/thread/thread_list.dart';
 import '../../presentation/thread/thread_skeleton.dart';
@@ -259,9 +260,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       pages: 10,
     );
     if (result != RevealResult.notReached || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notReached)));
+    showAppSnack(context, notReached);
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {
@@ -275,11 +274,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     if (editing != null) {
       if (text != _unchanged(editing)) {
         if (_age(editing) >= kMessageEditWindow) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text(kMessageEditTooLateText)),
-            );
+          showAppSnack(context, kMessageEditTooLateText);
           return;
         }
         final ok = await cubit.edit(editing.id, text);
@@ -578,7 +573,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     );
   }
 
-  Future<void> _openLink(Uri uri) => openMessageLink(context, uri);
+  Future<void> _openLink(Uri uri) => openExternalLink(context, uri);
 
   @override
   Widget build(BuildContext context) {
@@ -602,8 +597,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           _selection.keep((id) => _selected(id) != null);
         }
         if (state.notice == null) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(state.notice!)));
+        showAppSnack(context, state.notice!);
         context.read<GroupThreadCubit>().clearNotice();
       },
       builder: (context, state) {

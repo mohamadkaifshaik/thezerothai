@@ -177,9 +177,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
 
   void _mark(ArticleMark mark) {
     if (_blocks.isEmpty || !_blocks[_active].controller.format(mark: mark)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select text to apply formatting.')),
-      );
+      showAppSnack(context, 'Select text to apply formatting.');
     }
   }
 
@@ -438,9 +436,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     final block = _blocks[_active];
     final controller = block.controller;
     if (!controller.selection.isValid || controller.selection.isCollapsed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select text to add a link.')),
-      );
+      showAppSnack(context, 'Select text to add a link.');
       return;
     }
     final selection = controller.selection;

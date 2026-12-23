@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/menus/poll_card.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../domain/engagement_feature_flag.dart';
 import '../../domain/poll_display.dart';
 import '../bloc/poll_cubit.dart';
@@ -81,15 +82,10 @@ class PostPoll extends StatelessWidget {
       listener: (context, state) {
         final failure = state.failure!;
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                pollErrorMessage(failure.error, action: failure.action),
-              ),
-            ),
-          );
+        showAppSnack(
+          context,
+          pollErrorMessage(failure.error, action: failure.action),
+        );
         cubit.failureShown();
       },
       buildWhen: (previous, current) =>

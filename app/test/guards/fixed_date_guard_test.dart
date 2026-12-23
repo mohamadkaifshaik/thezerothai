@@ -97,6 +97,9 @@ const Map<String, String> _allowlist = {
   'core/router/shells/shells_copy_guard_test.dart':
       'the date is a sample string the copy guard must reject, matched by a '
       'regex and never parsed or compared with the clock',
+  'shared/format/calendar_day_test.dart':
+      'now is a parameter of every call that compares; the real clock is not '
+      'read',
   'shared/format/joined_date_test.dart':
       'the dates are only formatted to a month name; the real clock is not '
       'read',

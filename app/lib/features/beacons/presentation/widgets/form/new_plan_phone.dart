@@ -1,9 +1,9 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../domain/beacon_labels.dart';
@@ -153,7 +153,7 @@ class NewPlanPhone extends StatelessWidget {
                             Expanded(
                               child: _ScheduleCard(
                                 label: 'Date',
-                                value: DateFormat('EEE, d MMM').format(start),
+                                value: formatWeekday(start),
                                 tooltip: 'Pick a date',
                                 onPressed: busy ? null : onPickDate,
                               ),

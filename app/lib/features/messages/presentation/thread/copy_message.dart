@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../domain/message_controls.dart' show kMessageTimerCopied;
 
 const _channel = MethodChannel('dzeroth/clipboard');
@@ -22,9 +23,7 @@ Future<void> copyMessageText(
   if (!private || !await _copySensitive(text)) {
     await Clipboard.setData(ClipboardData(text: text));
   }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
+  messenger.showAppSnack(kMessageTimerCopied);
 }
 
 /// False where there is no such clipboard (not Android).

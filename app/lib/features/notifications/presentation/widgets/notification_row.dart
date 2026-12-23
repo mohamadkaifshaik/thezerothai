@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
@@ -6,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/card/post_card.dart'
     show postCardGutterOf;
@@ -423,13 +423,10 @@ class NotificationRow extends StatelessWidget {
 
 String _phoneTime(DateTime time, DateTime now) {
   if (now.difference(time).inHours < 24) return formatRelativeTime(time, now);
-  final local = time.toLocal();
   final today = now.toLocal();
   final yesterday = DateTime(today.year, today.month, today.day - 1);
-  if (DateUtils.isSameDay(local, yesterday)) return 'Yesterday';
-  return local.year == today.year
-      ? DateFormat.MMMd().format(local)
-      : DateFormat.yMMMd().format(local);
+  if (DateUtils.isSameDay(time.toLocal(), yesterday)) return 'Yesterday';
+  return formatDayNear(time, now);
 }
 
 class _PhoneNotificationIcon extends StatelessWidget {

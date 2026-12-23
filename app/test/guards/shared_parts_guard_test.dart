@@ -28,6 +28,8 @@ const Map<String, (int, String)> _ceilings = {
   'IconButton': (143, 'AppIconButton, or AppBackButton in a header'),
   'OutlinedButton': (48, 'AppPillButton with AppButtonVariant.outline'),
   'SegmentedButton': (3, 'AppTabBar with segmented: true'),
+  // The post that lost its poll or its plan offers Keep and Delete at once.
+  'SnackBar': (1, 'showAppSnack'),
   'TextButton': (242, 'AppPillButton with AppButtonVariant.text'),
 };
 

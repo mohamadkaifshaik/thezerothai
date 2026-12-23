@@ -55,20 +55,18 @@ extension _RootBindings on _AppWidgetState {
       final uid = _accountUid;
       if (uid != null && state.failure == AuthBloc.signOutFailure) {
         final generation = _accountGeneration;
-        _messengerKey.currentState?.showSnackBar(
-          SnackBar(
-            content: Text(AuthBloc.signOutFailure.message),
-            action: SnackBarAction(
-              label: 'Retry',
-              onPressed: () {
-                if (_listeners.active &&
-                    mounted &&
-                    generation == _accountGeneration &&
-                    !widget.authBloc.state.isSigningOut) {
-                  widget.authBloc.add(AuthSignOutRequested(uid: uid));
-                }
-              },
-            ),
+        _messengerKey.currentState?.showAppSnack(
+          AuthBloc.signOutFailure.message,
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () {
+              if (_listeners.active &&
+                  mounted &&
+                  generation == _accountGeneration &&
+                  !widget.authBloc.state.isSigningOut) {
+                widget.authBloc.add(AuthSignOutRequested(uid: uid));
+              }
+            },
           ),
         );
       }

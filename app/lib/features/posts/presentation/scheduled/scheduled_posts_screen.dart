@@ -14,6 +14,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -176,7 +177,8 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     }
     if (!mounted) return;
     setState(() => _cancelling = false);
-    _snack(
+    showAppSnack(
+      context,
       [
         if (cancelled > 0)
           cancelled == 1
@@ -214,12 +216,6 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     }
   }
 
-  void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   /// Cancel (after a confirmation) or Dismiss (no confirmation: nothing is
   /// lost) of [item].
   Future<void> _remove(pb.ScheduledPost item) async {
@@ -236,11 +232,14 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
       case ScheduledRemovalOutcome.done:
       // Only Post now answers this; a cancel of a gone item is `done`.
       case ScheduledRemovalOutcome.noLongerScheduled:
-        if (!failed) _snack('Scheduled post cancelled.');
+        if (!failed) showAppSnack(context, 'Scheduled post cancelled.');
       case ScheduledRemovalOutcome.tooLate:
-        _snack('That post was already sent.');
+        showAppSnack(context, 'That post was already sent.');
       case ScheduledRemovalOutcome.failed:
-        _snack(cancelScheduledErrorMessage(result.error!, dismiss: failed));
+        showAppSnack(
+          context,
+          cancelScheduledErrorMessage(result.error!, dismiss: failed),
+        );
     }
   }
 
@@ -260,11 +259,11 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     switch (result.outcome) {
       case ScheduledRemovalOutcome.done:
       case ScheduledRemovalOutcome.tooLate:
-        _snack('Your post is out.');
+        showAppSnack(context, 'Your post is out.');
       case ScheduledRemovalOutcome.noLongerScheduled:
-        _snack('That post is no longer scheduled.');
+        showAppSnack(context, 'That post is no longer scheduled.');
       case ScheduledRemovalOutcome.failed:
-        _snack(postNowScheduledErrorMessage(result.error!));
+        showAppSnack(context, postNowScheduledErrorMessage(result.error!));
     }
   }
 
@@ -280,11 +279,11 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     if (!mounted || outcome == null) return;
     switch (outcome) {
       case ScheduledEditOutcome.saved:
-        _snack('Scheduled post updated.');
+        showAppSnack(context, 'Scheduled post updated.');
       case ScheduledEditOutcome.tooLate:
-        _snack('That post was already sent.');
+        showAppSnack(context, 'That post was already sent.');
       case ScheduledEditOutcome.noLongerScheduled:
-        _snack('That post is no longer scheduled.');
+        showAppSnack(context, 'That post is no longer scheduled.');
       case ScheduledEditOutcome.failed:
         break;
     }

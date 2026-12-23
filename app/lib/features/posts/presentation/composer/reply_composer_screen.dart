@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../post_subscription_policy.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -176,11 +177,7 @@ class ReplyComposerScreen extends StatelessWidget {
             (curr.refusal != null && prev.refusal == null),
         listener: (context, state) {
           final cubit = context.read<AttachmentsCubit>();
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(state.refusal ?? kPickFailedMessage)),
-            );
+          showAppSnack(context, state.refusal ?? kPickFailedMessage);
           if (state.refusal != null) {
             cubit.refusalShown();
           } else {
@@ -403,9 +400,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           // goes and takes it in once it exists.
           _leaveOnce();
         } else if (state.error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(replyErrorMessage(state.error!))),
-          );
+          showAppSnack(context, replyErrorMessage(state.error!));
           context.read<ComposerCubit>().errorShown();
         }
       },

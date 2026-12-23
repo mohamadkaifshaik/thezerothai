@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/share/native_share.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../primitives/feedback/app_snack.dart';
 import '../../primitives/layout/app_menu_item_row.dart';
 import '../../primitives/overlays/app_sheet.dart';
 import '../../primitives/overlays/sheet_option_row.dart';
@@ -96,10 +97,10 @@ Future<void> showPostShareMenu(
       try {
         await Clipboard.setData(ClipboardData(text: url));
       } catch (_) {
-        _toast(messenger, "Couldn't copy the link. Try again.");
+        messenger.showAppSnack("Couldn't copy the link. Try again.");
         return;
       }
-      _toast(messenger, 'Copied to clipboard');
+      messenger.showAppSnack('Copied to clipboard');
       onShared?.call(PostShareChoice.copyLink);
     case PostShareChoice.shareVia:
       await _waitUntilDismissed(sheetAnimation);
@@ -109,14 +110,10 @@ Future<void> showPostShareMenu(
           onShared?.call(PostShareChoice.shareVia);
         }
       } catch (_) {
-        _toast(messenger, "Couldn't open the share sheet. Try again.");
+        messenger.showAppSnack("Couldn't open the share sheet. Try again.");
       }
   }
 }
-
-void _toast(ScaffoldMessengerState messenger, String text) => messenger
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text)));
 
 Future<void> _waitUntilDismissed(Animation<double>? animation) async {
   if (animation == null || animation.status == AnimationStatus.dismissed) {

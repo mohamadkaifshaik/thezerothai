@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/telemetry/analytics_event.dart';
@@ -18,11 +17,12 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../../../shared/format/joined_date.dart';
 import '../../../../shared/format/profile_website.dart';
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
-import '../../../../shared/widgets/post/card/post_card.dart'
-    show launchPostLink;
 import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
     show ReplyLimitsNotice;
 import '../../../graph/data/graph_repository.dart';
@@ -128,7 +128,7 @@ class ProfileHeader extends StatelessWidget {
   /// user's profile, and not while the viewer blocks them.
   final bool followedBy;
 
-  /// Opens the profile's website. Defaults to [launchPostLink] (external
+  /// Opens the profile's website. Defaults to [openExternalLink] (external
   /// browser, a new tab on web) plus a "Couldn't open link." snackbar.
   final void Function(Uri uri)? onOpenWebsite;
 
@@ -190,11 +190,7 @@ class ProfileHeader extends StatelessWidget {
           onRelationshipChanged?.call(state.relationship);
           final error = state.error;
           if (error != null) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(relationshipErrorMessage(error))),
-              );
+            showAppSnack(context, relationshipErrorMessage(error));
           }
         },
         child: _ProfileHeaderBody(
@@ -681,12 +677,7 @@ Future<void> _openWebsite(
     override(uri);
     return;
   }
-  final messenger = ScaffoldMessenger.of(context);
-  if (!await launchPostLink(uri)) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-  }
+  await openExternalLink(context, uri);
 }
 
 /// Shown instead of the counts row when the viewer blocks this profile

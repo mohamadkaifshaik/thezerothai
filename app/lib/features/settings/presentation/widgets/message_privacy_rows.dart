@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/storage/app_database.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../onboarding/data/identity_repository.dart';
@@ -52,11 +53,7 @@ class MessagePrivacyScope extends StatelessWidget {
         listenWhen: (before, after) =>
             after.error != null && before.serial != after.serial,
         listener: (context, state) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(messagePrivacyErrorMessage(state.error!))),
-            );
+          showAppSnack(context, messagePrivacyErrorMessage(state.error!));
           // The flag turned off since GetMe listed it: refresh the flag set
           // (every other surface follows it).
           if (state.receiptsRefused || state.followingRefused) {

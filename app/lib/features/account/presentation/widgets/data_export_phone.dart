@@ -1,10 +1,10 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../bloc/data_export_cubit.dart';
 
@@ -356,7 +356,7 @@ class _ArchiveCard extends StatelessWidget {
     final until = expiresAt;
     final status = until == null
         ? 'Ready'
-        : 'Ready · available until ${DateFormat('d MMM').format(until.toLocal())}';
+        : 'Ready · available until ${formatDay(until)}';
 
     return Semantics(
       liveRegion: true,

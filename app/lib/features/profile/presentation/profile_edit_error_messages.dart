@@ -1,12 +1,11 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/coarse_wait.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../../media/presentation/media_error_messages.dart';
 import '../../onboarding/domain/handle_rules.dart';
 import '../domain/profile_edit_feature_flag.dart';
 import '../domain/profile_extras_rules.dart';
 import 'bloc/edit_profile_cubit.dart';
-import '../../../shared/format/restriction_message.dart';
 
 /// Friendly, typed text for a failed UpdateProfile (never the raw server
 /// message). The daily limit on profile updates surfaces as a rate limit
@@ -28,24 +27,24 @@ String updateProfileErrorMessage(AppException error) {
           'http:// (at most $kMaxWebsiteLength characters).',
     ValidationException() =>
       "Those changes can't be saved. Check them and try again.",
-    final RateLimitedException e => rateLimitedMessage(e),
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so profile changes are '
-          'paused. Please try again shortly.',
     FeatureDisabledException(feature: kFeatureProfileExtras) =>
       kProfileExtrasUnavailableMessage,
     FeatureDisabledException() =>
       "Editing your profile isn't available right now.",
-    NetworkException() =>
-      'No connection. Your changes were not saved; check your network and '
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so profile changes are '
+          'paused. Please try again shortly.',
+      networkMessage:
+          'No connection. Your changes were not saved; check your network and '
           'try again.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to edit your profile.',
-    AccountRestrictedException(:final restriction?, :final until) =>
-      restrictionMessage(restriction, until),
-    AccountRestrictedException() => "This account can't be changed right now.",
-    UnauthenticatedException() => 'Your session expired. Please sign in again.',
-    _ => "Couldn't save your changes. Please try again.",
+      emailNotVerifiedMessage:
+          'Please verify your email address to edit your profile.',
+      accountRestrictedMessage: "This account can't be changed right now.",
+      unauthenticatedMessage: 'Your session expired. Please sign in again.',
+      fallback: "Couldn't save your changes. Please try again.",
+    ),
   };
 }
 
@@ -60,25 +59,25 @@ String changeHandleErrorMessage(AppException error) {
                 '${coarseWait(retryAfter)}.',
     HandleTakenException() => kHandleTakenMessage,
     ValidationException() => kHandleFormatMessage,
-    final RateLimitedException e => rateLimitedMessage(e),
     QuotaExceededException(:final retryAfter) =>
       "You've hit today's limit for this action. It resets "
           '${retryAfter == null ? 'tomorrow' : 'in about ${coarseWait(retryAfter)}'}.',
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so profile changes are '
-          'paused. Please try again shortly.',
     FeatureDisabledException() =>
       "Changing your handle isn't available right now.",
-    NetworkException() =>
-      'No connection. Your handle was not changed; check your network and '
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so profile changes are '
+          'paused. Please try again shortly.',
+      networkMessage:
+          'No connection. Your handle was not changed; check your network and '
           'try again.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to change your handle.',
-    AccountRestrictedException(:final restriction?, :final until) =>
-      restrictionMessage(restriction, until),
-    AccountRestrictedException() => "This account can't be changed right now.",
-    UnauthenticatedException() => 'Your session expired. Please sign in again.',
-    _ => "Couldn't change your handle. Please try again.",
+      emailNotVerifiedMessage:
+          'Please verify your email address to change your handle.',
+      accountRestrictedMessage: "This account can't be changed right now.",
+      unauthenticatedMessage: 'Your session expired. Please sign in again.',
+      fallback: "Couldn't change your handle. Please try again.",
+    ),
   };
 }
 

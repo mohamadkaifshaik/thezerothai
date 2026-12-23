@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -147,9 +148,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   Future<void> _toggle(String listId) async {
     final error = await _cubit.toggleFollow(listId);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 

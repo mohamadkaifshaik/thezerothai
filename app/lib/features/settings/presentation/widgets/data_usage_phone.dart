@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../media/domain/image_size_plan.dart';
 import '../../data/device_storage_usage.dart';
@@ -435,11 +436,7 @@ class _StorageCardState extends State<_StorageCard> {
       await storage.clearImages();
     } on Exception {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not clear the image cache. Try again.'),
-          ),
-        );
+        showAppSnack(context, 'Could not clear the image cache. Try again.');
       }
     } finally {
       if (mounted) {

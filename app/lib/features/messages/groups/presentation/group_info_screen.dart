@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
     show kFeatureTimerChoices, kMessageTimerTitle, messageTimerLabel;
@@ -253,8 +254,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return BlocConsumer<GroupThreadCubit, GroupThreadState>(
       listenWhen: (a, b) => b.notice != null && a.notice != b.notice,
       listener: (context, state) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(state.notice!)));
+        showAppSnack(context, state.notice!);
         context.read<GroupThreadCubit>().clearNotice();
       },
       builder: (context, state) {

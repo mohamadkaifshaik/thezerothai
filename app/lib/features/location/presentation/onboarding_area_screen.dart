@@ -8,6 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../onboarding/domain/onboarding_steps.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
@@ -65,8 +66,7 @@ class _AreaStepState extends State<_AreaStep> {
 
   void showError(AppException? error) {
     if (error == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+    showAppSnack(context, locationErrorMessage(error));
   }
 
   Future<void> save(AreaRef area) async {

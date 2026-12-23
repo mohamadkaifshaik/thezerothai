@@ -8,6 +8,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
@@ -64,9 +65,7 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
     final updated = await showAppealSheet(context, e);
     if (updated == null || !mounted) return;
     _cubit.replaced(updated);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Appeal sent')));
+    showAppSnack(context, 'Appeal sent');
   }
 
   @override

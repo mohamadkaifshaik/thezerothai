@@ -27,6 +27,7 @@ import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -436,21 +437,19 @@ class _ConversationsViewState extends State<ConversationsList>
     final archived = change.archived;
     if (archived != null) {
       messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(archived ? 'Chat archived' : 'Chat moved to the inbox'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () =>
-                unawaited(apply(ChatSettingsChange(archived: !archived))),
-          ),
+      messenger.showAppSnack(
+        archived ? 'Chat archived' : 'Chat moved to the inbox',
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () =>
+              unawaited(apply(ChatSettingsChange(archived: !archived))),
         ),
       );
     }
     final error = await apply(change);
     if (error == null) return;
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(error)));
+    messenger.showAppSnack(error);
   }
 
   void _back() {

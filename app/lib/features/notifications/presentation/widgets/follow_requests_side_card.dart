@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/presentation/graph_error_messages.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -43,12 +44,6 @@ class _FollowRequestsSideCardState extends State<FollowRequestsSideCard> {
     super.dispose();
   }
 
-  void _say(String text, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), action: action));
-  }
-
   Future<void> _accept(graph.UserListItem item) async {
     final onboarding = context.read<OnboardingBloc>();
     final graphRepository = context.read<GraphRepository>();
@@ -65,9 +60,10 @@ class _FollowRequestsSideCardState extends State<FollowRequestsSideCard> {
             relationship.followState ==
                 graph.FollowState.FOLLOW_STATE_REQUESTED;
         if (followsAlready) {
-          _say('Accepted @$handle.');
+          showAppSnack(context, 'Accepted @$handle.');
         } else {
-          _say(
+          showAppSnack(
+            context,
             '@$handle can now see your posts.',
             action: SnackBarAction(
               label: 'Follow back',
@@ -77,7 +73,7 @@ class _FollowRequestsSideCardState extends State<FollowRequestsSideCard> {
         }
       case FollowRequestAcceptFailed(:final error):
         if (!mounted) return;
-        _say(followRequestErrorMessage(error, handle: handle));
+        showAppSnack(context, followRequestErrorMessage(error, handle: handle));
     }
   }
 
@@ -89,7 +85,7 @@ class _FollowRequestsSideCardState extends State<FollowRequestsSideCard> {
       );
     } on AppException catch (e) {
       if (!mounted) return;
-      _say(relationshipErrorMessage(e));
+      showAppSnack(context, relationshipErrorMessage(e));
     }
   }
 

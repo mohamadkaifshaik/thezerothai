@@ -2,6 +2,7 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -116,17 +117,12 @@ class _CommunityModerationLogScreenState
   Future<void> _restore(String postId) async {
     final error = await _log.restore(postId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null
-                ? 'Restored to the Community.'
-                : communitiesErrorMessage(error),
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error == null
+          ? 'Restored to the Community.'
+          : communitiesErrorMessage(error),
+    );
   }
 
   Widget _centered(Widget child) =>

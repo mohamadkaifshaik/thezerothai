@@ -6,6 +6,7 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/lists_repository.dart';
 import '../../domain/list_follow_rules.dart';
@@ -75,9 +76,7 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
   Future<void> _toggle(String listId) async {
     final error = await _cubit?.toggleFollow(listId);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 

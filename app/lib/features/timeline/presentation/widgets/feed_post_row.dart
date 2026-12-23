@@ -11,6 +11,7 @@ import '../../../../shared/widgets/post/card/post_trust_widgets.dart';
 import '../../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../../shared/widgets/post/menus/post_pin_control.dart';
 import '../../../../shared/widgets/post/gates/protected_post_box.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../engagement/domain/engagement_entry.dart';
 import '../../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../../engagement/presentation/bloc/engagement_state.dart';
@@ -180,15 +181,10 @@ class _UndoableProtectedRepostRow extends StatelessWidget {
         // A page opened over this one shows its own failures.
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         final failure = state.failure!;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                engagementErrorMessage(failure.error, action: failure.action),
-              ),
-            ),
-          );
+        showAppSnack(
+          context,
+          engagementErrorMessage(failure.error, action: failure.action),
+        );
         cubit.failureShown();
       },
       buildWhen: (before, after) =>

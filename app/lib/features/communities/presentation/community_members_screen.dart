@@ -15,6 +15,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -314,12 +315,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   void _selectTab(int i) {
     final tab = _Tab.values[i];
     setState(() => _tab = tab);
@@ -428,7 +423,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       if (removedResult != null) {
         _search.restore(removedResult.$1, removedResult.$2);
       }
-      if (mounted) _say(communitiesErrorMessage(error));
+      if (mounted) showAppSnack(context, communitiesErrorMessage(error));
       return;
     }
     if (!mounted) return;
@@ -460,7 +455,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       setState(() => _viewerRole = CommunityRole.moderator);
       unawaited(_loadViewerRole());
     }
-    _say(done);
+    showAppSnack(context, done);
   }
 
   /// The search field. Once the server said the search is off, nothing.

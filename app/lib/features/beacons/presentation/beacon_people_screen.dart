@@ -10,6 +10,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -182,22 +184,18 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   }
 
   void _say(String text, {String? retryBlockFor}) =>
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            duration: retryBlockFor == null
-                ? const Duration(seconds: 4)
-                : const Duration(seconds: 30),
-            action: retryBlockFor == null
-                ? null
-                : SnackBarAction(
-                    label: 'Retry block',
-                    onPressed: () => _requests?.retryBlock(retryBlockFor),
-                  ),
-          ),
-        );
+      ScaffoldMessenger.of(context).showAppSnack(
+        text,
+        duration: retryBlockFor == null
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 30),
+        action: retryBlockFor == null
+            ? null
+            : SnackBarAction(
+                label: 'Retry block',
+                onPressed: () => _requests?.retryBlock(retryBlockFor),
+              ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -558,10 +556,7 @@ class _RequestsSummary extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _SummaryChip(
-                  label:
-                      "${DateFormat('EEE d MMM', locale).format(start)} · $time",
-                ),
+                _SummaryChip(label: "${formatWeekday(start)} · $time"),
                 _SummaryChip(
                   label: '$goingCount/${plan.openSpots + 1} going',
                   highlighted: true,

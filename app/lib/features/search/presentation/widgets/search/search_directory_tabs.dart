@@ -13,6 +13,7 @@ import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../../communities/data/communities_repository.dart'
     show CommunitiesRepository, communityChangesOf;
@@ -216,9 +217,7 @@ class _SearchListsBodyState extends State<SearchListsBody> {
   Future<void> _toggle(String listId) async {
     final error = await _cubit!.toggleFollow(listId);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 

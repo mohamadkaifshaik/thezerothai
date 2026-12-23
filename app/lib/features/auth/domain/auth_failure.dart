@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/network/app_exception.dart';
+
 part 'auth_failure.freezed.dart';
 
 /// Typed failures from Firebase Auth / the platform sign-in SDKs. Kept
@@ -55,7 +57,7 @@ extension AuthFailureMessage on AuthFailure {
     AuthTooManyRequests() => 'Too many attempts. Please wait and try again.',
     AuthRequiresRecentLogin() =>
       'Please sign in again to confirm it is you before doing this.',
-    AuthNetworkFailure() => 'No connection. Check your network and try again.',
+    AuthNetworkFailure() => kNetworkFailureMessage,
     AuthCancelled() => '',
     AuthUnknown(:final message) =>
       message.isEmpty ? kAuthUnknownMessage : message,

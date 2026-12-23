@@ -1,7 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -9,7 +7,9 @@ import '../../../../features/onboarding/data/identity_repository.dart';
 import '../../../../features/onboarding/domain/handle_rules.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../format/view_count.dart';
 import '../link_preview/link_preview_metadata.dart';
+import '../link_preview/open_link.dart';
 
 const int _kInternalPreviewCacheMax = 128;
 const Duration _kInternalPreviewTtl = Duration(minutes: 5);
@@ -35,19 +35,6 @@ Future<LinkPreviewMetadata?> _cachedInternalPreview(
   });
   _internalPreviewCache[cacheKey] = (now, future);
   return future;
-}
-
-/// Opens an HTTP(S) link in the external browser (a new tab on web).
-Future<bool> launchPostLink(Uri uri) async {
-  try {
-    return await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-      webOnlyWindowName: '_blank',
-    );
-  } catch (_) {
-    return false;
-  }
 }
 
 class PostLinkPreview extends StatefulWidget {
@@ -122,7 +109,7 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
                     : '$name (@${value.handle}) · dzeroth profile';
                 return (
                   title: title,
-                  description: compact ? '' : _profileStats(locale, value),
+                  description: compact ? '' : _profileStats(value),
                 );
               }),
             );
@@ -175,14 +162,7 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
         : fallback;
     final description = metadata?.description;
     final radius = BorderRadius.circular(widget.compact ? 12 : 14);
-    final onTap =
-        widget.onTap ??
-        () async {
-          if (await launchPostLink(uri) || !context.mounted) return;
-          ScaffoldMessenger.maybeOf(
-            context,
-          )?.showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-        };
+    final onTap = widget.onTap ?? () => openExternalLink(context, uri);
     final card = Material(
       color: colors.surface,
       clipBehavior: Clip.antiAlias,
@@ -275,11 +255,10 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
     );
   }
 
-  String _profileStats(String locale, identity.Profile profile) {
-    final format = NumberFormat.compact(locale: locale);
+  String _profileStats(identity.Profile profile) {
     final posts = profile.postsCount.toInt();
     final followers = profile.followersCount.toInt();
-    return '${format.format(posts)} ${posts == 1 ? 'post' : 'posts'} · '
-        '${format.format(followers)} ${followers == 1 ? 'follower' : 'followers'}';
+    return '${postsCountText(posts)} · '
+        '${formatCompactCount(followers)} ${followers == 1 ? 'follower' : 'followers'}';
   }
 }

@@ -15,6 +15,7 @@ import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -119,11 +120,7 @@ class _RefreshErrorSnackBarState extends State<_RefreshErrorSnackBar> {
 
   void _show(AppException error) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(InsightsPanel.refreshFailedMessage(error))),
-      );
+    showAppSnack(context, InsightsPanel.refreshFailedMessage(error));
   }
 
   @override

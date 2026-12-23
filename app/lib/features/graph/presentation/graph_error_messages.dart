@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 
 /// Friendly, typed messages for graph actions (Follow/Unfollow/Block/
 /// Unblock/Mute/Unmute) shown in a snackbar — never the raw server message
@@ -21,16 +21,14 @@ String relationshipErrorMessage(AppException error) {
     LimitReachedException() => "You've reached the limit for this action.",
     ProtectedAccountException() =>
       'Only approved followers can see this account.',
-    final RateLimitedException e => rateLimitedMessage(e),
-    EmailNotVerifiedException() =>
-      'Please verify your email address to continue.',
     TargetBlockedException() => 'Unblock this account first.',
     FeatureDisabledException() => "This feature isn't available yet.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
-    NetworkException() => 'No connection. Check your network and try again.',
     NotFoundException() => "This account doesn't exist anymore.",
-    _ => error.message,
+    _ => commonActionErrorMessage(
+      error,
+      emailNotVerifiedMessage: 'Please verify your email address to continue.',
+      fallback: error.message,
+    ),
   };
 }
 

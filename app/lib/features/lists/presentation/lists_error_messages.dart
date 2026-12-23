@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../domain/lists_feature_flag.dart';
 
 /// Friendly, typed text for a failed Lists action
@@ -24,19 +24,17 @@ String listsErrorMessage(AppException error) {
           'Try again tomorrow.',
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",
-    final RateLimitedException e => rateLimitedMessage(e),
     ProtectedAccountException() =>
       "This account is protected, so it can't be added to a List.",
     FeatureDisabledException() => "Lists aren't available yet.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
-    NetworkException() => 'No connection. Check your network and try again.',
     NotFoundException() => 'This List is unavailable.',
     ValidationException() =>
       'Check the name and description (one line, with a visible character), '
           'then try again.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to continue.',
-    _ => 'Something went wrong. Please try again.',
+    _ => commonActionErrorMessage(
+      error,
+      emailNotVerifiedMessage: 'Please verify your email address to continue.',
+      fallback: 'Something went wrong. Please try again.',
+    ),
   };
 }

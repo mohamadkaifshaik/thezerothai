@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../../posts/domain/composer_attachment_rules.dart' show kFeatureGif;
 
 /// `RATE_LIMITED` `metadata["limit"]` of the per-account daily Vision-units
@@ -29,19 +29,12 @@ String uploadErrorMessage(
     QuotaExceededException() =>
       "You've reached today's limit for photos. Post without them, or try "
           'again tomorrow.',
-    final RateLimitedException e => rateLimitedMessage(e),
-    DegradedModeException() =>
-      'Photo uploads are paused for a little while. You can still post '
-          'without photos.',
     FeatureDisabledException(feature: kFeatureGif) =>
       "GIFs aren't available right now. Remove the GIF to post.",
     FeatureDisabledException() => "Photos aren't available right now.",
     NetworkException() when gif =>
       'No connection. Your GIF was not sent; check your network and try '
           'again.',
-    NetworkException() =>
-      'No connection. Your photos were not sent; check your network and '
-          'try again.',
     ValidationException(field: 'media', :final message) => message,
     ValidationException() when gif =>
       "This GIF can't be uploaded. Remove it and try again.",
@@ -53,8 +46,17 @@ String uploadErrorMessage(
       'Your GIF is still being checked. Try again in a moment.',
     MediaNotReadyException() => "A photo didn't finish uploading. Try again.",
     UploadInterruptedException() => "The upload didn't finish. Try again.",
-    EmailNotVerifiedException() => 'Please verify your email address to post.',
-    _ => "Couldn't upload your photos. Please try again.",
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Photo uploads are paused for a little while. You can still post '
+          'without photos.',
+      networkMessage:
+          'No connection. Your photos were not sent; check your network and '
+          'try again.',
+      emailNotVerifiedMessage: 'Please verify your email address to post.',
+      fallback: "Couldn't upload your photos. Please try again.",
+    ),
   };
 }
 
@@ -69,21 +71,23 @@ String _videoUploadErrorMessage(AppException error) => switch (error) {
   QuotaExceededException() =>
     "You've reached today's upload limit. Post without the video, or try "
         'again tomorrow.',
-  final RateLimitedException e => rateLimitedMessage(e),
-  DegradedModeException() =>
-    'Video uploads are paused for a little while. You can still post '
-        'without the video.',
   FeatureDisabledException() => "Videos aren't available right now.",
-  NetworkException() =>
-    'No connection. Your video was not sent; check your network and try '
-        'again.',
   ValidationException(field: 'media', :final message) => message,
   ValidationException() =>
     "This video can't be uploaded. Remove it and try again.",
   MediaNotReadyException() => "The video didn't finish uploading. Try again.",
   UploadInterruptedException() => "The upload didn't finish. Try again.",
-  EmailNotVerifiedException() => 'Please verify your email address to post.',
-  _ => "Couldn't upload your video. Please try again.",
+  _ => commonActionErrorMessage(
+    error,
+    degradedMessage:
+        'Video uploads are paused for a little while. You can still post '
+        'without the video.',
+    networkMessage:
+        'No connection. Your video was not sent; check your network and try '
+        'again.',
+    emailNotVerifiedMessage: 'Please verify your email address to post.',
+    fallback: "Couldn't upload your video. Please try again.",
+  ),
 };
 
 /// Friendly text for a failed avatar change (upload or UpdateProfile with
@@ -92,18 +96,20 @@ String avatarErrorMessage(AppException error) {
   return switch (error) {
     QuotaExceededException() =>
       "You've reached today's limit for photo uploads. Try again tomorrow.",
-    final RateLimitedException e => rateLimitedMessage(e),
-    DegradedModeException() =>
-      'Photo uploads are paused for a little while. Please try again '
-          'shortly.',
     FeatureDisabledException() => "Photos aren't available right now.",
-    NetworkException() =>
-      'No connection. Your photo was not saved; check your network and try '
-          'again.',
     ValidationException(field: 'media', :final message) => message,
     MediaNotReadyException() => "The photo didn't finish uploading. Try again.",
     UploadInterruptedException() => "The upload didn't finish. Try again.",
-    _ => "Couldn't update your photo. Please try again.",
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Photo uploads are paused for a little while. Please try again '
+          'shortly.',
+      networkMessage:
+          'No connection. Your photo was not saved; check your network and try '
+          'again.',
+      fallback: "Couldn't update your photo. Please try again.",
+    ),
   };
 }
 
@@ -131,5 +137,5 @@ const kAvatarGoneMessage =
 /// Snackbar text when the photo picker could not open or read the choice
 /// (permission denied, or the platform picker failed).
 const kPickFailedMessage =
-    "Couldn't open your photos. Check that dZeroth is allowed to access "
+    "Couldn't open your photos. Check that Dzeroth is allowed to access "
     'them in Settings, then try again.';

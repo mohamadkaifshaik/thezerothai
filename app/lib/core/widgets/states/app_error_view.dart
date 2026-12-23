@@ -56,7 +56,7 @@ class AppErrorView extends StatelessWidget {
       ),
       NetworkException() => (
         Icons.wifi_off_outlined,
-        'No connection. Check your network and try again.',
+        kNetworkFailureMessage,
         true,
       ),
       UnauthenticatedException() => (

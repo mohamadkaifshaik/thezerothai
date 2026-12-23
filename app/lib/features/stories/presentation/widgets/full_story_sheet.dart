@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
-import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
-    show launchPostLink;
+import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -71,9 +71,7 @@ class FullStorySheet extends StatelessWidget {
     return BlocConsumer<FullStoryCubit, FullStoryState>(
       listenWhen: (a, b) => b.message != null && a.message != b.message,
       listener: (context, state) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(state.message!)));
+        showAppSnack(context, state.message!);
         context.read<FullStoryCubit>().messageShown();
       },
       builder: (context, state) {
@@ -441,18 +439,13 @@ class _NodeCard extends StatelessWidget {
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
       return;
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
     if (LinkDestination.of(uri.host).lookalike) {
       // Published or not: a look-alike address is named and confirmed first.
       if (!await confirmLookalikeSource(context, uri)) return;
     } else if (node.status != StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED) {
       if (!await confirmUnreviewedSource(context, uri)) return;
     }
-    if (!await launchPostLink(uri)) {
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
+    if (context.mounted) await openExternalLink(context, uri);
   }
 
   @override

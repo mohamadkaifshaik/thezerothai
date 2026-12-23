@@ -9,6 +9,7 @@ import '../../../../features/media/domain/video_edit.dart';
 import '../../../../features/media/data/image/photo_gallery.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
+import '../../primitives/feedback/app_snack.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
 
@@ -692,8 +693,7 @@ class _PostVideoState extends State<PostVideo>
     }
     if (!mounted) return;
     setState(() => _downloading = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   Widget _buildPlayer(BuildContext context) {

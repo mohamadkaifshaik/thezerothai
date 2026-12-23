@@ -330,15 +330,13 @@ extension _ThreadMessageActions on _ThreadViewState {
 
   void _tellFailure(AppException? error) {
     if (error == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(messagingErrorMessage(error))));
+    showAppSnack(context, messagingErrorMessage(error));
   }
 
   void _tellPortResult(MessageControlResult result) {
     final problem = _controlProblem(result);
     if (!mounted || problem == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(problem)));
+    showAppSnack(context, problem);
   }
 
   static String? _controlProblem(MessageControlResult result) =>
@@ -378,7 +376,6 @@ extension _ThreadMessageActions on _ThreadViewState {
       return _tellFailure(failure);
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(messageTimerSummary(chosen))));
+    showAppSnack(context, messageTimerSummary(chosen));
   }
 }

@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacon_labels.dart';
@@ -117,12 +118,6 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
   void _openPlan() =>
       unawaited(context.push(AppRouter.planPath(_beacon.beaconId)));
 
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   Future<void> _join() async {
     final repository = _repository();
     if (repository == null || _busy) return;
@@ -138,7 +133,8 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
       final view = loaded.view;
       if (loaded.status == BeaconDetailStatus.error || view == null) {
         final error = loaded.error;
-        _say(
+        showAppSnack(
+          context,
           error == null
               ? 'Something went wrong. Please try again.'
               : beaconsErrorMessage(error),
@@ -170,7 +166,8 @@ class _PostBeaconEmbedState extends State<PostBeaconEmbed> {
         _session()?.markRequestedFromPost(_beacon.beaconId);
         setState(() => _requestedHere = true);
       } else {
-        _say(
+        showAppSnack(
+          context,
           cubit.state.actionError ?? 'Something went wrong. Please try again.',
         );
       }
@@ -379,7 +376,7 @@ const kPlanJoinMaxWidth = 140.0;
 String planEmbedWhen(DateTime start, DateTime now) {
   final local = start.toLocal();
   final date = local.year == now.toLocal().year
-      ? DateFormat.MMMEd().format(local)
+      ? formatWeekday(local)
       : formatScheduledDate(local);
   return '$date at ${formatScheduledClock(local)}';
 }

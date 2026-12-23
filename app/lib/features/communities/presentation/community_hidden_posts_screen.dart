@@ -10,6 +10,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -118,17 +119,12 @@ class _CommunityHiddenPostsScreenState
   Future<void> _restore(String postId) async {
     final error = await _hidden.restore(postId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null
-                ? 'Restored to the Community.'
-                : communitiesErrorMessage(error),
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error == null
+          ? 'Restored to the Community.'
+          : communitiesErrorMessage(error),
+    );
   }
 
   Widget _centered(Widget child) =>

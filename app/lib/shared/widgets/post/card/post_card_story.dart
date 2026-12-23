@@ -166,13 +166,7 @@ extension _PostCardStory on PostCard {
       story: story,
     );
     if (r == null) return;
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Thanks. Your note is in Pending Review.'),
-        ),
-      );
+    messenger?.showAppSnack('Thanks. Your note is in Pending Review.');
   }
 
   /// The nudge before Share or Repost, or null when there is none to give.

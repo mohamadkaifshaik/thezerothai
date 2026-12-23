@@ -10,6 +10,7 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
@@ -99,9 +100,7 @@ class _PhotoStepView extends StatelessWidget {
     }
     final message = editProfileErrorMessage(state);
     if (message == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
     context.read<EditProfileCubit>().errorShown();
   }
 

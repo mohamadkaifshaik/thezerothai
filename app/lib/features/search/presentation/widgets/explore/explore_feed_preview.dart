@@ -25,6 +25,7 @@ import '../../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../engagement/domain/engagement_entry.dart';
 import '../../../../engagement/domain/engagement_feature_flag.dart';
@@ -195,15 +196,9 @@ Future<void> _engage(
   // A card of the same target on screen may have told it already.
   if (failure == null || failure.postId != target) return;
   if (messenger.mounted) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            engagementErrorMessage(failure.error, action: failure.action),
-          ),
-        ),
-      );
+    messenger.showAppSnack(
+      engagementErrorMessage(failure.error, action: failure.action),
+    );
   }
   engagement.failureShown();
 }

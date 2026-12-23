@@ -18,6 +18,7 @@ import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -289,9 +290,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
         listener: (context, state) {
           if (!(state.view?.viewer.canRequest ?? false)) _clearNote();
           if (state.actionError case final message?) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(message)));
+            showAppSnack(context, message);
           }
         },
         builder: (context, state) => SafeArea(
@@ -760,9 +759,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
             : () async {
                 final ok = await _cubit.checkIn();
                 if (mounted && ok) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Checked in')));
+                  showAppSnack(context, 'Checked in');
                 }
               },
       ),

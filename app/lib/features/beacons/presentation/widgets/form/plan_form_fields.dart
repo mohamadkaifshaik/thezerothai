@@ -1,10 +1,10 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../location/domain/location_models.dart';
 
@@ -209,12 +209,7 @@ class PlanWhenFields extends StatelessWidget {
           children: [
             Row(
               children: [
-                button(
-                  'Date',
-                  DateFormat('EEE, d MMM').format(start),
-                  'Pick a date',
-                  onPickDate,
-                ),
+                button('Date', formatWeekday(start), 'Pick a date', onPickDate),
                 const SizedBox(width: 8),
                 button(
                   'Time · Duration',

@@ -54,7 +54,7 @@ class AccountRestrictedView extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      "You can't use dZeroth with this account right now.",
+                      "You can't use Dzeroth with this account right now.",
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
@@ -40,9 +41,7 @@ class CaseDetailView extends StatelessWidget {
                 null => null,
               };
         if (text == null) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(text)));
+        showAppSnack(context, text);
       },
       builder: (context, state) {
         final detail = state.detail;

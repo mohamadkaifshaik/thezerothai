@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 
 /// The page title (`/settings/notifications`) and the Notifications gear.
 const kNotificationSettingsTitle = 'Notification settings';
@@ -38,13 +38,14 @@ const kNotificationSettingsUnavailableBody =
 /// text). The switch keeps showing the server's value.
 String notificationPrefsErrorMessage(AppException error) {
   return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
     FeatureDisabledException() =>
       "Notification settings aren't available right now.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so this is paused. '
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
-    NetworkException() => 'No connection. Check your network and try again.',
-    _ => "Couldn't change this setting. Please try again.",
+      fallback: "Couldn't change this setting. Please try again.",
+    ),
   };
 }

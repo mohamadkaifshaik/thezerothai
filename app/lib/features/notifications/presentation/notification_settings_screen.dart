@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -181,13 +182,7 @@ class NotificationSettingsBody extends StatelessWidget {
         listenWhen: (before, after) =>
             after.error != null && before.serial != after.serial,
         listener: (context, state) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(notificationPrefsErrorMessage(state.error!)),
-              ),
-            );
+          showAppSnack(context, notificationPrefsErrorMessage(state.error!));
         },
         builder: (context, state) => MessagingAccessBuilder(
           builder: (context, access) => _content(context, state, access),

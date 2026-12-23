@@ -6,6 +6,7 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
@@ -34,21 +35,15 @@ class AppealQueuePane extends StatelessWidget {
       note,
     );
     final error = cubit.state.error;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? (decision == pb.AppealDecision.APPEAL_DECISION_OVERTURN
-                      ? 'Decision overturned and lifted'
-                      : 'Decision upheld')
-                : (error == null
-                      ? "Couldn't decide the appeal."
-                      : consoleErrorMessage(error)),
-          ),
-        ),
-      );
+    messenger.showAppSnack(
+      ok
+          ? (decision == pb.AppealDecision.APPEAL_DECISION_OVERTURN
+                ? 'Decision overturned and lifted'
+                : 'Decision upheld')
+          : (error == null
+                ? "Couldn't decide the appeal."
+                : consoleErrorMessage(error)),
+    );
   }
 
   @override

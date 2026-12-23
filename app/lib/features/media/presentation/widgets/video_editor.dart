@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image/image_picker_service.dart';
@@ -458,9 +459,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     if (mounted && message != null) _say(message);
   }
 
-  void _say(String message) => _messenger.currentState
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) => _messenger.currentState?.showAppSnack(message);
 
   // ---- Captions ----------------------------------------------------------
 

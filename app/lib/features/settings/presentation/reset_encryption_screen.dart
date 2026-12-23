@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -242,14 +243,10 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
     final messenger = ScaffoldMessenger.of(context);
     switch (phase) {
       case ResetEncryptionPhase.done:
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text(kResetDoneText)));
+        messenger.showAppSnack(kResetDoneText);
         context.go(AppRouter.encryptionSettingsPath);
       case ResetEncryptionPhase.failed:
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text(kResetFailedText)));
+        messenger.showAppSnack(kResetFailedText);
         // A failed wipe can leave a status that no longer offers a reset (for example `unavailable`): this page
         // would then say "Nothing to reset" beside the failure, so go where the status card explains it.
         final status = _status;

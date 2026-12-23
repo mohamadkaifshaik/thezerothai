@@ -1,7 +1,7 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/ranking_models.dart';
 
@@ -27,8 +27,6 @@ class YourRankBar extends StatelessWidget {
   final VoidCallback onHostPlan;
   final VoidCallback onOptIn;
 
-  static final NumberFormat _ptsFmt = NumberFormat('#,##0');
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -41,9 +39,9 @@ class YourRankBar extends StatelessWidget {
       subtitle = 'Show your profile on the board.';
     } else if (viewer.rank > 0) {
       headline = 'Your rank: #${viewer.rank}';
-      final pts = '${_ptsFmt.format(viewer.totalPoints)} pts';
+      final pts = '${formatFullCount(viewer.totalPoints)} pts';
       final gap = viewer.pointsToTop10 > 0
-          ? ' · ${_ptsFmt.format(viewer.pointsToTop10)} to Top 10'
+          ? ' · ${formatFullCount(viewer.pointsToTop10)} to Top 10'
           : '';
       subtitle = '${viewer.regionLabel} · $pts$gap';
     } else {

@@ -11,6 +11,7 @@ import '../../../core/widgets/shell/app_drawer.dart' show followRequestBadgeSpok
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/widgets/post/card/post_card.dart' show postCardGutterOf;
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -84,12 +85,6 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     }
   }
 
-  void _say(String text, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), action: action));
-  }
-
   Future<void> _respond(graph.UserListItem item, {required bool accept}) async {
     final userId = item.user.userId;
     final request = _requestKey(item);
@@ -121,20 +116,19 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
       final handle = item.user.handle;
       final followsAlready = _hasFollow(relationship.followState);
       if (accept && !followsAlready) {
-        _say(
-          '@$handle can now see your posts.',
+        showAppSnack(context, '@$handle can now see your posts.',
           action: SnackBarAction(
             label: 'Follow back',
             onPressed: () => _followBack(userId),
           ),
         );
       } else {
-        _say(accept ? 'Accepted @$handle.' : 'Declined @$handle.');
+        showAppSnack(context, accept ? 'Accepted @$handle.' : 'Declined @$handle.');
       }
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _answers.remove(request));
-      _say(followRequestErrorMessage(e, handle: item.user.handle));
+      showAppSnack(context, followRequestErrorMessage(e, handle: item.user.handle));
     }
   }
 
@@ -143,7 +137,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
       await _graph.follow(userId: userId, idempotencyKey: _uuid.v4());
     } on AppException catch (e) {
       if (!mounted) return;
-      _say(relationshipErrorMessage(e));
+      showAppSnack(context, relationshipErrorMessage(e));
     }
   }
 
@@ -168,7 +162,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
         followState: relationship.followState,
       );
     } on AppException catch (e) {
-      if (mounted) _say(relationshipErrorMessage(e));
+      if (mounted) showAppSnack(context, relationshipErrorMessage(e));
     } finally {
       _followingBack.remove(request);
       if (mounted) setState(() {});

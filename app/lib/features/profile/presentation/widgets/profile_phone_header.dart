@@ -512,7 +512,7 @@ class _PhoneStat extends StatelessWidget {
                 children: [
                   TextSpan(
                     // Compact numbers (1.2M); the spoken label has the whole.
-                    text: NumberFormat.compact().format(count),
+                    text: formatCompactCount(count),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: colors.onSurface,

@@ -21,6 +21,7 @@ import '../../../../shared/widgets/post/media/post_media.dart'
 import '../../../../core/widgets/layout/tablet_layout.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../engagement/domain/engagement_feature_flag.dart';
 import '../../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
 import '../../../media/data/image/viewer_photo_io.dart';
@@ -674,9 +675,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
       await use(bytes);
     } on Object {
       if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not load the photo.')),
-      );
+      messenger.showAppSnack('Could not load the photo.');
     } finally {
       _busy = false;
     }
@@ -728,7 +727,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     } on Object {
       message = 'Could not save the photo to your gallery.';
     }
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showAppSnack(message);
   }
 
   int? _mouseStartPage;

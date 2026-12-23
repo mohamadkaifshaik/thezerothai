@@ -1,4 +1,6 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
+import '../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import 'widgets/chat_row_actions.dart';
@@ -103,7 +105,6 @@ import 'thread/message_menu.dart';
 import 'thread/message_selection.dart';
 import 'thread/message_reveal.dart';
 import 'thread/newest_button.dart';
-import 'thread/open_message_link.dart';
 import 'thread/thread_lines.dart';
 import 'thread/thread_list.dart';
 import 'thread/thread_skeleton.dart';
@@ -494,9 +495,7 @@ class _ThreadViewState extends State<_ThreadView>
       pages: 12,
     );
     if (result != RevealResult.notReached || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notReached)));
+    showAppSnack(context, notReached);
   }
 
   /// The in-chat search: this conversation only. A hit closes it and reveals the message here.
@@ -713,7 +712,7 @@ class _ThreadViewState extends State<_ThreadView>
       handler(uri);
       return;
     }
-    await openMessageLink(context, uri);
+    await openExternalLink(context, uri);
   }
 
   /// "Not sent. Tap to retry" on a retryable row of an encrypted thread. The
@@ -765,19 +764,15 @@ class _ThreadViewState extends State<_ThreadView>
       // The port sends nothing past an unreadable row: while others remain
       // the retry would do nothing, so only the line shows.
       final othersLeft = cubit.state.unreadableUnsent.isNotEmpty;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text(kUnsentDeletedWaitingText),
-            action: othersLeft
-                ? null
-                : SnackBarAction(
-                    label: kUnsentRetryWaitingAction,
-                    onPressed: () => unawaited(composer.retry(oldest)),
-                  ),
-          ),
-        );
+      messenger.showAppSnack(
+        kUnsentDeletedWaitingText,
+        action: othersLeft
+            ? null
+            : SnackBarAction(
+                label: kUnsentRetryWaitingAction,
+                onPressed: () => unawaited(composer.retry(oldest)),
+              ),
+      );
     } finally {
       if (mounted) {
         setState(() => _deletingUnreadable.remove(handle));
@@ -831,19 +826,13 @@ class _ThreadViewState extends State<_ThreadView>
         if (change == null || !mounted) return;
         final messenger = ScaffoldMessenger.of(context);
         final error = await cubit.updateChatSettings(change);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                error != null
-                    ? messagingErrorMessage(error)
-                    : action == ChatAction.mute
-                    ? 'Chat muted'
-                    : 'Chat unmuted',
-              ),
-            ),
-          );
+        messenger.showAppSnack(
+          error != null
+              ? messagingErrorMessage(error)
+              : action == ChatAction.mute
+              ? 'Chat muted'
+              : 'Chat unmuted',
+        );
       case _MenuAction.block:
         await _block(cubit, conversation.peer);
       case _MenuAction.report:
@@ -874,13 +863,11 @@ class _ThreadViewState extends State<_ThreadView>
     final error = relationship.state.error;
     messenger.hideCurrentSnackBar();
     if (error != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(relationshipErrorMessage(error))),
-      );
+      messenger.showAppSnack(relationshipErrorMessage(error));
       return;
     }
     cubit.markPeerBlocked();
-    messenger.showSnackBar(SnackBar(content: Text('Blocked @${peer.handle}')));
+    messenger.showAppSnack('Blocked @${peer.handle}');
   }
 
   Future<void> _accept(ThreadCubit cubit) async {
@@ -889,9 +876,7 @@ class _ThreadViewState extends State<_ThreadView>
     final error = await cubit.acceptRequest();
     messenger.hideCurrentSnackBar();
     if (error != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(messagingErrorMessage(error))),
-      );
+      messenger.showAppSnack(messagingErrorMessage(error));
     }
   }
 
@@ -960,15 +945,11 @@ class _ThreadViewState extends State<_ThreadView>
     final error = await cubit.deleteConversation();
     messenger.hideCurrentSnackBar();
     if (error != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(messagingErrorMessage(error))),
-      );
+      messenger.showAppSnack(messagingErrorMessage(error));
       return;
     }
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(request ? kRequestDeletedText : 'Conversation deleted'),
-      ),
+    messenger.showAppSnack(
+      request ? kRequestDeletedText : 'Conversation deleted',
     );
     if (mounted) _back();
   }
@@ -1046,28 +1027,18 @@ class _ThreadViewState extends State<_ThreadView>
               // CANNOT_MESSAGE: the thread went read-only; say why once.
               BlocListener<ThreadCubit, ThreadState>(
                 listenWhen: (a, b) => !a.cannotMessage && b.cannotMessage,
-                listener: (context, state) => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text(CannotMessageException.userMessage),
-                    ),
-                  ),
+                listener: (context, state) =>
+                    showAppSnack(context, CannotMessageException.userMessage),
               ),
               // A refused or failed reset is said once, by its reason.
               BlocListener<ThreadCubit, ThreadState>(
                 listenWhen: (a, b) =>
                     b.resetError != null &&
                     !identical(a.resetError, b.resetError),
-                listener: (context, state) => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        conversationResetErrorMessage(state.resetError!),
-                      ),
-                    ),
-                  ),
+                listener: (context, state) => showAppSnack(
+                  context,
+                  conversationResetErrorMessage(state.resetError!),
+                ),
               ),
               // A new send scrolls to the newest message.
               BlocListener<MessageComposerCubit, MessageComposerState>(

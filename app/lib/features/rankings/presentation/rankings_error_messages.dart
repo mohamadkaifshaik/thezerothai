@@ -1,6 +1,5 @@
-import 'package:intl/intl.dart';
-
 import '../../../core/network/app_exception.dart';
+import '../../../shared/format/calendar_day.dart';
 
 /// The server's `metadata["reason"]` when a city change is refused because
 /// the 30-day cooldown is still running.
@@ -42,5 +41,5 @@ String cooldownMessage(DateTime? cooldownUntil, {DateTime? now}) {
     return 'You can change your city once every 30 days.';
   }
   return 'You can change your city again on '
-      '${DateFormat('d MMM').format(cooldownUntil.toLocal())}.';
+      '${formatDay(cooldownUntil)}.';
 }

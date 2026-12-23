@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -110,12 +111,6 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   Future<void> _remove(graph.UserListItem item) async {
     final handle = item.user.handle;
     final confirmed = await showAppMaterialDialog<bool>(
@@ -148,10 +143,10 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
         userId: userId,
       );
       _keys.remove(userId);
-      if (mounted) _say('Removed @$handle from this List.');
+      if (mounted) showAppSnack(context, 'Removed @$handle from this List.');
     } on AppException catch (e) {
       _cubit.restoreItem(removedItem, index);
-      if (mounted) _say(listsErrorMessage(e));
+      if (mounted) showAppSnack(context, listsErrorMessage(e));
     }
   }
 

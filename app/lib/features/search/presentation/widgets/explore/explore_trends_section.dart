@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/format/view_count.dart';
 import '../../../data/search_repository.dart' show Trend;
 import '../../../domain/search_feature_flags.dart';
 import '../../../domain/search_routes.dart';
@@ -139,10 +139,7 @@ class _ForYouTrendRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final count = trend.postCount.toInt();
-    final posts = count == 1
-        ? '1 post'
-        : '${NumberFormat.decimalPattern().format(count)} posts';
+    final posts = postsCountText(trend.postCount.toInt());
     final tag = '#${trend.tag}';
     void open() => _openTag(context, trend.tag);
     return Semantics(

@@ -10,6 +10,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -150,19 +151,13 @@ Future<void> forwardMessages(
       failed++;
     }
   }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          failed == 0
-              ? 'Forwarded'
-              : failed == chosen.length
-              ? "Couldn't forward. Try again."
-              : "Couldn't forward to $failed of ${chosen.length} chats.",
-        ),
-      ),
-    );
+  messenger.showAppSnack(
+    failed == 0
+        ? 'Forwarded'
+        : failed == chosen.length
+        ? "Couldn't forward. Try again."
+        : "Couldn't forward to $failed of ${chosen.length} chats.",
+  );
 }
 
 Future<void> _forward(

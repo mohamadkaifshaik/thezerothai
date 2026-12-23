@@ -17,6 +17,7 @@ import '../core/network/service_paused_cubit.dart';
 import '../shared/widgets/post/media/feed_autoplay.dart';
 import '../shared/widgets/post/media/video_dock.dart';
 import '../shared/widgets/post/media/video_dock_overlay.dart';
+import '../shared/widgets/primitives/feedback/app_snack.dart';
 import '../shared/widgets/primitives/overlays/mobile_data_warning_sheet.dart';
 import '../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -429,21 +430,18 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   void _onReplyChange(PendingReply reply) {
     final messenger = _messengerKey.currentState;
     if (messenger == null) return;
-    final SnackBar bar;
     switch (reply.status) {
       case PendingReplyStatus.sending:
-        bar = SnackBar(
-          content: Text(
-            reply.video
-                ? 'Sending your reply. The video is uploading…'
-                : 'Sending your reply…',
-          ),
+        messenger.showAppSnack(
+          reply.video
+              ? 'Sending your reply. The video is uploading…'
+              : 'Sending your reply…',
           duration: const Duration(seconds: 3),
         );
       case PendingReplyStatus.sent:
         final id = reply.created?.post.postId ?? '';
-        bar = SnackBar(
-          content: const Text('Your reply was sent.'),
+        messenger.showAppSnack(
+          'Your reply was sent.',
           action: id.isEmpty
               ? null
               : SnackBarAction(
@@ -453,8 +451,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                 ),
         );
       case PendingReplyStatus.failed:
-        bar = SnackBar(
-          content: Text('Reply not sent. ${reply.error ?? ''}'.trim()),
+        messenger.showAppSnack(
+          'Reply not sent. ${reply.error ?? ''}'.trim(),
           duration: const Duration(seconds: 10),
           action: SnackBarAction(
             label: 'Retry',
@@ -462,9 +460,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           ),
         );
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(bar);
   }
 
   // Processed photo bytes of unsent posts, device only (schema v15).

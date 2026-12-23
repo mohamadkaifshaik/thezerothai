@@ -2,17 +2,18 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -143,9 +144,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     if (viewer.optedIn && sameCity) return;
     final moving = !leaving && viewer.geoCode.isNotEmpty && !sameCity;
     if (moving && !viewer.canChangeCity(now)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(cooldownMessage(viewer.geoCooldownUntil))),
-      );
+      showAppSnack(context, cooldownMessage(viewer.geoCooldownUntil));
       return;
     }
     final inGrace =
@@ -190,7 +189,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         ? await cubit.clearRegion()
         : await cubit.optInRegion(cityId);
     if (err != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      showAppSnack(context, err);
     }
   }
 
@@ -487,7 +486,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     } else if (data != null && data.entries.isNotEmpty) {
       caption = data.isStale
           ? 'Waiting for the next ranking update'
-          : 'Updated ${_updatedLabel(data.updatedAt)}';
+          : 'Updated ${formatTodayOrDay(data.updatedAt, DateTime.now()).replaceFirst('Today', 'today')}';
     } else {
       caption = '';
     }
@@ -534,15 +533,6 @@ class _RankingsScreenState extends State<RankingsScreen> {
         ],
       ),
     );
-  }
-
-  static String _updatedLabel(DateTime at) {
-    final now = DateTime.now();
-    final sameDay =
-        at.year == now.year && at.month == now.month && at.day == now.day;
-    return sameDay
-        ? 'today, ${DateFormat.jm().format(at)}'
-        : DateFormat('d MMM').format(at);
   }
 
   /// The body when the board has no rows: why, and the one action that helps.

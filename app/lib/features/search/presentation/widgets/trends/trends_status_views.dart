@@ -27,7 +27,7 @@ String trendsErrorMessage(Object? error) {
         'Please try again shortly.';
   }
   if (error is NetworkException) {
-    return 'No connection. Check your network and try again.';
+    return kNetworkFailureMessage;
   }
   return "Trends couldn't be loaded right now.";
 }

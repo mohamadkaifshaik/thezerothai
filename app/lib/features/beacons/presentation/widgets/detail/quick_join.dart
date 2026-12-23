@@ -8,6 +8,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../bloc/beacon_detail_cubit.dart';
@@ -144,9 +145,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
         session?.refreshAfterWrite();
       }
     } else if (cubit.state.actionError case final message?) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      messenger.showAppSnack(message);
     }
   }
 

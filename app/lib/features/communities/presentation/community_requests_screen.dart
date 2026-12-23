@@ -12,6 +12,7 @@ import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -84,19 +85,14 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
         : await _requests.decline(user.userId);
     if (!mounted) return;
     final name = user.displayName.isNotEmpty ? user.displayName : user.handle;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error != null
-                ? communitiesErrorMessage(error)
-                : ok
-                ? '$name is now a member.'
-                : 'Request declined.',
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error != null
+          ? communitiesErrorMessage(error)
+          : ok
+          ? '$name is now a member.'
+          : 'Request declined.',
+    );
   }
 
   Widget _centered(Widget child) =>

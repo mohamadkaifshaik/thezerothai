@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
+import '../../primitives/feedback/app_snack.dart';
 
 const kMemoryOnlyWarning =
     'This post is only in memory. Closing the app will lose it.';
@@ -194,9 +195,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
       message = 'Couldn’t copy post text.';
     }
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   @override

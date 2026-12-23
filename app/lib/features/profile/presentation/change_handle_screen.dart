@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/format/coarse_wait.dart';
 import '../../../shared/widgets/primitives/display/app_accent_headline.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
@@ -131,9 +132,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     }
     final error = state.error;
     if (error == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(changeHandleErrorMessage(error))));
+    showAppSnack(context, changeHandleErrorMessage(error));
     if (error is FeatureDisabledException) {
       context.read<OnboardingBloc>().add(const OnboardingRefreshRequested());
     }

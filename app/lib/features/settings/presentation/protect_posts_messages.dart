@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../domain/private_accounts_feature_flag.dart';
 
 /// The Settings row title.
@@ -35,13 +35,14 @@ String protectPostsErrorMessage(AppException error) {
     LimitReachedException(quota: kPrivateAccountsLimitName) =>
       'Protected accounts are full right now, so this can\'t be turned on. '
           'Please try again later.',
-    final RateLimitedException e => rateLimitedMessage(e),
     FeatureDisabledException() =>
       "Protecting your posts isn't available right now.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so this is paused. '
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
-    NetworkException() => 'No connection. Check your network and try again.',
-    _ => "Couldn't change this setting. Please try again.",
+      fallback: "Couldn't change this setting. Please try again.",
+    ),
   };
 }

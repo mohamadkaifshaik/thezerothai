@@ -101,9 +101,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
         () => unawaited(_save()),
       );
     }
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('Restored changes that weren’t saved yet.')),
-    );
+    showAppSnack(context, 'Restored changes that weren’t saved yet.');
   }
 
   /// Whether the editor may be left now: its changes are saved, or the
@@ -227,26 +225,22 @@ extension _ArticlesLeave on _ArticlesScreenState {
     messenger.hideCurrentSnackBar();
     unawaited(
       messenger
-          .showSnackBar(
-            SnackBar(
-              content: Text(
-                removed.kind == ArticleBlockKind.image
-                    ? 'Image removed'
-                    : 'Block removed',
-              ),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () {
-                  if (!mounted) return;
-                  restored = true;
-                  setState(() {
-                    final at = math.min(index, _blocks.length);
-                    _blocks.insert(at, removed);
-                    _active = at;
-                  });
-                  _changed();
-                },
-              ),
+          .showAppSnack(
+            removed.kind == ArticleBlockKind.image
+                ? 'Image removed'
+                : 'Block removed',
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () {
+                if (!mounted) return;
+                restored = true;
+                setState(() {
+                  final at = math.min(index, _blocks.length);
+                  _blocks.insert(at, removed);
+                  _active = at;
+                });
+                _changed();
+              },
             ),
           )
           .closed

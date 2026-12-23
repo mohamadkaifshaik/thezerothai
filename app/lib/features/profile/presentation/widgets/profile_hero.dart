@@ -770,7 +770,7 @@ class _HeroStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // Compact numbers (1.2M) in the pill; the spoken label has the whole one.
-    final shown = NumberFormat.compact().format(count);
+    final shown = formatCompactCount(count);
     final value = Text(
       shown,
       maxLines: 1,

@@ -7,6 +7,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../graph/data/graph_repository.dart'
     show GraphRepository, relationshipChangesOf;
 import '../../posts/data/posts_repository.dart' show PostsRepository;
@@ -143,18 +144,10 @@ class _LikesTabView extends StatelessWidget {
             // A post opened over this screen shows its own failure.
             if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
             final failure = state.failure!;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    engagementErrorMessage(
-                      failure.error,
-                      action: failure.action,
-                    ),
-                  ),
-                ),
-              );
+            showAppSnack(
+              context,
+              engagementErrorMessage(failure.error, action: failure.action),
+            );
             context.read<EngagementCubit>().failureShown();
           },
         ),

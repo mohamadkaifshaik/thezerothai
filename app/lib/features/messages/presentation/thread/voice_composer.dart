@@ -20,7 +20,7 @@ abstract final class VoiceRecordCopy {
   static const recording = 'Recording';
   static const waiting = 'Paused';
   static const denied =
-      "dZeroth can't use the microphone. Allow it in your device's settings.";
+      "Dzeroth can't use the microphone. Allow it in your device's settings.";
   static const unavailable = "Couldn't start recording. Try again.";
   static const failed = "Couldn't save the voice message. Try again.";
   static const limit = 'Voice messages can be 5 minutes long.';

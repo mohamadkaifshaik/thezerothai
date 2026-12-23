@@ -15,6 +15,7 @@ import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
@@ -210,9 +211,7 @@ class _SignInMethodsBody extends StatelessWidget {
           : "Couldn't change your password. Please try again.";
     }
     if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    messenger.showAppSnack(text);
   }
 
   void _showResult(
@@ -243,9 +242,7 @@ class _SignInMethodsBody extends StatelessWidget {
       SignInMethodActionOutcome.notAttempted => '',
     };
     if (text.isEmpty) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    messenger.showAppSnack(text);
   }
 
   @override

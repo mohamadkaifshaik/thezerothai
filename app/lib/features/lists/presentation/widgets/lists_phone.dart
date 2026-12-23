@@ -13,6 +13,7 @@ import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/communities_error_messages.dart';
 import '../../data/home_tabs_repository.dart';
@@ -159,9 +160,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
     final message = community && error is! LimitReachedException
         ? communitiesErrorMessage(error)
         : listsErrorMessage(error);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   Future<void> _reloadCommunities() async {

@@ -183,7 +183,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     final location = record.published
         ? AppRouter.articlePath(id)
         : AppRouter.articleEditPath(id);
-    final formattedDate = DateFormat.yMMMd().format(record.updatedAt.toLocal());
+    final formattedDate = formatFullDay(record.updatedAt);
     final shareUrl = record.published
         ? ShareLinksScope.maybeOf(context)?.articleUrl(id)
         : null;
@@ -288,8 +288,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
   Future<void> _copyArticleLink(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('Link copied')));
+    showAppSnack(context, 'Link copied');
   }
 
   Future<void> _more() async {

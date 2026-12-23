@@ -33,7 +33,7 @@ String reportErrorMessage(AppException error, {String? notFoundMessage}) {
       emailNotVerifiedMessage:
           'Please verify your email address to send a report.',
       degradedMessage:
-          'dZeroth is in a limited mode right now. Please try again shortly.',
+          'Dzeroth is in a limited mode right now. Please try again shortly.',
       networkMessage:
           'No connection. Your report was not sent; check your network and try '
           'again.',

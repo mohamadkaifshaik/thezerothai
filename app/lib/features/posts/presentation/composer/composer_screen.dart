@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../post_subscription_policy.dart';
 
 import 'dart:async';
@@ -356,13 +357,7 @@ class ComposerScreen extends StatelessWidget {
                   (curr.refusal != null && prev.refusal == null),
               listener: (context, state) {
                 final cubit = context.read<AttachmentsCubit>();
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(state.refusal ?? kPickFailedMessage),
-                    ),
-                  );
+                showAppSnack(context, state.refusal ?? kPickFailedMessage);
                 if (state.refusal != null) {
                   cubit.refusalShown();
                 } else {
@@ -501,24 +496,19 @@ class _ComposerViewState extends State<_ComposerView> {
     _controller.clear();
     final router = GoRouter.of(context);
     final cubit = context.read<ComposerCubit>();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            scheduledToastText(
-              scheduled,
-              use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
-            ),
-          ),
-          action: scheduledToastHasView(scheduled)
-              ? SnackBarAction(
-                  label: 'View',
-                  onPressed: () => unawaited(_showScheduledList(router, cubit)),
-                )
-              : null,
-        ),
-      );
+    showAppSnack(
+      context,
+      scheduledToastText(
+        scheduled,
+        use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+      ),
+      action: scheduledToastHasView(scheduled)
+          ? SnackBarAction(
+              label: 'View',
+              onPressed: () => unawaited(_showScheduledList(router, cubit)),
+            )
+          : null,
+    );
     cubit.scheduledNoticeShown();
   }
 
@@ -582,11 +572,7 @@ class _ComposerViewState extends State<_ComposerView> {
     try {
       await posts.deletePost(postId: postId, idempotencyKey: const Uuid().v4());
     } on Object {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't delete the post. Try again.")),
-        );
+      messenger.showAppSnack("Couldn't delete the post. Try again.");
     }
   }
 
@@ -639,29 +625,17 @@ class _ComposerViewState extends State<_ComposerView> {
       case DraftLoadResult.loaded:
         _controller.text = cubit.state.draft.text;
       case DraftLoadResult.gone:
-        _notice(kDraftGoneMessage);
+        showAppSnack(context, kDraftGoneMessage);
       case DraftLoadResult.blockedByMedia:
-        _notice(kDraftNeedsNoMediaMessage);
+        showAppSnack(context, kDraftNeedsNoMediaMessage);
     }
   }
 
-  void _notice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   void _droppedOldestNotice(ScaffoldMessengerState messenger) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Saved. Your oldest unsent post was removed to make room (50 is '
-            'the most).',
-          ),
-        ),
-      );
+    messenger.showAppSnack(
+      'Saved. Your oldest unsent post was removed to make room (50 is '
+      'the most).',
+    );
   }
 
   /// Opens the Schedule dialog and applies its answer. [notice] is a server
@@ -742,7 +716,7 @@ class _ComposerViewState extends State<_ComposerView> {
     final notice = state.audienceNotice;
     if (notice != null) {
       context.read<ComposerCubit>().audienceNoticeShown();
-      _notice(notice.message);
+      showAppSnack(context, notice.message);
     }
     final conflict = state.sendConflict;
     if (conflict != null) {
@@ -768,11 +742,7 @@ class _ComposerViewState extends State<_ComposerView> {
       // The server echoed another audience than the one sent.
       // The messenger is app-level, so the snackbar outlives this screen.
       if (state.replyPolicyNotApplied) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text(kReplyPolicyNotAppliedMessage)),
-          );
+        showAppSnack(context, kReplyPolicyNotAppliedMessage);
       }
       return _leave(context);
     }
@@ -789,36 +759,31 @@ class _ComposerViewState extends State<_ComposerView> {
     // EmailNotVerified swaps in VerifyEmailView (see build); everything else
     // is a snackbar, once.
     if (error != null && error is! EmailNotVerifiedException) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              state.uploadFailed
-                  ? uploadErrorMessage(
-                      error,
-                      gif:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasGif,
-                      video:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasVideo,
-                    )
-                  : state.isScheduling || _refusedScheduling(error)
-                  ? scheduleErrorMessage(error)
-                  : context.read<ComposerCubit>().quoteOfPostId.isNotEmpty
-                  ? quoteErrorMessage(error)
-                  : state.hasPlan
-                  ? planPostErrorMessage(error)
-                  : createPostErrorMessage(
-                      error,
-                      video:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasVideo,
-                    ),
-            ),
-          ),
-        );
+      showAppSnack(
+        context,
+        state.uploadFailed
+            ? uploadErrorMessage(
+                error,
+                gif:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasGif,
+                video:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasVideo,
+              )
+            : state.isScheduling || _refusedScheduling(error)
+            ? scheduleErrorMessage(error)
+            : context.read<ComposerCubit>().quoteOfPostId.isNotEmpty
+            ? quoteErrorMessage(error)
+            : state.hasPlan
+            ? planPostErrorMessage(error)
+            : createPostErrorMessage(
+                error,
+                video:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasVideo,
+              ),
+      );
       context.read<ComposerCubit>().errorShown();
     }
   }

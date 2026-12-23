@@ -1,9 +1,9 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -194,7 +194,7 @@ class _Overview extends StatelessWidget {
     final ownCost = b.cost == pb.BeaconCost.BEACON_COST_EVERYONE_PAYS_OWN;
     final when = _Fact(
       label: 'WHEN',
-      value: DateFormat('EEE, d MMM').format(start),
+      value: formatWeekday(start),
       secondary: '${formatScheduledClock(start)} · $duration',
     );
     final where = _Fact(

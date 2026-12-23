@@ -60,8 +60,7 @@ extension _ArticlesUpdate on _ArticlesScreenState {
         _conflict = null;
       });
       _contentSnapshot = _contentStamp;
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(const SnackBar(content: Text('Article updated.')));
+      showAppSnack(context, 'Article updated.');
       // Let PopScope see the clean state before leaving.
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;

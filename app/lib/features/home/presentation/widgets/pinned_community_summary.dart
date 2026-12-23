@@ -1,10 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     show CommunityStatus;
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/community_role.dart';
@@ -50,7 +51,7 @@ class PinnedCommunitySummary extends StatelessWidget {
         final count = community.memberCount.toInt();
         final members = count < 1000
             ? communityMemberCountLabel(community)
-            : '${NumberFormat.compact(locale: Localizations.localeOf(context).toString()).format(count)} members';
+            : '${formatCompactCount(count)} members';
         final join = CommunityHeader.joinStateOf(state);
         final joined = join == CommunityJoinState.joined;
         final canChange = joined
@@ -193,9 +194,7 @@ class PinnedCommunitySummary extends StatelessWidget {
     }
     final error = joined ? await detail.leave() : await detail.join();
     if (error != null && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
+      showAppSnack(context, communitiesErrorMessage(error));
     }
   }
 }

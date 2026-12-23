@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'calendar_day.dart';
+
 /// Compact relative time for list rows: `now`, `5m`, `3h`, `2d`, then a date
 /// (`Mar 4`, or `Mar 4, 2025` for another year). [now] is injected so tests
 /// and widgets stay deterministic. Times in the future clamp to `now`.
@@ -9,10 +11,7 @@ String formatRelativeTime(DateTime time, DateTime now) {
   if (diff.inMinutes < 60) return '${diff.inMinutes}m';
   if (diff.inHours < 24) return '${diff.inHours}h';
   if (diff.inDays < 7) return '${diff.inDays}d';
-  final local = time.toLocal();
-  return local.year == now.toLocal().year
-      ? DateFormat.MMMd().format(local)
-      : DateFormat.yMMMd().format(local);
+  return formatDayNear(time, now);
 }
 
 /// The full time under an opened post: `9:11 PM · Nov 1, 2026`, in the
@@ -20,7 +19,7 @@ String formatRelativeTime(DateTime time, DateTime now) {
 String formatPostTimestamp(DateTime time) {
   final local = time.toLocal();
   return '${DateFormat.jm().format(local)} · '
-      '${DateFormat.yMMMd().format(local)}';
+      '${formatFullDay(local)}';
 }
 
 /// The same instant spelled out for screen readers: `5 minutes ago`.
@@ -48,9 +47,7 @@ String formatInboxTime(DateTime time, DateTime now, {bool use24Hour = false}) {
   }
   if (days == 1) return 'Yesterday';
   if (days < 7) return DateFormat.E().format(local);
-  return local.year == now.toLocal().year
-      ? DateFormat.MMMd().format(local)
-      : DateFormat.yMMMd().format(local);
+  return formatDayNear(time, now);
 }
 
 /// [formatInboxTime] spelled out for screen readers: `at 10:42 AM`,

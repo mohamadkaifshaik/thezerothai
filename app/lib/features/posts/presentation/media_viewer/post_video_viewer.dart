@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../rankings/data/content_signal_reporter.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
@@ -472,9 +473,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     } on Object {
       message = 'Could not save the video to your gallery.';
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.showAppSnack(message);
   }
 
   /// The clip's player: the mini-player's when it holds this clip (Expand),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
@@ -64,11 +65,11 @@ class OwnDeviceRow extends StatelessWidget {
   /// The local date and time the hold ends, e.g. "on Dec 14 at 9:30 AM".
   static String _when(DateTime at) {
     final local = at.toLocal();
-    return 'on ${DateFormat.MMMd().format(local)} at '
+    return 'on ${formatDay(local)} at '
         '${DateFormat.jm().format(local)}';
   }
 
-  static String _date(DateTime at) => DateFormat.yMMMd().format(at.toLocal());
+  static String _date(DateTime at) => formatFullDay(at);
 
   @override
   Widget build(BuildContext context) {
