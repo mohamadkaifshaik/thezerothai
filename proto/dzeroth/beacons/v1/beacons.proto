@@ -214,7 +214,7 @@ service BeaconService {
   // resolved area and the scope (VALIDATION "page_token" otherwise). The first page carries count (K-anonymity: a number
   // only at >= LOCATION_NEARBY_K_MIN, 5; "few" below). Read budget: about 46 reads at limit 20 (the stored area, the
   // page, one count aggregation on a first page that does not hold the whole result, the viewer states and the cached
-  // graph). If the backing Firestore index is not ready the answer is an empty first page with no count, never an
+  // graph); with an activity, up to 204 rows are read to fill the page. If the backing Firestore index is not ready the answer is an empty first page with no count, never an
   // error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
   rpc ListNearbyBeacons(ListNearbyBeaconsRequest) returns (ListNearbyBeaconsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -512,6 +512,9 @@ message ListBeaconsRequest {
   // Only beacons of this activity; UNSPECIFIED (the default) = every activity. Filtered in the query (composite
   // index communityId, activity, status, startAt), so a page is never emptied by the filter.
   BeaconActivity activity = 6;
+  // Only beacons whose start_at < before (one day, a weekend: the client works out its own days); unset = no end.
+  // Not after from => VALIDATION "before".
+  google.protobuf.Timestamp before = 7;
 }
 
 message ListBeaconsResponse {
@@ -630,6 +633,15 @@ message ListNearbyBeaconsRequest {
   // Clamped: 0 = 20, above 50 = 50.
   int32 limit = 3;
   string page_token = 4;
+  // Only beacons of this activity; UNSPECIFIED (the default) = every activity, an unknown value => VALIDATION
+  // "activity". Matched while reading, at most 4 reads of 51 rows a call, so a page may be short, or empty, while
+  // next_page_token is set, and count is unset unless the reads reached the end.
+  BeaconActivity activity = 5;
+  // Only beacons with from <= start_at < before (one day, a weekend: the client works out its own days). from is
+  // never earlier than now - 30 min; before unset = no end, not after from => VALIDATION "before". Keep both for the
+  // whole list: page_token is bound to them.
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp before = 7;
 }
 
 message ListNearbyBeaconsResponse {

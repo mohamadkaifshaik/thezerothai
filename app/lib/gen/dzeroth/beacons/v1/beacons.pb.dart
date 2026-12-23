@@ -1647,6 +1647,7 @@ class ListBeaconsRequest extends $pb.GeneratedMessage {
     $core.int? limit,
     $core.String? pageToken,
     BeaconActivity? activity,
+    $1.Timestamp? before,
   }) {
     final result = ListBeaconsRequest._();
     if (communityId != null) result.communityId = communityId;
@@ -1655,6 +1656,7 @@ class ListBeaconsRequest extends $pb.GeneratedMessage {
     if (limit != null) result.limit = limit;
     if (pageToken != null) result.pageToken = pageToken;
     if (activity != null) result.activity = activity;
+    if (before != null) result.before = before;
     return result;
   }
 
@@ -1687,6 +1689,8 @@ class ListBeaconsRequest extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'pageToken')
     ..aE<BeaconActivity>(6, _omitFieldNames ? '' : 'activity',
         enumValues: BeaconActivity.values)
+    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'before',
+        subBuilder: $1.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1778,6 +1782,19 @@ class ListBeaconsRequest extends $pb.GeneratedMessage {
   $core.bool hasActivity() => $_has(5);
   @$pb.TagNumber(6)
   void clearActivity() => $_clearField(6);
+
+  /// Only beacons whose start_at < before (one day, a weekend: the client works out its own days); unset = no end.
+  /// Not after from => VALIDATION "before".
+  @$pb.TagNumber(7)
+  $1.Timestamp get before => $_getN(6);
+  @$pb.TagNumber(7)
+  set before($1.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBefore() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBefore() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $1.Timestamp ensureBefore() => $_ensure(6);
 }
 
 class ListBeaconsResponse extends $pb.GeneratedMessage {
@@ -3193,12 +3210,18 @@ class ListNearbyBeaconsRequest extends $pb.GeneratedMessage {
     NearbyScope? scope,
     $core.int? limit,
     $core.String? pageToken,
+    BeaconActivity? activity,
+    $1.Timestamp? from,
+    $1.Timestamp? before,
   }) {
     final result = ListNearbyBeaconsRequest._();
     if (areaId != null) result.areaId = areaId;
     if (scope != null) result.scope = scope;
     if (limit != null) result.limit = limit;
     if (pageToken != null) result.pageToken = pageToken;
+    if (activity != null) result.activity = activity;
+    if (from != null) result.from = from;
+    if (before != null) result.before = before;
     return result;
   }
 
@@ -3221,6 +3244,12 @@ class ListNearbyBeaconsRequest extends $pb.GeneratedMessage {
         enumValues: NearbyScope.values)
     ..aI(3, _omitFieldNames ? '' : 'limit')
     ..aOS(4, _omitFieldNames ? '' : 'pageToken')
+    ..aE<BeaconActivity>(5, _omitFieldNames ? '' : 'activity',
+        enumValues: BeaconActivity.values)
+    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'from',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'before',
+        subBuilder: $1.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3285,6 +3314,43 @@ class ListNearbyBeaconsRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(3);
   @$pb.TagNumber(4)
   void clearPageToken() => $_clearField(4);
+
+  /// Only beacons of this activity; UNSPECIFIED (the default) = every activity, an unknown value => VALIDATION
+  /// "activity". Matched while reading, at most 4 reads of 51 rows a call, so a page may be short, or empty, while
+  /// next_page_token is set, and count is unset unless the reads reached the end.
+  @$pb.TagNumber(5)
+  BeaconActivity get activity => $_getN(4);
+  @$pb.TagNumber(5)
+  set activity(BeaconActivity value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasActivity() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearActivity() => $_clearField(5);
+
+  /// Only beacons with from <= start_at < before (one day, a weekend: the client works out its own days). from is
+  /// never earlier than now - 30 min; before unset = no end, not after from => VALIDATION "before". Keep both for the
+  /// whole list: page_token is bound to them.
+  @$pb.TagNumber(6)
+  $1.Timestamp get from => $_getN(5);
+  @$pb.TagNumber(6)
+  set from($1.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFrom() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFrom() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $1.Timestamp ensureFrom() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $1.Timestamp get before => $_getN(6);
+  @$pb.TagNumber(7)
+  set before($1.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBefore() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBefore() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $1.Timestamp ensureBefore() => $_ensure(6);
 }
 
 class ListNearbyBeaconsResponse extends $pb.GeneratedMessage {
@@ -3708,7 +3774,7 @@ class BeaconServiceApi {
   /// resolved area and the scope (VALIDATION "page_token" otherwise). The first page carries count (K-anonymity: a number
   /// only at >= LOCATION_NEARBY_K_MIN, 5; "few" below). Read budget: about 46 reads at limit 20 (the stored area, the
   /// page, one count aggregation on a first page that does not hold the whole result, the viewer states and the cached
-  /// graph). If the backing Firestore index is not ready the answer is an empty first page with no count, never an
+  /// graph); with an activity, up to 204 rows are read to fill the page. If the backing Firestore index is not ready the answer is an empty first page with no count, never an
   /// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
   $async.Future<ListNearbyBeaconsResponse> listNearbyBeacons(
           $pb.ClientContext? ctx, ListNearbyBeaconsRequest request) =>

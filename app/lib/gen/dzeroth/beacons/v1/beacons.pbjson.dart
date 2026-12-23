@@ -829,6 +829,14 @@ const ListBeaconsRequest$json = {
       '6': '.dzeroth.beacons.v1.BeaconActivity',
       '10': 'activity'
     },
+    {
+      '1': 'before',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'before'
+    },
   ],
   '8': [
     {'1': 'audience'},
@@ -841,7 +849,8 @@ final $typed_data.Uint8List listBeaconsRequestDescriptor = $convert.base64Decode
     'lkEhgKBnB1YmxpYxgCIAEoCEgAUgZwdWJsaWMSLgoEZnJvbRgDIAEoCzIaLmdvb2dsZS5wcm90'
     'b2J1Zi5UaW1lc3RhbXBSBGZyb20SFAoFbGltaXQYBCABKAVSBWxpbWl0Eh0KCnBhZ2VfdG9rZW'
     '4YBSABKAlSCXBhZ2VUb2tlbhI+CghhY3Rpdml0eRgGIAEoDjIiLmR6ZXJvdGguYmVhY29ucy52'
-    'MS5CZWFjb25BY3Rpdml0eVIIYWN0aXZpdHlCCgoIYXVkaWVuY2U=');
+    'MS5CZWFjb25BY3Rpdml0eVIIYWN0aXZpdHkSMgoGYmVmb3JlGAcgASgLMhouZ29vZ2xlLnByb3'
+    'RvYnVmLlRpbWVzdGFtcFIGYmVmb3JlQgoKCGF1ZGllbmNl');
 
 @$core.Deprecated('Use listBeaconsResponseDescriptor instead')
 const ListBeaconsResponse$json = {
@@ -1227,6 +1236,30 @@ const ListNearbyBeaconsRequest$json = {
     },
     {'1': 'limit', '3': 3, '4': 1, '5': 5, '10': 'limit'},
     {'1': 'page_token', '3': 4, '4': 1, '5': 9, '10': 'pageToken'},
+    {
+      '1': 'activity',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.beacons.v1.BeaconActivity',
+      '10': 'activity'
+    },
+    {
+      '1': 'from',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'from'
+    },
+    {
+      '1': 'before',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'before'
+    },
   ],
 };
 
@@ -1234,7 +1267,10 @@ const ListNearbyBeaconsRequest$json = {
 final $typed_data.Uint8List listNearbyBeaconsRequestDescriptor = $convert.base64Decode(
     'ChhMaXN0TmVhcmJ5QmVhY29uc1JlcXVlc3QSFwoHYXJlYV9pZBgBIAEoCVIGYXJlYUlkEjUKBX'
     'Njb3BlGAIgASgOMh8uZHplcm90aC5iZWFjb25zLnYxLk5lYXJieVNjb3BlUgVzY29wZRIUCgVs'
-    'aW1pdBgDIAEoBVIFbGltaXQSHQoKcGFnZV90b2tlbhgEIAEoCVIJcGFnZVRva2Vu');
+    'aW1pdBgDIAEoBVIFbGltaXQSHQoKcGFnZV90b2tlbhgEIAEoCVIJcGFnZVRva2VuEj4KCGFjdG'
+    'l2aXR5GAUgASgOMiIuZHplcm90aC5iZWFjb25zLnYxLkJlYWNvbkFjdGl2aXR5UghhY3Rpdml0'
+    'eRIuCgRmcm9tGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIEZnJvbRIyCgZiZW'
+    'ZvcmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgZiZWZvcmU=');
 
 @$core.Deprecated('Use listNearbyBeaconsResponseDescriptor instead')
 const ListNearbyBeaconsResponse$json = {

@@ -46,7 +46,7 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Beacon, error) {
 }
 
 // ListByAudience implements Repo: communityId == q.CommunityID ("" = public), activity == q.Activity when set, status in
-// [open, full], startAt >= q.From, ordered by startAt then document id, resuming after (q.AfterStartAt, q.AfterID), with a
+// [open, full], startAt >= q.From (and < q.Before when set), ordered by startAt then document id, resuming after (q.AfterStartAt, q.AfterID), with a
 // Limit. Composite indexes (communityId, status, startAt) and, with an activity, (communityId, activity, status, startAt)
 // (TestFirestoreIndexesCoverTheBeaconQueries). Hidden beacons are returned; the service drops them.
 func (r *FirestoreRepo) ListByAudience(ctx context.Context, q ListQuery) ([]Beacon, error) {
@@ -57,8 +57,8 @@ func (r *FirestoreRepo) ListByAudience(ctx context.Context, q ListQuery) ([]Beac
 	if q.Activity != "" {
 		fq = fq.Where("activity", "==", string(q.Activity))
 	}
-	fq = fq.Where("status", "in", liveStatuses).
-		Where("startAt", ">=", q.From.UTC()).OrderBy("startAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
+	fq = startWindow(fq.Where("status", "in", liveStatuses), q.From, q.Before).
+		OrderBy("startAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
 	if q.AfterID != "" {
 		fq = fq.StartAfter(q.AfterStartAt.UTC(), r.ref(q.AfterID))
 	}
@@ -77,13 +77,24 @@ func (r *FirestoreRepo) ListByAudience(ctx context.Context, q ListQuery) ([]Beac
 	return out, nil
 }
 
+// startWindow keeps from <= startAt < before (a zero before is no end). Both ends are on the field every beacon list is
+// ordered by, so they need no index of their own.
+func startWindow(fq firestore.Query, from, before time.Time) firestore.Query {
+	fq = fq.Where("startAt", ">=", from.UTC())
+	if !before.IsZero() {
+		fq = fq.Where("startAt", "<", before.UTC())
+	}
+	return fq
+}
+
 // NearbyQuery is one Nearby read (Location P2): public beacons (communityId == "") with nearAreaIds array-contains
-// AreaID (AREA scope) or cityId == CityID (CITY scope; set exactly one), status in [open, full], startAt >= From,
-// ordered by startAt then id, resuming after (AfterStartAt, AfterID) when AfterID is set, at most Limit docs.
+// AreaID (AREA scope) or cityId == CityID (CITY scope; set exactly one), status in [open, full], startAt >= From
+// (and < Before when set), ordered by startAt then id, resuming after (AfterStartAt, AfterID) when AfterID is set, at most Limit docs.
 type NearbyQuery struct {
 	AreaID       string
 	CityID       string
 	From         time.Time
+	Before       time.Time
 	AfterStartAt time.Time
 	AfterID      string
 	Limit        int
@@ -99,7 +110,7 @@ func (r *FirestoreRepo) nearbyBase(q NearbyQuery) firestore.Query {
 	} else {
 		fq = fq.Where("nearAreaIds", "array-contains", q.AreaID)
 	}
-	return fq.Where("status", "in", liveStatuses).Where("startAt", ">=", q.From.UTC())
+	return startWindow(fq.Where("status", "in", liveStatuses), q.From, q.Before)
 }
 
 // nearbyErr maps a refused Nearby query: FAILED_PRECONDITION (the index is missing or still building) is ErrNearbyIndex,

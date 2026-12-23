@@ -333,7 +333,7 @@ extension type BeaconServiceClient (connect.Transport _transport) {
   /// resolved area and the scope (VALIDATION "page_token" otherwise). The first page carries count (K-anonymity: a number
   /// only at >= LOCATION_NEARBY_K_MIN, 5; "few" below). Read budget: about 46 reads at limit 20 (the stored area, the
   /// page, one count aggregation on a first page that does not hold the whole result, the viewer states and the cached
-  /// graph). If the backing Firestore index is not ready the answer is an empty first page with no count, never an
+  /// graph); with an activity, up to 204 rows are read to fill the page. If the backing Firestore index is not ready the answer is an empty first page with no count, never an
   /// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
   Future<dzerothbeaconsv1beacons.ListNearbyBeaconsResponse> listNearbyBeacons(
     dzerothbeaconsv1beacons.ListNearbyBeaconsRequest input, {
