@@ -401,7 +401,11 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
   }
 
   Future<void> _pickArea() async {
-    final picked = await pickPlanArea(context);
+    final stored = _cubit.state.view?.beacon;
+    final picked = await pickPlanArea(
+      context,
+      _areaTouched || stored == null ? _pickedArea : planAreaRef(stored.area),
+    );
     if (picked == null || !mounted) return;
     _update(() {
       _areaTouched = true;

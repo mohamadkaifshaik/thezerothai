@@ -561,9 +561,10 @@ const kPlanAreaHint =
 /// The one-line hint of the compact (create) area field.
 const kPlanAreaHintShort = "The meeting point's area, not where you live.";
 
-/// Opens the area picker (`/area-picker`); null when dismissed.
-Future<AreaRef?> pickPlanArea(BuildContext context) =>
-    context.push<AreaRef>(AppRouter.areaPickerPath);
+/// Opens the area picker (`/area-picker`) with [chosen] ticked; null when
+/// dismissed.
+Future<AreaRef?> pickPlanArea(BuildContext context, AreaRef? chosen) =>
+    context.push<AreaRef>(AppRouter.areaPickerPath, extra: chosen);
 
 /// "Area (optional)" under "Meeting point" on the plan forms: the chosen
 /// area (or "Choose an area") opening the picker, a clear button and the

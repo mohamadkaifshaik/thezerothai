@@ -247,7 +247,10 @@ Future<void> chooseArea(BuildContext context) async {
     grant = await context.push<ConsentGrantData>(AppRouter.locationConsentPath);
     if (grant == null || !context.mounted) return;
   }
-  final area = await context.push<AreaRef>(AppRouter.areaPickerPath);
+  final area = await context.push<AreaRef>(
+    AppRouter.areaPickerPath,
+    extra: cubit.state.data?.area,
+  );
   if (area == null || !context.mounted) return;
   final result = await cubit.setArea(area, consent: grant);
   if (result != SetAreaResult.consentRequired || !context.mounted) return;

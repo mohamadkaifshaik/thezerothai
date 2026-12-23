@@ -73,6 +73,10 @@ class FakeLocationRepository implements LocationRepository {
   Object? loadError;
   Object? setError;
   Object? clearError;
+
+  /// What [planCounts] answers, or [countsError].
+  Map<String, AreaPlans> counts = const {};
+  Object? countsError;
   final calls = <String>[];
   ConsentGrantData? lastConsent;
   final _changes = StreamController<LocationSettingsData>.broadcast();
@@ -136,6 +140,13 @@ class FakeLocationRepository implements LocationRepository {
   Future<AreaCatalog> catalog() async {
     calls.add('catalog');
     return AreaCatalog(version: 1, areas: fakeCatalogEntries);
+  }
+
+  @override
+  Future<Map<String, AreaPlans>> planCounts() async {
+    calls.add('counts');
+    if (countsError != null) throw countsError!;
+    return counts;
   }
 
   @override

@@ -5,8 +5,8 @@ import '../../../features/location/presentation/area_picker_screen.dart';
 import '../../../features/location/presentation/onboarding_area_screen.dart';
 import '../app_router.dart';
 
-/// Root-level (full screen) location routes: the area picker, which pops the
-/// chosen `AreaRef`. Needs `location` (`_locationFlagRedirect`).
+/// Root-level location routes: the area picker, which pops the chosen
+/// `AreaRef`, and the area step of the sign-up. Needs `location` (`_locationFlagRedirect`).
 List<RouteBase> locationRootRoutes() => [
   GoRoute(
     path: AppRouter.onboardingAreaPath,
@@ -14,6 +14,6 @@ List<RouteBase> locationRootRoutes() => [
   ),
   GoRoute(
     path: AppRouter.areaPickerPath,
-    builder: (context, state) => const AuthGate(child: AreaPickerScreen()),
+    pageBuilder: (context, state) => AreaPickerPage.of(state),
   ),
 ];

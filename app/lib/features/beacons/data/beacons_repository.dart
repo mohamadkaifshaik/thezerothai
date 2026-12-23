@@ -8,10 +8,24 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/connect_error_mapper.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../gen/dzeroth/location/v1/location.pbenum.dart' show AreaKind;
+import '../../../gen/dzeroth/location/v1/location.pb.dart'
+    show AreaKind, AreaSummary;
 import '../../location/domain/location_feature_flag.dart';
 import '../../location/domain/location_models.dart';
 import '../domain/beacons_feature_flag.dart';
+
+/// The area on a plan or a Nearby answer; null for an empty one.
+AreaRef? planAreaRef(AreaSummary area) => area.areaId.isEmpty
+    ? null
+    : AreaRef(
+        id: area.areaId,
+        name: area.name,
+        type: area.kind == AreaKind.AREA_KIND_CITY
+            ? AreaType.city
+            : AreaType.area,
+        cityId: area.cityId,
+        cityName: area.cityName,
+      );
 
 /// One page of [BeaconsRepository.listBeacons].
 class BeaconsPage {
@@ -147,21 +161,10 @@ class BeaconsRepository {
         ),
       ),
     );
-    final area = r.hasArea() && r.area.areaId.isNotEmpty
-        ? AreaRef(
-            id: r.area.areaId,
-            name: r.area.name,
-            type: r.area.kind == AreaKind.AREA_KIND_CITY
-                ? AreaType.city
-                : AreaType.area,
-            cityId: r.area.cityId,
-            cityName: r.area.cityName,
-          )
-        : null;
     return NearbyPage(
       items: r.items.toList(),
       nextPageToken: r.nextPageToken,
-      area: area,
+      area: r.hasArea() ? planAreaRef(r.area) : null,
       count: r.hasCount() ? r.count : null,
     );
   }

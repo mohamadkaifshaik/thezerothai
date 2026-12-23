@@ -433,7 +433,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       '${_audience.isPublic ? '' : ' · ${_audience.name}'}';
 
   Future<void> _pickArea() async {
-    final picked = await pickPlanArea(context);
+    final picked = await pickPlanArea(context, _area);
     if (picked == null || !mounted) return;
     setState(() {
       _area = picked;
