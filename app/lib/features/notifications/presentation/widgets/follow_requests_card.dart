@@ -12,6 +12,7 @@ import '../../../../core/widgets/shell/app_drawer.dart'
     show followRequestBadgeSpoken, followRequestBadgeText;
 import '../../../../core/widgets/shell/context_pane.dart' show ContextPaneCard;
 import '../../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -25,9 +26,6 @@ import '../bloc/follow_requests_preview_cubit.dart';
 
 /// The card's title (dz.css `.box h3`), also the inline row's.
 const kFollowRequestsTitle = 'Follow requests';
-
-/// The card's link to `/follow-requests`.
-const kSeeAllRequestsLabel = 'See all requests';
 
 /// Whether the follow-requests card (F16) may show at all for the caller:
 /// `notifications` on (the page that lends it), the follow-requests rule of
@@ -61,14 +59,19 @@ bool followRequestsCardAllowed(BuildContext context) {
 }
 
 /// Whether the follow-requests card shows beside the Notifications page at
-/// [context] (the page asks; then its inline row steps aside): on desktop
-/// (1200 dp and up) inside the shell, whenever [followRequestsCardAllowed]
-/// holds, because `MainShell`'s side column then draws the card.
+/// [context] (the page asks; then its inline row steps aside): inside the
+/// shell, where the window has room for its side column, whenever
+/// [followRequestsCardAllowed] holds.
 ///
 /// Never outside a shell ([ContextPaneSlots] marks one): nothing would draw it.
 bool followRequestsCardBeside(BuildContext context) =>
     ContextPaneSlots.maybeOf(context) != null &&
-    MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop &&
+    (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop ||
+        switch (ShellGeometry.maybeOf(context)) {
+          final tablet? =>
+            ShellGeometry.tabletFeedWidthFor(tablet.content.width) != null,
+          null => false,
+        }) &&
     followRequestsCardAllowed(context);
 
 /// The card while its requests load: the same title, count, skeleton rows
@@ -87,7 +90,6 @@ class FollowRequestsCardPlaceholder extends StatelessWidget {
       count: count,
       children: [
         _SkeletonRows(rows: math.min(count, kFollowRequestsPreviewLimit)),
-        const _SeeAll(),
       ],
     );
   }
@@ -148,6 +150,7 @@ class FollowRequestsCard extends StatelessWidget {
               prefix: 'follow-request-card-',
             ),
             item: item,
+            showDivider: false,
             onProfileTap: item.user.userId.isEmpty
                 ? null
                 : () =>
@@ -187,7 +190,6 @@ class FollowRequestsCard extends StatelessWidget {
             // The page's own empty line: GetMe's count was ahead of the list.
             child: Text('No follow requests', style: muted),
           ),
-        const _SeeAll(),
       ],
     );
   }
@@ -208,6 +210,8 @@ class _CardFrame extends StatelessWidget {
     return ContextPaneCard(
       key: const ValueKey('follow-requests-card'),
       title: kFollowRequestsTitle,
+      actionLabel: 'See all',
+      onAction: () => context.go(AppRouter.followRequestsPath),
       titleSemanticsLabel: count == null
           ? null
           : '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
@@ -219,7 +223,10 @@ class _CardFrame extends StatelessWidget {
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+        children: [
+          ...children,
+          const SizedBox(height: AppSpacing.sm),
+        ],
       ),
     );
   }
@@ -262,7 +269,6 @@ class _SkeletonRows extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 1),
         ],
       ],
     ),
@@ -288,28 +294,6 @@ class _AcceptButton extends StatelessWidget {
       variant: AppButtonVariant.navy,
       compact: true,
       onPressed: onPressed,
-    ),
-  );
-}
-
-/// "See all requests" (dz.css `.box .more`): a 48 dp link row to
-/// `/follow-requests`.
-class _SeeAll extends StatelessWidget {
-  const _SeeAll();
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      child: AppPillButton(
-        label: kSeeAllRequestsLabel,
-        variant: AppButtonVariant.text,
-        onPressed: () => context.go(AppRouter.followRequestsPath),
-      ),
     ),
   );
 }

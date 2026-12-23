@@ -737,17 +737,8 @@ class MainShell extends StatelessWidget {
               // `follow_suggestions` all on. The card draws nothing until the shared
               // list has rows, so the column is unchanged otherwise.
               sections: [
-                // "Your next plans", first on Home.
-                if (sidePaneLocation == AppRouter.homePath &&
-                    isFeatureEnabled(context, kFeatureBeacons))
-                  if (context.read<PlansSession?>() case final session?)
-                    NextPlansCard(session: session),
-                // The desktop "Happening nearby" hero, on top of the column on
-                // Home, Drafts, Plans and My plans; draws nothing without an answer.
-                if (happeningNearbyOnLocation(sidePaneLocation))
-                  const HappeningNearbyCard(),
                 // F16 (R8): on Notifications, the follow-requests card (its own
-                // `ListFollowRequests(3)`), above the trends. The page's inline
+                // `ListFollowRequests(3)`), first in the column. The page's inline
                 // row steps aside under the same rule (`followRequestsCardBeside`).
                 // A page pushed over Notifications (a profile) hides the card but
                 // keeps it mounted, so coming back asks nothing again.
@@ -760,6 +751,16 @@ class MainShell extends StatelessWidget {
                     maintainState: true,
                     child: const FollowRequestsSideCard(),
                   ),
+                // "Your next plans", on Home and under the requests on
+                // Notifications.
+                if (_showsNextPlans(sidePaneLocation) &&
+                    isFeatureEnabled(context, kFeatureBeacons))
+                  if (context.read<PlansSession?>() case final session?)
+                    NextPlansCard(session: session),
+                // The desktop "Happening nearby" hero, on top of the column on
+                // Home, Drafts, Plans and My plans; draws nothing without an answer.
+                if (happeningNearbyOnLocation(sidePaneLocation))
+                  const HappeningNearbyCard(),
                 // "Talked about today": the top 5 trends; draws nothing unless
                 // `search` + `trends` are on and the shared list has rows.
                 // Not beside Explore and its See all pages: they list the
@@ -880,7 +881,11 @@ String? _shellTopLocation(BuildContext context) {
 
 /// The pages that share a wide tablet with the side column. The others keep
 /// the whole width.
-bool _tabletSideColumn(String location) => location == AppRouter.homePath;
+bool _tabletSideColumn(String location) => _showsNextPlans(location);
+
+/// Where the side column has "Your next plans".
+bool _showsNextPlans(String location) =>
+    location == AppRouter.homePath || location == AppRouter.notificationsPath;
 
 /// Where the desktop side column draws the "Upcoming plans" card: Explore, a
 /// post's page (not its photo) and My plans, as the desktop mocks do.

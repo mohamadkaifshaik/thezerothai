@@ -139,26 +139,5 @@ void main() {
         expect(media.width, closeTo(contentWidth, 0.5));
       });
     }
-
-    testWidgets('indentBody keeps the old two-column layout', (tester) async {
-      await pumpThemed(
-        tester,
-        const PostListSkeleton(rows: 1, indentBody: true),
-        size: const Size(360, 800),
-      );
-      final all = [for (final e in blocks().evaluate()) _rectOf(e)];
-      // The avatar, then every bar in the column to its right.
-      final circle = tester.getRect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Container &&
-              w.decoration is BoxDecoration &&
-              (w.decoration! as BoxDecoration).shape == BoxShape.circle,
-        ),
-      );
-      for (final r in all.where((r) => r != circle)) {
-        expect(r.left, greaterThan(circle.right));
-      }
-    });
   });
 }

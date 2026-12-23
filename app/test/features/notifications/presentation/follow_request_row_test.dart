@@ -10,8 +10,7 @@ import '../../../support/rigs/theme_harness.dart';
 /// The two protected-account rows across the matrix.
 void main() {
   final types = {
-    NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST:
-        'requested to follow you',
+    NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST: 'wants to follow you',
     NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED:
         'accepted your follow request',
   };

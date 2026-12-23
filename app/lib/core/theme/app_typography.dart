@@ -334,11 +334,6 @@ abstract final class AppTextStyles {
   static TextStyle dzSectionCaps(ThemeData t) =>
       _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 2.5, muted: true);
 
-  /// Caps label (ZCommunities, ZLists, ZSearch, ZNotifications, ZStudio):
-  /// Inter 13/700, 1 px spacing.
-  static TextStyle dzCaps(ThemeData t) =>
-      _dz(t, _b, 13, FontWeight.w700, line: 18, spacing: 1, muted: true);
-
   /// Eyebrow over a headline (ZWelcome, ZPlus, ZCreateProfile): Inter
   /// 13/700, 2 px spacing.
   static TextStyle dzEyebrow(ThemeData t) =>

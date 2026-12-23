@@ -21,7 +21,7 @@ void main() {
         AppListRow(
           title: 'Bengaluru builders',
           subtitle: '24 members',
-          leading: const AppTileIcon.dz(dzIcon: DzIcons.list),
+          leading: const AppTileIcon(icon: Icons.list, size: 40),
           trailing: const Text('Pin'),
           onTap: () {},
         ),
@@ -66,7 +66,7 @@ void main() {
           title: 'A very long list name that cannot possibly fit in one line',
           subtitle:
               'And a long subtitle that also does not fit on its line, no',
-          leading: AppTileIcon.dz(dzIcon: DzIcons.list),
+          leading: AppTileIcon(icon: Icons.list, size: 40),
           trailing: Icon(Icons.chevron_right),
         ),
         size: const Size(320, 600),
@@ -90,28 +90,7 @@ void main() {
   });
 
   group('AppTileIcon.dz', () {
-    testWidgets('40 dp, radius 12, teal tint behind the stroke icon', (
-      tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        const Align(
-          alignment: Alignment.topLeft,
-          child: AppTileIcon.dz(dzIcon: DzIcons.gear),
-        ),
-      );
-      expect(tester.getSize(find.byType(AppTileIcon)), const Size.square(40));
-      final box = tester.widget<Container>(find.byType(Container).first);
-      final decoration = box.decoration! as BoxDecoration;
-      expect(decoration.borderRadius, BorderRadius.circular(12));
-      expect(
-        decoration.color,
-        AppColors.light.accentText.withValues(alpha: AppTileIcon.tintAlpha),
-      );
-      expect(findDz(DzIcons.gear), findsOneWidget);
-    });
-
-    testWidgets('the Material tile is unchanged (48 dp, radius 14)', (
+    testWidgets('a 48 dp tile with its glyph', (
       tester,
     ) async {
       await pumpThemed(

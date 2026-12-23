@@ -144,7 +144,7 @@ final _pieces = <_Piece>[
     () => AppListRow(
       title: 'Bengaluru builders with a rather long list name',
       subtitle: 'People shipping apps in the city, 24 members',
-      leading: const AppTileIcon.dz(dzIcon: DzIcons.list),
+      leading: const AppTileIcon(icon: Icons.list, size: 40),
       trailing: AppRoundAction(
         icon: DzIcons.plus,
         tooltip: 'Add',
@@ -156,8 +156,8 @@ final _pieces = <_Piece>[
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
   ),
   _Piece(
-    'AppTileIcon.dz',
-    () => _page(const AppTileIcon.dz(dzIcon: DzIcons.gear)),
+    'AppTileIcon',
+    () => _page(const AppTileIcon(icon: Icons.settings)),
   ),
   _Piece(
     'AppGradientFab',

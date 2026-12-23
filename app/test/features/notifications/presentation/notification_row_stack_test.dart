@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -10,7 +9,7 @@ import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/notifications_fixtures.dart';
 import '../../../support/rigs/theme_harness.dart';
 
-/// The grouped avatar stack remains on wider layouts.
+/// A row several people are behind shows the two newest, overlapped.
 void main() {
   common.AuthorSnapshot who(String n) =>
       common.AuthorSnapshot(userId: n, handle: n, displayName: n);
@@ -42,10 +41,8 @@ void main() {
     );
   }
 
-  final stack = find.byKey(const ValueKey('notification-avatar-stack'));
-
-  forEachThemeAndWidth('a grouped row shows the grouped sentence and stacks '
-      'avatars on wider layouts', (tester, env) async {
+  forEachThemeAndWidth('a grouped row shows the grouped sentence and two '
+      'photos', (tester, env) async {
     final semantics = tester.ensureSemantics();
     await open(
       tester,
@@ -54,9 +51,7 @@ void main() {
       actors: [who('Riya'), who('Sam'), who('Lee')],
     );
     expectNoOverflow(tester);
-    final phone = env.size.width < AppBreakpoints.mobile;
-    expect(stack, phone ? findsNothing : findsOneWidget);
-    expect(find.byType(AppAvatar), phone ? findsNothing : findsNWidgets(3));
+    expect(find.byType(AppAvatar), findsNWidgets(2));
     expect(find.textContaining('Riya', findRichText: true), findsWidgets);
     expect(
       find.bySemanticsLabel(RegExp('Riya and 2 others liked your post.*Sam')),
@@ -65,15 +60,11 @@ void main() {
     semantics.dispose();
   });
 
-  forEachThemeAndWidth('a grouped row with no actors uses the width’s '
-      'single-actor treatment', (tester, env) async {
+  forEachThemeAndWidth('a grouped row that names no actors shows the one '
+      'photo', (tester, env) async {
     await open(tester, env, actorCount: 3);
     expectNoOverflow(tester);
-    expect(stack, findsNothing);
-    expect(
-      find.byType(AppAvatar),
-      env.size.width < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
-    );
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 
   testWidgets('a single-actor row never stacks', (tester) async {
@@ -87,7 +78,6 @@ void main() {
       actorCount: 1,
       actors: [who('Riya')],
     );
-    expect(stack, findsNothing);
-    expect(find.byType(AppAvatar), findsNothing);
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 }

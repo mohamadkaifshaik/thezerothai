@@ -1,41 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
+import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/post/card/post_card.dart'
-    show postCardGutterOf;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
-import '../../../../shared/widgets/primitives/display/app_facepile.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import '../../../beacons/domain/beacon_labels.dart';
+import '../../../beacons/presentation/beacon_icons.dart';
+import '../../../beacons/presentation/widgets/cards/plan_line.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
+import '../../domain/notification_lines.dart';
 import '../../domain/notification_location.dart';
+import '../notification_subjects.dart';
 
-/// "Alice followed you", "Alice and 2 others liked your post": the action
-/// text after the actor's name, and the whole sentence for semantics.
-String notificationAction(pb.Notification n) {
-  final others = n.actorCount > 1 ? n.actorCount - 1 : 0;
-  final subject = others == 0
-      ? ''
-      : (others == 1 ? ' and 1 other' : ' and $others others');
-  return '$subject ${_notificationVerb(n.type)}';
-}
-
-String _notificationVerb(NotificationType type) => switch (type) {
+/// What [type] did, after the person's name; [many] when several people did.
+String _verb(NotificationType type, {required bool many}) => switch (type) {
   NotificationType.NOTIFICATION_TYPE_FOLLOW => 'followed you',
   NotificationType.NOTIFICATION_TYPE_MENTION => 'mentioned you',
-  NotificationType.NOTIFICATION_TYPE_REPLY => 'replied to your post',
+  NotificationType.NOTIFICATION_TYPE_REPLY => 'replied to you',
   NotificationType.NOTIFICATION_TYPE_LIKE => 'liked your post',
   NotificationType.NOTIFICATION_TYPE_REPOST => 'reposted your post',
   NotificationType.NOTIFICATION_TYPE_QUOTE => 'quoted your post',
   NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST =>
-    'requested to follow you',
+    many ? 'want to follow you' : 'wants to follow you',
   NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED =>
     'accepted your follow request',
   NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST =>
@@ -69,45 +64,6 @@ String _notificationVerb(NotificationType type) => switch (type) {
   _ => 'interacted with you',
 };
 
-IconData notificationIcon(NotificationType type) => switch (type) {
-  NotificationType.NOTIFICATION_TYPE_FOLLOW => Icons.person_add_alt_outlined,
-  NotificationType.NOTIFICATION_TYPE_MENTION => Icons.alternate_email,
-  NotificationType.NOTIFICATION_TYPE_REPLY => Icons.chat_bubble_outline,
-  NotificationType.NOTIFICATION_TYPE_LIKE => Icons.favorite_border,
-  NotificationType.NOTIFICATION_TYPE_REPOST => Icons.repeat,
-  NotificationType.NOTIFICATION_TYPE_QUOTE => Icons.format_quote,
-  NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST =>
-    Icons.person_add_alt_outlined,
-  NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED =>
-    Icons.how_to_reg_outlined,
-  NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST => Icons.event_outlined,
-  NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED =>
-    Icons.how_to_reg_outlined,
-  NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED =>
-    Icons.event_busy_outlined,
-  NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
-    Icons.edit_calendar_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED => Icons.block_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED =>
-    Icons.groups_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED =>
-    Icons.shield_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
-    Icons.remove_moderator_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
-    Icons.person_remove_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER => Icons.swap_horiz,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST =>
-    Icons.how_to_reg_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
-    Icons.groups_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED =>
-    Icons.fact_check_outlined,
-  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =>
-    Icons.block_outlined,
-  _ => Icons.notifications_none,
-};
-
 /// Whether [type] belongs to the Mentions tab (mentions and replies to you).
 bool isMentionType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_MENTION ||
@@ -134,16 +90,21 @@ bool isCommunityType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED;
 
-/// Lines of "Name action" a row shows before it ends in an ellipsis.
+/// Lines of the sentence a row shows before it ends in an ellipsis; larger
+/// text gets as many more as it needs for the same words.
 const kNotificationTextLines = 3;
 
-const double _kRowVertical = 14;
-const double _kTileGap = 14;
-const double _kActorAvatar = 30;
+/// A run of a row's sentence: its words, and whether they are set in bold (who
+/// did it, and which plan it is about).
+typedef _Words = (String, {bool bold});
 
-/// On phones the event tile and time flank the sentence and optional excerpt.
-/// Wider layouts show the actor's avatar and place the time below the action.
-/// The row announces unread state and keeps [action] independently focusable.
+/// One notification, the same at every width: the person's photo with a small
+/// mark for what they did (a change to a plan leads with the plan), the
+/// sentence, the time, a line of what it is about ([detail]) and the control
+/// that answers it ([action]).
+///
+/// The row is one button and says its sentence, detail, names, time and
+/// "unread" as one label; [action] stays a control of its own.
 class NotificationRow extends StatelessWidget {
   const NotificationRow({
     super.key,
@@ -152,7 +113,8 @@ class NotificationRow extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.action,
-    this.subjectText,
+    this.subject,
+    this.detail,
   });
 
   final pb.Notification notification;
@@ -160,80 +122,75 @@ class NotificationRow extends StatelessWidget {
   final DateTime now;
   final VoidCallback onTap;
 
-  /// A live plan title or post excerpt resolved by the list.
-  final String? subjectText;
+  /// The post or plan the row is about, once it is read.
+  final NotificationSubject? subject;
 
-  /// A control on its own line under the sentence (F14's Follow back);
-  /// nothing when null.
+  /// Said under the sentence in place of the [subject]'s own words (the note
+  /// that came with a request).
+  final String? detail;
+
+  /// A control on its own line under the sentence; nothing when null.
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final n = notification;
+    final type = n.type;
     final actor = applyUserSummaryOverlay(
-      notification.actor,
-      watchUserSummary(context, notification.actor.userId),
+      n.actor,
+      watchUserSummary(context, n.actor.userId),
     );
-    final actors = [
-      for (final a in notification.actors)
-        applyUserSummaryOverlay(a, watchUserSummary(context, a.userId)),
+    String nameOf(common.AuthorSnapshot a) =>
+        a.displayName.isEmpty ? '@${a.handle}' : a.displayName;
+    final name = nameOf(actor);
+    final plan = subject?.plan;
+    final title = plan?.beacon.title ?? '';
+    // A plan that changed is the subject itself; the person is not named.
+    final planLeads =
+        title.isNotEmpty &&
+        (type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED ||
+            type == NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED);
+    final others = n.actorCount - 1;
+    final after = <_Words>[
+      if (planLeads)
+        type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED
+            ? (' has changed', bold: false)
+            : (' was cancelled', bold: false)
+      else ...[
+        if (others > 0)
+          (others == 1 ? ' and 1 other' : ' and $others others', bold: false),
+        if (title.isNotEmpty &&
+            type == NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST) ...[
+          (' asked to join ', bold: false),
+          (title, bold: true),
+        ] else if (title.isNotEmpty &&
+            type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED) ...[
+          (' accepted you into ', bold: false),
+          (title, bold: true),
+        ] else
+          (' ${_verb(type, many: others > 0)}', bold: false),
+      ],
     ];
-    final name = actor.displayName.isEmpty
-        ? '@${actor.handle}'
-        : actor.displayName;
-    final created = notification.hasCreatedAt()
-        ? notification.createdAt.toDateTime()
-        : null;
-    final shortTime = created == null
-        ? ''
-        : phone
-        ? _phoneTime(created, now)
-        : formatRelativeTime(created, now);
-    final spokenTime = created == null
-        ? ''
-        : formatRelativeTimeSpoken(created, now);
-    // The tick of the subject actor (the first named one of a grouped row).
-    final verified = verifiedKindOf(
-      brand: actor.verified,
-      subscriber: actor.subscriptionVerified,
-    );
-    final others = notification.actorCount - 1;
-    // What follows the name in the subject: the phone row names the others
-    // here, the wider rows in [verb].
-    final subjectTail = !phone || others <= 0
-        ? ''
-        : others == 1
-        ? ' and 1 other'
-        : ' and $others others';
-    final details = subjectText;
-    final type = notification.type;
-    final verb = !phone
-        ? notificationAction(notification)
-        : ' ${switch (type) {
-            NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST when details != null => 'asked to join $details',
-            NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED when details != null => 'accepted your request for $details',
-            _ => _notificationVerb(type),
-          }}';
-    final excerpt = phone && !isPlanType(type) ? details : null;
-    // The tick's own node is excluded with the sentence: it is said here,
-    // after the name.
-    final spokenName = verified == null ? name : '$name, ${verified.label},';
+    final detail = this.detail ?? _detailOf(plan) ?? subject?.text ?? '';
+    // The tick of the person named, said after the name.
+    final verified = planLeads
+        ? null
+        : verifiedKindOf(
+            brand: actor.verified,
+            subscriber: actor.subscriptionVerified,
+          );
+    final created = n.hasCreatedAt() ? n.createdAt.toDateTime() : null;
+    final lead = planLeads ? title : name;
     final label = [
-      '$spokenName$subjectTail$verb',
-      ?excerpt,
-      if (notification.actorCount > 1 && notification.actors.length > 1)
-        notification.actors
-            .map((a) => a.displayName.isEmpty ? '@${a.handle}' : a.displayName)
-            .join(', '),
-      if (spokenTime.isNotEmpty) spokenTime,
+      '${verified == null ? lead : '$lead, ${verified.label},'}'
+          '${after.map((w) => w.$1).join()}',
+      if (detail.isNotEmpty) detail,
+      if (n.actorCount > 1 && n.actors.length > 1)
+        n.actors.map(nameOf).join(', '),
+      if (created != null) formatRelativeTimeSpoken(created, now),
       if (unread) 'unread',
     ].join(', ');
-    final action = this.action;
-    final body = phone
-        ? AppTextStyles.dzBodyReply(theme)
-        : theme.textTheme.bodyLarge;
 
     return Semantics(
       container: true,
@@ -242,175 +199,99 @@ class NotificationRow extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: unread
-            ? (Theme.of(context).brightness == Brightness.light
+            ? (theme.brightness == Brightness.light
                   ? AppPalette.notificationUnreadLight
-                  : colors.primary.withValues(alpha: AppOpacity.rowTint))
+                  : theme.colorScheme.primary.withValues(
+                      alpha: AppOpacity.rowTint,
+                    ))
             : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: AppTapAreaHost(
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: phone ? AppSpacing.md : postCardGutterOf(context),
-                vertical: phone ? AppSpacing.smd : _kRowVertical,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.smd,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: phone ? AppSpacing.smd : 0,
+                spacing: 14,
                 children: [
-                  if (phone)
-                    _PhoneNotificationIcon(type: type)
-                  else
-                    AppTileIcon(
-                      icon: notificationIcon(type),
-                      size: AppIconSize.xl,
+                  ExcludeSemantics(
+                    child: _Lead(
+                      type: type,
+                      actors: [
+                        if (n.actorCount > 1 && n.actors.length > 1)
+                          for (final a in n.actors.take(2))
+                            applyUserSummaryOverlay(
+                              a,
+                              watchUserSummary(context, a.userId),
+                            )
+                        else
+                          actor,
+                      ],
+                      plan: planLeads ? plan : null,
                     ),
-                  if (!phone) const SizedBox(width: _kTileGap),
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (!phone)
-                          ExcludeSemantics(
-                            child:
-                                notification.actorCount > 1 &&
-                                    notification.actors.isNotEmpty
-                                // A grouped row: up to 3 of the newest actors,
-                                // overlapped (the stack is not in the mocks).
-                                ? AppFacepile(
-                                    key: const ValueKey(
-                                      'notification-avatar-stack',
-                                    ),
-                                    maxVisible: 3,
-                                    total: notification.actors.length,
-                                    items: [
-                                      for (final a in actors)
-                                        AppFacepileItem(
-                                          url: a.avatarUrl,
-                                          name: a.displayName.isEmpty
-                                              ? '@${a.handle}'
-                                              : a.displayName,
-                                        ),
-                                    ],
-                                  )
-                                : AppAvatar(
-                                    url: actor.avatarUrl,
-                                    radius: _kActorAvatar / 2,
-                                    name: actor.displayName.isEmpty
-                                        ? actor.handle
-                                        : actor.displayName,
-                                  ),
-                          ),
-                        if (!phone) const SizedBox(height: AppSpacing.sm),
                         ExcludeSemantics(
-                          child: Text.rich(
-                            maxLines: kNotificationTextLines,
-                            overflow: TextOverflow.ellipsis,
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  style: body?.copyWith(
-                                    fontWeight: !phone && unread
-                                        ? FontWeight.w800
-                                        : FontWeight.w700,
-                                  ),
-                                  children: [
-                                    TextSpan(text: name),
-                                    if (verified != null)
-                                      WidgetSpan(
-                                        alignment: PlaceholderAlignment.middle,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: AppSpacing.xs,
-                                              ),
-                                          child: VerifiedBadge(
-                                            kind: verified,
-                                            nameStyle: body,
-                                            inTextSpan: true,
-                                          ),
-                                        ),
-                                      ),
-                                    if (subjectTail.isNotEmpty)
-                                      TextSpan(text: subjectTail),
-                                  ],
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _sentence(
+                                  theme,
+                                  lead,
+                                  verified,
+                                  after,
+                                  lines:
+                                      (kNotificationTextLines *
+                                              MediaQuery.textScalerOf(context)
+                                                  .scale(1))
+                                          .ceil(),
                                 ),
-                                TextSpan(
-                                  text: verb,
-                                  style: body?.copyWith(
-                                    fontWeight: phone
-                                        ? FontWeight.w400
-                                        : unread
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                  ),
-                                ),
+                              ),
+                              if (created != null) ...[
+                                const SizedBox(width: 10),
+                                _time(theme, notificationTime(created, now)),
                               ],
-                            ),
+                              if (unread)
+                                const Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    start: 6,
+                                    top: 4,
+                                  ),
+                                  child: AppUnreadDot(
+                                    key: ValueKey('notification-unread-dot'),
+                                    semanticsLabel: 'Unread',
+                                    ringColor: Colors.transparent,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (excerpt != null) ...[
-                          const SizedBox(height: AppSpacing.xs),
+                        if (detail.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           ExcludeSemantics(
                             child: Text(
-                              excerpt,
+                              detail,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.dzSubtitle(theme)
-                                  .copyWith(height: 17 / 14),
+                                  .copyWith(height: 20 / 14),
                             ),
                           ),
                         ],
-                        if (action != null) ...[
+                        if (action case final action?) ...[
                           const SizedBox(height: AppSpacing.sm),
                           action,
-                        ],
-                        if (!phone && (shortTime.isNotEmpty || unread)) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          ExcludeSemantics(
-                            child: Row(
-                              children: [
-                                if (unread) ...[
-                                  // Not by colour alone: a dot (and a bolder
-                                  // name) also mark an unread row.
-                                  const AppUnreadDot(
-                                    key: ValueKey('notification-unread-dot'),
-                                    semanticsLabel: 'Unread',
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                ],
-                                if (shortTime.isNotEmpty)
-                                  Flexible(
-                                    child: Text(
-                                      shortTime,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
                         ],
                       ],
                     ),
                   ),
-                  if (phone && shortTime.isNotEmpty)
-                    ExcludeSemantics(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width / 4,
-                        ),
-                        child: Text(
-                          shortTime,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.dzMeta(theme)
-                              .copyWith(height: 16 / 13),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -419,69 +300,184 @@ class NotificationRow extends StatelessWidget {
       ),
     );
   }
+
+  /// When a plan is now, with the viewer's part in it.
+  String? _detailOf(beacons.BeaconView? plan) {
+    if (plan == null) return null;
+    final when = planWhenText(
+      plan.beacon.startAt.toDateTime().toLocal(),
+      now: now,
+    );
+    return switch (notification.type) {
+      NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST => null,
+      NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED => when,
+      _ => '$when, ${planLineNote(plan)}',
+    };
+  }
+
+  Widget _sentence(
+    ThemeData theme,
+    String lead,
+    VerifiedKind? verified,
+    List<_Words> after, {
+    required int lines,
+  }) {
+    final style = AppTextStyles.dzBodyReply(theme);
+    final bold = style.copyWith(fontWeight: FontWeight.w700);
+    return Text.rich(
+      maxLines: lines,
+      overflow: TextOverflow.ellipsis,
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: lead, style: bold),
+          if (verified != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: AppSpacing.xs),
+                child: VerifiedBadge(
+                  kind: verified,
+                  nameStyle: bold,
+                  inTextSpan: true,
+                ),
+              ),
+            ),
+          for (final words in after)
+            TextSpan(text: words.$1, style: words.bold ? bold : null),
+        ],
+      ),
+    );
+  }
+
+  Widget _time(ThemeData theme, String time) => Text(
+    time,
+    maxLines: 1,
+    style: AppTextStyles.dzMeta(theme).copyWith(height: 21 / 13),
+  );
 }
 
-String _phoneTime(DateTime time, DateTime now) {
-  if (now.difference(time).inHours < 24) return formatRelativeTime(time, now);
-  final today = now.toLocal();
-  final yesterday = DateTime(today.year, today.month, today.day - 1);
-  if (DateUtils.isSameDay(time.toLocal(), yesterday)) return 'Yesterday';
-  return formatDayNear(time, now);
-}
-
-class _PhoneNotificationIcon extends StatelessWidget {
-  const _PhoneNotificationIcon({required this.type});
+/// Who or what a row starts with, 44 dp: one photo, two overlapping ones, or
+/// the drawing of a [plan]; the mark of what happened sits on its corner.
+class _Lead extends StatelessWidget {
+  const _Lead({required this.type, required this.actors, this.plan});
 
   final NotificationType type;
+  final List<common.AuthorSnapshot> actors;
+  final beacons.BeaconView? plan;
+
+  static const _size = 44.0;
+
+  Widget _photo(common.AuthorSnapshot actor, double size, {double ring = 0}) =>
+      AppAvatar(
+        url: actor.avatarUrl,
+        radius: size / 2,
+        ring: ring,
+        name: actor.displayName.isEmpty ? actor.handle : actor.displayName,
+      );
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: _size,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (plan case final plan?)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.thumb),
+            child: AppScene(activityScene(plan.beacon.activity)),
+          )
+        else if (actors.length > 1) ...[
+          _photo(actors[0], 32),
+          PositionedDirectional(
+            start: 14,
+            top: 14,
+            child: _photo(actors[1], 30, ring: 2),
+          ),
+        ] else
+          _photo(actors.first, _size),
+        PositionedDirectional(
+          end: -4 - _Mark.ring,
+          bottom: -4 - _Mark.ring,
+          child: _Mark(type: type),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The small round mark of what a notification is.
+class _Mark extends StatelessWidget {
+  const _Mark({required this.type});
+
+  final NotificationType type;
+
+  static const _size = 24.0;
+  static const ring = 2.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (icon, fill, ink) = switch (type) {
-      _ when isPlanType(type) => (
-        DzIcons.notificationPlan,
-        AppPalette.notificationPlanTile,
-        AppPalette.tealText,
-      ),
-      _ when isCommunityType(type) => (
-        DzIcons.shield,
-        AppPalette.notificationFollowTile,
-        AppPalette.notificationFollowInk,
-      ),
+    final (icon, tone) = switch (type) {
       NotificationType.NOTIFICATION_TYPE_LIKE => (
         DzIcons.like,
-        AppPalette.notificationLikeTile,
-        AppPalette.notificationLikeInk,
+        AppNotificationMark.like,
+      ),
+      NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST ||
+      NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED => (
+        DzIcons.plans,
+        AppNotificationMark.plan,
+      ),
+      NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED ||
+      NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED => (
+        DzIcons.calendar,
+        AppNotificationMark.change,
       ),
       NotificationType.NOTIFICATION_TYPE_FOLLOW ||
       NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST ||
       NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED => (
-        DzIcons.notificationFollow,
-        AppPalette.notificationFollowTile,
-        AppPalette.notificationFollowInk,
+        DzIcons.personAdd,
+        AppNotificationMark.people,
+      ),
+      _ when isCommunityType(type) => (
+        DzIcons.shield,
+        AppNotificationMark.people,
       ),
       NotificationType.NOTIFICATION_TYPE_REPOST => (
         DzIcons.repost,
-        AppPalette.notificationReplyTile,
-        AppPalette.notificationReplyInk,
+        AppNotificationMark.plan,
       ),
-      NotificationType.NOTIFICATION_TYPE_UNSPECIFIED => (
-        DzIcons.bell,
-        AppPalette.notificationReplyTile,
-        AppPalette.notificationReplyInk,
+      NotificationType.NOTIFICATION_TYPE_MENTION => (
+        DzIcons.at,
+        AppNotificationMark.words,
       ),
-      _ => (
+      NotificationType.NOTIFICATION_TYPE_REPLY ||
+      NotificationType.NOTIFICATION_TYPE_QUOTE => (
         DzIcons.reply,
-        AppPalette.notificationReplyTile,
-        AppPalette.notificationReplyInk,
+        AppNotificationMark.words,
       ),
+      _ => (DzIcons.bell, AppNotificationMark.words),
     };
-    final dark = theme.brightness == Brightness.dark;
-    return AppTileIcon.dz(
-      dzIcon: icon,
-      glyphSize: 20,
-      background: dark ? theme.colorScheme.surfaceContainerHigh : fill,
-      foreground: dark ? theme.colorScheme.onSurface : ink,
+    final (fill, ink) = theme.brightness == Brightness.light
+        ? tone.light
+        : tone.dark;
+    return Container(
+      width: _size + 2 * ring,
+      height: _size + 2 * ring,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: Border.all(color: theme.scaffoldBackgroundColor, width: ring),
+      ),
+      alignment: Alignment.center,
+      child: DzIcon(
+        icon,
+        size: 14,
+        color: ink,
+        strokeWidth: 2.4,
+        fill: icon == DzIcons.like ? 1 : 0,
+        fillColor: ink,
+      ),
     );
   }
 }

@@ -114,9 +114,6 @@ abstract final class AppPalette {
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
   static const Color notificationDividerLight = Color(0xFFE6EAEE);
   static const Color notificationUnreadLight = Color(0xFFF0FAF8);
-  static const Color notificationPlanTile = Color(0xFFDCF4EF);
-  static const Color notificationLikeTile = Color(0xFFFFE4E8);
-  static const Color notificationLikeInk = rose;
 
   /// The like colour: Rose Red, the same on every surface by the owner's
   /// choice (2026-12-23). 4.5:1 on Pearl and 4.1:1 on the dark page.
@@ -126,10 +123,9 @@ abstract final class AppPalette {
   /// black, by the owner's choice (2026-12-21); a brand's tick is Electric
   /// Teal.
   static const Color verifiedBlue = Color(0xFF1D9BF0);
-  static const Color notificationFollowTile = Color(0xFFE2EFFB);
-  static const Color notificationFollowInk = Color(0xFF1D4ED8);
-  static const Color notificationReplyTile = Color(0xFFEEF1F4);
-  static const Color notificationReplyInk = Color(0xFF2A3446);
+
+  /// People and who may see something, as a mark on Pearl.
+  static const Color peopleBlue = Color(0xFF1D4ED8);
   static const Color areaMapLand = Color(0xFFE8F0E3);
   static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
@@ -324,4 +320,36 @@ abstract final class AppShadows {
   static const List<BoxShadow> searchRaised = [
     BoxShadow(color: Color(0x0F0D1528), offset: Offset(0, 6), blurRadius: 16),
   ];
+}
+
+/// The small marks on the photos of Notifications: a fill and its ink, on
+/// Pearl and on dark.
+enum AppNotificationMark {
+  like(
+    (Color(0xFFFFE4E8), AppPalette.rose),
+    (Color(0xFF43182A), AppPalette.rose),
+  ),
+  plan(
+    (AppPalette.drawerTileTeal, AppPalette.tealText),
+    (AppPalette.drawerTileTealDark, AppPalette.tealElectric),
+  ),
+
+  /// Something you count on is not what it was.
+  change(
+    (Color(0xFFFFF1DC), AppPalette.amberOnLight),
+    (Color(0xFF33280F), AppPalette.amberOnDark),
+  ),
+  people(
+    (AppPalette.drawerTileBlue, AppPalette.peopleBlue),
+    (Color(0xFF172C48), Color(0xFF93C5FD)),
+  ),
+  words(
+    (Color(0xFFE2E7EC), AppPalette.navy),
+    (Color(0xFF22324F), AppPalette.pearl),
+  );
+
+  const AppNotificationMark(this.light, this.dark);
+
+  final (Color, Color) light;
+  final (Color, Color) dark;
 }

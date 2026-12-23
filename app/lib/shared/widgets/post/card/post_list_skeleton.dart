@@ -14,19 +14,14 @@ import 'post_card.dart';
 ///
 /// The layout follows the feed card (#936): the header row (avatar, two name
 /// bars), then the body bars and the media slot from the avatar's left edge
-/// across the full width. With [indentBody] the old rail-friendly layout
-/// stays: avatar and body in two columns, as [PostCard.indentBody].
+/// across the full width.
 class PostListSkeleton extends StatelessWidget {
   const PostListSkeleton({
     super.key,
     this.rows = 5,
     this.semanticsLabel = 'Loading posts',
     this.mediaEvery = 3,
-    this.indentBody = false,
   });
-
-  /// Keep the body in a column beside the avatar (rows with a thread rail).
-  final bool indentBody;
 
   final int rows;
 
@@ -34,22 +29,8 @@ class PostListSkeleton extends StatelessWidget {
   final int mediaEvery;
   final String semanticsLabel;
 
-  /// A conversation row's footprint, as [PostCard.indentBody].
-  static const double _avatarSize = AppSize.avatarPost;
-
-  /// The card's footprint: the avatar circle sits [kPostAvatarInset] in from
-  /// the gutter (its tap box), and the body starts at that same edge.
-  static EdgeInsetsGeometry padding(double gutter) =>
-      EdgeInsetsDirectional.fromSTEB(
-        gutter + kPostAvatarInset,
-        kPostListTop + kPostAvatarInset,
-        gutter,
-        AppSpacing.smd,
-      );
-
   @override
   Widget build(BuildContext context) {
-    final gutter = postCardGutterOf(context);
     return AppSkeletonScope(
       semanticsLabel: semanticsLabel,
       // A non-scrolling scroll view: it takes its natural height in a sliver,
@@ -59,25 +40,16 @@ class PostListSkeleton extends StatelessWidget {
         child: Column(
           children: [
             for (var i = 0; i < rows; i++) ...[
-              if (indentBody)
-                AppSkeletonRow(
-                  avatarSize: _avatarSize,
-                  barWidths: const [0.4, 1, 0.7],
-                  mediaSlot: mediaEvery > 0 && i % mediaEvery == 1,
-                  padding: padding(gutter),
-                  gap: kPostAvatarInset + kPostAvatarGap,
-                )
-              else
-                AppSkeletonCard(
-                  avatarSize: kFeedPostAvatar,
-                  barWidths: const [1, 1, 0.7],
-                  mediaSlot: mediaEvery > 0 && i % mediaEvery == 1,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: kFeedPostGutter,
-                    vertical: AppSpacing.smd,
-                  ),
-                  gap: kFeedPostNameGap,
+              AppSkeletonCard(
+                avatarSize: kFeedPostAvatar,
+                barWidths: const [1, 1, 0.7],
+                mediaSlot: mediaEvery > 0 && i % mediaEvery == 1,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kFeedPostGutter,
+                  vertical: AppSpacing.smd,
                 ),
+                gap: kFeedPostNameGap,
+              ),
               const Divider(height: 1),
             ],
           ],

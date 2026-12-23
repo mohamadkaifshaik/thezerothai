@@ -288,7 +288,7 @@ class ModerationLogRow extends StatelessWidget {
       ModerationLogAction.MODERATION_LOG_ACTION_MAKE_MODERATOR ||
       ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MODERATOR => (
         DzIcons.shield,
-        AppPalette.notificationPlanTile,
+        AppPalette.drawerTileTeal,
         AppPalette.tealText,
       ),
       ModerationLogAction.MODERATION_LOG_ACTION_RESTORE => (

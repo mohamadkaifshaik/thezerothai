@@ -256,7 +256,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                                     )
                                   : (
                                       AppPalette.drawerTileBlue,
-                                      AppPalette.notificationFollowInk,
+                                      AppPalette.peopleBlue,
                                     ),
                               onTap: () => widget.onOpenList(list.listId),
                               onEdit: () => widget.onEditList(list),

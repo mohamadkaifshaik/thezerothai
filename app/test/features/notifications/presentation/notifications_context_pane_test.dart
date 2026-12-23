@@ -4,6 +4,7 @@ import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -145,18 +146,9 @@ void main() {
   Finder inCard(Finder f) => find.descendant(of: card, matching: f);
   final inlineRow = find.byKey(const ValueKey('notifications-follow-requests'));
 
-  // Phones, band A and band B: the inline row heads the list, no pane, no
-  // card, no call.
-  for (final width in [
-    360.0,
-    599.0,
-    600.0,
-    834.0,
-    839.0,
-    840.0,
-    1024.0,
-    1199.0,
-  ]) {
+  // Phones and tablets without room for the side column: the inline row heads
+  // the list, no card, no call.
+  for (final width in [360.0, 599.0, 600.0, 834.0, 839.0, 840.0, 1023.0]) {
     testWidgets('${width.toInt()} dp: the inline row heads the list; no pane, '
         'no card, no ListFollowRequests', (tester) async {
       await open(tester, width: width);
@@ -173,8 +165,8 @@ void main() {
     });
   }
 
-  for (final width in [1200.0, 1440.0]) {
-    testWidgets('desktop ${width.toInt()} dp: the card heads the side column; '
+  for (final width in [1024.0, 1199.0, 1200.0, 1440.0]) {
+    testWidgets('${width.toInt()} dp: the card heads the side column; '
         'the inline row hides; one call', (tester) async {
       await open(tester, width: width, height: 1000);
 
@@ -291,10 +283,10 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
-  testWidgets('See all requests opens Follow requests', (tester) async {
+  testWidgets('See all opens Follow requests', (tester) async {
     await openDesktop(tester);
 
-    await tester.tap(find.text('See all requests'));
+    await tester.tap(inCard(find.text('See all')));
     await tester.pumpAndSettle();
     expect(find.text('/follow-requests body'), findsOneWidget);
   });
@@ -307,7 +299,7 @@ void main() {
 
     expect(inSide(card), findsOneWidget);
     expect(inSide(find.text('Follow requests')), findsOneWidget);
-    expect(inSide(find.text('See all requests')), findsOneWidget);
+    expect(inCard(find.text('See all')), findsOneWidget);
     expect(find.bySemanticsLabel('Loading follow requests'), findsOneWidget);
     later.complete(GraphPage(items: requesters(3), nextPageToken: ''));
     await tester.pumpAndSettle();
@@ -340,7 +332,7 @@ void main() {
     await openDesktop(tester);
 
     expect(inSide(find.text('No follow requests')), findsOneWidget);
-    expect(inSide(find.text('See all requests')), findsOneWidget);
+    expect(inCard(find.text('See all')), findsOneWidget);
     // UX review R8-5: a stale count is not repeated over "No follow
     // requests".
     expect(inSide(find.text('12')), findsNothing);
@@ -390,8 +382,8 @@ void main() {
     });
 
     testWidgets('private_accounts off, protected caller: the inline row stays '
-        'in band B (the undo rule)', (tester) async {
-      await open(tester, width: 1024, flags: kContextPaneFlags);
+        '(the undo rule)', (tester) async {
+      await open(tester, width: 840, flags: kContextPaneFlags);
 
       expect(inScreen(inlineRow), findsOneWidget);
       expect(card, findsNothing);
@@ -416,17 +408,18 @@ void main() {
     });
   });
 
-  testWidgets('RTL band B: no pane; the inline row heads the list, no '
-      'overflow', (tester) async {
-    await open(tester, width: 1024, textDirection: TextDirection.rtl);
+  testWidgets('RTL: the inline row heads the list, no overflow', (
+    tester,
+  ) async {
+    await open(tester, width: 1023, textDirection: TextDirection.rtl);
 
     expect(inScreen(inlineRow), findsOneWidget);
     expect(card, findsNothing);
     expectNoOverflow(tester);
   });
 
-  // Band B at text scale 2.0: the inline row fits and stays a 48 dp target.
-  for (final (width, height) in [(840.0, 1194.0), (1199.0, 834.0)]) {
+  // At text scale 2.0: the inline row fits and stays a 48 dp target.
+  for (final (width, height) in [(840.0, 1194.0), (1023.0, 834.0)]) {
     testWidgets('${width.toInt()} dp x2.0: the inline row fits and is 48 dp', (
       tester,
     ) async {
@@ -460,7 +453,7 @@ void main() {
     expect(cardRect.right, lessThanOrEqualTo(box.right));
     expect(box.width, lessThanOrEqualTo(AppSize.sideColumn));
     expect(
-      find.descendant(of: card, matching: find.text('See all requests')),
+      find.descendant(of: card, matching: find.text('See all')),
       findsOneWidget,
     );
   });
@@ -482,7 +475,7 @@ void main() {
   // The tablet matrix: 5 widths x 2 scales x 2 themes,
   // and 840.
   forEachThemeAndWidth(
-    'tablet matrix: the list fills the content with the inline row, no pane',
+    'tablet matrix: the inline row, or the card beside the list',
     (tester, env) async {
       await open(
         tester,
@@ -493,6 +486,16 @@ void main() {
       );
 
       expectNoOverflow(tester);
+      final feed = ShellGeometry.tabletFeedWidthFor(
+        env.size.width - AppSize.railCompact,
+      );
+      if (feed != null) {
+        final page = tester.getSize(find.byType(NotificationsScreen));
+        expect(page.width, feed);
+        expect(inSide(card), findsOneWidget);
+        expect(inScreen(inlineRow), findsNothing);
+        return;
+      }
       expectTabletPanes(
         tester,
         find.byType(NotificationsScreen),

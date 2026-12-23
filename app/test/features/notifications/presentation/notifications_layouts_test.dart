@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dzeroth/app/session_wiring.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -18,8 +19,10 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_beacons_server.dart';
 import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fixtures/notifications_fixtures.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart';
 
@@ -62,6 +65,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
 void main() {
   late _MockNotificationsRepository repo;
   late _MockGraph graphRepo;
+  late FakeBeaconsServer beacons;
   late PushCubit push;
   late PushOptInCubit optIn;
 
@@ -72,6 +76,15 @@ void main() {
   setUp(() async {
     repo = _MockNotificationsRepository();
     graphRepo = _MockGraph();
+    beacons = FakeBeaconsServer()
+      ..mine.add(
+        beaconView(
+          id: _beaconId,
+          startAt: DateTime.now().add(const Duration(days: 1)),
+          canManage: true,
+        ),
+      )
+      ..requests[_beaconId] = [participant(userId: 'u5')];
     when(() => graphRepo.followRequestsUnavailable).thenReturn(false);
     when(() => graphRepo.cached(any())).thenReturn(null);
     when(() => graphRepo.relationshipsFor(any())).thenAnswer((_) async => {});
@@ -152,6 +165,7 @@ void main() {
         providers: [
           RepositoryProvider<NotificationsRepository>.value(value: repo),
           RepositoryProvider<GraphRepository>.value(value: graphRepo),
+          RepositoryProvider<BeaconsRepository>.value(value: beacons),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
         ],
         child: MultiBlocProvider(
@@ -170,7 +184,8 @@ void main() {
   final card = find.byKey(const ValueKey('follow-requests-card'));
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final desktop = size.width >= 1200;
+    // The side column: desktop, and a tablet on its side.
+    final beside = size.width >= 1024;
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('the look', (tester) async {
         await open(tester, size);
@@ -182,11 +197,7 @@ void main() {
           find.descendant(of: screen, matching: find.text('Notifications')),
         );
         final screenRect = tester.getRect(screen);
-        if (name == 'phone') {
-          expect(title.left - screenRect.left, 68);
-        } else {
-          expect(title.center.dx, lessThan(screenRect.center.dx));
-        }
+        expect(title.left - screenRect.left, lessThanOrEqualTo(48));
         // The three tabs of the mock: All, Plans (beacons on), Mentions.
         expect(
           find.descendant(
@@ -195,23 +206,25 @@ void main() {
           ),
           findsOneWidget,
         );
-        // Follow requests: the card in the desktop side column, the inline
-        // row everywhere else; never both.
-        expect(inlineRow, desktop ? findsNothing : findsOneWidget);
+        // Follow requests: the card in the side column, the inline row where
+        // there is none; never both.
+        expect(inlineRow, beside ? findsNothing : findsOneWidget);
         expect(
           find.descendant(of: find.byType(AppSideColumn), matching: card),
-          desktop ? findsOneWidget : findsNothing,
+          beside ? findsOneWidget : findsNothing,
         );
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Review request opens the People page of the plan', (
-        tester,
-      ) async {
+      testWidgets('a request to join is answered in its row', (tester) async {
         await open(tester, size);
-        await tester.tap(find.text('Review request'));
+        final row = find.byType(NotificationRow).first;
+        Finder inRow(String text) =>
+            find.descendant(of: row, matching: find.text(text));
+        await tester.tap(inRow('Accept'));
         await tester.pumpAndSettle();
-        expect(find.text('/plans/$_beaconId/people body'), findsOneWidget);
+        expect(inRow('Accepted'), findsOneWidget);
+        expect(beacons.calls.last, 'respond:accept');
       });
 
       testWidgets('Mentions narrows the list; follow requests open the same', (
@@ -227,8 +240,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(NotificationRow), findsOneWidget);
         expect(find.textContaining('mentioned you'), findsOneWidget);
-        if (desktop) {
-          expect(find.text('Accept'), findsNWidgets(3));
+        // The way to the requests heads All only.
+        expect(inlineRow, findsNothing);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppTabBar),
+            matching: find.text('All'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (beside) {
+          expect(
+            find.descendant(of: card, matching: find.text('Accept')),
+            findsNWidgets(3),
+          );
         } else {
           await tester.tap(inlineRow);
           await tester.pumpAndSettle();
