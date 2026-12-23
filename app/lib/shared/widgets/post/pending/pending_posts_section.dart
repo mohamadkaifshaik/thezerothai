@@ -44,9 +44,13 @@ class PendingPostsSection extends StatelessWidget {
             onRetry: sender == null ? null : () => sender.retry(p.localId),
             // Edit is always there: the composer reopens from the post
             // itself (its unsent-post row when it has one).
-            onEdit: sender == null ? null : () => _edit(context, sender, p),
+            onEdit: sender == null
+                ? null
+                : () => editPendingPost(context, sender, p),
             onDismiss: sender == null ? null : () => sender.release(p.localId),
-            onVerify: sender == null ? null : () => _verify(context, p),
+            onVerify: sender == null
+                ? null
+                : () => verifyForPendingPost(context, p),
             onUndo: sender == null ? null : () => _undo(context, sender, p),
           ),
       ],
@@ -56,34 +60,38 @@ class PendingPostsSection extends StatelessWidget {
   /// Undo: the composer reopens with everything the post had.
   Future<void> _undo(BuildContext context, PostSender sender, PendingPost p) =>
       _reopen(context, sender.undo(p.localId));
+}
 
-  Future<void> _edit(BuildContext context, PostSender sender, PendingPost p) =>
-      _reopen(context, sender.edit(p.localId));
+/// Edit: the composer reopens on [p] with everything it had.
+Future<void> editPendingPost(
+  BuildContext context,
+  PostSender sender,
+  PendingPost p,
+) => _reopen(context, sender.edit(p.localId));
 
-  Future<void> _reopen(
-    BuildContext context,
-    Future<PostEditSeed?> pendingSeed,
-  ) async {
-    final router = GoRouter.of(context);
-    final seed = await pendingSeed;
-    if (seed == null) return;
-    // The page went away while the row was released (sign-out, navigation):
-    // the photos go with it and nothing opens.
-    if (!context.mounted) {
-      unawaited(seed.attachments?.close());
-      return;
-    }
-    await router.push<void>(AppRouter.composePath, extra: seed);
+Future<void> _reopen(
+  BuildContext context,
+  Future<PostEditSeed?> pendingSeed,
+) async {
+  final router = GoRouter.of(context);
+  final seed = await pendingSeed;
+  if (seed == null) return;
+  // The page went away while the row was released (sign-out, navigation):
+  // the photos go with it and nothing opens.
+  if (!context.mounted) {
+    unawaited(seed.attachments?.close());
+    return;
   }
+  await router.push<void>(AppRouter.composePath, extra: seed);
+}
 
-  /// The existing verify-email screen, over the page; Retry follows.
-  void _verify(BuildContext context, PendingPost p) {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    navigator.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            VerifyEmailView(banner: p.error, onBack: () => navigator.pop()),
-      ),
-    );
-  }
+/// The existing verify-email screen, over the page; Retry follows.
+void verifyForPendingPost(BuildContext context, PendingPost p) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  navigator.push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          VerifyEmailView(banner: p.error, onBack: () => navigator.pop()),
+    ),
+  );
 }

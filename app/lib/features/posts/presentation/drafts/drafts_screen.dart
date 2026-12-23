@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -14,21 +16,26 @@ import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../../shared/widgets/post/pending/pending_posts_section.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../data/drafts_repository.dart';
+import '../../domain/composer_draft.dart';
 import '../../data/posts_repository.dart';
+import '../composer/post_sender.dart';
 import 'drafts_cubit.dart';
 import '../scheduled/scheduled_posts_cubit.dart';
-import '../scheduled/scheduled_posts_screen.dart';
+import '../scheduled/scheduled_posts_list.dart';
+import '../scheduled/scheduled_post_row.dart';
 import 'draft_dialogs.dart';
 import 'draft_row.dart';
+import 'pending_posts_cubit.dart';
 import '../shared/unsent_post_layout.dart';
 
 const kDraftsEmptyTitle = 'No unsent posts';
 const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
 
-/// Retention note on the Unsent tab (L-5): drafts are device-local and
+/// The note that ends the drafts (L-5): drafts are device-local and
 /// expire 30 days after the last edit (`kDraftExpiry`). Scheduled posts are
 /// server-side, not drafts, and are not affected.
 const kDraftsRetentionNote =
@@ -38,11 +45,13 @@ const kDraftsRetentionNote =
 const kDraftsTabUnsent = 'Drafts';
 const kDraftsTabScheduled = 'Scheduled';
 
-/// `/drafts`: the Unsent posts tab (drafts kept on this
-/// device, 0 RPCs) and the Scheduled tab. `/scheduled`
-/// is an alias that opens the Scheduled tab while `drafts` is on.
+/// `/drafts`, Unsent posts: what waits on this device (posts that could not be
+/// sent, then drafts; 0 RPCs) and, on the second tab, what is scheduled.
+/// `/scheduled` opens the second tab.
 ///
 /// - [scheduledTab] opens on Scheduled.
+/// - [draftsOn] false (the `drafts` flag is off for this caller): the
+///   scheduled posts alone, without the tabs.
 /// - [pickMode]: the screen was pushed from the composer. Opening a draft then
 ///   pops with its id, so the composer loads it in place instead of stacking a
 ///   second composer. Otherwise it opens `/compose?draft=<id>`.
@@ -51,11 +60,13 @@ class DraftsScreen extends StatelessWidget {
   const DraftsScreen({
     super.key,
     this.scheduledTab = false,
+    this.draftsOn = true,
     this.pickMode = false,
     this.now,
   });
 
   final bool scheduledTab;
+  final bool draftsOn;
   final bool pickMode;
   final DateTime Function()? now;
 
@@ -85,7 +96,8 @@ class DraftsScreen extends StatelessWidget {
         listener: (context, state) =>
             context.read<DraftsCubit>().watchUid(state.user?.uid),
         child: _DraftsView(
-          initialTab: scheduledTab ? 1 : 0,
+          initialTab: scheduledTab || !draftsOn ? 1 : 0,
+          draftsOn: draftsOn,
           pickMode: pickMode,
           now: now ?? DateTime.now,
         ),
@@ -97,11 +109,13 @@ class DraftsScreen extends StatelessWidget {
 class _DraftsView extends StatefulWidget {
   const _DraftsView({
     required this.initialTab,
+    required this.draftsOn,
     required this.pickMode,
     required this.now,
   });
 
   final int initialTab;
+  final bool draftsOn;
   final bool pickMode;
   final DateTime Function() now;
 
@@ -111,13 +125,14 @@ class _DraftsView extends StatefulWidget {
 
 class _DraftsViewState extends State<_DraftsView> {
   late int _tab = widget.initialTab;
-  bool _editingScheduled = false;
+  bool _selectingScheduled = false;
+  late bool _scheduledShown = widget.initialTab == 1;
 
   void _back() {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRouter.homePath);
+      context.go(widget.draftsOn ? AppRouter.homePath : AppRouter.settingsPath);
     }
   }
 
@@ -126,7 +141,8 @@ class _DraftsViewState extends State<_DraftsView> {
     if (_tab == 0) context.read<DraftsCubit>().editFinished();
     setState(() {
       _tab = index;
-      _editingScheduled = false;
+      if (index == 1) _scheduledShown = true;
+      _selectingScheduled = false;
     });
   }
 
@@ -138,13 +154,12 @@ class _DraftsViewState extends State<_DraftsView> {
     }
   }
 
-  Future<void> _deleteSelected() async {
+  Future<void> _delete(List<String> ids) async {
     final cubit = context.read<DraftsCubit>();
-    final count = cubit.state.selected.length;
-    if (count == 0) return;
-    final ok = await showDiscardDraftsDialog(context, count: count);
+    if (ids.isEmpty) return;
+    final ok = await showDiscardDraftsDialog(context, count: ids.length);
     if (!ok || !mounted) return;
-    final removed = await cubit.deleteSelected();
+    final removed = await cubit.delete(ids);
     if (!mounted) return;
     showAppSnack(
       context,
@@ -159,61 +174,85 @@ class _DraftsViewState extends State<_DraftsView> {
   @override
   Widget build(BuildContext context) {
     final unsent = _tab == 0;
+    final drafts = _DraftsTabRows.of(context);
+    final drafted = context.select(
+      (DraftsCubit c) => c.state.status == DraftsStatus.ready,
+    );
+    final selectingDrafts = context.select((DraftsCubit c) => c.state.editing);
+    // Not watched on the Drafts tab: the list is asked for (1 RPC) when its
+    // own tab is first shown, and its number is known only then.
+    final scheduled = _scheduledShown
+        ? context.watch<ScheduledPostsCubit>().state
+        : null;
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.light
-          ? AppPalette.pearl
-          : null,
       body: SafeArea(
         child: AppMainColumn(
           showVerticalBorders: false,
           child: Column(
             children: [
               if (unsent)
-                BlocBuilder<DraftsCubit, DraftsViewState>(
-                  buildWhen: (a, b) =>
-                      a.editing != b.editing || a.status != b.status,
-                  builder: (context, state) => _UnsentHeader(
-                    onBack: _back,
-                    editing: state.editing,
-                    onEdit: state.status != DraftsStatus.ready
-                        ? null
-                        : state.editing
-                        ? context.read<DraftsCubit>().editFinished
-                        : context.read<DraftsCubit>().editStarted,
-                  ),
+                _Header(
+                  title: 'Unsent posts',
+                  onBack: _back,
+                  selecting: selectingDrafts,
+                  onSelect: drafted && drafts.drafts.isNotEmpty
+                      ? selectingDrafts
+                            ? context.read<DraftsCubit>().editFinished
+                            : context.read<DraftsCubit>().editStarted
+                      : null,
                 )
               else
-                _UnsentHeader(
+                _Header(
+                  title: widget.draftsOn ? 'Unsent posts' : 'Scheduled posts',
                   onBack: _back,
-                  editing: _editingScheduled,
-                  onEdit: () =>
-                      setState(() => _editingScheduled = !_editingScheduled),
+                  selecting: _selectingScheduled,
+                  onSelect:
+                      _selectingScheduled ||
+                          scheduled!.items.any((i) => !scheduledPostFailed(i))
+                      ? () => setState(
+                          () => _selectingScheduled = !_selectingScheduled,
+                        )
+                      : null,
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: AppTabBar(
-                  segmented: true,
-                  compactSegments: true,
-                  tabs: const [
-                    AppTab(label: kDraftsTabUnsent),
-                    AppTab(label: kDraftsTabScheduled),
-                  ],
-                  selectedIndex: _tab,
-                  onChanged: _selectTab,
-                  equalWidth: true,
-                  semanticLabel: 'Unsent post types',
+              if (widget.draftsOn)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
+                  child: AppTabBar(
+                    segmented: true,
+                    compactSegments: true,
+                    tabs: [
+                      AppTab(
+                        label: _counted(
+                          kDraftsTabUnsent,
+                          drafted ? drafts.count : 0,
+                        ),
+                      ),
+                      AppTab(
+                        label: _counted(
+                          kDraftsTabScheduled,
+                          scheduled?.items.length ?? 0,
+                          more: scheduled?.hasMore ?? false,
+                        ),
+                      ),
+                    ],
+                    selectedIndex: _tab,
+                    onChanged: _selectTab,
+                    equalWidth: true,
+                    semanticLabel: 'Unsent post types',
+                  ),
                 ),
-              ),
               Expanded(
                 child: unsent
-                    ? _UnsentTab(
+                    ? _DraftsTab(
+                        rows: drafts,
+                        pickMode: widget.pickMode,
                         now: widget.now,
                         onOpen: _open,
-                        onDelete: _deleteSelected,
+                        onDelete: _delete,
                       )
-                    : ScheduledPostsBody(
-                        inUnsentPosts: true,
-                        selecting: _editingScheduled,
+                    : ScheduledPostsList(
+                        selecting: _selectingScheduled,
+                        now: widget.now,
                       ),
               ),
             ],
@@ -222,49 +261,95 @@ class _DraftsViewState extends State<_DraftsView> {
       ),
     );
   }
+
+  /// "Drafts, 3"; the word alone with none (or while the number is not known).
+  static String _counted(String label, int count, {bool more = false}) =>
+      count == 0 ? label : '$label, $count${more ? '+' : ''}';
 }
 
-class _UnsentHeader extends StatelessWidget {
-  const _UnsentHeader({
+/// What the Drafts tab lists: the posts on their way out that have not gone,
+/// then the drafts that are not one of those.
+class _DraftsTabRows {
+  const _DraftsTabRows({required this.pending, required this.drafts});
+
+  factory _DraftsTabRows.of(BuildContext context) {
+    final pending = [
+      for (final p
+          in context.watch<PendingPostsCubit?>()?.state ??
+              const <PendingPost>[])
+        if (p.status != PendingPostStatus.posted) p,
+    ];
+    final sent = {for (final p in pending) ?p.draftId};
+    // The failed ones first: they wait for the user.
+    return _DraftsTabRows(
+      pending: [
+        ...pending.where((p) => p.status == PendingPostStatus.failed),
+        ...pending.where((p) => p.status != PendingPostStatus.failed),
+      ],
+      drafts: [
+        for (final d in context.watch<DraftsCubit>().state.drafts)
+          if (!sent.contains(d.id)) d,
+      ],
+    );
+  }
+
+  final List<PendingPost> pending;
+  final List<ComposerDraft> drafts;
+
+  int get count => pending.length + drafts.length;
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.title,
     required this.onBack,
-    required this.editing,
-    this.onEdit,
+    required this.selecting,
+    this.onSelect,
   });
 
+  final String title;
   final VoidCallback onBack;
-  final bool editing;
-  final VoidCallback? onEdit;
+  final bool selecting;
+
+  /// Null with nothing to select.
+  final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) => AppBackHeader(
-    title: 'Unsent posts',
+    title: title,
     onBack: onBack,
     actions: [
-      if (onEdit != null)
+      if (onSelect != null)
         AppPillButton(
-          label: editing ? 'Done' : 'Edit',
+          label: selecting ? 'Done' : 'Select',
           variant: AppButtonVariant.text,
           compact: true,
-          onPressed: onEdit,
+          onPressed: onSelect,
         ),
     ],
   );
 }
 
-class _UnsentTab extends StatelessWidget {
-  const _UnsentTab({
+class _DraftsTab extends StatelessWidget {
+  const _DraftsTab({
+    required this.rows,
+    required this.pickMode,
     required this.now,
     required this.onOpen,
     required this.onDelete,
   });
 
+  final _DraftsTabRows rows;
+  final bool pickMode;
   final DateTime Function() now;
   final ValueChanged<String> onOpen;
-  final VoidCallback onDelete;
+  final ValueChanged<List<String>> onDelete;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<DraftsCubit>();
+    final sender = context.read<PostSender?>();
+    final drafts = rows.drafts;
     return BlocBuilder<DraftsCubit, DraftsViewState>(
       builder: (context, state) {
         switch (state.status) {
@@ -288,15 +373,15 @@ class _UnsentTab extends StatelessWidget {
             break;
         }
         final clock = now();
+        final allSelected =
+            drafts.isNotEmpty &&
+            drafts.every((d) => state.selected.contains(d.id));
         return Column(
           children: [
             Expanded(
               child: CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(
-                    child: UnsentHint(kDraftsRetentionNote),
-                  ),
-                  if (state.drafts.isEmpty)
+                  if (rows.count == 0)
                     const SliverToBoxAdapter(
                       child: AppEmptyView(
                         title: kDraftsEmptyTitle,
@@ -304,17 +389,39 @@ class _UnsentTab extends StatelessWidget {
                         centered: true,
                       ),
                     ),
+                  SliverList.list(
+                    children: [
+                      for (final p in rows.pending)
+                        PendingUnsentRow(
+                          key: ValueKey('pending-${p.localId}'),
+                          post: p,
+                          onRetry: sender == null
+                              ? null
+                              : () => unawaited(sender.retry(p.localId)),
+                          onEdit: sender == null || pickMode
+                              ? null
+                              : () => unawaited(
+                                  editPendingPost(context, sender, p),
+                                ),
+                          onDismiss: sender == null
+                              ? null
+                              : () => unawaited(sender.release(p.localId)),
+                          onVerify: sender == null
+                              ? null
+                              : () => verifyForPendingPost(context, p),
+                        ),
+                    ],
+                  ),
                   SliverList.builder(
-                    itemCount: state.drafts.length,
+                    itemCount: drafts.length,
                     findChildIndexCallback: (key) {
-                      if (key is! ValueKey<String>) return null;
-                      final index = state.drafts.indexWhere(
-                        (d) => 'draft-${d.id}' == key.value,
+                      final index = drafts.indexWhere(
+                        (d) => ValueKey('draft-${d.id}') == key,
                       );
                       return index < 0 ? null : index;
                     },
                     itemBuilder: (context, index) {
-                      final draft = state.drafts[index];
+                      final draft = drafts[index];
                       return DraftRow(
                         key: ValueKey('draft-${draft.id}'),
                         draft: draft,
@@ -324,21 +431,24 @@ class _UnsentTab extends StatelessWidget {
                         onTap: () => state.editing
                             ? cubit.toggled(draft.id)
                             : onOpen(draft.id),
+                        onDelete: () => onDelete([draft.id]),
                       );
                     },
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  const SliverToBoxAdapter(
+                    child: UnsentNote(kDraftsRetentionNote),
+                  ),
                 ],
               ),
             ),
             if (state.editing)
               UnsentSelectionBar(
-                allSelected: state.allSelected,
+                allSelected: allSelected,
                 count: state.selected.length,
-                onSelectAll: state.allSelected
+                onSelectAll: allSelected
                     ? cubit.clearSelection
-                    : cubit.selectAll,
-                onDelete: onDelete,
+                    : () => cubit.selectAll(drafts.map((d) => d.id)),
+                onDelete: () => onDelete(state.selected.toList()),
               ),
           ],
         );

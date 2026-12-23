@@ -1,16 +1,22 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/post/pending/pending_post_status_row.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/composer_draft.dart';
 import '../shared/unsent_post_layout.dart';
+import 'pending_posts_cubit.dart';
 
-/// A device-local draft preview. In Edit mode the whole card selects the draft.
+/// A draft kept on this device. In Select mode the whole row selects it.
 class DraftRow extends StatelessWidget {
   const DraftRow({
     super.key,
     required this.draft,
     required this.now,
     required this.onTap,
+    required this.onDelete,
     this.editing = false,
     this.selected = false,
   });
@@ -18,38 +24,25 @@ class DraftRow extends StatelessWidget {
   final ComposerDraft draft;
   final DateTime now;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
   final bool editing;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final text = draft.text.trim();
-    final shown = text.isEmpty ? 'No text' : text;
     final age = now.difference(draft.updatedAt);
     final fullAge = formatRelativeTimeSpoken(draft.updatedAt, now);
-    final edited = age.inDays >= 7
-        ? 'Edited on $fullAge'
-        : 'Edited ${_displayAge(age, fullAge)}';
-    final hasPoll = draft.poll != null;
-    return UnsentCard(
+    final on = age.inDays >= 7 ? 'on ' : '';
+    final poll = draft.poll == null ? '' : ', with a poll';
+    return UnsentRow(
+      text: text.isEmpty ? 'No text' : text,
+      icon: Icons.edit_outlined,
+      when: 'Edited $on${_displayAge(age, fullAge)}$poll',
+      spokenWhen: 'Edited $on$fullAge$poll',
       selected: editing ? selected : null,
       onTap: onTap,
-      semanticLabel: [
-        shown,
-        if (hasPoll) 'Poll',
-        age.inDays >= 7 ? 'Edited on $fullAge' : 'Edited $fullAge',
-      ].join('. '),
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          UnsentPreview(shown),
-          const SizedBox(height: 8),
-          Text(
-            hasPoll ? '$edited · Poll' : edited,
-            style: unsentMetadataStyle(context),
-          ),
-        ],
-      ),
+      menu: UnsentMenu(items: [('Edit', onTap), ('Delete', onDelete)]),
     );
   }
 
@@ -58,4 +51,75 @@ class DraftRow extends StatelessWidget {
     if (age.inDays >= 2 || age.inMinutes < 1) return fullAge;
     return '${formatRelativeTime(draft.updatedAt, now)} ago';
   }
+}
+
+/// A post on its way out: one that could not be sent says why in red and
+/// offers the way on; one that still waits only says so.
+class PendingUnsentRow extends StatelessWidget {
+  const PendingUnsentRow({
+    super.key,
+    required this.post,
+    this.onRetry,
+    this.onEdit,
+    this.onDismiss,
+    this.onVerify,
+  });
+
+  final PendingPost post;
+  final VoidCallback? onRetry;
+
+  /// Null where another composer is under this page.
+  final VoidCallback? onEdit;
+  final VoidCallback? onDismiss;
+  final VoidCallback? onVerify;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = post.status == PendingPostStatus.failed;
+    final idle = failed || post.status == PendingPostStatus.waiting;
+    final picture = post.thumbnails.isEmpty ? null : post.thumbnails.first;
+    final (String, VoidCallback)? next = !failed
+        ? null
+        : post.needsVerify && onVerify != null
+        ? ('Verify email', onVerify!)
+        : post.canRetry && onRetry != null
+        ? ('Retry', onRetry!)
+        : onEdit != null
+        ? ('Edit', onEdit!)
+        : null;
+    final menu = [
+      if (onEdit case final edit?) ('Edit', edit),
+      if (onDismiss case final dismiss?) ('Dismiss', dismiss),
+    ];
+    return UnsentRow(
+      text: PendingPostStatusRow.preview(post),
+      icon: failed ? Icons.error_outline : Icons.schedule_outlined,
+      when: PendingPostStatusRow.statusText(post),
+      failed: failed,
+      thumbnail: picture == null ? null : _Picture(picture),
+      onTap: idle ? onEdit : null,
+      action: next == null
+          ? null
+          : AppPillButton(
+              label: next.$1,
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: next.$2,
+            ),
+      menu: idle && menu.isNotEmpty ? UnsentMenu(items: menu) : null,
+    );
+  }
+}
+
+class _Picture extends StatelessWidget {
+  const _Picture(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) => Image.memory(
+    bytes,
+    fit: BoxFit.cover,
+    cacheWidth: UnsentRow.pictureWidth(context),
+  );
 }

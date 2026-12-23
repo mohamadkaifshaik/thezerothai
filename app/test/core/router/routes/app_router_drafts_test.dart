@@ -26,7 +26,6 @@ import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -36,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 
 import '../../../support/fakes/fake_drafts_repository.dart';
 
@@ -260,13 +260,19 @@ void main() {
     expect(find.text('saved earlier'), findsNothing);
   });
 
-  testWidgets('drafts off: /scheduled stays the old screen', (tester) async {
+  testWidgets('drafts off: /scheduled is the list alone, no tabs', (
+    tester,
+  ) async {
     final r = await start(tester, const {
       kFeaturePosts,
     }, AppRouter.scheduledPostsPath);
     expect(path(r), AppRouter.scheduledPostsPath);
-    expect(find.byType(ScheduledPostsScreen), findsOneWidget);
-    expect(find.byType(DraftsScreen), findsNothing);
+    expect(
+      tester.widget<DraftsScreen>(find.byType(DraftsScreen)).draftsOn,
+      isFalse,
+    );
+    expect(find.byType(AppTabBar), findsNothing);
+    expect(find.text('Nothing scheduled'), findsOneWidget);
   });
 
   testWidgets('drafts without posts: /scheduled goes to Settings', (

@@ -45,7 +45,7 @@ const Map<String, String> _exempt = {
       'bar',
   'features/posts/presentation/drafts/drafts_screen.dart':
       '/drafts is a root-level full-screen route like /compose; no bottom bar',
-  'features/posts/presentation/scheduled/scheduled_posts_screen.dart':
+  'features/posts/presentation/scheduled/scheduled_posts_list.dart':
       '/scheduled is a root-level full-screen route like /compose; no bottom '
       'bar',
 };

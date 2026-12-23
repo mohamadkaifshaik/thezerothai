@@ -18,6 +18,22 @@ String formatDayNear(DateTime time, DateTime now) =>
     ? formatDay(time)
     : formatFullDay(time);
 
+/// The heading of a day of coming things: `Today, Dec 23`,
+/// `Tomorrow, Dec 24`, `Fri, Jan 1`, and with its year when that is half a
+/// year away or past.
+String formatDayHeading(DateTime time, DateTime now) {
+  DateTime dateOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
+  final at = time.toLocal();
+  final today = now.toLocal();
+  final days = dateOf(at).difference(dateOf(today)).inDays;
+  return switch (days) {
+    0 => 'Today, ${formatDay(at)}',
+    1 => 'Tomorrow, ${formatDay(at)}',
+    > 0 && < 180 => formatWeekday(at),
+    _ => DateFormat.yMMMEd().format(at),
+  };
+}
+
 /// `Today, 3:05 PM` on [now]'s day, else `Dec 4`.
 String formatTodayOrDay(DateTime time, DateTime now) {
   final at = time.toLocal();

@@ -12,11 +12,12 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_screen.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -24,6 +25,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../support/fakes/fake_drafts_repository.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -49,6 +52,11 @@ class _NoThemeStore implements ThemeModeStore {
 /// The router is pointed at the route BEFORE the first frame, so the Home
 /// screen (which needs the whole timeline wiring once `posts` is on) is never
 /// built.
+/// The scheduled posts alone: the Unsent posts page with `drafts` off.
+final Finder _list = find.byWidgetPredicate(
+  (w) => w is DraftsScreen && !w.draftsOn,
+);
+
 void main() {
   const user = AppUser(
     uid: 'uid-1',
@@ -90,6 +98,9 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<PostsRepository>.value(value: posts),
+          RepositoryProvider<DraftsRepository>.value(
+            value: FakeDraftsRepository(),
+          ),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
         ],
         child: MultiBlocProvider(
@@ -121,7 +132,7 @@ void main() {
       final path = await openAt(tester, flags);
       expect(path, AppRouter.settingsPath, reason: '$flags');
       expect(find.byType(SettingsScreen), findsOneWidget, reason: '$flags');
-      expect(find.byType(ScheduledPostsScreen), findsNothing);
+      expect(_list, findsNothing);
     }
   });
 
@@ -130,7 +141,7 @@ void main() {
     final path = await openAt(tester, const {kFeaturePosts});
 
     expect(path, AppRouter.scheduledPostsPath);
-    expect(find.byType(ScheduledPostsScreen), findsOneWidget);
+    expect(_list, findsOneWidget);
     expect(find.byType(SettingsList), findsNothing);
   });
 
@@ -141,7 +152,7 @@ void main() {
     });
 
     expect(path, AppRouter.scheduledPostsPath);
-    expect(find.byType(ScheduledPostsScreen), findsOneWidget);
+    expect(_list, findsOneWidget);
     expect(find.text('Nothing scheduled'), findsOneWidget);
   });
 
@@ -188,6 +199,9 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<PostsRepository>.value(value: posts),
+          RepositoryProvider<DraftsRepository>.value(
+            value: FakeDraftsRepository(),
+          ),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
         ],
         child: MultiBlocProvider(
@@ -230,13 +244,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(ScheduledPostsScreen), findsOneWidget);
+    expect(_list, findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(ScheduledPostsScreen), findsNothing);
+    expect(_list, findsNothing);
     expect(find.byType(ComposerScreen), findsOneWidget);
     expect(find.text('my draft'), findsOneWidget);
   }

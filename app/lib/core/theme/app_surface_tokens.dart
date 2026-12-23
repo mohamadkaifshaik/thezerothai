@@ -775,31 +775,6 @@ abstract final class AppProfileLayout {
   static const Color onDarkOutline = Color(0x47FAFAFA);
 }
 
-/// Scheduled posts geometry per screen size (dp): the dzeroth-mobile,
-/// tablet and desktop Scheduled mocks' cards. The card itself is
-/// `AppCard` (the `card` gradient, radius and shadow).
-abstract final class AppScheduledLayout {
-  // Phone list: 16 x 20 padding, 14 between cards.
-  static const double phoneListPaddingH = 20;
-  static const double phoneListPaddingV = 16;
-  static const double phoneCardGap = 14;
-  static const double phoneTimeSize = 13;
-  static const double phoneTextSize = 15;
-  static const double phoneTextGap = 10;
-
-  // Tablet / desktop: 12 x 16 card margins, 18 x 20 padding.
-  static const double wideCardGap = 24;
-  static const double wideCardPaddingH = 20;
-  static const double wideCardPaddingV = 18;
-  static const double wideTimeSize = 14;
-  static const double wideTextSize = 16;
-  static const double wideTextGap = 10;
-  static const double wideActionsGap = 14;
-
-  /// The clock glyph sits on the time line's cap height.
-  static const double iconTop = 2;
-}
-
 /// The phone Plus page (design screen 27): a full navy page with teal rings
 /// at the top-right, a 56 dp header with the close X, and a Plus card.
 abstract final class AppPremiumPhone {

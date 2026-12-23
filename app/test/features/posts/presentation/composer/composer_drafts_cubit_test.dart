@@ -426,10 +426,10 @@ void main() {
       cubit.toggled('0000000000000002');
       cubit.toggled('0000000000000002');
       expect(cubit.state.selected, {'0000000000000001'});
-      cubit.selectAll();
-      expect(cubit.state.allSelected, isTrue);
+      cubit.selectAll(cubit.state.drafts.map((d) => d.id));
+      expect(cubit.state.selected, hasLength(cubit.state.drafts.length));
       cubit.toggled('0000000000000003');
-      expect(await cubit.deleteSelected(), 2);
+      expect(await cubit.delete(cubit.state.selected.toList()), 2);
       expect(cubit.state.editing, isFalse);
       expect(cubit.state.selected, isEmpty);
       final left = await until((l) => l.length == 1);
@@ -442,7 +442,7 @@ void main() {
       final cubit = await open('u1');
       await ready(cubit);
       cubit.editStarted();
-      cubit.selectAll();
+      cubit.selectAll(cubit.state.drafts.map((d) => d.id));
       await drafts.delete('u1', ['0000000000000001']);
       while (cubit.state.drafts.length != 1) {
         await Future<void>.delayed(const Duration(milliseconds: 5));

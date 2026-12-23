@@ -1,14 +1,10 @@
-import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
-import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
@@ -20,7 +16,10 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
+import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +36,7 @@ import '../support/fakes/scheduled_flags.dart';
 import '../support/fixtures/beacons_fixtures.dart';
 import '../support/fixtures/bookmarks_fixtures.dart';
 import '../support/fixtures/posts_fixtures.dart';
+import '../support/fixtures/scheduled_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/composer_tablet_rig.dart';
@@ -45,8 +45,7 @@ import '../support/rigs/thread_shell_rig.dart';
 
 // How a post, the composer, Saved and Unsent posts look.
 
-class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
-    implements AuthBloc {}
+class _MockSender extends Mock implements PostSender {}
 
 class _MockPosts extends Mock implements PostsRepository {}
 
@@ -161,8 +160,25 @@ Future<void> _openUnsent(
   WidgetTester tester,
   ScreenLook look, {
   required bool empty,
+  bool scheduled = false,
 }) async {
   final now = DateTime.now();
+  final pending = PendingPostsCubit();
+  addTearDown(pending.close);
+  if (!empty) {
+    pending.add(
+      PendingPost(
+        localId: 'p1',
+        text: 'New Year ride: who is in for Nandi Hills?',
+        author: common.AuthorSnapshot(userId: 'uid-1', handle: 'me'),
+        createdAt: now,
+        status: PendingPostStatus.failed,
+        error: 'Not sent. You were offline.',
+      ),
+    );
+  }
+  // Far off and on one date every year, so the days are always printed alike.
+  final day = DateTime(2099, 3, 14, 9);
   ComposerDraft draft(String id, String text, int minutesAgo) => ComposerDraft(
     id: id,
     uid: 'uid-1',
@@ -170,27 +186,34 @@ Future<void> _openUnsent(
     createdAt: now.subtract(Duration(minutes: minutesAgo + 1)),
     updatedAt: now.subtract(Duration(minutes: minutesAgo)),
   );
-  final auth = _MockAuthBloc();
-  whenListen(
-    auth,
-    const Stream<AuthState>.empty(),
-    initialState: const AuthState(
-      status: AuthStatus.authenticated,
-      user: AppUser(
-        uid: 'uid-1',
-        email: 'a@example.com',
-        emailVerified: true,
-        isPasswordProvider: true,
-      ),
-    ),
-  );
   final posts = _MockPosts();
   when(
     () => posts.listScheduledPosts(
       pageToken: any(named: 'pageToken'),
       pageSize: any(named: 'pageSize'),
     ),
-  ).thenAnswer((_) async => pb.ListScheduledPostsResponse());
+  ).thenAnswer(
+    (_) async => pb.ListScheduledPostsResponse(
+      scheduledPosts: [
+        failedScheduledPost(1, publishAt: DateTime(2020, 3, 14, 9)),
+        scheduledPost(
+          2,
+          text: 'Last sketch meetup of the year. Bring a pen you like.',
+          publishAt: day,
+        ),
+        scheduledPost(
+          3,
+          text: 'Where to buy toned paper in Bengaluru, a short list',
+          publishAt: day.add(const Duration(hours: 9)),
+        ),
+        scheduledPost(
+          4,
+          text: 'First light at Cubbon Park. Same gate, same time.',
+          publishAt: day.add(const Duration(days: 4)),
+        ),
+      ],
+    ),
+  );
   tester.view.physicalSize = look.size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -198,7 +221,8 @@ Future<void> _openUnsent(
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => DraftsScreen(now: () => now),
+        builder: (context, state) =>
+            DraftsScreen(now: () => now, scheduledTab: scheduled),
       ),
     ],
   );
@@ -217,12 +241,18 @@ Future<void> _openUnsent(
           ),
         ),
         RepositoryProvider<PostsRepository>.value(value: posts),
+        RepositoryProvider<PostSender>.value(value: _MockSender()),
         RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
       ],
       child: BlocProvider<AuthBloc>.value(
-        value: auth,
-        child: BlocProvider<OnboardingBloc>.value(
-          value: onboardingWithFlags(kScheduledListOnly),
+        value: signedInAuthBloc(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<OnboardingBloc>.value(
+              value: onboardingWithFlags(kScheduledActions),
+            ),
+            BlocProvider<PendingPostsCubit>.value(value: pending),
+          ],
           child: MaterialApp.router(
             routerConfig: router,
             theme: buildAppTheme(brightness: look.brightness),
@@ -282,6 +312,12 @@ void main() {
   pictureScreen(
     'unsent',
     (tester, look) => _openUnsent(tester, look, empty: false),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen(
+    'unsent_scheduled',
+    (tester, look) => _openUnsent(tester, look, empty: false, scheduled: true),
+    looks: [...kScreenLooks, kPhoneLargeText],
   );
   pictureScreen(
     'unsent_empty',

@@ -15,7 +15,6 @@ import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -114,7 +113,7 @@ void main() {
         ),
         GoRoute(
           path: '/scheduled',
-          builder: (context, state) => const ScheduledPostsScreen(),
+          builder: (context, state) => const DraftsScreen(draftsOn: false),
         ),
       ],
     );
@@ -164,7 +163,7 @@ void main() {
     for (final width in tabletWidths) {
       for (final rtl in [false, true]) {
         testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: Back leads the '
-            'window, Edit ends it, the list stays in the column', (
+            'window, Select ends it, the list stays in the column', (
           tester,
         ) async {
           await open(
@@ -173,7 +172,9 @@ void main() {
             width: width,
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           );
-          final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
+          final edit = tester.getRect(
+            find.widgetWithText(AppPillButton, 'Select'),
+          );
           if (rtl) {
             expect(back(tester).right, moreOrLessEquals(width - AppSpacing.xs));
             expect(edit.left, moreOrLessEquals(AppSpacing.xs));
@@ -199,13 +200,13 @@ void main() {
       }
     }
 
-    testWidgets('text scale 2.0 at 600: Back and Edit stay in the window', (
+    testWidgets('text scale 2.0 at 600: Back and Select stay in the window', (
       tester,
     ) async {
       await open(tester, '/drafts', width: 600, textScale: 2);
       expect(tester.takeException(), isNull);
       expect(back(tester).left, moreOrLessEquals(AppSpacing.xs));
-      final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
+      final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Select'));
       expect(edit.right, moreOrLessEquals(600 - AppSpacing.xs));
     });
 
@@ -214,22 +215,17 @@ void main() {
       (1200, _tablet),
       (1440, _tablet),
     ]) {
-      testWidgets('${width.toInt()}: Back where it was', (
-        tester,
-      ) async {
+      testWidgets('${width.toInt()}: Back where it was', (tester) async {
         await open(tester, '/drafts', width: width, flags: flags);
         expect(
           back(tester).left,
-          moreOrLessEquals(
-            legacyColumnLeft(width) + AppSpacing.xs,
-          ),
+          moreOrLessEquals(legacyColumnLeft(width) + AppSpacing.xs),
         );
-        final edit = tester.getRect(find.widgetWithText(AppPillButton, 'Edit'));
+        final edit = tester.getRect(
+          find.widgetWithText(AppPillButton, 'Select'),
+        );
         final columnRight = width < 600 ? width : (width + 600) / 2;
-        expect(
-          edit.right,
-          moreOrLessEquals(columnRight - AppSpacing.xs),
-        );
+        expect(edit.right, moreOrLessEquals(columnRight - AppSpacing.xs));
       });
     }
   });

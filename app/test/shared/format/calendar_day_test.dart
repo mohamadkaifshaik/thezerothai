@@ -25,6 +25,16 @@ void main() {
     expect(formatTodayOrDay(DateTime(2026, 12, 22, 23, 59), now), 'Dec 22');
   });
 
+  test('the heading of a day of coming things', () {
+    String at(int year, int month, int day) =>
+        formatDayHeading(DateTime(year, month, day, 6), now);
+    expect(at(2026, 12, 23), 'Today, Dec 23');
+    expect(at(2026, 12, 24), 'Tomorrow, Dec 24');
+    expect(at(2027, 1, 1), 'Fri, Jan 1');
+    expect(at(2027, 12, 1), 'Wed, Dec 1, 2027');
+    expect(at(2026, 12, 1), 'Tue, Dec 1, 2026');
+  });
+
   test('a wire time in UTC is shown in the device zone', () {
     final local = DateTime(2026, 12, 4, 12);
     expect(formatDay(local.toUtc()), formatDay(local));

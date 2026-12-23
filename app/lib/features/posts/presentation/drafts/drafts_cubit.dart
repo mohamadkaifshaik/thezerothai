@@ -26,9 +26,6 @@ class DraftsViewState {
   final bool editing;
   final Set<String> selected;
 
-  bool get allSelected =>
-      drafts.isNotEmpty && drafts.every((d) => selected.contains(d.id));
-
   DraftsViewState copyWith({
     DraftsStatus? status,
     List<ComposerDraft>? drafts,
@@ -135,17 +132,16 @@ class DraftsCubit extends Cubit<DraftsViewState> {
     emit(state.copyWith(selected: next));
   }
 
-  void selectAll() =>
-      emit(state.copyWith(selected: {for (final d in state.drafts) d.id}));
+  void selectAll(Iterable<String> ids) =>
+      emit(state.copyWith(selected: ids.toSet()));
 
   void clearSelection() => emit(state.copyWith(selected: const {}));
 
-  /// Deletes the selected drafts (the screen asked first). Returns how many
-  /// were removed; a storage failure answers 0 and is reported without
-  /// details.
-  Future<int> deleteSelected() async {
+  /// Deletes the drafts [ids] (the screen asked first) and ends Select mode.
+  /// Returns how many were removed; a storage failure answers 0 and is
+  /// reported without details.
+  Future<int> delete(List<String> ids) async {
     final uid = _uid;
-    final ids = state.selected.toList();
     if (uid == null || ids.isEmpty) return 0;
     try {
       await _repository.delete(uid, ids);
