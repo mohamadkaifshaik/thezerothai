@@ -1,11 +1,8 @@
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -16,105 +13,6 @@ Color communityDirectoryRule(BuildContext context) =>
     Theme.of(context).brightness == Brightness.light
     ? AppPalette.notificationDividerLight
     : context.appColors.hairline;
-
-class CommunityDirectoryHeader extends StatelessWidget {
-  const CommunityDirectoryHeader({
-    super.key,
-    required this.name,
-    required this.onBack,
-    required this.showTabs,
-    required this.showLog,
-    required this.onTabChanged,
-  });
-
-  final String name;
-  final VoidCallback onBack;
-  final bool showTabs;
-  final bool showLog;
-  final ValueChanged<bool> onTabChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: communityDirectoryRule(context)),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 44,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      onPressed: onBack,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 44,
-                        height: 48,
-                      ),
-                      icon: RotatedBox(
-                        quarterTurns:
-                            Directionality.of(context) == TextDirection.rtl
-                            ? 2
-                            : 0,
-                        child: DzIcon(
-                          DzIcons.back,
-                          size: 22,
-                          strokeWidth: 2,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: AppFontSize.pageTitle,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (showTabs)
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: AppTabBar(
-              segmented: true,
-              compactSegments: true,
-              tabs: const [
-                AppTab(label: 'Members'),
-                AppTab(label: 'Moderation log'),
-              ],
-              selectedIndex: showLog ? 1 : 0,
-              semanticLabel: 'Community sections',
-              onChanged: (index) => onTabChanged(index == 1),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class CommunityDirectoryHeading extends StatelessWidget {
   const CommunityDirectoryHeading(this.label, {super.key});

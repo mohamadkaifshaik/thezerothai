@@ -5,12 +5,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -122,26 +124,30 @@ class _ListsScreenState extends State<ListsScreen> {
               return Column(
                 children: [
                   if (phone)
-                    ListsPhoneHeader(
+                    AppBackHeader(
+                      title: 'Lists',
                       onBack: _back,
-                      onDiscover: followsOn
-                          ? () async {
-                              await context.push(AppRouter.discoverListsPath);
-                              if (mounted) _followed?.load();
-                            }
-                          : null,
+                      actions: [
+                        if (followsOn)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              end: AppSpacing.sm,
+                            ),
+                            child: AppRoundAction(
+                              icon: DzIcons.search,
+                              tooltip: 'Discover lists',
+                              onPressed: () async {
+                                await context.push(AppRouter.discoverListsPath);
+                                if (mounted) _followed?.load();
+                              },
+                            ),
+                          ),
+                      ],
                     )
                   else
                     AppBackHeader(
                       title: 'Lists',
-                      titleContent: ListsHeaderTitle(
-                        title: 'Lists',
-                        subtitle: handle == null || handle.isEmpty
-                            ? null
-                            : '@$handle',
-                      ),
                       onBack: _back,
-                      leading: const SizedBox(width: AppSpacing.sm),
                       actions: [
                         if (state.status == ListsStatus.ready)
                           ListsRaisedIconButton(
@@ -150,6 +156,10 @@ class _ListsScreenState extends State<ListsScreen> {
                             onPressed: canCreate ? _openEditor : null,
                           ),
                       ],
+                      showBack: false,
+                      subtitle: handle == null || handle.isEmpty
+                          ? null
+                          : '@$handle',
                     ),
                   Expanded(
                     child: phone && state.status == ListsStatus.ready

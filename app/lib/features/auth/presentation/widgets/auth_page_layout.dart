@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'email_password_form.dart';
@@ -269,35 +270,10 @@ class AuthPageLayout extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        scrolledUnderElevation: 0,
-        shape: const RoundedRectangleBorder(),
-        toolbarHeight: 76,
-        leadingWidth: 52,
-        titleSpacing: 6,
-        title: const Text('Sign in'),
-        titleTextStyle: TextStyle(
-          fontFamily: AppFonts.body,
-          color: colors.onSurface,
-          fontSize: AppFontSize.pageTitle,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.4,
-        ),
-        centerTitle: false,
-        leading: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
-          child: IconButton(
-            tooltip: _backLabel,
-            onPressed: onBack,
-            style: IconButton.styleFrom(fixedSize: const Size.square(44)),
-            icon: const DzIcon(DzIcons.back, size: 22),
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: colors.surfaceDim),
-        ),
+      appBar: AppPageBar(
+        title: 'Sign in',
+        backTooltip: _backLabel,
+        onBack: onBack,
       ),
       body: SafeArea(
         child: form(

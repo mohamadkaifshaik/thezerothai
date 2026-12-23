@@ -12,6 +12,7 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/groups/groups_feature_flag.dart';
 import '../../messages/groups/presentation/group_copy.dart' show kNewGroupTitle;
@@ -40,13 +41,9 @@ class MessageSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        // The tablet layout with nothing to pop: up to Privacy & safety.
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.messageSettingsPath),
-        ),
-        title: const Text(kMessageSettingsTitle),
+      appBar: AppPageBar(
+        title: kMessageSettingsTitle,
+        onBack: () => leaveSettingsLeaf(context, AppRouter.messageSettingsPath),
       ),
       body: SafeArea(
         // The floating bar overlays the page: the content scrolls behind it and

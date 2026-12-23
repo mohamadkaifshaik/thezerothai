@@ -135,11 +135,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
         final (primary, secondary) = _actions(state, zipOn: zipOn);
         return AppFormPage(
           title: 'Download my data',
-          // The tablet layout with nothing to pop: up to Your account.
-          leading: settingsUpButton(
-            context,
-            settingsUpLocation(AppRouter.exportDataPath),
-          ),
+          onBack: () => leaveSettingsLeaf(context, AppRouter.exportDataPath),
           eyebrow: 'Your archive'.toUpperCase(),
           headlineLead: lead,
           headlineAccent: accent,

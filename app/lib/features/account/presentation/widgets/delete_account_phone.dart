@@ -4,6 +4,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 
@@ -35,7 +36,6 @@ class DeleteAccountPhone extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
     final bodyInk = dark ? colors.onSurfaceVariant : AppPalette.text2;
-    final rule = AppPostDetail.rule(context);
     final danger = dark ? colors.error : AppPalette.danger;
 
     return Scaffold(
@@ -44,45 +44,7 @@ class DeleteAccountPhone extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: rule)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 9),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 44,
-                        child: IconButton(
-                          tooltip: 'Back',
-                          onPressed: onCancel,
-                          padding: EdgeInsets.zero,
-                          icon: DzIcon(DzIcons.back, size: 22, color: ink),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Delete account',
-                            style: _text(
-                              ink,
-                              22,
-                              26,
-                              FontWeight.w800,
-                            ).copyWith(letterSpacing: -0.4),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            AppBackHeader(title: 'Delete account', onBack: onCancel),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),

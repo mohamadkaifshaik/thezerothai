@@ -13,59 +13,6 @@ TextStyle _requestText(
   height: height,
 );
 
-class _PhoneHeader extends StatelessWidget {
-  const _PhoneHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.onSurface;
-    return Column(
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 76),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 6, end: 12),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  onPressed: onBack,
-                  icon: Transform.flip(
-                    flipX: Directionality.of(context) == TextDirection.rtl,
-                    child: _RequestGlyph.back.draw(22, ink),
-                  ),
-                  constraints: const BoxConstraints.tightFor(
-                    width: 48,
-                    height: 48,
-                  ),
-                  padding: EdgeInsets.zero,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Follow requests',
-                      style: _requestText(
-                        22,
-                        ink,
-                        weight: FontWeight.w800,
-                      ).copyWith(letterSpacing: -0.4),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Divider(height: 1, color: AppPostDetail.rule(context)),
-      ],
-    );
-  }
-}
-
 class _PrivacyNotice extends StatelessWidget {
   const _PrivacyNotice();
 

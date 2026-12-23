@@ -17,6 +17,7 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -308,10 +309,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
                       AppBackHeader(
                         title: 'Plan',
                         onBack: _back,
-                        // Band B: the list is beside it, so no back arrow.
-                        leading: PlansMasterScope.shownOf(context)
-                            ? const SizedBox(width: AppSpacing.sm)
-                            : null,
+                        showBack: !PlansMasterScope.shownOf(context),
                       ),
                       Expanded(child: _unready(state)),
                     ],
@@ -323,116 +321,70 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   Widget _phoneHeader(BeaconDetailState state) {
-    final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
     final view = state.status == BeaconDetailStatus.ready ? state.view : null;
     final share = view != null && planShareOptions(context, view) != null;
     final report =
         view != null && !view.viewer.canManage && _flag(kFeatureReports);
     final leave = (view?.viewer.canLeave ?? false) && _flag(kFeatureMessaging);
-    final buttonStyle = IconButton.styleFrom(
-      fixedSize: const Size.square(44),
-      minimumSize: const Size.square(44),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: planDetailDivider(context))),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 12, 1),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 76),
-          child: Row(
-            spacing: 6,
-            children: [
-              AppTapArea(
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: _back,
-                  style: buttonStyle,
-                  icon: DzIcon(
-                    DzIcons.back,
-                    size: 22,
-                    color: ink,
-                    strokeWidth: 2,
-                  ),
-                ),
+    return AppBackHeader(
+      title: 'Plan',
+      onBack: _back,
+      actions: [
+        if (share)
+          Builder(
+            builder: (context) => AppRoundAction(
+              icon: DzIcons.share,
+              tooltip: kSharePlanTitle,
+              onPressed: () => showPlanShareMenu(
+                context,
+                view,
+                anchor: targetRectOf(context),
               ),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Plan',
-                    style: AppTextStyles.dzTitle(theme).copyWith(
-                      fontVariations: const [FontVariation('opsz', 14)],
-                    ),
-                  ),
-                ),
-              ),
-              if (share)
-                _PhoneHeaderAction(
-                  child: Builder(
-                    builder: (context) => IconButton(
-                      tooltip: kSharePlanTitle,
-                      style: buttonStyle,
-                      icon: DzIcon(
-                        DzIcons.share,
-                        size: 20,
-                        color: ink,
-                        strokeWidth: 2,
-                      ),
-                      onPressed: () => showPlanShareMenu(
-                        context,
-                        view,
-                        anchor: targetRectOf(context),
-                      ),
-                    ),
-                  ),
-                ),
-              if (report || leave)
-                _PhoneHeaderAction(
-                  child: PopupMenuButton<String>(
-                    tooltip: 'Plan options',
-                    enabled: state.busy == null,
-                    style: buttonStyle,
-                    icon: DzIcon(
-                      DzIcons.moreStroke,
-                      size: 20,
-                      color: ink,
-                      strokeWidth: 2,
-                    ),
-                    onSelected: (action) {
-                      if (action == 'report') {
-                        unawaited(_report(view!.beacon));
-                      } else {
-                        unawaited(_leave());
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      if (leave)
-                        const PopupMenuItem(
-                          value: 'leave',
-                          child: AppMenuItemRow(
-                            icon: Icons.exit_to_app,
-                            label: 'Leave plan',
-                          ),
-                        ),
-                      if (report)
-                        const PopupMenuItem(
-                          value: 'report',
-                          child: AppMenuItemRow(
-                            icon: Icons.flag_outlined,
-                            label: 'Report plan',
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
+            ),
           ),
-        ),
-      ),
+        const SizedBox(width: AppSpacing.sm),
+        if (report || leave) ...[
+          _PhoneHeaderAction(
+            child: PopupMenuButton<String>(
+              tooltip: 'Plan options',
+              enabled: state.busy == null,
+              padding: EdgeInsets.zero,
+              icon: const DzIcon(
+                DzIcons.moreStroke,
+                size: AppHeaderTokens.actionIcon,
+                strokeWidth: 2,
+              ),
+              onSelected: (action) {
+                if (action == 'report') {
+                  unawaited(_report(view!.beacon));
+                } else {
+                  unawaited(_leave());
+                }
+              },
+              itemBuilder: (context) => [
+                if (leave)
+                  const PopupMenuItem(
+                    value: 'leave',
+                    child: AppMenuItemRow(
+                      icon: Icons.exit_to_app,
+                      label: 'Leave plan',
+                      destructive: true,
+                    ),
+                  ),
+                if (report)
+                  const PopupMenuItem(
+                    value: 'report',
+                    child: AppMenuItemRow(
+                      icon: Icons.flag_outlined,
+                      label: 'Report plan',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+        ],
+      ],
     );
   }
 

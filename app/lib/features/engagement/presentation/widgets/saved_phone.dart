@@ -7,13 +7,6 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
-import '../saved_copy.dart';
-
-const _buttonShadow = BoxShadow(
-  color: AppShadows.navy10,
-  offset: Offset(0, 1),
-  blurRadius: 4,
-);
 
 const _avatarTints = [
   AppPalette.navyDeep,
@@ -22,69 +15,6 @@ const _avatarTints = [
   AppPalette.communityAvatarPurple,
   AppPalette.avatarPink,
 ];
-
-class SavedPhoneHeader extends StatelessWidget {
-  const SavedPhoneHeader({super.key, required this.onBack, this.onClear});
-
-  final VoidCallback onBack;
-  final VoidCallback? onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 77),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 8),
-          child: Row(
-            children: [
-              _SavedIconButton(
-                label: 'Back',
-                dimension: 44,
-                onPressed: onBack,
-                icon: const DzIcon(DzIcons.back, size: 22),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    kSavedTitle,
-                    style: TextStyle(
-                      color: colors.onSurface,
-                      fontFamily: AppFonts.body,
-                      fontSize: AppFontSize.pageTitle,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ),
-              ),
-              if (onClear != null)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLowest,
-                    shape: BoxShape.circle,
-                    boxShadow: const [_buttonShadow],
-                  ),
-                  child: _SavedIconButton(
-                    label: kClearHistoryLabel,
-                    dimension: 44,
-                    onPressed: onClear!,
-                    icon: const DzIcon(DzIcons.trash, size: 20),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class SavedPhoneTabs extends StatelessWidget {
   const SavedPhoneTabs({
@@ -187,45 +117,6 @@ class SavedPhoneHint extends StatelessWidget {
           height: 16 / 13,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-      ),
-    );
-  }
-}
-
-class SavedPhoneEmpty extends StatelessWidget {
-  const SavedPhoneEmpty({super.key, required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 60),
-      child: Column(
-        children: [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.onSurface,
-              fontFamily: AppFonts.body,
-              fontSize: AppFontSize.heading,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.onSurfaceVariant,
-              fontFamily: AppFonts.body,
-              fontSize: AppFontSize.body,
-            ),
-          ),
-        ],
       ),
     );
   }

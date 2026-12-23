@@ -1,4 +1,5 @@
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
@@ -178,15 +179,10 @@ class ComposerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (quoteOfPostId.isNotEmpty && !quoteCreationAllowed(context)) {
       return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Close',
-            icon: const DzIcon(DzIcons.close, size: 22),
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRouter.homePath),
-          ),
-          title: const Text('Quote'),
+        appBar: AppPageBar.close(
+          title: 'Quote',
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(AppRouter.homePath),
         ),
         body: const SafeArea(
           child: AppErrorView(
@@ -1435,27 +1431,13 @@ class _ComposerViewState extends State<_ComposerView> {
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (mobilePost)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: 8,
-                                                end: 8,
-                                              ),
-                                          child: CharacterCounter(
-                                            remaining: state.draft.remaining,
-                                            limit: state.draft.maxCodePoints,
-                                            compactFraction: true,
-                                          ),
-                                        )
-                                      else
-                                        CharacterCounter.ring(
-                                          remaining: state.draft.remaining,
-                                          ringOf: kMaxPostCodePoints,
-                                          ringSize: phone
-                                              ? AppSize.counterRingPhone
-                                              : AppSize.counterRing,
-                                        ),
+                                      CharacterCounter.ring(
+                                        remaining: state.draft.remaining,
+                                        ringOf: kMaxPostCodePoints,
+                                        ringSize: phone
+                                            ? AppSize.counterRingPhone
+                                            : AppSize.counterRing,
+                                      ),
                                       if (!phone) ...[
                                         const SizedBox(width: AppSpacing.smd),
                                         post,

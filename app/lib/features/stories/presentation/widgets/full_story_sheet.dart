@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -264,9 +265,11 @@ class _Timeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (state.published.isEmpty) {
-      return const _Empty(
-        'Nothing is on the timeline yet. Notes join it once enough people '
-        'rate them helpful in Pending Review.',
+      return const AppEmptyView(
+        title:
+            'Nothing is on the timeline yet. Notes join it once enough people '
+            'rate them helpful in Pending Review.',
+        centered: true,
       );
     }
     final here = storyToneColors(context, StoryPillTone.verified);
@@ -324,8 +327,9 @@ class _Pending extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.pending.isEmpty) {
-      return const _Empty(
-        'No notes are waiting for review. Add missing context below.',
+      return const AppEmptyView(
+        title: 'No notes are waiting for review. Add missing context below.',
+        centered: true,
       );
     }
     return ListView(
@@ -384,25 +388,6 @@ class _LoadingNotes extends StatelessWidget {
             ),
           ),
       ],
-    ),
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
     ),
   );
 }

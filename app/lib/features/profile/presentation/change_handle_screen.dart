@@ -177,7 +177,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
                 )
               : AppFormPage(
                   title: 'Change handle',
-                  leading: BackButton(onPressed: onLeave),
+                  onBack: onLeave,
                   eyebrow: 'CURRENT · @${widget.currentHandle}',
                   headlineLead: 'Pick a new ',
                   headlineAccent: 'handle',

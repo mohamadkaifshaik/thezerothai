@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../media/domain/image_size_plan.dart';
 import '../../data/device_storage_usage.dart';
@@ -29,33 +29,9 @@ class DataUsagePhone extends StatelessWidget {
     final ink = SettingsPhoneStyle.ink(context);
     final cubit = context.read<DataUsageCubit>();
     final state = context.watch<DataUsageCubit>().state;
-    final header = AppTopBar.of(
-      context,
-      style: AppTopBarStyle.back,
-      title: kDataUsageTitle,
-      onBack: onBack,
-      titleStyle: _text(
-        ink,
-        22,
-        27,
-        FontWeight.w800,
-      ).copyWith(letterSpacing: -0.4),
-    );
     return Scaffold(
       backgroundColor: background,
-      appBar: PreferredSize(
-        preferredSize: header.preferredSize,
-        child: Theme(
-          data: theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(
-              surface: background,
-              onSurface: ink,
-              outlineVariant: AppPostDetail.rule(context),
-            ),
-          ),
-          child: header,
-        ),
-      ),
+      appBar: AppPageBar(title: kDataUsageTitle, onBack: onBack),
       body: SafeArea(
         top: false,
         child: ListView(

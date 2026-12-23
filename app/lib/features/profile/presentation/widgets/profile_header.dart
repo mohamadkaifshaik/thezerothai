@@ -20,6 +20,7 @@ import '../../../../shared/format/profile_website.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
@@ -421,7 +422,7 @@ class _ProfileHeaderBody extends StatelessWidget {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            if (showFollowsYou) const _FollowsYouChip(),
+                            if (showFollowsYou) const AppTintBadge(label: 'Follows you', tone: AppTintTone.neutral),
                           ],
                         ),
                         if (profile.profileStatus.isNotEmpty) ...[
@@ -624,42 +625,6 @@ class MessageButton extends StatelessWidget {
             Icons.mail_outline,
             size: AppIconSize.md,
             color: colors.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Follows you", beside the handle: a small muted label on a raised surface
-/// (X's own treatment). It is read as it is written, after the handle.
-class _FollowsYouChip extends StatelessWidget {
-  const _FollowsYouChip({this.onDark = false});
-
-  /// On the navy hero: a pearl-tinted chip with pearl text.
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: onDark
-            ? AppProfileLayout.onDarkFill
-            : theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        child: Text(
-          'Follows you',
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: onDark
-                ? AppPalette.pearl
-                : context.appColors.secondaryOnRaised,
           ),
         ),
       ),

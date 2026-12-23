@@ -2,6 +2,7 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import 'widgets/chat_row_actions.dart';
@@ -243,7 +244,7 @@ class ThreadScreen extends StatelessWidget {
     return MessagingAccessBuilder(
       builder: (context, access) => access == MessagingAccess.hidden
           ? Scaffold(
-              appBar: AppBar(title: const Text('Messages')),
+              appBar: const AppPageBar(title: 'Messages'),
               body: const Center(
                 child: AppEmptyView(
                   icon: Icons.mail_outline,

@@ -315,7 +315,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       SliverToBoxAdapter(
                         child: AppBackHeader(
                           title: 'List',
-                          titleContent: const ListsHeaderTitle(title: 'List'),
+
                           onBack: _back,
                           actions: [?menu],
                         ),

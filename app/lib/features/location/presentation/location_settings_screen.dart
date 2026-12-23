@@ -9,6 +9,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/location_copy.dart';
@@ -36,12 +37,10 @@ class LocationSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.locationSettingsPath),
-        ),
-        title: const Text(kLocationSettingsTitle),
+      appBar: AppPageBar(
+        title: kLocationSettingsTitle,
+        onBack: () =>
+            leaveSettingsLeaf(context, AppRouter.locationSettingsPath),
       ),
       body: SafeArea(
         bottom: false,

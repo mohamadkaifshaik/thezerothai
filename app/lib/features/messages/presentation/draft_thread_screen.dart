@@ -1,5 +1,6 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
@@ -73,7 +74,7 @@ class DraftThreadScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isFeatureEnabled(context, kFeatureMessaging)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Messages')),
+        appBar: const AppPageBar(title: 'Messages'),
         body: const Center(
           child: AppEmptyView(
             icon: Icons.mail_outline,

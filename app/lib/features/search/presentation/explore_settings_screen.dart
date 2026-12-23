@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../location/domain/location_copy.dart';
 import '../../location/presentation/bloc/location_settings_cubit.dart';
@@ -18,7 +19,7 @@ class ExploreSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(kExploreSettingsTitle)),
+      appBar: const AppPageBar(title: kExploreSettingsTitle),
       body: SafeArea(
         bottom: false,
         child: Align(

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
 import 'group_copy.dart';
@@ -82,18 +83,14 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: CloseButton(onPressed: _creating ? null : widget.onCancel),
-        title: const Text(kNewGroupTitle),
-        actions: [
+      appBar: AppPageBar.close(title: kNewGroupTitle, busy: _creating, onBack: widget.onCancel, actions: [
           TextButton(
             onPressed: _ready ? _create : null,
             child: _creating
                 ? const AppSpinner()
                 : const Text('Create'),
           ),
-        ],
-      ),
+        ],),
       body: // A readable column on tablet and desktop (the form does not stretch
       // across a wide window).
       Align(

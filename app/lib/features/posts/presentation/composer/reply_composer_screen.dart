@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
@@ -79,16 +80,9 @@ class ReplyComposerScreen extends StatelessWidget {
   Widget build(BuildContext context) => LoadedPost(
     postId: postId,
     loadingFrame: (child) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Reply'),
-        leading: IconButton(
-          tooltip: 'Close',
-          icon: const Icon(Icons.close),
-          onPressed: () => context.canPop()
+      appBar: AppPageBar.close(title: 'Reply', onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRouter.postPath(postId)),
-        ),
-      ),
+              : context.go(AppRouter.postPath(postId)),),
       body: child,
     ),
     builder: (context, view) {

@@ -5,14 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_shell_scope.dart';
 import '../../../core/widgets/states/app_state_view.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
@@ -40,7 +38,6 @@ import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/shared/plans_activity_filter.dart';
-import 'widgets/detail/quick_join.dart' show PlansPhoneButton;
 import 'widgets/cards/your_plans_section.dart';
 
 /// `/plans`: the selected audience's upcoming plans (R30). The audience chips
@@ -506,8 +503,15 @@ class PlansList extends StatelessWidget {
           if (phone && !state.filtered) {
             return [
               SliverToBoxAdapter(
-                child: _PhonePlansEmpty(
-                  onCreate: () => _push(context, AppRouter.planNewPath),
+                child: AppEmptyView(
+                  icon: Icons.event_outlined,
+                  title: 'No plans yet',
+                  subtitle: 'Create one and invite people along.',
+                  action: AppPillButton(
+                    label: 'Create a plan',
+                    variant: AppButtonVariant.navy,
+                    onPressed: () => _push(context, AppRouter.planNewPath),
+                  ),
                 ),
               ),
             ];
@@ -668,45 +672,6 @@ class PlansHeadline extends StatelessWidget {
               runSpacing: AppSpacing.sm,
               children: [headline, actions!],
             ),
-    );
-  }
-}
-
-class _PhonePlansEmpty extends StatelessWidget {
-  const _PhonePlansEmpty({required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return AppTapAreaHost(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 60, 32, 8),
-        child: Column(
-          children: [
-            DzIcon(DzIcons.calendarDate, size: 56, color: muted),
-            const SizedBox(height: 16),
-            Text('No plans yet', style: AppTextStyles.dzEmptyTitle(theme)),
-            const SizedBox(height: 6),
-            Text(
-              'Create one and invite people along.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: AppFontSize.body,
-                color: muted,
-              ),
-            ),
-            const SizedBox(height: 18),
-            PlansPhoneButton(
-              label: 'Create a plan',
-              onPressed: onCreate,
-              large: true,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

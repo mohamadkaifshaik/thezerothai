@@ -184,10 +184,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
           showVerticalBorders: !phone,
           child: Column(
             children: [
-              if (phone)
-                _PhoneHeader(onBack: _back)
-              else
-                _Header(onBack: _back),
+              _Header(onBack: _back),
               Expanded(
                 child: BlocBuilder<UserListCubit, UserListState>(
                   bloc: _cubit,

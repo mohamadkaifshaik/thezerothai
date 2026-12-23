@@ -11,8 +11,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/storage/app_database.dart';
@@ -68,7 +66,6 @@ import '../drafts/draft_problem_hint.dart';
 import '../shared/post_unavailable_view.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../../shared/widgets/primitives/buttons/app_back_button.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 
 part 'thread_context.dart';
@@ -143,100 +140,24 @@ class PostPageHeader extends StatelessWidget {
   /// sticky 1-tap "Back to Post" pill jumps straight back to the main post.
   final String? backToRootPostId;
 
-  Widget _backToPostButton(BuildContext context, String rootId) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 170),
-      child: AppTapArea(
-        child: TextButton.icon(
-          key: const ValueKey('back-to-root-post'),
-          onPressed: () => navigateBackToRootPost(context, rootId),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            minimumSize: const Size(0, 36),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          icon: const Icon(Icons.turn_left_rounded, size: 16),
-          label: const Text(
-            'Back to Post',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final thread = threadLength > 0;
     final rootId = backToRootPostId;
-    // [authorHandle] stays for callers; screen 41 names no author here.
-    const title = 'Post';
-    if (!thread) {
-      return AppBackHeader(
-        title: title,
-        onBack: () => leavePostScreen(context),
-        verticalPadding: 10,
-        dividerColor: AppPostDetail.rule(context),
-        titleContent: Text(title, style: AppTextStyles.dzBackTitle(theme)),
-        actions: [
-          if (rootId != null && rootId.isNotEmpty)
-            _backToPostButton(context, rootId),
-        ],
-      );
-    }
-    final light = theme.brightness == Brightness.light;
-    final ink = theme.colorScheme.onSurface;
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          style: AppTextStyles.dzBackTitleThread(theme)
-              .copyWith(color: ink, letterSpacing: 0),
-        ),
-        Text(
-          'Thread · $threadLength posts',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.dzMeta(theme).copyWith(
-            color: light ? AppPostDetail.mutedLight : null,
-            height: 16 / 13,
-            letterSpacing: 0,
+    return AppBackHeader(
+      title: 'Post',
+      subtitle: threadLength > 0 ? 'Thread · $threadLength posts' : null,
+      onBack: () => leavePostScreen(context),
+      actions: [
+        if (rootId != null && rootId.isNotEmpty)
+          AppPillButton(
+            key: const ValueKey('back-to-root-post'),
+            label: 'Back to Post',
+            icon: Icons.turn_left_rounded,
+            variant: AppButtonVariant.text,
+            compact: true,
+            singleLine: true,
+            onPressed: () => navigateBackToRootPost(context, rootId),
           ),
-        ),
-      ],
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                AppBackButton(
-                  onPressed: () => leavePostScreen(context),
-                  icon: DzIcon(
-                    Directionality.of(context) == TextDirection.ltr
-                        ? DzIcons.back
-                        : DzIcons.chevronRight,
-                    size: 22,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(child: Semantics(header: true, child: heading)),
-                if (rootId != null && rootId.isNotEmpty)
-                  _backToPostButton(context, rootId),
-              ],
-            ),
-          ),
-        ),
-        Divider(height: 1, thickness: 1, color: AppPostDetail.rule(context)),
       ],
     );
   }

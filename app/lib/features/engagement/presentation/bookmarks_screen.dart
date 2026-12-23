@@ -6,12 +6,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -278,11 +281,22 @@ class _BookmarksScreenState extends State<BookmarksScreen>
           child: Column(
             children: [
               if (phone)
-                SavedPhoneHeader(
+                AppBackHeader(
+                  title: kSavedTitle,
                   onBack: _back,
-                  onClear: historyUid == null
-                      ? null
-                      : () => _clearHistory(historyUid),
+                  actions: [
+                    if (historyUid != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.sm,
+                        ),
+                        child: AppRoundAction(
+                          icon: DzIcons.trash,
+                          tooltip: kClearHistoryLabel,
+                          onPressed: () => _clearHistory(historyUid),
+                        ),
+                      ),
+                  ],
                 )
               else
                 // A rail destination on wide screens: no Back (roadmap
@@ -542,9 +556,9 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
               ? const SavedPhoneHint('You can save up to 1,000 posts.')
               : null,
           empty: widget.phone
-              ? const SavedPhoneEmpty(
+              ? const AppEmptyView(
                   title: kBookmarksEmptyTitle,
-                  body: kBookmarksEmptyBody,
+                  subtitle: kBookmarksEmptyBody,
                 )
               : const AppEmptyView(
                   icon: Icons.bookmark_border,

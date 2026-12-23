@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -232,10 +234,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         final cubit = context.read<GroupThreadCubit>();
         final thread = state.thread;
         return Scaffold(
-          appBar: AppBar(
-            leading: BackButton(onPressed: widget.onBack),
-            title: const Text(kGroupInfoTitle),
-          ),
+          appBar: AppPageBar(title: kGroupInfoTitle, onBack: widget.onBack),
           body: thread == null
               ? const UserListSkeleton(semanticsLabel: 'Loading the group')
               : _body(context, cubit, state, thread),
@@ -436,7 +435,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 subtitle: m.user.handle.isEmpty
                     ? null
                     : Text('@${m.user.handle}'),
-                trailing: m.admin ? const _AdminPill() : null,
+                trailing: m.admin ? const AppTintBadge(label: 'Admin') : null,
                 onTap: () => _memberActions(cubit, group, m),
               ),
             const Divider(),
@@ -510,27 +509,6 @@ class _TimerTileState extends State<_TimerTile> {
       subtitle: Text(ttl == null ? '…' : messageTimerLabel(ttl)),
       trailing: const Icon(Icons.chevron_right),
       onTap: widget.enabled && ttl != null ? _choose : null,
-    );
-  }
-}
-
-class _AdminPill extends StatelessWidget {
-  const _AdminPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Text(
-        'Admin',
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: scheme.onPrimaryContainer),
-      ),
     );
   }
 }

@@ -66,31 +66,7 @@ class _ChangeHandlePhone extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            AppBackHeader(
-              title: 'Change handle',
-              onBack: onLeave,
-              leading: SizedBox(
-                width: 50,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: onLeave,
-                  color: ink,
-                  icon: const Icon(Icons.chevron_left, size: 22),
-                ),
-              ),
-              titleContent: Text(
-                'Change handle',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _text(
-                  22,
-                  ink,
-                  weight: FontWeight.w800,
-                ).copyWith(letterSpacing: -0.4),
-              ),
-              verticalPadding: 14,
-              dividerColor: AppPostDetail.rule(context),
-            ),
+            AppBackHeader(title: 'Change handle', onBack: onLeave),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),

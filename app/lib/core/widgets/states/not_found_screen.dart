@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../router/app_router.dart';
 import 'app_state_view.dart';
 
@@ -20,7 +21,7 @@ class NotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(automaticallyImplyLeading: false),
+    appBar: const AppPageBar(title: 'Page not found', showBack: false),
     body: SafeArea(
       child: AppStateView(
         icon: Icons.link_off_outlined,

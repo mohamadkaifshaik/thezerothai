@@ -5,12 +5,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -243,8 +245,6 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   AppBackHeader(
                     title: 'Communities',
                     onBack: _back,
-                    // The rail is the way out.
-                    leading: const SizedBox(width: AppSpacing.sm),
                     actions: [
                       if (state.canCreate)
                         Padding(
@@ -259,6 +259,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                           ),
                         ),
                     ],
+                    showBack: false,
                   ),
                   Expanded(
                     child: RefreshIndicator(
@@ -323,10 +324,25 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     const horizontal = EdgeInsets.symmetric(horizontal: AppSpacing.md);
     return Column(
       children: [
-        CommunitiesPhoneHeader(
+        AppBackHeader(
+          title: 'Communities',
           onBack: _back,
-          onSearch: _toggleSearch,
-          searching: _showSearch,
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              child: _showSearch
+                  ? AppRoundAction.material(
+                      icon: Icons.close,
+                      tooltip: 'Close search',
+                      onPressed: _toggleSearch,
+                    )
+                  : AppRoundAction(
+                      icon: DzIcons.search,
+                      tooltip: 'Search communities',
+                      onPressed: _toggleSearch,
+                    ),
+            ),
+          ],
         ),
         if (_showSearch)
           Padding(

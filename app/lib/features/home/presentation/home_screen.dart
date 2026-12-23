@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../core/widgets/states/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../communities/data/communities_repository.dart';
@@ -235,7 +236,7 @@ class _HomePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Posts'), centerTitle: true),
+      appBar: const AppPageBar(title: 'Posts'),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),

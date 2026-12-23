@@ -14,11 +14,11 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/states/app_error_view.dart';
-import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -65,22 +65,11 @@ class EncryptionSettingsScreen extends StatelessWidget {
       backgroundColor: phone && Theme.of(context).brightness == Brightness.light
           ? AppPalette.pearl
           : null,
-      appBar: phone
-          ? AppTopBar.of(
-              context,
-              style: AppTopBarStyle.back,
-              title: kEncryptionSettingsTitle,
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(AppRouter.settingsPath),
-            )
-          : AppBar(
-              leading: settingsUpButton(
-                context,
-                settingsUpLocation(AppRouter.encryptionSettingsPath),
-              ),
-              title: const Text(kEncryptionSettingsTitle),
-            ),
+      appBar: AppPageBar(
+        title: kEncryptionSettingsTitle,
+        onBack: () =>
+            leaveSettingsLeaf(context, AppRouter.encryptionSettingsPath),
+      ),
       body: SafeArea(
         bottom: false,
         child: Align(

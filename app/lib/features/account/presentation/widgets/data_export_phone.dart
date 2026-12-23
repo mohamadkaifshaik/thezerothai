@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/calendar_day.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../bloc/data_export_cubit.dart';
 
@@ -37,7 +37,6 @@ class DataExportPhone extends StatelessWidget {
     final ink = SettingsPhoneStyle.ink(context);
     final muted = SettingsPhoneStyle.muted(context);
     final accent = context.appColors.accentText;
-    final rule = AppPostDetail.rule(context);
     final phase = state.phase;
     final ready = phase == DataExportPhase.ready;
     final zip = state.export?.isZip ?? zipEnabled;
@@ -80,45 +79,7 @@ class DataExportPhone extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: rule)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 9),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 44,
-                        child: IconButton(
-                          tooltip: 'Back',
-                          onPressed: onBack,
-                          padding: EdgeInsets.zero,
-                          icon: DzIcon(DzIcons.back, size: 22, color: ink),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Download my data',
-                            style: _text(
-                              ink,
-                              22,
-                              26,
-                              weight: FontWeight.w800,
-                            ).copyWith(letterSpacing: -0.4),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            AppBackHeader(title: 'Download my data', onBack: onBack),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),

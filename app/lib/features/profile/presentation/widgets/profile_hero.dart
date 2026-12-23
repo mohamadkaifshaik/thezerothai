@@ -544,7 +544,11 @@ class _ProfileHero extends StatelessWidget {
                 color: AppPalette.mutedOnDark,
               ),
             ),
-            if (showFollowsYou) const _FollowsYouChip(onDark: true),
+            if (showFollowsYou)
+              const AppTintBadge(
+                label: 'Follows you',
+                tone: AppTintTone.onDark,
+              ),
           ],
         ),
         if (profile.profileStatus.isNotEmpty) ...[

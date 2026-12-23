@@ -417,7 +417,7 @@ class _ProfilePhoneHeader extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            if (hero.showFollowsYou) const _FollowsYouChip(),
+            if (hero.showFollowsYou) const AppTintBadge(label: 'Follows you', tone: AppTintTone.neutral),
           ],
         ),
       ],

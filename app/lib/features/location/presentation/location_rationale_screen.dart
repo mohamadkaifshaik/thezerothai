@@ -5,6 +5,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/location_copy.dart';
 import '../domain/location_models.dart';
@@ -28,12 +29,9 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.locationConsentPath),
-        ),
-        title: const Text(kLocationRationaleTitle),
+      appBar: AppPageBar(
+        title: kLocationRationaleTitle,
+        onBack: () => leaveSettingsLeaf(context, AppRouter.locationConsentPath),
       ),
       body: SafeArea(
         child: Align(

@@ -161,11 +161,8 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
-                titleContent: ListsHeaderTitle(
-                  title: 'Members',
-                  subtitle: _lists.header(widget.listId)?.name,
-                ),
                 onBack: _back,
+                subtitle: _lists.header(widget.listId)?.name,
               ),
               StreamBuilder<pb.ListInfo>(
                 initialData: _lists.header(widget.listId),

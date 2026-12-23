@@ -42,6 +42,7 @@ import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../stories/domain/stories_feature_flag.dart';
 import '../../stories/presentation/widgets/story_guards.dart'
@@ -673,20 +674,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         // comes back scrolling up.
         appBar: reader
             ? null
-            : AppBar(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0,
-                elevation: 0,
-                shape: Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                // Never disabled: a slow or failed save must not trap the
-                // author (_back waits for it, then offers to leave).
-                leading: BackButton(onPressed: () => unawaited(_back())),
-                title: _headerTitle(phone: phone, read: read),
+            : AppPageBar(
+                title: 'Articles',
+                onBack: () => unawaited(_back()),
+                titleContent: _headerTitle(phone: phone, read: read),
                 actions: _blockedDraft != null
                     ? const []
                     : [

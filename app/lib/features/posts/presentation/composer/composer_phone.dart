@@ -155,7 +155,11 @@ class _PhoneQuickRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            _PhoneCounter(remaining: remaining, limit: limit),
+            CharacterCounter.ring(
+              remaining: remaining,
+              ringOf: limit,
+              ringSize: AppSize.counterRingPhone,
+            ),
           ],
         ),
       ),
@@ -211,81 +215,6 @@ class _QuickChip extends StatelessWidget {
     final tip = tooltip;
     return tip == null ? button : Tooltip(message: tip, child: button);
   }
-}
-
-/// The design's counter: a thin ring of the share used, over `used/limit`
-/// ([CharacterCounter] says it, so the ring stays silent).
-class _PhoneCounter extends StatelessWidget {
-  const _PhoneCounter({required this.remaining, required this.limit});
-
-  final int remaining;
-  final int limit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final over = remaining < 0;
-    final color = over
-        ? theme.colorScheme.error
-        : remaining < 20
-        ? AppPalette.composerLimitInk
-        : AppPalette.teal;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: SizedBox.square(
-            dimension: 30,
-            child: CustomPaint(
-              painter: _CounterRingPainter(
-                used: limit <= 0 ? 1 : (limit - remaining) / limit,
-                fill: color,
-                track: AppPostDetail.rule(context),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        CharacterCounter(
-          remaining: remaining,
-          limit: limit,
-          compactFraction: true,
-        ),
-      ],
-    );
-  }
-}
-
-class _CounterRingPainter extends CustomPainter {
-  _CounterRingPainter({
-    required this.used,
-    required this.fill,
-    required this.track,
-  });
-
-  final double used;
-  final Color fill;
-  final Color track;
-
-  static const _stroke = 3.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(_stroke / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawOval(rect, paint..color = track);
-    final sweep = used.clamp(0.0, 1.0) * 2 * math.pi;
-    if (sweep > 0) {
-      canvas.drawArc(rect, -math.pi / 2, sweep, false, paint..color = fill);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CounterRingPainter old) =>
-      old.used != used || old.fill != fill || old.track != track;
 }
 
 /// The colours of a settings pill: outlined, or tinted when it holds a

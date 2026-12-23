@@ -33,6 +33,7 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -141,7 +142,7 @@ class ConversationsScreen extends StatelessWidget {
       builder: (context, access) {
         if (access == MessagingAccess.hidden) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Messages'), centerTitle: true),
+            appBar: const AppPageBar(title: 'Messages'),
             body: const Center(
               child: AppEmptyView(
                 icon: Icons.mail_outline,

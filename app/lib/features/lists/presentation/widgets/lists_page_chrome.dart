@@ -12,52 +12,6 @@ bool isListsPhone(BuildContext context) =>
 ListRowStyle listsPageRowStyle(BuildContext context) =>
     isListsPhone(context) ? ListRowStyle.phone : ListRowStyle.wide;
 
-/// The title of a Lists page header (the mocks' title over a muted
-/// subtitle): a one-line 800-weight title and, when there is one, the
-/// subtitle (the @handle, the List's name).
-class ListsHeaderTitle extends StatelessWidget {
-  const ListsHeaderTitle({super.key, required this.title, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final phone = isListsPhone(context);
-    final subtitle = this.subtitle;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontSize: phone
-                ? AppListsLayout.phoneTitle
-                : AppListsLayout.wideTitle,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        if (subtitle != null && subtitle.isNotEmpty)
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: phone
-                  ? AppListsLayout.phoneSubtitle
-                  : AppListsLayout.wideSubtitle,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// A section's title over its rows ("Pinned", "Your Lists", "Add from your
 /// Lists"), with an optional text link at the end ("Manage"). Announced as a
 /// header.

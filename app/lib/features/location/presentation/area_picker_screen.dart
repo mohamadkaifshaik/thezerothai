@@ -8,6 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
 import '../domain/location_copy.dart';
@@ -24,7 +25,7 @@ class AreaPickerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repository = context.read<LocationRepository?>();
     return Scaffold(
-      appBar: AppBar(title: const Text(kLocationPickerTitle)),
+      appBar: const AppPageBar(title: kLocationPickerTitle),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

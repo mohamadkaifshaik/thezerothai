@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -164,47 +163,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 );
                 return Column(
                   children: [
-                    AppBackHeader(
-                      title: 'My plans',
-                      onBack: _back,
-                      verticalPadding: wide ? AppSpacing.sm : 14,
-                      dividerColor: !wide && light
-                          ? AppPalette.lightContainerHighest
-                          : null,
-                      titleContent: wide
-                          ? null
-                          : Text(
-                              'My plans',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.dzTitle(Theme.of(context))
-                                  .copyWith(
-                                    fontVariations: const [
-                                      FontVariation(
-                                        'opsz',
-                                        AppTypeTokens.opszText,
-                                      ),
-                                    ],
-                                  ),
-                            ),
-                      leading: wide
-                          ? null
-                          : SizedBox(
-                              width: 50,
-                              height: 48,
-                              child: IconButton(
-                                tooltip: 'Back',
-                                onPressed: _back,
-                                icon: DzIcon(
-                                  DzIcons.back,
-                                  size: 22,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                ),
-                              ),
-                            ),
-                    ),
+                    AppBackHeader(title: 'My plans', onBack: _back),
                     if (wide) ...[
                       roles,
                       tabs,

@@ -20,7 +20,6 @@ extension _ThreadViewBuilders on _ThreadViewState {
       title: name,
       onBack: _back,
       verticalPadding: state.encrypted ? 5.5 : AppSpacing.sm,
-      dividerColor: AppPostDetail.rule(context),
       titleContent: ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
       actions: [
         if (state.status == ThreadStatus.ready && _searchEnabled)

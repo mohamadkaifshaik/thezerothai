@@ -6,6 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
@@ -41,12 +42,9 @@ class EncryptionAboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.encryptionAboutPath),
-        ),
-        title: const Text(kClaimAboutTitle),
+      appBar: AppPageBar(
+        title: kClaimAboutTitle,
+        onBack: () => leaveSettingsLeaf(context, AppRouter.encryptionAboutPath),
       ),
       body: SafeArea(
         bottom: false,

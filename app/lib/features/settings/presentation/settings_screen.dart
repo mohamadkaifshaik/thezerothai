@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../location/domain/location_copy.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../../location/domain/location_models.dart';
@@ -21,8 +22,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
-import '../../../core/icons/dz_icon.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/shell_entries.dart';
 import '../../../core/telemetry/telemetry_consent_copy.dart';
@@ -69,7 +68,6 @@ import 'data_usage_messages.dart';
 import 'bloc/protect_posts_cubit.dart';
 import 'message_settings_messages.dart';
 import 'protect_posts_messages.dart';
-import 'settings_up.dart';
 import 'sign_in_methods_screen.dart' show kSignInMethodsTitle;
 import 'widgets/message_privacy_rows.dart';
 import 'widgets/protect_posts_row.dart';
@@ -119,81 +117,20 @@ class SettingsScreen extends StatelessWidget {
         split: geometry.band == ShellBand.expanded,
       );
     }
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
       backgroundColor: SettingsPhoneStyle.background(context),
-      appBar: phone
-          ? _phoneHeader(context)
-          : AppBar(title: const Text('Settings')),
+      appBar: AppPageBar(
+        title: 'Settings',
+        onBack: () => (ModalRoute.of(context)?.canPop ?? false)
+            ? unawaited(Navigator.of(context).maybePop())
+            : context.go(AppRouter.homePath),
+      ),
       // The same ~600 dp column as the Home feed on wide screens.
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
           child: const SettingsList(),
-        ),
-      ),
-    );
-  }
-
-  PreferredSizeWidget _phoneHeader(BuildContext context) {
-    final background = SettingsPhoneStyle.background(context);
-    final ink = SettingsPhoneStyle.ink(context);
-    final router = GoRouter.maybeOf(context);
-    final routeCanPop = ModalRoute.of(context)?.canPop ?? false;
-    final textScaler = MediaQuery.textScalerOf(context);
-    return AppBar(
-      // The artboard's 60px content box has 8px padding and a 1px rule.
-      toolbarHeight:
-          77 + (textScaler.scale(24) - 24).clamp(0.0, double.infinity),
-      automaticallyImplyLeading: false,
-      backgroundColor: background,
-      foregroundColor: ink,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: false,
-      leadingWidth: 52,
-      titleSpacing: 6,
-      shape: Border(
-        bottom: BorderSide(
-          color: SettingsPhoneStyle.isDark(context)
-              ? Theme.of(context).colorScheme.outlineVariant
-              : AppPalette.lightContainerHighest,
-        ),
-      ),
-      leading: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 8),
-        child: Center(
-          child: IconButton(
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            icon: DzIcon(
-              Directionality.of(context) == TextDirection.rtl
-                  ? DzIcons.chevronRight
-                  : DzIcons.back,
-              size: 22,
-              strokeWidth: 2,
-              color: ink,
-            ),
-            onPressed: routeCanPop || router != null
-                ? () {
-                    if (routeCanPop) {
-                      Navigator.of(context).maybePop();
-                      return;
-                    }
-                    router!.go(AppRouter.homePath);
-                  }
-                : null,
-          ),
-        ),
-      ),
-      title: const Text(
-        'Settings',
-        style: TextStyle(
-          fontFamily: AppFonts.heading,
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
         ),
       ),
     );

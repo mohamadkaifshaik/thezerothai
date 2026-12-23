@@ -162,7 +162,13 @@ class _AppDialogFrame extends StatelessWidget {
           boxShadow: AppShadows.brand,
           border: dark ? Border.all(color: colors.hairline) : null,
         ),
-        child: ClipRRect(borderRadius: radius, child: child),
+        // A list row or a radio button in the body draws its ink on this.
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
       ),
     );
   }

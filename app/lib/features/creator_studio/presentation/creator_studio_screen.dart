@@ -62,9 +62,6 @@ class CreatorStudioScreen extends StatelessWidget {
         children: [
           AppBackHeader(
             title: title,
-            verticalPadding: phone
-                ? AppStudioLayout.headerPaddingPhone
-                : AppSpacing.sm,
             subtitle: phone ? null : 'Your account',
             onBack: () => _back(context),
           ),
@@ -135,9 +132,6 @@ class _PendingPage extends StatelessWidget {
         children: [
           AppBackHeader(
             title: CreatorStudioScreen.title,
-            verticalPadding: phone
-                ? AppStudioLayout.headerPaddingPhone
-                : AppSpacing.sm,
             onBack: () => CreatorStudioScreen._back(context),
           ),
           Padding(
@@ -171,7 +165,6 @@ class _InsightsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return InsightsScope(
       child: AppMainColumn(
         showVerticalBorders: false,
@@ -184,9 +177,6 @@ class _InsightsPage extends StatelessWidget {
               // does not jump when the feature flags resolve.
               AppBackHeader(
                 title: CreatorStudioScreen.title,
-                verticalPadding: phone
-                    ? AppStudioLayout.headerPaddingPhone
-                    : AppSpacing.sm,
                 onBack: () => CreatorStudioScreen._back(context),
               ),
               Expanded(

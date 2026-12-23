@@ -311,10 +311,8 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           }
           return AppFormPage(
             title: 'Delete account',
-            leading: settingsUpButton(
-              context,
-              settingsUpLocation(AppRouter.deleteAccountPath),
-            ),
+            onBack: () =>
+                leaveSettingsLeaf(context, AppRouter.deleteAccountPath),
             eyebrow: "This can't be undone".toUpperCase(),
             eyebrowColor: theme.colorScheme.error,
             headlineLead: 'Leaving DZEROTH?',

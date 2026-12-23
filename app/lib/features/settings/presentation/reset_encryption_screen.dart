@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -355,22 +356,14 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
     final offered = state != null && state.offersReset;
     final showForm = status != null && (offered || running);
     final cubit = showForm ? _ensureCubit(context, status) : null;
-    final up = settingsUpButton(context, AppRouter.encryptionSettingsPath);
-    // While it runs, the arrow is shown disabled only where one would be shown at all.
-    final hasArrow = up != null || (ModalRoute.of(context)?.canPop ?? false);
     return PopScope(
       canPop: !running,
       child: Scaffold(
-        appBar: AppBar(
-          leading: running
-              ? (hasArrow
-                    ? const IconButton(
-                        onPressed: null,
-                        icon: Icon(Icons.arrow_back),
-                      )
-                    : null)
-              : up,
-          title: const Text(kResetTitle),
+        appBar: AppPageBar(
+          title: kResetTitle,
+          busy: running,
+          onBack: () =>
+              leaveSettingsLeaf(context, AppRouter.resetEncryptionPath),
         ),
         body: SafeArea(
           bottom: false,

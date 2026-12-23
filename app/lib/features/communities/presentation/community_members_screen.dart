@@ -21,6 +21,7 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/format/view_count.dart';
@@ -895,16 +896,28 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            CommunityDirectoryHeader(
-              name: _communityName.isEmpty ? 'Members' : _communityName,
+            AppBackHeader(
+              title: _communityName.isEmpty ? 'Members' : _communityName,
               onBack: _back,
-              showTabs: moderates,
-              showLog: showLog,
-              onTabChanged: (log) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _showLog = log);
-              },
             ),
+            if (moderates)
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: AppTabBar(
+                  segmented: true,
+                  compactSegments: true,
+                  tabs: const [
+                    AppTab(label: 'Members'),
+                    AppTab(label: 'Moderation log'),
+                  ],
+                  selectedIndex: showLog ? 1 : 0,
+                  semanticLabel: 'Community sections',
+                  onChanged: (index) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _showLog = index == 1);
+                  },
+                ),
+              ),
             if (!showLog && searchOn)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -947,7 +960,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     final searchOn =
         isFeatureEnabled(context, kFeatureCommunities) &&
         isFeatureEnabled(context, kFeatureCommunityMemberSearch);
-    final theme = Theme.of(context);
     // Inside the desktop shell the search is the side column's (the
     // CommunityMembers mock); the controller is the page's, so the text is
     // the same wherever the field is.
@@ -971,36 +983,8 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
-                verticalPadding: AppSpacing.sm,
                 onBack: _back,
-                // The name's line is kept from the first frame (an empty,
-                // unspoken line until GetCommunity answers), so the page does
-                // not move down when it arrives (review item 12).
-                titleContent: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Members',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    ExcludeSemantics(
-                      excluding: _communityName.isEmpty,
-                      child: Text(
-                        _communityName.isEmpty ? ' ' : _communityName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        // dz: 12 w600, muted.
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: context.appColors.secondaryOnRaised,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                subtitle: _communityName,
               ),
               if (searchOn && !searchBeside)
                 Padding(

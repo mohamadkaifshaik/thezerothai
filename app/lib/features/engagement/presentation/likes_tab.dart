@@ -166,9 +166,9 @@ class _LikesTabView extends StatelessWidget {
           loadingLabel: 'Loading likes',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'likes'),
           empty: phone
-              ? const SavedPhoneEmpty(
+              ? const AppEmptyView(
                   title: kLikesEmptyTitle,
-                  body: kLikesEmptyBody,
+                  subtitle: kLikesEmptyBody,
                 )
               : const AppEmptyView(
                   icon: Icons.favorite_border,

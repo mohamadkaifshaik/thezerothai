@@ -609,49 +609,14 @@ class _ReplyPhoneToolbar extends StatelessWidget {
                 const Spacer(),
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                child: _ReplyPhoneCounter(draft: draft),
+                child: CharacterCounter.ring(
+                  remaining: draft.remaining,
+                  ringOf: draft.maxCodePoints,
+                  ringSize: AppSize.counterRingPhone,
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "N/limit", just the characters left from 20 on (amber), red once over.
-class _ReplyPhoneCounter extends StatelessWidget {
-  const _ReplyPhoneCounter({required this.draft});
-
-  final PostDraft draft;
-
-  /// The count turns amber and shows what is left from here.
-  static const warnAt = 20;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final left = draft.remaining;
-    final over = left < 0;
-    final warn = left <= warnAt;
-    final color = over
-        ? (light ? AppPalette.danger : AppPalette.dangerOnDark)
-        : warn
-        ? (light ? AppPalette.amberOnLight : AppPalette.amberOnDark)
-        : theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      liveRegion: true,
-      label: over
-          ? 'Characters over the limit: ${-left}'
-          : 'Characters remaining: $left',
-      excludeSemantics: true,
-      child: Text(
-        warn ? '$left' : '${draft.codePoints}/${draft.maxCodePoints}',
-        style: TextStyle(
-          fontSize: AppReplyPage.counterSize,
-          fontWeight: FontWeight.w700,
-          color: color,
         ),
       ),
     );

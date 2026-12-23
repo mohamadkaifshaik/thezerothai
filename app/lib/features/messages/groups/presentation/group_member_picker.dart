@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/people_source.dart';
 import '../groups_feature_flag.dart';
@@ -111,9 +112,9 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
   Widget build(BuildContext context) {
     final shown = _people.where(_matches).toList();
     return Scaffold(
-      appBar: AppBar(
-        leading: CloseButton(onPressed: () => Navigator.pop(context)),
-        title: Text(widget.title),
+      appBar: AppPageBar.close(
+        title: widget.title,
+        onBack: () => Navigator.pop(context),
         actions: [
           TextButton(
             onPressed: _picked.isEmpty

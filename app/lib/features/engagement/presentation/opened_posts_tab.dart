@@ -92,9 +92,9 @@ class _OpenedPostsView extends StatelessWidget {
           loadingLabel: 'Loading history',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'history'),
           empty: phone
-              ? const SavedPhoneEmpty(
+              ? const AppEmptyView(
                   title: kOpenedPostsEmptyTitle,
-                  body: kOpenedPostsEmptyBody,
+                  subtitle: kOpenedPostsEmptyBody,
                 )
               : empty,
           unavailable: empty,

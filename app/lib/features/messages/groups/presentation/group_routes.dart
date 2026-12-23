@@ -8,6 +8,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../notifications/domain/notifications_feature_flag.dart';
 import '../../../notifications/presentation/bloc/push_cubit.dart';
@@ -173,7 +174,7 @@ class _GroupPageState extends State<_GroupPage> {
     final groupId = widget.groupId;
     if (!isConversationId(groupId)) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: const AppPageBar(title: 'Group'),
         body: const AppEmptyView(
           icon: Icons.group_off_outlined,
           title: 'This group isn\'t available',

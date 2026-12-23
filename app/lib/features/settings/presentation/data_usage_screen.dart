@@ -6,6 +6,7 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../posts/domain/composer_draft.dart';
 import '../../posts/domain/posts_feature_flag.dart';
@@ -41,12 +42,9 @@ class DataUsageScreen extends StatelessWidget {
           : UnsentPostsScope(child: phone);
     }
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.dataUsagePath),
-        ),
-        title: const Text(kDataUsageTitle),
+      appBar: AppPageBar(
+        title: kDataUsageTitle,
+        onBack: () => leaveSettingsLeaf(context, AppRouter.dataUsagePath),
       ),
       body: SafeArea(
         bottom: false,

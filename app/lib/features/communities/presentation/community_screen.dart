@@ -23,8 +23,6 @@ import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/display/app_navy_hero.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
-import '../../lists/presentation/widgets/lists_page_chrome.dart'
-    show ListsHeaderTitle;
 import '../../lists/data/home_tabs_repository.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
@@ -690,14 +688,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     final headerSlivers = <Widget>[
                       if (wide)
                         SliverToBoxAdapter(
-                          child: AppBackHeader(
-                            title: 'Community',
-                            titleContent: const ListsHeaderTitle(
-                              title: 'Community',
-                            ),
-                            onBack: _back,
-                            actions: [?menu],
-                          ),
+                          child: AppBackHeader(title: 'Community', onBack: _back, actions: [?menu],),
                         ),
                       SliverToBoxAdapter(
                         child: CommunityHeader(

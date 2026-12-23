@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -152,9 +153,9 @@ class _Body extends StatelessWidget {
                 runSpacing: AppSpacing.xs,
                 children: [
                   for (final f in c.linkFlags)
-                    ConsolePill(
+                    AppTintBadge(
                       label: linkFlagLabel(f),
-                      color: context.appColors.warning,
+                      tone: AppTintTone.warning,
                     ),
                 ],
               ),

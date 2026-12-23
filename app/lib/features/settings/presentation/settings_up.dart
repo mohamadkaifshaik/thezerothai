@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,12 +35,13 @@ String settingsLeafExitLocation(BuildContext context, String leafPath) =>
     ? settingsUpLocation(leafPath)
     : AppRouter.settingsPath;
 
-/// An `AppBar.leading` that goes up to [upLocation], for a Settings page on
-/// the tablet layout whose route cannot pop: a typed URL, or a leaf opened
-/// with `go` beside the categories (band B). Null everywhere else, so the bar
-/// keeps its default (the back arrow when the route can pop, else nothing).
-Widget? settingsUpButton(BuildContext context, String upLocation) {
-  if (!_onTabletLayout(context)) return null;
-  if (ModalRoute.of(context)?.canPop ?? false) return null;
-  return BackButton(onPressed: () => context.go(upLocation));
+/// Leaves the Settings page at [leafPath]: back where the reader came from,
+/// or, with nothing to pop (a typed URL, or a leaf opened with `go` beside the
+/// categories), up to [settingsLeafExitLocation].
+void leaveSettingsLeaf(BuildContext context, String leafPath) {
+  if (ModalRoute.of(context)?.canPop ?? false) {
+    unawaited(Navigator.of(context).maybePop());
+  } else {
+    context.go(settingsLeafExitLocation(context, leafPath));
+  }
 }

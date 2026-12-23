@@ -305,7 +305,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             child: Column(
               children: [
                 if (phoneOrganiser)
-                  _RequestsHeader(onBack: _back)
+                  AppBackHeader(title: 'Requests', onBack: _back)
                 else ...[
                   AppBackHeader(
                     title: 'People',
@@ -452,45 +452,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         ),
       ),
     ],
-  );
-}
-
-class _RequestsHeader extends StatelessWidget {
-  const _RequestsHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) => AppBackHeader(
-    title: 'Requests',
-    titleContent: const Text(
-      'Requests',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: AppFonts.body,
-        fontSize: AppFontSize.pageTitle,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.4,
-      ),
-    ),
-    onBack: onBack,
-    leading: Padding(
-      padding: const EdgeInsetsDirectional.only(start: 2),
-      child: IconButton(
-        tooltip: 'Back',
-        icon: Icon(
-          Icons.chevron_left,
-          size: 22,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        onPressed: onBack,
-      ),
-    ),
-    verticalPadding: 14,
-    dividerColor: Theme.of(context).brightness == Brightness.light
-        ? AppPalette.lightContainerHighest
-        : context.appColors.hairline,
   );
 }
 

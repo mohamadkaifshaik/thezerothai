@@ -7,7 +7,10 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
@@ -21,7 +24,6 @@ import '../scheduled/scheduled_posts_screen.dart';
 import 'draft_dialogs.dart';
 import 'draft_row.dart';
 import '../shared/unsent_post_layout.dart';
-import '../../../../shared/widgets/primitives/buttons/app_back_button.dart';
 
 const kDraftsEmptyTitle = 'No unsent posts';
 const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
@@ -234,106 +236,19 @@ class _UnsentHeader extends StatelessWidget {
   final VoidCallback? onEdit;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppFullBleed(
-          interactive: true,
-          child: Padding(
-            padding: phone
-                ? const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 8)
-                : const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.sm,
-                  ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Row(
-                children: [
-                  AppBackButton(
-                    foregroundColor: colors.onSurface,
-                    onPressed: onBack,
-                    icon: CustomPaint(
-                      size: const Size.square(22),
-                      painter: _BackChevron(
-                        colors.onSurface,
-                        Directionality.of(context),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: const Text(
-                        'Unsent posts',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.pageTitle,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (onEdit != null)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        foregroundColor: context.appColors.accentText,
-                        textStyle: const TextStyle(
-                          fontFamily: AppFonts.body,
-                          fontSize: AppFontSize.body,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      onPressed: onEdit,
-                      child: Text(editing ? 'Done' : 'Edit'),
-                    ),
-                ],
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => AppBackHeader(
+    title: 'Unsent posts',
+    onBack: onBack,
+    actions: [
+      if (onEdit != null)
+        AppPillButton(
+          label: editing ? 'Done' : 'Edit',
+          variant: AppButtonVariant.text,
+          compact: true,
+          onPressed: onEdit,
         ),
-        AppFullBleed(
-          child: Divider(height: 1, thickness: 1, color: unsentRule(context)),
-        ),
-      ],
-    );
-  }
-}
-
-class _BackChevron extends CustomPainter {
-  const _BackChevron(this.color, this.direction);
-
-  final Color color;
-  final TextDirection direction;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(direction == TextDirection.ltr ? 22 / 24 : -22 / 24, 22 / 24);
-    canvas.drawPath(
-      Path()
-        ..moveTo(3, -6)
-        ..lineTo(-3, 0)
-        ..lineTo(3, 6),
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BackChevron oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.direction != direction;
+    ],
+  );
 }
 
 class _UnsentTab extends StatelessWidget {
@@ -383,9 +298,10 @@ class _UnsentTab extends StatelessWidget {
                   ),
                   if (state.drafts.isEmpty)
                     const SliverToBoxAdapter(
-                      child: UnsentEmpty(
+                      child: AppEmptyView(
                         title: kDraftsEmptyTitle,
-                        body: kDraftsEmptyBody,
+                        subtitle: kDraftsEmptyBody,
+                        centered: true,
                       ),
                     ),
                   SliverList.builder(

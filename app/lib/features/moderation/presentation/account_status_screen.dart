@@ -8,6 +8,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -78,14 +79,7 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppBackHeader(
-                title: kAccountStatusTitle,
-                onBack: _back,
-                leading: settingsUpButton(
-                  context,
-                  settingsUpLocation(AppRouter.accountStatusPath),
-                ),
-              ),
+              AppBackHeader(title: kAccountStatusTitle, onBack: _back),
               Expanded(
                 child: BlocBuilder<AccountStatusCubit, AccountStatusState>(
                   bloc: _cubit,
@@ -210,7 +204,10 @@ class _EnforcementCard extends StatelessWidget {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
-              _StatusPill(label: e.active ? 'Active' : 'Ended', on: e.active),
+              AppTintBadge(
+                label: e.active ? 'Active' : 'Ended',
+                tone: e.active ? AppTintTone.warning : AppTintTone.neutral,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -241,34 +238,6 @@ class _EnforcementCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.on});
-
-  final String label;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final color = on ? colors.warning : theme.colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs / 2,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelMedium?.copyWith(color: color),
       ),
     );
   }

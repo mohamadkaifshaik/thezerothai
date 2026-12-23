@@ -26,41 +26,6 @@ class UnsentHint extends StatelessWidget {
   );
 }
 
-class UnsentEmpty extends StatelessWidget {
-  const UnsentEmpty({super.key, required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(40, 64, 40, 60),
-    child: Column(
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: AppFontSize.heading,
-              height: 24 / 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          body,
-          textAlign: TextAlign.center,
-          style: unsentMetadataStyle(context)
-              .copyWith(fontSize: AppFontSize.body, height: 19 / 15),
-        ),
-      ],
-    ),
-  );
-}
-
 class UnsentCard extends StatelessWidget {
   const UnsentCard({
     super.key,

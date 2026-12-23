@@ -19,6 +19,7 @@ import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
@@ -58,7 +59,7 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isFeatureEnabled(context, kFeatureNotifications)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Notifications'), centerTitle: true),
+        appBar: const AppPageBar(title: 'Notifications'),
         body: const Center(
           child: AppEmptyView(
             icon: Icons.notifications_none,

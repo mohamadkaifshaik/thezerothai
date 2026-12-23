@@ -167,9 +167,8 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             children: [
               AppBackHeader(
                 title: 'Discover Lists',
-                titleContent: const ListsHeaderTitle(title: 'Discover Lists'),
                 onBack: _back,
-                leading: phone ? null : const SizedBox(width: AppSpacing.sm),
+                showBack: phone,
               ),
               Expanded(
                 child: BlocBuilder<ListFeedCubit, ListFeedState>(

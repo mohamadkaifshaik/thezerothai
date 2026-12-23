@@ -1118,7 +1118,6 @@ class _GroupHeader extends StatelessWidget {
       title: group.name,
       onBack: onBack,
       verticalPadding: thread.encrypted ? 5.5 : AppSpacing.sm,
-      dividerColor: AppPostDetail.rule(context),
       titleContent: ThreadTitle(
         name: group.name,
         avatarUrl: '',
