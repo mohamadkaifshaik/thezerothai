@@ -540,7 +540,13 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	// messaging: the erase step and export section are registered whether or not FEATURE_MESSAGING is on; the
 	// step runs after follow_requests, before identity. The repo is also the send path's storage (wired with the routes).
-	if err := apilifecycle.RegisterMessagingLifecycle(lifecycle, messagingRepo, identitySvc.(identity.Directory), graphSvc, log); err != nil {
+	// Encrypted chat images: the chat-media bucket (lazy client, signing only; FEATURE_CHAT_MEDIA gates the RPCs);
+	// the account eraser deletes the files of message archives there.
+	chatMediaStore, err := objstore.New(cfg.ChatMediaBucket)
+	if err != nil {
+		return nil, nil, fmt.Errorf("chat media store: %w", err)
+	}
+	if err := apilifecycle.RegisterMessagingLifecycle(lifecycle, messagingRepo, identitySvc.(identity.Directory), graphSvc, chatMediaStore, log); err != nil {
 		return nil, nil, fmt.Errorf("messaging lifecycle registry: %w", err)
 	}
 	// lists: the erase step and export section are registered whether or not FEATURE_LISTS is on; the step runs
@@ -707,11 +713,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 
 	// Messaging (messaging_wiring.go): the service, its routes and the realtime hub; the suggestion sources and the key
 	// directory are late-bound below, once beacons, communities and keys exist.
-	// Encrypted chat images: the chat-media bucket (lazy client, signing only; FEATURE_CHAT_MEDIA gates the RPCs).
-	chatMediaStore, err := objstore.New(cfg.ChatMediaBucket)
-	if err != nil {
-		return nil, nil, fmt.Errorf("chat media store: %w", err)
-	}
 	msgWiring, err := registerMessaging(routes, cfg, log, messagingDeps{
 		messagingRepo: messagingRepo, graphSvc: graphSvc, graphRepo: graphRepo, identitySvc: identitySvc, identityRepo: identityRepo,
 		identityCache: identityCache, sharedCaps: sharedCaps, notifSlot: notifSlot, postsSvc: postsSvc, engagementMod: engagementMod,

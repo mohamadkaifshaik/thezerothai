@@ -476,6 +476,10 @@ type Config struct {
 	// (CreateArchiveUpload, OfferArchive, ListArchives, GetArchiveDownload, DeleteArchive). It needs an outside security review
 	// before it is on for people. FEATURE_HISTORY_TRANSFER[_ALLOWLIST|_PERCENT]; default off.
 	FeatureHistoryTransfer flags.Spec
+	// FeatureEncryptedBackup is the flag (wire name `encrypted_backup`) of encrypted backups of the messages of a device
+	// (PutBackup, ListBackups and the archive files with backup = true). It needs an outside security review before it is on for
+	// people. FEATURE_ENCRYPTED_BACKUP[_ALLOWLIST|_PERCENT]; default off.
+	FeatureEncryptedBackup flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1645,6 +1649,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureEncryptedBackup, err := flags.LoadSpec("ENCRYPTED_BACKUP", "encrypted_backup", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1866,6 +1874,7 @@ func Load() (Config, error) {
 		FeatureTimerChoices:          featureTimerChoices,
 		FeatureGroupsLarge:           featureGroupsLarge,
 		FeatureHistoryTransfer:       featureHistoryTransfer,
+		FeatureEncryptedBackup:       featureEncryptedBackup,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

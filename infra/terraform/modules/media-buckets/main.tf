@@ -168,7 +168,21 @@ resource "google_storage_bucket" "chat_media" {
 
   lifecycle_rule {
     condition {
-      age = 30 # days; equals messaging.ChatMediaRetention, which the API reports to the client as delete_after
+      age            = 30 # days; equals messaging.ChatMediaRetention, which the API reports to the client as delete_after
+      matches_prefix = ["chat/", "archives/"]
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  # Encrypted backups of messages (backend/internal/messaging/archives.go) wait for a person's next device for
+  # messaging.BackupRetention, 180 days, and are replaced long before. The API deletes a replaced one and the account
+  # eraser the rest; this rule takes what they missed.
+  lifecycle_rule {
+    condition {
+      age            = 181
+      matches_prefix = ["backups/"]
     }
     action {
       type = "Delete"

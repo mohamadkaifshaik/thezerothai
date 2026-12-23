@@ -421,6 +421,12 @@ const (
 	// MessagingServiceDeleteArchiveProcedure is the fully-qualified name of the MessagingService's
 	// DeleteArchive RPC.
 	MessagingServiceDeleteArchiveProcedure = "/dzeroth.messaging.v1.MessagingService/DeleteArchive"
+	// MessagingServicePutBackupProcedure is the fully-qualified name of the MessagingService's
+	// PutBackup RPC.
+	MessagingServicePutBackupProcedure = "/dzeroth.messaging.v1.MessagingService/PutBackup"
+	// MessagingServiceListBackupsProcedure is the fully-qualified name of the MessagingService's
+	// ListBackups RPC.
+	MessagingServiceListBackupsProcedure = "/dzeroth.messaging.v1.MessagingService/ListBackups"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -945,6 +951,11 @@ type MessagingServiceClient interface {
 	// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
 	// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
 	DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error)
+	// Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+	// deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+	PutBackup(context.Context, *connect.Request[v1.PutBackupRequest]) (*connect.Response[v1.PutBackupResponse], error)
+	// The caller's backups, newest first. Rate limit: the messaging read bucket.
+	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -1244,6 +1255,19 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("DeleteArchive")),
 			connect.WithClientOptions(opts...),
 		),
+		putBackup: connect.NewClient[v1.PutBackupRequest, v1.PutBackupResponse](
+			httpClient,
+			baseURL+MessagingServicePutBackupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("PutBackup")),
+			connect.WithClientOptions(opts...),
+		),
+		listBackups: connect.NewClient[v1.ListBackupsRequest, v1.ListBackupsResponse](
+			httpClient,
+			baseURL+MessagingServiceListBackupsProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListBackups")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1294,6 +1318,8 @@ type messagingServiceClient struct {
 	listArchives            *connect.Client[v1.ListArchivesRequest, v1.ListArchivesResponse]
 	getArchiveDownload      *connect.Client[v1.GetArchiveDownloadRequest, v1.GetArchiveDownloadResponse]
 	deleteArchive           *connect.Client[v1.DeleteArchiveRequest, v1.DeleteArchiveResponse]
+	putBackup               *connect.Client[v1.PutBackupRequest, v1.PutBackupResponse]
+	listBackups             *connect.Client[v1.ListBackupsRequest, v1.ListBackupsResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -1519,6 +1545,16 @@ func (c *messagingServiceClient) GetArchiveDownload(ctx context.Context, req *co
 // DeleteArchive calls dzeroth.messaging.v1.MessagingService.DeleteArchive.
 func (c *messagingServiceClient) DeleteArchive(ctx context.Context, req *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error) {
 	return c.deleteArchive.CallUnary(ctx, req)
+}
+
+// PutBackup calls dzeroth.messaging.v1.MessagingService.PutBackup.
+func (c *messagingServiceClient) PutBackup(ctx context.Context, req *connect.Request[v1.PutBackupRequest]) (*connect.Response[v1.PutBackupResponse], error) {
+	return c.putBackup.CallUnary(ctx, req)
+}
+
+// ListBackups calls dzeroth.messaging.v1.MessagingService.ListBackups.
+func (c *messagingServiceClient) ListBackups(ctx context.Context, req *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error) {
+	return c.listBackups.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -2044,6 +2080,11 @@ type MessagingServiceHandler interface {
 	// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
 	// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
 	DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error)
+	// Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+	// deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+	PutBackup(context.Context, *connect.Request[v1.PutBackupRequest]) (*connect.Response[v1.PutBackupResponse], error)
+	// The caller's backups, newest first. Rate limit: the messaging read bucket.
+	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2339,6 +2380,19 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("DeleteArchive")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServicePutBackupHandler := connect.NewUnaryHandler(
+		MessagingServicePutBackupProcedure,
+		svc.PutBackup,
+		connect.WithSchema(messagingServiceMethods.ByName("PutBackup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListBackupsHandler := connect.NewUnaryHandler(
+		MessagingServiceListBackupsProcedure,
+		svc.ListBackups,
+		connect.WithSchema(messagingServiceMethods.ByName("ListBackups")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -2431,6 +2485,10 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceGetArchiveDownloadHandler.ServeHTTP(w, r)
 		case MessagingServiceDeleteArchiveProcedure:
 			messagingServiceDeleteArchiveHandler.ServeHTTP(w, r)
+		case MessagingServicePutBackupProcedure:
+			messagingServicePutBackupHandler.ServeHTTP(w, r)
+		case MessagingServiceListBackupsProcedure:
+			messagingServiceListBackupsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2618,4 +2676,12 @@ func (UnimplementedMessagingServiceHandler) GetArchiveDownload(context.Context, 
 
 func (UnimplementedMessagingServiceHandler) DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.DeleteArchive is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) PutBackup(context.Context, *connect.Request[v1.PutBackupRequest]) (*connect.Response[v1.PutBackupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.PutBackup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListBackups is not implemented"))
 }

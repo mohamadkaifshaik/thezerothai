@@ -288,3 +288,13 @@ func (s *Server) GetArchiveDownload(ctx context.Context, req *connect.Request[me
 func (s *Server) DeleteArchive(ctx context.Context, req *connect.Request[messagingv1.DeleteArchiveRequest]) (*connect.Response[messagingv1.DeleteArchiveResponse], error) {
 	return call(ctx, s.floor, req, s.svc.DeleteArchive)
 }
+
+// PutBackup implements the RPC; the rules are Service.PutBackup (archives.go).
+func (s *Server) PutBackup(ctx context.Context, req *connect.Request[messagingv1.PutBackupRequest]) (*connect.Response[messagingv1.PutBackupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.PutBackup)
+}
+
+// ListBackups implements the RPC; the rules are Service.ListBackups (archives.go).
+func (s *Server) ListBackups(ctx context.Context, req *connect.Request[messagingv1.ListBackupsRequest]) (*connect.Response[messagingv1.ListBackupsResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListBackups)
+}

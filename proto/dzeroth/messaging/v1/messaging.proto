@@ -895,6 +895,21 @@ service MessagingService {
   // Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
   // when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
   rpc DeleteArchive(DeleteArchiveRequest) returns (DeleteArchiveResponse);
+
+  // ---- Encrypted backups (FEATURE_ENCRYPTED_BACKUP, "encrypted_backup"; after messaging) ----
+  // An archive that a device keeps on the server for the caller's next one. Its files go up and down as those of the
+  // archives above, with backup = true (which checks this flag instead of "history_transfer"). header is an
+  // ArchiveHeader sealed under a key made of a recovery code that only the caller has: without the code nobody can open
+  // it, and nobody can help. Each device has one backup, which PutBackup replaces, so a new device never replaces the
+  // backup of a lost one. At most 5 are kept, for 180 days after they were made.
+
+  // Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+  // deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+  rpc PutBackup(PutBackupRequest) returns (PutBackupResponse);
+  // The caller's backups, newest first. Rate limit: the messaging read bucket.
+  rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1886,6 +1901,7 @@ message CreateArchiveUploadRequest {
   uint32 file = 2;
   int64 size_bytes = 3;
   string content_md5 = 4;
+  bool backup = 5;
 }
 
 message CreateArchiveUploadResponse {
@@ -1930,6 +1946,7 @@ message GetArchiveDownloadRequest {
   string archive_id = 1;
   string device_id = 2;
   uint32 file = 3;
+  bool backup = 4;
 }
 
 message GetArchiveDownloadResponse {
@@ -1938,13 +1955,41 @@ message GetArchiveDownloadResponse {
 
 message DeleteArchiveRequest {
   string archive_id = 1;
+  bool backup = 2;
 }
 
 message DeleteArchiveResponse {}
 
+message PutBackupRequest {
+  string archive_id = 1;
+  string device_id = 2;
+  bytes header = 3;
+  uint32 files = 4;
+}
+
+message PutBackupResponse {
+  google.protobuf.Timestamp expires_at = 1;
+}
+
+message ListBackupsRequest {}
+
+message ListBackupsResponse {
+  repeated Backup backups = 1;
+}
+
+message Backup {
+  string archive_id = 1;
+  // The device that made it, which may be gone.
+  string device_id = 2;
+  bytes header = 3;
+  uint32 files = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
 // ---- Inside the encryption of an archive: written and read by the apps only ----
 
-// The plaintext of OfferArchiveRequest.header.
+// The plaintext of OfferArchiveRequest.header, and what is sealed in PutBackupRequest.header.
 message ArchiveHeader {
   uint32 version = 1;
   // Must be the archive's own id: a header cannot be moved to another one.
@@ -1954,6 +1999,8 @@ message ArchiveHeader {
   // The plaintext size of each file, in order.
   repeated int64 file_sizes = 4;
   uint32 messages = 5;
+  // When it was made, by the device that made it: the server cannot pass an old one off as new.
+  int64 created_at_micros = 6;
 }
 
 // The plaintext of the files, one after the other: each record after its size as a varint.

@@ -214,7 +214,7 @@ func TestGroups_EraserFirestore(t *testing.T) {
 	e.tick(time.Minute)
 	e.repo.now = e.now // the eraser stamps updatedAt with the repo's clock; the since token was cut with the test's
 
-	er := NewEraser(e.repo, nil)
+	er := NewEraser(e.repo, nil, nil)
 	var cp []byte
 	for i := 0; ; i++ {
 		next, done, err := er.PurgeUser(context.Background(), alice, cp)
@@ -345,7 +345,15 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 	if _, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(8), Name: "Two", MemberIds: []string{bob}, MlsInit: mlsChange(alice, 0, devOf(bob, 1))}); err != nil {
 		t.Fatal(err)
 	}
-	er := NewEraser(e.repo, nil)
+	// Bob's backup and an offer between his devices go too, their files first.
+	for n, d := range []ArchiveDoc{{Sender: devOf(bob, 1), Files: 2, Backup: true}, {Sender: devOf(bob, 1), Target: devOf(bob, 2), Files: 1}} {
+		d.CreatedAt, d.ExpireAt = time.Now(), time.Now().Add(time.Hour)
+		if err := e.repo.PutArchive(ctx, bob, archiveID(n), d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := &fakeChatMedia{}
+	er := NewEraser(e.repo, files, nil)
 	var cp []byte
 	for i := 0; ; i++ {
 		next, done, err := er.PurgeUser(context.Background(), bob, cp)
@@ -363,6 +371,9 @@ func TestEncryptedGroups_Firestore(t *testing.T) {
 	g, _, err := e.repo.GetGroup(context.Background(), gid)
 	if err != nil || g.isMember(bob) || len(g.PendingDevices) != 1 || g.PendingDevices[0] != devOf(bob, 1) || len(g.Devices[bob]) != 0 {
 		t.Fatalf("group after bob's erasure = %+v, %v; want bob's device pending", g, err)
+	}
+	if left := e.docsIn("users/" + bob + "/messageArchives"); len(left) != 0 || len(files.deleted) != 3 {
+		t.Fatalf("message archives left: %v, files deleted: %v", left, files.deleted)
 	}
 	if left := e.docsIn("users/" + bob + "/groupWelcomes"); len(left) != 0 {
 		t.Errorf("bob's group welcomes left: %d", len(left))

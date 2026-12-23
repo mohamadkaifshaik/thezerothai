@@ -62,17 +62,18 @@ type Purger interface {
 var _ Purger = (*FirestoreRepo)(nil)
 
 type eraser struct {
-	repo Purger
-	log  *slog.Logger
+	repo  Purger
+	log   *slog.Logger
+	files ArchiveFiles
 }
 
 // NewEraser builds the `messaging` step on a Purger. It is never flag-gated: documents outlive the flag (right to
-// delete).
-func NewEraser(repo Purger, log *slog.Logger) Eraser {
+// delete). files (nil: none, the bucket's lifecycle rules take them) deletes the files of the user's message archives.
+func NewEraser(repo Purger, files ArchiveFiles, log *slog.Logger) Eraser {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &eraser{repo: repo, log: log}
+	return &eraser{repo: repo, log: log, files: files}
 }
 
 // PurgeUser implements Eraser: the account-deletion step `messaging`, registered BeforeIdentity after

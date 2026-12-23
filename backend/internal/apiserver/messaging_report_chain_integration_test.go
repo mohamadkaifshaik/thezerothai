@@ -203,7 +203,7 @@ func TestMessageReport_ParticipantMatrixAndOneNotFound(t *testing.T) {
 	e.mutual(t, th.a, d2)
 	gone := e.mustSend(t, d2, th.a, "from the account that is deleted")
 	goneConv := messaging.ConversationID(th.a.uid, d2.uid)
-	er := messaging.NewEraser(repo, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	er := messaging.NewEraser(repo, nil, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	var cp []byte
 	for i := 0; ; i++ {
 		next, done, err := er.PurgeUser(context.Background(), d2.uid, cp)

@@ -509,7 +509,7 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 	if err := apilifecycle.RegisterFollowRequestsLifecycle(l, graph.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := apilifecycle.RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
+	if err := apilifecycle.RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := apilifecycle.RegisterListsLifecycle(l, lists.NewFirestoreRepo(nil, nil, nil), nil, nil, nil); err != nil {

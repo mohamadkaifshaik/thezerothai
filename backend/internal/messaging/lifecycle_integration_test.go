@@ -123,7 +123,7 @@ const (
 // -race) and can outlast the repo's 5 s txTimeout; production absorbs that with exactly this retry. It never touches
 // *testing.T, so it is safe to call from a goroutine; runEraserFor is the strict driver for everything else.
 func (e *itEnv) eraseLikeTheJob(uid string) (absorbed int, err error) {
-	er := NewEraser(e.repo, discardLog())
+	er := NewEraser(e.repo, nil, discardLog())
 	ctx := context.Background()
 	var cp []byte
 	failures := 0
@@ -154,7 +154,7 @@ func (e *itEnv) eraseLikeTheJob(uid string) (absorbed int, err error) {
 // contends. Two accounts erased concurrently use eraseLikeTheJob.
 func (e *itEnv) runEraserFor(uid string) (calls int) {
 	e.t.Helper()
-	er := NewEraser(e.repo, discardLog())
+	er := NewEraser(e.repo, nil, discardLog())
 	ctx := context.Background()
 	var cp []byte
 	for calls < 500 {
@@ -453,7 +453,7 @@ func TestEraser_TombstonesInPagesOf500(t *testing.T) {
 	}
 	ownMsgs := own + theirs - bobMsgs
 
-	er := NewEraser(e.repo, discardLog())
+	er := NewEraser(e.repo, nil, discardLog())
 	var cp []byte
 	// One call tombstones at most one Firestore batch (500 operations), so the checkpoint's running count moves by at
 	// most 500 per call; a call that moves it by 400 or more is a full page.

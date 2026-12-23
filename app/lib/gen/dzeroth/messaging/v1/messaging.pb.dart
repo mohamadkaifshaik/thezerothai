@@ -7597,12 +7597,14 @@ class CreateArchiveUploadRequest extends $pb.GeneratedMessage {
     $core.int? file,
     $fixnum.Int64? sizeBytes,
     $core.String? contentMd5,
+    $core.bool? backup,
   }) {
     final result = CreateArchiveUploadRequest._();
     if (archiveId != null) result.archiveId = archiveId;
     if (file != null) result.file = file;
     if (sizeBytes != null) result.sizeBytes = sizeBytes;
     if (contentMd5 != null) result.contentMd5 = contentMd5;
+    if (backup != null) result.backup = backup;
     return result;
   }
 
@@ -7624,6 +7626,7 @@ class CreateArchiveUploadRequest extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'file', fieldType: $pb.PbFieldType.OU3)
     ..aInt64(3, _omitFieldNames ? '' : 'sizeBytes')
     ..aOS(4, _omitFieldNames ? '' : 'contentMd5')
+    ..aOB(5, _omitFieldNames ? '' : 'backup')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7688,6 +7691,15 @@ class CreateArchiveUploadRequest extends $pb.GeneratedMessage {
   $core.bool hasContentMd5() => $_has(3);
   @$pb.TagNumber(4)
   void clearContentMd5() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get backup => $_getBF(4);
+  @$pb.TagNumber(5)
+  set backup($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBackup() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBackup() => $_clearField(5);
 }
 
 class CreateArchiveUploadResponse extends $pb.GeneratedMessage {
@@ -8186,11 +8198,13 @@ class GetArchiveDownloadRequest extends $pb.GeneratedMessage {
     $core.String? archiveId,
     $core.String? deviceId,
     $core.int? file,
+    $core.bool? backup,
   }) {
     final result = GetArchiveDownloadRequest._();
     if (archiveId != null) result.archiveId = archiveId;
     if (deviceId != null) result.deviceId = deviceId;
     if (file != null) result.file = file;
+    if (backup != null) result.backup = backup;
     return result;
   }
 
@@ -8211,6 +8225,7 @@ class GetArchiveDownloadRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'archiveId')
     ..aOS(2, _omitFieldNames ? '' : 'deviceId')
     ..aI(3, _omitFieldNames ? '' : 'file', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(4, _omitFieldNames ? '' : 'backup')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8265,6 +8280,15 @@ class GetArchiveDownloadRequest extends $pb.GeneratedMessage {
   $core.bool hasFile() => $_has(2);
   @$pb.TagNumber(3)
   void clearFile() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get backup => $_getBF(3);
+  @$pb.TagNumber(4)
+  set backup($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBackup() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBackup() => $_clearField(4);
 }
 
 class GetArchiveDownloadResponse extends $pb.GeneratedMessage {
@@ -8333,9 +8357,11 @@ class GetArchiveDownloadResponse extends $pb.GeneratedMessage {
 class DeleteArchiveRequest extends $pb.GeneratedMessage {
   factory DeleteArchiveRequest({
     $core.String? archiveId,
+    $core.bool? backup,
   }) {
     final result = DeleteArchiveRequest._();
     if (archiveId != null) result.archiveId = archiveId;
+    if (backup != null) result.backup = backup;
     return result;
   }
 
@@ -8354,6 +8380,7 @@ class DeleteArchiveRequest extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
       createEmptyInstance: DeleteArchiveRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'archiveId')
+    ..aOB(2, _omitFieldNames ? '' : 'backup')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8387,6 +8414,15 @@ class DeleteArchiveRequest extends $pb.GeneratedMessage {
   $core.bool hasArchiveId() => $_has(0);
   @$pb.TagNumber(1)
   void clearArchiveId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get backup => $_getBF(1);
+  @$pb.TagNumber(2)
+  set backup($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBackup() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBackup() => $_clearField(2);
 }
 
 class DeleteArchiveResponse extends $pb.GeneratedMessage {
@@ -8433,7 +8469,383 @@ class DeleteArchiveResponse extends $pb.GeneratedMessage {
   static DeleteArchiveResponse? _defaultInstance;
 }
 
-/// The plaintext of OfferArchiveRequest.header.
+class PutBackupRequest extends $pb.GeneratedMessage {
+  factory PutBackupRequest({
+    $core.String? archiveId,
+    $core.String? deviceId,
+    $core.List<$core.int>? header,
+    $core.int? files,
+  }) {
+    final result = PutBackupRequest._();
+    if (archiveId != null) result.archiveId = archiveId;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (header != null) result.header = header;
+    if (files != null) result.files = files;
+    return result;
+  }
+
+  PutBackupRequest._();
+
+  factory PutBackupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PutBackupRequest()..mergeFromBuffer(data, registry);
+  factory PutBackupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PutBackupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PutBackupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: PutBackupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'archiveId')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceId')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'header', $pb.PbFieldType.OY)
+    ..aI(4, _omitFieldNames ? '' : 'files', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PutBackupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PutBackupRequest copyWith(void Function(PutBackupRequest) updates) =>
+      super.copyWith((message) => updates(message as PutBackupRequest))
+          as PutBackupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PutBackupRequest() / PutBackupRequest.new instead')
+  static PutBackupRequest create() => PutBackupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PutBackupRequest._();
+  @$core.override
+  PutBackupRequest createEmptyInstance() => PutBackupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PutBackupRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PutBackupRequest>(
+          PutBackupRequest.$_createMessage);
+  static PutBackupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get archiveId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set archiveId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasArchiveId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearArchiveId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get deviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get header => $_getN(2);
+  @$pb.TagNumber(3)
+  set header($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeader() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeader() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get files => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set files($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFiles() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFiles() => $_clearField(4);
+}
+
+class PutBackupResponse extends $pb.GeneratedMessage {
+  factory PutBackupResponse({
+    $0.Timestamp? expiresAt,
+  }) {
+    final result = PutBackupResponse._();
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  PutBackupResponse._();
+
+  factory PutBackupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PutBackupResponse()..mergeFromBuffer(data, registry);
+  factory PutBackupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PutBackupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PutBackupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: PutBackupResponse.$_createMessage)
+    ..aOM<$0.Timestamp>(1, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PutBackupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PutBackupResponse copyWith(void Function(PutBackupResponse) updates) =>
+      super.copyWith((message) => updates(message as PutBackupResponse))
+          as PutBackupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PutBackupResponse() / PutBackupResponse.new instead')
+  static PutBackupResponse create() => PutBackupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PutBackupResponse._();
+  @$core.override
+  PutBackupResponse createEmptyInstance() => PutBackupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PutBackupResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PutBackupResponse>(
+          PutBackupResponse.$_createMessage);
+  static PutBackupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.Timestamp get expiresAt => $_getN(0);
+  @$pb.TagNumber(1)
+  set expiresAt($0.Timestamp value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasExpiresAt() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearExpiresAt() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Timestamp ensureExpiresAt() => $_ensure(0);
+}
+
+class ListBackupsRequest extends $pb.GeneratedMessage {
+  factory ListBackupsRequest() => ListBackupsRequest._();
+
+  ListBackupsRequest._();
+
+  factory ListBackupsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBackupsRequest()..mergeFromBuffer(data, registry);
+  factory ListBackupsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBackupsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListBackupsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListBackupsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBackupsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBackupsRequest copyWith(void Function(ListBackupsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListBackupsRequest))
+          as ListBackupsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListBackupsRequest() / ListBackupsRequest.new instead')
+  static ListBackupsRequest create() => ListBackupsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListBackupsRequest._();
+  @$core.override
+  ListBackupsRequest createEmptyInstance() => ListBackupsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListBackupsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBackupsRequest>(
+          ListBackupsRequest.$_createMessage);
+  static ListBackupsRequest? _defaultInstance;
+}
+
+class ListBackupsResponse extends $pb.GeneratedMessage {
+  factory ListBackupsResponse({
+    $core.Iterable<Backup>? backups,
+  }) {
+    final result = ListBackupsResponse._();
+    if (backups != null) result.backups.addAll(backups);
+    return result;
+  }
+
+  ListBackupsResponse._();
+
+  factory ListBackupsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBackupsResponse()..mergeFromBuffer(data, registry);
+  factory ListBackupsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBackupsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListBackupsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListBackupsResponse.$_createMessage)
+    ..pPM<Backup>(1, _omitFieldNames ? '' : 'backups',
+        subBuilder: Backup.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBackupsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBackupsResponse copyWith(void Function(ListBackupsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListBackupsResponse))
+          as ListBackupsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListBackupsResponse() / ListBackupsResponse.new instead')
+  static ListBackupsResponse create() => ListBackupsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListBackupsResponse._();
+  @$core.override
+  ListBackupsResponse createEmptyInstance() => ListBackupsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListBackupsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBackupsResponse>(
+          ListBackupsResponse.$_createMessage);
+  static ListBackupsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Backup> get backups => $_getList(0);
+}
+
+class Backup extends $pb.GeneratedMessage {
+  factory Backup({
+    $core.String? archiveId,
+    $core.String? deviceId,
+    $core.List<$core.int>? header,
+    $core.int? files,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? expiresAt,
+  }) {
+    final result = Backup._();
+    if (archiveId != null) result.archiveId = archiveId;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (header != null) result.header = header;
+    if (files != null) result.files = files;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  Backup._();
+
+  factory Backup.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Backup()..mergeFromBuffer(data, registry);
+  factory Backup.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Backup()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Backup',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: Backup.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'archiveId')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceId')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'header', $pb.PbFieldType.OY)
+    ..aI(4, _omitFieldNames ? '' : 'files', fieldType: $pb.PbFieldType.OU3)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Backup clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Backup copyWith(void Function(Backup) updates) =>
+      super.copyWith((message) => updates(message as Backup)) as Backup;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Backup() / Backup.new instead')
+  static Backup create() => Backup._();
+  static $pb.GeneratedMessage $_createMessage() => Backup._();
+  @$core.override
+  Backup createEmptyInstance() => Backup._();
+  @$core.pragma('dart2js:noInline')
+  static Backup getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Backup>(Backup.$_createMessage);
+  static Backup? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get archiveId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set archiveId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasArchiveId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearArchiveId() => $_clearField(1);
+
+  /// The device that made it, which may be gone.
+  @$pb.TagNumber(2)
+  $core.String get deviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get header => $_getN(2);
+  @$pb.TagNumber(3)
+  set header($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeader() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeader() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get files => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set files($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFiles() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFiles() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $0.Timestamp get createdAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set createdAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCreatedAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCreatedAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureCreatedAt() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $0.Timestamp get expiresAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set expiresAt($0.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.Timestamp ensureExpiresAt() => $_ensure(5);
+}
+
+/// The plaintext of OfferArchiveRequest.header, and what is sealed in PutBackupRequest.header.
 class ArchiveHeader extends $pb.GeneratedMessage {
   factory ArchiveHeader({
     $core.int? version,
@@ -8441,6 +8853,7 @@ class ArchiveHeader extends $pb.GeneratedMessage {
     $core.List<$core.int>? key,
     $core.Iterable<$fixnum.Int64>? fileSizes,
     $core.int? messages,
+    $fixnum.Int64? createdAtMicros,
   }) {
     final result = ArchiveHeader._();
     if (version != null) result.version = version;
@@ -8448,6 +8861,7 @@ class ArchiveHeader extends $pb.GeneratedMessage {
     if (key != null) result.key = key;
     if (fileSizes != null) result.fileSizes.addAll(fileSizes);
     if (messages != null) result.messages = messages;
+    if (createdAtMicros != null) result.createdAtMicros = createdAtMicros;
     return result;
   }
 
@@ -8472,6 +8886,7 @@ class ArchiveHeader extends $pb.GeneratedMessage {
     ..p<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'fileSizes', $pb.PbFieldType.K6)
     ..aI(5, _omitFieldNames ? '' : 'messages', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(6, _omitFieldNames ? '' : 'createdAtMicros')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8537,6 +8952,16 @@ class ArchiveHeader extends $pb.GeneratedMessage {
   $core.bool hasMessages() => $_has(4);
   @$pb.TagNumber(5)
   void clearMessages() => $_clearField(5);
+
+  /// When it was made, by the device that made it: the server cannot pass an old one off as new.
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get createdAtMicros => $_getI64(5);
+  @$pb.TagNumber(6)
+  set createdAtMicros($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCreatedAtMicros() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCreatedAtMicros() => $_clearField(6);
 }
 
 /// The plaintext of the files, one after the other: each record after its size as a varint.
@@ -12065,6 +12490,19 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, DeleteArchiveRequest request) =>
       _client.invoke<DeleteArchiveResponse>(ctx, 'MessagingService',
           'DeleteArchive', request, DeleteArchiveResponse());
+
+  /// Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+  /// deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+  $async.Future<PutBackupResponse> putBackup(
+          $pb.ClientContext? ctx, PutBackupRequest request) =>
+      _client.invoke<PutBackupResponse>(
+          ctx, 'MessagingService', 'PutBackup', request, PutBackupResponse());
+
+  /// The caller's backups, newest first. Rate limit: the messaging read bucket.
+  $async.Future<ListBackupsResponse> listBackups(
+          $pb.ClientContext? ctx, ListBackupsRequest request) =>
+      _client.invoke<ListBackupsResponse>(ctx, 'MessagingService',
+          'ListBackups', request, ListBackupsResponse());
 }
 
 const $core.bool _omitFieldNames =

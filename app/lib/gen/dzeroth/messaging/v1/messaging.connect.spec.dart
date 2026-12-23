@@ -811,4 +811,22 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.DeleteArchiveRequest.new,
     dzerothmessagingv1messaging.DeleteArchiveResponse.new,
   );
+
+  /// Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+  /// deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+  static const putBackup = connect.Spec(
+    '/$name/PutBackup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.PutBackupRequest.new,
+    dzerothmessagingv1messaging.PutBackupResponse.new,
+  );
+
+  /// The caller's backups, newest first. Rate limit: the messaging read bucket.
+  static const listBackups = connect.Spec(
+    '/$name/ListBackups',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListBackupsRequest.new,
+    dzerothmessagingv1messaging.ListBackupsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
 }

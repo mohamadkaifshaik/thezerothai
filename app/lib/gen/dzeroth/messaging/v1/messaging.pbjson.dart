@@ -2285,15 +2285,16 @@ const CreateArchiveUploadRequest$json = {
     {'1': 'file', '3': 2, '4': 1, '5': 13, '10': 'file'},
     {'1': 'size_bytes', '3': 3, '4': 1, '5': 3, '10': 'sizeBytes'},
     {'1': 'content_md5', '3': 4, '4': 1, '5': 9, '10': 'contentMd5'},
+    {'1': 'backup', '3': 5, '4': 1, '5': 8, '10': 'backup'},
   ],
 };
 
 /// Descriptor for `CreateArchiveUploadRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List createArchiveUploadRequestDescriptor =
-    $convert.base64Decode(
-        'ChpDcmVhdGVBcmNoaXZlVXBsb2FkUmVxdWVzdBIdCgphcmNoaXZlX2lkGAEgASgJUglhcmNoaX'
-        'ZlSWQSEgoEZmlsZRgCIAEoDVIEZmlsZRIdCgpzaXplX2J5dGVzGAMgASgDUglzaXplQnl0ZXMS'
-        'HwoLY29udGVudF9tZDUYBCABKAlSCmNvbnRlbnRNZDU=');
+final $typed_data.Uint8List createArchiveUploadRequestDescriptor = $convert.base64Decode(
+    'ChpDcmVhdGVBcmNoaXZlVXBsb2FkUmVxdWVzdBIdCgphcmNoaXZlX2lkGAEgASgJUglhcmNoaX'
+    'ZlSWQSEgoEZmlsZRgCIAEoDVIEZmlsZRIdCgpzaXplX2J5dGVzGAMgASgDUglzaXplQnl0ZXMS'
+    'HwoLY29udGVudF9tZDUYBCABKAlSCmNvbnRlbnRNZDUSFgoGYmFja3VwGAUgASgIUgZiYWNrdX'
+    'A=');
 
 @$core.Deprecated('Use createArchiveUploadResponseDescriptor instead')
 const CreateArchiveUploadResponse$json = {
@@ -2436,14 +2437,15 @@ const GetArchiveDownloadRequest$json = {
     {'1': 'archive_id', '3': 1, '4': 1, '5': 9, '10': 'archiveId'},
     {'1': 'device_id', '3': 2, '4': 1, '5': 9, '10': 'deviceId'},
     {'1': 'file', '3': 3, '4': 1, '5': 13, '10': 'file'},
+    {'1': 'backup', '3': 4, '4': 1, '5': 8, '10': 'backup'},
   ],
 };
 
 /// Descriptor for `GetArchiveDownloadRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getArchiveDownloadRequestDescriptor =
-    $convert.base64Decode(
-        'ChlHZXRBcmNoaXZlRG93bmxvYWRSZXF1ZXN0Eh0KCmFyY2hpdmVfaWQYASABKAlSCWFyY2hpdm'
-        'VJZBIbCglkZXZpY2VfaWQYAiABKAlSCGRldmljZUlkEhIKBGZpbGUYAyABKA1SBGZpbGU=');
+final $typed_data.Uint8List getArchiveDownloadRequestDescriptor = $convert.base64Decode(
+    'ChlHZXRBcmNoaXZlRG93bmxvYWRSZXF1ZXN0Eh0KCmFyY2hpdmVfaWQYASABKAlSCWFyY2hpdm'
+    'VJZBIbCglkZXZpY2VfaWQYAiABKAlSCGRldmljZUlkEhIKBGZpbGUYAyABKA1SBGZpbGUSFgoG'
+    'YmFja3VwGAQgASgIUgZiYWNrdXA=');
 
 @$core.Deprecated('Use getArchiveDownloadResponseDescriptor instead')
 const GetArchiveDownloadResponse$json = {
@@ -2463,12 +2465,14 @@ const DeleteArchiveRequest$json = {
   '1': 'DeleteArchiveRequest',
   '2': [
     {'1': 'archive_id', '3': 1, '4': 1, '5': 9, '10': 'archiveId'},
+    {'1': 'backup', '3': 2, '4': 1, '5': 8, '10': 'backup'},
   ],
 };
 
 /// Descriptor for `DeleteArchiveRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List deleteArchiveRequestDescriptor = $convert.base64Decode(
-    'ChREZWxldGVBcmNoaXZlUmVxdWVzdBIdCgphcmNoaXZlX2lkGAEgASgJUglhcmNoaXZlSWQ=');
+    'ChREZWxldGVBcmNoaXZlUmVxdWVzdBIdCgphcmNoaXZlX2lkGAEgASgJUglhcmNoaXZlSWQSFg'
+    'oGYmFja3VwGAIgASgIUgZiYWNrdXA=');
 
 @$core.Deprecated('Use deleteArchiveResponseDescriptor instead')
 const DeleteArchiveResponse$json = {
@@ -2479,6 +2483,107 @@ const DeleteArchiveResponse$json = {
 final $typed_data.Uint8List deleteArchiveResponseDescriptor =
     $convert.base64Decode('ChVEZWxldGVBcmNoaXZlUmVzcG9uc2U=');
 
+@$core.Deprecated('Use putBackupRequestDescriptor instead')
+const PutBackupRequest$json = {
+  '1': 'PutBackupRequest',
+  '2': [
+    {'1': 'archive_id', '3': 1, '4': 1, '5': 9, '10': 'archiveId'},
+    {'1': 'device_id', '3': 2, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'header', '3': 3, '4': 1, '5': 12, '10': 'header'},
+    {'1': 'files', '3': 4, '4': 1, '5': 13, '10': 'files'},
+  ],
+};
+
+/// Descriptor for `PutBackupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List putBackupRequestDescriptor = $convert.base64Decode(
+    'ChBQdXRCYWNrdXBSZXF1ZXN0Eh0KCmFyY2hpdmVfaWQYASABKAlSCWFyY2hpdmVJZBIbCglkZX'
+    'ZpY2VfaWQYAiABKAlSCGRldmljZUlkEhYKBmhlYWRlchgDIAEoDFIGaGVhZGVyEhQKBWZpbGVz'
+    'GAQgASgNUgVmaWxlcw==');
+
+@$core.Deprecated('Use putBackupResponseDescriptor instead')
+const PutBackupResponse$json = {
+  '1': 'PutBackupResponse',
+  '2': [
+    {
+      '1': 'expires_at',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+  ],
+};
+
+/// Descriptor for `PutBackupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List putBackupResponseDescriptor = $convert.base64Decode(
+    'ChFQdXRCYWNrdXBSZXNwb25zZRI5CgpleHBpcmVzX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYn'
+    'VmLlRpbWVzdGFtcFIJZXhwaXJlc0F0');
+
+@$core.Deprecated('Use listBackupsRequestDescriptor instead')
+const ListBackupsRequest$json = {
+  '1': 'ListBackupsRequest',
+};
+
+/// Descriptor for `ListBackupsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBackupsRequestDescriptor =
+    $convert.base64Decode('ChJMaXN0QmFja3Vwc1JlcXVlc3Q=');
+
+@$core.Deprecated('Use listBackupsResponseDescriptor instead')
+const ListBackupsResponse$json = {
+  '1': 'ListBackupsResponse',
+  '2': [
+    {
+      '1': 'backups',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Backup',
+      '10': 'backups'
+    },
+  ],
+};
+
+/// Descriptor for `ListBackupsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBackupsResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0QmFja3Vwc1Jlc3BvbnNlEjYKB2JhY2t1cHMYASADKAsyHC5kemVyb3RoLm1lc3NhZ2'
+    'luZy52MS5CYWNrdXBSB2JhY2t1cHM=');
+
+@$core.Deprecated('Use backupDescriptor instead')
+const Backup$json = {
+  '1': 'Backup',
+  '2': [
+    {'1': 'archive_id', '3': 1, '4': 1, '5': 9, '10': 'archiveId'},
+    {'1': 'device_id', '3': 2, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'header', '3': 3, '4': 1, '5': 12, '10': 'header'},
+    {'1': 'files', '3': 4, '4': 1, '5': 13, '10': 'files'},
+    {
+      '1': 'created_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'expires_at',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+  ],
+};
+
+/// Descriptor for `Backup`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List backupDescriptor = $convert.base64Decode(
+    'CgZCYWNrdXASHQoKYXJjaGl2ZV9pZBgBIAEoCVIJYXJjaGl2ZUlkEhsKCWRldmljZV9pZBgCIA'
+    'EoCVIIZGV2aWNlSWQSFgoGaGVhZGVyGAMgASgMUgZoZWFkZXISFAoFZmlsZXMYBCABKA1SBWZp'
+    'bGVzEjkKCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcm'
+    'VhdGVkQXQSOQoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBS'
+    'CWV4cGlyZXNBdA==');
+
 @$core.Deprecated('Use archiveHeaderDescriptor instead')
 const ArchiveHeader$json = {
   '1': 'ArchiveHeader',
@@ -2488,6 +2593,7 @@ const ArchiveHeader$json = {
     {'1': 'key', '3': 3, '4': 1, '5': 12, '10': 'key'},
     {'1': 'file_sizes', '3': 4, '4': 3, '5': 3, '10': 'fileSizes'},
     {'1': 'messages', '3': 5, '4': 1, '5': 13, '10': 'messages'},
+    {'1': 'created_at_micros', '3': 6, '4': 1, '5': 3, '10': 'createdAtMicros'},
   ],
 };
 
@@ -2495,7 +2601,8 @@ const ArchiveHeader$json = {
 final $typed_data.Uint8List archiveHeaderDescriptor = $convert.base64Decode(
     'Cg1BcmNoaXZlSGVhZGVyEhgKB3ZlcnNpb24YASABKA1SB3ZlcnNpb24SHQoKYXJjaGl2ZV9pZB'
     'gCIAEoCVIJYXJjaGl2ZUlkEhAKA2tleRgDIAEoDFIDa2V5Eh0KCmZpbGVfc2l6ZXMYBCADKANS'
-    'CWZpbGVTaXplcxIaCghtZXNzYWdlcxgFIAEoDVIIbWVzc2FnZXM=');
+    'CWZpbGVTaXplcxIaCghtZXNzYWdlcxgFIAEoDVIIbWVzc2FnZXMSKgoRY3JlYXRlZF9hdF9taW'
+    'Nyb3MYBiABKANSD2NyZWF0ZWRBdE1pY3Jvcw==');
 
 @$core.Deprecated('Use archivedMessageDescriptor instead')
 const ArchivedMessage$json = {
@@ -3412,6 +3519,17 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.DeleteArchiveRequest',
       '3': '.dzeroth.messaging.v1.DeleteArchiveResponse'
     },
+    {
+      '1': 'PutBackup',
+      '2': '.dzeroth.messaging.v1.PutBackupRequest',
+      '3': '.dzeroth.messaging.v1.PutBackupResponse'
+    },
+    {
+      '1': 'ListBackups',
+      '2': '.dzeroth.messaging.v1.ListBackupsRequest',
+      '3': '.dzeroth.messaging.v1.ListBackupsResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -3584,6 +3702,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       GetArchiveDownloadResponse$json,
   '.dzeroth.messaging.v1.DeleteArchiveRequest': DeleteArchiveRequest$json,
   '.dzeroth.messaging.v1.DeleteArchiveResponse': DeleteArchiveResponse$json,
+  '.dzeroth.messaging.v1.PutBackupRequest': PutBackupRequest$json,
+  '.dzeroth.messaging.v1.PutBackupResponse': PutBackupResponse$json,
+  '.dzeroth.messaging.v1.ListBackupsRequest': ListBackupsRequest$json,
+  '.dzeroth.messaging.v1.ListBackupsResponse': ListBackupsResponse$json,
+  '.dzeroth.messaging.v1.Backup': Backup$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -3682,4 +3805,8 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'FnaW5nLnYxLkdldEFyY2hpdmVEb3dubG9hZFJlcXVlc3QaMC5kemVyb3RoLm1lc3NhZ2luZy52'
     'MS5HZXRBcmNoaXZlRG93bmxvYWRSZXNwb25zZSIDkAIBEmgKDURlbGV0ZUFyY2hpdmUSKi5kem'
     'Vyb3RoLm1lc3NhZ2luZy52MS5EZWxldGVBcmNoaXZlUmVxdWVzdBorLmR6ZXJvdGgubWVzc2Fn'
-    'aW5nLnYxLkRlbGV0ZUFyY2hpdmVSZXNwb25zZQ==');
+    'aW5nLnYxLkRlbGV0ZUFyY2hpdmVSZXNwb25zZRJcCglQdXRCYWNrdXASJi5kemVyb3RoLm1lc3'
+    'NhZ2luZy52MS5QdXRCYWNrdXBSZXF1ZXN0GicuZHplcm90aC5tZXNzYWdpbmcudjEuUHV0QmFj'
+    'a3VwUmVzcG9uc2USZwoLTGlzdEJhY2t1cHMSKC5kemVyb3RoLm1lc3NhZ2luZy52MS5MaXN0Qm'
+    'Fja3Vwc1JlcXVlc3QaKS5kemVyb3RoLm1lc3NhZ2luZy52MS5MaXN0QmFja3Vwc1Jlc3BvbnNl'
+    'IgOQAgE=');

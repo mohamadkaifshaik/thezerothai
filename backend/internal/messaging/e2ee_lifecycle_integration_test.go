@@ -214,7 +214,7 @@ func TestEraser_CommitRecordsAndWelcomesInPages(t *testing.T) {
 		}
 	}
 
-	er := NewEraser(e.repo, discardLog())
+	er := NewEraser(e.repo, nil, discardLog())
 	run := func(uid string) (calls int, maxCommitStep, maxWelcomeStep int, final Checkpoint) {
 		var cp []byte
 		var prev Checkpoint

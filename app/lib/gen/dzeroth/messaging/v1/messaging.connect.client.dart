@@ -1243,4 +1243,41 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Keeps an uploaded backup as the one of device_id (an active device of the caller, VALIDATION "device_id"), and
+  /// deletes the one it replaces. header 1-8192 bytes, files 1-64. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.PutBackupResponse> putBackup(
+    dzerothmessagingv1messaging.PutBackupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.putBackup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The caller's backups, newest first. Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.ListBackupsResponse> listBackups(
+    dzerothmessagingv1messaging.ListBackupsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listBackups,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

@@ -94,6 +94,7 @@ import '../features/messages/data/video/device_chat_video_picker.dart';
 import '../features/messages/domain/chat_media_sends.dart';
 import '../features/messages/domain/chat_videos.dart';
 import '../features/messages/domain/voice_messages.dart';
+import '../features/messages/domain/history/message_backup.dart';
 import '../features/messages/domain/history/message_history.dart';
 import 'chat_media_wiring.dart';
 import '../features/messages/presentation/bloc/conversations_session.dart';
@@ -210,6 +211,7 @@ class AppWidget extends StatefulWidget {
     this.groupChats,
     this.chatMedia,
     this.messageHistory,
+    this.messageBackup,
     this.e2eeFlagApplied,
     this.flagsRefresh,
   });
@@ -245,6 +247,7 @@ class AppWidget extends StatefulWidget {
 
   /// Where encrypted messages can be kept.
   final MessageHistory? messageHistory;
+  final MessageBackup? messageBackup;
 
   final AuthBloc authBloc;
   final OnboardingBloc onboardingBloc;
@@ -1358,6 +1361,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.messagingRepository),
         if (widget.groupChats != null)
           RepositoryProvider<GroupChats>.value(value: widget.groupChats!),
+        if (widget.messageBackup case final backup?)
+          RepositoryProvider<MessageBackup>.value(value: backup),
         if (widget.messageHistory case final history?)
           RepositoryProvider<MessageHistory>.value(value: history),
         if (widget.chatMedia case final media?) ...[

@@ -52,6 +52,7 @@
 	featureTimerChoices, err := flags.LoadSpec("TIMER_CHOICES", "timer_choices", flags.Off)
 	featureGroupsLarge, err := flags.LoadSpec("GROUPS_LARGE", "groups_large", flags.Off)
 	featureHistoryTransfer, err := flags.LoadSpec("HISTORY_TRANSFER", "history_transfer", flags.Off)
+	featureEncryptedBackup, err := flags.LoadSpec("ENCRYPTED_BACKUP", "encrypted_backup", flags.Off)
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	featureDeviceHold, err := flags.LoadSpec("DEVICE_HOLD", "device_hold", flags.Off)
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)

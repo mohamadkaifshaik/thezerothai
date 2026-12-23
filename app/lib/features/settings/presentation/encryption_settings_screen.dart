@@ -25,7 +25,9 @@ import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../messages/domain/history/message_backup.dart';
 import '../../messages/domain/history/message_history.dart';
+import '../../messages/presentation/history/message_backup_sheet.dart';
 import '../../messages/presentation/history/message_history_sheet.dart';
 import '../../messages/domain/e2ee/device/encryption_access.dart';
 import '../../messages/presentation/e2ee/connected_encryption_status_card.dart';
@@ -176,6 +178,29 @@ class _EncryptionPage extends StatelessWidget {
                     const EncryptionSettingsHero(),
                   if (devices)
                     _DevicesSection(port: port, now: now, phone: phone),
+                  if (devices &&
+                      featureEnabledSnapshot(context, kFeatureEncryptedBackup))
+                    if (context.read<MessageBackup?>() case final backup?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
+                        child: SettingsGroup(
+                          rows: [
+                            SettingsRow(
+                              icon: Icons.backup_outlined,
+                              title: kBackupTitle,
+                              subtitle:
+                                  'Have your messages back if you lose this '
+                                  'device',
+                              onTap: () => showMessageBackup(
+                                context,
+                                backup: backup,
+                                onUnexpectedError: context
+                                    .read<UnexpectedErrorReporter?>(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   if (phone && devices && !status.offersReset)
                     const EncryptionSettingsTroubleshooting(),
                   if (phone && (!devices || hasCard)) const _AboutGroup(),

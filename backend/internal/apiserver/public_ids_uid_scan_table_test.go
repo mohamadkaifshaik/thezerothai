@@ -717,6 +717,16 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.DeleteArchiveRequest{ArchiveId: "0123456789abcdef0123456789abcdef"}
 			}},
+		messagingv1connect.MessagingServicePutBackupProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "encrypted_backup is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.PutBackupRequest{ArchiveId: "0123456789abcdef0123456789abcdef", DeviceId: uidScanKeyDevice, Header: []byte("h"), Files: 1}
+			}},
+		messagingv1connect.MessagingServiceListBackupsProcedure: {Phase: uidScanRead, Want: "any",
+			Why: "encrypted_backup is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.ListBackupsRequest{}
+			}},
 		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			d := "Scan group description"
 			return &messagingv1.UpdateGroupSettingsRequest{IdempotencyKey: uidScanKey("grpsettings"), GroupId: w.Group, Description: &d}

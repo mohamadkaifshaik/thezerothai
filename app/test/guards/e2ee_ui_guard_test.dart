@@ -1997,6 +1997,10 @@ void main() {
           'the group state store (data) writes through the session',
       'lib/app/message_history_wiring.dart':
           'hands the session to the message history between devices',
+      'lib/features/messages/domain/history/archive_shipping.dart':
+          'reads the messages of an archive and stores the ones in it',
+      'lib/features/messages/domain/history/message_backup.dart':
+          'keeps the recovery code of the backup in the vault',
       'lib/features/messages/domain/history/message_history.dart':
           'reads the messages to send and stores the ones it takes',
       'lib/app/message_index_wiring.dart':

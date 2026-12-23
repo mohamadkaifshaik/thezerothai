@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:fixnum/fixnum.dart' show Int64;
-
 import '../../../../core/crypto/crypto_engine.dart';
 import '../../../../core/crypto/crypto_types.dart';
 import '../../../../core/vault/secure_vault.dart';
@@ -11,7 +9,7 @@ import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../e2ee/device/device_directory.dart';
 import '../e2ee/membership/group_claims.dart';
-import 'archived_messages.dart';
+import 'archive_shipping.dart';
 import 'message_archive.dart';
 
 /// The wire name of FEATURE_HISTORY_TRANSFER.
@@ -110,6 +108,12 @@ class MessageHistory {
     this._onStored,
   });
 
+  late final _shipping = ArchiveShipping(
+    session: _session,
+    engine: _engine,
+    now: _now,
+  );
+
   final VaultSession _session;
   final CryptoEngine Function() _engine;
   final ArchiveApi _api;
@@ -187,40 +191,16 @@ class MessageHistory {
     final engine = _engine();
     // First, so that a device that can't take it costs no upload.
     final package = await _packageOf(peer, me);
-    final archiveId = [
-      for (final b in await engine.randomBytes(16))
-        b.toRadixString(16).padLeft(2, '0'),
-    ].join();
-    final key = await engine.randomBytes(32);
-
-    final sizes = <int>[];
-    var messages = 0;
-    Future<void> upload(Uint8List file) async {
-      _same(vault);
-      final n = sizes.length;
-      await _api.upload(
+    final archiveId = await _shipping.newId();
+    final contents = await _trusted(
+      () => _shipping.pack(
+        vault,
         archiveId,
-        n,
-        await sealArchiveFile(engine, key, archiveId, n, file),
-      );
-      sizes.add(file.length);
-    }
-
-    final packer = ArchivePacker();
-    await for (final m in archivableMessages(
-      vault,
-      now: _now,
-      onConversation: (done, of) => onProgress?.call(done / of * 0.95),
-    )) {
-      final full = packer.add(m);
-      messages++;
-      if (full == null) continue;
-      await upload(full);
-      // Half a gigabyte of text. The rest stays on this device.
-      if (sizes.length == kArchiveFilesMax - 1) break;
-    }
-    if (packer.finish() case final rest?) await upload(rest);
-    if (messages == 0) {
+        upload: (file, sealed) => _api.upload(archiveId, file, sealed),
+        onProgress: onProgress,
+      ),
+    );
+    if (contents == null) {
       onProgress?.call(1);
       return 0;
     }
@@ -234,15 +214,8 @@ class MessageHistory {
     final header = await engine.encrypt(
       state,
       await engine.confirmCommit(state, commit.groupState),
-      pb.ArchiveHeader(
-        version: kArchiveVersion,
-        archiveId: archiveId,
-        key: key,
-        fileSizes: [for (final s in sizes) Int64(s)],
-        messages: messages,
-      ).writeToBuffer(),
+      contents.writeToBuffer(),
     );
-    _same(vault);
     await _api.offer(
       pb.OfferArchiveRequest(
         archiveId: archiveId,
@@ -250,16 +223,20 @@ class MessageHistory {
         targetDeviceId: peer.deviceId,
         welcome: commit.welcome,
         header: header.ciphertext,
-        files: sizes.length,
+        files: contents.fileSizes.length,
       ),
     );
     onProgress?.call(1);
-    return messages;
+    return contents.messages;
   }
 
-  /// The vault is still that of the person who asked.
-  void _same(SecureVault vault) {
-    if (!identical(_session.vault, vault)) {
+  /// [ship], with what may go wrong with an archive as a [HistoryException].
+  static Future<T> _trusted<T>(Future<T> Function() ship) async {
+    try {
+      return await ship();
+    } on ArchiveException {
+      throw const HistoryException(HistoryFailure.notTrusted);
+    } on ArchiveInterrupted {
       throw const HistoryException(HistoryFailure.notReady);
     }
   }
@@ -314,49 +291,17 @@ class MessageHistory {
   }) async {
     final vault = _vault();
     final (me, _) = await _own(vault);
-    final engine = _engine();
     final header = await _headerOf(peer, archive, me);
     final id = archive.archiveId;
-    final sizes = [for (final s in header.fileSizes) s.toInt()];
-    var added = 0;
-    for (final (file, size) in sizes.indexed) {
-      onProgress?.call(file / sizes.length);
-      final Uint8List plain;
-      try {
-        plain = await openArchiveFile(
-          engine,
-          Uint8List.fromList(header.key),
-          id,
-          file,
-          size,
-          await _api.download(id, me, file, maxBytes: sealedArchiveSize(size)),
-        );
-      } on ArchiveException {
-        throw const HistoryException(HistoryFailure.notTrusted);
-      } on MlsException catch (e) {
-        if (e.code != MlsErrorCode.badInput) rethrow;
-        throw const HistoryException(HistoryFailure.notTrusted);
-      }
-      final batch = <pb.ArchivedMessage>[];
-      Future<void> store() async {
-        _same(vault);
-        added += await _session.runWrite(
-          (v) => storeArchived(v, batch, now: _now()),
-        );
-        batch.clear();
-      }
-
-      try {
-        for (final m in unpackArchive(plain)) {
-          batch.add(m);
-          if (batch.length == kArchivePage) await store();
-        }
-      } on ArchiveException {
-        throw const HistoryException(HistoryFailure.notTrusted);
-      }
-      if (batch.isNotEmpty) await store();
-    }
-    onProgress?.call(1);
+    final added = await _trusted(
+      () => _shipping.unpack(
+        vault,
+        header,
+        download: (file, maxBytes) =>
+            _api.download(id, me, file, maxBytes: maxBytes),
+        onProgress: onProgress,
+      ),
+    );
     if (added > 0) _onStored?.call();
     await dismiss(archive);
     return added;
@@ -369,42 +314,44 @@ class MessageHistory {
     HistoryPeer peer,
     pb.Archive archive,
     String me,
-  ) => _session.runWrite((vault) async {
-    final id = archive.archiveId;
-    final kept = await vault.setting(_settingOf(id));
-    if (kept != null) return _checked(kept, id, archive.files);
-    final engine = _engine();
-    return vault.transaction((tx) async {
-      final (_, state) = await _own(vault);
-      final JoinResult joined;
-      final ProcessResult opened;
-      try {
-        joined = await engine.joinFromWelcome(
-          state,
-          Uint8List.fromList(archive.welcome),
-        );
-        await _onlyUs(engine, joined, peer, me);
-        opened = await engine.process(
-          joined.deviceState,
-          joined.groupState,
-          Uint8List.fromList(archive.header),
-        );
-      } on MlsException catch (e) {
-        if (e.code != MlsErrorCode.badInput) rethrow;
-        throw const HistoryException(HistoryFailure.spent);
-      }
-      final event = opened.event;
-      if (event is! MlsMessageEvent ||
-          utf8.decode(event.senderDeviceId, allowMalformed: true) !=
-              peer.deviceId) {
-        throw const HistoryException(HistoryFailure.notTrusted);
-      }
-      final header = _checked(event.plaintext, id, archive.files);
-      await tx.putDeviceState(joined.deviceState);
-      await tx.putSetting(_settingOf(id), event.plaintext);
-      return header;
-    });
-  });
+  ) => _trusted(
+    () => _session.runWrite((vault) async {
+      final id = archive.archiveId;
+      final kept = await vault.setting(_settingOf(id));
+      if (kept != null) return checkedArchiveHeader(kept, id, archive.files);
+      final engine = _engine();
+      return vault.transaction((tx) async {
+        final (_, state) = await _own(vault);
+        final JoinResult joined;
+        final ProcessResult opened;
+        try {
+          joined = await engine.joinFromWelcome(
+            state,
+            Uint8List.fromList(archive.welcome),
+          );
+          await _onlyUs(engine, joined, peer, me);
+          opened = await engine.process(
+            joined.deviceState,
+            joined.groupState,
+            Uint8List.fromList(archive.header),
+          );
+        } on MlsException catch (e) {
+          if (e.code != MlsErrorCode.badInput) rethrow;
+          throw const HistoryException(HistoryFailure.spent);
+        }
+        final event = opened.event;
+        if (event is! MlsMessageEvent ||
+            utf8.decode(event.senderDeviceId, allowMalformed: true) !=
+                peer.deviceId) {
+          throw const HistoryException(HistoryFailure.notTrusted);
+        }
+        final header = checkedArchiveHeader(event.plaintext, id, archive.files);
+        await tx.putDeviceState(joined.deviceState);
+        await tx.putSetting(_settingOf(id), event.plaintext);
+        return header;
+      });
+    }),
+  );
 
   /// The group holds exactly this device and the one whose code was compared,
   /// with the key of that code.
@@ -424,23 +371,6 @@ class MessageHistory {
         !_equal(keys[peer.deviceId], peer.key)) {
       throw const HistoryException(HistoryFailure.notTrusted);
     }
-  }
-
-  static pb.ArchiveHeader _checked(Uint8List bytes, String id, int files) {
-    try {
-      final h = pb.ArchiveHeader.fromBuffer(bytes);
-      if (h.version == kArchiveVersion &&
-          h.archiveId == id &&
-          h.key.length == 32 &&
-          h.fileSizes.length == files &&
-          files <= kArchiveFilesMax &&
-          h.fileSizes.every((s) => s > Int64.ZERO && s <= kArchiveFileBytes)) {
-        return h;
-      }
-    } on Object {
-      // Below.
-    }
-    throw const HistoryException(HistoryFailure.notTrusted);
   }
 
   static bool _equal(Uint8List? a, Uint8List b) {

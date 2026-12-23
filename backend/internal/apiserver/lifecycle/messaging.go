@@ -45,15 +45,15 @@ func (s messagesSection) WriteSectionPage(ctx context.Context, uid string, check
 }
 
 // MessagingEraserStep is the messaging step (step "messaging"): BeforeIdentity, after follow_requests.
-func MessagingEraserStep(repo *messaging.FirestoreRepo, log *slog.Logger) identity.StepEraser {
-	return messagingStep{messaging.NewEraser(repo, log)}
+func MessagingEraserStep(repo *messaging.FirestoreRepo, files messaging.ArchiveFiles, log *slog.Logger) identity.StepEraser {
+	return messagingStep{messaging.NewEraser(repo, files, log)}
 }
 
 // RegisterMessagingLifecycle registers the messaging step and the messages export section on l. Call it after
 // RegisterFollowRequestsLifecycle (Lifecycle always runs the identity step last). handles resolves the peers' current
 // handles for the export (identity.Directory); social is the caller-side graph (graph.Service) that tells it which peers blocked the caller.
-func RegisterMessagingLifecycle(l *identity.Lifecycle, repo *messaging.FirestoreRepo, handles messaging.HandleSource, social messaging.Social, log *slog.Logger) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, MessagingEraserStep(repo, log)); err != nil {
+func RegisterMessagingLifecycle(l *identity.Lifecycle, repo *messaging.FirestoreRepo, handles messaging.HandleSource, social messaging.Social, files messaging.ArchiveFiles, log *slog.Logger) error {
+	if err := l.RegisterEraser(identity.BeforeIdentity, MessagingEraserStep(repo, files, log)); err != nil {
 		return err
 	}
 	return l.RegisterExportSection(messagesSection{messaging.NewExporter(repo, handles, social)})

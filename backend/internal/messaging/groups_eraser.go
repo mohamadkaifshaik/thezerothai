@@ -60,7 +60,19 @@ func (e *eraser) groupStep(ctx context.Context, uid string, cp Checkpoint) (Chec
 			if err != nil {
 				return cp, false, err
 			}
-			// With them the offers of message archives, which hold the keys of their files.
+			// With them the message archives, files first: a backup would outlive the account by months. One a call.
+			if ar, ok := e.repo.(ArchiveRepo); ok && e.files != nil {
+				rows, err := ar.ListArchives(ctx, uid)
+				if err != nil {
+					return cp, false, err
+				}
+				if len(rows) > 0 {
+					if err := deleteArchiveFiles(ctx, e.files, uid, rows[0]); err != nil {
+						return cp, false, err
+					}
+					return cp, false, ar.DeleteArchive(ctx, uid, rows[0].ID)
+				}
+			}
 			archives, more, err := gp.DeleteArchivesPage(ctx, uid)
 			if err != nil {
 				return cp, false, err
