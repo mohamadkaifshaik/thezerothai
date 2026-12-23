@@ -202,14 +202,14 @@ void main() {
       expect(mediaPageCount(tester), 3);
     });
 
-    testWidgets('a list card has the same row and the same rule', (
+    testWidgets('a list card has the same row, always with its dots', (
       tester,
     ) async {
       await pumpCard(tester, 3, '', focal: false);
       expect(_current, findsOneWidget);
       expect(mediaPageCount(tester), 3);
       await pumpCard(tester, 3, 'caption', focal: false);
-      expect(_current, findsNothing);
+      expect(_current, findsOneWidget);
       expect(find.byType(ListView), findsOneWidget);
     });
 

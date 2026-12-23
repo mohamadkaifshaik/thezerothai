@@ -126,7 +126,7 @@ class _AuthorLine extends StatelessWidget {
         : homeReferenceStyle || replyReferenceStyle
         ? AppTextStyles.dzBody(theme).copyWith(color: muted)
         : theme.textTheme.bodyMedium?.copyWith(color: muted);
-    return Row(
+    return FairRow(
       crossAxisAlignment: homeReferenceStyle || replyReferenceStyle
           ? CrossAxisAlignment.baseline
           : CrossAxisAlignment.center,

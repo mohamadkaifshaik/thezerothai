@@ -214,8 +214,8 @@ abstract final class AppIconSize {
   /// around it (`AppTapArea`), without changing the layout.
   static const double actionTarget = 44;
 
-  /// The spread rows' boxes (DzPost, ZPhotoViewer: 48 x 48), and the boxes
-  /// of the distributed row on tablet and desktop.
+  /// The spread rows' boxes (DzPost, ZPhotoViewer: 48 x 48), and an opened
+  /// post's and its replies' on tablet and desktop.
   static const double actionTargetSpread = 48;
   static const double actionSidePadding = 10;
 
@@ -392,10 +392,6 @@ abstract final class AppSize {
 
   /// The gap between tiles in the media row.
   static const double postMediaRowGap = 4;
-
-  /// iOS keeps this much of the screen's left edge free for the system back
-  /// swipe: a bled media row starts its scroll area here, not at the edge.
-  static const double iosBackSwipeEdge = 20;
 
   /// The article card in a feed: a 16:9 cover over the text on a phone;
   /// from [articleCardWideWidth] the cover moves to the start (4:3, this

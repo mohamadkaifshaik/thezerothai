@@ -493,7 +493,6 @@ class _ProfilePostsState extends State<_ProfilePosts> {
 
                   Widget feed({required bool pinCovered}) => TimelineFeedView(
                     nested: true,
-                    homeReferenceStyle: true,
                     fillViewport: page.fillViewport,
                     // Media tab: responsive square media grid (3 cols on phone,
                     // 4 cols on tablet/desktop); falls back to post rows when

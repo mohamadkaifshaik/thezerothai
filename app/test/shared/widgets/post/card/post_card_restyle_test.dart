@@ -23,10 +23,10 @@ import '../../../../support/fixtures/poll_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// The post card restyle (R1): the `.post` geometry of the approved designs
-/// (42 dp avatar, a 12 dp gap, 20 dp gutters on phones and 16 dp from 600 up),
-/// the `.acts` row (Reply, Repost, Like, Bookmark, Share spread across at most
-/// 440 dp; no fourth count while view counts have no backend), the 20 dp
+/// The post in a list, the same at every width: a 40 dp avatar after a 16 dp
+/// gutter, the body under it, Reply, Repost and Like together at the start
+/// and Save and Share at the end (no fourth count while view counts have no
+/// backend), the 20 dp
 /// media and quote radius, and the opened post's wide header (56 dp avatar,
 /// 21 sp text from 600 up).
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200, 1440];
@@ -80,10 +80,8 @@ Future<void> _pump(
 void main() {
   group('list card geometry', () {
     for (final width in _widths) {
-      testWidgets('at $width the avatar is 42 dp after a '
-          '${width < 600 ? 20 : 16} dp gutter, the body under it', (
-        tester,
-      ) async {
+      testWidgets('at $width the avatar is 40 dp after a '
+          '16 dp gutter, the body under it', (tester) async {
         await _pump(
           tester,
           PostCard(
@@ -94,12 +92,9 @@ void main() {
           width: width,
         );
 
-        final gutter = width < 600 ? 20.0 : 16.0;
         final avatar = tester.getRect(find.byType(AppAvatar));
-        expect(avatar.size, const Size.square(AppSize.avatarPost));
-        // The 42 dp circle is centred in its 48 dp tap box.
-        expect(avatar.left, closeTo(gutter + 3, 0.5));
-        expect(postCardGutter(width), gutter);
+        expect(avatar.size, const Size.square(kFeedPostAvatar));
+        expect(avatar.left, kFeedPostGutter);
         final body = tester.getRect(find.byType(PostRichText));
         // The body starts under the avatar circle, not beside it.
         expect(body.left, closeTo(avatar.left, 0.5));
@@ -119,7 +114,7 @@ void main() {
       );
 
       final avatar = tester.getRect(find.byType(AppAvatar));
-      expect(avatar.right, closeTo(360 - 20 - 3, 0.5));
+      expect(avatar.right, 360 - kFeedPostGutter);
       expectNoOverflow(tester);
     });
 
@@ -186,8 +181,9 @@ void main() {
     });
 
     for (final width in const [360.0, 600.0, 1440.0]) {
-      testWidgets('at $width all five actions are spaced across '
-          'the row', (tester) async {
+      testWidgets('at $width three actions start the row, two end it', (
+        tester,
+      ) async {
         await _pump(
           tester,
           PostCard(
@@ -203,27 +199,13 @@ void main() {
           find.ancestor(of: findDz(icon), matching: find.byType(InkResponse)),
         );
         const icons = dzActionIcons;
-        if (width < AppBreakpoints.mobile) {
-          // Phone (DzHome): the row hangs 10 dp into the gutter on each
-          // side; Reply, Repost, Like touch; Save and Share touch at the end.
-          expect(box(icons.first).left, bar.left - 10);
-          for (final i in [1, 2, 4]) {
-            expect(box(icons[i]).left, box(icons[i - 1]).right);
-          }
-          expect(box(icons.last).right, bar.right + 10);
-        } else {
-          // Tablet and desktop keep the distributed row: 48 dp boxes, the
-          // first and last on the edges, equal gaps between them.
-          expect(box(icons.first).left, bar.left);
-          expect(box(icons.last).right, closeTo(bar.right, 0.01));
-          final gaps = [
-            for (var i = 1; i < icons.length; i++)
-              box(icons[i]).left - box(icons[i - 1]).right,
-          ];
-          for (final gap in gaps) {
-            expect(gap, closeTo(gaps.first, 0.5));
-          }
+        // The row hangs 10 dp into the gutter on each side; Reply, Repost,
+        // Like touch; Save and Share touch at the end.
+        expect(box(icons.first).left, bar.left - 10);
+        for (final i in [1, 2, 4]) {
+          expect(box(icons[i]).left, box(icons[i - 1]).right);
         }
+        expect(box(icons.last).right, bar.right + 10);
       });
 
       testWidgets('at $width in RTL the row starts at the right', (
@@ -243,12 +225,8 @@ void main() {
         final bar = tester.getRect(find.byType(PostActionBar));
         final reply = tester.getRect(findDz(DzIcons.reply));
         final share = tester.getRect(findDz(DzIcons.share));
-        if (width < AppBreakpoints.mobile) {
-          // The row's -10 margin puts the reply glyph on the text edge.
-          expect(reply.right, closeTo(bar.right, 0.01));
-        } else {
-          expect(reply.right, lessThan(bar.right));
-        }
+        // The row's -10 margin puts the reply glyph on the text edge.
+        expect(reply.right, closeTo(bar.right, 0.01));
         expect(share.left, lessThan(reply.left));
         expect(bar.right - share.left, lessThanOrEqualTo(bar.width));
       });
@@ -455,8 +433,8 @@ void main() {
               )
               .first,
         );
-        expect(skeleton.width, AppSize.avatarPost);
-        expect(skeleton.left, closeTo(postCardGutter(width) + 3, 0.5));
+        expect(skeleton.width, kFeedPostAvatar);
+        expect(skeleton.left, kFeedPostGutter);
       });
     }
   });

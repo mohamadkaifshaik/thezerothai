@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
@@ -100,7 +101,9 @@ void main() {
     );
 
     expect(find.bySemanticsLabel('Show more'), findsOneWidget);
-    final box = tester.getSize(
+    // Drawn lower; the tap area around it is the target.
+    final box = tapAreaOf(
+      tester,
       find.ancestor(of: find.text('Show more'), matching: find.byType(InkWell)),
     );
     expect(box.height, greaterThanOrEqualTo(48));

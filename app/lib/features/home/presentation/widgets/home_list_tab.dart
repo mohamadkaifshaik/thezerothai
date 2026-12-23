@@ -114,7 +114,6 @@ class _HomeListTabState extends State<HomeListTab> {
               : 'Posts from people on this List will show up here.',
           fillViewport: true,
           showPending: false,
-          homeReferenceStyle: true,
           newPostsPillTop: HomeTopBar.newPostsTop(
             context,
             nested: true,

@@ -834,7 +834,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         },
                         fillViewport: true,
                         showPending: false,
-                        homeReferenceStyle: true,
                         // Under the pinned tab bar.
                         newPostsPillTop:
                             AppTabBar.heightFor(context, style: tabStyle) +

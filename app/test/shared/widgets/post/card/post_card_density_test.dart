@@ -66,15 +66,14 @@ void main() {
     size: const Size(400, 800),
   );
 
-  testWidgets('a one-line list row with actions is 132dp, targets 48dp', (
+  testWidgets('a one-line list row with actions is 128dp, targets 48dp', (
     tester,
   ) async {
     await pumpRow(tester, focal: false);
 
-    // 11 top + 48 author row + 21 text + 44 action row (DzHome's drawn
-    // height; the tap areas still reach 48) + 8 bottom (R1: 136 with a 48 dp
-    // row; before R1 8 + 48 + 20 + 48 + 0 = 124).
-    expect(tester.getSize(find.byType(PostCard)).height, closeTo(132, 1));
+    // 12 top + 40 author row + 8 + 22 text + 44 action row (the drawn
+    // height; the tap areas still reach 48) + 2 bottom.
+    expect(tester.getSize(find.byType(PostCard)).height, closeTo(128, 1));
     // The accessibility node is the 48 dp tap area around the 44 dp box.
     final handle = tester.ensureSemantics();
     expect(
@@ -82,23 +81,22 @@ void main() {
       AppSpacing.minTapTarget,
     );
     handle.dispose();
-    // The avatar circle starts 14dp down, as in the designs (R1: was 12).
+    // The avatar circle starts 12dp down.
     expect(
       tester.getTopLeft(find.byType(CircleAvatar)).dy -
           tester.getTopLeft(find.byType(PostCard)).dy,
-      closeTo(14, 0.5),
+      closeTo(12, 0.5),
     );
     expectNoOverflow(tester);
   });
 
-  testWidgets('without actions: 11dp on top, 4 + 12dp below the text', (
+  testWidgets('without actions: 12dp on top, 4 + 2dp below the text', (
     tester,
   ) async {
     await pumpRow(tester, focal: false, withActions: false);
 
-    // 11 + 48 author row + 21 text + 4 spacer + 12 bottom (R1: was 8 top and
-    // 92 in all).
-    expect(tester.getSize(find.byType(PostCard)).height, closeTo(96, 1));
+    // 12 + 40 author row + 8 + 22 text + 4 spacer + 2 bottom.
+    expect(tester.getSize(find.byType(PostCard)).height, closeTo(88, 1));
     expectNoOverflow(tester);
   });
 

@@ -4,6 +4,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -160,9 +161,21 @@ void main() {
 
   testWidgets('tapping the words "Show more" expands too', (tester) async {
     await pumpCard(tester, _view(long, media: [_image()]));
-    final rect = tester.getRect(inlineText());
     // The control sits at the end of the fourth (last) line.
-    await tester.tapAt(Offset(rect.right - 20, rect.bottom - 8));
+    final paragraph = tester.renderObject<RenderParagraph>(inlineText());
+    final end = paragraph.text
+        .toPlainText(includeSemanticsLabels: false)
+        .length;
+    final words = paragraph
+        .getBoxesForSelection(
+          TextSelection(
+            baseOffset: end - 'Show more'.length,
+            extentOffset: end,
+          ),
+        )
+        .last
+        .toRect();
+    await tester.tapAt(paragraph.localToGlobal(words.center));
     await tester.pump();
     expect(inlineText(), findsNothing);
   });

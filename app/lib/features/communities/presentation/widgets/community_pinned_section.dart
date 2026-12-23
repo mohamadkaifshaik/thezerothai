@@ -47,7 +47,6 @@ class CommunityPinnedSection extends StatelessWidget {
             reportsEnabled: reportsEnabled,
             engagementEnabled: engagementEnabled,
             moderationControl: moderationControl,
-            homeReferenceStyle: true,
           ),
         ],
         const Divider(height: 1),

@@ -93,7 +93,7 @@ void main() {
           .first,
     );
     expect(frame.left, closeTo(avatar.left, 0.5));
-    expect(frame.right, lessThanOrEqualTo(card.right - postCardGutter(400)));
+    expect(frame.right, lessThanOrEqualTo(card.right - kFeedPostGutter));
   });
 
   testWidgets('indentBody keeps the body beside the avatar (thread rail)', (
@@ -136,36 +136,15 @@ void main() {
             greaterThanOrEqualTo(AppSpacing.minTapTarget - 1e-6),
           );
         }
-        final phone = width < AppBreakpoints.mobile;
         final bar = tester.getRect(find.byType(PostActionBar));
-        if (phone) {
-          // One line when the boxes fit, else wrapped only where they must
-          // (these are stress counts: 999, 1.23M, 12.3K). At 1.0x the 360
-          // and 400 dp phones hold them on one line; at 320 the five boxes
-          // (about 316 dp) outrun the 300 dp the row has, so it wraps.
-          final flat = expectCompactRowFlow(
-            bar,
-            boxes,
-            reason: '$width x$scale',
-          );
-          if (scale == 1.0) expect(flat, width >= 360, reason: '$width');
-        } else {
-          // Tablet and desktop: one distributed line, edge to edge.
-          expect(boxes.first.left, bar.left);
-          expect(boxes.last.right, closeTo(bar.right, 0.01));
-          for (var i = 1; i < boxes.length; i++) {
-            expect(boxes[i].top, boxes.first.top, reason: '$width box $i');
-            expect(boxes[i].left, greaterThan(boxes[i - 1].right));
-          }
-        }
+        // One line when the boxes fit, else wrapped only where they must
+        // (these are stress counts: 999, 1.23M, 12.3K). At 1.0x every width
+        // from 360 dp holds them on one line; at 320 the five boxes (about
+        // 316 dp) outrun the 300 dp the row has, so it wraps.
+        final flat = expectCompactRowFlow(bar, boxes, reason: '$width x$scale');
+        if (scale == 1.0) expect(flat, width >= 360, reason: '$width');
         for (final box in boxes) {
-          expect(
-            box.height,
-            closeTo(
-              phone ? AppIconSize.actionTarget : AppSpacing.minTapTarget,
-              1e-6,
-            ),
-          );
+          expect(box.height, closeTo(AppIconSize.actionTarget, 1e-6));
         }
       });
     }
@@ -205,17 +184,15 @@ void main() {
       final boxes = boxesOf(tester, fiveIcons);
       final bar = tester.getRect(find.byType(PostActionBar));
       final avatar = tester.getRect(find.byType(AppAvatar));
-      final phone = width < AppBreakpoints.mobile;
-      if (phone) {
-        // The compact row hangs 10 dp into the gutter on each side, so the
-        // reply glyph sits on the text edge (under the avatar circle).
-        expect(boxes.first.left, bar.left - 10, reason: '$width');
-        expect(icons.first.left, closeTo(avatar.left, 0.5), reason: '$width');
-        expect(boxes.last.right, bar.right + 10, reason: '$width');
-      } else {
-        // Tablet and desktop: distributed, edge-aligned.
-        expect(boxes.first.left, bar.left, reason: '$width');
-        expect(boxes.last.right, bar.right, reason: '$width');
+      // The compact row hangs 10 dp into the gutter on each side, so the
+      // reply glyph sits on the text edge (under the avatar circle).
+      expect(boxes.first.left, bar.left - 10, reason: '$width');
+      expect(icons.first.left, closeTo(avatar.left, 0.5), reason: '$width');
+      expect(boxes.last.right, bar.right + 10, reason: '$width');
+      // Three together at the start, two at the end.
+      expect(boxes[2].left, boxes[1].right, reason: '$width');
+      if (width >= AppBreakpoints.mobile) {
+        expect(boxes[3].left - boxes[2].right, greaterThan(100));
       }
       for (var i = 0; i < 5; i++) {
         final area = tapAreaOf(tester, findDz(fiveIcons[i]));

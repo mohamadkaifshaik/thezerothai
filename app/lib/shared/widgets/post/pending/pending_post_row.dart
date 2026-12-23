@@ -47,7 +47,7 @@ class PendingPostRow extends StatelessWidget {
     final snapshot = author ?? common.AuthorSnapshot();
     final created = createdAt;
     // Under the post body, on the reading side in RTL as well.
-    final bodyStart = postCardGutterOf(context) + kPostAvatarInset;
+    const bodyStart = kFeedPostGutter;
     final row = Opacity(
       opacity: 0.6,
       child: Column(

@@ -44,7 +44,6 @@ class FeedPostRow extends StatelessWidget {
     this.onRelationshipChanged,
     this.pinControl,
     this.moderationControl,
-    this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
     this.listReferenceStyle = false,
   });
@@ -67,7 +66,6 @@ class FeedPostRow extends StatelessWidget {
   /// "Remove from Community" for a community moderator (null: none).
   final PostModerationControl? moderationControl;
 
-  final bool homeReferenceStyle;
   final bool communityReferenceStyle;
   final bool listReferenceStyle;
 
@@ -82,7 +80,6 @@ class FeedPostRow extends StatelessWidget {
     onRelationshipChanged: onRelationshipChanged,
     pinControl: pinControl,
     moderationControl: moderationControl,
-    homeReferenceStyle: homeReferenceStyle,
     communityReferenceStyle: communityReferenceStyle,
     listReferenceStyle: listReferenceStyle,
   );
@@ -91,10 +88,8 @@ class FeedPostRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final divider = Divider(
       height: 1,
-      thickness: homeReferenceStyle || listReferenceStyle ? 1 : null,
-      color:
-          (homeReferenceStyle || listReferenceStyle) &&
-              Theme.of(context).brightness == Brightness.light
+      thickness: 1,
+      color: Theme.of(context).brightness == Brightness.light
           ? AppPalette.lightContainerHighest
           : null,
     );

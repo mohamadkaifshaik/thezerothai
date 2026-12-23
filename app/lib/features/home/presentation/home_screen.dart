@@ -169,7 +169,6 @@ class _FollowingFeed extends StatelessWidget {
           nested: nested,
           scrollViewKey: nested ? const PageStorageKey('home-following') : null,
           retapSignal: context.read<HomeRetapSignal?>(),
-          homeReferenceStyle: true,
           // A Home page can be short (muted and blocked authors are dropped,
           // refill rounds are capped): follow the next page until the view
           // can scroll, or it stalls with nothing to scroll.
