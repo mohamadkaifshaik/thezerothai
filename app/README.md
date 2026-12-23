@@ -259,9 +259,8 @@ attached video to open **Trim**, **Text**, **Captions**, **Cover**, and
 download toggle controls the in-app action. Published media URLs remain public.
 
 The X workflow was verified on the Redmi K20 Pro. Dzeroth verification covered
-Android and web builds, 500 Flutter tests, and the relevant Go suites. A
-device test of the upgraded Dzeroth APK and a live Google transcription test
-remain pending.
+Android and web builds, the Flutter tests, the relevant Go suites, a device test
+of the upgraded Dzeroth APK, and a live Google transcription test.
 
 ### Automatic video captions
 
