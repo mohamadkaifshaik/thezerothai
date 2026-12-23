@@ -58,6 +58,8 @@ import '../../domain/reply_start.dart';
 import '../../domain/reply_audience.dart';
 import '../../domain/viewer_author_snapshot.dart';
 import '../composer/composer_cubit.dart';
+import '../../../../core/widgets/shell/context_pane_slots.dart';
+import 'conversation_people_card.dart';
 import 'thread_cubit.dart';
 import '../composer/reply_sender.dart';
 import 'thread_moderation_cubit.dart';
@@ -73,6 +75,7 @@ part 'thread_footer.dart';
 part 'thread_list.dart';
 part 'thread_replies_section.dart';
 part 'thread_replies.dart';
+part 'thread_reply_box.dart';
 part 'thread_view.dart';
 
 /// `/post/:id` with FEATURE_REPLIES on: the post, its parent/root context
@@ -238,6 +241,7 @@ class ThreadScreen extends StatelessWidget {
         ),
       ],
       child: _ThreadView(
+        postId: postId,
         fallbackBuilder: fallbackBuilder,
         inViewer: inViewer,
         belowPost: belowPost,

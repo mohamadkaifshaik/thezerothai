@@ -547,6 +547,7 @@ class MainShell extends StatelessWidget {
     final sidePaneLocation = split
         ? location
         : _shellTopLocation(context) ?? location;
+    final postPage = _isPostPage(sidePaneLocation);
 
     void goBranchOrPath(int branchIndex, String fallbackPath) {
       final shell = navigationShell;
@@ -757,6 +758,13 @@ class MainShell extends StatelessWidget {
                     isFeatureEnabled(context, kFeatureBeacons))
                   if (context.read<PlansSession?>() case final session?)
                     NextPlansCard(session: session),
+                // Beside a post: plans to join, then (on a desktop) the people
+                // of the conversation, lent by the page.
+                if (postPage && isFeatureEnabled(context, kFeatureBeacons))
+                  if (context.read<PlansSession?>() case final session?)
+                    UpcomingPlansCard(session: session),
+                if (postPage && !tabletLayout)
+                  ContextPaneSlot(location: sidePaneLocation),
                 // The desktop "Happening nearby" hero, on top of the column on
                 // Home, Drafts, Plans and My plans; draws nothing without an answer.
                 if (happeningNearbyOnLocation(sidePaneLocation))
@@ -764,8 +772,9 @@ class MainShell extends StatelessWidget {
                 // "Talked about today": the top 5 trends; draws nothing unless
                 // `search` + `trends` are on and the shared list has rows.
                 // Not beside Explore and its See all pages: they list the
-                // trends themselves.
+                // trends themselves. Not beside a post either.
                 if (exploreEntry &&
+                    !postPage &&
                     !sidePaneLocation.startsWith(AppRouter.explorePath))
                   WhatsHappeningCard(
                     rows: tabletLayout
@@ -785,15 +794,16 @@ class MainShell extends StatelessWidget {
                   ),
                 if (sidePaneLocation == AppRouter.rankingsPath)
                   const ContextPaneSlot(location: AppRouter.rankingsPath),
-                if (!tabletLayout && isFollowSuggestionsEnabled(context))
+                if (!tabletLayout &&
+                    !postPage &&
+                    isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard(
                     title: 'You might like',
                     homeReferenceStyle: true,
                     allowExpand: true,
                     margin: EdgeInsets.only(bottom: AppSpacing.md),
                   ),
-                // The desktop mocks' "Plans near you" (Explore, Post detail, My
-                // plans): the public plans of the hoisted `/plans` list,
+                // The desktop mocks' "Plans near you" (Explore, My plans): the public plans of the hoisted `/plans` list,
                 // with `beacons` on.
                 if (isFeatureEnabled(context, kFeatureBeacons) &&
                     _showsUpcomingPlans(sidePaneLocation))
@@ -881,24 +891,30 @@ String? _shellTopLocation(BuildContext context) {
 
 /// The pages that share a wide tablet with the side column. The others keep
 /// the whole width.
-bool _tabletSideColumn(String location) => _showsNextPlans(location);
+bool _tabletSideColumn(String location) =>
+    _showsNextPlans(location) || _isPostPage(location);
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>
     location == AppRouter.homePath || location == AppRouter.notificationsPath;
 
-/// Where the desktop side column draws the "Upcoming plans" card: Explore, a
-/// post's page (not its photo) and My plans, as the desktop mocks do.
-bool _showsUpcomingPlans(String location) {
-  final segments = [
-    for (final s in Uri.parse(location).pathSegments)
-      if (s.isNotEmpty) s,
-  ];
-  return switch (segments) {
-    ['explore'] || ['post', _] || ['plans', 'mine'] => true,
-    _ => false,
-  };
-}
+/// Where the desktop side column draws the "Upcoming plans" card at its end:
+/// Explore and My plans. Beside a post it comes first.
+bool _showsUpcomingPlans(String location) => switch (_segments(location)) {
+  ['explore'] || ['plans', 'mine'] => true,
+  _ => false,
+};
+
+/// A post's page (not its photo).
+bool _isPostPage(String location) => switch (_segments(location)) {
+  ['post', _] => true,
+  _ => false,
+};
+
+List<String> _segments(String location) => [
+  for (final s in Uri.parse(location).pathSegments)
+    if (s.isNotEmpty) s,
+];
 
 /// Whether [location] is under the viewer's own profile (`/profile/{own
 /// handle}...` or `/u/{own id}...`). Unknown own handle and id: true, so the

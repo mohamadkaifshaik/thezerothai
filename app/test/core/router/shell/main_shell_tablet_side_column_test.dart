@@ -117,6 +117,23 @@ void main() {
     expectNoOverflow(tester);
   });
 
+  testWidgets('beside a post: plans to join, no trends', (tester) async {
+    beacons.public.add(
+      beaconView(
+        startAt: DateTime.now().add(const Duration(days: 2)),
+        title: 'Dosa trail',
+      ),
+    );
+    final rig = await pump(tester, location: '/post/p1');
+    expect(inColumn(find.text('Upcoming plans')), findsOneWidget);
+    expect(inColumn(find.text('Dosa trail')), findsOneWidget);
+    expect(inColumn(find.text('Your next plans')), findsNothing);
+    expect(rig.trendCalls, 0);
+    expect(rig.suggestionCalls, 0);
+    expect(page(tester).width, AppSize.contentMax);
+    expectNoOverflow(tester);
+  });
+
   testWidgets('another page keeps the whole width, Home has it back', (
     tester,
   ) async {

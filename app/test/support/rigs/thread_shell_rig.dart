@@ -11,6 +11,7 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/domain/bookmarks_feature_flag.dart';
@@ -50,7 +51,7 @@ class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
 
-class _MockGraph extends Mock implements GraphRepository {}
+class MockThreadGraph extends Mock implements GraphRepository {}
 
 class _MockEngagement extends Mock implements EngagementRepository {}
 
@@ -220,6 +221,7 @@ class ThreadShellRig {
 
   final List<pb.PostView> thread;
   final posts = MockThreadPosts();
+  final graph = MockThreadGraph();
   late GoRouter router;
 
   /// When set, the reply route shows a "Send reply" button that pops with it
@@ -264,6 +266,8 @@ class ThreadShellRig {
     Brightness brightness = Brightness.light,
     String viewerUserId = 'uid-1',
     ShareLinks? shareLinks,
+    // The plans beside the post.
+    PlansSession? plans,
   }) async {
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -295,9 +299,17 @@ class ThreadShellRig {
     addTearDown(messages.close);
     final pending = PendingPostsCubit();
     addTearDown(pending.close);
-    final graph = _MockGraph();
     when(() => graph.followRequestsUnavailable).thenReturn(false);
     when(() => graph.cached(any())).thenReturn(null);
+    when(() => graph.relationshipsFor(any())).thenAnswer(
+      (call) async => {
+        for (final id in call.positionalArguments.first as List<String>)
+          id: Relationship(
+            userId: id,
+            followState: FollowState.FOLLOW_STATE_NONE,
+          ),
+      },
+    );
     when(() => graph.relationshipFor(any())).thenAnswer(
       (call) async => Relationship(
         userId: call.positionalArguments.first as String,
@@ -335,6 +347,13 @@ class ThreadShellRig {
                 body: Column(
                   children: [
                     Text('Reply target ${state.pathParameters['id']}'),
+                    if (state.extra case final String text)
+                      Text('With: $text'),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => context.pop(),
+                      icon: const Icon(Icons.close),
+                    ),
                     if (replyResult case final result?)
                       TextButton(
                         onPressed: () => context.pop(result),
@@ -358,6 +377,8 @@ class ThreadShellRig {
         providers: [
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<GraphRepository>.value(value: graph),
+          if (plans != null)
+            RepositoryProvider<PlansSession>.value(value: plans),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
         ],
         child: MultiBlocProvider(

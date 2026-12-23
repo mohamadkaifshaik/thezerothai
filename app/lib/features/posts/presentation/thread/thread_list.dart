@@ -40,31 +40,34 @@ class _ThreadBodyState extends State<_ThreadBody> {
       (ThreadCubit c) => c.state.focal?.post.postId,
     );
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final composer = _ReplyComposer(
+    final box = _ReplyBox(
       focusNode: _replyFocus,
       postId: focalId,
       blocked: replyBlocked,
       blockedHint: blockedHint,
-      compact: compact,
+      floating: compact,
     );
     final list = _ThreadList(
       showMedia: widget.showMedia,
       belowPost: widget.belowPost,
       onReply: canReply ? _replyFocus.requestFocus : null,
       // Phones open the reply page (with photo, GIF and the post above); the
-      // docked bar stays for a quick text reply. Wider windows focus the
-      // composer right under the post.
+      // floating box stays for a quick text reply. Wider windows focus the
+      // box right under the post.
       replyOpensComposer: compact,
-      inlineComposer: canReply && !compact ? composer : null,
+      inlineComposer: canReply && !compact ? box : null,
     );
     if (!compact || !canReply) return list;
-    return SafeArea(
-      top: false,
-      child: Column(
-        children: [
-          Expanded(child: list),
-          composer,
-        ],
+    // The scaffold reports the box's height as the page's bottom padding, so
+    // the end of the list scrolls clear of it whatever its height.
+    return Scaffold(
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
+      body: list,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.all(AppSpacing.smd),
+        child: box,
       ),
     );
   }
