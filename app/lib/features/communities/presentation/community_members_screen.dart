@@ -15,10 +15,16 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/format/view_count.dart';
 import '../../graph/data/graph_repository.dart';
@@ -38,10 +44,9 @@ import 'community_moderation_log_screen.dart';
 import 'widgets/community_directory_phone.dart';
 import 'widgets/community_member_actions.dart';
 import 'widgets/community_row.dart';
-import 'widgets/community_search_field.dart';
+import 'widgets/community_search_copy.dart';
 import 'widgets/community_tabs.dart';
 import 'widgets/community_unavailable_view.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// The members search found no one (F36: the search reads only the top 20
@@ -113,20 +118,12 @@ class _ModerationLogLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: TextButton(
+      child: AppPillButton(
+        label: 'View moderation log',
+        variant: AppButtonVariant.text,
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          foregroundColor: context.appColors.accentText,
-          minimumSize: const Size(0, AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          textStyle: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        child: const Text('View moderation log'),
       ),
     );
   }
@@ -314,41 +311,10 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   void _selectTab(int i) {
     final tab = _Tab.values[i];
     setState(() => _tab = tab);
     _search.setScope(_scopeOf(tab));
-  }
-
-  Future<bool> _confirm({
-    required String title,
-    required String body,
-    required String action,
-  }) async {
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true && mounted;
   }
 
   /// [action] on [item], from the tab list [list], or from the search
@@ -409,8 +375,22 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         '@$handle is now the owner.',
       ),
     };
-    if (!await _confirm(title: title, body: body, action: button) ||
-        _moderation.state.isBusy(userId)) {
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: title,
+      message: body,
+      confirmLabel: button,
+      destructive: switch (action) {
+        CommunityMemberAction.unban ||
+        CommunityMemberAction.makeModerator => false,
+        // Only the new owner can undo a handover.
+        CommunityMemberAction.ban ||
+        CommunityMemberAction.removeModerator ||
+        CommunityMemberAction.remove ||
+        CommunityMemberAction.makeOwner => true,
+      },
+    );
+    if (!confirmed || !mounted || _moderation.state.isBusy(userId)) {
       return;
     }
     final leavesList =
@@ -428,7 +408,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       if (removedResult != null) {
         _search.restore(removedResult.$1, removedResult.$2);
       }
-      if (mounted) _say(communitiesErrorMessage(error));
+      if (mounted) showAppSnack(context, communitiesErrorMessage(error));
       return;
     }
     if (!mounted) return;
@@ -460,7 +440,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       setState(() => _viewerRole = CommunityRole.moderator);
       unawaited(_loadViewerRole());
     }
-    _say(done);
+    showAppSnack(context, done);
   }
 
   /// The search field. Once the server said the search is off, nothing.
@@ -470,7 +450,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         buildWhen: (a, b) => a.unavailable != b.unavailable,
         builder: (context, state) => state.unavailable
             ? const SizedBox.shrink()
-            : CommunitySearchField(
+            : AppSearchBox(
                 hint: filled
                     ? switch (_memberCount) {
                         null => 'Search members',
@@ -479,7 +459,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                           'Search ${formatCompactCount(count)} members',
                       }
                     : kSearchMembersHint,
-                filled: filled,
                 label: kSearchMembersLabel,
                 helperFor: (text) =>
                     memberSearchInputOf(text) == MemberSearchInput.tooShort
@@ -487,7 +466,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                     : null,
                 controller: _searchText,
                 onChanged: _search.textChanged,
-                margin: EdgeInsets.zero,
               ),
       );
 
@@ -529,13 +507,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       onProfileTap: userId.isEmpty
           ? null
           : () => context.push(AppRouter.profileByIdPath(userId)),
-      // dz: a 44 dp avatar, 12 dp above and below and 20 dp at the sides.
-      avatarRadius: 22,
-      horizontalInset: 20,
-      verticalInset: AppSpacing.smd,
-      // dz: a 13 sp handle; no hairline under the rows on a phone (the tablet
-      // and desktop designs have one).
-      handleStyle: Theme.of(context).textTheme.bodySmall,
       showDivider: MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile,
       extraAction: badge == null && actions.isEmpty
           ? null
@@ -826,19 +797,16 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
               ? 'moderators'
               : 'members';
           if (state.status == UserListStatus.loadingMore) {
-            return const Center(
-              child: CircularProgressIndicator(strokeWidth: 2),
-            );
+            return const Center(child: AppSpinner(size: AppIconSize.xl));
           }
-          return TextButton(
+          return AppPillButton(
+            label: state.error == null
+                ? 'Load more $label'
+                : "Couldn't load $label. Retry",
+            variant: AppButtonVariant.text,
             onPressed: state.error == null
                 ? cubit.loadMore
                 : cubit.loadFirstPage,
-            child: Text(
-              state.error == null
-                  ? 'Load more $label'
-                  : "Couldn't load $label. Retry",
-            ),
           );
         },
       ),
@@ -912,16 +880,28 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            CommunityDirectoryHeader(
-              name: _communityName.isEmpty ? 'Members' : _communityName,
+            AppBackHeader(
+              title: _communityName.isEmpty ? 'Members' : _communityName,
               onBack: _back,
-              showTabs: moderates,
-              showLog: showLog,
-              onTabChanged: (log) {
-                FocusManager.instance.primaryFocus?.unfocus();
-                setState(() => _showLog = log);
-              },
             ),
+            if (moderates)
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: AppTabBar(
+                  segmented: true,
+                  compactSegments: true,
+                  tabs: const [
+                    AppTab(label: 'Members'),
+                    AppTab(label: 'Moderation log'),
+                  ],
+                  selectedIndex: showLog ? 1 : 0,
+                  semanticLabel: 'Community sections',
+                  onChanged: (index) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _showLog = index == 1);
+                  },
+                ),
+              ),
             if (!showLog && searchOn)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -964,7 +944,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     final searchOn =
         isFeatureEnabled(context, kFeatureCommunities) &&
         isFeatureEnabled(context, kFeatureCommunityMemberSearch);
-    final theme = Theme.of(context);
     // Inside the desktop shell the search is the side column's (the
     // CommunityMembers mock); the controller is the page's, so the text is
     // the same wherever the field is.
@@ -988,36 +967,8 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
-                verticalPadding: AppSpacing.sm,
                 onBack: _back,
-                // The name's line is kept from the first frame (an empty,
-                // unspoken line until GetCommunity answers), so the page does
-                // not move down when it arrives (review item 12).
-                titleContent: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Members',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    ExcludeSemantics(
-                      excluding: _communityName.isEmpty,
-                      child: Text(
-                        _communityName.isEmpty ? ' ' : _communityName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        // dz: 12 w600, muted.
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: context.appColors.secondaryOnRaised,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                subtitle: _communityName,
               ),
               if (searchOn && !searchBeside)
                 Padding(

@@ -30,6 +30,7 @@ import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/fakes/fake_people_source.dart';
 import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -176,7 +177,7 @@ class _Rig {
   }
 }
 
-Finder get _shareButton => find.byTooltip(kSharePlanTitle);
+Finder get _shareButton => find.byUiTooltip(kSharePlanTitle);
 
 Future<void> _openMenu(WidgetTester tester) async {
   await tester.tap(_shareButton);

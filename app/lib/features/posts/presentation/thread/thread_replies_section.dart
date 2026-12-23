@@ -37,9 +37,9 @@ class _PostRepliesSliverState extends State<PostRepliesSliver> {
         switch (state.status) {
           case ThreadStatus.loading:
             return const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: PostListSkeleton(
+                rows: 3,
+                semanticsLabel: 'Loading replies',
               ),
             );
           case ThreadStatus.error:
@@ -180,7 +180,7 @@ class _ReplyPrompt extends StatelessWidget {
     final blocked = blockedHint != null;
     final style = AppTextStyles.dzBody(theme)
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final radius = BorderRadius.circular(22);
+    final radius = BorderRadius.circular(AppRadius.panel);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       child: Row(
@@ -254,12 +254,10 @@ class _RepliesRetry extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          AppPillButton(
+            label: 'Retry',
+            variant: AppButtonVariant.text,
             onPressed: onRetry,
-            child: const Text('Retry'),
           ),
         ],
       ),

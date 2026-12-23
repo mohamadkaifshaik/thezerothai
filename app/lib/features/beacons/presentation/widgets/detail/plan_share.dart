@@ -10,6 +10,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../communities/domain/communities_feature_flag.dart';
 import '../../../../messages/domain/messaging_feature_flag.dart';
 import '../../../../messages/domain/share_post_target.dart';
@@ -137,12 +138,10 @@ class PlanShareButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Builder(
-      builder: (context) => IconButton(
+      builder: (context) => AppIconButton(
+        icon: Icons.ios_share,
         tooltip: kSharePlanTitle,
-        icon: Icon(Icons.ios_share, color: onDark ? AppPalette.pearl : null),
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(AppPlansLayout.heroButton),
-        ),
+        color: onDark ? AppPalette.pearl : null,
         onPressed: () => unawaited(
           showPlanShareMenu(context, view, anchor: targetRectOf(context)),
         ),

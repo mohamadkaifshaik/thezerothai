@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
 /// The R10 UX review's items (Must-fix 1-3, Should-fix 4-11, Nice-to-have
@@ -271,7 +273,9 @@ void main() {
       expect(see, findsOneWidget);
       expect(
         tester
-            .getSize(find.ancestor(of: see, matching: find.byType(TextButton)))
+            .getSize(
+              find.ancestor(of: see, matching: find.byType(AppPillButton)),
+            )
             .height,
         greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );

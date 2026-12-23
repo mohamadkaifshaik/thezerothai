@@ -6,6 +6,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
@@ -40,15 +45,13 @@ class CaseDetailView extends StatelessWidget {
                 null => null,
               };
         if (text == null) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(text)));
+        showAppSnack(context, text);
       },
       builder: (context, state) {
         final detail = state.detail;
         if (detail == null) {
           if (state.loading) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoadingView(label: 'Loading the case');
           }
           return AppErrorView(
             error: state.error!,
@@ -100,12 +103,7 @@ class _Body extends StatelessWidget {
                 style: theme.textTheme.titleMedium,
               ),
             ),
-            if (state.loading || state.busy)
-              const SizedBox(
-                width: AppIconSize.md,
-                height: AppIconSize.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+            if (state.loading || state.busy) const AppSpinner(),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -156,9 +154,9 @@ class _Body extends StatelessWidget {
                 runSpacing: AppSpacing.xs,
                 children: [
                   for (final f in c.linkFlags)
-                    ConsolePill(
+                    AppTintBadge(
                       label: linkFlagLabel(f),
-                      color: context.appColors.warning,
+                      tone: AppTintTone.warning,
                     ),
                 ],
               ),
@@ -253,19 +251,26 @@ class _Actions extends StatelessWidget {
         runSpacing: AppSpacing.sm,
         children: [
           if (canClaim)
-            FilledButton.tonal(
+            AppPillButton(
               key: const ValueKey('case-claim'),
+              label: mine ? 'Renew claim' : 'Claim',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy ? null : cubit.claim,
-              child: Text(mine ? 'Renew claim' : 'Claim'),
             ),
           if (mine) ...[
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('case-release'),
+              label: 'Release',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy ? null : cubit.release,
-              child: const Text('Release'),
             ),
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('case-enforce'),
+              label: 'Enforce on account',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: busy
                   ? null
                   : () async {
@@ -278,10 +283,12 @@ class _Actions extends StatelessWidget {
                         note: choice.note,
                       );
                     },
-              child: const Text('Enforce on account'),
             ),
-            FilledButton(
+            AppPillButton(
               key: const ValueKey('case-resolve'),
+              label: 'Resolve',
+              variant: AppButtonVariant.navy,
+              stretch: true,
               onPressed: busy
                   ? null
                   : () async {
@@ -296,7 +303,6 @@ class _Actions extends StatelessWidget {
                         note: choice.note,
                       );
                     },
-              child: const Text('Resolve'),
             ),
           ],
         ],

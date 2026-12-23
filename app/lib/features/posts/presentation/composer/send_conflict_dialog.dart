@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'composer_cubit.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
@@ -79,8 +80,9 @@ class SendConflictCopy {
 Future<SendConflictChoice?> showSendConflictDialog(
   BuildContext context,
   SendConflict conflict,
-) => showAppMaterialDialog<SendConflictChoice>(
+) => showAppDialog<SendConflictChoice>(
   context: context,
+  maxWidth: AppSize.alertDialogMax,
   builder: (_) => SendConflictDialog(conflict: conflict),
 );
 
@@ -94,58 +96,29 @@ class SendConflictDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    const shape = StadiumBorder();
-    const size = Size.fromHeight(AppSpacing.minTapTarget);
     final copy = SendConflictCopy.of(conflict);
     final again = copy.sendAnywayLabel;
-    return AlertDialog(
-      title: Text(
-        copy.title,
-        style: theme.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+    return AppDialog(
+      title: copy.title,
+      body: Text(copy.body),
+      actions: [
+        AppPillButton(
+          label: 'Keep editing',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
         ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              copy.body,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: size, shape: shape),
-              onPressed: () =>
-                  Navigator.of(context).pop(SendConflictChoice.look),
-              child: Text(copy.lookLabel),
-            ),
-            if (again != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: size,
-                  shape: shape,
-                ),
-                onPressed: () =>
-                    Navigator.of(context).pop(SendConflictChoice.sendAnyway),
-                child: Text(again),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: size, shape: shape),
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Keep editing'),
-            ),
-          ],
+        if (again != null)
+          AppPillButton(
+            label: again,
+            variant: AppButtonVariant.outline,
+            onPressed: () =>
+                Navigator.of(context).pop(SendConflictChoice.sendAnyway),
+          ),
+        AppPillButton(
+          label: copy.lookLabel,
+          onPressed: () => Navigator.of(context).pop(SendConflictChoice.look),
         ),
-      ),
+      ],
     );
   }
 }

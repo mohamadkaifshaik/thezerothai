@@ -27,26 +27,3 @@ String postBodyKey(
       ? body
       : 'p:${policy.value}\u0001$body';
 }
-
-/// The full intent of a CreatePost: [postBodyKey] plus the community, the
-/// quoted post and the plan, each of which is its own request for the server
-/// (the same body with another community is IDEMPOTENCY_KEY_REUSED).
-String postIntentKey({
-  required String text,
-  required List<String> mediaIds,
-  required List<String> altTexts,
-  required ReplyPolicy policy,
-  DraftPoll? poll,
-  String communityId = '',
-  String quoteOfPostId = '',
-  String beaconId = '',
-}) {
-  final body = postBodyKey(text, mediaIds, altTexts, policy, poll);
-  final withCommunity = communityId.isEmpty
-      ? body
-      : 'c:$communityId\u0001$body';
-  final withQuote = quoteOfPostId.isEmpty
-      ? withCommunity
-      : 'q:$quoteOfPostId\u0001$withCommunity';
-  return beaconId.isEmpty ? withQuote : 'b:$beaconId\u0001$withQuote';
-}

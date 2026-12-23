@@ -1,3 +1,6 @@
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/display/app_icon_disc.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -142,7 +145,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                 child: Material(
                   elevation: 6,
                   color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: const ValueKey('foreground-message-banner'),
@@ -165,14 +168,12 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: colors.primaryContainer,
-                            foregroundColor: colors.onPrimaryContainer,
-                            child: Icon(
-                              current.icon ?? Icons.chat_bubble_outline_rounded,
-                              size: 18,
-                            ),
+                          AppIconDisc(
+                            icon:
+                                current.icon ??
+                                Icons.chat_bubble_outline_rounded,
+                            size: 36,
+                            iconSize: 18,
                           ),
                           const SizedBox(width: 12),
                           Expanded(

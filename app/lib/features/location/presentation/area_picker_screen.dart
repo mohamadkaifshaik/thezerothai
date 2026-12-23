@@ -7,6 +7,9 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
 import '../domain/location_copy.dart';
@@ -23,7 +26,7 @@ class AreaPickerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repository = context.read<LocationRepository?>();
     return Scaffold(
-      appBar: AppBar(title: const Text(kLocationPickerTitle)),
+      appBar: const AppPageBar(title: kLocationPickerTitle),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -54,13 +57,8 @@ class _PickerBody extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: TextField(
-            autofocus: false,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: kLocationSearchHint,
-            ),
+          child: AppSearchBox(
+            hint: kLocationSearchHint,
             onChanged: context.read<AreaPickerCubit>().search,
           ),
         ),
@@ -68,7 +66,7 @@ class _PickerBody extends StatelessWidget {
           child: BlocBuilder<AreaPickerCubit, AreaPickerState>(
             builder: (context, state) {
               if (state.load == AreaPickerLoad.loading) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppLoadingView(label: 'Loading areas');
               }
               if (state.load == AreaPickerLoad.failed) {
                 return AppErrorView(

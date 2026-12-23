@@ -5,6 +5,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../bloc/search_results_cubit.dart' show searchErrorToApp;
 import '../search/search_status_views.dart';
 
@@ -141,23 +142,11 @@ class TrendingFooter extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onLoadMore;
 
-  static final ButtonStyle _style = TextButton.styleFrom(
-    minimumSize: const Size(0, AppSpacing.minTapTarget),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(
-          child: SizedBox.square(
-            dimension: AppSpacing.lg,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (pagingFailed) {
       return Semantics(
@@ -174,10 +163,10 @@ class TrendingFooter extends StatelessWidget {
                   ),
                 ),
               Center(
-                child: TextButton(
-                  style: _style,
+                child: AppPillButton(
+                  label: failedLabel,
+                  variant: AppButtonVariant.text,
                   onPressed: onRetry,
-                  child: Text(failedLabel),
                 ),
               ),
             ],
@@ -187,10 +176,10 @@ class TrendingFooter extends StatelessWidget {
     }
     if (stalled) {
       return Center(
-        child: TextButton(
-          style: _style,
+        child: AppPillButton(
+          label: stalledLabel,
+          variant: AppButtonVariant.text,
           onPressed: onLoadMore,
-          child: Text(stalledLabel),
         ),
       );
     }

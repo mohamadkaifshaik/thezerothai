@@ -5,12 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -29,7 +34,7 @@ import 'communities_error_messages.dart';
 import 'widgets/communities_phone.dart';
 import 'widgets/community_join_control.dart';
 import 'widgets/community_row.dart';
-import 'widgets/community_search_field.dart';
+import 'widgets/community_search_copy.dart';
 import 'widgets/community_tabs.dart';
 
 /// The first tab (F23).
@@ -206,9 +211,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     if (community.isPrivate) return _open(community);
     final error = await _cubit.join(community);
     if (error == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
+    showAppSnack(context, communitiesErrorMessage(error));
   }
 
   void _toggleSearch() {
@@ -244,8 +247,6 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   AppBackHeader(
                     title: 'Communities',
                     onBack: _back,
-                    // The rail is the way out.
-                    leading: const SizedBox(width: AppSpacing.sm),
                     actions: [
                       if (state.canCreate)
                         Padding(
@@ -260,6 +261,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                           ),
                         ),
                     ],
+                    showBack: false,
                   ),
                   Expanded(
                     child: RefreshIndicator(
@@ -274,10 +276,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                                 AppSpacing.md,
                                 AppSpacing.xs,
                               ),
-                              child: CommunitySearchField(
+                              child: AppSearchBox(
                                 hint: kSearchCommunitiesHint,
                                 controller: _query,
-                                margin: EdgeInsets.zero,
                               ),
                             ),
                           ),
@@ -324,19 +325,33 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     const horizontal = EdgeInsets.symmetric(horizontal: AppSpacing.md);
     return Column(
       children: [
-        CommunitiesPhoneHeader(
+        AppBackHeader(
+          title: 'Communities',
           onBack: _back,
-          onSearch: _toggleSearch,
-          searching: _showSearch,
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              child: _showSearch
+                  ? AppRoundAction.material(
+                      icon: Icons.close,
+                      tooltip: 'Close search',
+                      onPressed: _toggleSearch,
+                    )
+                  : AppRoundAction(
+                      icon: DzIcons.search,
+                      tooltip: 'Search communities',
+                      onPressed: _toggleSearch,
+                    ),
+            ),
+          ],
         ),
         if (_showSearch)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: CommunitySearchField(
+            child: AppSearchBox(
               hint: kSearchCommunitiesHint,
               controller: _query,
               focusNode: _searchFocus,
-              margin: EdgeInsets.zero,
             ),
           ),
         Expanded(
@@ -381,10 +396,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                         _SortPills(sort: state.sort, onChanged: _setSort),
                         const _PillDivider(),
                         for (final t in CommunityTopic.values)
-                          CommunityTopicPill(
-                            topic: t,
+                          AppFilterPill(
+                            label: t.label,
                             selected: topic == t,
-                            onTap: () => _setCategory(t),
+                            onPressed: () => _setCategory(t),
                           ),
                       ],
                     ),
@@ -555,19 +570,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         note,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(
-                AppSpacing.minTapTarget,
-                AppSpacing.minTapTarget,
-              ),
-            ),
+          child: AppPillButton(
+            label: tab == _Tab.explore
+                ? 'See $n in Explore'
+                : 'See $n in $kMyCommunitiesTitle',
+            variant: AppButtonVariant.text,
             onPressed: () => setState(() => _tab = tab),
-            child: Text(
-              tab == _Tab.explore
-                  ? 'See $n in Explore'
-                  : 'See $n in $kMyCommunitiesTitle',
-            ),
           ),
         ),
       ],
@@ -722,9 +730,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   Future<void> _loadMore() async {
     final error = await _cubit.loadMoreDirectory();
     if (error == null || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
+    showAppSnack(context, communitiesErrorMessage(error));
   }
 
   /// The directory's "Show more" pill while the server has a next page.
@@ -899,10 +905,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
             _SortPills(sort: state.sort, onChanged: _setSort),
             const _PillDivider(),
             for (final t in CommunityTopic.values)
-              CommunityTopicPill(
-                topic: t,
+              AppFilterPill(
+                label: t.label,
                 selected: state.category == t,
-                onTap: () => _setCategory(t),
+                onPressed: () => _setCategory(t),
               ),
           ],
         ),
@@ -964,14 +970,14 @@ class _SortPills extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         for (final s in CommunitiesSort.values)
-          CommunityChoicePill(
+          AppFilterPill(
             key: ValueKey('sort-${s.name}'),
             label: s.label,
-            semanticLabel: s == CommunitiesSort.top
+            semanticsLabel: s == CommunitiesSort.top
                 ? 'Top: most members first'
                 : 'New: newest first',
             selected: s == sort,
-            onTap: () => onChanged(s),
+            onPressed: () => onChanged(s),
           ),
       ],
     ),

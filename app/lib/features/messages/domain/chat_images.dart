@@ -16,10 +16,6 @@ import 'chat_media_store.dart';
 /// The wire name of FEATURE_CHAT_MEDIA (encrypted chat images).
 const kFeatureChatMedia = 'chat_media';
 
-/// Shown when a photo is sent to a chat that is not end-to-end encrypted
-/// (photos go only inside encrypted messages).
-const kPhotosEncryptedOnly = 'Photos can be sent only in encrypted chats.';
-
 /// Said when the server's copy of a file is gone (30 days) and this device has
 /// none.
 const kChatFileExpired = 'This photo has expired.';

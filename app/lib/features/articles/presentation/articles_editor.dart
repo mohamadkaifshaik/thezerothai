@@ -16,32 +16,24 @@ extension _ArticlesEditor on _ArticlesScreenState {
               const Text(
                 'Couldn’t read the local draft. Your device copy is unchanged.',
               ),
-              TextButton(onPressed: () => _load(), child: const Text('Retry')),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
+                onPressed: () => _load(),
+              ),
               if (discard != null)
-                TextButton(
+                AppPillButton(
+                  label: 'Discard local draft',
+                  variant: AppButtonVariant.text,
                   onPressed: () async {
-                    final confirmed = await showAppMaterialDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Discard local draft?'),
-                        content: const Text(
-                          'This permanently removes the unreadable copy from this device.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancel'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Discard'),
-                          ),
-                        ],
-                      ),
+                    final confirmed = await showAppAlertConfirm(
+                      context,
+                      title: 'Discard local draft?',
+                      message: 'This permanently removes the unreadable copy from this device.',
+                      confirmLabel: 'Discard',
+                      destructive: true,
                     );
-                    if (confirmed != true ||
-                        !mounted ||
-                        _blockedDraft != problem) {
+                    if (!confirmed || !mounted || _blockedDraft != problem) {
                       return;
                     }
                     try {
@@ -51,7 +43,6 @@ extension _ArticlesEditor on _ArticlesScreenState {
                     }
                     if (mounted) await _load();
                   },
-                  child: const Text('Discard local draft'),
                 ),
             ],
           ),
@@ -85,17 +76,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
                             MediaQuery.devicePixelRatioOf(context))
                         .round()
                   : null;
-              return CachedNetworkImage(
-                imageUrl: _record!.coverUrl,
-                cacheKey: stableMediaCacheKey(_record!.coverUrl),
-                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                memCacheWidth: px != null && px > 0 ? px : null,
-                fit: BoxFit.cover,
-                placeholder: (_, _) =>
-                    ColoredBox(color: theme.colorScheme.surfaceContainerHigh),
-                errorWidget: (_, _, _) =>
-                    const Center(child: Icon(Icons.broken_image_outlined)),
-              );
+              return AppNetworkImage(_record!.coverUrl, decodeWidth: px);
             },
           )
         : null;
@@ -168,12 +149,15 @@ extension _ArticlesEditor on _ArticlesScreenState {
                     Wrap(
                       children: [
                         if (cover != null)
-                          TextButton(
+                          AppPillButton(
+                            label: 'Replace cover image',
+                            variant: AppButtonVariant.text,
                             onPressed: _coverUploading ? null : () => _cover(),
-                            child: const Text('Replace cover image'),
                           ),
                         if (_coverMediaId != null)
-                          TextButton(
+                          AppPillButton(
+                            label: 'Remove cover image',
+                            variant: AppButtonVariant.text,
                             onPressed: _coverUploading
                                 ? null
                                 : () {
@@ -184,14 +168,14 @@ extension _ArticlesEditor on _ArticlesScreenState {
                                     });
                                     _changed();
                                   },
-                            child: const Text('Remove cover image'),
                           ),
                         if (_coverJob != null && _coverMediaId == null)
-                          TextButton(
+                          AppPillButton(
+                            label: 'Retry cover upload',
+                            variant: AppButtonVariant.text,
                             onPressed: _coverUploading
                                 ? null
                                 : () => _cover(retry: true),
-                            child: const Text('Retry cover upload'),
                           ),
                       ],
                     ),
@@ -208,9 +192,10 @@ extension _ArticlesEditor on _ArticlesScreenState {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          TextButton(
+                          AppPillButton(
+                            label: 'Cancel',
+                            variant: AppButtonVariant.text,
                             onPressed: _cancelCover,
-                            child: const Text('Cancel'),
                           ),
                         ],
                       ),

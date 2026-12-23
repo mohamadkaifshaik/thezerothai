@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/post/card/post_attachment_frame.dart';
 import 'package:dzeroth/core/icons/dz_icon_data.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -395,19 +396,17 @@ void main() {
         ),
       );
 
-      final box = tester.widget<DecoratedBox>(
+      final frame = tester.widget<Material>(
         find
             .descendant(
-              of: find.byType(EmbeddedPostCard),
-              matching: find.byType(DecoratedBox),
+              of: find.byType(PostAttachmentFrame),
+              matching: find.byType(Material),
             )
             .first,
       );
-      final decoration = box.decoration as BoxDecoration;
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(AppRadius.cardSmall),
-      );
+      final shape = frame.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppRadius.cardSmall));
+      expect(shape.side.width, 1);
     });
   });
 

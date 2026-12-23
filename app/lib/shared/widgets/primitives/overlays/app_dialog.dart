@@ -162,7 +162,13 @@ class _AppDialogFrame extends StatelessWidget {
           boxShadow: AppShadows.brand,
           border: dark ? Border.all(color: colors.hairline) : null,
         ),
-        child: ClipRRect(borderRadius: radius, child: child),
+        // A list row or a radio button in the body draws its ink on this.
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
       ),
     );
   }
@@ -178,12 +184,17 @@ class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
     required this.title,
+    this.titleContent,
     this.body,
     this.actions = const [],
     this.eyebrow,
   });
 
   final String title;
+
+  /// Draws the title in its own way (a display headline); [title] is then only
+  /// the dialog's spoken name.
+  final Widget? titleContent;
   final Widget? body;
   final List<Widget> actions;
 
@@ -225,7 +236,9 @@ class AppDialog extends StatelessWidget {
                     ],
                     Semantics(
                       header: true,
-                      child: Text(title, style: theme.textTheme.headlineSmall),
+                      child:
+                          titleContent ??
+                          Text(title, style: theme.textTheme.headlineSmall),
                     ),
                     if (body != null) ...[
                       const SizedBox(height: AppSpacing.md),
@@ -274,7 +287,7 @@ class AppDialog extends StatelessWidget {
 }
 
 /// A confirm dialog: pops `true` on confirm and `false` on cancel (`null` when
-/// dismissed). Use [AppConfirmDialog.show].
+/// dismissed). Use [showAppAlertConfirm].
 ///
 /// A destructive confirm uses the danger button, is announced as an alert
 /// dialog, and its cancel button takes the initial focus so that Enter never
@@ -283,52 +296,24 @@ class AppConfirmDialog extends StatelessWidget {
   const AppConfirmDialog({
     super.key,
     required this.title,
-    required this.message,
+    this.message,
     required this.confirmLabel,
     this.cancelLabel = 'Cancel',
     this.destructive = false,
-    this.eyebrow,
   });
 
   final String title;
-  final String message;
+  final String? message;
   final String confirmLabel;
   final String cancelLabel;
   final bool destructive;
-  final String? eyebrow;
-
-  /// Shows the confirm dialog and resolves to `true` only when confirmed.
-  static Future<bool> show(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required String confirmLabel,
-    String cancelLabel = 'Cancel',
-    bool destructive = false,
-    String? eyebrow,
-  }) async {
-    final confirmed = await showAppDialog<bool>(
-      context: context,
-      destructive: destructive,
-      builder: (_) => AppConfirmDialog(
-        title: title,
-        message: message,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        destructive: destructive,
-        eyebrow: eyebrow,
-      ),
-    );
-    return confirmed ?? false;
-  }
 
   @override
   Widget build(BuildContext context) {
     final navigator = Navigator.of(context);
     return AppDialog(
       title: title,
-      eyebrow: eyebrow,
-      body: Text(message),
+      body: message == null ? null : Text(message!),
       actions: [
         AppPillButton(
           label: cancelLabel,

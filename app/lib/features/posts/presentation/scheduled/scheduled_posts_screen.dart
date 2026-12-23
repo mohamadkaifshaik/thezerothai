@@ -14,6 +14,10 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -83,6 +87,16 @@ class _ScheduledPostsView extends StatelessWidget {
     }
   }
 
+  /// "3 posts", "20+ posts"; null while loading and with none.
+  static String? _count(ScheduledPostsState state) {
+    final count = state.items.length;
+    final ready =
+        state.status == ScheduledPostsStatus.ready ||
+        state.status == ScheduledPostsStatus.loadingMore;
+    if (!ready || count == 0) return null;
+    return state.hasMore ? '$count+ posts' : postsCountText(count);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -92,8 +106,8 @@ class _ScheduledPostsView extends StatelessWidget {
             children: [
               AppBackHeader(
                 title: 'Scheduled posts',
+                subtitle: _count(context.watch<ScheduledPostsCubit>().state),
                 onBack: () => _back(context),
-                titleContent: const _ScheduledTitle(),
               ),
               const Expanded(child: ScheduledPostsBody()),
             ],
@@ -176,7 +190,8 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     }
     if (!mounted) return;
     setState(() => _cancelling = false);
-    _snack(
+    showAppSnack(
+      context,
       [
         if (cancelled > 0)
           cancelled == 1
@@ -214,12 +229,6 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     }
   }
 
-  void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   /// Cancel (after a confirmation) or Dismiss (no confirmation: nothing is
   /// lost) of [item].
   Future<void> _remove(pb.ScheduledPost item) async {
@@ -236,11 +245,14 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
       case ScheduledRemovalOutcome.done:
       // Only Post now answers this; a cancel of a gone item is `done`.
       case ScheduledRemovalOutcome.noLongerScheduled:
-        if (!failed) _snack('Scheduled post cancelled.');
+        if (!failed) showAppSnack(context, 'Scheduled post cancelled.');
       case ScheduledRemovalOutcome.tooLate:
-        _snack('That post was already sent.');
+        showAppSnack(context, 'That post was already sent.');
       case ScheduledRemovalOutcome.failed:
-        _snack(cancelScheduledErrorMessage(result.error!, dismiss: failed));
+        showAppSnack(
+          context,
+          cancelScheduledErrorMessage(result.error!, dismiss: failed),
+        );
     }
   }
 
@@ -260,11 +272,11 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     switch (result.outcome) {
       case ScheduledRemovalOutcome.done:
       case ScheduledRemovalOutcome.tooLate:
-        _snack('Your post is out.');
+        showAppSnack(context, 'Your post is out.');
       case ScheduledRemovalOutcome.noLongerScheduled:
-        _snack('That post is no longer scheduled.');
+        showAppSnack(context, 'That post is no longer scheduled.');
       case ScheduledRemovalOutcome.failed:
-        _snack(postNowScheduledErrorMessage(result.error!));
+        showAppSnack(context, postNowScheduledErrorMessage(result.error!));
     }
   }
 
@@ -280,11 +292,11 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     if (!mounted || outcome == null) return;
     switch (outcome) {
       case ScheduledEditOutcome.saved:
-        _snack('Scheduled post updated.');
+        showAppSnack(context, 'Scheduled post updated.');
       case ScheduledEditOutcome.tooLate:
-        _snack('That post was already sent.');
+        showAppSnack(context, 'That post was already sent.');
       case ScheduledEditOutcome.noLongerScheduled:
-        _snack('That post is no longer scheduled.');
+        showAppSnack(context, 'That post is no longer scheduled.');
       case ScheduledEditOutcome.failed:
         break;
     }
@@ -401,9 +413,10 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
           return [
             SliverToBoxAdapter(
               child: widget.inUnsentPosts
-                  ? const UnsentEmpty(
+                  ? const AppEmptyView(
                       title: kScheduledEmptyTitle,
-                      body: kScheduledEmptyBody,
+                      subtitle: kScheduledEmptyBody,
+                      centered: true,
                     )
                   : const HeadlineMessage(
                       title: kScheduledEmptyTitle,
@@ -478,61 +491,12 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
           ),
           SliverToBoxAdapter(
             child: state.status == ScheduledPostsStatus.loadingMore
-                ? const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Center(
-                      child: SizedBox(
-                        width: AppIconSize.md,
-                        height: AppIconSize.md,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  )
+                ? const AppLoadMoreFooter.loading()
                 : state.notice != null && cubit.noticeFromPaging
                 ? _notice(state, cubit)
                 : const SizedBox(height: AppSpacing.lg),
           ),
         ];
     }
-  }
-}
-
-/// "Scheduled posts" over the count of what is loaded ("2 posts"; "20+
-/// posts" while more pages exist), as in the Scheduled mocks. The count
-/// shows only once the list is in.
-class _ScheduledTitle extends StatelessWidget {
-  const _ScheduledTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final state = context.watch<ScheduledPostsCubit>().state;
-    final ready =
-        state.status == ScheduledPostsStatus.ready ||
-        state.status == ScheduledPostsStatus.loadingMore;
-    final count = state.items.length;
-    final more = state.hasMore ? '+' : '';
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Scheduled posts',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge,
-          ),
-        ),
-        if (ready && count > 0)
-          Text(
-            '$count$more ${count == 1 && more.isEmpty ? 'post' : 'posts'}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
   }
 }

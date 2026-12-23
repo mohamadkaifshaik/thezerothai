@@ -188,7 +188,7 @@ void main() {
           expect(find.text('#tag$i'), findsOneWidget);
         }
         expect(find.text('#tag5'), findsNothing);
-        expect(find.text('6,000 posts'), findsOneWidget);
+        expect(find.text('6K posts'), findsOneWidget);
         expect(find.text('Media'), findsNothing);
         expect(find.byType(ExploreFeedTile), findsNothing);
         // For you never asks for photos: the trends list is its one call, and

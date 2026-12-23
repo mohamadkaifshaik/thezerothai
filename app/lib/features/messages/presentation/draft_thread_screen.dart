@@ -1,4 +1,6 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
+import '../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
@@ -17,7 +19,6 @@ import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../core/vault/vault_status.dart';
-import '../../../shared/widgets/post/card/post_card.dart' show launchPostLink;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/messaging_repository.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -73,7 +74,7 @@ class DraftThreadScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isFeatureEnabled(context, kFeatureMessaging)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Messages')),
+        appBar: const AppPageBar(title: 'Messages'),
         body: const Center(
           child: AppEmptyView(
             icon: Icons.mail_outline,
@@ -359,7 +360,7 @@ class _DraftViewState extends State<_DraftView> {
           lastOfGroup: item.lastOfGroup,
           use24Hour: use24Hour,
           linksEnabled: item.message.mine,
-          onOpenLink: (uri) => unawaited(launchPostLink(uri)),
+          onOpenLink: (uri) => unawaited(openExternalLink(context, uri)),
           onRetry: _retryRow,
           onDiscard: (id) => unawaited(_discardRow(id)),
         );

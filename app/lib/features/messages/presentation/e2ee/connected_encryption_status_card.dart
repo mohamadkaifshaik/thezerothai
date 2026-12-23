@@ -9,6 +9,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../../../auth/presentation/request_sign_out.dart';
@@ -109,19 +110,14 @@ class _ConnectedEncryptionStatusCardState
           final needsUpdate =
               onboarding != null &&
               needsUpdateFor(onboarding.state, kFeatureMessaging);
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  needsUpdate
-                      ? messagingUpdateMessage(messagingUpdateKindFor())
-                      : encryptionErrorMessage(
-                          e is AppException ? e : const UnknownApiException(''),
-                        ),
-                ),
-              ),
-            );
+          showAppSnack(
+            context,
+            needsUpdate
+                ? messagingUpdateMessage(messagingUpdateKindFor())
+                : encryptionErrorMessage(
+                    e is AppException ? e : const UnknownApiException(''),
+                  ),
+          );
         }
       }
     } finally {

@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
 import '../../domain/voice_messages.dart';
@@ -158,29 +160,25 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
             dimension: AppSpacing.minTapTarget,
             child: widget.uploading || _busy
                 ? Center(
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: color,
-                        value: (widget.progress ?? 1) >= 1
-                            ? null
-                            : widget.progress,
-                        semanticsLabel: widget.uploading
-                            ? VoiceCopy.sending
-                            : null,
-                      ),
+                    child: AppSpinner(
+                      size: AppIconSize.lg,
+                      color: color,
+                      value: (widget.progress ?? 1) >= 1
+                          ? null
+                          : widget.progress,
+                      semanticsLabel: widget.uploading
+                          ? VoiceCopy.sending
+                          : null,
                     ),
                   )
-                : IconButton(
+                : AppIconButton(
                     key: VoiceMessageView.playKey,
+                    icon: playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
                     tooltip: playing ? VoiceCopy.pause : VoiceCopy.play,
                     color: color,
                     onPressed: player == null ? null : _toggle,
-                    icon: Icon(
-                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      size: 30,
-                    ),
                   ),
           ),
           Flexible(

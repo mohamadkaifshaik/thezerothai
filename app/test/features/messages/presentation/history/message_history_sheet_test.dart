@@ -11,6 +11,8 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/screen_golden.dart';
 
 /// The sheet of the message history between two devices (messages plan P3.1).
@@ -202,7 +204,7 @@ void main() {
     expect(find.text(kHistoryTitle), findsNothing);
     await row(onHistory: () => opened++);
     expect(
-      tester.getSize(find.widgetWithText(TextButton, kHistoryTitle)).height,
+      tester.getSize(find.widgetWithText(AppPillButton, kHistoryTitle)).height,
       greaterThanOrEqualTo(48),
     );
     await tester.tap(find.text(kHistoryTitle));

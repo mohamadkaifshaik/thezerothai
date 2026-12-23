@@ -8,6 +8,8 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../../shared/widgets/post/media/post_video.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../data/image/photo_gallery.dart';
 import '../../data/upload/media_repository.dart';
@@ -561,11 +563,13 @@ class _AttachmentTileState extends State<AttachmentTile> {
                         videoPath,
                       ) async {
                         if (!context.mounted) return;
-                        await showAppMaterialDialog<void>(
+                        await showAppDialog<void>(
                           context: context,
+                          maxWidth: AppSize.alertDialogMax,
                           builder: (context) {
-                            return AlertDialog(
-                              content: AspectRatio(
+                            return AppDialog(
+                              title: 'Preview',
+                              body: AspectRatio(
                                 aspectRatio:
                                     videoImage.width / videoImage.height,
                                 child: PostVideo(
@@ -576,9 +580,10 @@ class _AttachmentTileState extends State<AttachmentTile> {
                                 ),
                               ),
                               actions: [
-                                TextButton(
+                                AppPillButton(
+                                  label: 'Close',
+                                  variant: AppButtonVariant.outline,
                                   onPressed: () => Navigator.pop(context),
-                                  child: const Text('Close'),
                                 ),
                               ],
                             );
@@ -705,10 +710,7 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (attachment.status) {
       case AttachmentStatus.processing:
-        return const SizedBox.square(
-          dimension: AppIconSize.lg,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        );
+        return const AppSpinner(size: AppIconSize.lg);
       case AttachmentStatus.uploading:
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

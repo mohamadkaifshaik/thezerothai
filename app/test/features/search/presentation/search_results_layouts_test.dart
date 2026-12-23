@@ -21,6 +21,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/fakes/fake_search_repository.dart';
@@ -79,7 +80,7 @@ Finder _preview(String handle) =>
 Finder _peopleRow(String handle) =>
     find.byKey(ValueKey('search-person-u-$handle'));
 
-Finder get _viewAll => find.widgetWithText(TextButton, 'View all');
+Finder get _viewAll => find.widgetWithText(AppPillButton, 'View all');
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(
@@ -181,13 +182,12 @@ void main() {
               phone ? findsNothing : findsOneWidget,
             );
             expect(_peopleCalls(search), 1);
-            // What differs: the compact pill on phones only, and no second
-            // pill in the desktop side column (the page has its own).
+            // No second pill in the desktop side column (the page has its
+            // own).
             final fields = tester
                 .widgetList<AppSearchField>(find.byType(AppSearchField))
                 .toList();
             expect(fields, hasLength(1));
-            expect(fields.single.phoneResults, phone);
             if (desktop) {
               expect(find.text("Talked about today"), findsOneWidget);
             }

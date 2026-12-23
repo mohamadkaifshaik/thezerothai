@@ -1,10 +1,11 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/calendar_day.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../bloc/data_export_cubit.dart';
 
@@ -37,7 +38,6 @@ class DataExportPhone extends StatelessWidget {
     final ink = SettingsPhoneStyle.ink(context);
     final muted = SettingsPhoneStyle.muted(context);
     final accent = context.appColors.accentText;
-    final rule = AppPostDetail.rule(context);
     final phase = state.phase;
     final ready = phase == DataExportPhase.ready;
     final zip = state.export?.isZip ?? zipEnabled;
@@ -80,45 +80,7 @@ class DataExportPhone extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: rule)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 9),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 44,
-                        child: IconButton(
-                          tooltip: 'Back',
-                          onPressed: onBack,
-                          padding: EdgeInsets.zero,
-                          icon: DzIcon(DzIcons.back, size: 22, color: ink),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Download my data',
-                            style: _text(
-                              ink,
-                              22,
-                              26,
-                              weight: FontWeight.w800,
-                            ).copyWith(letterSpacing: -0.4),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            AppBackHeader(title: 'Download my data', onBack: onBack),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -187,29 +149,11 @@ class DataExportPhone extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                 child: Semantics(
                   liveRegion: true,
-                  child: FilledButton(
+                  child: AppPillButton(
+                    label: label,
+                    variant: AppButtonVariant.navy,
+                    size: AppButtonSize.large,
                     onPressed: action,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: context.appColors.strongPillFill,
-                      foregroundColor: SettingsPhoneStyle.isDark(context)
-                          ? context.appColors.strongPillLabel
-                          : AppPalette.white,
-                      disabledBackgroundColor:
-                          context.appColors.disabledPillFill,
-                      disabledForegroundColor:
-                          SettingsPhoneStyle.isDark(context)
-                          ? context.appColors.disabledPillLabel
-                          : AppPalette.text2,
-                      minimumSize: const Size(0, 54),
-                      animationDuration: Duration.zero,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      textStyle: _text(ink, 16, 20, weight: FontWeight.w700),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(label, textAlign: TextAlign.center),
                   ),
                 ),
               ),
@@ -356,7 +300,7 @@ class _ArchiveCard extends StatelessWidget {
     final until = expiresAt;
     final status = until == null
         ? 'Ready'
-        : 'Ready · available until ${DateFormat('d MMM').format(until.toLocal())}';
+        : 'Ready · available until ${formatDay(until)}';
 
     return Semantics(
       liveRegion: true,
@@ -366,7 +310,7 @@ class _ArchiveCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: SettingsPhoneStyle.card(context),
             border: Border.all(color: AppPostDetail.rule(context)),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Row(
             children: [
@@ -378,7 +322,7 @@ class _ArchiveCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: DzIcon(
                   _document,

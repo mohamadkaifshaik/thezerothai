@@ -403,7 +403,7 @@ void main() {
 
     testWidgets('a clean form leaves without asking', (tester) async {
       final router = await openPushed(tester);
-      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
       expect(router.state.uri.path, '/plans');
@@ -415,7 +415,7 @@ void main() {
       final router = await openPushed(tester);
       await tester.enterText(field('Title'), 'Coffee');
       await tester.pump();
-      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));

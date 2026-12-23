@@ -33,7 +33,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
         picture,
         if (loading)
           const Center(
-            child: CircularProgressIndicator(color: AppPalette.white),
+            child: AppSpinner(size: AppIconSize.xl, color: AppPalette.white),
           )
         else if (failed || playing)
           Center(
@@ -69,7 +69,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scrim,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -94,11 +94,12 @@ class _CommunityVideoPlayer extends StatelessWidget {
               padding: EdgeInsets.zero,
               foregroundColor: AppPalette.white,
             ),
-            icon: CircleAvatar(
-              radius: 15,
-              backgroundColor: scrim,
-              foregroundColor: AppPalette.white,
-              child: Icon(muted ? Icons.volume_off : Icons.volume_up, size: 16),
+            icon: AppIconDisc(
+              icon: muted ? Icons.volume_off : Icons.volume_up,
+              size: 30,
+              iconSize: 16,
+              fill: scrim,
+              ink: AppPalette.white,
             ),
           ),
         ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/features/settings/presentation/widgets/own_device_row.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/messages/domain/history/message_backup.dart';
 import 'package:dzeroth/features/messages/domain/history/message_history.dart';
@@ -79,7 +80,11 @@ final _newer = OwnDevice(
   inConversations: true,
 );
 
-Finder _removeButtons() => find.widgetWithText(TextButton, kDeviceRemoveAction);
+/// The rows' own, not the confirmation's.
+Finder _removeButtons() => find.descendant(
+  of: find.byType(OwnDeviceRow),
+  matching: find.widgetWithText(AppPillButton, kDeviceRemoveAction),
+);
 
 Finder _inDialog(String text) => find.descendant(
   of: find.byType(AppConfirmDialog),

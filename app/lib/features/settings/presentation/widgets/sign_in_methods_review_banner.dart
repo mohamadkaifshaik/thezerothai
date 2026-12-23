@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// Banner shown in Settings when `sign_in_methods` is enabled and
 /// `GetMe.sign_in_methods_need_review` is true.
@@ -64,9 +65,10 @@ class SignInMethodsReviewBanner extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: FilledButton.tonal(
+                child: AppPillButton(
+                  label: 'Review sign-in methods',
+                  variant: AppButtonVariant.outline,
                   onPressed: onReview,
-                  child: const Text('Review sign-in methods'),
                 ),
               ),
             ],

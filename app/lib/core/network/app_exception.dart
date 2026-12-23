@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../crypto/mls_pair.dart';
 
+/// What a failed connection says when a screen has nothing more exact to say.
+const kNetworkFailureMessage =
+    'No connection. Check your network and try again.';
+
 /// Typed domain errors the UI branches on. Callers must never pattern-match
 /// on a raw error message string (see `dzeroth.common.v1.ErrorReason`).
 ///

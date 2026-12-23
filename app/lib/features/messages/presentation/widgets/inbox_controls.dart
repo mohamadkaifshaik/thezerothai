@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_shortcuts.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
-import '../../../search/presentation/widgets/search/app_search_field.dart';
+import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import 'message_search_panel.dart' show kMessageSearchHint;
 
 enum InboxFilter {
@@ -43,15 +42,6 @@ class InboxControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final ink = colors.onSurface;
-    final muted = colors.onSurfaceVariant;
-    // The shared 44 dp search pill (the Explore header's look).
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      borderSide: BorderSide.none,
-    );
     final searchMessages = controller.text.trim().isEmpty
         ? null
         : onSearchMessages;
@@ -66,52 +56,17 @@ class InboxControls extends StatelessWidget {
             ),
             // The shell's `/` shortcut focuses the field on screen.
             child: ShellSearchTarget(
-              child: TextField(
+              child: AppSearchBox(
                 controller: controller,
+                hint: 'Search people and groups',
                 onChanged: onQueryChanged,
-                textInputAction: TextInputAction.search,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontSize: AppHeaderTokens.searchFont,
-                  height: 1.2,
-                  color: ink,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Search people and groups',
-                  hintStyle: TextStyle(color: muted),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppSearchField.pillFill(context),
-                  constraints: const BoxConstraints(
-                    minHeight: AppHeaderTokens.searchHeight,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  prefixIconConstraints: const BoxConstraints.tightFor(
-                    width: 40,
-                  ),
-                  prefixIcon: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: DzIcon(
-                        DzIcons.search,
-                        size: AppHeaderTokens.searchIcon,
-                        color: muted,
+                trailing: searchMessages == null
+                    ? null
+                    : AppIconButton(
+                        icon: Icons.manage_search,
+                        tooltip: kMessageSearchHint,
+                        onPressed: searchMessages,
                       ),
-                    ),
-                  ),
-                  suffixIcon: searchMessages == null
-                      ? null
-                      : IconButton(
-                          tooltip: kMessageSearchHint,
-                          onPressed: searchMessages,
-                          icon: const Icon(Icons.manage_search),
-                        ),
-                  border: border,
-                  enabledBorder: border,
-                  focusedBorder: border.copyWith(
-                    borderSide: BorderSide(color: colors.primary),
-                  ),
-                ),
               ),
             ),
           ),
@@ -130,72 +85,6 @@ class InboxControls extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class PhoneInboxRequests extends StatelessWidget {
-  const PhoneInboxRequests({
-    super.key,
-    required this.count,
-    required this.onTap,
-  });
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    return Semantics(
-      label: 'Message requests ($count)',
-      button: true,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: light
-                    ? AppPalette.drawerTileTeal
-                    : theme.colorScheme.surfaceContainerHigh,
-                child: DzIcon(
-                  DzIcons.personAdd,
-                  size: 22,
-                  color: context.appColors.accentText,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'Message requests',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InboxCountBadge(
-                count: count,
-                size: 24,
-                fill: light
-                    ? AppPalette.navy
-                    : theme.colorScheme.primaryContainer,
-                ink: light
-                    ? AppPalette.white
-                    : theme.colorScheme.onPrimaryContainer,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

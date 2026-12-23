@@ -1,7 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -9,7 +7,10 @@ import '../../../../features/onboarding/data/identity_repository.dart';
 import '../../../../features/onboarding/domain/handle_rules.dart';
 import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../format/view_count.dart';
 import '../link_preview/link_preview_metadata.dart';
+import '../link_preview/open_link.dart';
+import 'post_attachment_frame.dart';
 
 const int _kInternalPreviewCacheMax = 128;
 const Duration _kInternalPreviewTtl = Duration(minutes: 5);
@@ -35,19 +36,6 @@ Future<LinkPreviewMetadata?> _cachedInternalPreview(
   });
   _internalPreviewCache[cacheKey] = (now, future);
   return future;
-}
-
-/// Opens an HTTP(S) link in the external browser (a new tab on web).
-Future<bool> launchPostLink(Uri uri) async {
-  try {
-    return await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-      webOnlyWindowName: '_blank',
-    );
-  } catch (_) {
-    return false;
-  }
 }
 
 class PostLinkPreview extends StatefulWidget {
@@ -122,7 +110,7 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
                     : '$name (@${value.handle}) · dzeroth profile';
                 return (
                   title: title,
-                  description: compact ? '' : _profileStats(locale, value),
+                  description: compact ? '' : _profileStats(value),
                 );
               }),
             );
@@ -163,7 +151,6 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
   Widget _preview(BuildContext context, LinkPreviewMetadata? metadata) {
     final uri = widget.uri;
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final handle = _handle;
     final fallback = handle != null
         ? '@$handle · ${widget.compact ? 'profile' : 'dzeroth profile'}'
@@ -174,92 +161,75 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
         ? metadata.title
         : fallback;
     final description = metadata?.description;
-    final radius = BorderRadius.circular(widget.compact ? 12 : 14);
-    final onTap =
-        widget.onTap ??
-        () async {
-          if (await launchPostLink(uri) || !context.mounted) return;
-          ScaffoldMessenger.maybeOf(
-            context,
-          )?.showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-        };
-    final card = Material(
-      color: colors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(
-          color: theme.brightness == Brightness.light
-              ? AppPalette.linkPreviewBorderLight
-              : colors.outlineVariant,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        excludeFromSemantics: widget.semanticLabel != null,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: widget.compact ? 64 : 84,
-                color: AppPalette.navyDeep,
-                alignment: Alignment.center,
-                child: ExcludeSemantics(
-                  child: _appLink
-                      ? Text(
-                          'D0',
-                          style: AppTextStyles.dzMonogram(theme)
-                              .copyWith(fontSize: 22, color: AppPalette.white),
-                        )
-                      : const Icon(Icons.link, color: AppPalette.white),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.compact ? 10 : 12,
-                    vertical: widget.compact ? 8 : 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (title != uri.host) ...[
-                        Text(
-                          uri.host,
-                          style: AppTextStyles.dzFootnote(theme),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+    final onTap = widget.onTap ?? () => openExternalLink(context, uri);
+    final card = PostAttachmentFrame(
+      onTap: onTap,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: widget.compact ? 64 : 84,
+              color: AppPalette.navyDeep,
+              alignment: Alignment.center,
+              child: ExcludeSemantics(
+                child: _appLink
+                    ? Text(
+                        'D0',
+                        style: AppTextStyles.dzMonogram(theme).copyWith(
+                          fontSize: AppFontSize.pageTitle,
+                          color: AppPalette.white,
                         ),
-                        const SizedBox(height: 2),
-                      ],
+                      )
+                    : const Icon(Icons.link, color: AppPalette.white),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.compact ? 10 : 12,
+                  vertical: widget.compact ? 8 : 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (title != uri.host) ...[
                       Text(
-                        title,
-                        style: AppTextStyles.dzButtonS(theme),
-                        maxLines: 2,
+                        uri.host,
+                        style: AppTextStyles.dzFootnote(theme),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (description != null &&
-                          description.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          description,
-                          style: AppTextStyles.dzMeta(theme),
-                          maxLines: widget.compact ? 1 : 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+                      const SizedBox(height: 2),
                     ],
-                  ),
+                    Text(
+                      title,
+                      style: AppTextStyles.dzButtonS(theme),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (description != null &&
+                        description.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        style: AppTextStyles.dzMeta(theme),
+                        maxLines: widget.compact ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
     final label = widget.semanticLabel;
-    if (label == null) return card;
+    if (label == null) {
+      return Semantics(link: true, onTap: onTap, child: card);
+    }
     return Semantics(
       container: true,
       link: true,
@@ -273,11 +243,10 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
     );
   }
 
-  String _profileStats(String locale, identity.Profile profile) {
-    final format = NumberFormat.compact(locale: locale);
+  String _profileStats(identity.Profile profile) {
     final posts = profile.postsCount.toInt();
     final followers = profile.followersCount.toInt();
-    return '${format.format(posts)} ${posts == 1 ? 'post' : 'posts'} · '
-        '${format.format(followers)} ${followers == 1 ? 'follower' : 'followers'}';
+    return '${postsCountText(posts)} · '
+        '${formatCompactCount(followers)} ${followers == 1 ? 'follower' : 'followers'}';
   }
 }

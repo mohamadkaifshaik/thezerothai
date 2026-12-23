@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 
 /// The profile photo on Edit profile. With [onChange] it is a tap target
 /// (48dp minimum, camera badge) that opens the picker; without it (media
@@ -86,11 +87,7 @@ class AvatarEditor extends StatelessWidget {
                 )
               else
                 photo,
-              if (preparing)
-                const SizedBox.square(
-                  dimension: AppIconSize.lg,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+              if (preparing) const AppSpinner(size: AppIconSize.lg),
               if (editable)
                 PositionedDirectional(
                   end: phoneArtboard ? 2 : 0,

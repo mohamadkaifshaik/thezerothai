@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,13 +13,15 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/media/media_prefetch.dart';
 import '../../../../shared/widgets/post/media/post_media.dart'
     show postPhotoHeroTag;
 import '../../../../core/widgets/layout/tablet_layout.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../engagement/domain/engagement_feature_flag.dart';
 import '../../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
 import '../../../media/data/image/viewer_photo_io.dart';
@@ -674,9 +675,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
       await use(bytes);
     } on Object {
       if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not load the photo.')),
-      );
+      messenger.showAppSnack('Could not load the photo.');
     } finally {
       _busy = false;
     }
@@ -728,7 +727,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     } on Object {
       message = 'Could not save the photo to your gallery.';
     }
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showAppSnack(message);
   }
 
   int? _mouseStartPage;
@@ -988,11 +987,11 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
       return item.thumbUrl.isEmpty ||
               VideoLabel.warnings(item.videoLabels).isNotEmpty
           ? const SizedBox.expand()
-          : CachedNetworkImage(
-              imageUrl: item.thumbUrl,
-              cacheKey: stableMediaCacheKey(item.thumbUrl),
-              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+          : AppNetworkImage(
+              item.thumbUrl,
               fit: BoxFit.contain,
+              placeholder: const SizedBox.shrink(),
+              errorBuilder: (_) => const SizedBox.shrink(),
             );
     }
     // Opening a viewer must not silently start an animated GIF.
@@ -1005,20 +1004,17 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
               color: AppColors.onPhotoBackground,
             ),
           )
-        : CachedNetworkImage(
-            imageUrl: url,
-            cacheKey: stableMediaCacheKey(url),
-            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+        : AppNetworkImage(
+            url,
             fit: BoxFit.contain,
-            memCacheWidth: viewerDecodeWidth(
+            decodeWidth: viewerDecodeWidth(
               viewport: MediaQuery.sizeOf(context),
               devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
               width: item.width,
               height: item.height,
             ),
-            placeholder: (_, _) =>
-                const Center(child: CircularProgressIndicator()),
-            errorWidget: (_, _, _) => const Center(
+            placeholder: const Center(child: AppSpinner(size: AppIconSize.xl)),
+            errorBuilder: (_) => const Center(
               child: Icon(
                 Icons.broken_image_outlined,
                 color: AppColors.onPhotoBackground,

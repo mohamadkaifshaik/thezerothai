@@ -219,11 +219,6 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
     }
   }
 
-  /// The screen showed [RecipientPickerState.resolveError].
-  void resolveErrorShown() {
-    if (state.resolveError != null) emit(state.copyWith(resolveError: null));
-  }
-
   @override
   Future<void> close() {
     _timer?.cancel();

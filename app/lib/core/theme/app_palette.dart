@@ -26,24 +26,12 @@ abstract final class AppAuthPalette {
 abstract final class AppPalette {
   static const dangerSurfaceLight = Color(0xFFFEE4E2);
   static const warningSurfaceLight = Color(0xFFFFF4E5);
-  static const avatarPink = Color(0xFFC2255C);
   static const avatarGreen = Color(0xFF2B8A3E);
-  static const avatarBrick = Color(0xFF9C3523);
   static const avatarViolet = Color(0xFF6D3EB3);
   static const avatarMagenta = Color(0xFFAA356B);
   static const avatarTeal = Color(0xFF007A70);
-  static const white40 = Color(0x66FFFFFF);
 
   static const searchFilterOutline = Color(0xFF7A8392);
-  static const searchAvatarTints = [
-    navy2,
-    Color(0xFF8A4B00),
-    navyDeep,
-    Color(0xFF0369A1),
-    Color(0xFF7C3AED),
-    AppPostDetail.authorInkLight,
-    AppPostDetail.actionLight,
-  ];
 
   /// Group feed sender names on the light theme: each at least 5.7:1 on the
   /// white incoming bubble (teal ink, sky, violet, amber, rose, green, blue,
@@ -160,8 +148,6 @@ abstract final class AppPalette {
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
   static const Color planOverviewLight = Color(0xFFFAF7EA);
   static const Color segmentedTrackLight = Color(0xFFEFF1EB);
-  static const Color linkPreviewBorderLight = Color(0xFFE2E8F0);
-  static const Color pinnedTabButtonShadow = Color(0x140F172A);
   static const Color communityIconTileLight = Color(0xFFCCFBF1);
   static const Color communityAvatarBlue = Color(0xFF0369A1);
   static const Color communityAvatarPurple = Color(0xFF7C3AED);
@@ -210,7 +196,6 @@ abstract final class AppPalette {
   // Reference colors for the redesigned phone screens.
   static const Color welcomeBody = Color(0xFFA4ACBA);
   static const Color welcomeEyebrow = Color(0xFFBEC8C7);
-  static const Color welcomeMarkBorder = Color(0x33FFFFFF);
   static const Color welcomePlanGreen = Color(0xFFDDF0DA);
   static const Color welcomePlanSlate = Color(0xFF263042);
   static const Color welcomePlanShadow = Color(0x80060B17);
@@ -220,12 +205,9 @@ abstract final class AppPalette {
   static const Color welcomeParticipantSage = Color(0xFFC6D0B1);
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
   static const Color phoneSecondaryInk = Color(0xFF334155);
-  static const Color settingsSignOutInk = Color(0xFFBE123C);
   static const Color settingsSignOutBorder = Color(0xFFFECDD3);
   static const Color settingsSectionInk = Color(0xFF475569);
   static const Color settingsCardShadow = Color(0x0D0F172A);
-  static const Color composerLimitInk = Color(0xFFB91C1C);
-  static const Color composerDraftHover = Color(0xFFF0FDFA);
   static const Color phoneNavSelection = Color(0xFF123B44);
 }
 

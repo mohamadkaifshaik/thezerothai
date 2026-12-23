@@ -9,7 +9,10 @@ import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../beacons/presentation/widgets/shared/refresh_on_resume.dart';
@@ -35,7 +38,7 @@ String _previewTime(pb.Beacon beacon) {
       ? 'Today'
       : start.isAfter(now) && start.isBefore(weekFromToday)
       ? DateFormat.E().format(start)
-      : DateFormat('EEE, d MMM').format(start);
+      : formatWeekday(start);
   return '$day · ${formatScheduledClock(start)}';
 }
 
@@ -117,9 +120,11 @@ class ExploreNearbySection extends StatelessWidget {
                   icon: Icons.place_outlined,
                   title: kNearbyPromptTitle,
                   subtitle: kNearbyPromptBody,
-                  action: FilledButton(
+                  action: AppPillButton(
+                    label: kNearbyChooseArea,
+                    variant: AppButtonVariant.navy,
+                    stretch: true,
                     onPressed: () => unawaited(chooseArea(context, cubit)),
-                    child: const Text(kNearbyChooseArea),
                   ),
                 ),
               ),
@@ -131,9 +136,10 @@ class ExploreNearbySection extends StatelessWidget {
                 child: AppEmptyView(
                   icon: Icons.error_outline,
                   title: beaconsErrorMessage(state.error!),
-                  action: TextButton(
+                  action: AppPillButton(
+                    label: 'Try again',
+                    variant: AppButtonVariant.text,
                     onPressed: () => unawaited(cubit.load()),
-                    child: const Text('Try again'),
                   ),
                 ),
               ),
@@ -199,7 +205,7 @@ class _NearbyPreview extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: ColoredBox(
           color: AppPalette.navy,
           child: CustomPaint(
@@ -241,25 +247,10 @@ class _NearbyPreview extends StatelessWidget {
                             ),
                           ],
                         ),
-                        AppTapArea(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: AppPalette.tealElectric,
-                              foregroundColor: AppPalette.navy,
-                              textStyle: explorePhoneText(
-                                14,
-                                18,
-                                weight: FontWeight.w700,
-                              ),
-                            ),
-                            onPressed: () => context.push(AppRouter.plansPath),
-                            child: const Text('See plans'),
-                          ),
+                        AppPillButton(
+                          label: 'See plans',
+                          compact: true,
+                          onPressed: () => context.push(AppRouter.plansPath),
                         ),
                       ],
                     ),
@@ -296,7 +287,7 @@ class _NearbyPreviewPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(16);
+    final shape = BorderRadius.circular(AppRadius.field);
     return Material(
       color: AppPalette.welcomePlanSlate,
       borderRadius: shape,
@@ -427,10 +418,11 @@ class _Header extends StatelessWidget {
             ],
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
+              child: AppPillButton(
+                label: kNearbyChangeArea,
+                variant: AppButtonVariant.text,
                 onPressed: () =>
                     unawaited(ExploreNearbySection.chooseArea(context, cubit)),
-                child: const Text(kNearbyChangeArea),
               ),
             ),
           ],
@@ -469,16 +461,13 @@ class _LoadMore extends StatelessWidget {
             if (state.loadingMore)
               Semantics(
                 label: 'Loading more plans',
-                child: const SizedBox(
-                  width: AppIconSize.lg,
-                  height: AppIconSize.lg,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: const AppSpinner(size: AppIconSize.lg),
               )
             else
-              TextButton(
+              AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: () => unawaited(cubit.loadMore()),
-                child: const Text('Load more'),
               ),
           ],
         ),

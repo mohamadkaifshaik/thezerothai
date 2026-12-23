@@ -7,7 +7,10 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/location_copy.dart';
@@ -35,12 +38,10 @@ class LocationSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.locationSettingsPath),
-        ),
-        title: const Text(kLocationSettingsTitle),
+      appBar: AppPageBar(
+        title: kLocationSettingsTitle,
+        onBack: () =>
+            leaveSettingsLeaf(context, AppRouter.locationSettingsPath),
       ),
       body: SafeArea(
         bottom: false,
@@ -82,13 +83,9 @@ class _Body extends StatelessWidget {
         final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
         final error = state.error;
         if (error != null) {
-          messenger.showSnackBar(
-            SnackBar(content: Text(locationErrorMessage(error))),
-          );
+          messenger.showAppSnack(locationErrorMessage(error));
         } else if (state.notice == LocationNotice.cleared) {
-          messenger.showSnackBar(
-            const SnackBar(content: Text(kLocationCleared)),
-          );
+          messenger.showAppSnack(kLocationCleared);
         }
       },
       builder: (context, state) {
@@ -178,9 +175,11 @@ class _Body extends StatelessWidget {
         _Note(kLocationExplainer),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: FilledButton(
+          child: AppPillButton(
+            label: kLocationChooseArea,
+            variant: AppButtonVariant.navy,
+            stretch: true,
             onPressed: state.busy ? null : () => chooseArea(context),
-            child: const Text(kLocationChooseArea),
           ),
         ),
       ];

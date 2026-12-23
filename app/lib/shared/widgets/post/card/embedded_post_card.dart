@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'article_preview_card.dart';
+import 'post_attachment_frame.dart';
 import 'post_content_label_badge.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -111,16 +112,11 @@ class EmbeddedPostCard extends StatelessWidget {
         ? ''
         : formatRelativeTimeSpoken(created, reference);
 
-    // A quoted post is a bordered box with the 20 dp `cardSmall` radius, like
-    // the media and plan cards beside it.
     // The feed post's header type: name as the post's, handle and time in
     // the post's muted body type.
     final meta = AppTextStyles.dzBody(theme).copyWith(color: muted);
-    final card = DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-      ),
+    final card = PostAttachmentFrame(
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
         child: Column(
@@ -249,13 +245,7 @@ class EmbeddedPostCard extends StatelessWidget {
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
-      child: onTap == null
-          ? card
-          : InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-              child: card,
-            ),
+      child: card,
     );
   }
 }

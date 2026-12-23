@@ -1,7 +1,7 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../domain/ranking_models.dart';
 
@@ -26,7 +26,7 @@ class RankRowCard extends StatelessWidget {
 
   /// The screen-reader sentence for [entry].
   static String semanticsLabel(LeaderboardEntry entry, {bool tied = false}) {
-    final pts = '${_ptsFmt.format(entry.totalPoints)} points';
+    final pts = '${formatFullCount(entry.totalPoints)} points';
     final move = entry.isNew
         ? 'new on the board'
         : switch (entry.movement) {
@@ -40,14 +40,12 @@ class RankRowCard extends StatelessWidget {
         '@${entry.handle}, $pts, $move';
   }
 
-  static final NumberFormat _ptsFmt = NumberFormat('#,##0');
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final colors = context.appColors;
-    final ptsLabel = '${_ptsFmt.format(entry.totalPoints)} pts';
+    final ptsLabel = '${formatFullCount(entry.totalPoints)} pts';
 
     final (trendIcon, trendColor) = switch (entry.trend) {
       RankTrend.up => (Icons.arrow_drop_up_rounded, colors.positive),
@@ -79,7 +77,7 @@ class RankRowCard extends StatelessWidget {
           ptsLabel,
           style: AppTextStyles.dzCount(theme).copyWith(
             fontWeight: FontWeight.w400,
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             color: cs.onSurface,
           ),
         ),
@@ -127,9 +125,10 @@ class RankRowCard extends StatelessWidget {
                     children: [
                       Text(
                         entry.displayName,
-                        style: AppTextStyles.dzRowTitleS(
-                          theme,
-                        ).copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+                        style: AppTextStyles.dzRowTitleS(theme).copyWith(
+                          fontSize: AppFontSize.title,
+                          fontWeight: FontWeight.w700,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

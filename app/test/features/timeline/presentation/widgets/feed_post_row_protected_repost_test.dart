@@ -158,7 +158,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder undoButton() => find.widgetWithText(OutlinedButton, 'Undo repost');
+  Finder undoButton() => find.widgetWithText(AppPillButton, 'Undo repost');
 
   forEachThemeAndWidth(
     'the own protected repost: box, You reposted, one 48dp Undo repost',
@@ -198,7 +198,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester, ownProtectedRepostView());
     expect(
-      tester.getSemantics(find.byType(OutlinedButton)),
+      tester.getSemantics(find.byType(AppPillButton)),
       matchesSemantics(
         label: "Undo repost of @locked's post",
         isButton: true,
@@ -353,7 +353,7 @@ void main() {
       );
 
       expect(find.byType(ProtectedPostBox), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
       expect(find.byTooltip('More options'), findsOneWidget);
       await tester.tap(find.byTooltip('More options'));
       await tester.pumpAndSettle();
@@ -380,7 +380,7 @@ void main() {
       await open(tester, ownProtectedRepostView(viewerId: 'someone-else'));
 
       expect(find.byType(ProtectedPostBox), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
       await tester.tap(find.text('Locked Author'));
       await tester.pumpAndSettle();
       expect(find.textContaining('post page'), findsNothing);
@@ -391,7 +391,7 @@ void main() {
       await open(tester, ownProtectedRepostView(reposted: false));
 
       expect(find.byType(ProtectedPostBox), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
     });
 
     testWidgets('a QUOTE with a protected embed keeps its tap and gets no '
@@ -403,7 +403,7 @@ void main() {
       await open(tester, quote);
 
       expect(find.text('my take'), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
       await tester.tap(find.text('my take'));
       await tester.pumpAndSettle();
       expect(find.textContaining('post page'), findsOneWidget);
@@ -461,7 +461,7 @@ void main() {
       await open(tester, ownProtectedRepostView(unavailable: true));
 
       expect(find.byType(ProtectedPostBox), findsNothing);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
       expect(find.text('This post is unavailable'), findsOneWidget);
     });
   });

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -240,15 +241,11 @@ void offerFullStoryBeforeShare(
   required VoidCallback onRead,
 }) {
   if (!FullStoryShareGuard.applies(summary)) return;
-  ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        key: const ValueKey('story-developing-snackbar'),
-        content: const Text(kStoryStillDevelopingPrompt),
-        action: SnackBarAction(label: 'Read', onPressed: onRead),
-      ),
-    );
+  ScaffoldMessenger.of(context).showAppSnack(
+    kStoryStillDevelopingPrompt,
+    key: const ValueKey('story-developing-snackbar'),
+    action: SnackBarAction(label: 'Read', onPressed: onRead),
+  );
 }
 
 abstract final class FullStoryShareGuard {

@@ -70,27 +70,3 @@ abstract final class HomeTopBar {
   }
 }
 
-/// The D0 badge used by the Home artboard.
-class HomeMonogram extends StatelessWidget {
-  const HomeMonogram({super.key});
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 40,
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppPalette.navyDeep,
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: ExcludeSemantics(
-          child: Text(
-            'D0',
-            style: AppTextStyles.dzMonogram(Theme.of(context))
-                .copyWith(color: AppPalette.white),
-          ),
-        ),
-      ),
-    ),
-  );
-}

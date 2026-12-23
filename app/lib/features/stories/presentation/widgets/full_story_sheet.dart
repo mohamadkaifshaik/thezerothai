@@ -6,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
-import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
-    show launchPostLink;
+import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -71,9 +74,7 @@ class FullStorySheet extends StatelessWidget {
     return BlocConsumer<FullStoryCubit, FullStoryState>(
       listenWhen: (a, b) => b.message != null && a.message != b.message,
       listener: (context, state) {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(state.message!)));
+        showAppSnack(context, state.message!);
         context.read<FullStoryCubit>().messageShown();
       },
       builder: (context, state) {
@@ -132,13 +133,15 @@ class FullStorySheet extends StatelessWidget {
                           AppSpacing.md,
                           AppSpacing.md,
                         ),
-                        child: FilledButton.icon(
+                        child: AppPillButton(
                           key: const ValueKey('full-story-add'),
+                          label: 'Add Missing Context',
+                          icon: Icons.add,
+                          variant: AppButtonVariant.navy,
+                          stretch: true,
                           onPressed: postId.isEmpty
                               ? null
                               : () => _add(context),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Missing Context'),
                         ),
                       ),
                     ),
@@ -219,7 +222,11 @@ class _Failed extends StatelessWidget {
           ),
           if (!featureOff) ...[
             const SizedBox(height: AppSpacing.sm),
-            TextButton(onPressed: onRetry, child: const Text('Try again')),
+            AppPillButton(
+              label: 'Try again',
+              variant: AppButtonVariant.text,
+              onPressed: onRetry,
+            ),
           ],
         ],
       ),
@@ -266,9 +273,11 @@ class _Timeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (state.published.isEmpty) {
-      return const _Empty(
-        'Nothing is on the timeline yet. Notes join it once enough people '
-        'rate them helpful in Pending Review.',
+      return const AppEmptyView(
+        title:
+            'Nothing is on the timeline yet. Notes join it once enough people '
+            'rate them helpful in Pending Review.',
+        centered: true,
       );
     }
     final here = storyToneColors(context, StoryPillTone.verified);
@@ -326,8 +335,9 @@ class _Pending extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.pending.isEmpty) {
-      return const _Empty(
-        'No notes are waiting for review. Add missing context below.',
+      return const AppEmptyView(
+        title: 'No notes are waiting for review. Add missing context below.',
+        centered: true,
       );
     }
     return ListView(
@@ -377,30 +387,15 @@ class _LoadingNotes extends StatelessWidget {
                   child: AppSkeletonBlock(height: 14),
                 ),
                 SizedBox(height: AppSpacing.sm),
-                AppSkeletonBlock(width: 120, height: 28, radius: AppRadius.lg),
+                AppSkeletonBlock(
+                  width: 120,
+                  height: 28,
+                  radius: AppRadius.field,
+                ),
               ],
             ),
           ),
       ],
-    ),
-  );
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
     ),
   );
 }
@@ -437,18 +432,13 @@ class _NodeCard extends StatelessWidget {
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
       return;
     }
-    final messenger = ScaffoldMessenger.maybeOf(context);
     if (LinkDestination.of(uri.host).lookalike) {
       // Published or not: a look-alike address is named and confirmed first.
       if (!await confirmLookalikeSource(context, uri)) return;
     } else if (node.status != StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED) {
       if (!await confirmUnreviewedSource(context, uri)) return;
     }
-    if (!await launchPostLink(uri)) {
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
+    if (context.mounted) await openExternalLink(context, uri);
   }
 
   @override
@@ -495,10 +485,10 @@ class _NodeCard extends StatelessWidget {
                 ],
                 const Spacer(),
                 if (canReport)
-                  IconButton(
+                  AppIconButton(
                     key: ValueKey('story-report-${node.nodeId}'),
+                    icon: Icons.outlined_flag,
                     tooltip: 'Report this note',
-                    icon: const Icon(Icons.outlined_flag, size: 18),
                     onPressed: () async {
                       if (await confirmReportNote(context)) {
                         await cubit.report(node.nodeId);
@@ -578,10 +568,8 @@ class _VoteRow extends StatelessWidget {
     final cubit = context.read<FullStoryCubit>();
     Widget button(StoryVote v, String label, int count, IconData icon) {
       final selected = node.viewerVote == v;
-      final text = Text('$label · $count');
       final key = ValueKey('vote-${v.name}-${node.nodeId}');
       void tap() => cubit.vote(node.nodeId, v);
-      const minSize = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
       final votes = count == 1 ? '1 vote' : '$count votes';
       return Semantics(
         selected: selected,
@@ -589,19 +577,19 @@ class _VoteRow extends StatelessWidget {
         label: 'Rate $label, $votes${selected ? ', your rating' : ''}',
         excludeSemantics: true,
         child: selected
-            ? FilledButton.tonalIcon(
+            ? AppPillButton(
                 key: key,
+                label: '$label · $count',
+                variant: AppButtonVariant.navy,
+                icon: icon,
                 onPressed: tap,
-                style: FilledButton.styleFrom(minimumSize: minSize),
-                icon: Icon(icon, size: 16),
-                label: text,
               )
-            : OutlinedButton.icon(
+            : AppPillButton(
                 key: key,
+                label: '$label · $count',
+                variant: AppButtonVariant.outline,
+                icon: icon,
                 onPressed: tap,
-                style: OutlinedButton.styleFrom(minimumSize: minSize),
-                icon: Icon(icon, size: 16),
-                label: text,
               ),
       );
     }

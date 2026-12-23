@@ -12,6 +12,8 @@ import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -84,19 +86,14 @@ class _CommunityPendingPostsScreenState
         ? await _pending.approve(post.postId)
         : await _pending.decline(post.postId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error != null
-                ? communitiesErrorMessage(error)
-                : ok
-                ? 'Post approved. It now shows in the community.'
-                : 'Post declined.',
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error != null
+          ? communitiesErrorMessage(error)
+          : ok
+          ? 'Post approved. It now shows in the community.'
+          : 'Post declined.',
+    );
   }
 
   Widget _centered(Widget child) =>
@@ -158,21 +155,20 @@ class _CommunityPendingPostsScreenState
         itemBuilder: (context, i) {
           if (i == state.posts.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _pending.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             if (state.status != PendingPostsStatus.loadingMore) {
-              return TextButton(
+              return AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: _pending.loadMore,
-                child: const Text('Load more'),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final post = state.posts[i];
           final author = post.author;

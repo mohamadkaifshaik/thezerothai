@@ -168,14 +168,11 @@ void main() {
         tester,
       ) async {
         await _open(tester, _pages['follow-requests']!, size);
-        expect(find.text('3 pending'), phone ? findsNothing : findsOneWidget);
+        expect(find.text('3 pending'), findsOneWidget);
         expect(find.text('Accept'), findsNWidgets(3));
         expect(_answer('Accept'), findsNWidgets(3));
         expect(_answer('Decline'), findsNWidgets(3));
-        expect(
-          find.widgetWithText(AppPillButton, 'Accept'),
-          phone ? findsNothing : findsNWidgets(3),
-        );
+        expect(find.widgetWithText(AppPillButton, 'Accept'), findsNWidgets(3));
         await tester.tap(_answer('Accept').first);
         await tester.pumpAndSettle();
         verify(
@@ -234,7 +231,10 @@ void main() {
         expect(rig.router.state.uri.path, AppRouter.mutedAccountsPath);
         expect(find.text('Muted accounts'), findsOneWidget);
         expect(find.text('Unmute'), findsNWidgets(3));
-        expect(find.byType(AppBackHeader), findsOneWidget);
+        expect(
+          find.widgetWithText(AppBackHeader, 'Muted accounts'),
+          findsOneWidget,
+        );
       });
 
       if (phone) {

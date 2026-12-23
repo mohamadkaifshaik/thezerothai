@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/telemetry/analytics_event.dart';
@@ -18,11 +17,15 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../../../shared/format/joined_date.dart';
 import '../../../../shared/format/profile_website.dart';
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/post/link_preview/open_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
-import '../../../../shared/widgets/post/card/post_card.dart'
-    show launchPostLink;
 import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
     show ReplyLimitsNotice;
 import '../../../graph/data/graph_repository.dart';
@@ -128,7 +131,7 @@ class ProfileHeader extends StatelessWidget {
   /// user's profile, and not while the viewer blocks them.
   final bool followedBy;
 
-  /// Opens the profile's website. Defaults to [launchPostLink] (external
+  /// Opens the profile's website. Defaults to [openExternalLink] (external
   /// browser, a new tab on web) plus a "Couldn't open link." snackbar.
   final void Function(Uri uri)? onOpenWebsite;
 
@@ -190,11 +193,7 @@ class ProfileHeader extends StatelessWidget {
           onRelationshipChanged?.call(state.relationship);
           final error = state.error;
           if (error != null) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(relationshipErrorMessage(error))),
-              );
+            showAppSnack(context, relationshipErrorMessage(error));
           }
         },
         child: _ProfileHeaderBody(
@@ -425,7 +424,7 @@ class _ProfileHeaderBody extends StatelessWidget {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            if (showFollowsYou) const _FollowsYouChip(),
+                            if (showFollowsYou) const AppTintBadge(label: 'Follows you', tone: AppTintTone.neutral),
                           ],
                         ),
                         if (profile.profileStatus.isNotEmpty) ...[
@@ -576,17 +575,7 @@ class _ProfileHeaderBody extends StatelessWidget {
       );
     }
     if (onEditProfile != null) {
-      return OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, AppSize.pillCompact),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-        ),
-        onPressed: onEditProfile,
-        child: const Text('Edit profile'),
-      );
+      return AppPillButton(label: 'Edit profile', variant: AppButtonVariant.outline, compact: true, onPressed: onEditProfile,);
     }
     return null;
   }
@@ -635,42 +624,6 @@ class MessageButton extends StatelessWidget {
   }
 }
 
-/// "Follows you", beside the handle: a small muted label on a raised surface
-/// (X's own treatment). It is read as it is written, after the handle.
-class _FollowsYouChip extends StatelessWidget {
-  const _FollowsYouChip({this.onDark = false});
-
-  /// On the navy hero: a pearl-tinted chip with pearl text.
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: onDark
-            ? AppProfileLayout.onDarkFill
-            : theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        child: Text(
-          'Follows you',
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: onDark
-                ? AppPalette.pearl
-                : context.appColors.secondaryOnRaised,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens a profile website outside the app (never fetched by us).
 Future<void> _openWebsite(
   BuildContext context,
@@ -681,12 +634,7 @@ Future<void> _openWebsite(
     override(uri);
     return;
   }
-  final messenger = ScaffoldMessenger.of(context);
-  if (!await launchPostLink(uri)) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-  }
+  await openExternalLink(context, uri);
 }
 
 /// Shown instead of the counts row when the viewer blocks this profile
@@ -713,17 +661,9 @@ class _BlockedBanner extends StatelessWidget {
                     ?.copyWith(color: onDark ? AppPalette.pearl : null),
               ),
             ),
-            TextButton(
-              style: onDark
-                  ? TextButton.styleFrom(
-                      foregroundColor: AppPalette.tealElectric,
-                    )
-                  : null,
-              onPressed: state.isUpdating
+            AppPillButton(label: 'Unblock', variant: AppButtonVariant.text, onDark: onDark, onPressed: state.isUpdating
                   ? null
-                  : () => context.read<RelationshipCubit>().unblock(),
-              child: const Text('Unblock'),
-            ),
+                  : () => context.read<RelationshipCubit>().unblock(),),
           ],
         );
         if (!onDark) return AppSurface(child: row);
@@ -777,12 +717,9 @@ List<PopupMenuEntry<String>> _listsMenuItems({
   required bool canView,
 }) => [
   if (canAdd)
-    const PopupMenuItem(
-      value: _addToListsValue,
-      child: Text('Add or remove from Lists'),
-    ),
+    PopupMenuItem(value: _addToListsValue, child: AppMenuItemRow(icon: Icons.playlist_add, label: 'Add or remove from Lists',),),
   if (canView)
-    const PopupMenuItem(value: _viewListsValue, child: Text('View Lists')),
+    PopupMenuItem(value: _viewListsValue, child: AppMenuItemRow(icon: Icons.list_alt, label: 'View Lists',),),
 ];
 
 /// Runs a Lists menu row; false when [value] is not one of them.
@@ -863,10 +800,7 @@ class _ReportOnlyMenu extends StatelessWidget {
               canView: _canViewLists(profile, following: null),
             ),
           if (canReport)
-            PopupMenuItem(
-              value: 'report',
-              child: Text('Report @${profile.handle}'),
-            ),
+            PopupMenuItem(value: 'report', child: AppMenuItemRow(icon: Icons.flag_outlined, label: 'Report @${profile.handle}',),),
         ],
       ),
     );
@@ -936,14 +870,8 @@ class _OverflowMenu extends StatelessWidget {
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: relationship.muting ? 'unmute' : 'mute',
-                child: Text(relationship.muting ? 'Unmute' : 'Mute'),
-              ),
-              PopupMenuItem(
-                value: relationship.blocking ? 'unblock' : 'block',
-                child: Text(relationship.blocking ? 'Unblock' : 'Block'),
-              ),
+              PopupMenuItem(value: relationship.muting ? 'unmute' : 'mute', child: AppMenuItemRow(icon: relationship.muting ? Icons.volume_up_outlined : Icons.volume_off_outlined, label: relationship.muting ? 'Unmute' : 'Mute',),),
+              PopupMenuItem(value: relationship.blocking ? 'unblock' : 'block', child: AppMenuItemRow(icon: relationship.blocking ? Icons.lock_open_outlined : Icons.block, label: relationship.blocking ? 'Unblock' : 'Block', destructive: !relationship.blocking,),),
               if (listsEnabled)
                 ..._listsMenuItems(
                   canAdd: !relationship.blocking,
@@ -955,10 +883,7 @@ class _OverflowMenu extends StatelessWidget {
                   ),
                 ),
               if (canReport)
-                PopupMenuItem(
-                  value: 'report',
-                  child: Text('Report @${profile.handle}'),
-                ),
+                PopupMenuItem(value: 'report', child: AppMenuItemRow(icon: Icons.flag_outlined, label: 'Report @${profile.handle}',),),
             ],
           ),
         );

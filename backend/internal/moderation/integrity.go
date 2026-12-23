@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	moderationv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -199,12 +200,7 @@ func (r *FirestoreRepo) UpdateReporterOutcome(ctx context.Context, uid string, u
 
 // ListOpenClusters returns open moderation cases ordered by priority DESC for opsctl cluster triage.
 func (r *FirestoreRepo) ListOpenClusters(ctx context.Context, limit int) ([]Case, error) {
-	if limit <= 0 {
-		limit = DefaultListLimit
-	}
-	if limit > MaxListLimit {
-		limit = MaxListLimit
-	}
+	limit = limits.Clamp(limit, DefaultListLimit, MaxListLimit)
 	iter := r.client.Collection(casesCollection).
 		Where("state", "==", string(CaseStatePending)).
 		OrderBy("priority", firestore.Desc).

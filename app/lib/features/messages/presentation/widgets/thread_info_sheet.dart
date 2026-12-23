@@ -1,3 +1,4 @@
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/message_controls.dart' show kMessageTimerTitle;
 
 import 'package:material_ui/material_ui.dart';
@@ -216,12 +217,10 @@ class _ProfileCard extends StatelessWidget {
             ),
           if (onViewProfile != null) ...[
             const SizedBox(height: AppSpacing.md),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, AppSpacing.minTapTarget),
-              ),
+            AppPillButton(
+              label: 'View profile',
+              variant: AppButtonVariant.outline,
               onPressed: onViewProfile,
-              child: const Text('View profile'),
             ),
           ],
         ],

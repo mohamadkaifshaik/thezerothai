@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../widgets/not_encrypted_note.dart';
 import '../encryption_copy.dart';
 
@@ -59,14 +60,11 @@ class ConversationEncryptionNote extends StatelessWidget {
           ],
         ),
         if (onLearnMore != null)
-          TextButton(
+          AppPillButton(
             key: learnMoreKey,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-              textStyle: theme.textTheme.bodySmall,
-            ),
+            label: kEncryptionHowItWorksLabel,
+            variant: AppButtonVariant.text,
             onPressed: onLearnMore,
-            child: const Text(kEncryptionHowItWorksLabel),
           ),
       ],
     );

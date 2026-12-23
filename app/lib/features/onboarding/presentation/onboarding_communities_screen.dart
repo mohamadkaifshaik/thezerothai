@@ -13,6 +13,8 @@ import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as communities_
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph_pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../shared/widgets/user/person_row.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -311,7 +313,7 @@ class _OnboardingCommunitiesScreenState
                                       color: i < step.position
                                           ? AppPalette.teal
                                           : colors.outlineVariant,
-                                      borderRadius: BorderRadius.circular(3),
+                                      borderRadius: BorderRadius.circular(AppRadius.pill),
                                     ),
                                   ),
                                 ),
@@ -329,10 +331,7 @@ class _OnboardingCommunitiesScreenState
                         ),
                       ),
                       const SizedBox(width: 4),
-                      TextButton(
-                        onPressed: _saving ? null : _finishAndGoHome,
-                        child: const Text('Skip'),
-                      ),
+                      AppPillButton(label: 'Skip', variant: AppButtonVariant.text, onPressed: _saving ? null : _finishAndGoHome,),
                     ],
                   ),
                 ),
@@ -368,10 +367,7 @@ class _OnboardingCommunitiesScreenState
                       ),
                       const SizedBox(height: 20),
                       if (_loading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
+                        const AppLoadingView(label: 'Loading communities', rows: 4)
                       else if (_loadError != null)
                         _LoadErrorCard(
                           onRetry: () => unawaited(_load()),
@@ -632,35 +628,12 @@ class _PersonPickTile extends StatelessWidget {
                 width: selected ? 1.5 : 1,
               ),
             ),
-            child: Row(
-              children: [
-                AppAvatar(
-                  url: user.avatarUrl,
-                  name: name,
-                  radius: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: AppTextStyles.dzRowTitleS(theme),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        '@${user.handle}',
-                        style: AppTextStyles.dzSubtitle(theme),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
+            child: PersonRow(
+              name: name,
+              avatarUrl: user.avatarUrl,
+              detail: '@${user.handle}',
+              padding: EdgeInsets.zero,
+              trailing: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 7,
@@ -678,7 +651,6 @@ class _PersonPickTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
             ),
           ),
         ),
@@ -714,7 +686,7 @@ class _LoadErrorCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          AppPillButton(label: 'Retry', variant: AppButtonVariant.text, onPressed: onRetry,),
         ],
       ),
     );

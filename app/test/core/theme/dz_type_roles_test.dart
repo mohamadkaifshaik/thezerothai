@@ -29,14 +29,6 @@ void main() {
           -1.2,
           42,
         ),
-        'headline (ZPlus)': (
-          AppTextStyles.dzHeadline,
-          'Inter',
-          32,
-          FontWeight.w800,
-          -0.8,
-          37,
-        ),
         'headlineL (ZArea)': (
           AppTextStyles.dzHeadlineL,
           'Inter',
@@ -44,14 +36,6 @@ void main() {
           FontWeight.w800,
           -0.8,
           36,
-        ),
-        'headlineM (ZCalls)': (
-          AppTextStyles.dzHeadlineM,
-          'Inter',
-          28,
-          FontWeight.w800,
-          -0.7,
-          34,
         ),
         'heroTitle (ZPlanDetail)': (
           AppTextStyles.dzHeroTitle,
@@ -101,22 +85,6 @@ void main() {
           0,
           22,
         ),
-        'dateNumber (DzPlans)': (
-          AppTextStyles.dzDateNumber,
-          'Inter',
-          19,
-          FontWeight.w800,
-          0,
-          24,
-        ),
-        'wordmarkWelcome (ZWelcome)': (
-          AppTextStyles.dzWordmarkWelcome,
-          'Inter',
-          14,
-          FontWeight.w800,
-          5,
-          18,
-        ),
         'caps (ZLists)': (
           AppTextStyles.dzCaps,
           'Inter',
@@ -141,22 +109,6 @@ void main() {
           0.5,
           16,
         ),
-        'kicker (ZExplore)': (
-          AppTextStyles.dzKicker,
-          'Inter',
-          12,
-          FontWeight.w700,
-          1.5,
-          16,
-        ),
-        'groupCaps (ZCommunityMembers)': (
-          AppTextStyles.dzGroupCaps,
-          'Inter',
-          12,
-          FontWeight.w700,
-          2,
-          16,
-        ),
         // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
         // brand system sets them in Inter Display and the font is not bundled.
         'headlinePlans (DzPlans)': (
@@ -167,14 +119,6 @@ void main() {
           -1,
           37,
         ),
-        'heroName (DzProfile)': (
-          AppTextStyles.dzHeroName,
-          'PlusJakartaSans',
-          26,
-          FontWeight.w800,
-          -0.5,
-          31,
-        ),
         'screenTitle (DzPlans)': (
           AppTextStyles.dzScreenTitle,
           'PlusJakartaSans',
@@ -182,38 +126,6 @@ void main() {
           FontWeight.w800,
           0,
           30,
-        ),
-        'backTitleSettings (DzSettings)': (
-          AppTextStyles.dzBackTitleSettings,
-          'PlusJakartaSans',
-          24,
-          FontWeight.w800,
-          0,
-          30,
-        ),
-        'emptyTitle (DzPlans)': (
-          AppTextStyles.dzEmptyTitle,
-          'PlusJakartaSans',
-          22,
-          FontWeight.w800,
-          0,
-          28,
-        ),
-        'backTitle (DzPost)': (
-          AppTextStyles.dzBackTitle,
-          'PlusJakartaSans',
-          20,
-          FontWeight.w800,
-          0,
-          25,
-        ),
-        'backTitleThread (DzThread)': (
-          AppTextStyles.dzBackTitleThread,
-          'PlusJakartaSans',
-          20,
-          FontWeight.w800,
-          0,
-          24,
         ),
         'composeTitle (DzCompose)': (
           AppTextStyles.dzComposeTitle,
@@ -230,14 +142,6 @@ void main() {
           FontWeight.w800,
           5,
           22,
-        ),
-        'wordmarkSmall (DzProfile)': (
-          AppTextStyles.dzWordmarkSmall,
-          'PlusJakartaSans',
-          15,
-          FontWeight.w800,
-          5,
-          20,
         ),
         'sectionCaps': (
           AppTextStyles.dzSectionCaps,
@@ -267,7 +171,6 @@ void main() {
         'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 19),
         'count': (AppTextStyles.dzCount, 'Inter', 13, FontWeight.w600, 0, 18),
         'chip': (AppTextStyles.dzChip, 'Inter', 15, FontWeight.w600, 0, 20),
-        'button': (AppTextStyles.dzButton, 'Inter', 15, FontWeight.w700, 0, 20),
         'badge': (AppTextStyles.dzBadge, 'Inter', 11, FontWeight.w700, 0, 14),
       };
 

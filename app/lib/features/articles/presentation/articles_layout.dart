@@ -78,7 +78,14 @@ extension _ArticlesLayout on _ArticlesScreenState {
     );
     if (phone) {
       return [
-        publish,
+        // At 200% text the pill wraps rather than push the menu off a 320 dp
+        // screen: Back, the menu and the bar's padding take the other 108.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - 108,
+          ),
+          child: publish,
+        ),
         PopupMenuButton<VoidCallback>(
           tooltip: 'More',
           onSelected: (action) => action(),
@@ -87,9 +94,19 @@ extension _ArticlesLayout on _ArticlesScreenState {
               PopupMenuItem(
                 value: mode,
                 enabled: modeEnabled,
-                child: Text(modeLabel),
+                child: AppMenuItemRow(
+                  icon: Icons.visibility_outlined,
+                  label: modeLabel,
+                  enabled: modeEnabled,
+                ),
               ),
-            PopupMenuItem(value: focus, child: const Text('Focus mode')),
+            PopupMenuItem(
+              value: focus,
+              child: AppMenuItemRow(
+                icon: Icons.fullscreen,
+                label: 'Focus mode',
+              ),
+            ),
           ],
         ),
       ];
@@ -104,10 +121,10 @@ extension _ArticlesLayout on _ArticlesScreenState {
         ),
       const SizedBox(width: AppSpacing.sm),
       publish,
-      IconButton(
+      AppIconButton(
+        icon: widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
         tooltip: 'Focus mode',
         onPressed: focus,
-        icon: Icon(widget.focus ? Icons.fullscreen_exit : Icons.fullscreen),
       ),
       const SizedBox(width: AppSpacing.sm),
     ];

@@ -15,6 +15,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import 'fake_admin_server.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
@@ -111,13 +113,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('case-resolve')));
     await tester.pumpAndSettle();
     final confirm = find.byKey(const ValueKey('resolve-confirm'));
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<AppPillButton>(confirm).onPressed, isNull);
     await tester.enterText(
       find.byKey(const ValueKey('console-rule-code')),
       'bad code',
     );
     await tester.pump();
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<AppPillButton>(confirm).onPressed, isNull);
     await tester.enterText(
       find.byKey(const ValueKey('console-rule-code')),
       'SCAM_LINKS',

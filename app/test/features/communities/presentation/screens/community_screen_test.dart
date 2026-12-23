@@ -24,6 +24,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
@@ -319,8 +321,8 @@ void main() {
     full = true;
     await open(tester);
 
-    final pin = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Pin to Home'),
+    final pin = tester.widget<AppPillButton>(
+      find.widgetWithText(AppPillButton, 'Pin to Home'),
     );
     expect(pin.onPressed, isNull);
     expect(find.textContaining('Unpin one first'), findsOneWidget);

@@ -1,7 +1,7 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostFailure;
+import '../../../shared/format/error_message_mapper.dart';
 import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
@@ -31,17 +31,12 @@ String createPostErrorMessage(AppException error, {bool video = false}) {
   return switch (error) {
     QuotaExceededException() =>
       "You've reached today's limit for posting. It resets tomorrow.",
-    final RateLimitedException e => rateLimitedMessage(e),
     // A post or reply into a community the caller may not
     // write to. Fixed text per reason; never "restricted" or the profile flow.
     final CommunityForbiddenException e => e.reason.userMessage,
     final CommunityStateException e => e.reason.userMessage,
     ProtectedAccountException() =>
       "Protected accounts can't post in communities.",
-    EmailNotVerifiedException() => 'Please verify your email address to post.',
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so posting is paused. '
-          'Please try again shortly.',
     FeatureDisabledException(feature: 'media') when video =>
       "Videos can't be added to posts right now. Remove the video and post "
           'again, or try later.',
@@ -58,9 +53,6 @@ String createPostErrorMessage(AppException error, {bool video = false}) {
       "Plans can't be shared in posts right now. The plan was removed; post "
           'the text alone or try later.',
     FeatureDisabledException() => "Posting isn't available right now.",
-    NetworkException() =>
-      'No connection. Your post was not sent; check your network and try '
-          'again.',
     ValidationException(field: 'poll') =>
       "This poll can't be sent. Check the choices and the length, then try "
           'again.',
@@ -78,7 +70,17 @@ String createPostErrorMessage(AppException error, {bool video = false}) {
     // this is the fallback for any other caller.
     IdempotencyKeyReusedException() =>
       'An earlier version of this post was sent. Check your profile first.',
-    _ => "Couldn't send your post. Please try again.",
+    _ => commonActionErrorMessage(
+      error,
+      emailNotVerifiedMessage: 'Please verify your email address to post.',
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so posting is paused. '
+          'Please try again shortly.',
+      networkMessage:
+          'No connection. Your post was not sent; check your network and try '
+          'again.',
+      fallback: "Couldn't send your post. Please try again.",
+    ),
   };
 }
 
@@ -156,11 +158,11 @@ String quoteErrorMessage(AppException error) {
 /// Snackbar text for a failed pull-to-refresh of a thread that stays on
 /// screen.
 String threadRefreshErrorMessage(AppException error) {
-  return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() => 'No connection. Showing the conversation as it was.',
-    _ => "Couldn't refresh this conversation. Pull down to try again.",
-  };
+  return commonActionErrorMessage(
+    error,
+    networkMessage: 'No connection. Showing the conversation as it was.',
+    fallback: "Couldn't refresh this conversation. Pull down to try again.",
+  );
 }
 
 /// Friendly messages for a failed SchedulePost, shown in a
@@ -226,12 +228,11 @@ String scheduledFailureMessage(ScheduledPostFailure failure) {
 String cancelScheduledErrorMessage(AppException error, {bool dismiss = false}) {
   final verb = dismiss ? 'dismiss' : 'cancel';
   return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() => 'No connection. Check your network and try again.',
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
     FeatureDisabledException() => '$kScheduledUnavailableTitle.',
-    _ => "Couldn't $verb that post. Please try again.",
+    _ => commonActionErrorMessage(
+      error,
+      fallback: "Couldn't $verb that post. Please try again.",
+    ),
   };
 }
 
@@ -239,15 +240,15 @@ String cancelScheduledErrorMessage(AppException error, {bool dismiss = false}) {
 /// put back. A lost response may still have posted it: never say it was not.
 String postNowScheduledErrorMessage(AppException error) {
   return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() =>
-      "Couldn't confirm your post went out. Pull down to check.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
     FeatureDisabledException() => '$kScheduledUnavailableTitle.',
     LimitReachedException() || QuotaExceededException() =>
       "You can't post more right now. It stays scheduled.",
-    _ => "Couldn't post that now. It stays scheduled.",
+    _ => commonActionErrorMessage(
+      error,
+      networkMessage:
+          "Couldn't confirm your post went out. Pull down to check.",
+      fallback: "Couldn't post that now. It stays scheduled.",
+    ),
   };
 }
 
@@ -270,15 +271,15 @@ String editScheduledErrorMessage(AppException error) {
     ValidationException(field: 'text') => createPostErrorMessage(error),
     LimitReachedException(quota: 'scheduled_window', :final max) =>
       _scheduledWindowMessage(max),
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() =>
-      "Couldn't confirm your change. Check Scheduled posts and try again.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
     FeatureDisabledException() => '$kScheduledUnavailableTitle.',
     ValidationException() =>
       "This post can't be saved. Check the text and try again.",
-    _ => "Couldn't save your changes. Please try again.",
+    _ => commonActionErrorMessage(
+      error,
+      networkMessage:
+          "Couldn't confirm your change. Check Scheduled posts and try again.",
+      fallback: "Couldn't save your changes. Please try again.",
+    ),
   };
 }
 
@@ -290,14 +291,12 @@ const kScheduledUnavailableTitle = "Scheduled posts aren't available right now";
 /// The banner over the Scheduled list when a refresh or page failed and the
 /// rows already loaded stay.
 String scheduledListNoticeMessage(AppException error) {
-  return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() =>
-      "You're offline. Showing the scheduled posts already loaded.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
-    _ => "Couldn't refresh your scheduled posts.",
-  };
+  return commonActionErrorMessage(
+    error,
+    networkMessage:
+        "You're offline. Showing the scheduled posts already loaded.",
+    fallback: "Couldn't refresh your scheduled posts.",
+  );
 }
 
 /// Said when a poll was sent but the post the server echoed has none

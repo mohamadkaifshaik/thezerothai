@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/icons/dz_icon.dart';
@@ -7,14 +6,16 @@ import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/primitives/display/app_facepile.dart';
+import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacon_labels.dart';
 import '../shared/area_label.dart';
 import '../shared/beacon_status_pill.dart';
 import '../detail/quick_join.dart';
+import 'plan_card_frame.dart';
+import 'plan_date_tile.dart';
 
 /// The card for the phone's main Plans list.
 class PlansPhoneCard extends StatelessWidget {
@@ -25,8 +26,9 @@ class PlansPhoneCard extends StatelessWidget {
     required this.badge,
     required this.showArea,
     required this.onOpen,
-    required this.onJoined,
     required this.spokenAs,
+    this.onJoined,
+    this.proximity,
   });
 
   final pb.BeaconView view;
@@ -34,10 +36,14 @@ class PlansPhoneCard extends StatelessWidget {
   final String? badge;
   final bool showArea;
   final VoidCallback? onOpen;
-  final VoidCallback onJoined;
-  final Widget Function(Widget) spokenAs;
 
-  static const _radius = BorderRadius.all(Radius.circular(20));
+  /// Set, the card offers Join to everyone who may ask; null, only the one-tap
+  /// join the server allows.
+  final VoidCallback? onJoined;
+
+  /// See `BeaconRow.proximity`.
+  final pb.AreaProximity? proximity;
+  final Widget Function(Widget) spokenAs;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +56,7 @@ class PlansPhoneCard extends StatelessWidget {
         : colors.onSurfaceVariant;
     final body = theme.textTheme.bodyMedium!.copyWith(letterSpacing: 0);
     final plan = view.beacon;
-    final action = _action();
+    final action = _action(context);
     final attendance = ExcludeSemantics(
       child: Row(
         children: [
@@ -62,7 +68,7 @@ class PlansPhoneCard extends StatelessWidget {
               '${plan.acceptedCount}/${plan.openSpots} going',
               style: body.copyWith(
                 color: bodyInk,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 fontWeight: FontWeight.w600,
                 height: 1.25,
               ),
@@ -73,75 +79,60 @@ class PlansPhoneCard extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Material(
-        color: surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: _radius,
-          side: BorderSide(
-            color: light
-                ? AppPalette.lightContainerHighest
-                : colors.outlineVariant,
-          ),
-        ),
-        child: InkWell(
-          onTap: onOpen,
-          excludeFromSemantics: true,
-          borderRadius: _radius,
-          child: AppTapAreaHost(
-            child: Stack(
-              children: [
-                Positioned.fill(child: spokenAs(const SizedBox.expand())),
-                Padding(
-                  // 14 dp interior padding plus the 1 dp border.
-                  padding: const EdgeInsets.all(15),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ExcludeSemantics(
-                        child: _overview(context, body, bodyInk),
-                      ),
-                      const SizedBox(height: 12),
-                      if (action == null)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 38),
-                          child: attendance,
-                        )
-                      else
-                        LayoutBuilder(
-                          builder: (context, box) => Row(
-                            children: [
-                              Expanded(child: attendance),
-                              const SizedBox(width: 10),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: box.maxWidth / 2,
-                                ),
-                                child: action,
-                              ),
-                            ],
+      child: PlanCardFrame(
+        onTap: onOpen,
+        child: Stack(
+          children: [
+            Positioned.fill(child: spokenAs(const SizedBox.expand())),
+            Padding(
+              padding: PlanCardFrame.padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ExcludeSemantics(child: _overview(context, body, bodyInk)),
+                  const SizedBox(height: 12),
+                  if (action == null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 38),
+                      child: attendance,
+                    )
+                  else
+                    LayoutBuilder(
+                      builder: (context, box) => Row(
+                        children: [
+                          Expanded(child: attendance),
+                          const SizedBox(width: 10),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth / 2,
+                            ),
+                            child: action,
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget? _action() {
+  Widget? _action(BuildContext context) {
     if (badge case final label?) {
-      return PlansPhoneButton(
-        label: label,
-        outline: true,
-        onPressed: label == 'Going' ? onOpen : null,
-      );
+      return AppStatusPill(label: label, tone: AppStatusTone.info);
     }
-    return view.viewer.canRequest
-        ? PlanQuickJoinPill(view: view, onJoined: onJoined)
+    final joins = onJoined == null
+        ? showsQuickJoin(context, view.viewer)
+        : view.viewer.canRequest;
+    return joins
+        ? PlanQuickJoinPill(
+            key: ValueKey('quick-join-${view.beacon.beaconId}'),
+            view: view,
+            onJoined: onJoined,
+          )
         : null;
   }
 
@@ -157,14 +148,14 @@ class PlansPhoneCard extends StatelessWidget {
     );
     final metadata = body.copyWith(
       color: colors.onSurfaceVariant,
-      fontSize: 13,
+      fontSize: AppFontSize.small,
       fontWeight: FontWeight.w400,
       height: 1.3,
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _dateTile(context, start, body),
+        PlanDateTile(start: start),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -184,13 +175,13 @@ class PlansPhoneCard extends StatelessWidget {
                       color: light
                           ? AppPalette.lightContainerHigh
                           : colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: Text(
                       '${activityLabel(plan.activity)} · $scope',
                       style: body.copyWith(
                         color: bodyInk,
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w700,
                         height: 1.35,
                       ),
@@ -205,7 +196,7 @@ class PlansPhoneCard extends StatelessWidget {
                 plan.title,
                 style: body.copyWith(
                   color: colors.onSurface,
-                  fontSize: 16,
+                  fontSize: AppFontSize.row,
                   fontWeight: FontWeight.w700,
                   height: 1.25,
                 ),
@@ -220,41 +211,11 @@ class PlansPhoneCard extends StatelessWidget {
                     _fact(DzIcons.mapPin, plan.venue, metadata),
                 ],
               ),
-              if (showArea) AreaLabel(area: plan.area),
+              if (showArea) AreaLabel(area: plan.area, proximity: proximity),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _dateTile(BuildContext context, DateTime start, TextStyle body) {
-    final light = Theme.of(context).brightness == Brightness.light;
-    final locale = Localizations.localeOf(context).toString();
-    final date = body.copyWith(color: context.appColors.accentText, height: 1);
-    return Container(
-      key: const ValueKey('plans-date-tile'),
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      decoration: BoxDecoration(
-        color: light
-            ? AppPalette.drawerTileTeal
-            : AppPalette.drawerTileTealDark,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            DateFormat.MMM(locale).format(start).toUpperCase(),
-            style: date.copyWith(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            DateFormat('dd', locale).format(start),
-            style: date.copyWith(fontSize: 19, fontWeight: FontWeight.w800),
-          ),
-        ],
-      ),
     );
   }
 
@@ -325,38 +286,18 @@ class _PlanAttendeeAvatarsState extends State<_PlanAttendeeAvatars> {
         if (attendees.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsetsDirectional.only(end: 10),
-          child: SizedBox(
+          child: AppFacepile(
             key: const ValueKey('plans-attendee-avatars'),
-            height: 32,
-            width: 32 + (attendees.length - 1) * 24,
-            child: Stack(
-              children: [
-                for (final (i, attendee) in attendees.indexed)
-                  PositionedDirectional(
-                    start: i * 24,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: widget.ring,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: AppAvatar(
-                          url: attendee.user.avatarUrl,
-                          name: attendee.user.displayName.isEmpty
-                              ? attendee.user.handle
-                              : attendee.user.displayName,
-                          radius: 14,
-                          fallbackTint: i == 0
-                              ? AppPalette.communityAvatarPurple
-                              : AppPalette.communityAvatarBlue,
-                          fallbackFontSize: 10,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            ringColor: widget.ring,
+            items: [
+              for (final p in attendees)
+                AppFacepileItem(
+                  url: p.user.avatarUrl,
+                  name: p.user.displayName.isEmpty
+                      ? p.user.handle
+                      : p.user.displayName,
+                ),
+            ],
           ),
         );
       },

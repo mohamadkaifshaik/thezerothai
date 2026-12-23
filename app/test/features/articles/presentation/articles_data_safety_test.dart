@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 ArticleBlock _paragraph(String text) => ArticleBlock(
   kind: ArticleBlockKind.paragraph,
   runs: [ArticleTextRun(text: text)],
@@ -172,7 +174,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Changes not saved yet'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -191,7 +193,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Leave'));
       await tester.pumpAndSettle();
@@ -210,7 +212,7 @@ void main() {
       await tester.enterText(_bodyField(), 'Typed offline');
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Discard and leave'), findsOneWidget);
     });
@@ -223,10 +225,17 @@ void main() {
       await tester.enterText(_bodyField(), 'Slow save');
       await tester.pump(const Duration(seconds: 1));
       expect(
-        tester.widget<BackButton>(find.byType(BackButton)).onPressed,
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip('Back'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
         isNotNull,
       );
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pump();
       expect(_path(router), '/compose/articles/edit/draft');
       repository.saveGate!.complete();
@@ -510,7 +519,7 @@ void main() {
         find.byKey(const Key('article-link-url')),
         'not a link',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Insert'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Insert'));
       await tester.pump();
       expect(find.textContaining('Enter a web address'), findsOneWidget);
 
@@ -518,7 +527,7 @@ void main() {
         find.byKey(const Key('article-link-url')),
         'example.com',
       );
-      await tester.tap(find.widgetWithText(TextButton, 'Insert'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Insert'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(body.runs.first.link, 'https://example.com');
@@ -539,7 +548,7 @@ void main() {
     testWidgets('leaving an empty draft deletes it', (tester) async {
       final repository = _Repository();
       final router = await _pushEditor(tester, repository);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/home');
       expect(repository.deleted, ['draft']);
@@ -548,7 +557,7 @@ void main() {
     testWidgets('a draft with only a title is kept', (tester) async {
       final repository = _Repository(title: 'Just a title');
       await _pushEditor(tester, repository);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(repository.deleted, isEmpty);
     });
@@ -651,10 +660,10 @@ void main() {
       await tester.tap(find.text('In the library'));
       await tester.pumpAndSettle();
       expect(_path(router), '/compose/articles/edit/draft');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/compose/articles');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(_path(router), '/home');
     });

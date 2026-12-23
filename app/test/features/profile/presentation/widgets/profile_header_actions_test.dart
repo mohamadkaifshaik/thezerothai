@@ -13,6 +13,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class _MockGraphRepository extends Mock implements GraphRepository {}
 
 class _MockModerationRepository extends Mock implements ModerationRepository {}
@@ -98,7 +100,7 @@ void main() {
     matching: find.text(name),
   );
   Finder action(bool own) => own
-      ? find.widgetWithText(OutlinedButton, 'Edit profile')
+      ? find.widgetWithText(AppPillButton, 'Edit profile')
       : find.widgetWithText(FollowPill, 'Follow back');
 
   group('D-1: the header actions do not overlap the display name', () {

@@ -1,9 +1,8 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -67,7 +66,7 @@ class PlanDetailPhone extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLowest,
             border: border,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
@@ -194,7 +193,7 @@ class _Overview extends StatelessWidget {
     final ownCost = b.cost == pb.BeaconCost.BEACON_COST_EVERYONE_PAYS_OWN;
     final when = _Fact(
       label: 'WHEN',
-      value: DateFormat('EEE, d MMM').format(start),
+      value: formatWeekday(start),
       secondary: '${formatScheduledClock(start)} · $duration',
     );
     final where = _Fact(
@@ -218,7 +217,7 @@ class _Overview extends StatelessWidget {
             ? AppPalette.planOverviewLight
             : theme.colorScheme.surfaceContainerHigh,
         border: Border.all(color: planDetailDivider(context)),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -449,88 +448,6 @@ class _Going extends StatelessWidget {
   }
 }
 
-/// The 38 dp outlined card action and the 52 dp footer action.
-class PlanDetailPhoneButton extends StatelessWidget {
-  const PlanDetailPhoneButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.compact = false,
-    this.outline = false,
-    this.teal = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool compact;
-  final bool outline;
-  final bool teal;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    final fill = outline
-        ? colors.surfaceContainerLowest
-        : teal
-        ? AppPalette.tealElectric
-        : context.appColors.strongPillFill;
-    final ink = outline
-        ? colors.onSurface
-        : teal
-        ? AppPalette.navy
-        : (light ? AppPalette.white : AppPalette.navy);
-    final shape = StadiumBorder(
-      side: BorderSide(
-        color: outline
-            ? (light ? AppPalette.uiBorderOnLight : AppPalette.uiBorderOnDark)
-            : fill,
-        width: 1,
-      ),
-    );
-    return AppTapArea(
-      child: Semantics(
-        button: true,
-        enabled: onPressed != null,
-        child: Opacity(
-          opacity: onPressed == null ? .55 : 1,
-          child: Material(
-            color: fill,
-            shape: shape,
-            child: InkWell(
-              customBorder: shape,
-              onTap: onPressed,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: compact ? 38 : 52),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 15 : 25,
-                    vertical: 4,
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.dzButtonS(theme).copyWith(
-                        color: ink,
-                        fontSize: compact ? 14 : 16,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class PlanDetailPhoneNote extends StatelessWidget {
   const PlanDetailPhoneNote({
     super.key,
@@ -551,18 +468,13 @@ class PlanDetailPhoneNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
     final label = requiredNote ? 'Note' : 'Note (optional)';
     final issue = beaconNoteIssue(controller.text);
-    OutlineInputBorder fieldBorder(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: color),
-    );
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
         border: Border.all(color: AppPalette.teal),
       ),
       child: Column(
@@ -589,26 +501,11 @@ class PlanDetailPhoneNote extends StatelessWidget {
                 onChanged: onChanged,
                 style: AppTextStyles.dzBody(theme),
                 decoration: InputDecoration(
-                  filled: true,
-                  fillColor: colors.surface,
                   hintText: 'Hi! I sketch on weekends too.',
                   hintStyle: AppTextStyles.dzBody(theme)
                       .copyWith(color: colors.onSurfaceVariant),
                   errorText: beaconFieldError(issue, max: kBeaconNoteMaxLength),
                   contentPadding: const EdgeInsets.fromLTRB(12, 5, 12, 27),
-                  border: fieldBorder(
-                    light
-                        ? AppPalette.uiBorderOnLight
-                        : AppPalette.uiBorderOnDark,
-                  ),
-                  enabledBorder: fieldBorder(
-                    light
-                        ? AppPalette.uiBorderOnLight
-                        : AppPalette.uiBorderOnDark,
-                  ),
-                  focusedBorder: fieldBorder(
-                    light ? AppPalette.tealText : AppPalette.tealElectric,
-                  ),
                 ),
               ),
             ),

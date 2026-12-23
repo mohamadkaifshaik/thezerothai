@@ -407,7 +407,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(pill('Save'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       // Let the confirmation close; the spinner never settles, so frames
       // are pumped by hand instead of pumpAndSettle.
       for (var i = 0; i < 4; i++) {
@@ -442,7 +442,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(pill('Save'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SnackBar), findsOneWidget);

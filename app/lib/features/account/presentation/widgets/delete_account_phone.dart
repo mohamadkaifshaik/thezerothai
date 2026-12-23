@@ -4,8 +4,8 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 class DeleteAccountPhone extends StatelessWidget {
   const DeleteAccountPhone({
@@ -35,7 +35,6 @@ class DeleteAccountPhone extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
     final bodyInk = dark ? colors.onSurfaceVariant : AppPalette.text2;
-    final rule = AppPostDetail.rule(context);
     final danger = dark ? colors.error : AppPalette.danger;
 
     return Scaffold(
@@ -44,45 +43,7 @@ class DeleteAccountPhone extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: rule)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 9),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 44,
-                        child: IconButton(
-                          tooltip: 'Back',
-                          onPressed: onCancel,
-                          padding: EdgeInsets.zero,
-                          icon: DzIcon(DzIcons.back, size: 22, color: ink),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Delete account',
-                            style: _text(
-                              ink,
-                              22,
-                              26,
-                              FontWeight.w800,
-                            ).copyWith(letterSpacing: -0.4),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            AppBackHeader(title: 'Delete account', onBack: onCancel),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -97,7 +58,7 @@ class DeleteAccountPhone extends StatelessWidget {
                         color: dark
                             ? colors.errorContainer
                             : AppPalette.dangerSurfaceLight,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(AppRadius.field),
                       ),
                       child: DzIcon(DzIcons.trash, size: 26, color: danger),
                     ),
@@ -183,23 +144,15 @@ class DeleteAccountPhone extends StatelessWidget {
                     label: 'Delete my account',
                     onPressed: onDelete,
                     variant: AppButtonVariant.danger,
-                    size: AppButtonSize.authSubmit,
+                    size: AppButtonSize.large,
                     busy: working,
                     busySemanticsLabel: 'Deleting account',
                   ),
                   const SizedBox(height: 8),
-                  AppTapArea(
-                    child: TextButton(
-                      onPressed: onCancel,
-                      style: TextButton.styleFrom(
-                        foregroundColor: ink,
-                        minimumSize: const Size(0, 44),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        textStyle: _text(ink, 15, 18, FontWeight.w700),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
+                  AppPillButton(
+                    label: 'Cancel',
+                    variant: AppButtonVariant.text,
+                    onPressed: onCancel,
                   ),
                 ],
               ),
@@ -222,7 +175,7 @@ class _ExportCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       side: BorderSide(color: AppPostDetail.rule(context)),
     );
     return Material(
@@ -243,7 +196,7 @@ class _ExportCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: DzIcon(
                   DzIcons.download,

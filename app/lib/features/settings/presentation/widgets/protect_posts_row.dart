@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../bloc/protect_posts_cubit.dart';
@@ -29,11 +31,7 @@ class ProtectPostsRow extends StatelessWidget {
       listenWhen: (before, after) =>
           after.error != null && before.serial != after.serial,
       listener: (context, state) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(protectPostsErrorMessage(state.error!))),
-          );
+        showAppSnack(context, protectPostsErrorMessage(state.error!));
         // The flag turned off since GetMe listed it: refresh it (0 extra
         // reads) so every other surface follows.
         if (state.refused) {
@@ -75,37 +73,35 @@ Future<bool?> showProtectPostsConfirm(
   BuildContext context, {
   required bool turnOn,
 }) {
-  return showAppMaterialDialog<bool>(
+  return showAppDialog<bool>(
     context: context,
+    maxWidth: AppSize.alertDialogMax,
     builder: (context) {
       final theme = Theme.of(context);
-      return AlertDialog(
-        title: Text(turnOn ? kProtectConfirmTitle : kUnprotectConfirmTitle),
-        content: SingleChildScrollView(
-          child: turnOn
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final point in kProtectConfirmPoints)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: Text(point, style: theme.textTheme.bodyMedium),
-                      ),
-                  ],
-                )
-              : const Text(kUnprotectConfirmBody),
-        ),
+      return AppDialog(
+        title: turnOn ? kProtectConfirmTitle : kUnprotectConfirmTitle,
+        body: turnOn
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final point in kProtectConfirmPoints)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Text(point, style: theme.textTheme.bodyMedium),
+                    ),
+                ],
+              )
+            : const Text(kUnprotectConfirmBody),
         actions: [
-          TextButton(
+          AppPillButton(
+            label: 'Cancel',
+            variant: AppButtonVariant.outline,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
           ),
-          TextButton(
+          AppPillButton(
+            label: turnOn ? kProtectConfirmAction : kUnprotectConfirmAction,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(
-              turnOn ? kProtectConfirmAction : kUnprotectConfirmAction,
-            ),
           ),
         ],
       );

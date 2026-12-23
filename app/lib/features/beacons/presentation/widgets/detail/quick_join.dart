@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../core/feature_flags/feature_flags.dart';
-import '../../../../../core/theme/app_theme.dart';
-import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../bloc/beacon_detail_cubit.dart';
@@ -78,6 +78,9 @@ class PlanQuickJoinPill extends StatefulWidget {
 class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
   BeaconDetailCubit? _cubit;
   bool _busy = false;
+
+  /// The note sheet is open: the button waits, but nothing is being sent.
+  bool _asking = false;
   bool _requested = false;
 
   @override
@@ -112,19 +115,23 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
         cubit,
         title: title,
         // Keep the list control disabled while its fallback sheet is open.
-        onBusy: widget.onJoined != null
-            ? null
-            : (busy) {
-                if (mounted) setState(() => _busy = busy);
-              },
+        onBusy: (busy) {
+          if (!mounted) return;
+          setState(() {
+            if (widget.onJoined == null) _busy = busy;
+            _asking = !busy;
+          });
+        },
       );
     } else {
+      setState(() => _asking = true);
       final note = await showJoinNoteSheet(
         context,
         title: title,
         noteRequired: quickEnabled,
       );
       if (!mounted) return;
+      setState(() => _asking = false);
       if (note == null) {
         setState(() => _busy = false);
         return;
@@ -134,6 +141,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _asking = false;
       _requested = ok;
     });
     if (ok) {
@@ -144,106 +152,23 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
         session?.refreshAfterWrite();
       }
     } else if (cubit.state.actionError case final message?) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      messenger.showAppSnack(message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.onJoined != null) {
-      return PlansPhoneButton(
-        label: _requested ? 'Requested' : 'Join',
-        outline: _requested,
-        busy: _busy,
-        onPressed: _busy || _requested ? null : _tap,
-      );
-    }
     if (_requested) {
-      final theme = Theme.of(context);
-      return Text(
-        'Requested',
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      );
+      return const AppStatusPill(label: 'Requested', tone: AppStatusTone.info);
     }
+    final list = widget.onJoined != null;
     return AppPillButton(
-      label: kPlanImIn,
+      label: list ? 'Join' : kPlanImIn,
+      variant: list ? AppButtonVariant.navy : AppButtonVariant.primary,
       compact: true,
-      busy: _busy,
+      busy: _busy && !_asking,
       busySemanticsLabel: 'Sending request',
       onPressed: _busy ? null : _tap,
-    );
-  }
-}
-
-/// The 38 dp card action and 46 dp empty-state action in screen 7.
-class PlansPhoneButton extends StatelessWidget {
-  const PlansPhoneButton({
-    super.key,
-    required this.label,
-    this.onPressed,
-    this.outline = false,
-    this.busy = false,
-    this.large = false,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool outline;
-  final bool busy;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final ink = outline ? colors.strongPillFill : colors.strongPillLabel;
-    final shape = StadiumBorder(
-      side: BorderSide(color: colors.strongPillFill, width: 1.5),
-    );
-    return AppTapArea(
-      child: Semantics(
-        button: onPressed != null || busy,
-        enabled: busy ? false : null,
-        liveRegion: busy,
-        label: busy ? 'Sending request' : label,
-        onTap: onPressed,
-        excludeSemantics: true,
-        child: Material(
-          color: outline
-              ? theme.colorScheme.surfaceContainerLowest
-              : colors.strongPillFill,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: onPressed,
-            child: Container(
-              constraints: BoxConstraints(minHeight: large ? 46 : 38),
-              padding: EdgeInsets.symmetric(
-                horizontal: large ? 22 : 19.5,
-                vertical: 4,
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: ink,
-                    fontSize: large ? 15 : 14,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

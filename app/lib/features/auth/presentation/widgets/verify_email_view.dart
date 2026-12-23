@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../domain/auth_failure.dart';
@@ -152,17 +153,18 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         heroEyebrow: 'Good things start with a plan',
         heroHeadline: 'Your plans\ndeserve ',
         heroAccent: 'company',
-        phoneAction: IconButton(
+        phoneAction: AppIconButton(
+          icon: Icons.logout,
           tooltip: 'Sign out',
-          icon: const Icon(Icons.logout),
           onPressed: signOut,
         ),
         wideFooter: Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Center(
-            child: TextButton(
+            child: AppPillButton(
+              label: 'Sign out',
+              variant: AppButtonVariant.text,
               onPressed: signOut,
-              child: const Text('Sign out'),
             ),
           ),
         ),
@@ -180,15 +182,17 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                     ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            TextButton(
+            AppPillButton(
+              label: resendLabel,
+              variant: AppButtonVariant.text,
               onPressed: busy || coolingDown ? null : _resend,
-              child: Text(resendLabel),
             ),
             if (onBack != null)
-              TextButton.icon(
+              AppPillButton(
+                label: 'Go back',
+                variant: AppButtonVariant.text,
+                icon: Icons.arrow_back,
                 onPressed: onBack,
-                icon: const BackButtonIcon(),
-                label: const Text('Go back'),
               ),
             const DeleteAccountLink(),
           ],

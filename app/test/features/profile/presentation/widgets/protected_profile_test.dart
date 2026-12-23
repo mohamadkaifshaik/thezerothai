@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/rigs/profile_rig.dart';
@@ -297,10 +299,13 @@ void main() {
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
       );
-      expectMinTarget(tester, find.widgetWithText(TextButton, 'Keep request'));
       expectMinTarget(
         tester,
-        find.widgetWithText(FilledButton, 'Cancel request'),
+        find.widgetWithText(AppPillButton, 'Keep request'),
+      );
+      expectMinTarget(
+        tester,
+        find.widgetWithText(AppPillButton, 'Cancel request'),
       );
 
       await tester.tap(find.text('Cancel request'));

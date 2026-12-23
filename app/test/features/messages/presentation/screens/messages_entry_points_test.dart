@@ -414,7 +414,7 @@ void main() {
         'split page (pushReplacement); the first send replaces it with '
         'the conversation', (tester) async {
       final rig = await open(tester);
-      await tester.tap(find.widgetWithText(FilledButton, kNewMessageLabel));
+      await tester.tap(find.widgetWithText(AppPillButton, kNewMessageLabel));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sam Rivera'));
       await tester.pumpAndSettle();

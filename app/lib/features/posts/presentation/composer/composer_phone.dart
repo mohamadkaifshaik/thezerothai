@@ -16,9 +16,7 @@ const _phonePollIcon = DzIconData([DzPathShape('M5 20V10M12 20V4M19 20v-7')]);
 /// A light snackbar with why a tray tile is off (phones have no hover for
 /// the tooltip).
 void _showBlockedReason(BuildContext context, String reason) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(reason)));
+  showAppSnack(context, reason);
 }
 
 /// The author's avatar and handle, and the audience pill when communities
@@ -157,7 +155,11 @@ class _PhoneQuickRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            _PhoneCounter(remaining: remaining, limit: limit),
+            CharacterCounter.ring(
+              remaining: remaining,
+              ringOf: limit,
+              ringSize: AppSize.counterRingPhone,
+            ),
           ],
         ),
       ),
@@ -189,10 +191,12 @@ class _QuickChip extends StatelessWidget {
         backgroundColor: AppComposerTray.sheet(context),
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
         side: BorderSide(color: AppPostDetail.controlBorder(context)),
         textStyle: theme.textTheme.bodyMedium?.copyWith(
-          fontSize: 15,
+          fontSize: AppFontSize.body,
           fontWeight: FontWeight.w500,
         ),
         tapTargetSize: MaterialTapTargetSize.padded,
@@ -211,81 +215,6 @@ class _QuickChip extends StatelessWidget {
     final tip = tooltip;
     return tip == null ? button : Tooltip(message: tip, child: button);
   }
-}
-
-/// The design's counter: a thin ring of the share used, over `used/limit`
-/// ([CharacterCounter] says it, so the ring stays silent).
-class _PhoneCounter extends StatelessWidget {
-  const _PhoneCounter({required this.remaining, required this.limit});
-
-  final int remaining;
-  final int limit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final over = remaining < 0;
-    final color = over
-        ? theme.colorScheme.error
-        : remaining < 20
-        ? AppPalette.composerLimitInk
-        : AppPalette.teal;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(
-          child: SizedBox.square(
-            dimension: 30,
-            child: CustomPaint(
-              painter: _CounterRingPainter(
-                used: limit <= 0 ? 1 : (limit - remaining) / limit,
-                fill: color,
-                track: AppPostDetail.rule(context),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        CharacterCounter(
-          remaining: remaining,
-          limit: limit,
-          compactFraction: true,
-        ),
-      ],
-    );
-  }
-}
-
-class _CounterRingPainter extends CustomPainter {
-  _CounterRingPainter({
-    required this.used,
-    required this.fill,
-    required this.track,
-  });
-
-  final double used;
-  final Color fill;
-  final Color track;
-
-  static const _stroke = 3.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(_stroke / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawOval(rect, paint..color = track);
-    final sweep = used.clamp(0.0, 1.0) * 2 * math.pi;
-    if (sweep > 0) {
-      canvas.drawArc(rect, -math.pi / 2, sweep, false, paint..color = fill);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CounterRingPainter old) =>
-      old.used != used || old.fill != fill || old.track != track;
 }
 
 /// The colours of a settings pill: outlined, or tinted when it holds a
@@ -874,7 +803,7 @@ class _PhoneBottomPanelState extends State<_PhoneBottomPanel> {
                   height: 5,
                   decoration: BoxDecoration(
                     color: AppPostDetail.controlBorder(context),
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                 ),
               ),
@@ -1065,7 +994,7 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
         padding: const EdgeInsets.fromLTRB(_phoneGutter, 0, _phoneGutter, 4),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
             border: Border.all(color: AppPostDetail.rule(context)),
           ),
           child: Padding(
@@ -1080,11 +1009,12 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
                     style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                   ),
                 ),
-                TextButton(
+                AppPillButton(
+                  label: _asked ? 'Open settings' : 'Allow',
+                  variant: AppButtonVariant.text,
                   onPressed: _asked
                       ? widget.source.openSettings
                       : () => _load(ask: true),
-                  child: Text(_asked ? 'Open settings' : 'Allow'),
                 ),
               ],
             ),
@@ -1137,11 +1067,12 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
                       style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ),
-                  TextButton(
+                  AppPillButton(
+                    label: 'All photos',
+                    variant: AppButtonVariant.text,
                     onPressed: dimmed || attachments.isFull
                         ? null
                         : () => context.read<AttachmentsCubit>().pick(),
-                    child: const Text('All photos'),
                   ),
                 ],
               ),
@@ -1204,9 +1135,9 @@ class _RecentCameraTile extends StatelessWidget {
         onTap: enabled ? onTap : null,
         child: Material(
           color: enabled ? fill : fill.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: onTap,
             child: SizedBox.square(
               dimension: _recentTile,
@@ -1253,7 +1184,7 @@ class _RecentPhotoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selected = order != null;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(AppRadius.md);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 4),
       child: Semantics(
@@ -1354,9 +1285,9 @@ class _RecentManageTile extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: onTap,
           child: SizedBox.square(
             dimension: _recentTile,

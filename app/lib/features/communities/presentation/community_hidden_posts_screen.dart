@@ -9,12 +9,13 @@ import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
-import '../../lists/presentation/widgets/list_unavailable_view.dart'
-    show kListOutlinedButtonStyle;
 import '../../posts/data/posts_repository.dart';
 import '../data/communities_repository.dart';
 import 'bloc/community_hidden_posts_cubit.dart';
@@ -118,17 +119,12 @@ class _CommunityHiddenPostsScreenState
   Future<void> _restore(String postId) async {
     final error = await _hidden.restore(postId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null
-                ? 'Restored to the Community.'
-                : communitiesErrorMessage(error),
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error == null
+          ? 'Restored to the Community.'
+          : communitiesErrorMessage(error),
+    );
   }
 
   Widget _centered(Widget child) =>
@@ -190,21 +186,20 @@ class _CommunityHiddenPostsScreenState
         itemBuilder: (context, i) {
           if (i == state.posts.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _hidden.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             if (state.status != HiddenPostsStatus.loadingMore) {
-              return TextButton(
+              return AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: _hidden.loadMore,
-                child: const Text('Load more'),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final post = state.posts[i];
           return BlocBuilder<
@@ -331,7 +326,7 @@ class HiddenPostRow extends StatelessWidget {
                           color: theme.colorScheme.onSurface.withValues(
                             alpha: 0.06,
                           ),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.tile),
                         ),
                         child: Icon(
                           post.isReply
@@ -400,10 +395,11 @@ class HiddenPostRow extends StatelessWidget {
               label: 'Restore ${post.isReply ? 'reply' : 'post'}',
               excludeSemantics: true,
               onTap: busy ? null : onRestore,
-              child: OutlinedButton(
-                style: kListOutlinedButtonStyle,
+              child: AppPillButton(
+                compact: true,
+                label: 'Restore',
+                variant: AppButtonVariant.outline,
                 onPressed: busy ? null : onRestore,
-                child: const Text('Restore'),
               ),
             ),
           ),

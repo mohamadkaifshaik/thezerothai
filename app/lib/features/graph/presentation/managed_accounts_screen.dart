@@ -7,6 +7,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -87,23 +88,19 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(_doneMessage(removedItem)),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () => _undo(removedItem, index),
-            ),
-          ),
-        );
+      showAppSnack(
+        context,
+        _doneMessage(removedItem),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => _undo(removedItem, index),
+        ),
+      );
     } on AppException catch (e) {
       // The unblock/unmute call itself failed: put the row back.
       _cubit.restoreItem(removedItem, index);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(relationshipErrorMessage(e))));
+      showAppSnack(context, relationshipErrorMessage(e));
     }
   }
 
@@ -131,8 +128,7 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
       _cubit.restoreItem(item, index);
     } on AppException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(relationshipErrorMessage(e))));
+      showAppSnack(context, relationshipErrorMessage(e));
     }
   }
 

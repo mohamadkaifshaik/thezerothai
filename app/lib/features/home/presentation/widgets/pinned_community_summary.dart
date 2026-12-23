@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     show CommunityStatus;
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/community_role.dart';
@@ -15,7 +17,6 @@ import '../../../communities/presentation/widgets/community_header.dart';
 import '../../../communities/presentation/widgets/community_join_control.dart';
 import '../../../communities/presentation/widgets/community_row.dart';
 import '../../../lists/data/home_tabs_repository.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 /// The compact membership card for a Community pinned to Home.
 class PinnedCommunitySummary extends StatelessWidget {
@@ -50,7 +51,7 @@ class PinnedCommunitySummary extends StatelessWidget {
         final count = community.memberCount.toInt();
         final members = count < 1000
             ? communityMemberCountLabel(community)
-            : '${NumberFormat.compact(locale: Localizations.localeOf(context).toString()).format(count)} members';
+            : '${formatCompactCount(count)} members';
         final join = CommunityHeader.joinStateOf(state);
         final joined = join == CommunityJoinState.joined;
         final canChange = joined
@@ -71,7 +72,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   ? AppPalette.lightContainerHighest
                   : colors.outlineVariant,
             ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           ),
           child: Row(
             children: [
@@ -83,7 +84,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   color: light
                       ? AppPalette.communityIconTileLight
                       : colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: ExcludeSemantics(
                   child: Text(
@@ -129,44 +130,16 @@ class PinnedCommunitySummary extends StatelessWidget {
                       ? () => _changeMembership(context, community.name, joined)
                       : null,
                   excludeSemantics: true,
-                  child: AppTapArea(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: const StadiumBorder(),
-                        side: BorderSide(
-                          color: joined
-                              ? (light
-                                    ? AppPalette.mutedOnDark
-                                    : colors.outline)
-                              : colors.onSurface,
-                        ),
-                        backgroundColor: joined ? null : colors.onSurface,
-                        disabledBackgroundColor: joined
-                            ? null
-                            : colors.onSurface,
-                        foregroundColor: joined
-                            ? colors.onSurface
-                            : colors.surface,
-                        disabledForegroundColor: joined
-                            ? colors.onSurface
-                            : colors.surface,
-                        textStyle: AppTextStyles.dzButtonS(theme),
-                      ),
-                      onPressed: canChange && !state.joinBusy
-                          ? () => _changeMembership(
-                              context,
-                              community.name,
-                              joined,
-                            )
-                          : null,
-                      child: Text(joined ? 'Joined' : 'Join'),
-                    ),
+                  child: AppPillButton(
+                    label: joined ? 'Joined' : 'Join',
+                    variant: joined
+                        ? AppButtonVariant.outline
+                        : AppButtonVariant.navy,
+                    compact: true,
+                    onPressed: canChange && !state.joinBusy
+                        ? () =>
+                              _changeMembership(context, community.name, joined)
+                        : null,
                   ),
                 ),
             ],
@@ -193,9 +166,7 @@ class PinnedCommunitySummary extends StatelessWidget {
     }
     final error = joined ? await detail.leave() : await detail.join();
     if (error != null && context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
+      showAppSnack(context, communitiesErrorMessage(error));
     }
   }
 }

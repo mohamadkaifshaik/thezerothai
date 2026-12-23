@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../posts/data/drafts_repository.dart';
@@ -70,20 +71,14 @@ Future<void> confirmDeleteUnsentPosts(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final count = cubit?.state ?? 0;
   if (cubit == null || count == 0) {
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(const SnackBar(content: Text('No unsent posts')));
+    messenger.showAppSnack('No unsent posts');
     return;
   }
   final confirmed = await showDiscardDraftsDialog(context, count: count);
   if (!confirmed || !context.mounted || cubit.isClosed) return;
   final deleted = await cubit.deleteAll();
   if (!context.mounted) return;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(deleted ? kUnsentPostsDeleted : kUnsentPostsDeleteFailed),
-      ),
-    );
+  messenger.showAppSnack(
+    deleted ? kUnsentPostsDeleted : kUnsentPostsDeleteFailed,
+  );
 }

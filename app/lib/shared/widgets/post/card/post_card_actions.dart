@@ -71,12 +71,7 @@ extension _PostCardOps on PostCard {
       handler(uri);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await launchPostLink(uri)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
+    await openExternalLink(context, uri);
   }
 
   /// The label opens the community only while `communities` is on (false

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../data/search_repository.dart';
 import '../../../../../core/network/app_exception.dart';
 
@@ -27,7 +29,7 @@ String trendsErrorMessage(Object? error) {
         'Please try again shortly.';
   }
   if (error is NetworkException) {
-    return 'No connection. Check your network and try again.';
+    return kNetworkFailureMessage;
   }
   return "Trends couldn't be loaded right now.";
 }
@@ -62,13 +64,10 @@ class TrendsErrorNotice extends StatelessWidget {
               ),
             ),
             if (onRetry != null && trendsErrorCanRetry(error))
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  padding: EdgeInsets.zero,
-                ),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
                 onPressed: onRetry,
-                child: const Text('Retry'),
               ),
           ],
         ),
@@ -77,8 +76,8 @@ class TrendsErrorNotice extends StatelessWidget {
   }
 }
 
-/// Static placeholder rows shaped like [TrendRow]s while the first call is in
-/// flight (no shimmer: cheap, and respects reduced motion).
+/// Placeholder rows shaped like [TrendRow]s while the first call is in
+/// flight.
 class TrendsSkeleton extends StatelessWidget {
   const TrendsSkeleton({super.key, this.rows = 5});
 
@@ -86,41 +85,27 @@ class TrendsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     Widget bar(double factor) => FractionallySizedBox(
       alignment: AlignmentDirectional.centerStart,
       widthFactor: factor,
-      child: Container(
-        height: AppSpacing.md,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-      ),
+      child: const AppSkeletonBlock(height: AppSpacing.md),
     );
-    return Semantics(
-      label: 'Loading trends',
-      child: ExcludeSemantics(
-        child: Column(
-          children: [
-            for (var i = 0; i < rows; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Column(
-                  children: [
-                    bar(0.3),
-                    const SizedBox(height: AppSpacing.xs),
-                    bar(0.6),
-                    const SizedBox(height: AppSpacing.xs),
-                    bar(0.2),
-                  ],
-                ),
+    return AppSkeletonScope(
+      semanticsLabel: 'Loading trends',
+      child: Column(
+        children: [
+          for (var i = 0; i < rows; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-          ],
-        ),
+              child: Column(
+                spacing: AppSpacing.xs,
+                children: [bar(0.3), bar(0.6), bar(0.2)],
+              ),
+            ),
+        ],
       ),
     );
   }

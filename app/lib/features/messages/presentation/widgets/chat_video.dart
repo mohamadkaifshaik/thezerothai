@@ -7,7 +7,10 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_videos.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
@@ -181,7 +184,7 @@ class _ChatVideoViewState extends State<ChatVideoView> {
       child: MouseRegion(
         cursor: playable ? SystemMouseCursors.click : MouseCursor.defer,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
           child: SizedBox(
             width: box.width,
             height: box.height,
@@ -200,16 +203,13 @@ class _ChatVideoViewState extends State<ChatVideoView> {
                   child: _Badge(
                     round: true,
                     child: widget.uploading
-                        ? SizedBox.square(
-                            dimension: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              value: (widget.progress ?? 1) >= 1
-                                  ? null
-                                  : widget.progress,
-                              color: AppColors.onPhotoBackground,
-                              semanticsLabel: VideoCopy.sending,
-                            ),
+                        ? AppSpinner(
+                            size: 28,
+                            value: (widget.progress ?? 1) >= 1
+                                ? null
+                                : widget.progress,
+                            color: AppColors.onPhotoBackground,
+                            semanticsLabel: VideoCopy.sending,
                           )
                         : const Icon(
                             Icons.play_arrow_rounded,
@@ -391,9 +391,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
     } finally {
       if (mounted) setState(() => _saving = null);
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(line)));
+    messenger.showAppSnack(line);
   }
 
   @override
@@ -422,7 +420,8 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 Center(child: Image.memory(still, fit: BoxFit.contain)),
               Center(
                 child: _error == null
-                    ? CircularProgressIndicator(
+                    ? AppSpinner(
+                        size: AppIconSize.xl,
                         color: AppColors.onPhotoBackground,
                         value: _loaded,
                       )
@@ -440,10 +439,10 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
             PositionedDirectional(
               top: AppSpacing.sm,
               start: AppSpacing.sm,
-              child: IconButton(
+              child: AppIconButton(
+                icon: Icons.close,
                 tooltip: VideoCopy.close,
                 color: AppColors.onPhotoBackground,
-                icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -452,22 +451,19 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 top: AppSpacing.sm,
                 end: AppSpacing.sm,
                 child: _saving == null
-                    ? IconButton(
+                    ? AppIconButton(
                         key: ChatVideoScreen.saveKey,
+                        icon: Icons.download_outlined,
                         tooltip: VideoCopy.save,
                         color: AppColors.onPhotoBackground,
-                        icon: const Icon(Icons.download_outlined),
                         onPressed: () => unawaited(_save()),
                       )
                     : Padding(
                         padding: const EdgeInsets.all(12),
-                        child: SizedBox.square(
-                          dimension: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: AppColors.onPhotoBackground,
-                            value: _saving,
-                          ),
+                        child: AppSpinner(
+                          size: AppIconSize.lg,
+                          color: AppColors.onPhotoBackground,
+                          value: _saving,
                         ),
                       ),
               ),
@@ -539,16 +535,14 @@ class _Controls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             child: Row(
               children: [
-                IconButton(
+                AppIconButton(
                   key: ChatVideoScreen.playKey,
+                  icon: now.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
                   tooltip: now.isPlaying ? VideoCopy.pause : VideoCopy.play,
                   color: AppColors.onPhotoBackground,
                   onPressed: onToggle,
-                  icon: Icon(
-                    now.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
                 ),
                 Text(clockOf(now.position), style: style),
                 Expanded(

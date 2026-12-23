@@ -143,7 +143,10 @@ class ReactionChips extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(r.emoji, style: const TextStyle(fontSize: 14)),
+                        Text(
+                          r.emoji,
+                          style: const TextStyle(fontSize: AppFontSize.label),
+                        ),
                         if (r.count > 1) ...[
                           const SizedBox(width: 4),
                           Text(

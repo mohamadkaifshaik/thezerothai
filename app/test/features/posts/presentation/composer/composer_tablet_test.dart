@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/rigs/composer_tablet_rig.dart';
 import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
@@ -546,7 +548,7 @@ void main() {
       final prompt = tester.getRect(
         find
             .descendant(
-              of: find.byType(AlertDialog),
+              of: find.byType(AppDialog),
               matching: find.byType(Material),
             )
             .first,

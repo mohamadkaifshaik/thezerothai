@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder draftsButton() => find.widgetWithText(TextButton, 'Drafts');
+  Finder draftsButton() => find.widgetWithText(AppPillButton, 'Drafts');
   String fieldText(WidgetTester tester) =>
       tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
@@ -255,7 +255,7 @@ void main() {
       ];
       expect(xs, orderedEquals([...xs]..sort()));
       final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(tester.getTopRight(post).dx, closeTo(378, 1));
+      expect(tester.getTopRight(post).dx, closeTo(390 - 14, 1));
     });
 
     testWidgets('a quote has no Drafts button', (tester) async {
@@ -299,7 +299,7 @@ void main() {
       await type(tester, 'drop me');
       expect(drafts.rows, hasLength(1));
       await cancel(tester);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Discard'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Discard'));
       await tester.pumpAndSettle();
       expect(find.text('home page'), findsOneWidget);
       expect(drafts.rows, isEmpty);

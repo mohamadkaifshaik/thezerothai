@@ -1,11 +1,11 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../../domain/beacon_text_rules.dart';
 import '../../../domain/beacons_feature_flag.dart';
@@ -86,7 +86,14 @@ class NewPlanPhone extends StatelessWidget {
     final colors = _PlanColors(context);
     return Column(
       children: [
-        _Header(busy: busy, onClose: onClose, onPost: onPost),
+        AppFormHeader(
+          title: 'New plan',
+          onCancel: onClose,
+          actionLabel: 'Post plan',
+          onAction: onPost,
+          busy: busy,
+          busySemanticsLabel: 'Creating plan',
+        ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, viewport) => SingleChildScrollView(
@@ -153,7 +160,7 @@ class NewPlanPhone extends StatelessWidget {
                             Expanded(
                               child: _ScheduleCard(
                                 label: 'Date',
-                                value: DateFormat('EEE, d MMM').format(start),
+                                value: formatWeekday(start),
                                 tooltip: 'Pick a date',
                                 onPressed: busy ? null : onPickDate,
                               ),
@@ -277,74 +284,6 @@ class _Heading extends StatelessWidget {
     header: true,
     child: Text(label, style: _style(14, FontWeight.w700, color)),
   );
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.busy,
-    required this.onClose,
-    required this.onPost,
-  });
-
-  final bool busy;
-  final VoidCallback onClose;
-  final VoidCallback? onPost;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _PlanColors(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.rule)),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 77),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 9),
-          child: LayoutBuilder(
-            builder: (context, row) => Row(
-              children: [
-                SizedBox.square(
-                  dimension: 44,
-                  child: IconButton(
-                    tooltip: 'Discard plan',
-                    onPressed: busy ? null : onClose,
-                    style: IconButton.styleFrom(
-                      foregroundColor: colors.ink,
-                      padding: EdgeInsets.zero,
-                    ),
-                    icon: const _PlanGlyph(_Glyph.close, size: 22),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'New plan',
-                      style: _style(20, FontWeight.w800, colors.ink),
-                    ),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: row.maxWidth * .55),
-                  child: AppPillButton(
-                    label: 'Post plan',
-                    variant: AppButtonVariant.navy,
-                    size: AppButtonSize.composeHeader,
-                    compact: true,
-                    busy: busy,
-                    busySemanticsLabel: 'Creating plan',
-                    onPressed: onPost,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 ButtonStyle _buttonStyle({
@@ -489,7 +428,7 @@ class _FieldSurfaceState extends State<_FieldSurface> {
       builder: (context, child) => Material(
         color: colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           side: BorderSide(
             color: _focus.hasFocus ? colors.teal : colors.outline,
           ),
@@ -639,7 +578,7 @@ class _OpenSpots extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: colors.outline),
       ),
       child: Padding(

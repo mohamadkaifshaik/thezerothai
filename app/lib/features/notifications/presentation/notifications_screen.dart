@@ -11,13 +11,14 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
@@ -57,7 +58,7 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isFeatureEnabled(context, kFeatureNotifications)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Notifications'), centerTitle: true),
+        appBar: const AppPageBar(title: 'Notifications'),
         body: const Center(
           child: AppEmptyView(
             icon: Icons.notifications_none,
@@ -668,12 +669,10 @@ class _NotificationsViewState extends State<_NotificationsView>
               children: [
                 empty,
                 if (state.hasMore)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, AppSpacing.minTapTarget),
-                    ),
+                  AppPillButton(
+                    label: 'Look through older notifications',
+                    variant: AppButtonVariant.text,
                     onPressed: state.loadingMore ? null : cubit.loadMore,
-                    child: const Text('Look through older notifications'),
                   ),
               ],
             ),
@@ -836,8 +835,11 @@ class _NotificationsViewState extends State<_NotificationsView>
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.dzScreenTitleZ(theme)
-                    .copyWith(fontSize: 20, height: 1.2, letterSpacing: 0),
+                style: AppTextStyles.dzScreenTitleZ(theme).copyWith(
+                  fontSize: AppFontSize.heading,
+                  height: 1.2,
+                  letterSpacing: 0,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -855,21 +857,16 @@ class _NotificationsViewState extends State<_NotificationsView>
 
   Widget _footer(NotificationsCubit cubit, NotificationsState state) {
     if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (state.loadMoreFailed) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: "Couldn't load more. Retry",
+            variant: AppButtonVariant.text,
             onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load more. Retry"),
           ),
         ),
       );
@@ -891,35 +888,14 @@ class _ReviewRequest extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!isBeaconId(beaconId)) return const SizedBox.shrink();
     void openRequest() => context.push(AppRouter.planPeoplePath(beaconId));
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: phone
-          ? AppTapArea(
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  backgroundColor: theme.brightness == Brightness.light
-                      ? AppPalette.navy
-                      : colors.primaryContainer,
-                  foregroundColor: theme.brightness == Brightness.light
-                      ? AppPalette.white
-                      : colors.onPrimaryContainer,
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  textStyle: AppTextStyles.dzCount(theme).copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [],
-                  ),
-                ),
-                onPressed: openRequest,
-                child: const Text('Review request'),
-              ),
+          ? AppPillButton(
+              label: 'Review request',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: openRequest,
             )
           : AppPillButton(
               label: 'Review request',

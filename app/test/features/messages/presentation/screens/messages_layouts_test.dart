@@ -99,10 +99,7 @@ void main() {
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('inbox: the look', (tester) async {
         await _open(tester, size, _Screen.inbox);
-        expect(
-          find.text(phone ? '2' : '2 people want to say hello'),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel('Message requests (2)'), findsOneWidget);
         final list = find.byType(ConversationsList);
         final title = tester.getRect(
           find.descendant(of: list, matching: find.text('Messages')),

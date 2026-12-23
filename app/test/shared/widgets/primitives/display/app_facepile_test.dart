@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _people = [
-  AppAvatarStackItem(name: 'Ada'),
-  AppAvatarStackItem(name: 'Bo'),
-  AppAvatarStackItem(name: 'Cy'),
-  AppAvatarStackItem(name: 'Di'),
+  AppFacepileItem(name: 'Ada'),
+  AppFacepileItem(name: 'Bo'),
+  AppFacepileItem(name: 'Cy'),
+  AppFacepileItem(name: 'Di'),
 ];
 
 Future<void> _pump(

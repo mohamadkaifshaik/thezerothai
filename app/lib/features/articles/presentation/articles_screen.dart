@@ -1,13 +1,12 @@
 import 'dart:async';
 
-import '../../../shared/media/media_cache_key.dart';
+import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, listEquals;
@@ -23,7 +22,6 @@ import 'package:flutter/services.dart'
 import 'package:crypto/crypto.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -40,6 +38,13 @@ import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../stories/domain/stories_feature_flag.dart';
 import '../../stories/presentation/widgets/story_guards.dart'
     show confirmScamLink;
@@ -670,31 +675,28 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         // comes back scrolling up.
         appBar: reader
             ? null
-            : AppBar(
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                surfaceTintColor: Colors.transparent,
-                scrolledUnderElevation: 0,
-                elevation: 0,
-                shape: Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                // Never disabled: a slow or failed save must not trap the
-                // author (_back waits for it, then offers to leave).
-                leading: BackButton(onPressed: () => unawaited(_back())),
-                title: _headerTitle(phone: phone, read: read),
+            : AppPageBar(
+                title: 'Articles',
+                onBack: () => unawaited(_back()),
+                titleContent: _headerTitle(phone: phone, read: read),
                 actions: _blockedDraft != null
                     ? const []
                     : [
                         if (widget.articleId == null)
-                          IconButton(
+                          AppIconButton(
+                            icon: Icons.edit_note,
                             tooltip: 'Create article',
                             onPressed: _creating ? null : _create,
-                            icon: const Icon(Icons.edit_note),
                           ),
                         if (_record != null && !_record!.published)
-                          ..._draftActions(phone: phone, read: read),
+                          ..._draftActions(
+                            // At large text the pills do not fit beside each
+                            // other below a desktop's width either.
+                            phone:
+                                phone ||
+                                MediaQuery.textScalerOf(context).scale(1) > 1.5,
+                            read: read,
+                          ),
                         if (_updating) ..._updateActions(),
                       ],
               ),

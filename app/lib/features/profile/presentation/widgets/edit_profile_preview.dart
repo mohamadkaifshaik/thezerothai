@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../domain/profile_extras_rules.dart';
 import '../bloc/edit_profile_cubit.dart';
@@ -76,15 +77,10 @@ Future<void> showEditProfilePreview(
       ),
     ),
     actions: [
-      TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(
-            AppSpacing.minTapTarget,
-            AppSpacing.minTapTarget,
-          ),
-        ),
+      AppPillButton(
+        label: 'Close',
+        variant: AppButtonVariant.text,
         onPressed: () => Navigator.of(dialogContext).pop(),
-        child: const Text('Close'),
       ),
     ],
   ),
@@ -112,7 +108,7 @@ class EditProfilePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final radius = BorderRadius.circular(AppRadius.lg);
+    final radius = BorderRadius.circular(AppRadius.field);
     return DecoratedBox(
       key: const ValueKey('edit-profile-preview'),
       position: DecorationPosition.foreground,

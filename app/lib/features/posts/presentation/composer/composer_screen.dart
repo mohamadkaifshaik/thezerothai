@@ -1,3 +1,8 @@
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
 import 'dart:async';
@@ -80,7 +85,6 @@ import '../scheduled/schedule_controls.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
 import '../scheduled/schedule_dialog.dart';
 import 'send_conflict_dialog.dart';
-import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
@@ -177,15 +181,10 @@ class ComposerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (quoteOfPostId.isNotEmpty && !quoteCreationAllowed(context)) {
       return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Close',
-            icon: const DzIcon(DzIcons.close, size: 22),
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRouter.homePath),
-          ),
-          title: const Text('Quote'),
+        appBar: AppPageBar.close(
+          title: 'Quote',
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(AppRouter.homePath),
         ),
         body: const SafeArea(
           child: AppErrorView(
@@ -356,13 +355,7 @@ class ComposerScreen extends StatelessWidget {
                   (curr.refusal != null && prev.refusal == null),
               listener: (context, state) {
                 final cubit = context.read<AttachmentsCubit>();
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(state.refusal ?? kPickFailedMessage),
-                    ),
-                  );
+                showAppSnack(context, state.refusal ?? kPickFailedMessage);
                 if (state.refusal != null) {
                   cubit.refusalShown();
                 } else {
@@ -501,24 +494,19 @@ class _ComposerViewState extends State<_ComposerView> {
     _controller.clear();
     final router = GoRouter.of(context);
     final cubit = context.read<ComposerCubit>();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            scheduledToastText(
-              scheduled,
-              use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
-            ),
-          ),
-          action: scheduledToastHasView(scheduled)
-              ? SnackBarAction(
-                  label: 'View',
-                  onPressed: () => unawaited(_showScheduledList(router, cubit)),
-                )
-              : null,
-        ),
-      );
+    showAppSnack(
+      context,
+      scheduledToastText(
+        scheduled,
+        use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+      ),
+      action: scheduledToastHasView(scheduled)
+          ? SnackBarAction(
+              label: 'View',
+              onPressed: () => unawaited(_showScheduledList(router, cubit)),
+            )
+          : null,
+    );
     cubit.scheduledNoticeShown();
   }
 
@@ -559,9 +547,10 @@ class _ComposerViewState extends State<_ComposerView> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(message),
-              TextButton(
+              AppPillButton(
+                label: 'Keep',
+                variant: AppButtonVariant.text,
                 onPressed: messenger.hideCurrentSnackBar,
-                child: const Text('Keep'),
               ),
             ],
           ),
@@ -582,11 +571,7 @@ class _ComposerViewState extends State<_ComposerView> {
     try {
       await posts.deletePost(postId: postId, idempotencyKey: const Uuid().v4());
     } on Object {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't delete the post. Try again.")),
-        );
+      messenger.showAppSnack("Couldn't delete the post. Try again.");
     }
   }
 
@@ -639,29 +624,17 @@ class _ComposerViewState extends State<_ComposerView> {
       case DraftLoadResult.loaded:
         _controller.text = cubit.state.draft.text;
       case DraftLoadResult.gone:
-        _notice(kDraftGoneMessage);
+        showAppSnack(context, kDraftGoneMessage);
       case DraftLoadResult.blockedByMedia:
-        _notice(kDraftNeedsNoMediaMessage);
+        showAppSnack(context, kDraftNeedsNoMediaMessage);
     }
   }
 
-  void _notice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   void _droppedOldestNotice(ScaffoldMessengerState messenger) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Saved. Your oldest unsent post was removed to make room (50 is '
-            'the most).',
-          ),
-        ),
-      );
+    messenger.showAppSnack(
+      'Saved. Your oldest unsent post was removed to make room (50 is '
+      'the most).',
+    );
   }
 
   /// Opens the Schedule dialog and applies its answer. [notice] is a server
@@ -742,7 +715,7 @@ class _ComposerViewState extends State<_ComposerView> {
     final notice = state.audienceNotice;
     if (notice != null) {
       context.read<ComposerCubit>().audienceNoticeShown();
-      _notice(notice.message);
+      showAppSnack(context, notice.message);
     }
     final conflict = state.sendConflict;
     if (conflict != null) {
@@ -768,11 +741,7 @@ class _ComposerViewState extends State<_ComposerView> {
       // The server echoed another audience than the one sent.
       // The messenger is app-level, so the snackbar outlives this screen.
       if (state.replyPolicyNotApplied) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text(kReplyPolicyNotAppliedMessage)),
-          );
+        showAppSnack(context, kReplyPolicyNotAppliedMessage);
       }
       return _leave(context);
     }
@@ -789,36 +758,31 @@ class _ComposerViewState extends State<_ComposerView> {
     // EmailNotVerified swaps in VerifyEmailView (see build); everything else
     // is a snackbar, once.
     if (error != null && error is! EmailNotVerifiedException) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              state.uploadFailed
-                  ? uploadErrorMessage(
-                      error,
-                      gif:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasGif,
-                      video:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasVideo,
-                    )
-                  : state.isScheduling || _refusedScheduling(error)
-                  ? scheduleErrorMessage(error)
-                  : context.read<ComposerCubit>().quoteOfPostId.isNotEmpty
-                  ? quoteErrorMessage(error)
-                  : state.hasPlan
-                  ? planPostErrorMessage(error)
-                  : createPostErrorMessage(
-                      error,
-                      video:
-                          widget.mediaEnabled &&
-                          context.read<AttachmentsCubit>().state.hasVideo,
-                    ),
-            ),
-          ),
-        );
+      showAppSnack(
+        context,
+        state.uploadFailed
+            ? uploadErrorMessage(
+                error,
+                gif:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasGif,
+                video:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasVideo,
+              )
+            : state.isScheduling || _refusedScheduling(error)
+            ? scheduleErrorMessage(error)
+            : context.read<ComposerCubit>().quoteOfPostId.isNotEmpty
+            ? quoteErrorMessage(error)
+            : state.hasPlan
+            ? planPostErrorMessage(error)
+            : createPostErrorMessage(
+                error,
+                video:
+                    widget.mediaEnabled &&
+                    context.read<AttachmentsCubit>().state.hasVideo,
+              ),
+      );
       context.read<ComposerCubit>().errorShown();
     }
   }
@@ -1040,28 +1004,17 @@ class _ComposerViewState extends State<_ComposerView> {
       case LeaveAction.none:
         break;
       case LeaveAction.discardMedia:
-        final discard = await showAppMaterialDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Discard this post?'),
-            content: Text(
-              gif
-                  ? 'Your GIF will not be saved.'
-                  : 'Your photos will not be saved.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Keep editing'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Discard'),
-              ),
-            ],
-          ),
+        final discard = await showAppAlertConfirm(
+          context,
+          title: 'Discard this post?',
+          message: gif
+              ? 'Your GIF will not be saved.'
+              : 'Your photos will not be saved.',
+          confirmLabel: 'Discard',
+          cancelLabel: 'Keep editing',
+          destructive: true,
         );
-        if (discard != true || !context.mounted) return;
+        if (!discard || !context.mounted) return;
         await cubit.discardDraft();
       case LeaveAction.savePrompt:
         final choice = await showSavePostDialog(
@@ -1235,9 +1188,6 @@ class _ComposerViewState extends State<_ComposerView> {
           label: scheduling ? 'Schedule' : 'Post',
           variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
           compact: true,
-          size: mobilePost
-              ? AppButtonSize.composeHeader
-              : AppButtonSize.regular,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,
           onPressed: snapshot.canSubmit ? cubit.submit : null,
@@ -1481,27 +1431,13 @@ class _ComposerViewState extends State<_ComposerView> {
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (mobilePost)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: 8,
-                                                end: 8,
-                                              ),
-                                          child: CharacterCounter(
-                                            remaining: state.draft.remaining,
-                                            limit: state.draft.maxCodePoints,
-                                            compactFraction: true,
-                                          ),
-                                        )
-                                      else
-                                        CharacterCounter.ring(
-                                          remaining: state.draft.remaining,
-                                          ringOf: kMaxPostCodePoints,
-                                          ringSize: phone
-                                              ? AppSize.counterRingPhone
-                                              : AppSize.counterRing,
-                                        ),
+                                      CharacterCounter.ring(
+                                        remaining: state.draft.remaining,
+                                        ringOf: kMaxPostCodePoints,
+                                        ringSize: phone
+                                            ? AppSize.counterRingPhone
+                                            : AppSize.counterRing,
+                                      ),
                                       if (!phone) ...[
                                         const SizedBox(width: AppSpacing.smd),
                                         post,

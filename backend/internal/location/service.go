@@ -17,6 +17,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -300,13 +301,7 @@ func areasBinding(uid string, version int64) string {
 func (s *service) ListAreas(_ context.Context, uid string, in ListAreasInput) (AreasPage, error) {
 	c := s.d.Catalog
 	page := AreasPage{Version: c.Version()}
-	limit := in.Limit
-	switch {
-	case limit <= 0:
-		limit = defaultAreasLimit
-	case limit > maxAreasLimit:
-		limit = maxAreasLimit
-	}
+	limit := limits.Clamp(in.Limit, defaultAreasLimit, maxAreasLimit)
 	binding := areasBinding(uid, c.Version())
 	cur, err := cursor.DecodeAt(s.d.CursorKey, binding, in.PageToken, s.now())
 	if err != nil || (!cursor.IsFirstPage(cur) && !ValidIDFormat(cur.DocID)) {

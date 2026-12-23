@@ -15,6 +15,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -214,7 +215,7 @@ class _AuthorRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         fontWeight: FontWeight.w700,
         color: AppColors.onPhotoBackground,
       ),
@@ -224,7 +225,7 @@ class _AuthorRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 15,
+        fontSize: AppFontSize.body,
         color: AppPhotoPanel.muted,
       ),
     );
@@ -509,10 +510,11 @@ class _ReplyBar extends StatelessWidget {
     final media = pickers.photo;
     final gif = pickers.gif;
     final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(fontSize: 15, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => IconButton(
+        ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
+    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
+      icon: data,
       tooltip: label,
-      icon: Icon(data, color: AppPhotoPanel.accent),
+      color: AppPhotoPanel.accent,
       onPressed: () => _open(context, start),
     );
     return Row(
@@ -602,10 +604,11 @@ class _PhoneReplyBar extends StatelessWidget {
       gifSub: posts.subFeatureEnabled(kFeatureGif),
     ).photo;
     final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(fontSize: 15, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => IconButton(
+        ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
+    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
+      icon: data,
       tooltip: label,
-      icon: Icon(data, color: AppPhotoPanel.accent),
+      color: AppPhotoPanel.accent,
       onPressed: () => _open(context, start),
     );
     return DecoratedBox(

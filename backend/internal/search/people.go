@@ -17,6 +17,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -152,15 +153,10 @@ func newPeople(d PeopleDeps) *people {
 
 // peopleLimit applies D1 step 9: negative is VALIDATION `limit`, 0 means 10, above 20 is clamped.
 func peopleLimit(limit int32) (int, error) {
-	switch {
-	case limit < 0:
+	if limit < 0 {
 		return 0, apierr.Validation("limit", "limit must not be negative")
-	case limit == 0:
-		return defaultPeopleLimit, nil
-	case limit > maxPeopleLimit:
-		return maxPeopleLimit, nil
 	}
-	return int(limit), nil
+	return limits.Clamp(limit, defaultPeopleLimit, maxPeopleLimit), nil
 }
 
 // dropped counts the rows removed from one answer, by cause (logged as dropped_*, never the handles).

@@ -12,6 +12,7 @@ import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'fake_stories_repository.dart';
 
 FakeStoriesRepository _repo({StoryType type = StoryType.STORY_TYPE_EVENT}) =>
@@ -347,7 +348,7 @@ void main() {
     expect(
       tester
           .getSize(
-            find.ancestor(of: vote, matching: find.byType(OutlinedButton)),
+            find.ancestor(of: vote, matching: find.byType(AppPillButton)),
           )
           .height,
       greaterThanOrEqualTo(48),

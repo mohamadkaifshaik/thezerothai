@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../../shared/widgets/user/person_row.dart';
 import 'group_copy.dart';
+import 'group_sender_colors.dart';
 
 /// How many members the side box lists before "Group info" takes over.
 const kGroupSideMembersShown = 8;
@@ -88,10 +91,11 @@ class GroupSideBoxes extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
+              child: AppPillButton(
+                label: kGroupInfoTitle,
+                icon: Icons.info_outline,
+                variant: AppButtonVariant.text,
                 onPressed: onOpenInfo,
-                icon: const Icon(Icons.info_outline),
-                label: const Text(kGroupInfoTitle),
               ),
             ),
           ],
@@ -109,39 +113,15 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final user = member.user;
     final own = user.userId.isNotEmpty && user.userId == ownUserId;
-    final name = own ? 'You' : groupMemberName(member);
-    return Padding(
+    return PersonRow(
+      name: own ? 'You' : groupMemberName(member),
+      avatarUrl: user.avatarUrl,
+      avatarName: groupMemberName(member),
+      avatarTint: groupSenderColor(context, user.userId),
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          ExcludeSemantics(
-            child: AppAvatar(
-              url: user.avatarUrl,
-              name: groupMemberName(member),
-              radius: 14,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-          if (member.admin)
-            Text(
-              'Admin',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
+      trailing: member.admin ? const AppTintBadge(label: 'Admin') : null,
     );
   }
 }

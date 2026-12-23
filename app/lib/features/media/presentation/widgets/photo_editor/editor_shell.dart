@@ -4,7 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../data/image/image_picker_service.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
@@ -26,23 +27,13 @@ import 'text_mode.dart';
 /// X's `Discard edits?` prompt: true for `Discard`, false for
 /// `Keep editing` or a dismiss.
 Future<bool> confirmDiscardEdits(BuildContext context) async {
-  final discard = await showAppMaterialDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Discard edits?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep editing'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Discard'),
-        ),
-      ],
-    ),
+  return showAppAlertConfirm(
+    context,
+    title: 'Discard edits?',
+    confirmLabel: 'Discard',
+    cancelLabel: 'Keep editing',
+    destructive: true,
   );
-  return discard ?? false;
 }
 
 /// The editor's screens: the main one and one per tool.
@@ -169,8 +160,8 @@ class _EditorShellState extends State<EditorShell> {
       _log.warning('could not flatten the photo edit', error, stack);
       if (!mounted) return;
       setState(() => _finishing = false);
-      _messenger.currentState?.showSnackBar(
-        const SnackBar(content: Text("Couldn't apply the edits. Try again.")),
+      _messenger.currentState?.showAppSnack(
+        "Couldn't apply the edits. Try again.",
       );
     }
   }
@@ -233,9 +224,7 @@ class _EditorShellState extends State<EditorShell> {
 
   void _cantUse() {
     if (!mounted) return;
-    _messenger.currentState?.showSnackBar(
-      const SnackBar(content: Text("Can't use that photo.")),
-    );
+    _messenger.currentState?.showAppSnack("Can't use that photo.");
   }
 
   /// X's Add photo: the picked image, 0.4 of the photo's shorter side, in
@@ -275,7 +264,7 @@ class _EditorShellState extends State<EditorShell> {
       _saving = false;
     }
     if (!mounted) return;
-    _messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+    _messenger.currentState?.showAppSnack(message);
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/network_type_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/settings/presentation/bloc/data_usage_cubit.dart';
+import '../buttons/app_pill_button.dart';
 
 /// Non-blocking bottom warning sheet shown while the device is actively on
 /// mobile data and media prefetching is enabled (Data saver off).
@@ -138,7 +139,7 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                               shadowColor: colors.shadow.withValues(alpha: 0.25),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
-                                  AppRadius.lg,
+                                  AppRadius.field,
                                 ),
                                 side: BorderSide(
                                   color: colors.outlineVariant.withValues(
@@ -234,18 +235,12 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
-                                        TextButton(
-                                          onPressed: () {
+                                        AppPillButton(label: 'Data settings', variant: AppButtonVariant.text, onPressed: () {
                                             _dismiss();
                                             widget.onOpenDataUsage();
-                                          },
-                                          child: const Text('Data settings'),
-                                        ),
+                                          },),
                                         const SizedBox(width: AppSpacing.xs),
-                                        FilledButton.tonal(
-                                          onPressed: _dismiss,
-                                          child: const Text('Got it'),
-                                        ),
+                                        AppPillButton(label: 'Got it', variant: AppButtonVariant.outline, onPressed: _dismiss,),
                                       ],
                                     ),
                                   ],

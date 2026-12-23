@@ -11,6 +11,8 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.connect.spec.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
@@ -119,7 +121,7 @@ void main() {
     expect(find.text('Report @sam'), findsOneWidget);
     await tester.tap(find.text('Delete conversation'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete').last);
     await tester.pumpAndSettle();
 
     expect(server.count('${rpc}DeleteConversation'), 1);
@@ -147,7 +149,7 @@ void main() {
 
     await tester.tap(find.byKey(RequestBanner.deleteKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete').last);
     await tester.pumpAndSettle();
     expect(server.count('${rpc}DeleteConversation'), 1);
     expect(server.count('${rpc}AcceptMessageRequest'), 0);

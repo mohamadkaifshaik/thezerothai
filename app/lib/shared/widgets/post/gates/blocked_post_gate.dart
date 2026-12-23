@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/graph/data/graph_repository.dart';
+import '../../primitives/buttons/app_pill_button.dart';
 
 /// A post of an author the viewer blocks sits behind a
 /// "You blocked @x - Show post" banner until the viewer taps Show post.
@@ -49,7 +50,7 @@ class _BlockedPostGateState extends State<BlockedPostGate> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border.all(color: theme.colorScheme.outline),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.field),
         ),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 14),
@@ -61,12 +62,10 @@ class _BlockedPostGateState extends State<BlockedPostGate> {
                   style: theme.textTheme.bodyMedium,
                 ),
               ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
+              AppPillButton(
+                label: 'Show post',
+                variant: AppButtonVariant.text,
                 onPressed: () => setState(() => _revealed = true),
-                child: const Text('Show post'),
               ),
             ],
           ),

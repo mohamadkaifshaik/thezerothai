@@ -266,13 +266,14 @@ void main() {
     Text counter(WidgetTester tester, String shown) =>
         tester.widget<Text>(find.text(shown));
 
-    testWidgets('used/limit, then what is left from 20, amber, then red', (
-      tester,
-    ) async {
+    testWidgets('what is left, amber from 20, then red', (tester) async {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'abc');
       await tester.pump();
-      expect(counter(tester, '3/280').style?.color, AppPostDetail.mutedLight);
+      expect(
+        counter(tester, '277').style?.color,
+        appLightTheme.colorScheme.onSurfaceVariant,
+      );
       await tester.enterText(find.byType(TextField), 'x' * 261);
       await tester.pump();
       expect(counter(tester, '19').style?.color, AppPalette.amberOnLight);
@@ -295,7 +296,7 @@ void main() {
       tester.getSize(find.byTooltip('Add photos')).width,
       greaterThanOrEqualTo(AppReplyPage.toolTarget),
     );
-    expect(tester.getRect(find.text('0/280')).bottom, lessThan(bar.bottom));
+    expect(tester.getRect(find.text('280')).bottom, lessThan(bar.bottom));
   });
 
   testWidgets('photo preview: 180 dp, remove and + ALT', (tester) async {
@@ -323,12 +324,12 @@ void main() {
       expect(find.text('Discard reply?'), findsOneWidget);
       expect(find.text('Your reply won’t be saved.'), findsOneWidget);
       expect(
-        tester.getSize(find.widgetWithText(FilledButton, 'Discard')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Discard')).height,
         AppReplyPage.actionHeight,
       );
       expect(
         tester
-            .getSize(find.widgetWithText(OutlinedButton, 'Keep editing'))
+            .getSize(find.widgetWithText(AppPillButton, 'Keep editing'))
             .height,
         AppReplyPage.actionHeight,
       );

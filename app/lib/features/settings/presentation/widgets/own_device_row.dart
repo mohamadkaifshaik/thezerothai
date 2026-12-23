@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
@@ -64,11 +66,11 @@ class OwnDeviceRow extends StatelessWidget {
   /// The local date and time the hold ends, e.g. "on Dec 14 at 9:30 AM".
   static String _when(DateTime at) {
     final local = at.toLocal();
-    return 'on ${DateFormat.MMMd().format(local)} at '
+    return 'on ${formatDay(local)} at '
         '${DateFormat.jm().format(local)}';
   }
 
-  static String _date(DateTime at) => DateFormat.yMMMd().format(at.toLocal());
+  static String _date(DateTime at) => formatFullDay(at);
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +138,9 @@ class OwnDeviceRow extends StatelessWidget {
                               height: 40,
                               decoration: BoxDecoration(
                                 color: AppPalette.drawerTileTeal,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: DzIcon(
@@ -145,7 +149,7 @@ class OwnDeviceRow extends StatelessWidget {
                                 color: AppPalette.tealText,
                               ),
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: AppSpacing.smd),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,7 +157,7 @@ class OwnDeviceRow extends StatelessWidget {
                                   Text(
                                     title,
                                     style: TextStyle(
-                                      fontSize: 15,
+                                      fontSize: AppFontSize.body,
                                       fontWeight: FontWeight.w700,
                                       color: theme.colorScheme.onSurface,
                                     ),
@@ -162,7 +166,7 @@ class OwnDeviceRow extends StatelessWidget {
                                     Text(
                                       subtitle,
                                       style: TextStyle(
-                                        fontSize: 13,
+                                        fontSize: AppFontSize.small,
                                         color: light
                                             ? AppPalette.mutedOnLight
                                             : theme
@@ -205,7 +209,7 @@ class OwnDeviceRow extends StatelessWidget {
                 if (canRemove)
                   Padding(
                     padding: phone
-                        ? const EdgeInsetsDirectional.only(start: 14)
+                        ? const EdgeInsetsDirectional.only(start: AppSpacing.sm)
                         : const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                     child: removing
                         ? Semantics(
@@ -217,15 +221,7 @@ class OwnDeviceRow extends StatelessWidget {
                             child: const SizedBox(
                               width: AppSpacing.minTapTarget,
                               height: AppSpacing.minTapTarget,
-                              child: Center(
-                                child: SizedBox(
-                                  width: SettingsRow.busySize,
-                                  height: SettingsRow.busySize,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
+                              child: Center(child: AppSpinner()),
                             ),
                           )
                         : Semantics(
@@ -239,30 +235,13 @@ class OwnDeviceRow extends StatelessWidget {
                                 minWidth: AppSpacing.minTapTarget,
                                 minHeight: phone ? 0 : AppSpacing.minTapTarget,
                               ),
-                              child: TextButton(
+                              child: AppPillButton(
+                                label: kDeviceRemoveAction,
+                                variant: phone
+                                    ? AppButtonVariant.outline
+                                    : AppButtonVariant.text,
+                                compact: phone,
                                 onPressed: onRemove,
-                                style: phone
-                                    ? TextButton.styleFrom(
-                                        foregroundColor:
-                                            theme.colorScheme.onSurface,
-                                        minimumSize: const Size(0, 36),
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.padded,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                        ),
-                                        side: const BorderSide(
-                                          color: AppPalette.uiBorderOnLight,
-                                          width: 1.5,
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontFamily: AppFonts.body,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      )
-                                    : null,
-                                child: const Text(kDeviceRemoveAction),
                               ),
                             ),
                           ),
@@ -297,12 +276,10 @@ class OwnDeviceRow extends StatelessWidget {
                 padding: EdgeInsetsDirectional.only(
                   start: phone ? 42 : AppSpacing.xs,
                 ),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  ),
+                child: AppPillButton(
+                  label: kHistoryTitle,
+                  variant: AppButtonVariant.text,
                   onPressed: onHistory,
-                  child: const Text(kHistoryTitle),
                 ),
               ),
             ),

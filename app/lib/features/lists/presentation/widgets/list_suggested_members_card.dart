@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../../data/lists_repository.dart';
@@ -63,9 +64,7 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
     }
     final error = result.error;
     if (error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 
@@ -134,15 +133,10 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
                   if (collapsed)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, AppSpacing.minTapTarget),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                          ),
-                        ),
+                      child: AppPillButton(
+                        label: 'Show more',
+                        variant: AppButtonVariant.text,
                         onPressed: () => setState(() => _expanded = true),
-                        child: const Text('Show more'),
                       ),
                     ),
                 ],

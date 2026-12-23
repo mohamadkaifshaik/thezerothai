@@ -30,7 +30,6 @@ class _ReplyDiscardSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final ink = theme.colorScheme.onSurface;
     final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
@@ -53,39 +52,20 @@ class _ReplyDiscardSheet extends StatelessWidget {
             style: AppTextStyles.dzBody(theme).copyWith(color: muted),
           ),
           const SizedBox(height: 18),
-          FilledButton(
+          AppPillButton(
+            label: 'Discard',
+            variant: AppButtonVariant.danger,
+            size: AppButtonSize.large,
+            stretch: true,
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppPalette.danger,
-              foregroundColor: AppPalette.white,
-              minimumSize: const Size.fromHeight(AppReplyPage.actionHeight),
-              shape: const StadiumBorder(),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Discard'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(
+          AppPillButton(
+            label: 'Keep editing',
+            variant: AppButtonVariant.outline,
+            size: AppButtonSize.large,
+            stretch: true,
             onPressed: () => Navigator.pop(context, false),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: ink,
-              minimumSize: const Size.fromHeight(AppReplyPage.actionHeight),
-              shape: const StadiumBorder(),
-              side: BorderSide(
-                width: 1.5,
-                color: light
-                    ? AppReplyPage.keepBorder
-                    : theme.colorScheme.outline,
-              ),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Keep editing'),
           ),
         ],
       ),
@@ -349,7 +329,6 @@ class _ReplyPhoneHeader extends StatelessWidget {
                 label: sending ? 'Sending…' : 'Reply',
                 variant: AppButtonVariant.navy,
                 compact: true,
-                size: AppButtonSize.composeHeader,
                 busy: sending,
                 busySemanticsLabel: 'Sending reply',
                 onPressed: onSend,
@@ -609,49 +588,14 @@ class _ReplyPhoneToolbar extends StatelessWidget {
                 const Spacer(),
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                child: _ReplyPhoneCounter(draft: draft),
+                child: CharacterCounter.ring(
+                  remaining: draft.remaining,
+                  ringOf: draft.maxCodePoints,
+                  ringSize: AppSize.counterRingPhone,
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "N/limit", just the characters left from 20 on (amber), red once over.
-class _ReplyPhoneCounter extends StatelessWidget {
-  const _ReplyPhoneCounter({required this.draft});
-
-  final PostDraft draft;
-
-  /// The count turns amber and shows what is left from here.
-  static const warnAt = 20;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final left = draft.remaining;
-    final over = left < 0;
-    final warn = left <= warnAt;
-    final color = over
-        ? (light ? AppPalette.danger : AppPalette.dangerOnDark)
-        : warn
-        ? (light ? AppPalette.amberOnLight : AppPalette.amberOnDark)
-        : theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      liveRegion: true,
-      label: over
-          ? 'Characters over the limit: ${-left}'
-          : 'Characters remaining: $left',
-      excludeSemantics: true,
-      child: Text(
-        warn ? '$left' : '${draft.codePoints}/${draft.maxCodePoints}',
-        style: TextStyle(
-          fontSize: AppReplyPage.counterSize,
-          fontWeight: FontWeight.w700,
-          color: color,
         ),
       ),
     );

@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
@@ -72,6 +73,15 @@ type CreateResult struct {
 type FirestoreRepo struct {
 	client *firestore.Client
 	quotas *quota.Store
+
+	// cursorKey seals the page tokens of ListCases and ListAppeals (WithCursorKey).
+	cursorKey []byte
+}
+
+// WithCursorKey sets the key of the queues' page tokens (CURSOR_HMAC_KEY). A repo without one lists only the first page.
+func (r *FirestoreRepo) WithCursorKey(key []byte) *FirestoreRepo {
+	r.cursorKey = key
+	return r
 }
 
 // NewFirestoreRepo builds the repo on the process-wide Firestore client.
@@ -465,12 +475,7 @@ func reopenUpdates(rep Report) []firestore.Update {
 // index on (status, reason, createdAt); until that index is built the query fails with FAILED_PRECONDITION and the
 // list falls back to oldest first rather than failing.
 func (r *FirestoreRepo) List(ctx context.Context, st Status, limit int) ([]Report, error) {
-	if limit <= 0 {
-		limit = DefaultListLimit
-	}
-	if limit > MaxListLimit {
-		limit = MaxListLimit
-	}
+	limit = limits.Clamp(limit, DefaultListLimit, MaxListLimit)
 	col := r.client.Collection(reportsCollection)
 	out := make([]Report, 0, limit)
 	seen := make(map[string]bool, limit)

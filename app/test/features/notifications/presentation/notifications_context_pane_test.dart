@@ -19,6 +19,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
@@ -322,7 +324,7 @@ void main() {
     await openDesktop(tester);
 
     expect(inSide(find.text("Couldn't load requests.")), findsOneWidget);
-    final retry = inSide(find.widgetWithText(TextButton, 'Retry'));
+    final retry = inSide(find.widgetWithText(AppPillButton, 'Retry'));
     expectMinTarget(tester, retry);
     fail = false;
     await tester.tap(retry);

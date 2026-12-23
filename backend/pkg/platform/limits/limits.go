@@ -18,11 +18,16 @@ const (
 
 // ClampPageSize maps a client-supplied page_size (proto int32) to the effective Firestore query Limit.
 func ClampPageSize(requested int32) int {
+	return Clamp(requested, DefaultPageSize, MaxPageSize)
+}
+
+// Clamp is the page-size rule for a list with its own numbers: 0 or less means byDefault, more than most is most.
+func Clamp[T ~int | ~int32](requested T, byDefault, most int) int {
 	switch {
 	case requested <= 0:
-		return DefaultPageSize
-	case requested > MaxPageSize:
-		return MaxPageSize
+		return byDefault
+	case int(requested) > most:
+		return most
 	default:
 		return int(requested)
 	}

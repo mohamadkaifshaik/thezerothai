@@ -41,7 +41,7 @@ class ThreadTitle extends StatelessWidget {
     // The name's style, which its verified tick follows.
     final nameStyle = encrypted
         ? theme.textTheme.titleMedium?.copyWith(
-            fontSize: 16,
+            fontSize: AppFontSize.row,
             fontWeight: FontWeight.w700,
           )
         : theme.textTheme.titleMedium;
@@ -97,7 +97,7 @@ class ThreadTitle extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: context.appColors.accentText,
                           ),

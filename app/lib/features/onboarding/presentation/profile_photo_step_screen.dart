@@ -10,6 +10,8 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
@@ -99,9 +101,7 @@ class _PhotoStepView extends StatelessWidget {
     }
     final message = editProfileErrorMessage(state);
     if (message == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
     context.read<EditProfileCubit>().errorShown();
   }
 
@@ -114,9 +114,10 @@ class _PhotoStepView extends StatelessWidget {
       builder: (context, state) {
         final chosen = state.avatarPreview != null;
         final busy = state.isSaving || state.isPreparingAvatar;
-        final skip = TextButton(
+        final skip = AppPillButton(
+          label: 'Skip',
+          variant: AppButtonVariant.text,
           onPressed: state.isSaving ? null : () => _finish(context),
-          child: const Text('Skip'),
         );
         return AuthFrame(
           eyebrow: 'Welcome to Dzeroth',
@@ -139,9 +140,10 @@ class _PhotoStepView extends StatelessWidget {
               ),
               if (chosen && !busy) ...[
                 const SizedBox(height: AppSpacing.sm),
-                TextButton(
+                AppPillButton(
+                  label: 'Choose a different photo',
+                  variant: AppButtonVariant.text,
                   onPressed: () => unawaited(cubit.pickAvatar()),
-                  child: const Text('Choose a different photo'),
                 ),
               ],
             ],
@@ -234,11 +236,7 @@ class ProfilePhotoCircle extends StatelessWidget {
                       opacity: busy ? 0.5 : 1,
                       child: AppAvatar(url: '', radius: d / 2, bytes: bytes),
                     ),
-                    if (busy)
-                      const SizedBox.square(
-                        dimension: AppIconSize.lg,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    if (busy) const AppSpinner(size: AppIconSize.lg),
                   ],
                 ),
         ),

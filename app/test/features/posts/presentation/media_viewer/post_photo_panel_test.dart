@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -543,17 +544,18 @@ void main() {
       );
       expect(AppPhotoPanel.replyField, const Color(0xFF202327));
       expect(AppPhotoPanel.accent, AppPalette.tealElectric);
-      final photo = tester.widget<Icon>(find.byIcon(Icons.image_outlined));
-      expect(photo.color, AppPhotoPanel.accent);
       // Photo, GIF and Emoji: the teal accent token.
       for (final icon in [
         Icons.image_outlined,
         Icons.gif_box_outlined,
         Icons.emoji_emotions_outlined,
       ]) {
-        final glyph = find.byIcon(icon);
-        expect(glyph, findsOneWidget);
-        expect(tester.widget<Icon>(glyph).color, AppPalette.tealElectric);
+        final button = find.widgetWithIcon(AppIconButton, icon);
+        expect(button, findsOneWidget);
+        expect(
+          tester.widget<AppIconButton>(button).color,
+          AppPalette.tealElectric,
+        );
       }
       final pill = tester
           .widgetList<DecoratedBox>(
@@ -994,7 +996,9 @@ void main() {
           Icons.open_in_full,
         ]) {
           expect(
-            tester.widget<Icon>(find.byIcon(icon)).color,
+            tester
+                .widget<AppIconButton>(find.widgetWithIcon(AppIconButton, icon))
+                .color,
             AppPhotoPanel.accent,
           );
         }

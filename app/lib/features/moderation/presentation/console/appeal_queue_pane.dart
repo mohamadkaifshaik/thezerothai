@@ -6,6 +6,9 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
@@ -34,21 +37,15 @@ class AppealQueuePane extends StatelessWidget {
       note,
     );
     final error = cubit.state.error;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? (decision == pb.AppealDecision.APPEAL_DECISION_OVERTURN
-                      ? 'Decision overturned and lifted'
-                      : 'Decision upheld')
-                : (error == null
-                      ? "Couldn't decide the appeal."
-                      : consoleErrorMessage(error)),
-          ),
-        ),
-      );
+    messenger.showAppSnack(
+      ok
+          ? (decision == pb.AppealDecision.APPEAL_DECISION_OVERTURN
+                ? 'Decision overturned and lifted'
+                : 'Decision upheld')
+          : (error == null
+                ? "Couldn't decide the appeal."
+                : consoleErrorMessage(error)),
+    );
   }
 
   @override
@@ -56,7 +53,7 @@ class AppealQueuePane extends StatelessWidget {
     final cubit = context.read<AppealQueueCubit>();
     return BlocBuilder<AppealQueueCubit, AppealQueueState>(
       builder: (context, s) {
-        if (s.loading) return const Center(child: CircularProgressIndicator());
+        if (s.loading) return const AppLoadingView(label: 'Loading appeals');
         if (s.error != null && s.items.isEmpty) {
           return AppErrorView(error: s.error!, onRetry: cubit.load);
         }
@@ -148,20 +145,24 @@ class _AppealCard extends StatelessWidget {
           Wrap(
             spacing: AppSpacing.sm,
             children: [
-              OutlinedButton(
+              AppPillButton(
                 key: const ValueKey('appeal-uphold'),
+                label: 'Uphold',
+                variant: AppButtonVariant.outline,
+                stretch: true,
                 onPressed: busy
                     ? null
                     : () => onDecide(pb.AppealDecision.APPEAL_DECISION_UPHOLD),
-                child: const Text('Uphold'),
               ),
-              FilledButton(
+              AppPillButton(
                 key: const ValueKey('appeal-overturn'),
+                label: 'Overturn',
+                variant: AppButtonVariant.navy,
+                stretch: true,
                 onPressed: busy
                     ? null
                     : () =>
                           onDecide(pb.AppealDecision.APPEAL_DECISION_OVERTURN),
-                child: const Text('Overturn'),
               ),
             ],
           ),

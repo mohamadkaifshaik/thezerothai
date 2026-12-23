@@ -73,11 +73,11 @@ class AppLabeledField extends StatelessWidget {
     final inputStyle = TextStyle(
       fontFamily: AppFonts.body,
       color: ink,
-      fontSize: 16,
+      fontSize: AppFontSize.row,
       height: 1.25,
     );
     final outline = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       borderSide: BorderSide(
         color: error != null
             ? errorColor
@@ -96,7 +96,7 @@ class AppLabeledField extends StatelessWidget {
       label,
       style: inline
           ? inputStyle.copyWith(
-              fontSize: 14,
+              fontSize: AppFontSize.label,
               height: 1.2,
               fontWeight: FontWeight.w700,
             )
@@ -120,7 +120,7 @@ class AppLabeledField extends StatelessWidget {
                           '${limit - left}/$limit',
                           style: inputStyle.copyWith(
                             color: left < 0 ? errorColor : muted,
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                             height: 1.2,
                           ),
                         ),
@@ -192,7 +192,7 @@ class AppLabeledField extends StatelessWidget {
                   caption,
                   style: inputStyle.copyWith(
                     color: error == null ? muted : errorColor,
-                    fontSize: 13,
+                    fontSize: AppFontSize.small,
                     height: 1.2,
                   ),
                 ),

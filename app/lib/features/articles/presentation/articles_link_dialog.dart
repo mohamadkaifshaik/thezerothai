@@ -57,9 +57,9 @@ class _LinkDialogState extends State<_LinkDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.canRemove ? 'Edit link' : 'Add link'),
-    content: TextField(
+  Widget build(BuildContext context) => AppDialog(
+    title: widget.canRemove ? 'Edit link' : 'Add link',
+    body: TextField(
       key: const Key('article-link-url'),
       controller: _url,
       autofocus: true,
@@ -74,17 +74,19 @@ class _LinkDialogState extends State<_LinkDialog> {
     ),
     actions: [
       if (widget.canRemove)
-        TextButton(
+        AppPillButton(
+          label: 'Remove link',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.pop(context, const _LinkChoice.remove()),
-          child: const Text('Remove link'),
         ),
-      TextButton(
+      AppPillButton(
+        label: 'Cancel',
+        variant: AppButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
       ),
-      TextButton(
+      AppPillButton(
+        label: widget.canRemove ? 'Update' : 'Insert',
         onPressed: _submit,
-        child: Text(widget.canRemove ? 'Update' : 'Insert'),
       ),
     ],
   );

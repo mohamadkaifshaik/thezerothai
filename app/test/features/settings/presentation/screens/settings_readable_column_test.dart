@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -63,7 +64,7 @@ void main() {
     Rect bar(WidgetTester tester) => tester.getRect(
       find.descendant(
         of: find.byType(ChangeHandleScreen),
-        matching: find.byType(AppBar),
+        matching: find.byType(AppPageBar),
       ),
     );
 

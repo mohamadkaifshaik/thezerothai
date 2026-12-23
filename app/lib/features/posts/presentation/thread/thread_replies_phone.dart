@@ -228,7 +228,7 @@ class _ThreadReplyTile extends StatelessWidget {
               color: light
                   ? AppThread.contextChip
                   : theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Text(
               'On: “$contextText”',
@@ -395,7 +395,7 @@ class _ShowMoreReplies extends StatelessWidget {
                     ? 'Show $hidden more ${hidden == 1 ? 'reply' : 'replies'}'
                     : 'Show more replies',
                 style: AppTextStyles.dzBody(theme).copyWith(
-                  fontSize: 14,
+                  fontSize: AppFontSize.label,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0,
                   color: accent,

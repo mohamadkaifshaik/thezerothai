@@ -8,7 +8,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/telemetry_device_forget.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart'
     show AppButtonVariant;
@@ -46,23 +46,21 @@ String deleteAccountErrorMessage(AppException error) {
   return switch (error) {
     ReauthRequiredException() =>
       "We couldn't confirm it's you. Please sign in again, then retry.",
-    final RateLimitedException e => rateLimitedMessage(e),
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
     FeatureDisabledException() => "This feature isn't available yet.",
-    NetworkException() => 'No connection. Check your network and try again.',
-    AccountRestrictedException() =>
-      "This account can't be changed right now. If you already asked to "
-          'delete it, deletion is in progress; sign out and check back later.',
-    UnauthenticatedException() =>
-      'Your session expired. Please sign in again, then retry.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to continue.',
     // Unreachable in practice (the cubit maps every unexpected error to
     // UnknownApiException); kept so no raw server text can ever show.
-    _ => 'Something went wrong. Please try again.',
+    _ => commonActionErrorMessage(
+      error,
+      accountRestrictedMessage:
+          "This account can't be changed right now. If you already asked to "
+          'delete it, deletion is in progress; sign out and check back later.',
+      unauthenticatedMessage:
+          'Your session expired. Please sign in again, then retry.',
+      emailNotVerifiedMessage: 'Please verify your email address to continue.',
+      fallback: 'Something went wrong. Please try again.',
+    ),
   };
 }
 
@@ -313,10 +311,8 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           }
           return AppFormPage(
             title: 'Delete account',
-            leading: settingsUpButton(
-              context,
-              settingsUpLocation(AppRouter.deleteAccountPath),
-            ),
+            onBack: () =>
+                leaveSettingsLeaf(context, AppRouter.deleteAccountPath),
             eyebrow: "This can't be undone".toUpperCase(),
             eyebrowColor: theme.colorScheme.error,
             headlineLead: 'Leaving DZEROTH?',
@@ -375,7 +371,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     final danger = colors.error;
     OutlineInputBorder border(Color color, {double width = 1}) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           borderSide: BorderSide(color: color, width: width),
         );
     final field = TextField(
@@ -390,7 +386,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       style: phone
           ? TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 16,
+              fontSize: AppFontSize.row,
               height: 20 / 16,
               color: ink,
               letterSpacing: password ? 0 : 2,
@@ -428,7 +424,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             style: TextStyle(
               fontFamily: AppFonts.body,
               color: ink,
-              fontSize: 14,
+              fontSize: AppFontSize.label,
               height: 17 / 14,
               fontWeight: FontWeight.w700,
             ),

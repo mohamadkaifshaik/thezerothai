@@ -855,7 +855,7 @@ void main() {
         }
         expectMinTarget(
           tester,
-          inColumn(find.widgetWithText(TextButton, 'Show more')),
+          inColumn(find.widgetWithText(AppPillButton, 'Show more')),
           reason: 'Show more',
         );
         await tester.tap(inColumn(find.text('Show more')));

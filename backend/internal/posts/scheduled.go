@@ -13,6 +13,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 )
 
 // ScheduledStatus is the lifecycle state of a scheduled post. The names are the stored strings and the proto enum
@@ -207,13 +208,7 @@ type ScheduledPage struct {
 // ScheduledPageSize applies the page-size rule: 0 (or less) means ScheduledDefaultPage, more than ScheduledMaxPage
 // is clamped.
 func ScheduledPageSize(n int) int {
-	switch {
-	case n <= 0:
-		return ScheduledDefaultPage
-	case n > ScheduledMaxPage:
-		return ScheduledMaxPage
-	}
-	return n
+	return limits.Clamp(n, ScheduledDefaultPage, ScheduledMaxPage)
 }
 
 // ListScheduledPage is the list read of ListScheduledPosts without the handler concerns: it opens the HMAC-bound

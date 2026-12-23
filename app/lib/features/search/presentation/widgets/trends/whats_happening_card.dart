@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../domain/search_feature_flags.dart';
 import '../../bloc/trends_cubit.dart';
@@ -54,7 +55,6 @@ class WhatsHappeningCard extends StatelessWidget {
               ),
             );
           }
-          final theme = Theme.of(context);
           return _frame(
             context,
             Column(
@@ -69,16 +69,10 @@ class WhatsHappeningCard extends StatelessWidget {
                   ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, AppSpacing.minTapTarget),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      textStyle: theme.textTheme.bodyMedium,
-                    ),
+                  child: AppPillButton(
+                    label: 'Show more',
+                    variant: AppButtonVariant.text,
                     onPressed: () => context.go(exploreForYouLocation),
-                    child: const Text('Show more'),
                   ),
                 ),
               ],

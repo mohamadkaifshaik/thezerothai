@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,9 +14,11 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/states/app_error_view.dart';
-import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -64,22 +65,11 @@ class EncryptionSettingsScreen extends StatelessWidget {
       backgroundColor: phone && Theme.of(context).brightness == Brightness.light
           ? AppPalette.pearl
           : null,
-      appBar: phone
-          ? AppTopBar.of(
-              context,
-              style: AppTopBarStyle.back,
-              title: kEncryptionSettingsTitle,
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(AppRouter.settingsPath),
-            )
-          : AppBar(
-              leading: settingsUpButton(
-                context,
-                settingsUpLocation(AppRouter.encryptionSettingsPath),
-              ),
-              title: const Text(kEncryptionSettingsTitle),
-            ),
+      appBar: AppPageBar(
+        title: kEncryptionSettingsTitle,
+        onBack: () =>
+            leaveSettingsLeaf(context, AppRouter.encryptionSettingsPath),
+      ),
       body: SafeArea(
         bottom: false,
         child: Align(
@@ -105,16 +95,18 @@ class EncryptionSettingsScreen extends StatelessWidget {
                           : kEncryptionSettingsUnavailableBody,
                     ),
                     if (access == EncryptionAccess.unsupported) ...[
-                      TextButton(
+                      AppPillButton(
+                        label: 'About encrypted messages',
+                        variant: AppButtonVariant.text,
                         onPressed: () =>
                             context.push(AppRouter.encryptionAboutPath),
-                        child: const Text('About encrypted messages'),
                       ),
                       if (isFeatureEnabled(context, kFeatureSignInMethods))
-                        TextButton(
+                        AppPillButton(
+                          label: 'Sign-in methods',
+                          variant: AppButtonVariant.text,
                           onPressed: () =>
                               context.push(AppRouter.signInMethodsPath),
-                          child: const Text('Sign-in methods'),
                         ),
                     ],
                   ],
@@ -328,9 +320,7 @@ class _DevicesView extends StatelessWidget {
     final confirmed = await showAppAlertConfirm(
       context,
       title: signOut
-          ? deviceRemoveTitleNamed(
-              added == null ? null : DateFormat.yMMMd().format(added.toLocal()),
-            )
+          ? deviceRemoveTitleNamed(added == null ? null : formatFullDay(added))
           : kDeviceRemoveTitle,
       message: signOut ? kDeviceRemoveSignOutMessage : kDeviceRemoveMessage,
       confirmLabel: kDeviceRemoveAction,
@@ -413,11 +403,7 @@ class _DevicesView extends StatelessWidget {
       // signed out (F2: never assumed without a check).
       if (messenger.mounted) {
         if (outcome == RemoveOutcome.removed) {
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text(kDeviceRemovedSessionsEnded)),
-            );
+          messenger.showAppSnack(kDeviceRemovedSessionsEnded);
         } else {
           _sayOutcome(messenger, cubit, outcome, signOutOn: false);
         }
@@ -581,21 +567,13 @@ class _DevicesView extends StatelessWidget {
     final ended = signOutOn && cubit.removedCount == 1
         ? cubit.otherSessionsEnded
         : null;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(switch (outcome) {
-            RemoveOutcome.removed => deviceRemovedText(
-              otherSessionsEnded: ended,
-            ),
-            // N5: still outside the sign-in window after the second
-            // "Confirm it's you": about the sign-in, not conversations.
-            RemoveOutcome.needsReauth => kDeviceRemoveReauthFailedText,
-            _ => kDeviceRemoveFailedText,
-          }),
-        ),
-      );
+    messenger.showAppSnack(switch (outcome) {
+      RemoveOutcome.removed => deviceRemovedText(otherSessionsEnded: ended),
+      // N5: still outside the sign-in window after the second
+      // "Confirm it's you": about the sign-in, not conversations.
+      RemoveOutcome.needsReauth => kDeviceRemoveReauthFailedText,
+      _ => kDeviceRemoveFailedText,
+    });
   }
 
   @override
@@ -636,11 +614,7 @@ class _DevicesView extends StatelessWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final ok = await cubit.approve(device.ref);
     if (messenger == null || !messenger.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(ok ? kDeviceApprovedText : kDeviceApproveFailedText),
-      ),
-    );
+    messenger.showAppSnack(ok ? kDeviceApprovedText : kDeviceApproveFailedText);
   }
 
   Widget _devices(BuildContext context, EncryptionDevicesCubit cubit) {
@@ -741,9 +715,10 @@ class _DevicesView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: kStatusTryAgain,
+                      variant: AppButtonVariant.text,
                       onPressed: cubit.load,
-                      child: const Text(kStatusTryAgain),
                     ),
                   ],
                 ),

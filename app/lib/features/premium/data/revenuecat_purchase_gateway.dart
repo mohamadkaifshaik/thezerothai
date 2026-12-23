@@ -88,9 +88,6 @@ class RevenueCatPurchaseGateway
     return rc.Purchases.getCustomerInfo();
   }
 
-  Future<bool> hasProEntitlement() async =>
-      (await getCustomerInfo()).entitlements.active.containsKey(proEntitlement);
-
   void _requireNativeUi() {
     _requireIdentity();
     if (kIsWeb) throw UnsupportedError('Native billing UI unavailable on Web');

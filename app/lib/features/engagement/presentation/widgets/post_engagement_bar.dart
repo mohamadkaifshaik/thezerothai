@@ -18,6 +18,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import '../../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../shared/widgets/post/card/post_views_stat.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../messages/domain/share_post_target.dart';
 import '../../../messages/presentation/share_post_picker.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -171,15 +172,7 @@ class PostEngagementBar extends StatelessWidget {
           before.failure?.serial != after.failure!.serial,
       listener: (context, state) {
         final failure = state.failure!;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                engagementErrorMessage(failure.error, action: failure.action),
-              ),
-            ),
-          );
+        showAppSnack(context, engagementErrorMessage(failure.error, action: failure.action));
         cubit.failureShown();
       },
       buildWhen: (before, after) =>
@@ -486,20 +479,12 @@ class PostBookmarkBinding extends StatelessWidget {
         // quiet: the page on top shows its own snackbar.
         if (!_onTopRoute(context)) return;
         final failure = state.failure!;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                engagementErrorMessage(
+        showAppSnack(context, engagementErrorMessage(
                   failure.error,
                   action: failure.saving
                       ? EngagementAction.bookmark
                       : EngagementAction.unbookmark,
-                ),
-              ),
-            ),
-          );
+                ));
         cubit.failureShown();
       },
       child: BlocListener<BookmarksCubit, BookmarksState>(
@@ -515,17 +500,9 @@ class PostBookmarkBinding extends StatelessWidget {
           // No "View" on the list it points to (it would stack a second one).
           final viewing =
               router?.routeInformationProvider.value.uri.path == route;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  state.notice!.saved
+          showAppSnack(context, state.notice!.saved
                       ? 'Added to Bookmarks'
-                      : 'Removed from Bookmarks',
-                ),
-                action:
-                    state.notice!.saved &&
+                      : 'Removed from Bookmarks', action: state.notice!.saved &&
                         router != null &&
                         route != null &&
                         !viewing
@@ -533,9 +510,7 @@ class PostBookmarkBinding extends StatelessWidget {
                         label: 'View',
                         onPressed: () => unawaited(router.push(route)),
                       )
-                    : null,
-              ),
-            );
+                    : null);
           cubit.noticeShown();
         },
         child: BlocBuilder<BookmarksCubit, BookmarksState>(

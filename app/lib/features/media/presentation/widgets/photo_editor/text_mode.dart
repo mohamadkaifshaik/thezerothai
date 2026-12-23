@@ -352,7 +352,7 @@ class TextModeState extends State<TextMode> {
           'AA',
           style: TextStyle(
             color: look.text,
-            fontSize: 12,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -410,10 +410,14 @@ class TextModeState extends State<TextMode> {
             child: Text(
               'Aa',
               textScaler: TextScaler.noScaling,
-              style: textStyleFor(
-                TextLayer('Aa', font: font, look: TextLook.plain),
-                1,
-              ).copyWith(fontSize: 14, color: EditorColors.onButton),
+              style:
+                  textStyleFor(
+                    TextLayer('Aa', font: font, look: TextLook.plain),
+                    1,
+                  ).copyWith(
+                    fontSize: AppFontSize.label,
+                    color: EditorColors.onButton,
+                  ),
             ),
           ),
       ],

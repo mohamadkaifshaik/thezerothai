@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../format/rate_limited_message.dart';
+import '../buttons/app_pill_button.dart';
+import 'app_spinner.dart';
 
 /// The end of a paged list: a small spinner while the next page loads, or one
 /// line and Retry when it failed. The rows above stay where they are.
@@ -30,13 +32,7 @@ class AppLoadMoreFooter extends StatelessWidget {
         liveRegion: true,
         child: const Padding(
           padding: EdgeInsets.all(AppSpacing.md),
-          child: Center(
-            child: SizedBox(
-              width: AppIconSize.md,
-              height: AppIconSize.md,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
+          child: Center(child: AppSpinner()),
         ),
       );
     }
@@ -64,12 +60,10 @@ class AppLoadMoreFooter extends StatelessWidget {
               ),
             ),
             if (!rateLimited)
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
                 onPressed: onRetry,
-                child: const Text('Retry'),
               ),
           ],
         ),

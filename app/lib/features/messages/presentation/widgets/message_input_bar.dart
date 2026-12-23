@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
@@ -319,27 +321,18 @@ class _MessageInputBarState extends State<MessageInputBar> {
                       if (widget.onAttach != null || widget.attachBusy) ...[
                         SizedBox.square(
                           dimension: height,
-                          child: IconButton(
+                          child: AppIconButton(
                             key: MessageInputBar.attachKey,
+                            icon: widget.attachPhotosOnly
+                                ? Icons.photo_outlined
+                                : Icons.add,
                             tooltip: widget.attachPhotosOnly
                                 ? 'Send a photo'
                                 : 'Send photos, a video or a file',
+                            busy: widget.attachBusy,
                             onPressed: widget.attachBusy
                                 ? null
                                 : widget.onAttach,
-                            icon: widget.attachBusy
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Icon(
-                                    widget.attachPhotosOnly
-                                        ? Icons.photo_outlined
-                                        : Icons.add,
-                                    size: 22,
-                                  ),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -367,7 +360,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ),
                               ],
                               style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
+                                fontSize: AppFontSize.body,
                               ),
                               decoration: InputDecoration(
                                 hintText: widget.hintText,
@@ -377,7 +370,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ),
                                 hintStyle: theme.textTheme.bodyLarge?.copyWith(
                                   color: colors.onSurfaceVariant,
-                                  fontSize: 15,
+                                  fontSize: AppFontSize.body,
                                 ),
                                 filled: false,
                                 border: InputBorder.none,
@@ -582,12 +575,7 @@ class _SendButton extends StatelessWidget {
             )
           : null,
       constraints: BoxConstraints.tightFor(width: size, height: size),
-      icon: busy
-          ? const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(icon, size: 20),
+      icon: busy ? const AppSpinner() : Icon(icon, size: 20),
     );
     if (light || !enabled) return button;
     return DecoratedBox(

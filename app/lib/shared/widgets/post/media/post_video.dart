@@ -9,6 +9,11 @@ import '../../../../features/media/domain/video_edit.dart';
 import '../../../../features/media/data/image/photo_gallery.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
+import '../../primitives/buttons/app_icon_button.dart';
+import '../../primitives/buttons/app_pill_button.dart';
+import '../../primitives/display/app_icon_disc.dart';
+import '../../primitives/feedback/app_snack.dart';
+import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
 
@@ -608,7 +613,9 @@ class _PostVideoState extends State<PostVideo>
                   warnings.map((label) => label.label).join(' · '),
                   textAlign: TextAlign.center,
                 ),
-                TextButton(
+                AppPillButton(
+                  label: 'Show video',
+                  variant: AppButtonVariant.text,
                   onPressed: () {
                     setState(() => _revealed = true);
                     // Opened in the viewer, the clip starts as it would have
@@ -621,7 +628,6 @@ class _PostVideoState extends State<PostVideo>
                     }
                     autoplayChanged();
                   },
-                  child: const Text('Show video'),
                 ),
               ],
             ),
@@ -646,7 +652,7 @@ class _PostVideoState extends State<PostVideo>
             child: IgnorePointer(
               child: Material(
                 color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(Radius.circular(6)),
+                borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Text(
@@ -668,10 +674,7 @@ class _PostVideoState extends State<PostVideo>
                       tooltip: 'Save video to gallery',
                       onPressed: _downloading ? null : _download,
                       icon: _downloading
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const AppSpinner()
                           : const Icon(Icons.download_outlined),
                     )
                   : const SizedBox.shrink(),
@@ -692,8 +695,7 @@ class _PostVideoState extends State<PostVideo>
     }
     if (!mounted) return;
     setState(() => _downloading = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   Widget _buildPlayer(BuildContext context) {
@@ -725,16 +727,17 @@ class _PostVideoState extends State<PostVideo>
               children: [
                 widget.poster,
                 if (_linking && !_autoStarted)
-                  const Center(child: CircularProgressIndicator()),
+                  const Center(child: AppSpinner(size: AppIconSize.xl)),
                 // No play glyph over a feed video (as in Telegram): the still
                 // is the tile, "Play video" is its label. Only a clip that
                 // failed to start shows its retry mark.
                 if (_failed)
                   Center(
-                    child: CircleAvatar(
-                      backgroundColor: colors.primary,
-                      foregroundColor: colors.onPrimary,
-                      child: const Icon(Icons.refresh),
+                    child: AppIconDisc(
+                      icon: Icons.refresh,
+                      size: 40,
+                      fill: colors.primary,
+                      ink: colors.onPrimary,
                     ),
                   ),
               ],
@@ -748,9 +751,10 @@ class _PostVideoState extends State<PostVideo>
       builder: (context, value, _) {
         if (value.hasError) {
           return Center(
-            child: TextButton(
+            child: AppPillButton(
+              label: 'Video unavailable. Try again',
+              variant: AppButtonVariant.text,
               onPressed: _start,
-              child: const Text('Video unavailable. Try again'),
             ),
           );
         }
@@ -759,7 +763,7 @@ class _PostVideoState extends State<PostVideo>
             fit: StackFit.expand,
             children: [
               widget.poster,
-              const Center(child: CircularProgressIndicator()),
+              const Center(child: AppSpinner(size: AppIconSize.xl)),
             ],
           );
         }
@@ -792,13 +796,10 @@ class _PostVideoState extends State<PostVideo>
                       : colors.surfaceContainerHigh,
                   child: Row(
                     children: [
-                      IconButton(
+                      AppIconButton(
+                        icon: value.isPlaying ? Icons.pause : Icons.play_arrow,
                         tooltip: value.isPlaying ? 'Pause video' : 'Play video',
-                        color: colors.onSurface,
                         onPressed: value.isPlaying ? _pause : _play,
-                        icon: Icon(
-                          value.isPlaying ? Icons.pause : Icons.play_arrow,
-                        ),
                       ),
                       Expanded(
                         child: VideoProgressIndicator(
@@ -815,18 +816,15 @@ class _PostVideoState extends State<PostVideo>
                               : const VideoProgressColors(),
                         ),
                       ),
-                      IconButton(
+                      AppIconButton(
+                        icon: value.volume == 0
+                            ? Icons.volume_off
+                            : Icons.volume_up,
                         tooltip: value.volume == 0
                             ? 'Unmute video'
                             : 'Mute video',
-                        color: colors.onSurface,
                         onPressed: () =>
                             player.setVolume(value.volume == 0 ? 1 : 0),
-                        icon: Icon(
-                          value.volume == 0
-                              ? Icons.volume_off
-                              : Icons.volume_up,
-                        ),
                       ),
                     ],
                   ),
@@ -846,7 +844,7 @@ class _PostVideoState extends State<PostVideo>
     final muted = autoplay?.muted;
     const chip = BoxDecoration(
       color: AppColors.mediaDisclosureBackground,
-      borderRadius: BorderRadius.all(Radius.circular(6)),
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
     );
     return Stack(
       fit: StackFit.expand,

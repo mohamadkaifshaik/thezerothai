@@ -70,7 +70,7 @@ class ThreadEncryptionNote extends StatelessWidget {
             color: green
                 ? AppFollowRequests.noticeLight
                 : theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -88,7 +88,7 @@ class ThreadEncryptionNote extends StatelessWidget {
                   text,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     color: ink,
                   ),
                 ),

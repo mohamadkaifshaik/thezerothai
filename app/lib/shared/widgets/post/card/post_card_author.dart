@@ -63,7 +63,9 @@ class _FocalAuthorLines extends StatelessWidget {
             verified: verified,
             protected: protected,
             // The PostDetail designs' 16 sp name.
-            style: theme.textTheme.titleSmall?.copyWith(fontSize: 16),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: AppFontSize.row,
+            ),
           ),
         ),
         if (handle != null)
@@ -158,7 +160,7 @@ class _AuthorLine extends StatelessWidget {
             child: Text(
               'Author',
               style: AppTextStyles.dzMeta(theme).copyWith(
-                fontSize: 11,
+                fontSize: AppFontSize.badge,
                 fontWeight: threadReply ? FontWeight.w800 : FontWeight.w700,
                 color: theme.brightness == Brightness.light
                     ? (threadReply

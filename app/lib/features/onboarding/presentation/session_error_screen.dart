@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
@@ -37,7 +39,7 @@ class SessionErrorScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
             child: error == null
-                ? const CircularProgressIndicator()
+                ? const AppSpinner(size: AppIconSize.xl)
                 : _ErrorBody(error: error),
           ),
         ),
@@ -90,23 +92,19 @@ class _ErrorBody extends StatelessWidget {
             const _Message(kProfileSettingUpMessage)
           else
             AppErrorView(error: error),
-          FilledButton(
+          AppPillButton(
             key: const Key('session-error-retry'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+            label: 'Retry',
+            variant: AppButtonVariant.navy,
             onPressed: () => context.read<OnboardingBloc>().add(
               const OnboardingRefreshRequested(),
             ),
-            child: const Text('Retry'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          AppPillButton(
+            label: 'Sign out',
+            variant: AppButtonVariant.text,
             onPressed: () => unawaited(requestSignOut(context)),
-            child: const Text('Sign out'),
           ),
         ],
       ),

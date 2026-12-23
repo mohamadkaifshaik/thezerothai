@@ -15,6 +15,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart'
     show showExploreTab;
 import '../../../../support/rigs/theme_harness.dart';
@@ -187,7 +188,7 @@ void main() {
     expect(find.text('Bengaluru Runners'), findsNothing);
     expect(find.text('Flutter India'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Search communities'));
+    await tester.tap(find.byUiTooltip('Search communities'));
     await tester.pumpAndSettle();
     final search = find.byType(TextField);
     expect(tester.testTextInput.isVisible, isTrue);
@@ -201,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chess club'), findsNothing);
     expect(find.text('Bengaluru Runners'), findsOneWidget);
-    await tester.tap(find.byTooltip('Close search'));
+    await tester.tap(find.byUiTooltip('Close search'));
     await tester.pumpAndSettle();
     expect(search, findsNothing);
     expect(find.text('Chess club'), findsOneWidget);
@@ -419,7 +420,7 @@ void main() {
       bool phone = true,
     }) async {
       if (phone) {
-        await tester.tap(find.byTooltip('Search communities'));
+        await tester.tap(find.byUiTooltip('Search communities'));
         await tester.pumpAndSettle();
       }
       await tester.enterText(find.byType(TextField), text);
@@ -488,7 +489,7 @@ void main() {
       stubDirectory(const []);
       stubSearch('chess', const []);
       await openWith(tester, features: {'search_lists'});
-      await tester.tap(find.byTooltip('Search communities'));
+      await tester.tap(find.byUiTooltip('Search communities'));
       await tester.pumpAndSettle();
       for (final text in ['ch', 'che', 'ches', 'chess']) {
         await tester.enterText(find.byType(TextField), text);

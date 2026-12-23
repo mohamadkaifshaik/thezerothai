@@ -65,11 +65,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                 Expanded(
                   child: Text('Articles', style: theme.textTheme.titleLarge),
                 ),
-                IconButton(
-                  tooltip: 'Create article',
-                  onPressed: _creating ? null : _create,
-                  icon: const Icon(Icons.edit_note),
-                ),
+                AppIconButton(icon: Icons.edit_note, tooltip: 'Create article', onPressed: _creating ? null : _create,),
               ],
             ),
           ),
@@ -183,7 +179,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     final location = record.published
         ? AppRouter.articlePath(id)
         : AppRouter.articleEditPath(id);
-    final formattedDate = DateFormat.yMMMd().format(record.updatedAt.toLocal());
+    final formattedDate = formatFullDay(record.updatedAt);
     final shareUrl = record.published
         ? ShareLinksScope.maybeOf(context)?.articleUrl(id)
         : null;
@@ -241,13 +237,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
               const SizedBox.square(
                 dimension: 48,
                 child: Center(
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: 'Deleting',
-                    ),
-                  ),
+                  child: AppSpinner(semanticsLabel: 'Deleting'),
                 ),
               )
             else
@@ -261,22 +251,10 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                   _LibraryAction.delete => unawaited(_delete(record)),
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: _LibraryAction.open,
-                    child: Text(record.published ? 'Read' : 'Edit'),
-                  ),
+                  PopupMenuItem(value: _LibraryAction.open, child: AppMenuItemRow(icon: record.published ? Icons.article_outlined : Icons.edit_outlined, label: record.published ? 'Read' : 'Edit',),),
                   if (shareUrl != null)
-                    const PopupMenuItem(
-                      value: _LibraryAction.copyLink,
-                      child: Text('Copy link'),
-                    ),
-                  PopupMenuItem(
-                    value: _LibraryAction.delete,
-                    child: Text(
-                      'Delete',
-                      style: TextStyle(color: colors.error),
-                    ),
-                  ),
+                    PopupMenuItem(value: _LibraryAction.copyLink, child: AppMenuItemRow(icon: Icons.link, label: 'Copy link',),),
+                  PopupMenuItem(value: _LibraryAction.delete, child: AppMenuItemRow(icon: Icons.delete_outline, label: 'Delete', destructive: true,),),
                 ],
               ),
           ],
@@ -288,8 +266,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
   Future<void> _copyArticleLink(String url) async {
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('Link copied')));
+    showAppSnack(context, 'Link copied');
   }
 
   Future<void> _more() async {

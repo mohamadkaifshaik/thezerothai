@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+import 'view_count.dart';
 
 /// The time a poll has left, spelled for a footer: `2 days`, `5 hours`,
 /// `12 minutes`, `1 minute`. Under a minute it is `less than a minute`.
@@ -17,4 +17,4 @@ String formatPollTimeLeft(DateTime closesAt, DateTime now) {
 /// `1 vote`, `12 votes`, `1.2K votes`. Counts are not live, so no copy here
 /// promises more than "the last time this was read".
 String formatPollVotes(int total) =>
-    total == 1 ? '1 vote' : '${NumberFormat.compact().format(total)} votes';
+    total == 1 ? '1 vote' : '${formatCompactCount(total)} votes';

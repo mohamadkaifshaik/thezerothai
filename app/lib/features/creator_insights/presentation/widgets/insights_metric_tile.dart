@@ -51,7 +51,7 @@ class InsightsMetricTile extends StatelessWidget {
                   ? AppPalette.navy2
                   : AppPalette.navy)
             : colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -61,7 +61,7 @@ class InsightsMetricTile extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 fontWeight: FontWeight.w600,
                 color: muted,
@@ -91,7 +91,7 @@ class InsightsMetricTile extends StatelessWidget {
                 unavailable ? 'Unavailable' : change!,
                 key: unavailable ? null : const ValueKey('insight-change'),
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                   height: 16 / 13,
                   fontWeight: FontWeight.w700,
                   color: unavailable ? muted : changeColor,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../feedback/app_spinner.dart';
 import 'app_section_header.dart';
 import '../feedback/app_skeleton.dart';
 import '../display/app_status_pill.dart';
@@ -67,7 +68,7 @@ class SettingsGroup extends StatelessWidget {
       style: style == SettingsGroupStyle.phone
           ? TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 12,
+              fontSize: AppFontSize.caption,
               height: 15 / 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 2.5,
@@ -263,6 +264,7 @@ class SettingsRow extends StatelessWidget {
     this.valueLabel,
     this.subtitleMaxLines = 2,
     this.busy = false,
+    this.padding,
   }) : assert(
          value == null || onTap == null,
          'a value is for static rows; a tappable row uses trailing',
@@ -296,6 +298,10 @@ class SettingsRow extends StatelessWidget {
   /// A switch row whose change is being saved: an 18 dp progress indicator
   /// takes the switch's place, announced as "Saving" (and disabled).
   final bool busy;
+
+  /// The space around the content; the group's own when null. A row in a form
+  /// that already has side margins passes its own.
+  final EdgeInsetsGeometry? padding;
 
   /// The progress indicator's size while [busy].
   static const double busySize = 18;
@@ -381,21 +387,23 @@ class SettingsRow extends StatelessWidget {
         },
       ),
       child: Padding(
-        padding: switch (style) {
-          SettingsGroupStyle.raised => const EdgeInsets.symmetric(
-            horizontal: AppSettingsLayout.raisedRowPaddingH,
-            vertical: AppSettingsLayout.raisedRowPaddingV,
-          ),
-          SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
-          SettingsGroupStyle.flat => const EdgeInsets.symmetric(
-            horizontal: AppSettingsLayout.flatRowPaddingH,
-            vertical: AppSettingsLayout.flatRowPaddingV,
-          ),
-          SettingsGroupStyle.plain => const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-        },
+        padding:
+            padding ??
+            switch (style) {
+              SettingsGroupStyle.raised => const EdgeInsets.symmetric(
+                horizontal: AppSettingsLayout.raisedRowPaddingH,
+                vertical: AppSettingsLayout.raisedRowPaddingV,
+              ),
+              SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
+              SettingsGroupStyle.flat => const EdgeInsets.symmetric(
+                horizontal: AppSettingsLayout.flatRowPaddingH,
+                vertical: AppSettingsLayout.flatRowPaddingV,
+              ),
+              SettingsGroupStyle.plain => const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+            },
         child: LayoutBuilder(
           builder: (context, box) {
             final narrow = box.maxWidth < stackValueWidth;
@@ -445,11 +453,7 @@ class SettingsRow extends StatelessWidget {
                   ),
                 ] else if (toggled != null && busy) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  const SizedBox(
-                    width: busySize,
-                    height: busySize,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  const AppSpinner(),
                 ] else if (toggled != null) ...[
                   SizedBox(width: phone ? 14 : AppSpacing.sm),
                   if (phone)

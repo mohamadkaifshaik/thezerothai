@@ -6,6 +6,8 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import 'console_copy.dart';
 import 'console_cubits.dart';
 import 'console_widgets.dart';
@@ -33,28 +35,17 @@ class CaseQueuePane extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                children: [
-                  for (final s in kCaseStates)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: AppSpacing.sm,
-                      ),
-                      child: ChoiceChip(
-                        key: ValueKey('case-state-${s.value}'),
-                        label: Text(caseStateLabel(s)),
-                        selected: f.state == s,
-                        onSelected: (_) => cubit.load(f.copyWith(state: s)),
-                      ),
-                    ),
-                ],
-              ),
+            AppFilterPillRow(
+              label: 'Case state',
+              pills: [
+                for (final s in kCaseStates)
+                  AppFilterPill(
+                    key: ValueKey('case-state-${s.value}'),
+                    label: caseStateLabel(s),
+                    selected: f.state == s,
+                    onPressed: () => cubit.load(f.copyWith(state: s)),
+                  ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -91,7 +82,7 @@ class CaseQueuePane extends StatelessWidget {
   }
 
   Widget _list(BuildContext context, CaseQueueCubit cubit, CaseQueueState s) {
-    if (s.loading) return const Center(child: CircularProgressIndicator());
+    if (s.loading) return const AppLoadingView(label: 'Loading cases');
     if (s.error != null && s.items.isEmpty) {
       return AppErrorView(error: s.error!, onRetry: cubit.load);
     }

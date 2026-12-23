@@ -100,7 +100,7 @@ void main() {
     expect(
       find.descendant(
         of: find.widgetWithText(BeaconRow, 'Study group'),
-        matching: find.text('01'),
+        matching: find.text('1'),
       ),
       findsOneWidget,
     );

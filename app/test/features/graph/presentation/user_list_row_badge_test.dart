@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
@@ -221,19 +223,19 @@ void main() {
         tester,
         UserListRow(
           item: item(isPrivate: false, name: long),
-          trailing: OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(88, 48)),
+          trailing: AppPillButton(
+            label: 'Unblock',
+            variant: AppButtonVariant.outline,
             onPressed: () {},
-            child: const Text('Unblock'),
           ),
         ),
         size: const Size(360, 800),
         textScale: 2.0,
       );
       expectNoOverflow(tester);
-      final rect = tester.getRect(find.byType(OutlinedButton));
+      final rect = tester.getRect(find.byType(AppPillButton));
       expect(rect.left, closeTo(tester.getRect(textFinder).left, 0.5));
-      expectMinTarget(tester, find.byType(OutlinedButton));
+      expectMinTarget(tester, find.byType(AppPillButton));
     });
   });
 

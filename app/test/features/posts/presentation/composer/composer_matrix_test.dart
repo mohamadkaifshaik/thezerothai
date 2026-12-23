@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -44,7 +46,7 @@ void main() {
   Finder pollBtn() => find.byType(ComposerPollButton);
   Finder inner(Finder f) =>
       find.descendant(of: f, matching: find.byType(IconButton));
-  Finder draftsBtn() => find.widgetWithText(TextButton, 'Drafts');
+  Finder draftsBtn() => find.widgetWithText(AppPillButton, 'Drafts');
   Finder photoBtn() => inner(find.byType(AddPhotoButton));
   Finder scheduleBtn() => inner(find.byType(ScheduleButton));
   bool pressable(WidgetTester tester, Finder f) =>

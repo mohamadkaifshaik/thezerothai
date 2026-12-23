@@ -13,6 +13,8 @@ import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/communities_error_messages.dart';
 import '../../data/home_tabs_repository.dart';
@@ -21,80 +23,6 @@ import '../../domain/home_tab_entry.dart';
 import '../bloc/home_tabs_cubit.dart';
 import '../bloc/home_tabs_state.dart';
 import '../lists_error_messages.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
-
-class ListsPhoneHeader extends StatelessWidget {
-  const ListsPhoneHeader({super.key, required this.onBack, this.onDiscover});
-
-  final VoidCallback onBack;
-  final VoidCallback? onDiscover;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(border: Border(bottom: _rule(context))),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 77),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 10, 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: onBack,
-                icon: DzIcon(DzIcons.back, size: 22, color: colors.onSurface),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Lists',
-                    style: AppTextStyles.dzTitle(Theme.of(context)),
-                  ),
-                ),
-              ),
-              if (onDiscover != null)
-                SizedBox.square(
-                  dimension: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLowest,
-                          shape: BoxShape.circle,
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppShadows.navy10,
-                              offset: Offset(0, 1),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Discover lists',
-                        onPressed: onDiscover,
-                        icon: DzIcon(
-                          DzIcons.search,
-                          size: 20,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class ListsPhoneDirectory extends StatefulWidget {
   const ListsPhoneDirectory({
@@ -159,9 +87,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
     final message = community && error is! LimitReachedException
         ? communitiesErrorMessage(error)
         : listsErrorMessage(error);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   Future<void> _reloadCommunities() async {
@@ -246,7 +172,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                   sliver: DecoratedSliver(
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(AppRadius.panel),
                       border: Border.fromBorderSide(_rule(context)),
                     ),
                     sliver: SliverPadding(
@@ -362,11 +288,10 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                               child: Text("You haven't created any Lists yet."),
                             ),
                           if (widget.communities != null && joined.hasError)
-                            TextButton(
+                            AppPillButton(
+                              label: "Couldn't load communities. Retry",
+                              variant: AppButtonVariant.text,
                               onPressed: _reloadCommunities,
-                              child: const Text(
-                                "Couldn't load communities. Retry",
-                              ),
                             ),
                         ],
                       ),
@@ -574,23 +499,11 @@ class _DirectoryHeading extends StatelessWidget {
           ),
           Tooltip(
             message: tooltip,
-            child: AppTapArea(
-              child: FilledButton(
-                onPressed: onCreate,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12.5),
-                  backgroundColor: AppPalette.navy,
-                  foregroundColor: AppPalette.white,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  side: theme.brightness == Brightness.dark
-                      ? const BorderSide(color: AppPalette.uiBorderOnDark)
-                      : BorderSide.none,
-                  textStyle: _type(13, FontWeight.w700),
-                ),
-                child: const Text('New List'),
-              ),
+            child: AppPillButton(
+              label: 'New List',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: onCreate,
             ),
           ),
         ],
@@ -648,7 +561,7 @@ class _DirectoryRow extends StatelessWidget {
                         height: 48,
                         decoration: BoxDecoration(
                           color: background,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(AppRadius.tile),
                         ),
                         child: Center(
                           child: DzIcon(

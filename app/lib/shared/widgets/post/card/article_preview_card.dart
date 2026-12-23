@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../media/media_cache_key.dart';
+import '../../primitives/display/app_network_image.dart';
+import 'post_attachment_frame.dart';
 
 /// A bounded feed snapshot; full content is fetched only in the reader.
 ///
@@ -37,83 +37,75 @@ class ArticlePreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final title = article.title.trim();
     return Semantics(
       button: openOnTap,
+      onTap: openOnTap
+          ? () => context.push(AppRouter.articlePath(article.articleId))
+          : null,
       label: openOnTap
           ? 'Read article: ${title.isEmpty ? articleCardUntitled : title}'
           : 'Article: ${title.isEmpty ? articleCardUntitled : title}',
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        elevation: 0,
-        color: theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
-        child: InkWell(
-          onTap: openOnTap
-              ? () => context.push(AppRouter.articlePath(article.articleId))
-              : null,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= AppSize.articleCardWideWidth;
-              final hasCover = article.coverUrl.isNotEmpty;
-              final text = _ArticleText(article: article);
-              if (!hasCover) return text;
-              if (!wide) {
-                final height = math.min(
-                  constraints.maxWidth / AppSize.articleCardCoverAspect,
-                  AppSize.articleCardMaxCoverHeight,
-                );
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
+      child: PostAttachmentFrame(
+        onTap: openOnTap
+            ? () => context.push(AppRouter.articlePath(article.articleId))
+            : null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= AppSize.articleCardWideWidth;
+            final hasCover = article.coverUrl.isNotEmpty;
+            final text = _ArticleText(article: article);
+            if (!hasCover) return text;
+            if (!wide) {
+              final height = math.min(
+                constraints.maxWidth / AppSize.articleCardCoverAspect,
+                AppSize.articleCardMaxCoverHeight,
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: height,
+                    child: _Cover(
+                      url: article.coverUrl,
+                      logicalWidth: constraints.maxWidth,
+                    ),
+                  ),
+                  text,
+                ],
+              );
+            }
+            return ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSize.articleCardWideMinHeight,
+              ),
+              child: IntrinsicHeight(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      height: height,
-                      child: _Cover(
-                        url: article.coverUrl,
-                        logicalWidth: constraints.maxWidth,
+                      width:
+                          constraints.maxWidth *
+                          AppSize.articleCardWideCoverFraction,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _Cover(
+                            url: article.coverUrl,
+                            logicalWidth:
+                                constraints.maxWidth *
+                                AppSize.articleCardWideCoverFraction,
+                          ),
+                        ],
                       ),
                     ),
-                    text,
+                    Expanded(child: Center(child: text)),
                   ],
-                );
-              }
-              return ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSize.articleCardWideMinHeight,
                 ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width:
-                            constraints.maxWidth *
-                            AppSize.articleCardWideCoverFraction,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _Cover(
-                              url: article.coverUrl,
-                              logicalWidth:
-                                  constraints.maxWidth *
-                                  AppSize.articleCardWideCoverFraction,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(child: Center(child: text)),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -142,15 +134,11 @@ class _Cover extends StatelessWidget {
     final px = logicalWidth.isFinite && logicalWidth > 0
         ? (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round()
         : null;
-    return CachedNetworkImage(
-      imageUrl: url,
-      cacheKey: stableMediaCacheKey(url),
-      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-      memCacheWidth: px != null && px > 0 ? px : null,
-      fit: BoxFit.cover,
-      alignment: Alignment.center,
-      placeholder: (_, _) => const ArticleCoverFallback(),
-      errorWidget: (_, _, _) => const ArticleCoverFallback(showIcon: true),
+    return AppNetworkImage(
+      url,
+      decodeWidth: px,
+      placeholder: const ArticleCoverFallback(),
+      errorBuilder: (_) => const ArticleCoverFallback(showIcon: true),
     );
   }
 }

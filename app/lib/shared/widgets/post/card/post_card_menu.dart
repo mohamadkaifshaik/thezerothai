@@ -535,9 +535,7 @@ class _PostMenuState extends State<_PostMenu> {
     // callback fires either way because the server applied the change.
     void say(String text) {
       if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
+      messenger.showAppSnack(text);
     }
 
     if (error != null) {
@@ -583,16 +581,12 @@ class _PostMenuState extends State<_PostMenu> {
     String done,
   ) async {
     void say(String text, {VoidCallback? retry}) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            action: retry == null
-                ? null
-                : SnackBarAction(label: 'Retry', onPressed: retry),
-          ),
-        );
+      messenger.showAppSnack(
+        text,
+        action: retry == null
+            ? null
+            : SnackBarAction(label: 'Retry', onPressed: retry),
+      );
     }
 
     try {
@@ -645,16 +639,12 @@ class _PostMenuState extends State<_PostMenu> {
     String postId,
   ) async {
     void say(String text, {String? action, VoidCallback? onAction}) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            action: action == null
-                ? null
-                : SnackBarAction(label: action, onPressed: onAction!),
-          ),
-        );
+      messenger.showAppSnack(
+        text,
+        action: action == null
+            ? null
+            : SnackBarAction(label: action, onPressed: onAction!),
+      );
     }
 
     try {
@@ -691,16 +681,12 @@ class _PostMenuState extends State<_PostMenu> {
     final pin = !control.isPinned(postId);
     Future<void> run() async {
       void say(String text, {VoidCallback? retry}) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(text),
-              action: retry == null
-                  ? null
-                  : SnackBarAction(label: 'Retry', onPressed: retry),
-            ),
-          );
+        messenger.showAppSnack(
+          text,
+          action: retry == null
+              ? null
+              : SnackBarAction(label: 'Retry', onPressed: retry),
+        );
       }
 
       try {
@@ -755,9 +741,7 @@ class _PostMenuState extends State<_PostMenu> {
     } catch (_) {
       text = "Couldn't restore the post. Try the moderation log.";
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    messenger.showAppSnack(text);
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -773,13 +757,7 @@ class _PostMenuState extends State<_PostMenu> {
     try {
       await widget.onDelete!(widget.post.postId);
     } catch (_) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't delete the post. Please try again."),
-          ),
-        );
+      messenger.showAppSnack("Couldn't delete the post. Please try again.");
     }
   }
 }

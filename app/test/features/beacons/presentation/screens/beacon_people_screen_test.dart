@@ -138,10 +138,10 @@ void main() {
 
     // R12: Decline is the pill under the request (the designs'
     // PlanPeople); the menu keeps only Decline and block.
-    await tester.tap(find.widgetWithText(AppPillButton, 'Decline'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Decline').last);
     await tester.pumpAndSettle();
     expect(find.text("Decline @cy's request?"), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Decline'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Decline').last);
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'respond:decline'), hasLength(1));
@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.text('Decline and block'));
     await tester.pumpAndSettle();
     expect(find.text('Decline and block @cy?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Decline and block'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Decline and block'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'respond:decline'), hasLength(1));
@@ -222,7 +222,7 @@ void main() {
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Remove @ann?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'remove'), hasLength(1));

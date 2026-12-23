@@ -5,14 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_shell_scope.dart';
 import '../../../core/widgets/states/app_state_view.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
@@ -21,6 +19,7 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -39,7 +38,6 @@ import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/shared/plans_activity_filter.dart';
-import 'widgets/detail/quick_join.dart' show PlansPhoneButton;
 import 'widgets/cards/your_plans_section.dart';
 
 /// `/plans`: the selected audience's upcoming plans (R30). The audience chips
@@ -505,8 +503,15 @@ class PlansList extends StatelessWidget {
           if (phone && !state.filtered) {
             return [
               SliverToBoxAdapter(
-                child: _PhonePlansEmpty(
-                  onCreate: () => _push(context, AppRouter.planNewPath),
+                child: AppEmptyView(
+                  icon: Icons.event_outlined,
+                  title: 'No plans yet',
+                  subtitle: 'Create one and invite people along.',
+                  action: AppPillButton(
+                    label: 'Create a plan',
+                    variant: AppButtonVariant.navy,
+                    onPressed: () => _push(context, AppRouter.planNewPath),
+                  ),
                 ),
               ),
             ];
@@ -518,11 +523,12 @@ class PlansList extends StatelessWidget {
                       icon: Icons.event_outlined,
                       title: plansFilteredEmptyTitle(state.activity),
                       subtitle: 'Try another activity, or create one.',
-                      action: TextButton(
+                      action: AppPillButton(
+                        label: 'See all plans',
+                        variant: AppButtonVariant.text,
                         onPressed: () => cubit.selectActivity(
                           pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
                         ),
-                        child: const Text('See all plans'),
                       ),
                     )
                   : AppEmptyView(
@@ -671,45 +677,6 @@ class PlansHeadline extends StatelessWidget {
   }
 }
 
-class _PhonePlansEmpty extends StatelessWidget {
-  const _PhonePlansEmpty({required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return AppTapAreaHost(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 60, 32, 8),
-        child: Column(
-          children: [
-            DzIcon(DzIcons.calendarDate, size: 56, color: muted),
-            const SizedBox(height: 16),
-            Text('No plans yet', style: AppTextStyles.dzEmptyTitle(theme)),
-            const SizedBox(height: 6),
-            Text(
-              'Create one and invite people along.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 15,
-                color: muted,
-              ),
-            ),
-            const SizedBox(height: 18),
-            PlansPhoneButton(
-              label: 'Create a plan',
-              onPressed: onCreate,
-              large: true,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// New plan (primary) beside the headline from 600dp (the designs). My plans
 /// is the header's round action at every width.
 class _HeadlineActions extends StatelessWidget {
@@ -759,14 +726,14 @@ class PlansLoadMore extends StatelessWidget {
           if (state.loadingMore)
             Semantics(
               label: 'Loading more plans',
-              child: SizedBox(
-                width: AppIconSize.lg,
-                height: AppIconSize.lg,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              child: AppSpinner(size: AppIconSize.lg),
             )
           else
-            TextButton(onPressed: onLoadMore, child: const Text('Load more')),
+            AppPillButton(
+              label: 'Load more',
+              variant: AppButtonVariant.text,
+              onPressed: onLoadMore,
+            ),
         ],
       ),
     );

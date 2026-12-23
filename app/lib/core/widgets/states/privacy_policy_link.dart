@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_config.dart' show kProdShareOrigin;
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../theme/app_theme.dart';
 
 /// Production URL of the privacy policy, used on every platform except web
@@ -144,9 +145,7 @@ Future<void> launchStaticPage(
     launched = false;
   }
   if (!launched) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failureMessage)));
+    messenger.showAppSnack(failureMessage);
   }
 }
 

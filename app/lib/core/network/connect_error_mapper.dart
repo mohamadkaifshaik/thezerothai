@@ -5,11 +5,6 @@ import '../crypto/mls_pair.dart';
 import 'app_exception.dart';
 import 'request_session.dart';
 
-/// The text of a [NetworkException] mapped from an error that is not a
-/// [connect.ConnectException].
-const kNetworkFailureMessage =
-    'No connection. Check your network and try again.';
-
 /// Converts a [connect.ConnectException] (or any other error thrown while
 /// making a call) into a typed [AppException] the UI can branch on.
 ///

@@ -26,11 +26,16 @@ import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../shared/format/view_count.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../shared/widgets/user/requests_entry_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -139,7 +144,7 @@ class ConversationsScreen extends StatelessWidget {
       builder: (context, access) {
         if (access == MessagingAccess.hidden) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Messages'), centerTitle: true),
+            appBar: const AppPageBar(title: 'Messages'),
             body: const Center(
               child: AppEmptyView(
                 icon: Icons.mail_outline,
@@ -436,21 +441,19 @@ class _ConversationsViewState extends State<ConversationsList>
     final archived = change.archived;
     if (archived != null) {
       messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(archived ? 'Chat archived' : 'Chat moved to the inbox'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () =>
-                unawaited(apply(ChatSettingsChange(archived: !archived))),
-          ),
+      messenger.showAppSnack(
+        archived ? 'Chat archived' : 'Chat moved to the inbox',
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () =>
+              unawaited(apply(ChatSettingsChange(archived: !archived))),
         ),
       );
     }
     final error = await apply(change);
     if (error == null) return;
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(error)));
+    messenger.showAppSnack(error);
   }
 
   void _back() {
@@ -657,9 +660,14 @@ class _ConversationsViewState extends State<ConversationsList>
                                 _inset(
                                   inset,
                                   SliverToBoxAdapter(
-                                    child: _RequestsRow(
-                                      phoneInbox: phoneInbox,
-                                      count: state.requestCount!,
+                                    child: RequestsEntryRow(
+                                      icon: Icons.mark_email_unread_outlined,
+                                      title: 'Message requests',
+                                      count: formatCompactCount(
+                                        state.requestCount!,
+                                      ),
+                                      semanticsLabel:
+                                          'Message requests (${state.requestCount!})',
                                       onTap:
                                           widget.onOpenRequests ??
                                           () => context.push(
@@ -810,9 +818,10 @@ class _ConversationsViewState extends State<ConversationsList>
           icon: Icons.error_outline,
           title: messagingErrorMessage(state.error!),
           action: noticeCanRetry(state.error!)
-              ? FilledButton.tonal(
+              ? AppPillButton(
+                  label: 'Retry',
+                  variant: AppButtonVariant.outline,
                   onPressed: () => _refresh(cubit),
-                  child: const Text('Retry'),
                 )
               : null,
         );
@@ -1033,21 +1042,16 @@ class _ConversationsViewState extends State<ConversationsList>
   }) {
     final groupsMore = _groups != null && groups.hasMore;
     if (state.loadingMore || (_groups != null && groups.loadingMore)) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (state.loadMoreFailed) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: "Couldn't load more. Retry",
+            variant: AppButtonVariant.text,
             onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load more. Retry"),
           ),
         ),
       );
@@ -1055,15 +1059,13 @@ class _ConversationsViewState extends State<ConversationsList>
     final chatsMore = _filter != InboxFilter.groups && state.hasMore;
     if (filtering && (chatsMore || groupsMore)) {
       return Center(
-        child: TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-          ),
+        child: AppPillButton(
+          label: 'Load more conversations',
+          variant: AppButtonVariant.text,
           onPressed: () {
             if (chatsMore) unawaited(cubit.loadMore());
             if (groupsMore) unawaited(_groups!.loadMore());
           },
-          child: const Text('Load more conversations'),
         ),
       );
     }
@@ -1178,113 +1180,6 @@ class _ArchivedRow extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The "Message requests" card above the inbox (dzeroth-mobile Conversations):
-/// a tinted rounded card with an envelope, the label, how many people want to
-/// say hello and a chevron, in one 48dp+ tap target.
-class _RequestsRow extends StatelessWidget {
-  const _RequestsRow({
-    required this.count,
-    required this.onTap,
-    required this.phoneInbox,
-  });
-
-  final bool phoneInbox;
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (phoneInbox) {
-      return PhoneInboxRequests(count: count, onTap: onTap);
-    }
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final radius = BorderRadius.circular(
-      phone
-          ? AppMessagesLayout.requestsRadiusPhone
-          : AppMessagesLayout.requestsRadiusWide,
-    );
-    final inset = phone
-        ? AppMessagesLayout.requestsInsetPhone
-        : AppMessagesLayout.requestsInsetWide;
-    final who = count == 1
-        ? '1 person wants to say hello'
-        : '$count people want to say hello';
-    return Semantics(
-      button: true,
-      label: 'Message requests ($count)',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          inset,
-          phone
-              ? AppMessagesLayout.requestsTopPhone
-              : AppMessagesLayout.requestsTopWide,
-          inset,
-          AppSpacing.xs,
-        ),
-        child: Material(
-          color: AppPalette.tealElectric.withValues(
-            alpha: AppMessagesLayout.requestsTint,
-          ),
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppMessagesLayout.requestsPaddingH,
-                  vertical: AppMessagesLayout.requestsPaddingV,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.mark_email_unread_outlined,
-                      size: AppIconSize.lg,
-                      color: context.appColors.accentText,
-                    ),
-                    const SizedBox(width: AppMessagesLayout.rowGap),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Message requests',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          Text(
-                            who,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Directionality.of(context) == TextDirection.rtl
-                          ? Icons.chevron_left
-                          : Icons.chevron_right,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),

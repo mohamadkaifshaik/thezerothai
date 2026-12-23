@@ -20,6 +20,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -96,15 +97,10 @@ type candidate struct {
 
 // suggestLimit validates and clamps limit: negative => VALIDATION "limit", 0 => 10, above 20 => 20.
 func suggestLimit(n int32) (int, error) {
-	switch {
-	case n < 0:
+	if n < 0 {
 		return 0, apierr.Validation("limit", "limit must not be negative")
-	case n == 0:
-		return suggestDefault, nil
-	case n > suggestMax:
-		return suggestMax, nil
 	}
-	return int(n), nil
+	return limits.Clamp(n, suggestDefault, suggestMax), nil
 }
 
 // suggestGuard is the dm_suggestions gate after the messaging gate: FEATURE_DISABLED feature=dm_suggestions, before any read.

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/router/shell_entries.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
 /// The Plus upsell, shown where a Free user hits a Plus limit and Plus can be
 /// bought (`subscriptionCanUpsell`).
@@ -22,22 +22,12 @@ void openPlusUpsell(BuildContext context) {
 /// The upsell as a dialog: [kPlusUpsellText] with "Not now" and "Upgrade"
 /// (which opens the Subscriptions dialog).
 Future<void> showPlusUpsellDialog(BuildContext context) async {
-  final upgrade = await showAppMaterialDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Get Plus'),
-      content: const Text(kPlusUpsellText),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Not now'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Upgrade'),
-        ),
-      ],
-    ),
+  final upgrade = await showAppAlertConfirm(
+    context,
+    title: 'Get Plus',
+    message: kPlusUpsellText,
+    confirmLabel: 'Upgrade',
+    cancelLabel: 'Not now',
   );
-  if (upgrade == true && context.mounted) openPlusUpsell(context);
+  if (upgrade && context.mounted) openPlusUpsell(context);
 }

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
@@ -9,9 +8,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
     show ModerationLogAction;
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../lists/presentation/widgets/list_unavailable_view.dart'
-    show kListOutlinedButtonStyle;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'community_directory_phone.dart';
 
 /// "@mod removed a post" for one log entry. A deleted actor or target
@@ -187,7 +186,7 @@ class ModerationLogRow extends StatelessWidget {
                 height: kModerationLogTileSize,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
                 ),
                 child: Icon(
                   moderationLogIcon(entry.action),
@@ -251,10 +250,11 @@ class ModerationLogRow extends StatelessWidget {
                 label: 'Restore post',
                 excludeSemantics: true,
                 onTap: busy ? null : onRestore,
-                child: OutlinedButton(
-                  style: kListOutlinedButtonStyle,
+                child: AppPillButton(
+                  compact: true,
+                  label: 'Restore',
+                  variant: AppButtonVariant.outline,
                   onPressed: busy ? null : onRestore,
-                  child: const Text('Restore'),
                 ),
               ),
             ],
@@ -269,12 +269,7 @@ class ModerationLogRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final segments = moderationLogSegments(entry, displayName: true);
     final at = entry.hasAt() ? entry.at.toDateTime().toLocal() : null;
-    final today = at != null && DateUtils.isSameDay(at, now.toLocal());
-    final timestamp = at == null
-        ? ''
-        : today
-        ? 'Today, ${DateFormat.jm().format(at)}'
-        : DateFormat.MMMd().format(at);
+    final timestamp = at == null ? '' : formatTodayOrDay(at, now);
     final (glyph, fill, ink) = switch (entry.action) {
       ModerationLogAction.MODERATION_LOG_ACTION_HIDE => (
         const DzIconData([DzPathShape('M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3')]),
@@ -320,7 +315,7 @@ class ModerationLogRow extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 color: light ? fill : scheme.surfaceContainerHighest,
               ),
               alignment: Alignment.center,
@@ -355,7 +350,7 @@ class ModerationLogRow extends StatelessWidget {
                       ],
                     ),
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 14,
+                      fontSize: AppFontSize.label,
                       height: 20 / 14,
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0,
@@ -366,7 +361,7 @@ class ModerationLogRow extends StatelessWidget {
                     Text(
                       timestamp,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         height: 15 / 12,
                         letterSpacing: 0,
                         color: scheme.onSurfaceVariant,
@@ -376,10 +371,11 @@ class ModerationLogRow extends StatelessWidget {
                   if (restored)
                     Text('Restored', style: theme.textTheme.bodySmall)
                   else if (onRestore != null)
-                    OutlinedButton(
-                      style: kListOutlinedButtonStyle,
+                    AppPillButton(
+                      compact: true,
+                      label: 'Restore',
+                      variant: AppButtonVariant.outline,
                       onPressed: busy ? null : onRestore,
-                      child: const Text('Restore'),
                     ),
                 ],
               ),

@@ -41,6 +41,21 @@ abstract final class AppTypeTokens {
   static const FontWeight weightBody = FontWeight.w500;
 }
 
+/// The text sizes (sp) of a style written out in a widget. Prefer a role of
+/// the text theme or an [AppTextStyles] style; a size of its own is for a
+/// widget that needs a weight or a line height no role has.
+abstract final class AppFontSize {
+  static const double badge = 11;
+  static const double caption = 12;
+  static const double small = 13;
+  static const double label = 14;
+  static const double body = 15;
+  static const double row = 16;
+  static const double title = 17;
+  static const double heading = 20;
+  static const double pageTitle = 22;
+}
+
 /// The brand families: Inter Display for headings and display text, Inter
 /// for body and UI text.
 ///
@@ -254,27 +269,14 @@ abstract final class AppTextStyles {
   static TextStyle dzHeadlineXl(ThemeData t) =>
       _dz(t, _b, 38, FontWeight.w800, line: 42, spacing: -1.2);
 
-  /// The Plus headline (ZPlus): Inter 32/800, -0.8, 37.
-  static TextStyle dzHeadline(ThemeData t) =>
-      _dz(t, _b, 32, FontWeight.w800, line: 37, spacing: -0.8);
-
   /// The Plans headline ("What's your plan?", DzPlans): Inter Display 32/800, -1
-  /// (the artboard sets no line-height; 37 like [dzHeadline]).
+  /// (the artboard sets no line-height; 37 here).
   static TextStyle dzHeadlinePlans(ThemeData t) =>
       _dz(t, _h, 32, FontWeight.w800, line: 37, spacing: -1);
 
   /// Page headline (ZArea, ZCreateProfile, ZSignIn): Inter 30/800, -0.8, 36.
   static TextStyle dzHeadlineL(ThemeData t) =>
       _dz(t, _b, 30, FontWeight.w800, line: 36, spacing: -0.8);
-
-  /// Page headline (ZCalls, ZChangeHandle, ZDeleteAccount, ZExportData):
-  /// Inter 28/800, -0.7, 34. ZArticle's title is the same at -0.6.
-  static TextStyle dzHeadlineM(ThemeData t) =>
-      _dz(t, _b, 28, FontWeight.w800, line: 34, spacing: -0.7);
-
-  /// Hero name on the Profile band (DzProfile): Inter Display 26/800, -0.5, 31.
-  static TextStyle dzHeroName(ThemeData t) =>
-      _dz(t, _h, 26, FontWeight.w800, line: 31, spacing: -0.5);
 
   /// Hero title of a detail page (ZPlanDetail): Inter 26/800, -0.6, 31.
   static TextStyle dzHeroTitle(ThemeData t) =>
@@ -296,26 +298,9 @@ abstract final class AppTextStyles {
   static TextStyle dzTitle(ThemeData t) =>
       _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.4);
 
-  /// The Settings back-header title (DzSettings): Inter Display 24/800, no
-  /// spacing.
-  static TextStyle dzBackTitleSettings(ThemeData t) =>
-      _dz(t, _h, 24, FontWeight.w800, line: 30);
-
-  /// The opened post's back-header title ("Post", DzPost): Inter Display 20/800
-  /// (no line-height in the artboard: the 25 default).
-  static TextStyle dzBackTitle(ThemeData t) => _dz(t, _h, 20, FontWeight.w800);
-
-  /// The thread back-header title (DzThread): Inter Display 20/800 on a 24 line.
-  static TextStyle dzBackTitleThread(ThemeData t) =>
-      _dz(t, _h, 20, FontWeight.w800, line: 24);
-
   /// The composer's header title (DzCompose): Inter Display 18/800.
   static TextStyle dzComposeTitle(ThemeData t) =>
       _dz(t, _h, 18, FontWeight.w800, line: 24);
-
-  /// Empty-state title (DzPlans "No plans yet"): Inter Display 22/800.
-  static TextStyle dzEmptyTitle(ThemeData t) =>
-      _dz(t, _h, 22, FontWeight.w800, line: 28);
 
   /// Card and section heading (ZCommunities, ZExplore, ZDataUsage): Inter
   /// 18/800.
@@ -330,23 +315,10 @@ abstract final class AppTextStyles {
   static TextStyle dzCardTitle(ThemeData t) =>
       _dz(t, _b, 16, FontWeight.w800, line: 22);
 
-  /// The day number of a plan's date block (DzPlans): Inter 19/800.
-  static TextStyle dzDateNumber(ThemeData t) =>
-      _dz(t, _b, 19, FontWeight.w800, line: 24);
-
   /// The wordmark in the Home bar (DzHome, DzMedia): Inter Display 17/800, 5 px
   /// spacing.
   static TextStyle dzWordmark(ThemeData t) =>
       _dz(t, _h, 17, FontWeight.w800, line: 22, spacing: 5);
-
-  /// The smaller wordmark on the Profile band (DzProfile): Inter Display 15/800,
-  /// 5 px spacing.
-  static TextStyle dzWordmarkSmall(ThemeData t) =>
-      _dz(t, _h, 15, FontWeight.w800, line: 20, spacing: 5);
-
-  /// The welcome wordmark (ZWelcome): Inter 14/800, 5 px spacing.
-  static TextStyle dzWordmarkWelcome(ThemeData t) =>
-      _dz(t, _b, 14, FontWeight.w800, line: 18, spacing: 5);
 
   /// The italic "D0" monogram inside an avatar: 14/800 italic (12 for a 36 dp
   /// avatar, 22-26 for hero avatars via [size]). [family] is [AppFonts.heading] (Inter Display) on
@@ -376,15 +348,6 @@ abstract final class AppTextStyles {
   /// 12/700, 0.5 px spacing.
   static TextStyle dzFieldLabel(ThemeData t) =>
       _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 0.5, muted: true);
-
-  /// Kicker caps over a band (ZExplore "HAPPENING NEARBY"): Inter 12/700,
-  /// 1.5 px spacing.
-  static TextStyle dzKicker(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 1.5, muted: true);
-
-  /// Group caps (ZCommunityMembers): Inter 12/700, 2 px spacing.
-  static TextStyle dzGroupCaps(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 2, muted: true);
 
   /// Row title: Inter 16/700.
   static TextStyle dzRowTitle(ThemeData t) =>
@@ -431,10 +394,6 @@ abstract final class AppTextStyles {
   static TextStyle dzChip(ThemeData t) =>
       _dz(t, _b, 15, FontWeight.w600, line: 20);
 
-  /// Button label: Inter 15/700.
-  static TextStyle dzButton(ThemeData t) =>
-      _dz(t, _b, 15, FontWeight.w700, line: 20);
-
   /// Small pill button label (Follow): Inter 14/700.
   static TextStyle dzButtonS(ThemeData t) =>
       _dz(t, _b, 14, FontWeight.w700, line: 20);
@@ -442,10 +401,6 @@ abstract final class AppTextStyles {
   /// Badge ("Author", counts): Inter 11/700.
   static TextStyle dzBadge(ThemeData t) =>
       _dz(t, _b, 11, FontWeight.w700, line: 14);
-
-  /// Badge, larger: Inter 12/700.
-  static TextStyle dzBadgeL(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16);
 
   /// The accented part of a display headline, in the accent text colour
   /// (tealText on light, tealElectric on dark; AA at any size). [size] is one

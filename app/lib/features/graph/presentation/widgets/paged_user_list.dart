@@ -5,9 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/app_router.dart';
 
 import '../../../../core/network/app_exception.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/post/gates/protected_posts_view.dart';
@@ -187,15 +187,10 @@ class _PagedUserListState extends State<PagedUserList> {
                               onRetry: widget.cubit.retryLoadMore,
                             )
                           else if (canLoadMore)
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(
-                                  0,
-                                  AppSpacing.minTapTarget,
-                                ),
-                              ),
+                            AppPillButton(
+                              label: 'Load more',
+                              variant: AppButtonVariant.text,
                               onPressed: widget.cubit.loadMore,
-                              child: const Text('Load more'),
                             ),
                         ],
                       ),

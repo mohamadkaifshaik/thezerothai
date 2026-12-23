@@ -279,7 +279,7 @@ void main() {
       await tester.ensureVisible(find.text('Cancel plan'));
       await tester.tap(find.text('Cancel plan'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel plan'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan').last);
       await tester.pumpAndSettle();
 
       expect(rig.count('cancel'), 1);

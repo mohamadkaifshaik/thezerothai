@@ -14,6 +14,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as pb;
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
 
@@ -197,8 +199,8 @@ void main() {
     final bloc = await _pump(tester, profile: _profile());
     expect(find.byType(RefreshIndicator), findsNothing);
     expect(find.byType(ElevatedButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(AppPillButton), findsNothing);
+    expect(find.byType(AppPillButton), findsNothing);
     expect(find.byType(InkWell), findsOneWidget); // the Back button only
     verifyNever(() => bloc.add(any()));
   });

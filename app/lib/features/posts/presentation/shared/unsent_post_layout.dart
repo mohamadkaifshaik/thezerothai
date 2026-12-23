@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 Color unsentRule(BuildContext context) =>
     Theme.of(context).brightness == Brightness.light
@@ -8,7 +9,7 @@ Color unsentRule(BuildContext context) =>
     : context.appColors.hairline;
 
 TextStyle unsentMetadataStyle(BuildContext context) => TextStyle(
-  fontSize: 13,
+  fontSize: AppFontSize.small,
   height: 16 / 13,
   fontWeight: FontWeight.w400,
   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -23,41 +24,6 @@ class UnsentHint extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
     child: Text(text, style: unsentMetadataStyle(context)),
-  );
-}
-
-class UnsentEmpty extends StatelessWidget {
-  const UnsentEmpty({super.key, required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(40, 64, 40, 60),
-    child: Column(
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 20,
-              height: 24 / 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          body,
-          textAlign: TextAlign.center,
-          style: unsentMetadataStyle(context)
-              .copyWith(fontSize: 15, height: 19 / 15),
-        ),
-      ],
-    ),
   );
 }
 
@@ -143,7 +109,7 @@ class UnsentCard extends StatelessWidget {
             : theme.colorScheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.cardSmall),
           side: BorderSide(
             width: 1.5,
             color: checked == true
@@ -184,7 +150,7 @@ class UnsentPreview extends StatelessWidget {
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       height: 21 / 15,
       fontWeight: FontWeight.w400,
       color: Theme.of(context).colorScheme.onSurface,
@@ -208,16 +174,6 @@ class UnsentSelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    const size = Size.fromHeight(50);
-    const shape = StadiumBorder();
-    const textStyle = TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
-    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -227,43 +183,20 @@ class UnsentSelectionBar extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: size,
-                    shape: shape,
-                    textStyle: textStyle,
-                    foregroundColor: colors.onSurface,
-                    side: BorderSide(
-                      width: 1.5,
-                      color: light
-                          ? AppPalette.uiBorderOnLight
-                          : colors.outline,
-                    ),
-                  ),
+                child: AppPillButton(
+                  label: allSelected ? 'Deselect all' : 'Select all',
+                  variant: AppButtonVariant.outline,
+                  stretch: true,
                   onPressed: onSelectAll,
-                  child: Text(
-                    allSelected ? 'Deselect all' : 'Select all',
-                    textAlign: TextAlign.center,
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: size,
-                    shape: shape,
-                    textStyle: textStyle,
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                    disabledBackgroundColor: unsentRule(context),
-                    disabledForegroundColor: colors.onSurfaceVariant,
-                  ),
+                child: AppPillButton(
+                  label: count == 0 ? 'Delete' : 'Delete ($count)',
+                  variant: AppButtonVariant.danger,
+                  stretch: true,
                   onPressed: count == 0 ? null : onDelete,
-                  child: Text(
-                    count == 0 ? 'Delete' : 'Delete ($count)',
-                    textAlign: TextAlign.center,
-                  ),
                 ),
               ),
             ],

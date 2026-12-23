@@ -187,9 +187,9 @@ class _InfoSheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return AppIconButton(
+      icon: Icons.info_outline,
       tooltip: kConversationInfoLabel,
-      icon: const Icon(Icons.info_outline, size: 22),
       onPressed: enabled ? () => unawaited(_open(context)) : null,
     );
   }

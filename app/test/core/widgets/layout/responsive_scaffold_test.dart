@@ -223,7 +223,7 @@ void main() {
     testWidgets('no compose control without onCompose', (tester) async {
       await _pump(tester, _scaffold(), width: 1400);
 
-      expect(find.widgetWithText(FilledButton, 'Post'), findsNothing);
+      expect(find.widgetWithText(AppPillButton, 'Post'), findsNothing);
       expect(find.byTooltip('New post'), findsNothing);
     });
 
@@ -1267,8 +1267,7 @@ void main() {
             expect(box.gradient, AppGradients.primaryButton);
             expect(box.boxShadow, AppShadows.primaryGlow);
             label = painted(tester, find.text('Post')).color!;
-            // No FilledButton pill.
-            expect(find.widgetWithText(FilledButton, 'Post'), findsNothing);
+            expect(find.byType(FilledButton), findsNothing);
           } else {
             final glyph = inRail(find.byIcon(Icons.edit_outlined));
             final fill = tester.widget<DecoratedBox>(

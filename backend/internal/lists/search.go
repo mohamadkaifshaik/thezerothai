@@ -7,14 +7,11 @@ package lists
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
-	"strings"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/namekey"
 )
@@ -44,41 +41,7 @@ type SearchListsPage struct {
 // SearchPageSize clamps a page size: 0 (and anything below 1) => SearchPageDefault, above SearchPageMax => SearchPageMax. A
 // negative size is the caller's VALIDATION, decided before this.
 func SearchPageSize(n int32) int {
-	switch {
-	case n <= 0:
-		return SearchPageDefault
-	case n > SearchPageMax:
-		return SearchPageMax
-	}
-	return int(n)
-}
-
-// searchBinding ties a page token to the viewer and the folded prefix. The prefix is hashed so a name holding '|' can never
-// make two bindings equal.
-func searchBinding(viewer, prefix string) string {
-	sum := sha256.Sum256([]byte(prefix))
-	return "lists|search|" + viewer + "|" + hex.EncodeToString(sum[:16])
-}
-
-// searchTokenDoc is the token payload: version, the base64url folded name (a name may hold ':' or '|'), the list id.
-func searchTokenDoc(a NameAnchor) string {
-	return tokenVersion + ":" + base64.RawURLEncoding.EncodeToString([]byte(a.NameLower)) + ":" + a.ListID
-}
-
-func (s *service) decodeNameAnchor(binding, token string) (*NameAnchor, error) {
-	cur, ok, err := s.openToken(binding, token)
-	if err != nil || !ok {
-		return nil, err
-	}
-	parts := strings.Split(cur.DocID, ":")
-	if len(parts) != 3 || parts[0] != tokenVersion || !ids.ValidPostID(parts[2]) {
-		return nil, errPageToken()
-	}
-	name, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, errPageToken()
-	}
-	return &NameAnchor{NameLower: string(name), ListID: parts[2]}, nil
+	return limits.Clamp(n, SearchPageDefault, SearchPageMax)
 }
 
 // SearchLists implements Service. Order: the sealed token (before any read; a token for another viewer or prefix fails to open),
@@ -97,10 +60,14 @@ func (s *service) SearchLists(ctx context.Context, viewer, prefix string, pageSi
 	if prefix == "" || prefix != namekey.Fold(prefix) {
 		return SearchListsPage{}, mapErr(ctx, "search", viewer, "", errors.New("lists: search prefix is not a folded, non-empty query"))
 	}
-	binding := searchBinding(viewer, prefix)
-	anchor, err := s.decodeNameAnchor(binding, token)
+	binding := cursor.NameBinding("lists", viewer, prefix)
+	at, ok, err := cursor.DecodeNameAt(s.d.CursorKey, binding, token, s.now(), ids.ValidPostID)
 	if err != nil {
-		return SearchListsPage{}, mapErr(ctx, "search", viewer, "", err)
+		return SearchListsPage{}, mapErr(ctx, "search", viewer, "", errPageToken())
+	}
+	var anchor *NameAnchor
+	if ok {
+		anchor = &NameAnchor{NameLower: at.Lower, ListID: at.ID}
 	}
 	limit := SearchPageSize(pageSize)
 	rows, err := s.d.Repo.SearchByName(ctx, prefix, anchor, limit)
@@ -130,11 +97,11 @@ func (s *service) SearchLists(ctx context.Context, viewer, prefix string, pageSi
 	}
 	if len(rows) == limit {
 		last := rows[len(rows)-1]
-		a := NameAnchor{NameLower: namekey.Fold(last.Name), ListID: last.ID}
-		if last.NameLower != "" {
-			a.NameLower = last.NameLower
+		next := cursor.Name{Lower: last.NameLower, ID: last.ID}
+		if next.Lower == "" {
+			next.Lower = namekey.Fold(last.Name)
 		}
-		page.NextPageToken = cursor.EncodeAt(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: s.now(), DocID: searchTokenDoc(a)}, s.now())
+		page.NextPageToken = cursor.EncodeNameAt(s.d.CursorKey, binding, next, s.now())
 	}
 	return page, nil
 }

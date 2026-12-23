@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_config.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 
 /// Google + Apple sign-in buttons. Apple is available on macOS, configured
 /// web builds, and iOS builds with [AppConfig.appleSignInIosEnabled].
@@ -130,18 +131,13 @@ class _SocialPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final spinnerColor = lightFill
         ? AppPalette.navy
         : welcomeStyle
         ? AppPalette.white
         : colors.onSurfaceVariant;
     final leading = busy
-        ? CircularProgressIndicator(
-            strokeWidth: 2,
-            color: spinnerColor,
-            value: reduceMotion ? 0.75 : null,
-          )
+        ? AppSpinner(size: AppIconSize.xl, color: spinnerColor)
         : mark;
     final button = Semantics(
       button: true,
@@ -186,7 +182,7 @@ class _SocialPill extends StatelessWidget {
               : welcomeStyle
               ? const TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 16,
+                  fontSize: AppFontSize.row,
                   fontWeight: FontWeight.w700,
                 )
               : theme.textTheme.labelLarge,

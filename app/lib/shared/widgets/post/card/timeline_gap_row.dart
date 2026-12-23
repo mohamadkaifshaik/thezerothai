@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../primitives/feedback/app_spinner.dart';
 
 /// A gap marker between two runs of cached posts: tap to load the posts in
 /// between with the gap's page token.
@@ -30,11 +31,7 @@ class TimelineGapRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Center(
             child: loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AppSpinner()
                 : Text(
                     'Show more $noun',
                     style: Theme.of(context).textTheme.labelLarge

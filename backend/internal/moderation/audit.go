@@ -27,6 +27,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -213,9 +214,7 @@ func (r *FirestoreRepo) ListAudit(ctx context.Context, t TargetType, targetID st
 	if t == "" || strings.TrimSpace(targetID) == "" {
 		return nil, errors.New("moderation: list audit: target is required")
 	}
-	if limit <= 0 || limit > MaxAuditListLimit {
-		limit = MaxAuditListLimit
-	}
+	limit = limits.Clamp(limit, MaxAuditListLimit, MaxAuditListLimit)
 	docs, err := r.auditCol().Where("targetKey", "==", AuditTargetKey(t, targetID)).
 		OrderBy("at", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).Limit(limit).Documents(ctx).GetAll()
 	if err != nil {

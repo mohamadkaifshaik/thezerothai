@@ -10,7 +10,7 @@ const _featureDisabledText = "Encrypted messages aren't available right now.";
 const _degradedText =
     'The app is in a limited mode right now, so this is paused. Please try '
     'again shortly.';
-const _networkText = 'No connection. Check your network and try again.';
+const _networkText = kNetworkFailureMessage;
 const _genericText = "Couldn't complete that. Please try again.";
 
 /// Friendly, typed text for a failed encryption action (device list, removal, set up again, conversation reset,

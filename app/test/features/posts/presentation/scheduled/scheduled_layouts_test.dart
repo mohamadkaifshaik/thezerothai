@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
@@ -228,7 +230,7 @@ void main() {
       await tester.tap(find.text('Cancel scheduled post'));
       await tester.pumpAndSettle();
       // The existing confirmation.
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(AppDialog), findsOneWidget);
       await tester.tap(find.text('Cancel post'));
       await tester.pumpAndSettle();
       verify(

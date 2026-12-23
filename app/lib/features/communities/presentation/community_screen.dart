@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'widgets/community_side_boxes.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -21,8 +23,6 @@ import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/display/app_navy_hero.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
-import '../../lists/presentation/widgets/lists_page_chrome.dart'
-    show ListsHeaderTitle;
 import '../../lists/data/home_tabs_repository.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
@@ -63,7 +63,6 @@ import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
 import 'widgets/community_private_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/session/user_ids.dart';
 
@@ -292,12 +291,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   /// The viewer role the feed was last read again for, so a server that
   /// stamps rows differently than expected cannot cause a reload loop.
   pb.CommunityRole? _reloadedForRole;
@@ -323,47 +316,27 @@ class _CommunityScreenState extends State<CommunityScreen> {
   /// Pull-to-refresh on About: a failure keeps what is shown and says so.
   Future<void> _refreshAbout() async {
     final error = await _detail.load();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   Future<void> _join() async {
     final error = await _detail.join();
     if (!mounted) return;
-    if (error != null) return _say(communitiesErrorMessage(error));
+    if (error != null) return showAppSnack(context, communitiesErrorMessage(error));
     if (_detail.state.community?.role == CommunityRole.requested) {
-      _say("Request sent. We'll let you know when it's approved.");
+      showAppSnack(context, "Request sent. We'll let you know when it's approved.");
     }
   }
 
   Future<void> _leave() async {
     final name = _detail.state.community?.name ?? 'this Community';
     final withdraw = _detail.state.community?.role == CommunityRole.requested;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
-        ),
-        content: Text(
-          withdraw
+    final confirmed = await showAppAlertConfirm(context, title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?', message: withdraw
               ? 'You can ask again later.'
-              : 'Its posts will stop showing up in your Communities.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(withdraw ? 'Withdraw' : 'Leave'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+              : 'Its posts will stop showing up in your Communities.', confirmLabel: withdraw ? 'Withdraw' : 'Leave', destructive: true, );
+    if (!confirmed || !mounted) return;
     final error = await _detail.leave();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   /// The shared report sheet with the Community target. The owner is
@@ -430,7 +403,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
   /// The desktop Community mock's Rules and Moderators boxes, in the shell's
@@ -715,14 +688,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     final headerSlivers = <Widget>[
                       if (wide)
                         SliverToBoxAdapter(
-                          child: AppBackHeader(
-                            title: 'Community',
-                            titleContent: const ListsHeaderTitle(
-                              title: 'Community',
-                            ),
-                            onBack: _back,
-                            actions: [?menu],
-                          ),
+                          child: AppBackHeader(title: 'Community', onBack: _back, actions: [?menu],),
                         ),
                       SliverToBoxAdapter(
                         child: CommunityHeader(

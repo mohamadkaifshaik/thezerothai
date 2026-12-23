@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fixtures/messaging_fixtures.dart';
 
 AppException _mapped(Map<String, String> metadata) => mapConnectError(
@@ -77,7 +79,7 @@ void main() {
         const MessagingUpdateRequired(kind: MessagingUpdateKind.android),
       );
       expect(find.text(kUpdateToMessageTitle), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
     });
 
     testWidgets('web: new version copy and a Reload button', (tester) async {
@@ -107,7 +109,7 @@ void main() {
         ),
       );
       expect(find.text(kIosNotYetTitle), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
       expect(find.text(kUpdateAction), findsNothing);
       expect(find.text(kReloadAction), findsNothing);
     });

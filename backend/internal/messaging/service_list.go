@@ -15,6 +15,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -54,15 +55,7 @@ func pageBinding(uid, folder string) string {
 	return "messaging|conversations|page|" + uid + "|" + folder
 }
 
-func clampPageSize(n int32) int {
-	switch {
-	case n <= 0:
-		return DefaultPageSize
-	case n > MaxPageSize:
-		return MaxPageSize
-	}
-	return int(n)
-}
+func clampPageSize(n int32) int { return limits.Clamp(n, DefaultPageSize, MaxPageSize) }
 
 // ListConversations implements Service.ListConversations ("On read", D7).
 //

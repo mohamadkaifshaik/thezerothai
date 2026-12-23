@@ -12,6 +12,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../core/widgets/layout/tablet_layout.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -509,12 +510,10 @@ class ConversationEncryptionPanel extends StatelessWidget {
       if (onCheckDevices != null && access != EncryptionAccess.unsupported)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: kOwnDeviceAlertAction,
+            variant: AppButtonVariant.text,
             onPressed: onCheckDevices,
-            child: const Text(kOwnDeviceAlertAction),
           ),
         ),
     ];
@@ -535,30 +534,19 @@ class _CodeSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    return Semantics(
-      label: kSecurityCodeLoading,
-      liveRegion: true,
-      excludeSemantics: true,
+    return AppSkeletonScope(
+      semanticsLabel: kSecurityCodeLoading,
       child: Column(
         children: [
           for (var row = 0; row < 4; row++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Row(
+                spacing: AppSpacing.md,
                 children: [
-                  for (var col = 0; col < 3; col++) ...[
-                    if (col > 0) const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: const SizedBox(height: AppSpacing.lg),
-                      ),
-                    ),
-                  ],
+                  Expanded(child: AppSkeletonBlock(height: AppSpacing.lg)),
+                  Expanded(child: AppSkeletonBlock(height: AppSpacing.lg)),
+                  Expanded(child: AppSkeletonBlock(height: AppSpacing.lg)),
                 ],
               ),
             ),

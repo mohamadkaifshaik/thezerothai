@@ -37,7 +37,7 @@ extension _ArticlesReader on _ArticlesScreenState {
               ].join(' · '),
               style: TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1,
@@ -216,17 +216,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                               MediaQuery.devicePixelRatioOf(context))
                           .round()
                     : null;
-                return CachedNetworkImage(
-                  key: const ValueKey('article-reader-cover'),
-                  imageUrl: url,
-                  cacheKey: stableMediaCacheKey(url),
-                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                  memCacheWidth: px != null && px > 0 ? px : null,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) =>
-                      const ColoredBox(color: AppArticleReader.ink),
-                  errorWidget: (_, _, _) => fallback,
-                );
+                return AppNetworkImage(url, key: const ValueKey('article-reader-cover'), decodeWidth: px, placeholder: const ColoredBox(color: AppArticleReader.ink), errorBuilder: (_) => fallback,);
               },
             ),
     );
@@ -280,7 +270,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 14,
+                    fontSize: AppFontSize.label,
                     height: 17 / 14,
                     fontWeight: FontWeight.w700,
                     color: _readerInk(context),
@@ -289,15 +279,13 @@ extension _ArticlesReader on _ArticlesScreenState {
               ),
               Text(
                 [
-                  DateFormat(
-                    'd MMM y',
-                  ).format((record.publishedAt ?? record.updatedAt).toLocal()),
+                  formatFullDay(record.publishedAt ?? record.updatedAt),
                   if (record.editedAt case final edited?)
-                    'Updated ${DateFormat('d MMM y').format(edited.toLocal())}',
+                    'Updated ${formatFullDay(edited)}',
                 ].join(' · '),
                 style: TextStyle(
                   fontFamily: AppFonts.body,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   height: 15 / 12,
                   color: _lightReader(context)
                       ? AppPalette.mutedOnLight
@@ -487,7 +475,7 @@ extension _ArticlesReader on _ArticlesScreenState {
     final uri = Uri.tryParse(link);
     if (uri == null ||
         !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
-      _snack('This link can’t be opened.');
+      showAppSnack(context, 'This link can’t be opened.');
       return;
     }
     // An article whose post our team marked as a scam warning gets the same
@@ -507,11 +495,9 @@ extension _ArticlesReader on _ArticlesScreenState {
       await _launchArticleLink(uri);
       return;
     }
-    final open = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Open this link?'),
-        content: Column(
+    final open = await showAppDialog<bool>(
+      context: context, maxWidth: AppSize.alertDialogMax,
+      builder: (context) => AppDialog(title: 'Open this link?', body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -530,18 +516,7 @@ extension _ArticlesReader on _ArticlesScreenState {
               ),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Open link'),
-          ),
-        ],
-      ),
+        ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.pop(context, false),), AppPillButton(label: 'Open link', onPressed: () => Navigator.pop(context, true),),],),
     );
     if (open != true || !mounted) return;
     await _launchArticleLink(uri);
@@ -554,12 +529,8 @@ extension _ArticlesReader on _ArticlesScreenState {
     } on Object {
       opened = false;
     }
-    if (!opened && mounted) _snack('Couldn’t open this link.');
+    if (!opened && mounted) showAppSnack(context, 'Couldn’t open this link.');
   }
-
-  void _snack(String text) => ScaffoldMessenger.maybeOf(context)
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
 }
 
 /// One text block of the reader: its runs, after [prefix] (a list item's

@@ -23,3 +23,14 @@ func TestClampPageSize(t *testing.T) {
 		})
 	}
 }
+
+func TestClamp(t *testing.T) {
+	for _, tt := range []struct{ in, want int }{{-1, 3}, {0, 3}, {1, 1}, {10, 10}, {11, 10}} {
+		if got := Clamp(tt.in, 3, 10); got != tt.want {
+			t.Errorf("Clamp(%d, 3, 10) = %d, want %d", tt.in, got, tt.want)
+		}
+	}
+	if got := Clamp(int32(7), 3, 10); got != 7 {
+		t.Errorf("Clamp(int32(7), 3, 10) = %d, want 7", got)
+	}
+}

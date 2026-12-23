@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/post/card/post_attachment_frame.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart';
 import 'package:dzeroth/shared/widgets/post/card/article_preview_card.dart';
@@ -88,7 +89,7 @@ void main() {
         expect(find.text('ARTICLE · 5 MIN READ'), findsOneWidget);
         expect(text(tester, 'A long article title').maxLines, 2);
         expect(text(tester, 'The first lines of the article').maxLines, 3);
-        final card = tester.getSize(find.byType(Card));
+        final card = tester.getSize(find.byType(PostAttachmentFrame));
         final cover = tester.getSize(find.byType(ArticleCoverFallback));
         expect(card.width, 390);
         expect(cover.height, closeTo(390 / AppSize.articleCardCoverAspect, 1));
@@ -101,7 +102,10 @@ void main() {
       ) async {
         await pump(tester, _article(), brightness: brightness);
         expect(find.byType(ArticleCoverFallback), findsNothing);
-        expect(tester.getSize(find.byType(Card)).height, lessThan(140));
+        expect(
+          tester.getSize(find.byType(PostAttachmentFrame)).height,
+          lessThan(140),
+        );
       });
 
       testWidgets('tablet/desktop column: cover beside the text', (
@@ -121,7 +125,7 @@ void main() {
         );
         expect(title.left, greaterThanOrEqualTo(cover.right));
         expect(
-          tester.getSize(find.byType(Card)).height,
+          tester.getSize(find.byType(PostAttachmentFrame)).height,
           greaterThanOrEqualTo(AppSize.articleCardWideMinHeight),
         );
         expect(tester.takeException(), isNull);
@@ -142,7 +146,7 @@ void main() {
         textScale: 1.5,
       );
       expect(tester.takeException(), isNull, reason: 'width $width');
-      expect(tester.getSize(find.byType(Card)).width, width);
+      expect(tester.getSize(find.byType(PostAttachmentFrame)).width, width);
     }
   });
 
@@ -183,7 +187,10 @@ void main() {
     expect(find.text(articleCardUntitled), findsOneWidget);
     expect(find.text('ARTICLE'), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(Card), matching: find.byType(Text)),
+      find.descendant(
+        of: find.byType(PostAttachmentFrame),
+        matching: find.byType(Text),
+      ),
       findsNWidgets(2),
     );
   });

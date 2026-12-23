@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' as pb;
+import '../../primitives/buttons/app_pill_button.dart';
 import '../../primitives/overlays/app_sheet.dart';
 
 /// Human-readable label and explanation for `PostView.feed_reason`
@@ -91,7 +92,7 @@ class FeedReasonChip extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: muted,
-                  fontSize: 11,
+                  fontSize: AppFontSize.badge,
                 ),
               ),
               const SizedBox(width: 2),
@@ -232,13 +233,10 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
                   ),
                 ),
               ),
-              TextButton(
+              AppPillButton(
+                label: 'Collapse',
+                variant: AppButtonVariant.text,
                 onPressed: () => setState(() => _revealed = false),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                child: const Text('Collapse'),
               ),
             ],
           ),

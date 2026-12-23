@@ -84,7 +84,7 @@ class AiGeneratedBadge extends StatelessWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             color: fg,
             fontWeight: FontWeight.w600,
-            fontSize: 11,
+            fontSize: AppFontSize.badge,
           ),
         ),
       ),

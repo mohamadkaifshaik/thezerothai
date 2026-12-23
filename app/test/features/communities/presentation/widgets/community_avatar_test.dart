@@ -10,6 +10,8 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -103,7 +105,7 @@ void main() {
     ) async {
       final taps = await pump(tester, url: 'https://cdn.test/m/a.webp');
       expect(find.text('Change photo'), findsOneWidget);
-      final remove = find.widgetWithText(TextButton, 'Remove');
+      final remove = find.widgetWithText(AppPillButton, 'Remove');
       expect(remove, findsOneWidget);
       expect(tester.getSize(remove).height, greaterThanOrEqualTo(48));
       await tester.tap(remove);

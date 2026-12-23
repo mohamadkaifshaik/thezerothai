@@ -10,6 +10,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class MockModerationRepository extends Mock implements ModerationRepository {}
 
 void main() {
@@ -80,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder sendButton() => find.widgetWithText(FilledButton, 'Send report');
+  Finder sendButton() => find.widgetWithText(AppPillButton, 'Send report');
 
   testWidgets('shows the subject and every reason; Send is disabled until a '
       'reason is chosen', (tester) async {
@@ -89,12 +91,12 @@ void main() {
     expect(find.text("Report @alice's post"), findsOneWidget);
     expect(find.text("It's spam"), findsOneWidget);
     expect(find.text('Something else'), findsOneWidget);
-    expect(tester.widget<FilledButton>(sendButton()).onPressed, isNull);
+    expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNull);
 
     await tester.tap(find.text("It's spam"));
     await tester.pump();
 
-    expect(tester.widget<FilledButton>(sendButton()).onPressed, isNotNull);
+    expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNotNull);
     expect(
       find.byIcon(Icons.radio_button_checked),
       findsOneWidget,
@@ -146,7 +148,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('-1'), findsOneWidget);
-    expect(tester.widget<FilledButton>(sendButton()).onPressed, isNull);
+    expect(tester.widget<AppPillButton>(sendButton()).onPressed, isNull);
   });
 
   testWidgets('a failure shows friendly inline text and keeps the sheet', (

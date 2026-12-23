@@ -11,6 +11,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
@@ -200,10 +202,10 @@ void main() {
     tester,
   ) async {
     await _open(tester, _sizes['wide desktop']!, chat);
-    final button = tester.widget<OutlinedButton>(
+    final button = tester.widget<AppPillButton>(
       find.ancestor(
         of: _inColumn(find.text('View profile')),
-        matching: find.byType(OutlinedButton),
+        matching: find.byType(AppPillButton),
       ),
     );
     expect(button.onPressed, isNotNull);
@@ -213,6 +215,6 @@ void main() {
     await _open(tester, _sizes['wide desktop']!, chat);
     await tester.tap(_inColumn(find.text('Delete conversation')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AppDialog), findsOneWidget);
   });
 }

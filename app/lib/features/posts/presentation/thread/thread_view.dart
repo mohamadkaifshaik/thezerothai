@@ -97,11 +97,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               after.refreshError != before.refreshError,
           listener: (context, state) {
             final error = state.refreshError!;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(content: Text(threadRefreshErrorMessage(error))),
-              );
+            showAppSnack(context, threadRefreshErrorMessage(error));
             context.read<ThreadCubit>().refreshErrorShown();
           },
         ),
@@ -134,15 +130,10 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
             final communityName = focal != null && focal.post.hasCommunity()
                 ? focal.post.community.name
                 : '';
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    replyErrorMessage(error, communityName: communityName),
-                  ),
-                ),
-              );
+            showAppSnack(
+              context,
+              replyErrorMessage(error, communityName: communityName),
+            );
             context.read<ComposerCubit>().errorShown();
           },
         ),
@@ -222,12 +213,13 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                       onBack: () => leavePostScreen(context),
                       actions: [
                         if (chain.backToRootPostId case final rootId?)
-                          TextButton.icon(
+                          AppPillButton(
                             key: const ValueKey('back-to-root-post'),
+                            label: 'Back to Post',
+                            icon: Icons.turn_left_rounded,
+                            variant: AppButtonVariant.text,
                             onPressed: () =>
                                 navigateBackToRootPost(context, rootId),
-                            icon: const Icon(Icons.turn_left_rounded, size: 16),
-                            label: const Text('Back to Post'),
                           ),
                       ],
                     ),

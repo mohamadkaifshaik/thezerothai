@@ -8,6 +8,7 @@ import '../../../../core/router/app_router.dart';
 
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../bloc/suggestions_cubit.dart';
@@ -202,11 +203,6 @@ class _CardState extends State<_Card> {
                   key: userRowKey(shown[i].user.userId, i),
                   followSource: FollowSource.suggestions,
                   homeSuggestion: referenceStyle,
-                  verticalInset: referenceStyle ? 0 : AppSpacing.sm,
-                  avatarGap: referenceStyle ? 4 : AppSpacing.md,
-                  handleStyle: referenceStyle
-                      ? const TextStyle(fontWeight: FontWeight.w400)
-                      : null,
                   item: shown[i],
                   onProfileTap: shown[i].user.userId.isEmpty
                       ? null
@@ -222,15 +218,10 @@ class _CardState extends State<_Card> {
               if (collapsed)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, AppSpacing.minTapTarget),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                    ),
+                  child: AppPillButton(
+                    label: 'Show more',
+                    variant: AppButtonVariant.text,
                     onPressed: () => setState(() => _expanded = true),
-                    child: const Text('Show more'),
                   ),
                 ),
             ],

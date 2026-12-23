@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
@@ -135,9 +137,9 @@ void main() {
       expect(find.text('Current session'), findsOneWidget);
 
       // Confirm only on the 1 unconfirmed method.
-      expect(find.widgetWithText(FilledButton, 'Confirm'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Confirm'), findsOneWidget);
       // Remove only on the 2 non-current methods (not on current session).
-      expect(find.widgetWithText(TextButton, 'Remove'), findsNWidgets(2));
+      expect(find.widgetWithText(AppPillButton, 'Remove'), findsNWidgets(2));
     },
   );
 
@@ -161,8 +163,8 @@ void main() {
     expect(find.text('Google'), findsOneWidget);
     expect(find.text('solo@gmail.com'), findsOneWidget);
     expect(find.text('Current session'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Remove'), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Remove'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Confirm'), findsNothing);
   });
 
   testWidgets(
@@ -225,7 +227,7 @@ void main() {
 
       await pumpScreen(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Confirm'));
       await tester.pumpAndSettle();
 
       expect(attempts, 2);
@@ -281,7 +283,7 @@ void main() {
 
       await pumpScreen(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
       await tester.pumpAndSettle();
 
       expect(find.text('Remove Apple?'), findsOneWidget);
@@ -327,7 +329,7 @@ void main() {
       when(() => authRepo.updatePassword(any())).thenAnswer((_) async {});
 
       await pumpScreen(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Change password'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change password'));
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -338,7 +340,7 @@ void main() {
         find.widgetWithText(TextField, 'Repeat new password'),
         'short',
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
       expect(find.text('Use at least 8 characters.'), findsOneWidget);
 
@@ -350,7 +352,7 @@ void main() {
         find.widgetWithText(TextField, 'Repeat new password'),
         'correct house',
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
       expect(find.text("The passwords don't match."), findsOneWidget);
       verifyNever(() => authRepo.updatePassword(any()));
@@ -359,7 +361,7 @@ void main() {
         find.widgetWithText(TextField, 'Repeat new password'),
         'correct horse',
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
       await tester.pumpAndSettle();
 
       verify(
@@ -398,7 +400,7 @@ void main() {
     ).thenThrow(const AuthFailure.weakPassword());
 
     await pumpScreen(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Change password'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Change password'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'New password'),
@@ -408,7 +410,7 @@ void main() {
       find.widgetWithText(TextField, 'Repeat new password'),
       'password1',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Change'));
     await tester.pumpAndSettle();
 
     expect(

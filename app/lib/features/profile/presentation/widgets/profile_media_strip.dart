@@ -1,15 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/video_edit.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
-import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../media/domain/media_feature_flag.dart' show kMaxPostImages;
 import '../../../media/domain/processed_image.dart' show kGifContentType;
@@ -126,19 +126,11 @@ class ProfileMediaStrip extends StatelessWidget {
             else
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(
-                      AppSpacing.minTapTarget,
-                      AppSpacing.minTapTarget,
-                    ),
-                  ),
+                child: AppPillButton(
+                  label: 'See all',
+                  variant: AppButtonVariant.text,
+                  semanticsLabel: 'See all media',
                   onPressed: onSeeAll,
-                  child: Semantics(
-                    label: 'See all media',
-                    excludeSemantics: true,
-                    child: const Text('See all'),
-                  ),
                 ),
               ),
           ],
@@ -252,22 +244,11 @@ class ProfileMediaThumb extends StatelessWidget {
                   (constraints.maxWidth *
                           MediaQuery.devicePixelRatioOf(context))
                       .ceil();
-              return CachedNetworkImage(
-                imageUrl: media.thumbUrl,
-                cacheKey: stableMediaCacheKey(media.thumbUrl),
-                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                memCacheWidth: px > 0 ? px : null,
-                placeholder: (_, _) => blank,
-                errorWidget: (_, _, _) => ColoredBox(
-                  color: colors.surfaceContainerHigh,
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
+              return AppNetworkImage(
+                media.thumbUrl,
+                decodeWidth: px,
+                expand: true,
+                placeholder: blank,
               );
             },
           );

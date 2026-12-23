@@ -10,6 +10,10 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'email_password_form.dart';
@@ -222,13 +226,10 @@ class AuthPageLayout extends StatelessWidget {
                       children: [
                         // The phone mocks' "All sign-in options" link, as an
                         // icon so the wordmark and controls keep the row.
-                        IconButton(
+                        AppIconButton(
+                          icon: Icons.arrow_back,
                           tooltip: _backLabel,
                           onPressed: onBack,
-                          icon: const Icon(
-                            Icons.arrow_back,
-                            size: AppIconSize.md,
-                          ),
                         ),
                         const Expanded(child: _Wordmark()),
                         const AuthAppearanceControl(),
@@ -268,35 +269,10 @@ class AuthPageLayout extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: colors.surface,
-        scrolledUnderElevation: 0,
-        shape: const RoundedRectangleBorder(),
-        toolbarHeight: 76,
-        leadingWidth: 52,
-        titleSpacing: 6,
-        title: const Text('Sign in'),
-        titleTextStyle: TextStyle(
-          fontFamily: AppFonts.body,
-          color: colors.onSurface,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.4,
-        ),
-        centerTitle: false,
-        leading: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
-          child: IconButton(
-            tooltip: _backLabel,
-            onPressed: onBack,
-            style: IconButton.styleFrom(fixedSize: const Size.square(44)),
-            icon: const DzIcon(DzIcons.back, size: 22),
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: colors.surfaceDim),
-        ),
+      appBar: AppPageBar(
+        title: 'Sign in',
+        backTooltip: _backLabel,
+        onBack: onBack,
       ),
       body: SafeArea(
         child: form(
@@ -326,7 +302,7 @@ class AuthPageLayout extends StatelessWidget {
                   'Sign in with the email you used to join.',
                   style: TextStyle(
                     fontFamily: AppFonts.body,
-                    fontSize: 15,
+                    fontSize: AppFontSize.body,
                     height: 19 / 15,
                     fontWeight: FontWeight.w400,
                     color: colors.onSurfaceVariant,
@@ -1070,20 +1046,10 @@ class AuthSwitchLine extends StatelessWidget {
       spacing: phoneSignIn ? 4 : 0,
       children: [
         Text(prompt, style: promptStyle),
-        TextButton(
+        AppPillButton(
+          label: action,
+          variant: AppButtonVariant.text,
           onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: context.appColors.accentText,
-            padding: phoneSignIn ? EdgeInsets.zero : null,
-            minimumSize: phoneSignIn ? const Size(0, 48) : null,
-            tapTargetSize: phoneSignIn
-                ? MaterialTapTargetSize.shrinkWrap
-                : null,
-            textStyle: phoneSignIn
-                ? promptStyle?.copyWith(fontWeight: FontWeight.w700)
-                : null,
-          ),
-          child: Text(action),
         ),
       ],
     );
@@ -1101,14 +1067,11 @@ class _BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,
-    child: TextButton.icon(
+    child: AppPillButton(
+      label: _backLabel,
+      icon: Icons.arrow_back,
+      variant: AppButtonVariant.text,
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: context.appColors.accentText,
-        padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-      ),
-      icon: const Icon(Icons.arrow_back, size: AppIconSize.md),
-      label: const Text(_backLabel),
     ),
   );
 }
@@ -1165,19 +1128,20 @@ class _HelpButton extends StatelessWidget {
   const _HelpButton();
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => AppIconButton(
+    icon: Icons.help_outline,
     tooltip: 'Help',
     onPressed: () => showAuthHelp(context),
-    icon: const Icon(Icons.help_outline, size: AppIconSize.md),
   );
 }
 
 /// What the auth pages offer, with the Privacy Policy.
-void showAuthHelp(BuildContext context) => showAppMaterialDialog<void>(
+void showAuthHelp(BuildContext context) => showAppDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
-    title: const Text('A plan starts here.'),
-    content: const Text(
+  maxWidth: AppSize.alertDialogMax,
+  builder: (context) => AppDialog(
+    title: 'A plan starts here.',
+    body: const Text(
       'Sign in or create an account with your email, or continue with an available '
       'provider. New email accounts need verification before you can '
       'continue.\n\n'
@@ -1185,17 +1149,19 @@ void showAuthHelp(BuildContext context) => showAppMaterialDialog<void>(
       'you can choose an area later in Settings.',
     ),
     actions: [
-      TextButton(
+      AppPillButton(
+        label: 'Help centre',
+        variant: AppButtonVariant.outline,
         onPressed: () => launchHelpPage(context),
-        child: const Text('Help centre'),
       ),
-      TextButton(
+      AppPillButton(
+        label: 'Privacy Policy',
+        variant: AppButtonVariant.outline,
         onPressed: () => launchPrivacyPolicy(context),
-        child: const Text('Privacy Policy'),
       ),
-      TextButton(
+      AppPillButton(
+        label: 'Got it',
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Got it'),
       ),
     ],
   ),
@@ -1225,11 +1191,18 @@ class AuthAppearanceControl extends StatelessWidget {
             ThemeMode.dark,
             ThemeMode.system,
           ])
-            CheckedPopupMenuItem(
+            PopupMenuItem(
               value: choice,
-              checked: choice == mode,
-              child: Text(
-                choice == ThemeMode.system ? 'System' : themeModeLabel(choice),
+              child: AppMenuItemRow(
+                icon: switch (choice) {
+                  ThemeMode.system => Icons.brightness_auto_outlined,
+                  ThemeMode.light => Icons.light_mode_outlined,
+                  ThemeMode.dark => Icons.dark_mode_outlined,
+                },
+                label: choice == ThemeMode.system
+                    ? 'System'
+                    : themeModeLabel(choice),
+                selected: choice == mode,
               ),
             ),
         ],

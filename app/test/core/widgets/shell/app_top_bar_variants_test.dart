@@ -184,119 +184,6 @@ void main() {
     });
   });
 
-  group('back variant', () {
-    PreferredSizeWidget backBar(BuildContext context, {VoidCallback? onBack}) =>
-        AppTopBar.of(
-          context,
-          style: AppTopBarStyle.back,
-          title: 'Settings',
-          onBack: onBack,
-        );
-
-    testWidgets('44 dp back arrow with a 48 dp tap area, Inter 22/800 title '
-        '(the Z back headers), no avatar', (tester) async {
-      await pump(tester, bar: backBar, openDrawer: () {});
-      expect(find.byType(AppAvatar), findsNothing);
-      expect(tester.getRect(find.byType(AppTopBar)).height, 76 + 1);
-      expect(tester.getSize(findDz(DzIcons.back)), const Size.square(22));
-      final arrow = tester.getRect(
-        find
-            .ancestor(
-              of: findDz(DzIcons.back),
-              matching: find.byType(InkResponse),
-            )
-            .first,
-      );
-      expect(arrow.size, const Size.square(44));
-      expect(arrow.left, 8);
-      final area = tapAreaOf(tester, findDz(DzIcons.back));
-      expect(area.size, const Size.square(AppSpacing.minTapTarget));
-      expect(area.center, arrow.center);
-      final title = tester.widget<Text>(find.text('Settings'));
-      expect(title.style?.fontSize, 22);
-      expect(title.style?.fontWeight, FontWeight.w800);
-      expect(title.style?.letterSpacing, closeTo(-0.4, 1e-9));
-      // A heading: Inter Display, whatever family the role names.
-      expect(title.style?.fontFamily, AppFonts.display);
-    });
-
-    testWidgets('the ring around the arrow takes a tap; the semantics node '
-        'is 48 dp', (tester) async {
-      final handle = tester.ensureSemantics();
-      var backs = 0;
-      await pump(tester, bar: (c) => backBar(c, onBack: () => backs++));
-      final arrow = tester.getRect(
-        find
-            .ancestor(
-              of: findDz(DzIcons.back),
-              matching: find.byType(InkResponse),
-            )
-            .first,
-      );
-      await tester.tapAt(arrow.bottomCenter + const Offset(0, 1.5));
-      expect(backs, 1, reason: 'below the arrow');
-      // In the row's 8 dp start padding, outside the Row's own bounds.
-      await tester.tapAt(arrow.centerLeft - const Offset(1.5, 0));
-      expect(backs, 2, reason: 'before the arrow');
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Back')).rect.size,
-        const Size.square(AppSpacing.minTapTarget),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('DzSettings: a Jakarta 24/800 title through titleStyle', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        bar: (c) => AppTopBar.of(
-          c,
-          style: AppTopBarStyle.back,
-          title: 'Settings',
-          titleStyle: AppTextStyles.dzBackTitleSettings(Theme.of(c)),
-        ),
-      );
-      final title = tester.widget<Text>(find.text('Settings'));
-      expect(title.style?.fontSize, 24);
-      expect(title.style?.fontFamily, AppFonts.heading);
-      expect(title.style?.letterSpacing, 0);
-      expect(tester.getRect(find.byType(AppTopBar)).height, 76 + 1);
-    });
-
-    testWidgets('the arrow calls onBack, named Back', (tester) async {
-      final handle = tester.ensureSemantics();
-      var backs = 0;
-      await pump(tester, bar: (c) => backBar(c, onBack: () => backs++));
-      expect(find.bySemanticsLabel('Back'), findsOneWidget);
-      await tester.tap(findDz(DzIcons.back));
-      expect(backs, 1);
-      handle.dispose();
-    });
-
-    testWidgets('without onBack the arrow pops the route', (tester) async {
-      await pumpThemed(
-        tester,
-        BlocProvider<OnboardingBloc>.value(
-          value: onboarding,
-          child: Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                appBar: AppTopBar(style: AppTopBarStyle.back, title: 'Pushed'),
-                body: const Text('pushed body'),
-              ),
-            ),
-          ),
-        ),
-        useScaffold: false,
-      );
-      // A single route cannot pop; the arrow must not throw.
-      await tester.tap(findDz(DzIcons.back));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
-  });
-
   group('sliver form', () {
     testWidgets('screen style as a sliver', (tester) async {
       await pumpThemed(
@@ -326,21 +213,13 @@ void main() {
 
   for (final width in [360.0, 834.0, 1440.0]) {
     for (final brightness in Brightness.values) {
-      testWidgets('both variants lay out at $width (${brightness.name})', (
+      testWidgets('the primary bar lays out at $width (${brightness.name})', (
         tester,
       ) async {
         await pump(
           tester,
           bar: screenBar,
           openDrawer: () {},
-          width: width,
-          brightness: brightness,
-        );
-        expect(tester.takeException(), isNull);
-        await pump(
-          tester,
-          bar: (c) =>
-              AppTopBar.of(c, style: AppTopBarStyle.back, title: 'Back'),
           width: width,
           brightness: brightness,
         );

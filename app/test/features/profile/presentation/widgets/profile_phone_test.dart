@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/helpers/profile_hero_finders.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
@@ -184,18 +186,15 @@ void main() {
         );
 
         // Edit profile (filled) is prominent; Share lives in the toolbar.
-        final edit = find.widgetWithText(FilledButton, 'Edit profile');
+        final edit = find.widgetWithText(AppPillButton, 'Edit profile');
         expect(edit, findsOneWidget);
         expect(
-          find.widgetWithText(OutlinedButton, 'Share profile'),
+          find.widgetWithText(AppPillButton, 'Share profile'),
           findsNothing,
         );
         expect(find.byTooltip('Share profile'), findsOneWidget);
-        final filled = tester.widget<FilledButton>(edit);
-        expect(
-          filled.style?.backgroundColor?.resolve(const {}),
-          scheme.onSurface,
-        );
+        final filled = tester.widget<AppPillButton>(edit);
+        expect(filled.variant, AppButtonVariant.navy);
         await tester.tap(edit);
         expect(edits, 1);
 
@@ -212,7 +211,9 @@ void main() {
       expect(find.byTooltip('Share profile'), findsNothing);
       expect(find.text('Share profile'), findsNothing);
       expect(
-        tester.getSize(find.widgetWithText(FilledButton, 'Edit profile')).width,
+        tester
+            .getSize(find.widgetWithText(AppPillButton, 'Edit profile'))
+            .width,
         greaterThan(300),
       );
     });

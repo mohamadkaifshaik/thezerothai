@@ -6,13 +6,15 @@ import 'package:uuid/uuid.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
 import '../../graph/presentation/bloc/user_list_state.dart';
@@ -25,7 +27,6 @@ import 'lists_error_messages.dart';
 import 'widgets/list_suggested_members_card.dart';
 import 'widgets/lists_page_chrome.dart';
 import 'widgets/list_unavailable_view.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// `/lists/:id/members`: the people on a List, newest first, each
@@ -110,32 +111,16 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
     }
   }
 
-  void _say(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
   Future<void> _remove(graph.UserListItem item) async {
     final handle = item.user.handle;
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove @$handle?'),
-        content: const Text('They will no longer be on this List.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: 'Remove @$handle?',
+      message: 'They will no longer be on this List.',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final userId = item.user.userId;
     final removed = _cubit.removeUser(userId);
     if (removed == null) return;
@@ -148,10 +133,10 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
         userId: userId,
       );
       _keys.remove(userId);
-      if (mounted) _say('Removed @$handle from this List.');
+      if (mounted) showAppSnack(context, 'Removed @$handle from this List.');
     } on AppException catch (e) {
       _cubit.restoreItem(removedItem, index);
-      if (mounted) _say(listsErrorMessage(e));
+      if (mounted) showAppSnack(context, listsErrorMessage(e));
     }
   }
 
@@ -176,11 +161,8 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
-                titleContent: ListsHeaderTitle(
-                  title: 'Members',
-                  subtitle: _lists.header(widget.listId)?.name,
-                ),
                 onBack: _back,
+                subtitle: _lists.header(widget.listId)?.name,
               ),
               StreamBuilder<pb.ListInfo>(
                 initialData: _lists.header(widget.listId),
@@ -245,15 +227,6 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                             : () => context.push(
                                 AppRouter.profileByIdPath(item.user.userId),
                               ),
-                        // dz: a 44 dp avatar, 12 dp above and below, a 13 sp
-                        // handle and a 20 dp gutter on a phone (16 wide).
-                        avatarRadius: 22,
-                        avatarGap: AppSpacing.smd,
-                        verticalInset: AppSpacing.smd,
-                        horizontalInset: phone
-                            ? AppListsLayout.phoneGutter
-                            : AppListsLayout.wideGutter,
-                        handleStyle: Theme.of(context).textTheme.bodySmall,
                         showDivider: !phone,
                         extraAction: isOwner && item.user.userId != viewerUserId
                             ? _RemoveButton(
@@ -287,10 +260,11 @@ class _RemoveButton extends StatelessWidget {
       label: 'Remove @$handle from this List',
       excludeSemantics: true,
       onTap: onPressed,
-      child: OutlinedButton(
-        style: kListOutlinedButtonStyle,
+      child: AppPillButton(
+        compact: true,
+        label: 'Remove',
+        variant: AppButtonVariant.outline,
         onPressed: onPressed,
-        child: const Text('Remove'),
       ),
     );
   }

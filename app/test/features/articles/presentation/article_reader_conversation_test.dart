@@ -31,6 +31,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_transport.dart';
 
@@ -516,7 +518,7 @@ void main() {
     );
     // No raw URL button under the block any more.
     expect(
-      find.widgetWithText(TextButton, 'https://example.org/map'),
+      find.widgetWithText(AppPillButton, 'https://example.org/map'),
       findsNothing,
     );
     await tester.tap(find.textContaining('the route map', findRichText: true));

@@ -20,14 +20,13 @@ extension _ThreadViewBuilders on _ThreadViewState {
       title: name,
       onBack: _back,
       verticalPadding: state.encrypted ? 5.5 : AppSpacing.sm,
-      dividerColor: AppPostDetail.rule(context),
       titleContent: ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
       actions: [
         if (state.status == ThreadStatus.ready && _searchEnabled)
-          IconButton(
+          AppIconButton(
+            icon: Icons.search,
             tooltip: 'Search this conversation',
             onPressed: _openSearch,
-            icon: const Icon(Icons.search),
           ),
         if (state.status == ThreadStatus.ready)
           infoSheet
@@ -103,9 +102,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
                 ? "Couldn't load this conversation."
                 : messagingErrorMessage(error),
             action: error == null || noticeCanRetry(error)
-                ? FilledButton.tonal(
+                ? AppPillButton(
+                    label: 'Retry',
+                    variant: AppButtonVariant.outline,
                     onPressed: cubit.refresh,
-                    child: const Text('Retry'),
                   )
                 : null,
           ),
@@ -531,21 +531,16 @@ extension _ThreadViewBuilders on _ThreadViewState {
 
   Widget _olderFooter(ThreadCubit cubit, ThreadState state) {
     if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (state.loadMoreFailed) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
         child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          child: AppPillButton(
+            label: "Couldn't load earlier messages. Retry",
+            variant: AppButtonVariant.text,
             onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load earlier messages. Retry"),
           ),
         ),
       );
@@ -614,10 +609,11 @@ extension _ThreadViewBuilders on _ThreadViewState {
         mainAxisSize: MainAxisSize.min,
         children: [
           line,
-          TextButton(
+          AppPillButton(
+            label: kUnsupportedEncryptionHelp,
+            variant: AppButtonVariant.text,
             onPressed: () =>
                 context.push<void>(AppRouter.encryptionSettingsPath),
-            child: const Text(kUnsupportedEncryptionHelp),
           ),
         ],
       );

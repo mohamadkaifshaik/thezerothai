@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/chat_file_format.dart';
 import '../../domain/chat_files.dart';
 import '../../domain/chat_images.dart';
@@ -181,24 +183,21 @@ class _FileMessageViewState extends State<FileMessageView> {
             dimension: AppSpacing.minTapTarget,
             child: busy
                 ? Center(
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: color,
-                        value: (progress ?? 1) >= 1 ? null : progress,
-                        semanticsLabel: widget.uploading
-                            ? FileCopy.sending
-                            : FileCopy.saving,
-                      ),
+                    child: AppSpinner(
+                      size: AppIconSize.lg,
+                      color: color,
+                      value: (progress ?? 1) >= 1 ? null : progress,
+                      semanticsLabel: widget.uploading
+                          ? FileCopy.sending
+                          : FileCopy.saving,
                     ),
                   )
-                : IconButton(
+                : AppIconButton(
                     key: FileMessageView.saveKey,
+                    icon: Icons.download_outlined,
                     tooltip: FileCopy.save,
                     color: color,
                     onPressed: maybeFileSaver(context) == null ? null : _save,
-                    icon: const Icon(Icons.download_outlined),
                   ),
           ),
         ],

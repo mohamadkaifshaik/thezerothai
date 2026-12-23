@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
-import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;
 
@@ -155,16 +154,13 @@ class _Thumb extends StatelessWidget {
                   dimension: _kThumb,
                   child: url.isEmpty
                       ? square
-                      : CachedNetworkImage(
-                          imageUrl: url,
-                          cacheKey: stableMediaCacheKey(url),
-                          imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                          memCacheWidth:
+                      : AppNetworkImage(
+                          url,
+                          decodeWidth:
                               (_kThumb * MediaQuery.devicePixelRatioOf(context))
                                   .round(),
-                          fit: BoxFit.cover,
-                          placeholder: (_, _) => square,
-                          errorWidget: (_, _, _) => square,
+                          placeholder: square,
+                          errorBuilder: (_) => square,
                         ),
                 ),
               ),

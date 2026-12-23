@@ -1,16 +1,16 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../post_error_messages.dart';
 import '../shared/unsent_post_layout.dart';
-import '../../../../core/widgets/states/app_tap_area.dart';
 
 /// One card of the Scheduled list (the dzeroth-mobile, tablet and desktop
 /// Scheduled mocks): the raised card, the teal clock line "Will send on
@@ -188,9 +188,9 @@ class ScheduledPostRow extends StatelessWidget {
                 child: const Text('Cancel scheduled post'),
               ),
             ],
-            builder: (context, controller, _) => IconButton(
+            builder: (context, controller, _) => AppIconButton(
+              icon: Icons.more_horiz,
               tooltip: 'More options',
-              icon: const Icon(Icons.more_horiz, size: AppIconSize.md),
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
             ),
@@ -355,7 +355,7 @@ class UnsentScheduledRow extends StatelessWidget {
         ? (failed ? 'Could not send' : 'Scheduled')
         : failed
         ? 'Could not send on ${formatScheduledTime(due, use24Hour: use24Hour)}'
-        : '${DateFormat('EEE d MMM').format(due)} · '
+        : '${formatWeekday(due)} · '
               '${formatScheduledClock(due, use24Hour: use24Hour)}';
     final text = failed
         ? scheduledFailureMessage(item.failure)
@@ -374,7 +374,7 @@ class UnsentScheduledRow extends StatelessWidget {
         : DecoratedBox(
             decoration: BoxDecoration(
               color: context.appColors.tealTint,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -439,28 +439,18 @@ class UnsentScheduledRow extends StatelessWidget {
               child: InkWell(onTap: edit, child: content),
             ),
       action: postNow != null
-          ? AppTapArea(
-              child: FilledButton(
-                onPressed: postNow,
-                style: FilledButton.styleFrom(
-                  backgroundColor: context.appColors.strongPillFill,
-                  foregroundColor: context.appColors.strongPillLabel,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  visualDensity: VisualDensity.standard,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: const StadiumBorder(),
-                  textStyle: const TextStyle(
-                    fontFamily: AppFonts.body,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: const Text('Post now'),
-              ),
+          ? AppPillButton(
+              label: 'Post now',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: postNow,
             )
           : dismiss != null
-          ? TextButton(onPressed: dismiss, child: const Text('Dismiss'))
+          ? AppPillButton(
+              label: 'Dismiss',
+              variant: AppButtonVariant.text,
+              onPressed: dismiss,
+            )
           : null,
     );
   }

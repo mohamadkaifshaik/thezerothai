@@ -31,6 +31,7 @@ import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../support/fakes/fake_drafts_repository.dart';
 import '../../../support/fakes/free_upsell_repository.dart';
 
@@ -762,7 +763,7 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       expect(passwordSeen, 's3cret');
       verifyDeletes(1);
       verifyNever(() => auth.canSkipDeleteReauth);
@@ -1133,7 +1134,6 @@ void main() {
       expect(
         icons.map((icon) => icon.data),
         containsAll([
-          DzIcons.back,
           DzIcons.trash,
           DzIcons.download,
           DzIcons.chevronRight,
@@ -1157,10 +1157,10 @@ void main() {
       final pill = tester.widget<AppPillButton>(button());
       expect(pill.variant, AppButtonVariant.danger);
       expect(enabled(tester), isFalse);
-      expect(tester.getRect(button()), const Rect.fromLTWH(20, 718, 350, 54));
+      expect(tester.getRect(button()), const Rect.fromLTWH(20, 716, 350, 52));
       expect(
-        tester.getRect(find.widgetWithText(TextButton, 'Cancel')),
-        const Rect.fromLTWH(20, 780, 350, 44),
+        tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')),
+        const Rect.fromLTWH(20, 776, 350, 48),
       );
       tester.view.physicalSize = const Size(390, 640);
       await tester.pumpAndSettle();

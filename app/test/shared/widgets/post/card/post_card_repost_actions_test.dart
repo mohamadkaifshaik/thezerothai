@@ -155,7 +155,7 @@ void main() {
     expect(find.text(title), findsOneWidget);
     await tester.tap(find.text("It's spam"));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Send report'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Send report'));
     await tester.pumpAndSettle();
   }
 

@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../domain/ranking_models.dart';
 
@@ -133,7 +134,14 @@ class RankingWindowDropdown extends StatelessWidget {
       onSelected: onChanged,
       itemBuilder: (_) => [
         for (final w in RankingWindow.values)
-          PopupMenuItem<RankingWindow>(value: w, child: Text(_label(w))),
+          PopupMenuItem<RankingWindow>(
+            value: w,
+            child: AppMenuItemRow(
+              icon: Icons.schedule,
+              label: _label(w),
+              selected: w == window,
+            ),
+          ),
       ],
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
@@ -201,10 +209,24 @@ class RankingRegionSwitcher extends StatelessWidget {
         onChanged(code, name);
       },
       itemBuilder: (_) => [
-        PopupMenuItem<String>(value: '', child: Text(ownLabel)),
+        PopupMenuItem<String>(
+          value: '',
+          child: AppMenuItemRow(
+            icon: Icons.home_outlined,
+            label: ownLabel,
+            selected: selectedCode.isEmpty,
+          ),
+        ),
         const PopupMenuDivider(),
         for (final r in regions)
-          PopupMenuItem<String>(value: r.code, child: Text(r.name)),
+          PopupMenuItem<String>(
+            value: r.code,
+            child: AppMenuItemRow(
+              icon: Icons.location_on_outlined,
+              label: r.name,
+              selected: r.code == selectedCode,
+            ),
+          ),
       ],
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),

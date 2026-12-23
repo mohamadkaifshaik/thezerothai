@@ -26,6 +26,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -589,12 +590,7 @@ func (s *service) ListWelcomes(ctx context.Context, uid string, req *messagingv1
 }
 
 // welcomesPageSize is ListWelcomes' page size: 0 or negative => MaxWelcomesPage, at most MaxWelcomesPage.
-func welcomesPageSize(n int32) int {
-	if n <= 0 || n > MaxWelcomesPage {
-		return MaxWelcomesPage
-	}
-	return int(n)
-}
+func welcomesPageSize(n int32) int { return limits.Clamp(n, MaxWelcomesPage, MaxWelcomesPage) }
 
 // AckWelcomes implements Service.AckWelcomes.
 //

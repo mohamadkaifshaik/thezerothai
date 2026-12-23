@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// "Delete account" action for callers who have no profile yet or have not
 /// verified their email (L-5). Those callers cannot reach Settings, and the
@@ -14,14 +15,10 @@ class DeleteAccountLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: theme.colorScheme.error,
-        minimumSize: const Size(48, 48),
-      ),
+    return AppPillButton(
+      label: 'Delete account',
+      variant: AppButtonVariant.dangerText,
       onPressed: () => context.push(AppRouter.onboardingDeletePath),
-      child: const Text('Delete account'),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// A player that never reaches the platform: it "loads" a 16:9 clip of
 /// [length] and keeps position, play state and volume in its value.
@@ -438,9 +441,15 @@ void main() {
     await tester.pumpAndSettle();
     addTearDown(tester.view.resetViewInsets);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-    await tester.enterText(find.byType(TextFormField), 'Discard this');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppDialog),
+        matching: find.byType(TextField),
+      ),
+      'Discard this',
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));

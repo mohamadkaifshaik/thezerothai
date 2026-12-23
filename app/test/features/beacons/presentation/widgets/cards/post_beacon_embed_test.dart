@@ -20,6 +20,8 @@ import 'package:go_router/go_router.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../../support/rigs/beacons_rig.dart';
 import '../../../../../support/helpers/contrast.dart';
@@ -373,7 +375,7 @@ void main() {
         expectNoOverflow(tester);
         final join = find.ancestor(
           of: find.text(kPlanAskToJoin),
-          matching: find.byType(TextButton),
+          matching: find.byType(AppPillButton),
         );
         expect(
           tester.getSize(join).height,
@@ -397,7 +399,7 @@ void main() {
         final join = tester.getRect(
           find.ancestor(
             of: find.text(kPlanAskToJoin),
-            matching: find.byType(TextButton),
+            matching: find.byType(AppPillButton),
           ),
         );
         expect(

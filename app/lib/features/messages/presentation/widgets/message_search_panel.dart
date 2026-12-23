@@ -7,8 +7,12 @@ import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -256,7 +260,6 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
   }
 
   Widget _header(BuildContext context, double gutter) {
-    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.xs,
@@ -266,40 +269,17 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
       ),
       child: Row(
         children: [
-          IconButton(
+          AppIconButton(
+            icon: Icons.arrow_back,
             tooltip: 'Close search',
             onPressed: widget.onClose,
-            icon: const Icon(Icons.arrow_back),
           ),
           Expanded(
-            child: TextField(
+            child: AppSearchBox(
               controller: _text,
               autofocus: true,
-              textInputAction: TextInputAction.search,
-              // Message text is private: no suggestions or autocorrect.
-              autocorrect: false,
-              enableSuggestions: false,
-              onChanged: (value) {
-                setState(() {});
-                _cubit.setQuery(value);
-              },
-              decoration: InputDecoration(
-                hintText: _oneChat
-                    ? 'Search this conversation'
-                    : kMessageSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _text.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: Icon(Icons.close, color: colors.onSurfaceVariant),
-                        onPressed: () {
-                          _text.clear();
-                          setState(() {});
-                          _cubit.setQuery('');
-                        },
-                      ),
-              ),
+              hint: _oneChat ? 'Search this conversation' : kMessageSearchHint,
+              onChanged: _cubit.setQuery,
             ),
           ),
         ],
@@ -533,10 +513,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     double gutter,
   ) {
     if (state.status == MessageSearchStatus.searching || state.loadingOlder) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (!state.canLoadOlder) return const SizedBox(height: AppSpacing.lg);
     final error = state.olderError;
@@ -552,12 +529,10 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: Text(messagingErrorMessage(error)),
             ),
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
-            ),
+          AppPillButton(
+            label: kMessageSearchLoadOlder,
+            variant: AppButtonVariant.text,
             onPressed: _cubit.loadOlder,
-            child: const Text(kMessageSearchLoadOlder),
           ),
         ],
       ),

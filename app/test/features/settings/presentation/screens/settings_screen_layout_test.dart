@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
@@ -28,6 +29,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 const _accountStatus = '$kAccountStatusTitle ($kAccountStatusSubtitle)';
 
@@ -436,7 +439,7 @@ void main() {
         await open(tester, flags: flags, email: withEmail ? _email : null);
 
         expect(rows(tester), _regrouped(expected));
-        expect(find.widgetWithText(OutlinedButton, 'Sign out'), findsOneWidget);
+        expect(find.widgetWithText(AppPillButton, 'Sign out'), findsOneWidget);
         // A group header shows only with at least one row in its card.
         final headers = [
           for (final t in groupTitles)
@@ -497,14 +500,9 @@ void main() {
       size: const Size(390, 844),
     );
 
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.toolbarHeight, 77);
-    expect(
-      appBar.shape,
-      const Border(bottom: BorderSide(color: Color(0xffe6eaee))),
-    );
+    expect(tester.getSize(find.byType(AppBackHeader)).height, 65);
     final title = find.text('Settings');
-    expect(tester.getTopLeft(title).dx, 58);
+    expect(tester.getTopLeft(title).dx, 56);
     expect(tester.widget<Text>(title).style?.fontFamily, AppFonts.heading);
 
     final account = find.byWidgetPredicate(
@@ -520,7 +518,7 @@ void main() {
                 const BorderRadius.all(Radius.circular(22)),
       ),
     );
-    expect(tester.getRect(card), const Rect.fromLTWH(16, 124, 358, 224));
+    expect(tester.getRect(card), const Rect.fromLTWH(16, 112, 358, 224));
     expect(
       (tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color,
       Colors.white,
@@ -532,15 +530,15 @@ void main() {
           matching: find.byType(SettingsPhoneIconTile).first,
         ),
       ),
-      const Rect.fromLTWH(30, 144, 40, 40),
+      const Rect.fromLTWH(30, 132, 40, 40),
     );
 
-    final logout = find.widgetWithText(OutlinedButton, 'Sign out');
+    final logout = find.widgetWithText(AppPillButton, 'Sign out');
     await tester.scrollUntilVisible(logout, 200);
     await tester.pumpAndSettle();
-    final button = tester.widget<OutlinedButton>(logout);
+    final button = tester.widget<AppPillButton>(logout);
     expect(tester.getSize(logout), const Size(358, 52));
-    expect(button.style?.side?.resolve({})?.color, const Color(0xfffecdd3));
+    expect(button.variant, AppButtonVariant.dangerText);
     expect(find.text('dzeroth · version 1.2.3'), findsOneWidget);
   });
 
@@ -700,10 +698,11 @@ void main() {
     Color? colorOf(String label) =>
         tester.widget<Text>(find.text(label)).style?.color;
     expect(colorOf('Delete account'), error);
-    final logout = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Sign out'),
+    final logout = tester.widget<AppPillButton>(
+      find.widgetWithText(AppPillButton, 'Sign out'),
     );
-    expect(logout.style?.foregroundColor?.resolve({}), error);
+    expect(logout.variant, AppButtonVariant.dangerText);
+    expect(colorOf('Sign out'), error);
     final icon = tester.widget<DzIcon>(
       find.descendant(
         of: find.widgetWithText(InkWell, 'Delete account'),

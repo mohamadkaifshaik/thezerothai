@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
@@ -52,11 +54,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open the photo picker. Try again.'),
-          ),
-        );
+        showAppSnack(context, 'Could not open the photo picker. Try again.');
       }
     } finally {
       if (mounted) setState(() => picking = false);
@@ -124,17 +122,10 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       listener: (context, state) {
         final error = state.error;
         if (error == null) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              // An error with no text still says something (onboarding
-              // audit P3), with the copy the sign-in screens use.
-              content: Text(
-                error.message.isEmpty ? kAuthUnknownMessage : error.message,
-              ),
-            ),
-          );
+        showAppSnack(
+          context,
+          error.message.isEmpty ? kAuthUnknownMessage : error.message,
+        );
       },
       builder: (context, state) {
         final submit = !picking && state.canSubmit
@@ -165,9 +156,10 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           );
         }
         final colors = Theme.of(context).colorScheme;
-        final signOut = TextButton(
+        final signOut = AppPillButton(
+          label: 'Sign out',
+          variant: AppButtonVariant.text,
           onPressed: () => unawaited(requestSignOut(context)),
-          child: const Text('Sign out'),
         );
         return AuthFrame(
           eyebrow: 'Welcome to Dzeroth',
@@ -250,11 +242,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                 suffixIcon: switch (state.handleCheckStatus) {
                   HandleCheckStatus.checking => const Padding(
                     padding: EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-                    child: SizedBox(
-                      width: AppIconSize.sm,
-                      height: AppIconSize.sm,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: AppSpinner(size: AppIconSize.sm),
                   ),
                   HandleCheckStatus.available => Icon(
                     Icons.check_circle,

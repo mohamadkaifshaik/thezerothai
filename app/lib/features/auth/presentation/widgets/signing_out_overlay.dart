@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_state.dart';
 
@@ -60,7 +61,6 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
       final signingOut = state.isSigningOut;
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
-      final reduceMotion = MediaQuery.disableAnimationsOf(context);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -87,7 +87,7 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                 child: Material(
                   color: colors.surfaceContainerHigh,
                   elevation: 4,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xl,
@@ -96,14 +96,9 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(
-                          width: AppIconSize.lg,
-                          height: AppIconSize.lg,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: context.appColors.accentText,
-                            value: reduceMotion ? 0.75 : null,
-                          ),
+                        AppSpinner(
+                          size: AppIconSize.lg,
+                          color: context.appColors.accentText,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(

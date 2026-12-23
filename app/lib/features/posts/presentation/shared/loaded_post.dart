@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
 import '../../../../shared/widgets/post/gates/blocked_post_gate.dart';
 import '../../../graph/domain/graph_feature_flag.dart';
 import '../../data/posts_repository.dart';
@@ -70,7 +71,9 @@ class LoadedPost extends StatelessWidget {
               PostUnavailableView(onHome: () => context.go(AppRouter.homePath)),
             );
           }
-          return _frame(const Center(child: CircularProgressIndicator()));
+          return _frame(
+            const PostListSkeleton(rows: 1, semanticsLabel: 'Loading post'),
+          );
         },
       ),
     );

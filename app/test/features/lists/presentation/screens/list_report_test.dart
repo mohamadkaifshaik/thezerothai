@@ -23,6 +23,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
@@ -143,7 +145,7 @@ void main() {
 
   Finder menu() => find.byTooltip('More options');
   Finder reportItem() => find.text('Report List');
-  Finder send() => find.widgetWithText(FilledButton, 'Send report');
+  Finder send() => find.widgetWithText(AppPillButton, 'Send report');
 
   Future<void> openReportSheet(WidgetTester tester) async {
     await tester.tap(menu());

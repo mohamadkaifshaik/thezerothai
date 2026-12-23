@@ -44,7 +44,9 @@ class CommunityUnavailableView extends StatelessWidget {
             child: Text(
               'This community is unavailable',
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(fontSize: 17),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: AppFontSize.title,
+              ),
             ),
           ),
           const SizedBox(height: 10),

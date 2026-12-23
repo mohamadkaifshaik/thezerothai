@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/user/requests_entry_row.dart';
 import 'community_join_control.dart';
 
 /// The Posts tab of a private community for a viewer who is not a member:
@@ -60,7 +61,9 @@ class CommunityPrivateView extends StatelessWidget {
               child: Text(
                 'This community is private',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(fontSize: 17),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: AppFontSize.title,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -102,68 +105,16 @@ class CommunityRequestsBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final text = count == 1
+    final asked = count == 1
         ? '1 person asked to join'
         : '$count people asked to join';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.smd,
-        AppSpacing.md,
-        0,
-      ),
-      child: Semantics(
-        button: true,
-        label: '$text, review requests',
-        excludeSemantics: true,
-        onTap: onReview,
-        child: Material(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            key: const ValueKey('community-requests-banner'),
-            borderRadius: BorderRadius.circular(16),
-            onTap: onReview,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.how_to_reg_outlined,
-                      size: AppIconSize.md,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    const SizedBox(width: AppSpacing.smd),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Review',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return RequestsEntryRow(
+      key: const ValueKey('community-requests-banner'),
+      icon: Icons.how_to_reg_outlined,
+      title: 'Requests to join',
+      count: '$count',
+      semanticsLabel: '$asked, review requests',
+      onTap: onReview,
     );
   }
 }

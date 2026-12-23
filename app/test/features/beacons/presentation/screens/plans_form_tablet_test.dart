@@ -52,7 +52,7 @@ Finder _inDialogPreview(Finder f) => find.descendant(
   matching: f,
 );
 
-final _previewAction = find.widgetWithText(TextButton, kPlanPreviewTitle);
+final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 const _tipsToggle = ValueKey('plan-tips-toggle');
 
@@ -955,7 +955,9 @@ void main() {
             'Changed',
           );
           await tester.pumpAndSettle();
-          await tester.tap(_inForm(find.widgetWithText(TextButton, 'Cancel')));
+          await tester.tap(
+            _inForm(find.widgetWithText(AppPillButton, 'Cancel')),
+          );
           await tester.pumpAndSettle();
           expect(find.text(title), findsOneWidget);
           final rect = openDialogRect(tester);

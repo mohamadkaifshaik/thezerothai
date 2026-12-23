@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../rankings/data/content_signal_reporter.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
@@ -16,7 +19,6 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/media/media_link.dart';
 import '../../../../shared/widgets/post/media/feed_autoplay.dart';
 import '../../../../shared/widgets/post/media/post_video.dart';
@@ -472,9 +474,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     } on Object {
       message = 'Could not save the video to your gallery.';
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.showAppSnack(message);
   }
 
   /// The clip's player: the mini-player's when it holds this clip (Expand),
@@ -625,11 +625,11 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final media = view.post.media[index];
     return media.thumbUrl.isEmpty
         ? const ColoredBox(color: AppColors.photoBackground)
-        : CachedNetworkImage(
-            imageUrl: media.thumbUrl,
-            cacheKey: stableMediaCacheKey(media.thumbUrl),
-            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+        : AppNetworkImage(
+            media.thumbUrl,
             fit: BoxFit.contain,
+            placeholder: const SizedBox.shrink(),
+            errorBuilder: (_) => const SizedBox.shrink(),
           );
   }
 
@@ -749,7 +749,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
             child: const IgnorePointer(
               child: Material(
                 color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(Radius.circular(6)),
+                borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Text(
@@ -991,12 +991,12 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       final playing = value?.isPlaying ?? false;
       final retryButton = retry != null && last
           ? Flexible(
-              child: TextButton(
+              child: AppPillButton(
+                label: stalled ? 'Load more' : 'Retry',
+                variant: AppButtonVariant.text,
+                onDark: true,
+                singleLine: true,
                 onPressed: retry,
-                child: Text(
-                  stalled ? 'Load more' : 'Retry',
-                  overflow: TextOverflow.ellipsis,
-                ),
               ),
             )
           : null;
@@ -1005,10 +1005,10 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         child: Row(
           children: [
             const SizedBox(width: AppSpacing.sm),
-            IconButton(
+            AppIconButton(
+              icon: playing ? Icons.pause : Icons.play_arrow,
               tooltip: playing ? 'Pause video' : 'Play video',
               onPressed: ready ? _playPause : null,
-              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
             ),
             if (landscape) ...[
               Expanded(
@@ -1111,37 +1111,31 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       button: true,
       label: 'Playback speed ${_speedLabel(speed)}',
       excludeSemantics: true,
-      child: TextButton(
+      child: AppPillButton(
+        label: _speedLabel(speed),
+        variant: AppButtonVariant.text,
+        onDark: true,
         onPressed: ready ? _nextSpeed : null,
-        style: TextButton.styleFrom(
-          foregroundColor: AppVideoViewer.control,
-          minimumSize: const Size.square(AppSpacing.minTapTarget),
-          textStyle: const TextStyle(
-            fontSize: AppVideoViewer.timeSize,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        child: Text(_speedLabel(speed)),
       ),
     );
   }
 
-  Widget _muteButton() => IconButton(
+  Widget _muteButton() => AppIconButton(
+    icon: _muted ? Icons.volume_off : Icons.volume_up,
     tooltip: _muted ? 'Unmute video' : 'Mute video',
     onPressed: _toggleMute,
-    icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
   );
 
-  Widget _fullScreenButton({bool exit = false}) => IconButton(
+  Widget _fullScreenButton({bool exit = false}) => AppIconButton(
+    icon: exit ? Icons.close_fullscreen : Icons.open_in_full,
     tooltip: exit ? 'Exit full screen' : 'Full screen',
     onPressed: exit ? _exitFullScreen : _enterFullScreen,
-    icon: Icon(exit ? Icons.close_fullscreen : Icons.open_in_full),
   );
 
-  Widget _dockButton(bool ready) => IconButton(
+  Widget _dockButton(bool ready) => AppIconButton(
+    icon: Icons.picture_in_picture_alt_outlined,
     tooltip: 'Mini player',
     onPressed: ready ? _dockClip : null,
-    icon: const Icon(Icons.picture_in_picture_alt_outlined),
   );
 
   /// Full screen's pill at the top right: speed, sound, exit, mini-player
@@ -1163,10 +1157,10 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
               _muteButton(),
               _fullScreenButton(exit: true),
               if (_dock != null) _dockButton(ready),
-              IconButton(
+              AppIconButton(
+                icon: Icons.more_vert,
                 tooltip: 'More options',
                 onPressed: _openMore,
-                icon: const Icon(Icons.more_vert),
               ),
               const SizedBox(width: AppSpacing.xs),
             ],
@@ -1277,22 +1271,23 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 ),
               ),
               if (retry != null && _current >= clips.length - 1)
-                TextButton(
+                AppPillButton(
+                  label: status.stalled ? 'Load more' : 'Retry',
+                  variant: AppButtonVariant.text,
                   onPressed: retry,
-                  child: Text(status.stalled ? 'Load more' : 'Retry'),
                 ),
               if (clips.length > 1) ...[
-                IconButton(
+                AppIconButton(
+                  icon: Icons.keyboard_arrow_up,
                   tooltip: 'Previous video',
                   onPressed: _current > 0 ? () => _move(-1) : null,
-                  icon: const Icon(Icons.keyboard_arrow_up),
                 ),
-                IconButton(
+                AppIconButton(
+                  icon: Icons.keyboard_arrow_down,
                   tooltip: 'Next video',
                   onPressed: _current + 1 < clips.length
                       ? () => _move(1)
                       : null,
-                  icon: const Icon(Icons.keyboard_arrow_down),
                 ),
               ],
             ],

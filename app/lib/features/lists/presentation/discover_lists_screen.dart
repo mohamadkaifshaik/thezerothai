@@ -8,6 +8,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -83,11 +87,6 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   }
 
   Widget _searchField(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    OutlineInputBorder border(Color c) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      borderSide: BorderSide(color: c),
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -95,43 +94,11 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
         AppSpacing.md,
         AppSpacing.sm,
       ),
-      child: TextField(
+      child: AppSearchBox(
         key: const ValueKey('discover-lists-search'),
         controller: _search,
+        hint: 'Search Lists',
         onChanged: _onQuery,
-        textInputAction: TextInputAction.search,
-        style: Theme.of(context).textTheme.bodyLarge,
-        decoration: InputDecoration(
-          hintText: 'Search Lists',
-          isDense: true,
-          prefixIcon: Icon(
-            Icons.search,
-            size: AppIconSize.md,
-            color: context.appColors.secondaryOnRaised,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: AppSpacing.xxl,
-            minHeight: AppSpacing.xxl,
-          ),
-          suffixIcon: _query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.cancel, size: 20),
-                  constraints: const BoxConstraints(
-                    minWidth: AppSpacing.minTapTarget,
-                    minHeight: AppSpacing.minTapTarget,
-                  ),
-                  onPressed: () {
-                    _search.clear();
-                    _onQuery('');
-                  },
-                ),
-          border: border(scheme.outlineVariant),
-          enabledBorder: border(scheme.outlineVariant),
-          focusedBorder: border(scheme.primary),
-          contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
-        ),
       ),
     );
   }
@@ -147,9 +114,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   Future<void> _toggle(String listId) async {
     final error = await _cubit.toggleFollow(listId);
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(listsErrorMessage(error))));
+      showAppSnack(context, listsErrorMessage(error));
     }
   }
 
@@ -167,9 +132,8 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             children: [
               AppBackHeader(
                 title: 'Discover Lists',
-                titleContent: const ListsHeaderTitle(title: 'Discover Lists'),
                 onBack: _back,
-                leading: phone ? null : const SizedBox(width: AppSpacing.sm),
+                showBack: phone,
               ),
               Expanded(
                 child: BlocBuilder<ListFeedCubit, ListFeedState>(
@@ -302,23 +266,16 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   Widget _tail(BuildContext context, ListFeedState state) {
     if (state.loadMoreFailed) {
       return Center(
-        child: TextButton(
+        child: AppPillButton(
+          label: "Couldn't load more. Retry",
+          variant: AppButtonVariant.text,
           onPressed: _cubit.loadMore,
-          child: const Text("Couldn't load more. Retry"),
         ),
       );
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _cubit.loadMore();
     });
-    return const Padding(
-      padding: EdgeInsets.all(AppSpacing.md),
-      child: Center(
-        child: SizedBox.square(
-          dimension: AppSpacing.lg,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-    );
+    return const AppLoadMoreFooter.loading();
   }
 }

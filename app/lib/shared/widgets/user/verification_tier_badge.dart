@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pbenum.dart' as common;
+import '../primitives/display/app_badge.dart';
 
 /// Subtle pill indicating the account's verification tier (`EMAIL_VERIFIED` or
 /// `PHONE_VERIFIED`, `FEATURE_ACCOUNT_RISK`). Renders nothing for `UNSPECIFIED`
@@ -25,32 +25,6 @@ class VerificationTierBadge extends StatelessWidget {
       _ => (null, null),
     };
     if (label == null || icon == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return Semantics(
-      label: label,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 12, color: cs.onSurfaceVariant),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return AppTintBadge(label: label, icon: icon, tone: AppTintTone.neutral);
   }
 }

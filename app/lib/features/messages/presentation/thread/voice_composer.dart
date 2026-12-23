@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/e2ee/sender/message_attachment.dart';
@@ -20,7 +21,7 @@ abstract final class VoiceRecordCopy {
   static const recording = 'Recording';
   static const waiting = 'Paused';
   static const denied =
-      "dZeroth can't use the microphone. Allow it in your device's settings.";
+      "Dzeroth can't use the microphone. Allow it in your device's settings.";
   static const unavailable = "Couldn't start recording. Try again.";
   static const failed = "Couldn't save the voice message. Try again.";
   static const limit = 'Voice messages can be 5 minutes long.';
@@ -256,15 +257,15 @@ class VoiceRecordingBar extends StatelessWidget {
         : VoiceRecordCopy.recording;
     return Row(
       children: [
-        IconButton(
+        AppIconButton(
           key: discardKey,
+          icon: Icons.delete_outline,
           tooltip: VoiceRecordCopy.discard,
           color: colors.error,
           onPressed: () {
             unawaited(player?.stop());
             unawaited(voice.discard());
           },
-          icon: const Icon(Icons.delete_outline),
         ),
         const SizedBox(width: AppSpacing.xs),
         if (held != null && player != null)
@@ -272,13 +273,11 @@ class VoiceRecordingBar extends StatelessWidget {
             valueListenable: player.state,
             builder: (context, now, _) {
               final playing = now.id == _heldId && now.playing;
-              return IconButton(
+              return AppIconButton(
                 key: listenKey,
+                icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 tooltip: playing ? VoiceCopy.pause : VoiceCopy.play,
                 onPressed: () => unawaited(_listen(context, held)),
-                icon: Icon(
-                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                ),
               );
             },
           )

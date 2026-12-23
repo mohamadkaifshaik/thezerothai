@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 
@@ -136,11 +137,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
     final busyMark = Semantics(
       label: title,
       value: 'Saving',
-      child: const SizedBox(
-        width: busySize,
-        height: busySize,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
+      child: const AppSpinner(),
     );
     final noteLine = note == null
         ? null
@@ -248,11 +245,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
                 Semantics(
                   label: title,
                   value: 'Saving',
-                  child: const SizedBox(
-                    width: busySize,
-                    height: busySize,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: const AppSpinner(),
                 ),
               ],
             ],

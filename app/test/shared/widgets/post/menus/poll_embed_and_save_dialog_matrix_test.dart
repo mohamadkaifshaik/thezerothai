@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
 import 'package:dzeroth/shared/widgets/post/menus/poll_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,7 +88,7 @@ void main() {
             find
                 .ancestor(
                   of: find.text(label),
-                  matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+                  matching: find.byWidgetPredicate((w) => w is AppPillButton),
                 )
                 .first,
           );

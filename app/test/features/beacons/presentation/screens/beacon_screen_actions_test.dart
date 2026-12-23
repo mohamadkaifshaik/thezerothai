@@ -6,11 +6,12 @@ import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_detail_phone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
@@ -174,8 +175,8 @@ void main() {
       server.public.add(view(status: pb.BeaconStatus.BEACON_STATUS_ENDED));
       await open(tester);
       expect(find.text('Ended'), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
     });
   });
 
@@ -193,8 +194,8 @@ void main() {
     expect(find.text('At most 140 characters.'), findsOneWidget);
     expect(
       tester
-          .widget<PlanDetailPhoneButton>(
-            find.widgetWithText(PlanDetailPhoneButton, 'Send request'),
+          .widget<AppPillButton>(
+            find.widgetWithText(AppPillButton, 'Send request'),
           )
           .onPressed,
       isNull,
@@ -267,7 +268,7 @@ void main() {
 
     await tester.tap(find.text('Leave plan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Leave'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Leave'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'leave'), hasLength(1));

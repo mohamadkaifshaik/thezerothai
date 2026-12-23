@@ -9,6 +9,9 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
@@ -80,11 +83,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       launched = false;
     }
     if (!launched) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't open the download link.")),
-        );
+      messenger.showAppSnack("Couldn't open the download link.");
     }
   }
 
@@ -104,9 +103,10 @@ class _DataExportScreenState extends State<DataExportScreen> {
                     const Text(
                       'Your export is still available here. You may lose access if you restart the app.',
                     ),
-                    TextButton(
+                    AppPillButton(
+                      label: 'Retry saving',
+                      variant: AppButtonVariant.text,
                       onPressed: _export.retrySaving,
-                      child: const Text('Retry saving'),
                     ),
                   ],
                 ),
@@ -137,11 +137,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
         final (primary, secondary) = _actions(state, zipOn: zipOn);
         return AppFormPage(
           title: 'Download my data',
-          // The tablet layout with nothing to pop: up to Your account.
-          leading: settingsUpButton(
-            context,
-            settingsUpLocation(AppRouter.exportDataPath),
-          ),
+          onBack: () => leaveSettingsLeaf(context, AppRouter.exportDataPath),
           eyebrow: 'Your archive'.toUpperCase(),
           headlineLead: lead,
           headlineAccent: accent,
@@ -258,7 +254,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
           liveRegion: true,
           child: Column(
             children: [
-              const CircularProgressIndicator(),
+              const AppSpinner(size: AppIconSize.xl),
               const SizedBox(height: AppSpacing.md),
               Text(
                 state.phase == DataExportPhase.requesting

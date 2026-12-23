@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 
 /// Tiles of the loading placeholder grid.
 const kExploreMediaSkeletonCount = 9;
@@ -31,7 +32,7 @@ SliverGridDelegate _delegate(int columns) =>
     );
 
 /// The placeholder of a media grid whose first page is on its way: a grid of
-/// plain tiles under one label ("Loading photos"), static (no animation).
+/// plain tiles under one label ("Loading photos").
 class ExploreMediaGridSkeleton extends StatelessWidget {
   const ExploreMediaGridSkeleton({
     super.key,
@@ -45,31 +46,26 @@ class ExploreMediaGridSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final windowWidth = MediaQuery.sizeOf(context).width;
-    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
-    return Semantics(
-      label: semanticsLabel,
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.xs,
-            AppSpacing.md,
-            0,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => GridView.builder(
-              primary: false,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: _delegate(
-                _skeletonColumns(windowWidth, constraints.maxWidth),
-              ),
-              itemCount: count,
-              itemBuilder: (context, _) => ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: ColoredBox(color: color),
-              ),
+    return AppSkeletonScope(
+      semanticsLabel: semanticsLabel,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          0,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => GridView.builder(
+            primary: false,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: _delegate(
+              _skeletonColumns(windowWidth, constraints.maxWidth),
             ),
+            itemCount: count,
+            itemBuilder: (context, _) =>
+                const AppSkeletonBlock(radius: AppRadius.md),
           ),
         ),
       ),

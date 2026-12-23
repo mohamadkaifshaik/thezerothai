@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -22,7 +23,7 @@ typedef EnforceChoice = ({
 Future<ResolveChoice?> showResolveDialog(
   BuildContext context, {
   required pb.ReportTargetType targetType,
-}) => showAppMaterialDialog<ResolveChoice>(
+}) => showAppDialog<ResolveChoice>(
   context: context,
   maxWidth: AppSize.dialogMax,
   builder: (_) => _ResolveDialog(
@@ -32,7 +33,7 @@ Future<ResolveChoice?> showResolveDialog(
 
 /// Asks what to enforce against the account behind a case.
 Future<EnforceChoice?> showEnforceDialog(BuildContext context) =>
-    showAppMaterialDialog<EnforceChoice>(
+    showAppDialog<EnforceChoice>(
       context: context,
       maxWidth: AppSize.dialogMax,
       builder: (_) => const _EnforceDialog(),
@@ -42,7 +43,7 @@ Future<EnforceChoice?> showEnforceDialog(BuildContext context) =>
 Future<String?> showAppealDecisionDialog(
   BuildContext context, {
   required pb.AppealDecision decision,
-}) => showAppMaterialDialog<String>(
+}) => showAppDialog<String>(
   context: context,
   maxWidth: AppSize.dialogMax,
   builder: (_) => _NoteDialog(
@@ -138,46 +139,46 @@ class _ResolveDialogState extends State<_ResolveDialog> {
   @override
   Widget build(BuildContext context) {
     final valid = _validRuleAndNote(_rule.text.trim(), _note.text);
-    return AlertDialog(
-      title: const Text('Resolve case'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RadioGroup<pb.CaseAction>(
-              groupValue: _action,
-              onChanged: (a) => setState(() => _action = a ?? _action),
-              child: Column(
-                children: [
+    return AppDialog(
+      title: 'Resolve case',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RadioGroup<pb.CaseAction>(
+            groupValue: _action,
+            onChanged: (a) => setState(() => _action = a ?? _action),
+            child: Column(
+              children: [
+                const RadioListTile<pb.CaseAction>(
+                  key: ValueKey('resolve-dismiss'),
+                  value: pb.CaseAction.CASE_ACTION_DISMISS,
+                  title: Text('Dismiss: no violation'),
+                ),
+                if (widget.takedown)
                   const RadioListTile<pb.CaseAction>(
-                    key: ValueKey('resolve-dismiss'),
-                    value: pb.CaseAction.CASE_ACTION_DISMISS,
-                    title: Text('Dismiss: no violation'),
+                    key: ValueKey('resolve-takedown'),
+                    value: pb.CaseAction.CASE_ACTION_TAKEDOWN_CONTENT,
+                    title: Text('Take the post down'),
                   ),
-                  if (widget.takedown)
-                    const RadioListTile<pb.CaseAction>(
-                      key: ValueKey('resolve-takedown'),
-                      value: pb.CaseAction.CASE_ACTION_TAKEDOWN_CONTENT,
-                      title: Text('Take the post down'),
-                    ),
-                ],
-              ),
+              ],
             ),
-            _RuleAndNote(
-              rule: _rule,
-              note: _note,
-              onChanged: () => setState(() {}),
-            ),
-          ],
-        ),
+          ),
+          _RuleAndNote(
+            rule: _rule,
+            note: _note,
+            onChanged: () => setState(() {}),
+          ),
+        ],
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppPillButton(
           key: const ValueKey('resolve-confirm'),
+          label: 'Resolve',
           onPressed: valid
               ? () => Navigator.pop(context, (
                   action: _action,
@@ -185,7 +186,6 @@ class _ResolveDialogState extends State<_ResolveDialog> {
                   note: _note.text.trim(),
                 ))
               : null,
-          child: const Text('Resolve'),
         ),
       ],
     );
@@ -227,61 +227,61 @@ class _EnforceDialogState extends State<_EnforceDialog> {
     final theme = Theme.of(context);
     final durations = enforcementDurations(_kind);
     final valid = _validRuleAndNote(_rule.text.trim(), _note.text);
-    return AlertDialog(
-      title: const Text('Enforce on the account'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<pb.EnforcementKind>(
-              key: const ValueKey('enforce-kind'),
-              initialValue: _kind,
-              decoration: const InputDecoration(labelText: 'Decision'),
-              items: [
-                for (final k in kConsoleEnforcements)
-                  DropdownMenuItem(value: k, child: Text(enforcementTitle(k))),
-              ],
-              onChanged: (k) => k == null ? null : _pick(k),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              enforcementEffect(_kind),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (durations.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final d in durations)
-                    ChoiceChip(
-                      key: ValueKey('enforce-days-$d'),
-                      label: Text('$d day${d == 1 ? '' : 's'}'),
-                      selected: _days == d,
-                      onSelected: (_) => setState(() => _days = d),
-                    ),
-                ],
-              ),
+    return AppDialog(
+      title: 'Enforce on the account',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<pb.EnforcementKind>(
+            key: const ValueKey('enforce-kind'),
+            initialValue: _kind,
+            decoration: const InputDecoration(labelText: 'Decision'),
+            items: [
+              for (final k in kConsoleEnforcements)
+                DropdownMenuItem(value: k, child: Text(enforcementTitle(k))),
             ],
+            onChanged: (k) => k == null ? null : _pick(k),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            enforcementEffect(_kind),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (durations.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            _RuleAndNote(
-              rule: _rule,
-              note: _note,
-              onChanged: () => setState(() {}),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                for (final d in durations)
+                  ChoiceChip(
+                    key: ValueKey('enforce-days-$d'),
+                    label: Text('$d day${d == 1 ? '' : 's'}'),
+                    selected: _days == d,
+                    onSelected: (_) => setState(() => _days = d),
+                  ),
+              ],
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          _RuleAndNote(
+            rule: _rule,
+            note: _note,
+            onChanged: () => setState(() {}),
+          ),
+        ],
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppPillButton(
           key: const ValueKey('enforce-confirm'),
+          label: 'Enforce',
           onPressed: valid
               ? () => Navigator.pop(context, (
                   kind: _kind,
@@ -290,7 +290,6 @@ class _EnforceDialogState extends State<_EnforceDialog> {
                   note: _note.text.trim(),
                 ))
               : null,
-          child: const Text('Enforce'),
         ),
       ],
     );
@@ -319,9 +318,9 @@ class _NoteDialogState extends State<_NoteDialog> {
   @override
   Widget build(BuildContext context) {
     final remaining = kMaxStaffNoteCodePoints - _noteLength(_note.text);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
+    return AppDialog(
+      title: widget.title,
+      body: TextField(
         key: const ValueKey('console-note'),
         controller: _note,
         minLines: 2,
@@ -334,16 +333,17 @@ class _NoteDialogState extends State<_NoteDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppPillButton(
           key: const ValueKey('appeal-decision-confirm'),
+          label: widget.confirm,
           onPressed: remaining < 0
               ? null
               : () => Navigator.pop(context, _note.text.trim()),
-          child: Text(widget.confirm),
         ),
       ],
     );

@@ -526,7 +526,7 @@ void main() {
       expect(
         tester
             .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.arrow_back),
+              find.widgetWithIcon(IconButton, Icons.chevron_left),
             )
             .onPressed,
         isNull,

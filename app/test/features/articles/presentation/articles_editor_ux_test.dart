@@ -427,7 +427,7 @@ void main() {
       await tester.tap(find.text('Keep editing'));
       await tester.pump(const Duration(milliseconds: 500));
 
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Cancel'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Uploading image…'), findsNothing);
       // The reservation answering later puts nothing in the article.
@@ -454,8 +454,8 @@ void main() {
       await insertImage(tester);
       await tester.pumpAndSettle();
       expect(find.text('offline'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+      expect(find.widgetWithText(AppPillButton, 'Retry'), findsOneWidget);
+      await tester.tap(find.widgetWithText(AppPillButton, 'Remove'));
       await tester.pumpAndSettle();
       expect(find.text('offline'), findsNothing);
     });

@@ -172,7 +172,10 @@ void main() {
           expect(
             find.descendant(
               of: _hero,
-              matching: find.widgetWithText(FilledButton, 'Edit profile'),
+              matching: find.widgetWithText(
+                phone ? AppPillButton : FilledButton,
+                'Edit profile',
+              ),
             ),
             findsOneWidget,
           );
@@ -306,7 +309,9 @@ void main() {
           final message = _inHero(find.byTooltip('Message @$kRigOtherHandle'));
           final messageButton = find.descendant(
             of: message,
-            matching: find.byType(OutlinedButton),
+            matching: find.byType(
+              width < AppBreakpoints.mobile ? AppPillButton : OutlinedButton,
+            ),
           );
           expect(messageButton, findsOneWidget);
           expect(
@@ -729,7 +734,7 @@ void main() {
         shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
       );
       expect(
-        tester.getSize(find.widgetWithText(OutlinedButton, 'Message')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Message')).height,
         greaterThanOrEqualTo(AppProfilePhone.buttonHeight),
       );
 
@@ -925,7 +930,7 @@ void main() {
             expect(avatar.center.dy, band.bottom);
           }
           expect(
-            find.widgetWithText(OutlinedButton, 'Change photo'),
+            find.widgetWithText(AppPillButton, 'Change photo'),
             phone ? findsNothing : findsOneWidget,
           );
         },
@@ -960,7 +965,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(rig.picker.calls, 1, reason: '$width');
         if (width >= 600) {
-          await tester.tap(find.widgetWithText(OutlinedButton, 'Change photo'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Change photo'));
           await tester.pumpAndSettle();
           expect(rig.picker.calls, 2, reason: '$width');
         }
@@ -996,7 +1001,7 @@ void main() {
         await tester.tap(find.byTooltip(kEditProfilePreviewTitle));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsOneWidget, reason: '$width');
-        await tester.tap(find.widgetWithText(TextButton, 'Close'));
+        await tester.tap(find.widgetWithText(AppPillButton, 'Close'));
         await tester.pumpAndSettle();
       }
     });

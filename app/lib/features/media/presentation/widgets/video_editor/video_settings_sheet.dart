@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
@@ -70,12 +73,10 @@ class _VideoSettings extends StatelessWidget {
                         ),
                       ),
                     ),
-                    IconButton(
+                    AppIconButton(
+                      icon: Icons.close,
                       tooltip: 'Close',
-                      icon: const Icon(
-                        Icons.close,
-                        color: EditorColors.onButton,
-                      ),
+                      color: EditorColors.onButton,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -120,25 +121,14 @@ class _VideoSettings extends StatelessWidget {
     IconData icon,
     bool value,
     ValueChanged<bool> onChanged,
-  ) => MergeSemantics(
-    child: ListTile(
-      contentPadding: const EdgeInsets.only(right: 4),
-      minTileHeight: 56,
-      leading: Icon(icon, color: EditorColors.onButton, size: 26),
-      title: Text(
-        label,
-        style: const TextStyle(color: EditorColors.onButton, fontSize: 17),
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeTrackColor: EditorColors.accent,
-        activeThumbColor: EditorColors.onButton,
-        inactiveThumbColor: EditorColors.onButton,
-        inactiveTrackColor: EditorColors.disabledPill,
-        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-      ),
+  ) => Theme(
+    data: appViewerTheme,
+    child: SettingsRow(
+      icon: icon,
+      title: label,
+      toggled: value,
       onTap: () => onChanged(!value),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
     ),
   );
 }

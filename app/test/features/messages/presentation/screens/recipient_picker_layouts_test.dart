@@ -78,7 +78,6 @@ void main() {
           !phone,
         );
         expect(find.text(phone ? 'Suggested' : 'SUGGESTED'), findsOneWidget);
-        expect(find.text('To:'), phone ? findsNothing : findsOneWidget);
         expect(find.text('Sam Rivera'), findsOneWidget);
         expect(_message, findsOneWidget);
         // Divided rows in the dialog (dz.css `.row`), open on a phone.
@@ -86,13 +85,12 @@ void main() {
           find.descendant(of: _samRow, matching: find.byType(Divider)),
           phone ? findsNothing : findsOneWidget,
         );
-        // The row's 44 dp avatar and the mocks' gutters (20 / 16).
         final avatar = tester.getRect(
           find.descendant(of: _samRow, matching: find.byType(CircleAvatar)),
         );
-        expect(avatar.width, 44);
+        expect(avatar.width, 40);
         final picker = tester.getRect(find.byType(RecipientPicker));
-        expect(avatar.left - picker.left, phone ? 20 : 16);
+        expect(avatar.left - picker.left, 16);
         // The section title sits between the pill and the first row.
         final field = tester.getRect(find.byKey(kRecipientFieldKey));
         final title = tester.getRect(
@@ -121,14 +119,14 @@ void main() {
         await tester.enterText(find.byKey(kRecipientFieldKey), 'sam');
         await tester.pump();
         expect(find.text('Sam Rivera'), findsOneWidget);
-        expect(find.byTooltip('Clear'), findsOneWidget);
+        expect(find.byTooltip('Clear search'), findsOneWidget);
         await tester.enterText(find.byKey(kRecipientFieldKey), 'nobody1');
         await tester.pump();
         expect(find.text(kRecipientNoMatchText), findsOneWidget);
         expect(find.byKey(kRecipientHandleRowKey), findsOneWidget);
         // No section title over an empty answer.
         expect(find.text(phone ? 'Suggested' : 'SUGGESTED'), findsNothing);
-        await tester.tap(find.byTooltip('Clear'));
+        await tester.tap(find.byTooltip('Clear search'));
         await tester.pump();
         expect(find.text('Sam Rivera'), findsOneWidget);
       });

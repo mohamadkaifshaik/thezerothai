@@ -534,11 +534,7 @@ Widget _nestedReplies({
           top: 6,
           bottom: 6,
         ),
-        child: const SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: const AppSpinner(size: AppIconSize.sm),
       ),
     },
   );
@@ -585,33 +581,12 @@ class _RepliesHeading extends StatelessWidget {
                 child: Text(label, style: AppTextStyles.dzButtonS(theme)),
               ),
               if (showSort)
-                AppTapArea(
-                  child: OutlinedButton(
-                    onPressed: onToggle,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: theme.brightness == Brightness.light
-                          ? AppPalette.white
-                          : theme.colorScheme.surface,
-                      foregroundColor: theme.colorScheme.onSurface,
-                      side: BorderSide(
-                        color: AppPostDetail.controlBorder(context),
-                      ),
-                      shape: const StadiumBorder(),
-                      textStyle: AppTextStyles.dzMeta(theme)
-                          .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(top ? 'Top' : 'Newest'),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.keyboard_arrow_down, size: 14),
-                      ],
-                    ),
-                  ),
+                AppPillButton(
+                  label: top ? 'Top' : 'Newest',
+                  variant: AppButtonVariant.outline,
+                  compact: true,
+                  trailingIcon: Icons.keyboard_arrow_down,
+                  onPressed: onToggle,
                 ),
             ],
           ),

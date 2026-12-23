@@ -7,6 +7,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -19,13 +20,7 @@ const (
 
 // sharedLimit clamps the page size: 0 = 3, above 10 = 10.
 func sharedLimit(n int32) int {
-	switch {
-	case n <= 0:
-		return sharedDefaultLimit
-	case n > sharedMaxLimit:
-		return sharedMaxLimit
-	}
-	return int(n)
+	return limits.Clamp(n, sharedDefaultLimit, sharedMaxLimit)
 }
 
 // inPlan reports whether a membership row puts its user in the plan: the organiser, or an ACCEPTED participant.

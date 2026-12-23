@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The quiet end of a finite feed: a check, one line ([label], "You're
 /// caught up" by default) and, when the feed is longer than a screen, a
@@ -62,12 +63,10 @@ class FeedEndMarker extends StatelessWidget {
           ),
           if (onBackToTop != null) ...[
             const SizedBox(height: AppSpacing.xs),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, AppSpacing.minTapTarget),
-              ),
+            AppPillButton(
+              label: backToTopLabel,
+              variant: AppButtonVariant.text,
               onPressed: onBackToTop,
-              child: const Text(backToTopLabel),
             ),
           ],
         ],

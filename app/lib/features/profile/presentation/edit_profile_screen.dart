@@ -8,8 +8,10 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -139,24 +141,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 
   Future<bool> _confirmDiscard(BuildContext context) async {
-    final discard = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your edits to your profile are not saved yet.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    return discard ?? false;
+    final discard = await showAppAlertConfirm(context, title: 'Discard changes?', message: 'Your edits to your profile are not saved yet.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
+    return discard;
   }
 
   /// Close acts like Back: nothing to discard leaves at once, edits ask
@@ -185,9 +171,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     final message = editProfileErrorMessage(state);
     final error = state.error;
     if (message == null || error == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
     // Whole feature off for this caller: refresh the flag set, which also
     // sends the router's flag redirect back to Settings. (A `profile_extras`
     // answer only hides the extras; the refresh keeps later visits in line.)
@@ -259,13 +243,9 @@ class _EditProfileViewState extends State<_EditProfileView> {
                         backIcon: Icons.close,
                         onBack: state.isSaving ? null : () => _close(context),
                         actions: [
-                          IconButton(
-                            tooltip: kEditProfilePreviewTitle,
-                            icon: const Icon(Icons.visibility_outlined),
-                            onPressed: state.isSaving
+                          AppIconButton(icon: Icons.visibility_outlined, tooltip: kEditProfilePreviewTitle, onPressed: state.isSaving
                                 ? null
-                                : () => _openPreview(context),
-                          ),
+                                : () => _openPreview(context),),
                           AppPillButton(
                             label: 'Save',
                             singleLine: true,
@@ -383,12 +363,12 @@ class _EditProfileViewState extends State<_EditProfileView> {
 
     return InkWell(
       key: const ValueKey('edit-links-row'),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: state.isSaving ? null : () => _openLinks(context, cubit, state),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
             color: hasError
                 ? colors.error
@@ -461,10 +441,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             enabled: !state.isSaving,
             hint: wide ? null : 'City or area',
             suffixIcon: featureEnabledSnapshot(context, kFeatureLocation)
-                ? IconButton(
-                    tooltip: 'Choose a public city',
-                    icon: const Icon(Icons.location_city_outlined),
-                    onPressed: state.isSaving
+                ? AppIconButton(icon: Icons.location_city_outlined, tooltip: 'Choose a public city', onPressed: state.isSaving
                         ? null
                         : () async {
                             final place = await context.push<AreaRef>(
@@ -474,8 +451,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                               return;
                             }
                             cubit.citySelected(place);
-                          },
-                  )
+                          },)
                 : null,
             textInputAction: wide ? TextInputAction.next : TextInputAction.done,
             textCapitalization: TextCapitalization.words,
@@ -592,11 +568,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       helperMaxLines: 3,
       suffixIcon: removed || !canRemove
           ? null
-          : IconButton(
-              tooltip: 'Remove $noun',
-              icon: const Icon(Icons.close),
-              onPressed: state.isSaving ? null : onRemove,
-            ),
+          : AppIconButton(icon: Icons.close, tooltip: 'Remove $noun', onPressed: state.isSaving ? null : onRemove,),
     );
   }
 }
@@ -652,15 +624,7 @@ class _PhotoBand extends StatelessWidget {
             PositionedDirectional(
               start: inset + disc + AppExplorePeopleLayout.editAvatarGap,
               bottom: AppSpacing.sm,
-              child: OutlinedButton(
-                // The theme's outlined button spans its parent; this one
-                // is the size of its label.
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
-                onPressed: busy ? null : onChange,
-                child: const Text('Change photo'),
-              ),
+              child: AppPillButton(label: 'Change photo', variant: AppButtonVariant.outline, onPressed: busy ? null : onChange,),
             ),
         ],
       ),

@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../features/posts/presentation/post_subscription_policy.dart';
 import '../../../features/premium/presentation/plus_upsell.dart';
+import '../primitives/buttons/app_pill_button.dart';
 import '../primitives/overlays/app_sheet.dart';
 import 'centred_on_text_line.dart';
 
@@ -231,9 +232,11 @@ class VerifiedSheet extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: AppPillButton(
+                  label: 'Get Plus',
+                  variant: AppButtonVariant.navy,
+                  stretch: true,
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('Get Plus'),
                 ),
               ),
             ],

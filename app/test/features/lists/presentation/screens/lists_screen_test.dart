@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/fakes/lists_pinned_stub.dart';
@@ -131,8 +133,8 @@ void main() {
     await open(tester);
 
     expect(find.textContaining("haven't created any Lists"), findsOneWidget);
-    final create = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'New List'),
+    final create = tester.widget<AppPillButton>(
+      find.widgetWithText(AppPillButton, 'New List'),
     );
     expect(create.onPressed, isNotNull);
   });
@@ -141,8 +143,8 @@ void main() {
     stubLists([for (var i = 1; i <= 20; i++) _list(i)]);
     await open(tester);
 
-    final create = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'New List'),
+    final create = tester.widget<AppPillButton>(
+      find.widgetWithText(AppPillButton, 'New List'),
     );
     expect(create.onPressed, isNull);
     expect(find.byTooltip(RegExp('Delete one')), findsOneWidget);

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +192,7 @@ void main() {
 
   group('initials fallback', () {
     test('initials: first and last word, upper-cased, rune safe', () {
+      expect(avatarInitials('@hana'), 'H');
       expect(avatarInitials('ada lovelace'), 'AL');
       expect(avatarInitials('  Grace  Brewster Hopper '), 'GH');
       expect(avatarInitials('madonna'), 'M');
@@ -233,7 +235,7 @@ void main() {
 
     test('sized presets use the AppSize diameters', () {
       expect(AppAvatarSize.sm.diameter, 32);
-      expect(AppAvatarSize.row.diameter, 44);
+      expect(AppAvatarSize.row.diameter, 40);
       expect(AppAvatarSize.post.diameter, 42);
       expect(AppAvatarSize.lg.diameter, 56);
       expect(AppAvatarSize.xl.diameter, 120);
@@ -282,11 +284,11 @@ void main() {
                 name: 'Tap Me',
                 onTap: () => taps++,
               ),
-              const AppAvatarStack(
+              const AppFacepile(
                 items: [
-                  AppAvatarStackItem(name: 'Ada'),
-                  AppAvatarStackItem(name: 'Bo'),
-                  AppAvatarStackItem(name: 'Cy'),
+                  AppFacepileItem(name: 'Ada'),
+                  AppFacepileItem(name: 'Bo'),
+                  AppFacepileItem(name: 'Cy'),
                 ],
                 total: 8,
               ),
@@ -369,24 +371,26 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('stack: -8 dp overlap and a 2 dp ring', (tester) async {
+    testWidgets('pile: a quarter overlap and a 2 dp ring', (tester) async {
       await pumpThemed(
         tester,
         const Align(
           alignment: Alignment.topLeft,
-          child: AppAvatarStack(
+          child: AppFacepile(
             items: [
-              AppAvatarStackItem(name: 'Ada'),
-              AppAvatarStackItem(name: 'Bo'),
+              AppFacepileItem(name: 'Ada'),
+              AppFacepileItem(name: 'Bo'),
             ],
           ),
         ),
       );
       final a = tester.getRect(find.byType(CircleAvatar).at(0));
       final b = tester.getRect(find.byType(CircleAvatar).at(1));
-      // Circles are 32 dp; each sits in a 2 dp ring, rings overlap by 8.
-      expect(b.left - a.right, 2 * 2 - 8);
-      expect(a.size, const Size(32, 32));
+      // The first sits on top; each ringed circle covers a quarter of the
+      // next, and the 2 dp ring is part of its size.
+      final gap = (b.left - a.left).abs() - a.width;
+      expect(gap, 2 * 2 - kAppFacepileSize * kAppFacepileOverlap);
+      expect(a.width, kAppFacepileSize - 2 * kAppFacepileRing);
     });
   });
 }

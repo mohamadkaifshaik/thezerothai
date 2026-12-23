@@ -1,8 +1,11 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../support/fakes/scheduled_flags.dart';
 
@@ -230,8 +233,8 @@ void main() {
       return created;
     }
 
-    TextButton createButton(WidgetTester tester) =>
-        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Create'));
+    AppPillButton createButton(WidgetTester tester) => tester
+        .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Create'));
 
     testWidgets('Create needs a name and at least one person', (tester) async {
       final created = await pumpNew(tester, picked: ['u-ada', 'u-sam']);
@@ -1144,10 +1147,10 @@ void main() {
       await tester.tap(find.byKey(GroupInfoScreen.muteKey));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('settings muted=true'));
-      final tile = tester.widget<SwitchListTile>(
+      final tile = tester.widget<SettingsRow>(
         find.byKey(GroupInfoScreen.muteKey),
       );
-      expect(tile.value, isTrue);
+      expect(tile.toggled, isTrue);
     });
 
     testWidgets('an admin locks group info and sets the description', (

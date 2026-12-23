@@ -10,10 +10,12 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/user/person_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../data/communities_repository.dart';
 import 'bloc/community_requests_cubit.dart';
@@ -84,19 +86,14 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
         : await _requests.decline(user.userId);
     if (!mounted) return;
     final name = user.displayName.isNotEmpty ? user.displayName : user.handle;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error != null
-                ? communitiesErrorMessage(error)
-                : ok
-                ? '$name is now a member.'
-                : 'Request declined.',
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error != null
+          ? communitiesErrorMessage(error)
+          : ok
+          ? '$name is now a member.'
+          : 'Request declined.',
+    );
   }
 
   Widget _centered(Widget child) =>
@@ -158,21 +155,20 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
         itemBuilder: (context, i) {
           if (i == state.requests.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _requests.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
             if (state.status != CommunityRequestsStatus.loadingMore) {
-              return TextButton(
+              return AppPillButton(
+                label: 'Load more',
+                variant: AppButtonVariant.text,
                 onPressed: _requests.loadMore,
-                child: const Text('Load more'),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final request = state.requests[i];
           final user = request.user.user;
@@ -237,8 +233,6 @@ class JoinRequestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final user = request.user.user;
     final name = user.displayName.isNotEmpty ? user.displayName : user.handle;
     final at = request.user.hasSince() ? request.user.since.toDateTime() : null;
@@ -246,50 +240,17 @@ class JoinRequestRow extends StatelessWidget {
     final spokenAsked = at == null
         ? ''
         : 'asked ${formatRelativeTimeSpoken(at, now)}';
-    final person = Semantics(
-      button: true,
-      label: [
+    final person = PersonRow(
+      name: name,
+      avatarUrl: user.avatarUrl,
+      detail: ['@${user.handle}', if (asked.isNotEmpty) asked].join(' · '),
+      padding: EdgeInsets.zero,
+      onTap: onOpen,
+      semanticsLabel: [
         name,
         '@${user.handle}',
         if (spokenAsked.isNotEmpty) spokenAsked,
       ].join(', '),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onOpen,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Row(
-            children: [
-              AppAvatar(url: user.avatarUrl, name: name, radius: 20),
-              const SizedBox(width: AppSpacing.smd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      [
-                        '@${user.handle}',
-                        if (asked.isNotEmpty) asked,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
     final answers = Row(
       mainAxisSize: MainAxisSize.min,

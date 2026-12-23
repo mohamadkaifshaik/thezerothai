@@ -10,7 +10,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../beacons/data/beacons_repository.dart';
@@ -170,9 +172,7 @@ class _PeerCardState extends State<_PeerCard> {
     await (muting ? cubit.unmute() : cubit.mute());
     final AppException? error = cubit.state.error;
     if (error == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(relationshipErrorMessage(error))));
+    messenger.showAppSnack(relationshipErrorMessage(error));
   }
 
   @override
@@ -258,26 +258,22 @@ class _PeerCardState extends State<_PeerCard> {
               runSpacing: AppSpacing.sm,
               children: [
                 if (widget.onViewProfile != null)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, AppSpacing.minTapTarget),
-                    ),
+                  AppPillButton(
+                    label: 'View profile',
+                    variant: AppButtonVariant.outline,
                     onPressed: widget.onViewProfile,
-                    child: const Text('View profile'),
                   ),
                 if (cubit != null)
                   BlocBuilder<RelationshipCubit, RelationshipState>(
                     bloc: cubit,
                     builder: (context, state) {
                       final muting = state.relationship.muting;
-                      return OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, AppSpacing.minTapTarget),
-                        ),
+                      return AppPillButton(
+                        label: muting ? 'Unmute' : 'Mute',
+                        variant: AppButtonVariant.outline,
                         onPressed: state.isUpdating
                             ? null
                             : () => unawaited(_toggleMute(cubit, muting)),
-                        child: Text(muting ? 'Unmute' : 'Mute'),
                       );
                     },
                   ),

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../features/notifications/presentation/widgets/push_opt_in_card.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../feature_flags/feature_flags.dart';
 import '../../telemetry/telemetry_consent_copy.dart';
 import '../../telemetry/telemetry_consent_cubit.dart';
@@ -106,12 +107,17 @@ class _TelemetryConsentCardState extends State<TelemetryConsentCard> {
           ),
           const SizedBox(height: AppSpacing.sm),
           for (final kind in asked)
-            _SwitchRow(
+            SettingsRow(
               key: ValueKey(kind),
-              kind: kind,
-              value: _on.contains(kind),
-              onChanged: (on) =>
-                  setState(() => on ? _on.add(kind) : _on.remove(kind)),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              icon: null,
+              title: TelemetryConsentCopy.label(kind),
+              subtitle: TelemetryConsentCopy.sentence(kind),
+              subtitleMaxLines: null,
+              toggled: _on.contains(kind),
+              onTap: () => setState(
+                () => _on.contains(kind) ? _on.remove(kind) : _on.add(kind),
+              ),
             ),
           const SizedBox(height: AppSpacing.xs),
           // A Wrap, so the two actions stack at large text on a narrow phone.
@@ -125,12 +131,10 @@ class _TelemetryConsentCardState extends State<TelemetryConsentCard> {
                 compact: true,
                 onPressed: () => cubit.save(asked.toSet(), _on.toSet()),
               ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, AppSpacing.minTapTarget),
-                ),
+              AppPillButton(
+                label: TelemetryConsentCopy.notNow,
+                variant: AppButtonVariant.text,
                 onPressed: cubit.notNow,
-                child: const Text(TelemetryConsentCopy.notNow),
               ),
             ],
           ),
@@ -139,69 +143,6 @@ class _TelemetryConsentCardState extends State<TelemetryConsentCard> {
             child: PrivacyPolicyLink(),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// One switch of the card: the label, its sentence and a [Switch], spoken as
-/// one node (label, then sentence) with the on / off state announced once.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    super.key,
-    required this.kind,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final TelemetryKind kind;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final label = TelemetryConsentCopy.label(kind);
-    final sentence = TelemetryConsentCopy.sentence(kind);
-    return Semantics(
-      container: true,
-      toggled: value,
-      label: '$label\n$sentence',
-      onTap: () => onChanged(!value),
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: text.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        sentence,
-                        style: text.bodyMedium?.copyWith(
-                          color: context.appColors.secondaryOnRaised,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Switch(value: value, onChanged: onChanged),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

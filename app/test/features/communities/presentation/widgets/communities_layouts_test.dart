@@ -282,11 +282,12 @@ void main() {
           await _open(tester, _pages['create']!, size);
           // The desktop's preview is the side column's, live beside the form.
           expect(
-            find.widgetWithText(TextButton, 'Preview'),
+            find.widgetWithText(AppPillButton, 'Preview'),
             phone || desktop ? findsNothing : findsOneWidget,
           );
           final add = find.widgetWithText(AppPillButton, 'Add a rule');
           expect(tester.widget<AppPillButton>(add).compact, !phone);
+          await tester.ensureVisible(add);
           await tester.tap(add);
           await tester.pumpAndSettle();
           expect(createFormField('Rule 1 title'), findsOneWidget);
@@ -302,7 +303,7 @@ void main() {
             );
           } else if (!phone) {
             await tester.enterText(createFormField('Name'), 'Go club');
-            await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+            await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
             await tester.pumpAndSettle();
             expect(
               find.descendant(

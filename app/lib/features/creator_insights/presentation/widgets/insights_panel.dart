@@ -15,6 +15,8 @@ import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -69,9 +71,6 @@ class InsightsPanel extends StatelessWidget {
     return parts.join(' ');
   }
 
-  /// The drawn height of a window button (iOS's 44 pt minimum target).
-  static const windowButtonHeight = 44.0;
-
   /// From this width the four tiles sit in one row.
   static const wideGridFrom = AppBreakpoints.mobile;
 
@@ -119,11 +118,7 @@ class _RefreshErrorSnackBarState extends State<_RefreshErrorSnackBar> {
 
   void _show(AppException error) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(InsightsPanel.refreshFailedMessage(error))),
-      );
+    showAppSnack(context, InsightsPanel.refreshFailedMessage(error));
   }
 
   @override
@@ -233,7 +228,7 @@ class InsightsUpdatedLine extends StatelessWidget {
     return Text(
       InsightsPanel.updatedLine(at),
       style: TextStyle(
-        fontSize: 12,
+        fontSize: AppFontSize.caption,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
@@ -281,70 +276,13 @@ class _WindowSelector extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      container: true,
-      label: 'Time range',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.brightness == Brightness.light
-              ? AppPalette.segmentedTrackLight
-              : colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            key: const ValueKey('insights-window'),
-            spacing: 6,
-            children: [
-              for (final days in kInsightsWindows)
-                Expanded(
-                  child: Semantics(
-                    selected: days == selected,
-                    child: TextButton(
-                      onPressed: () => onSelected(days),
-                      style: TextButton.styleFrom(
-                        // 44 px drawn; the padded tap target makes it 48 on
-                        // touch platforms (Android's minimum).
-                        minimumSize: const Size(
-                          0,
-                          InsightsPanel.windowButtonHeight,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 4,
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.padded,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        foregroundColor: days == selected
-                            ? colors.onSurface
-                            : colors.onSurfaceVariant,
-                        backgroundColor: days == selected
-                            ? colors.surfaceContainerLowest
-                            : null,
-                        elevation: days == selected ? 2 : 0,
-                        shadowColor: AppShadows.navy12,
-                        textStyle: theme.textTheme.bodyMedium?.copyWith(
-                          letterSpacing: 0,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: Text('$days days', textAlign: TextAlign.center),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppSegmentedChoice<int>(
+    key: const ValueKey('insights-window'),
+    label: 'Time range',
+    choices: [for (final days in kInsightsWindows) (days, '$days days')],
+    selected: selected,
+    onChanged: onSelected,
+  );
 }
 
 class _Loading extends StatelessWidget {
@@ -445,7 +383,7 @@ class _Ready extends StatelessWidget {
             child: Text(
               InsightsPanel.topPostsTitle,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 letterSpacing: 1,
                 fontWeight: FontWeight.w700,
                 color: colors.onSurfaceVariant,
@@ -495,7 +433,7 @@ class _DailyImpressions extends StatelessWidget {
                     child: const Text(
                       'Impressions',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -504,7 +442,7 @@ class _DailyImpressions extends StatelessWidget {
                 Text(
                   'Daily',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -598,7 +536,7 @@ class _DailyImpressions extends StatelessWidget {
           softWrap: false,
           overflow: TextOverflow.visible,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: AppFontSize.badge,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
@@ -631,7 +569,7 @@ class _TopPostRow extends StatelessWidget {
                 child: Text(
                   '$rank',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppFontSize.row,
                     fontWeight: FontWeight.w800,
                     color: context.appColors.accentText,
                   ),
@@ -640,7 +578,7 @@ class _TopPostRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   post.text.isEmpty ? 'Media post' : post.text,
-                  style: const TextStyle(fontSize: 14),
+                  style: const TextStyle(fontSize: AppFontSize.label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -649,7 +587,7 @@ class _TopPostRow extends StatelessWidget {
                 formatCompactCount(views),
                 semanticsLabel: viewsSemanticsLabel(views),
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.small,
                   fontWeight: FontWeight.w700,
                 ),
               ),

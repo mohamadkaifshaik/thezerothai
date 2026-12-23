@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import 'console_copy.dart';
 
-/// The severity as a small outlined label: urgent in the error colour, high
-/// in the warning colour, normal muted. Always with its word (never colour
+/// The severity as a small label: urgent in the error colour, high in the
+/// warning colour, normal muted. Always with its word (never colour
 /// alone).
 class SeverityBadge extends StatelessWidget {
   const SeverityBadge({super.key, required this.severity});
@@ -15,38 +18,13 @@ class SeverityBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = switch (severity) {
-      pb.CaseSeverity.CASE_SEVERITY_URGENT => theme.colorScheme.error,
-      pb.CaseSeverity.CASE_SEVERITY_HIGH => context.appColors.warning,
-      _ => theme.colorScheme.onSurfaceVariant,
-    };
-    return ConsolePill(label: severityLabel(severity), color: color);
-  }
-}
-
-/// An outlined pill label in [color].
-class ConsolePill extends StatelessWidget {
-  const ConsolePill({super.key, required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs / 2,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
-      ),
+    return AppTintBadge(
+      label: severityLabel(severity),
+      tone: switch (severity) {
+        pb.CaseSeverity.CASE_SEVERITY_URGENT => AppTintTone.danger,
+        pb.CaseSeverity.CASE_SEVERITY_HIGH => AppTintTone.warning,
+        _ => AppTintTone.neutral,
+      },
     );
   }
 }
@@ -69,10 +47,7 @@ class ConsoleListFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     final e = error;
     return Padding(
@@ -88,10 +63,12 @@ class ConsoleListFooter extends StatelessWidget {
               ),
             ),
           if (hasMore || e != null)
-            OutlinedButton(
+            AppPillButton(
               key: const ValueKey('console-load-more'),
+              label: e == null ? 'Load more' : 'Try again',
+              variant: AppButtonVariant.outline,
+              stretch: true,
               onPressed: onMore,
-              child: Text(e == null ? 'Load more' : 'Try again'),
             ),
         ],
       ),

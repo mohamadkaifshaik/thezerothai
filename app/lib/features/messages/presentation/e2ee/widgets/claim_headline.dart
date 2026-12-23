@@ -15,6 +15,7 @@ import '../../../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/vault/vault_status.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../domain/e2ee/device/encryption_claim.dart';
 import '../../../domain/e2ee/device/encryption_device.dart';
@@ -203,38 +204,13 @@ class _ClaimFlagsKeeperState extends State<ClaimFlagsKeeper> {
   }
 }
 
-/// The claim headline with its "What this covers" link, drawn only while
-/// [claimVisible] holds (zero size otherwise). The two are one widget so the
-/// headline never appears without its link (Plan 6 §4.2).
-class ClaimHeadline extends StatelessWidget {
-  const ClaimHeadline({super.key, this.onOpenCovers, this.padding});
-
-  /// Opens the About page; default `push(AppRouter.encryptionAboutPath)`.
-  final VoidCallback? onOpenCovers;
-
-  /// Space around the headline when it is shown.
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClaimVisibilityBuilder(
-      builder: (context, visible) {
-        if (!visible) return const SizedBox.shrink();
-        final body = ClaimHeadlineBody(onOpenCovers: onOpenCovers);
-        final padding = this.padding;
-        return padding == null ? body : Padding(padding: padding, child: body);
-      },
-    );
-  }
-}
-
-/// [kClaimHeadline] and its [kClaimCoversLink], ungated: only for a caller
-/// that has already checked [claimVisible] ([ClaimHeadline], the Settings
-/// About group). Wraps at any text scale and keeps the link beside the text.
+/// [kClaimHeadline] and its [kClaimCoversLink], ungated: only inside a
+/// [ClaimVisibilityBuilder] that says the claim is visible (the Settings About
+/// group). The two are one widget so the headline never appears without its
+/// link (Plan 6 §4.2). Wraps at any text scale and keeps the link beside the
+/// text.
 class ClaimHeadlineBody extends StatelessWidget {
-  const ClaimHeadlineBody({super.key, this.onOpenCovers});
-
-  final VoidCallback? onOpenCovers;
+  const ClaimHeadlineBody({super.key});
 
   /// Key of the "What this covers" link.
   static const coversKey = ValueKey('claim-covers-link');
@@ -242,9 +218,6 @@ class ClaimHeadlineBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final open =
-        onOpenCovers ??
-        () => unawaited(context.push<void>(AppRouter.encryptionAboutPath));
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpacing.xs,
@@ -265,14 +238,12 @@ class ClaimHeadlineBody extends StatelessWidget {
             ),
           ],
         ),
-        TextButton(
+        AppPillButton(
           key: coversKey,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-            textStyle: theme.textTheme.bodyMedium,
-          ),
-          onPressed: open,
-          child: const Text(kClaimCoversLink),
+          label: kClaimCoversLink,
+          variant: AppButtonVariant.text,
+          onPressed: () =>
+              unawaited(context.push<void>(AppRouter.encryptionAboutPath)),
         ),
       ],
     );

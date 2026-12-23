@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -11,10 +10,14 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
-import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
@@ -50,25 +53,9 @@ class SignInMethodsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final enabled = isFeatureEnabled(context, kFeatureSignInMethods);
     return Scaffold(
-      appBar: phone
-          ? AppTopBar.of(
-              context,
-              style: AppTopBarStyle.back,
-              title: kSignInMethodsTitle,
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(AppRouter.settingsPath),
-            )
-          : AppBar(
-              leading: settingsUpButton(
-                context,
-                settingsUpLocation(AppRouter.signInMethodsPath),
-              ),
-              title: const Text(kSignInMethodsTitle),
-            ),
+      appBar: AppPageBar(title: kSignInMethodsTitle, onBack: () => leaveSettingsLeaf(context, AppRouter.signInMethodsPath),),
       body: SafeArea(
         bottom: false,
         child: Align(
@@ -210,9 +197,7 @@ class _SignInMethodsBody extends StatelessWidget {
           : "Couldn't change your password. Please try again.";
     }
     if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    messenger.showAppSnack(text);
   }
 
   void _showResult(
@@ -243,9 +228,7 @@ class _SignInMethodsBody extends StatelessWidget {
       SignInMethodActionOutcome.notAttempted => '',
     };
     if (text.isEmpty) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    messenger.showAppSnack(text);
   }
 
   @override
@@ -421,21 +404,9 @@ class _SignInMethodRow extends StatelessWidget {
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
                       children: [
-                        _StatusChip(
-                          label: isConfirmed ? 'Confirmed' : 'Unconfirmed',
-                          color: isConfirmed
-                              ? colors.primary
-                              : colors.error,
-                          background: isConfirmed
-                              ? colors.primaryContainer
-                              : colors.errorContainer,
-                        ),
+                        AppTintBadge(label: isConfirmed ? 'Confirmed' : 'Unconfirmed', tone: isConfirmed ? AppTintTone.accent : AppTintTone.danger),
                         if (method.current)
-                          _StatusChip(
-                            label: 'Current session',
-                            color: colors.onSecondaryContainer,
-                            background: colors.secondaryContainer,
-                          ),
+                          const AppTintBadge(label: 'Current session', tone: AppTintTone.neutral),
                       ],
                     ),
                   ],
@@ -444,11 +415,7 @@ class _SignInMethodRow extends StatelessWidget {
               if (busy)
                 const Padding(
                   padding: EdgeInsets.all(AppSpacing.xs),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: AppSpinner(),
                 ),
             ],
           ),
@@ -463,23 +430,11 @@ class _SignInMethodRow extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   if (isUnconfirmed)
-                    FilledButton.tonal(
-                      onPressed: anyBusy ? null : onConfirm,
-                      child: const Text('Confirm'),
-                    ),
+                    AppPillButton(label: 'Confirm', variant: AppButtonVariant.outline, stretch: true, onPressed: anyBusy ? null : onConfirm,),
                   if (onChangePassword != null)
-                    TextButton(
-                      onPressed: anyBusy ? null : onChangePassword,
-                      child: const Text('Change password'),
-                    ),
+                    AppPillButton(label: 'Change password', variant: AppButtonVariant.text, onPressed: anyBusy ? null : onChangePassword,),
                   if (canRemove)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.error,
-                      ),
-                      onPressed: anyBusy ? null : onRemove,
-                      child: const Text('Remove'),
-                    ),
+                    AppPillButton(label: 'Remove', variant: AppButtonVariant.dangerText, onPressed: anyBusy ? null : onRemove,),
                 ],
               ),
             ),
@@ -490,35 +445,3 @@ class _SignInMethodRow extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({
-    required this.label,
-    required this.color,
-    required this.background,
-  });
-
-  final String label;
-  final Color color;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}

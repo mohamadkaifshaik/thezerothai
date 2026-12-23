@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 class MockGraphRepository extends Mock implements GraphRepository {}
 
 class MockModerationRepository extends Mock implements ModerationRepository {}
@@ -153,12 +155,8 @@ void main() {
 
       expect(find.text('Follow'), findsNothing);
       expect(find.byType(PopupMenuButton<String>), findsNothing);
-      final button = find.widgetWithText(OutlinedButton, 'Edit profile');
+      final button = find.widgetWithText(AppPillButton, 'Edit profile');
       expect(button, findsOneWidget);
-      final shape =
-          tester.widget<OutlinedButton>(button).style!.shape!.resolve({})!
-              as RoundedRectangleBorder;
-      expect(shape.borderRadius, BorderRadius.circular(AppRadius.pill));
       expect(
         tester.getSize(button).height,
         greaterThanOrEqualTo(AppSpacing.minTapTarget),
@@ -402,7 +400,7 @@ void main() {
     ) async {
       await open(tester, isOwnProfile: true, onEditProfile: () {});
 
-      final button = find.byType(OutlinedButton);
+      final button = find.byType(AppPillButton);
       expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
       final ink = find.descendant(of: button, matching: find.byType(Material));
       expect(tester.getSize(ink.first).height, 36);

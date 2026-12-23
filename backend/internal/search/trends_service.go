@@ -17,6 +17,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -274,15 +275,10 @@ func (s *service) logTrends(ctx context.Context, results int, hit bool, ageSecon
 
 // trendsLimit: negative is VALIDATION "limit", 0 the default, above the maximum clamped.
 func trendsLimit(limit int32) (int, error) {
-	switch {
-	case limit < 0:
+	if limit < 0 {
 		return 0, apierr.Validation("limit", "limit must not be negative")
-	case limit == 0:
-		return defaultTrendsLimit, nil
-	case limit > maxTrendsLimit:
-		return maxTrendsLimit, nil
 	}
-	return int(limit), nil
+	return limits.Clamp(limit, defaultTrendsLimit, maxTrendsLimit), nil
 }
 
 // normalisePrefix applies the prefix rules: NFC and lower-case, one leading '#' removed, at most 50 code points after

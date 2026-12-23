@@ -14,6 +14,7 @@ import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -274,7 +275,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     final searchField = AppSearchField(
       key: ValueKey(widget.query),
       initialText: widget.query,
-      phoneResults: phone,
       onSubmitted: (context, canonical) =>
           context.pushReplacement(searchResultsLocation(canonical)),
     );
@@ -592,9 +592,10 @@ class _PeoplePreview extends StatelessWidget {
                     button: true,
                     excludeSemantics: true,
                     onTap: onViewAll,
-                    child: TextButton(
+                    child: AppPillButton(
+                      label: 'View all',
+                      variant: AppButtonVariant.text,
                       onPressed: onViewAll,
-                      child: const Text('View all'),
                     ),
                   ),
                 ],
@@ -763,9 +764,10 @@ class _SeeLatest extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Center(
-        child: TextButton(
+        child: AppPillButton(
+          label: kSeeLatestLabel,
+          variant: AppButtonVariant.text,
           onPressed: onPressed,
-          child: const Text(kSeeLatestLabel),
         ),
       ),
     );

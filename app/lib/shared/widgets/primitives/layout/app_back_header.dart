@@ -12,10 +12,13 @@ import 'app_main_column.dart';
 /// conversation header's avatar, name and handle); [title] is then only the
 /// accessible name of the header. [subtitle] puts one muted line under the
 /// title (the viewer's @handle, "3 pending", the plan a People page is
-/// about). [titleTrailing] sits right after the title text on its line (a
+/// about); an empty one keeps its line, unspoken, for text that is still
+/// loading. [titleTrailing] sits right after the title text on its line (a
 /// verified tick; a long title ellipsizes before it). [actions] sit at the
-/// end (an overflow menu); all default to nothing, so existing callers are
-/// unchanged.
+/// end (an overflow menu).
+///
+/// Every pushed page has this one header: 64 dp, a chevron on a phone and an
+/// arrow on wider layouts. As a `Scaffold.appBar` use `AppPageBar`.
 class AppBackHeader extends StatelessWidget {
   const AppBackHeader({
     super.key,
@@ -27,9 +30,9 @@ class AppBackHeader extends StatelessWidget {
     this.subtitle,
     this.titleTrailing,
     this.actions = const [],
-    this.leading,
+    this.showBack = true,
+    this.namesRoute = false,
     this.verticalPadding = AppSpacing.sm,
-    this.dividerColor,
   });
 
   final String title;
@@ -46,11 +49,15 @@ class AppBackHeader extends StatelessWidget {
   final Widget? titleTrailing;
   final List<Widget> actions;
 
-  /// Replaces the back button (a root destination leads with the account
-  /// avatar instead: there is nothing to go back to).
-  final Widget? leading;
+  /// False where there is nothing to go back to: a rail destination, or a
+  /// page beside the list it came from.
+  final bool showBack;
+
+  /// Whether a screen reader announces the page by [title] when it opens.
+  final bool namesRoute;
+
+  /// A conversation's header is taller inside, so it needs less around it.
   final double verticalPadding;
-  final Color? dividerColor;
 
   @override
   Widget build(BuildContext context) {
@@ -75,38 +82,56 @@ class AppBackHeader extends StatelessWidget {
             ),
             child: Row(
               children: [
-                leading ??
-                    IconButton(
-                      tooltip: backTooltip,
-                      icon: Icon(
-                        backIcon ??
-                            (phone ? Icons.chevron_left : Icons.arrow_back),
-                      ),
-                      onPressed: onBack,
+                if (showBack) ...[
+                  IconButton(
+                    tooltip: backTooltip,
+                    icon: Icon(
+                      backIcon ??
+                          (phone ? Icons.chevron_left : Icons.arrow_back),
                     ),
-                const SizedBox(width: AppSpacing.xs),
+                    onPressed: onBack,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ] else
+                  // The row keeps its height without the button's 48 dp.
+                  const SizedBox(
+                    width: AppSpacing.smd,
+                    height: AppSpacing.minTapTarget,
+                  ),
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child:
-                        titleContent ??
-                        (subtitle == null
-                            ? _titleText(titleStyle)
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _titleText(titleStyle),
-                                  Text(
-                                    subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
+                    namesRoute: namesRoute ? true : null,
+                    child: titleContent != null
+                        ? DefaultTextStyle.merge(
+                            style: titleStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            child: titleContent!,
+                          )
+                        : (subtitle == null
+                              ? _titleText(titleStyle)
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _titleText(titleStyle),
+                                    ExcludeSemantics(
+                                      excluding: subtitle.isEmpty,
+                                      child: Text(
+                                        subtitle.isEmpty ? ' ' : subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              )),
+                                  ],
+                                )),
                   ),
                 ),
                 ...actions,
@@ -115,7 +140,7 @@ class AppBackHeader extends StatelessWidget {
           ),
         ),
         // Spans the pane on the tablet layout (the column's bleed).
-        AppFullBleed(child: Divider(height: 1, color: dividerColor)),
+        const AppFullBleed(child: Divider(height: 1)),
       ],
     );
   }

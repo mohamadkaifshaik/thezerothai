@@ -308,9 +308,10 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
             : PlanPreview(beacon: draft),
       ),
       actions: [
-        TextButton(
+        AppPillButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Close'),
         ),
       ],
     ),
@@ -493,9 +494,10 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
                               child: AppEmptyView(
                                 icon: Icons.lock_outline,
                                 title: blocked,
-                                action: TextButton(
+                                action: AppPillButton(
+                                  label: 'Back',
+                                  variant: AppButtonVariant.text,
                                   onPressed: _back,
-                                  child: const Text('Back'),
                                 ),
                               ),
                             )

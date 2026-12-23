@@ -33,7 +33,7 @@ String commonActionErrorMessage(
   AppException error, {
   required String fallback,
   String? quotaNoun,
-  String networkMessage = 'No connection. Check your network and try again.',
+  String networkMessage = kNetworkFailureMessage,
   String degradedMessage =
       'Dzeroth is in a limited mode right now. Please try again shortly.',
   String? emailNotVerifiedMessage,

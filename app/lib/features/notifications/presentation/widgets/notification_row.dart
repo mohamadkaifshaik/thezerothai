@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icons.dart';
@@ -6,11 +5,13 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
+import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/card/post_card.dart'
     show postCardGutterOf;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
@@ -276,16 +277,15 @@ class NotificationRow extends StatelessWidget {
                                     notification.actors.isNotEmpty
                                 // A grouped row: up to 3 of the newest actors,
                                 // overlapped (the stack is not in the mocks).
-                                ? AppAvatarStack(
+                                ? AppFacepile(
                                     key: const ValueKey(
                                       'notification-avatar-stack',
                                     ),
-                                    size: AppAvatarSize.sm,
                                     maxVisible: 3,
                                     total: notification.actors.length,
                                     items: [
                                       for (final a in actors)
-                                        AppAvatarStackItem(
+                                        AppFacepileItem(
                                           url: a.avatarUrl,
                                           name: a.displayName.isEmpty
                                               ? '@${a.handle}'
@@ -423,13 +423,10 @@ class NotificationRow extends StatelessWidget {
 
 String _phoneTime(DateTime time, DateTime now) {
   if (now.difference(time).inHours < 24) return formatRelativeTime(time, now);
-  final local = time.toLocal();
   final today = now.toLocal();
   final yesterday = DateTime(today.year, today.month, today.day - 1);
-  if (DateUtils.isSameDay(local, yesterday)) return 'Yesterday';
-  return local.year == today.year
-      ? DateFormat.MMMd().format(local)
-      : DateFormat.yMMMd().format(local);
+  if (DateUtils.isSameDay(time.toLocal(), yesterday)) return 'Yesterday';
+  return formatDayNear(time, now);
 }
 
 class _PhoneNotificationIcon extends StatelessWidget {

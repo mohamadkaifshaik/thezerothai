@@ -148,8 +148,8 @@ void main() {
       expect(
         env.size.width < 600
             ? tester
-                  .widget<FilledButton>(
-                    find.widgetWithText(FilledButton, 'New List'),
+                  .widget<AppPillButton>(
+                    find.widgetWithText(AppPillButton, 'New List'),
                   )
                   .onPressed
             : tester

@@ -10,8 +10,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -130,24 +133,14 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     required String body,
     required String action,
   }) async {
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: title,
+      message: body,
+      confirmLabel: action,
+      destructive: true,
     );
-    return confirmed == true && mounted;
+    return confirmed && mounted;
   }
 
   Future<void> _decline(pb.Participant p, {required bool block}) async {
@@ -182,22 +175,18 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   }
 
   void _say(String text, {String? retryBlockFor}) =>
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(text),
-            duration: retryBlockFor == null
-                ? const Duration(seconds: 4)
-                : const Duration(seconds: 30),
-            action: retryBlockFor == null
-                ? null
-                : SnackBarAction(
-                    label: 'Retry block',
-                    onPressed: () => _requests?.retryBlock(retryBlockFor),
-                  ),
-          ),
-        );
+      ScaffoldMessenger.of(context).showAppSnack(
+        text,
+        duration: retryBlockFor == null
+            ? const Duration(seconds: 4)
+            : const Duration(seconds: 30),
+        action: retryBlockFor == null
+            ? null
+            : SnackBarAction(
+                label: 'Retry block',
+                onPressed: () => _requests?.retryBlock(retryBlockFor),
+              ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +305,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             child: Column(
               children: [
                 if (phoneOrganiser)
-                  _RequestsHeader(onBack: _back)
+                  AppBackHeader(title: 'Requests', onBack: _back)
                 else ...[
                   AppBackHeader(
                     title: 'People',
@@ -392,7 +381,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// designs' PlanPeople): halves of the row, never cut at large text.
   Widget _requestActions(pb.Participant p, BeaconPeopleCubit requests) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final size = phone ? AppButtonSize.planRequest : AppButtonSize.regular;
     final busy = requests.state.busyUserId != null;
     final busyHere = requests.state.busyUserId == p.user.userId;
     return Row(
@@ -401,7 +389,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Decline',
-            size: size,
             variant: AppButtonVariant.outline,
             onPressed: busy ? null : () => _decline(p, block: false),
           ),
@@ -410,7 +397,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Accept',
-            size: size,
             variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
@@ -466,45 +452,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   );
 }
 
-class _RequestsHeader extends StatelessWidget {
-  const _RequestsHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) => AppBackHeader(
-    title: 'Requests',
-    titleContent: const Text(
-      'Requests',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: AppFonts.body,
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.4,
-      ),
-    ),
-    onBack: onBack,
-    leading: Padding(
-      padding: const EdgeInsetsDirectional.only(start: 2),
-      child: IconButton(
-        tooltip: 'Back',
-        icon: Icon(
-          Icons.chevron_left,
-          size: 22,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        onPressed: onBack,
-      ),
-    ),
-    verticalPadding: 14,
-    dividerColor: Theme.of(context).brightness == Brightness.light
-        ? AppPalette.lightContainerHighest
-        : context.appColors.hairline,
-  );
-}
-
 class _RequestsSummary extends StatelessWidget {
   const _RequestsSummary({
     super.key,
@@ -526,7 +473,7 @@ class _RequestsSummary extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppPalette.navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -537,7 +484,7 @@ class _RequestsSummary extends StatelessWidget {
               'You’re organising',
               style: TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 13,
+                fontSize: AppFontSize.small,
                 height: 16 / 13,
                 color: AppPalette.mutedOnDark,
               ),
@@ -547,7 +494,7 @@ class _RequestsSummary extends StatelessWidget {
               plan.title,
               style: const TextStyle(
                 fontFamily: AppFonts.body,
-                fontSize: 17,
+                fontSize: AppFontSize.title,
                 height: 20 / 17,
                 fontWeight: FontWeight.w800,
                 color: AppPalette.white,
@@ -558,10 +505,7 @@ class _RequestsSummary extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _SummaryChip(
-                  label:
-                      "${DateFormat('EEE d MMM', locale).format(start)} · $time",
-                ),
+                _SummaryChip(label: "${formatWeekday(start)} · $time"),
                 _SummaryChip(
                   label: '$goingCount/${plan.openSpots + 1} going',
                   highlighted: true,
@@ -585,7 +529,7 @@ class _SummaryChip extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: highlighted ? AppPalette.phoneNavSelection : AppPalette.navy2,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -593,7 +537,7 @@ class _SummaryChip extends StatelessWidget {
         label,
         style: TextStyle(
           fontFamily: AppFonts.body,
-          fontSize: 13,
+          fontSize: AppFontSize.small,
           height: 16 / 13,
           fontWeight: highlighted ? FontWeight.w700 : FontWeight.w600,
           color: highlighted ? AppPalette.tealElectric : AppPalette.white,
@@ -629,7 +573,7 @@ class _NoRequests extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppFonts.body,
-              fontSize: 14,
+              fontSize: AppFontSize.label,
               color: colors.onSurfaceVariant,
             ),
           ),
@@ -724,17 +668,12 @@ class _List extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: state.loadingMore
-                      ? const Center(
-                          child: SizedBox(
-                            width: AppIconSize.lg,
-                            height: AppIconSize.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
+                      ? const Center(child: AppSpinner(size: AppIconSize.lg))
                       : Center(
-                          child: TextButton(
+                          child: AppPillButton(
+                            label: 'Load more',
+                            variant: AppButtonVariant.text,
                             onPressed: cubit.loadMore,
-                            child: const Text('Load more'),
                           ),
                         ),
                 ),

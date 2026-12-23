@@ -35,6 +35,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/fakes/fake_drafts_repository.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
@@ -243,7 +245,7 @@ void main() {
       final r = await start(tester, flags, over, size: const Size(1024, 768));
       unawaited(r.router.push(AppRouter.composePath));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Drafts'));
       await tester.pumpAndSettle();
       expect(find.byType(DraftsScreen), findsOneWidget);
       expect(shellAroundDrafts(), findsNothing);
@@ -372,7 +374,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Drafts'));
     await tester.pumpAndSettle();
     expect(find.byType(DraftsScreen), findsOneWidget);
     // The text typed before opening the list is kept and listed.
@@ -383,7 +385,7 @@ void main() {
     expect(find.byType(ComposerScreen), findsOneWidget);
     expect(find.text('in progress'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Drafts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('saved earlier'));
     await tester.pumpAndSettle();

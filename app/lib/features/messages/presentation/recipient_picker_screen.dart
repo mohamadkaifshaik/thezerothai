@@ -15,6 +15,8 @@ import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -129,7 +131,7 @@ class RecipientPickerDialog extends StatelessWidget {
           host?.dialogInsets(context, maxWidth: AppLayout.mainColumnMaxWidth) ??
           const EdgeInsets.all(AppSpacing.lg),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
@@ -485,14 +487,24 @@ class _PickerViewState extends State<_PickerView> {
   }
 
   List<Widget> _search() => [
-    _ToField(
-      dialog: widget.dialog,
-      controller: _controller,
-      onChanged: _picker.queryChanged,
-      onClear: () {
-        _controller.clear();
-        _picker.queryChanged('');
-      },
+    Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        widget.dialog
+            ? AppPickerLayout.dialogGutter
+            : AppPickerLayout.phoneGutter,
+        widget.dialog ? 0 : AppPickerLayout.phoneSearchTop,
+        widget.dialog
+            ? AppPickerLayout.dialogGutter
+            : AppPickerLayout.phoneGutter,
+        widget.dialog ? AppSpacing.sm : AppPickerLayout.phoneSearchBottom,
+      ),
+      child: AppSearchBox(
+        key: kRecipientFieldKey,
+        controller: _controller,
+        autofocus: true,
+        hint: 'Search people or type a handle',
+        onChanged: _picker.queryChanged,
+      ),
     ),
     const _ResolveError(),
   ];
@@ -738,118 +750,6 @@ bool _matches(common.AuthorSnapshot user, String query) =>
     user.handle.toLowerCase().contains(query) ||
     user.displayName.toLowerCase().contains(query);
 
-/// The search pill. Phone: the raised white pill with a search glyph
-/// (dzeroth-mobile RecipientPicker). Dialog: the flat outlined pill that
-/// leads with "To:" and rings in the accent while focused (dz.css
-/// `.search.on`).
-class _ToField extends StatelessWidget {
-  const _ToField({
-    required this.dialog,
-    required this.controller,
-    required this.onChanged,
-    required this.onClear,
-  });
-
-  final bool dialog;
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-
-  static OutlineInputBorder _pill(Color color, [double width = 1]) =>
-      OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        borderSide: BorderSide(color: color, width: width),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final muted = scheme.onSurfaceVariant;
-    final gutter = dialog
-        ? AppPickerLayout.dialogGutter
-        : AppPickerLayout.phoneGutter;
-    final raisedFill = theme.brightness == Brightness.dark
-        ? scheme.surfaceContainerHigh
-        : AppPalette.white;
-    final field = TextField(
-      key: kRecipientFieldKey,
-      controller: controller,
-      autofocus: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      textInputAction: TextInputAction.search,
-      keyboardType: TextInputType.text,
-      style: theme.textTheme.bodyLarge,
-      onChanged: onChanged,
-      decoration: InputDecoration(
-        hintText: 'Search people or type a handle',
-        hintStyle: theme.textTheme.bodyLarge?.copyWith(color: muted),
-        isDense: true,
-        filled: !dialog,
-        fillColor: dialog ? null : raisedFill,
-        prefixIcon: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppSpacing.md,
-            end: AppSpacing.sm,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.search, size: AppIconSize.md, color: muted),
-              if (dialog) ...[
-                const SizedBox(width: AppSpacing.sm),
-                ExcludeSemantics(
-                  child: Text(
-                    'To:',
-                    style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(
-          minHeight: AppPickerLayout.searchHeight,
-        ),
-        suffixIcon: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: 'Clear',
-                  icon: const Icon(Icons.close, size: AppIconSize.md),
-                  onPressed: onClear,
-                ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
-        border: _pill(scheme.outlineVariant),
-        enabledBorder: _pill(scheme.outlineVariant),
-        focusedBorder: dialog
-            ? _pill(AppPalette.teal, AppSize.componentBorder)
-            : _pill(scheme.outlineVariant),
-      ),
-    );
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        gutter,
-        dialog ? 0 : AppPickerLayout.phoneSearchTop,
-        gutter,
-        dialog ? AppSpacing.sm : AppPickerLayout.phoneSearchBottom,
-      ),
-      child: dialog
-          ? field
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                boxShadow: AppShadows.searchRaised,
-              ),
-              child: field,
-            ),
-    );
-  }
-}
-
 /// "Suggested" over the people: the phone's display title (w800), the
 /// dialog's uppercase muted label (dz.css `.sect`). Announced as a header.
 class _SuggestedHeader extends StatelessWidget {
@@ -1015,17 +915,6 @@ class _PickerRow extends StatelessWidget {
         // (dz.css `.row`), open on a phone.
         child: UserListRow(
           item: item,
-          avatarRadius: AppSize.avatarRow / 2,
-          avatarGap: AppPickerLayout.rowGap,
-          horizontalInset: dialog
-              ? AppPickerLayout.dialogGutter
-              : AppPickerLayout.phoneGutter,
-          verticalInset: AppPickerLayout.rowPaddingV,
-          handleStyle: TextStyle(
-            fontSize: dialog
-                ? AppPickerLayout.dialogHandleSize
-                : AppPickerLayout.phoneHandleSize,
-          ),
           showDivider: dialog,
           subtitle: subtitle,
           trailing: trailing,
@@ -1115,12 +1004,7 @@ class _HandleRow extends StatelessWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
-                    if (busy)
-                      const SizedBox(
-                        width: AppIconSize.md,
-                        height: AppIconSize.md,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    if (busy) const AppSpinner(),
                   ],
                 ),
               ),

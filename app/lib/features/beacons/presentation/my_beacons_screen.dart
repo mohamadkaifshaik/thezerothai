@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -12,6 +11,7 @@ import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -163,47 +163,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 );
                 return Column(
                   children: [
-                    AppBackHeader(
-                      title: 'My plans',
-                      onBack: _back,
-                      verticalPadding: wide ? AppSpacing.sm : 14,
-                      dividerColor: !wide && light
-                          ? AppPalette.lightContainerHighest
-                          : null,
-                      titleContent: wide
-                          ? null
-                          : Text(
-                              'My plans',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.dzTitle(Theme.of(context))
-                                  .copyWith(
-                                    fontVariations: const [
-                                      FontVariation(
-                                        'opsz',
-                                        AppTypeTokens.opszText,
-                                      ),
-                                    ],
-                                  ),
-                            ),
-                      leading: wide
-                          ? null
-                          : SizedBox(
-                              width: 50,
-                              height: 48,
-                              child: IconButton(
-                                tooltip: 'Back',
-                                onPressed: _back,
-                                icon: DzIcon(
-                                  DzIcons.back,
-                                  size: 22,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                ),
-                              ),
-                            ),
-                    ),
+                    AppBackHeader(title: 'My plans', onBack: _back),
                     if (wide) ...[
                       roles,
                       tabs,
@@ -303,16 +263,11 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: state.loadingMore
-                      ? const Center(
-                          child: SizedBox(
-                            width: AppIconSize.lg,
-                            height: AppIconSize.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : TextButton(
+                      ? const Center(child: AppSpinner(size: AppIconSize.lg))
+                      : AppPillButton(
+                          label: 'Load more',
+                          variant: AppButtonVariant.text,
                           onPressed: _cubit.loadMore,
-                          child: const Text('Load more'),
                         ),
                 );
               }

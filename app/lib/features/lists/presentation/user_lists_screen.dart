@@ -67,13 +67,8 @@ class _UserListsScreenState extends State<UserListsScreen> {
             children: [
               AppBackHeader(
                 title: 'Lists',
-                titleContent: ListsHeaderTitle(
-                  title: 'Lists',
-                  subtitle: handle == null || handle.isEmpty
-                      ? null
-                      : '@$handle',
-                ),
                 onBack: _back,
+                subtitle: handle == null || handle.isEmpty ? null : '@$handle',
               ),
               Expanded(
                 child: BlocBuilder<ListsCubit, ListsState>(

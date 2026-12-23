@@ -1,19 +1,18 @@
-import 'dart:ui' as ui show lerpDouble;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
-import '../../../../../core/icons/dz_icon.dart';
-import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../../../core/telemetry/analytics_event.dart';
 import '../../../../../core/telemetry/usage_reporter.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/format/view_count.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -70,12 +69,8 @@ class AppSearchField extends StatefulWidget {
     this.initialText = '',
     this.hintText = 'Search',
     this.debounce = kSuggestionsDebounce,
-    this.raised = false,
-    this.phoneResults = false,
-    this.phoneExplore = false,
     this.focusNode,
     this.onFocusChanged,
-    this.touchPadding = 0,
   });
 
   final SearchSubmitted? onSubmitted;
@@ -88,29 +83,8 @@ class AppSearchField extends StatefulWidget {
   final String hintText;
   final Duration debounce;
 
-  /// The filled Explore search pill.
-  final bool raised;
-
-  /// The compact, filled pill in the phone results header.
-  final bool phoneResults;
-  final bool phoneExplore;
   final FocusNode? focusNode;
   final ValueChanged<bool>? onFocusChanged;
-
-  /// Clear space above and below the drawn pill that is still the field's:
-  /// its touch target and its semantic bounds. The pill is drawn that much
-  /// shorter than the field's box (the phone Explore header's 44 dp pill in a
-  /// 48 dp target).
-  final double touchPadding;
-
-  /// The fill of the 44 dp search pill (Explore, the Messages inbox): the
-  /// light container on light, the raised container on dark.
-  static Color pillFill(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHigh
-        : AppPalette.lightContainerHigh;
-  }
 
   @override
   State<AppSearchField> createState() => _AppSearchFieldState();
@@ -299,13 +273,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
     );
     if (!enabled) return const SizedBox.shrink();
     final cubit = _ensureCubit();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final compact = widget.phoneResults || widget.phoneExplore;
-    final filled = widget.raised || compact;
-    final lightResults =
-        widget.phoneResults && theme.brightness == Brightness.light;
-    final colors = context.appColors;
     return BlocProvider.value(
       value: cubit,
       child: LayoutBuilder(
@@ -341,95 +308,15 @@ class _AppSearchFieldState extends State<AppSearchField> {
                         cubit.textChanged(t);
                       },
                       onSubmitted: _onSubmittedByKeyboard,
-                      style: compact
-                          ? theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: widget.phoneExplore ? 15 : 16,
-                              height: widget.phoneExplore ? 1.2 : 1.25,
-                              letterSpacing: 0,
-                              color: lightResults
-                                  ? AppPostDetail.inkLight
-                                  : null,
-                            )
-                          : theme.textTheme.bodyLarge,
-                      decoration: InputDecoration(
-                        hintText: widget.hintText,
-                        hintStyle: widget.phoneExplore
-                            ? TextStyle(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w400,
-                              )
-                            : null,
-                        isDense: true,
-                        filled: filled,
-                        fillColor: lightResults
-                            ? AppPostDetail.repliesBackgroundLight
-                            : filled
-                            ? AppSearchField.pillFill(context)
-                            : null,
-                        prefixIcon: compact
-                            ? Padding(
-                                padding: EdgeInsetsDirectional.only(
-                                  start: 14,
-                                  end: widget.phoneExplore ? 4 : 6,
-                                ),
-                                child: Center(
-                                  widthFactor: 1,
-                                  child: DzIcon(
-                                    DzIcons.search,
-                                    size: 18,
-                                    strokeWidth: 2,
-                                    color: lightResults
-                                        ? AppPostDetail.mutedLight
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              )
-                            : Icon(
-                                Icons.search,
-                                size: AppIconSize.md,
-                                color: colors.secondaryOnRaised,
-                              ),
-                        prefixIconConstraints: BoxConstraints(
-                          minWidth: widget.phoneExplore
-                              ? 36
-                              : compact
-                              ? 38
-                              : AppSpacing.xxl,
-                          minHeight: compact ? 44 : AppSpacing.xxl,
-                        ),
-                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      style: AppSearchBox.textStyle(context),
+                      decoration: AppSearchBox.decoration(
+                        context,
+                        hint: widget.hintText,
+                        suffix: ValueListenableBuilder<TextEditingValue>(
                           valueListenable: _text,
                           builder: (context, value, _) => value.text.isEmpty
                               ? const SizedBox.shrink()
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  style: compact
-                                      ? IconButton.styleFrom(
-                                          fixedSize: const Size(48, 44),
-                                          minimumSize: const Size(48, 44),
-                                          padding: EdgeInsets.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        )
-                                      : null,
-                                  icon: compact
-                                      ? DzIcon(
-                                          DzIcons.close,
-                                          size: 16,
-                                          strokeWidth: 2.4,
-                                          color: lightResults
-                                              ? AppPalette.notificationReplyInk
-                                              : scheme.onSurface,
-                                        )
-                                      : const Icon(Icons.cancel, size: 20),
-                                  constraints: BoxConstraints(
-                                    minWidth: compact
-                                        ? 48
-                                        : AppSpacing.minTapTarget,
-                                    minHeight: compact
-                                        ? 44
-                                        : AppSpacing.minTapTarget,
-                                  ),
+                              : AppSearchClear(
                                   onPressed: () {
                                     _text.clear();
                                     _active = -1;
@@ -437,24 +324,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
                                     _focus.requestFocus();
                                   },
                                 ),
-                        ),
-                        suffixIconConstraints: compact
-                            ? const BoxConstraints(minWidth: 48)
-                            : null,
-                        border: _pillBorder(
-                          filled ? Colors.transparent : scheme.outlineVariant,
-                          widget.touchPadding,
-                        ),
-                        enabledBorder: _pillBorder(
-                          filled ? Colors.transparent : scheme.outlineVariant,
-                          widget.touchPadding,
-                        ),
-                        focusedBorder: _pillBorder(
-                          scheme.primary,
-                          widget.touchPadding,
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          vertical: widget.phoneExplore ? 0 : AppSpacing.smd,
                         ),
                       ),
                     ),
@@ -468,18 +337,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
     );
   }
 
-  static OutlineInputBorder _pillBorder(Color color, double inset) {
-    final radius = BorderRadius.circular(AppRadius.pill);
-    final side = BorderSide(color: color);
-    return inset <= 0
-        ? OutlineInputBorder(borderRadius: radius, borderSide: side)
-        : _InsetPillBorder(
-            inset: inset,
-            borderRadius: radius,
-            borderSide: side,
-          );
-  }
-
   Widget _panel(SearchSuggestionsCubit cubit) {
     final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
     final width = box?.size.width ?? AppSize.sideColumn;
@@ -491,7 +348,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
         link: _link,
         showWhenUnlinked: false,
         // Under the drawn pill, not under the clear space around it.
-        offset: Offset(0, height - widget.touchPadding + AppSpacing.xs),
+        offset: Offset(
+          0,
+          height - AppSearchBox.touchPadding(context) + AppSpacing.xs,
+        ),
         child: TextFieldTapRegion(
           child: SizedBox(
             width: width,
@@ -511,114 +371,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
       ),
     );
   }
-}
-
-/// An [OutlineInputBorder] drawn (outline and fill) [inset] dp inside the
-/// top and bottom of the field's box, so the box is a taller touch target
-/// than the pill it shows.
-class _InsetPillBorder extends OutlineInputBorder {
-  const _InsetPillBorder({
-    required this.inset,
-    super.borderSide,
-    super.borderRadius,
-  });
-
-  final double inset;
-
-  Rect _drawn(Rect rect) => Rect.fromLTRB(
-    rect.left,
-    rect.top + inset,
-    rect.right,
-    rect.bottom - inset,
-  );
-
-  @override
-  _InsetPillBorder copyWith({
-    BorderSide? borderSide,
-    BorderRadius? borderRadius,
-    double? gapPadding,
-  }) => _InsetPillBorder(
-    inset: inset,
-    borderSide: borderSide ?? this.borderSide,
-    borderRadius: borderRadius ?? this.borderRadius,
-  );
-
-  @override
-  _InsetPillBorder scale(double t) => _InsetPillBorder(
-    inset: inset * t,
-    borderSide: borderSide.scale(t),
-    borderRadius: borderRadius * t,
-  );
-
-  // Between the enabled and the focused border the inset stays.
-  @override
-  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
-    if (a is _InsetPillBorder) {
-      return _InsetPillBorder(
-        inset: ui.lerpDouble(a.inset, inset, t)!,
-        borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
-        borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
-      );
-    }
-    return super.lerpFrom(a, t);
-  }
-
-  @override
-  ShapeBorder? lerpTo(ShapeBorder? b, double t) {
-    if (b is _InsetPillBorder) {
-      return _InsetPillBorder(
-        inset: ui.lerpDouble(inset, b.inset, t)!,
-        borderSide: BorderSide.lerp(borderSide, b.borderSide, t),
-        borderRadius: BorderRadius.lerp(borderRadius, b.borderRadius, t)!,
-      );
-    }
-    return super.lerpTo(b, t);
-  }
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      super.getInnerPath(_drawn(rect), textDirection: textDirection);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      super.getOuterPath(_drawn(rect), textDirection: textDirection);
-
-  @override
-  void paintInterior(
-    Canvas canvas,
-    Rect rect,
-    Paint paint, {
-    TextDirection? textDirection,
-  }) => super.paintInterior(
-    canvas,
-    _drawn(rect),
-    paint,
-    textDirection: textDirection,
-  );
-
-  @override
-  void paint(
-    Canvas canvas,
-    Rect rect, {
-    double? gapStart,
-    double gapExtent = 0.0,
-    double gapPercentage = 0.0,
-    TextDirection? textDirection,
-  }) => super.paint(
-    canvas,
-    _drawn(rect),
-    gapStart: gapStart,
-    gapExtent: gapExtent,
-    gapPercentage: gapPercentage,
-    textDirection: textDirection,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      other is _InsetPillBorder && other.inset == inset && super == other;
-
-  @override
-  int get hashCode => Object.hash(super.hashCode, inset);
 }
 
 class _Panel extends StatelessWidget {
@@ -714,19 +466,11 @@ class _Panel extends StatelessWidget {
             ),
           ),
           Flexible(
-            child: TextButton(
+            child: AppPillButton(
+              label: 'Clear all',
+              variant: AppButtonVariant.text,
+              singleLine: true,
               onPressed: onClearAll,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(
-                  AppSpacing.minTapTarget,
-                  AppSpacing.minTapTarget,
-                ),
-              ),
-              child: const Text(
-                'Clear all',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
             ),
           ),
         ],
@@ -863,13 +607,9 @@ class _Panel extends StatelessWidget {
                   ),
                 ),
                 if (e.kind == _Kind.recent)
-                  IconButton(
+                  AppIconButton(
+                    icon: Icons.close,
                     tooltip: 'Remove ${e.value}',
-                    icon: const Icon(Icons.close, size: 20),
-                    constraints: const BoxConstraints(
-                      minWidth: AppSpacing.minTapTarget,
-                      minHeight: AppSpacing.minTapTarget,
-                    ),
                     onPressed: () => onRemove(e.value),
                   )
                 else
@@ -882,8 +622,7 @@ class _Panel extends StatelessWidget {
     );
   }
 
-  static String _postsText(int n) =>
-      n == 1 ? '1 post' : '${NumberFormat.compact().format(n)} posts';
+  static String _postsText(int n) => postsCountText(n);
 }
 
 class _LeadIcon extends StatelessWidget {

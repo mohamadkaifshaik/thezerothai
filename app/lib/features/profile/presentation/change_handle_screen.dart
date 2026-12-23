@@ -9,8 +9,10 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/format/coarse_wait.dart';
 import '../../../shared/widgets/primitives/display/app_accent_headline.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../onboarding/data/identity_repository.dart';
@@ -84,28 +86,16 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
 
   Future<void> _confirmAndSave(BuildContext context, String handle) async {
     final cubit = context.read<ChangeHandleCubit>();
-    final confirmed = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Change your handle to @$handle?'),
-        content: const Text(
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: 'Change your handle to @$handle?',
+      message:
           "You won't be able to change it again for 7 days. Links to your "
           'old handle stop working. Only you can take it back for 14 days, '
           'then it becomes available to other people.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Change handle'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Change handle',
     );
-    if (confirmed == true) await cubit.save();
+    if (confirmed) await cubit.save();
   }
 
   void _leave(BuildContext context) {
@@ -131,9 +121,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     }
     final error = state.error;
     if (error == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(changeHandleErrorMessage(error))));
+    showAppSnack(context, changeHandleErrorMessage(error));
     if (error is FeatureDisabledException) {
       context.read<OnboardingBloc>().add(const OnboardingRefreshRequested());
     }
@@ -189,7 +177,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
                 )
               : AppFormPage(
                   title: 'Change handle',
-                  leading: BackButton(onPressed: onLeave),
+                  onBack: onLeave,
                   eyebrow: 'CURRENT · @${widget.currentHandle}',
                   headlineLead: 'Pick a new ',
                   headlineAccent: 'handle',
@@ -280,11 +268,7 @@ class _StatusIcon extends StatelessWidget {
         label: 'Checking availability',
         child: const Padding(
           padding: EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-          child: SizedBox(
-            width: AppIconSize.sm,
-            height: AppIconSize.sm,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+          child: AppSpinner(size: AppIconSize.sm),
         ),
       ),
       HandleCheckStatus.available => Semantics(

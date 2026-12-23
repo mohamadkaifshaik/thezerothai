@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/messaging_feature_gate.dart';
 import 'bloc/conversations_cubit.dart';
 import 'bloc/conversations_session.dart';
@@ -252,10 +253,12 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
                 const Text(kSelectAConversation, textAlign: TextAlign.center),
                 if (onNewMessage != null) ...[
                   const SizedBox(height: AppSpacing.md),
-                  FilledButton.icon(
+                  AppPillButton(
+                    label: kNewMessageLabel,
+                    icon: Icons.edit_outlined,
+                    variant: AppButtonVariant.navy,
+                    stretch: true,
                     onPressed: onNewMessage,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text(kNewMessageLabel),
                   ),
                 ],
               ],

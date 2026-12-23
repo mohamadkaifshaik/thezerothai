@@ -191,10 +191,9 @@ void main() {
       expect(widget.style, FollowPillStyle.outlined);
       expect(widget.onDark, isTrue);
       final pin = tester.getRect(
-        _inPage(find.widgetWithText(OutlinedButton, 'Pin to Home')),
+        _inPage(find.widgetWithText(AppPillButton, 'Pin to Home')),
       );
-      // Drawn 44 dp, in a 48 dp target.
-      expect(pin.height, 48);
+      expect(pin.height, greaterThanOrEqualTo(48));
       expect(tester.getRect(pill).left, greaterThan(pin.right));
     });
 
@@ -377,14 +376,14 @@ void main() {
 
   group('CommunityMembers', () {
     for (final w in _widths.where((w) => w >= 600)) {
-      testWidgets('$w: the name under "Members" is 12 w600; badges are the '
-          'teal tint; avatars are 44 dp', (tester) async {
+      testWidgets('$w: the name under "Members" is 13 w500; badges are the '
+          'teal tint; avatars are 40 dp', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_OWNER;
         await rig.pump(tester, location: _members, width: w);
         final sub = _styleOf(tester, _inPage(find.text('Chess club')));
-        expect(sub.fontSize, 12);
-        expect(sub.fontWeight, FontWeight.w600);
+        expect(sub.fontSize, 13);
+        expect(sub.fontWeight, FontWeight.w500);
         final pills = tester.widgetList<AppStatusPill>(
           _inPage(find.byType(AppStatusPill)),
         );
@@ -393,7 +392,7 @@ void main() {
           expect(p.tone, AppStatusTone.info);
         }
         final avatar = _inPage(find.byType(AppAvatar)).first;
-        expect(tester.getSize(avatar), const Size.square(44));
+        expect(tester.getSize(avatar), const Size.square(40));
       });
     }
 
@@ -419,7 +418,7 @@ void main() {
       });
     }
 
-    testWidgets('rows start 20 dp in (RTL: from the right)', (tester) async {
+    testWidgets('rows start 16 dp in (RTL: from the right)', (tester) async {
       for (final dir in TextDirection.values) {
         final rig = CommunitiesTabletRig();
         await rig.pump(
@@ -431,9 +430,9 @@ void main() {
         final page = tester.getRect(findCommunitiesPage());
         final avatar = tester.getRect(_inPage(find.byType(AppAvatar)).first);
         if (dir == TextDirection.ltr) {
-          expect(avatar.left - page.left, 20);
+          expect(avatar.left - page.left, 16);
         } else {
-          expect(page.right - avatar.right, 20);
+          expect(page.right - avatar.right, 16);
         }
       }
     });
@@ -491,6 +490,7 @@ void main() {
         'button, holding its two fields', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: AppRouter.communityNewPath, width: 360);
+      await tester.ensureVisible(_inPage(find.text('Add a rule')));
       await tester.tap(_inPage(find.text('Add a rule')));
       await tester.pumpAndSettle();
       final card = _inPage(find.byType(AppCard));
@@ -522,7 +522,7 @@ void main() {
       await tester.pumpAndSettle();
       // No pane at any tablet width: the preview is the dialog behind the
       // header action.
-      await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
       await tester.pumpAndSettle();
       Finder inDialog(Finder f) =>
           find.descendant(of: find.byType(Dialog), matching: f);
@@ -551,6 +551,7 @@ void main() {
           width: 360,
           textDirection: dir,
         );
+        await tester.ensureVisible(_inPage(find.text('Add a rule')));
         await tester.tap(_inPage(find.text('Add a rule')));
         await tester.pumpAndSettle();
         final card = tester.getRect(_inPage(find.byType(AppCard)));

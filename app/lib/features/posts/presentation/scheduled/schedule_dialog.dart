@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../domain/schedule_rules.dart';
 import 'schedule_dialog_cubit.dart';
@@ -481,14 +482,13 @@ class _LinkButton extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        child: TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: color,
-            minimumSize: const Size(0, AppSpacing.minTapTarget),
-          ),
+        child: AppPillButton(
+          label: label,
+          icon: icon,
+          variant: color == Theme.of(context).colorScheme.error
+              ? AppButtonVariant.dangerText
+              : AppButtonVariant.text,
           onPressed: onPressed,
-          icon: Icon(icon, size: AppIconSize.md),
-          label: Text(label),
         ),
       ),
     );

@@ -21,6 +21,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'looks/plans_look_test.dart':
+      'the plans start in 2099, so they are ahead of the real clock; the '
+      'cards only print the date',
+  'looks/posts_look_test.dart':
+      'the posts are from 2020, so a post is always old enough to print the '
+      'full date',
+  'looks/profile_look_test.dart':
+      'the created time is only formatted into "Joined March 2026"; nothing '
+      'compares it with the real clock',
   'features/messages/presentation/history/message_backup_sheet_test.dart':
       'the date of a backup, only shown (also in the goldens); the sheet has '
       'no clock',
@@ -88,6 +97,9 @@ const Map<String, String> _allowlist = {
   'core/router/shells/shells_copy_guard_test.dart':
       'the date is a sample string the copy guard must reject, matched by a '
       'regex and never parsed or compared with the clock',
+  'shared/format/calendar_day_test.dart':
+      'now is a parameter of every call that compares; the real clock is not '
+      'read',
   'shared/format/joined_date_test.dart':
       'the dates are only formatted to a month name; the real clock is not '
       'read',

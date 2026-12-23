@@ -34,34 +34,11 @@ const TextStyle kNavyHeroTitleStyle = TextStyle(
 const TextStyle kNavyHeroMetadataStyle = TextStyle(
   fontFamily: AppFonts.body,
   color: AppPalette.mutedOnDark,
-  fontSize: 14,
+  fontSize: AppFontSize.label,
   fontWeight: FontWeight.w400,
   height: 17 / 14,
   letterSpacing: 0,
 );
-
-/// The phone hero's 44 dp stadium buttons (Pin to Home, Edit), each in a
-/// 48 dp tap target: outlined white, or [selected] filled electric teal on
-/// navy text.
-ButtonStyle navyHeroActionStyle({bool selected = false}) =>
-    OutlinedButton.styleFrom(
-      foregroundColor: selected ? AppPalette.navy : AppPalette.white,
-      backgroundColor: selected ? AppPalette.tealElectric : Colors.transparent,
-      disabledForegroundColor: selected
-          ? AppPalette.navy
-          : AppPalette.mutedOnDark,
-      disabledBackgroundColor: selected ? AppPalette.tealElectric : null,
-      side: BorderSide(
-        color: selected ? AppPalette.tealElectric : AppPalette.white40,
-        width: 1,
-      ),
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      visualDensity: VisualDensity.standard,
-      shape: const StadiumBorder(),
-      textStyle: kNavyHeroMetadataStyle.copyWith(fontWeight: FontWeight.w700),
-    );
 
 /// "N Members": a bold white count and a muted noun, in the metadata style.
 class NavyHeroStat extends StatelessWidget {

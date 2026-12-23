@@ -11,6 +11,7 @@ import '../../../features/graph/presentation/bloc/relationship_cubit.dart';
 import '../../../features/graph/presentation/bloc/relationship_state.dart';
 import '../../../features/graph/presentation/graph_error_messages.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../primitives/feedback/app_snack.dart';
 import 'cancel_follow_request_dialog.dart';
 import 'follow_pill.dart';
 
@@ -91,11 +92,7 @@ class FollowButton extends StatelessWidget {
           onGone();
           return;
         }
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(relationshipErrorMessage(error))),
-          );
+        showAppSnack(context, relationshipErrorMessage(error));
       },
       builder: (context, state) {
         final cubit = context.read<RelationshipCubit>();

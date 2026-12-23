@@ -4,7 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import 'list_row_skeleton.dart';
 import '../../data/lists_repository.dart';
@@ -77,10 +79,11 @@ class AddToListsSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                TextButton(
+                AppPillButton(
+                  label: 'Done',
+                  variant: AppButtonVariant.text,
                   onPressed: () =>
                       Navigator.of(context).pop(AddToListsResult.done),
-                  child: const Text('Done'),
                 ),
               ],
             ),
@@ -141,10 +144,12 @@ class AddToListsSheet extends StatelessWidget {
             icon: Icons.list_alt_outlined,
             title: 'No Lists yet',
             subtitle: 'Create a List first, then add people to it.',
-            action: FilledButton(
+            action: AppPillButton(
+              label: 'Create a List',
+              variant: AppButtonVariant.navy,
+              stretch: true,
               onPressed: () =>
                   Navigator.of(context).pop(AddToListsResult.createList),
-              child: const Text('Create a List'),
             ),
           );
         }
@@ -185,11 +190,7 @@ class _RowBox extends StatelessWidget {
       height: AppSpacing.minTapTarget,
       child: Center(
         child: busy
-            ? const SizedBox(
-                width: AppIconSize.md,
-                height: AppIconSize.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+            ? const AppSpinner()
             : ExcludeSemantics(
                 child: IgnorePointer(
                   child: Checkbox(value: checked, onChanged: (_) {}),

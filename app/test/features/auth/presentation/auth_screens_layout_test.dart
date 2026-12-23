@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -206,7 +207,7 @@ void main() {
               );
               expect(
                 find.widgetWithText(
-                  TextButton,
+                  AppPillButton,
                   phoneSignIn ? phoneSwitch : copy.switchAction,
                 ),
                 findsOneWidget,
@@ -268,10 +269,10 @@ void main() {
       final lastField = tester.getRect(find.byType(TextFormField).last);
       expect(button.top, greaterThan(lastField.bottom));
       if (!signup) {
-        expect(tester.getSize(find.byType(AppBar)).height, 77);
+        expect(tester.getSize(find.byType(AppBackHeader)).height, 65);
         // 52 dp of field plus the reserved error line under it.
         expect(lastField.height, 74);
-        expect(button.height, 54);
+        expect(button.height, 52);
         expect(
           tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
           50,
@@ -384,7 +385,7 @@ void main() {
         }
         expect(
           tester
-              .widget<TextButton>(find.widgetWithText(TextButton, phoneSwitch))
+              .widget<AppPillButton>(find.widgetWithText(AppPillButton, phoneSwitch))
               .onPressed,
           isNull,
         );
@@ -573,12 +574,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final toSignUp = find.widgetWithText(TextButton, 'Create an account');
+        final toSignUp = find.widgetWithText(AppPillButton, 'Create an account');
         await tester.ensureVisible(toSignUp);
         await tester.tap(toSignUp);
         await tester.pumpAndSettle();
         expect(find.text('A plan starts here.'), findsOneWidget);
-        final toSignIn = find.widgetWithText(TextButton, 'Sign in');
+        final toSignIn = find.widgetWithText(AppPillButton, 'Sign in');
         await tester.ensureVisible(toSignIn);
         await tester.tap(toSignIn);
         await tester.pumpAndSettle();
@@ -692,7 +693,7 @@ void main() {
     await tester.ensureVisible(find.byTooltip('Appearance'));
     await tester.tap(find.byTooltip('Appearance'));
     await tester.pumpAndSettle();
-    final light = find.widgetWithText(CheckedPopupMenuItem<ThemeMode>, 'Light');
+    final light = find.widgetWithText(PopupMenuItem<ThemeMode>, 'Light');
     await tester.ensureVisible(light);
     await tester.pumpAndSettle();
     await tester.tap(light.hitTestable());
@@ -749,10 +750,10 @@ void main() {
                 );
               }
               expect(
-                find.widgetWithText(TextButton, 'Sign in instead'),
+                find.widgetWithText(AppPillButton, 'Sign in instead'),
                 signup ? findsOneWidget : findsNothing,
               );
-              expect(find.widgetWithText(TextButton, 'Not now'), findsOneWidget);
+              expect(find.widgetWithText(AppPillButton, 'Not now'), findsOneWidget);
               await _capture(
                 tester,
                 'link_${mode}_${brightness.name}_${size.width.toInt()}',
@@ -771,9 +772,9 @@ void main() {
             linkPending: true,
           ),
         );
-        final notNow = find.widgetWithText(TextButton, 'Not now');
+        final notNow = find.widgetWithText(AppPillButton, 'Not now');
         await tester.ensureVisible(notNow);
-        tester.widget<TextButton>(notNow).onPressed!();
+        tester.widget<AppPillButton>(notNow).onPressed!();
         verify(() => bloc.add(const AuthPendingLinkDismissed())).called(1);
       });
     }

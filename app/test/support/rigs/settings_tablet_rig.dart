@@ -48,6 +48,7 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -236,10 +237,7 @@ class SettingsTabletRig {
 
     Widget stubLeaf(String path) => Builder(
       builder: (context) => Scaffold(
-        appBar: AppBar(
-          leading: settingsUpButton(context, settingsUpLocation(path)),
-          title: Text('leaf $path'),
-        ),
+        appBar: AppPageBar(title: 'leaf $path', onBack: () => leaveSettingsLeaf(context, path),),
         body: ListView(children: [TextField(key: stubLeafField(path))]),
       ),
     );

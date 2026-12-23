@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/overlays/app_image_viewer.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 
@@ -43,7 +45,6 @@ abstract final class ChatImageCopy {
   static const sending = 'Sending photo…';
   static const failed = "Couldn't send the photo. Try again.";
   static const unsupported = "Can't use this photo.";
-  static const encryptedOnly = kPhotosEncryptedOnly;
   static const expired = 'Photo no longer available';
   static const damaged = "Couldn't load photo";
   static const label = 'Photo';
@@ -193,7 +194,11 @@ class _ChatImageViewState extends State<ChatImageView> {
       PageRouteBuilder<void>(
         opaque: false,
         barrierColor: AppColors.photoBackground,
-        pageBuilder: (_, _, _) => ChatImageViewer(bytes: bytes),
+        pageBuilder: (_, _, _) => AppImageViewer(
+          bytes: bytes,
+          semanticLabel: ChatImageCopy.label,
+          closeTooltip: ChatImageCopy.close,
+        ),
       ),
     );
   }
@@ -241,10 +246,7 @@ class _ChatImageViewState extends State<ChatImageView> {
             child: !_loading && _error == null
                 ? _TapToView(onTap: _load)
                 : _error == null
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AppSpinner(size: AppIconSize.lg)
                 : Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Text(
@@ -270,49 +272,9 @@ class _ChatImageViewState extends State<ChatImageView> {
         child: GestureDetector(
           onTap: bytes != null ? _openFull : (_canRetry ? _load : null),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.tile),
             child: SizedBox(width: box.width, height: box.height, child: child),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A full-screen photo: pinch to zoom, tap Close or swipe back to leave.
-class ChatImageViewer extends StatelessWidget {
-  const ChatImageViewer({super.key, required this.bytes});
-
-  final Uint8List bytes;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.photoBackground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
-              ),
-            ),
-            PositionedDirectional(
-              top: AppSpacing.sm,
-              start: AppSpacing.sm,
-              child: IconButton(
-                tooltip: ChatImageCopy.close,
-                color: AppColors.onPhotoBackground,
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -353,15 +315,11 @@ class _Uploading extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
-          child: SizedBox.square(
-            dimension: 28,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              // All of it left, the answer has not come: it turns again.
-              value: progress == null || progress! >= 1 ? null : progress,
-              color: AppColors.onPhotoBackground,
-              semanticsLabel: ChatImageCopy.sending,
-            ),
+          child: AppSpinner(
+            size: 28,
+            value: progress == null || progress! >= 1 ? null : progress,
+            color: AppColors.onPhotoBackground,
+            semanticsLabel: ChatImageCopy.sending,
           ),
         ),
       ),

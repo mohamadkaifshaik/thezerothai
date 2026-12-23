@@ -8,6 +8,7 @@ import '../../../features/auth/presentation/request_sign_out.dart';
 import '../../../features/graph/data/graph_repository.dart';
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../router/app_router.dart';
 import '../shell/app_drawer.dart'
@@ -67,9 +68,9 @@ class AppAccountChip extends StatelessWidget {
       onSelected: (action) => _onSelected(context, action, profile.handle),
       itemBuilder: (menuContext) => [
         if (profile.handle.isNotEmpty)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _AccountAction.profile,
-            child: Text('Profile'),
+            child: AppMenuItemRow(icon: Icons.person_outline, label: 'Profile'),
           ),
         if (entryAllowed &&
             !context.read<GraphRepository>().followRequestsUnavailable)
@@ -77,13 +78,16 @@ class AppAccountChip extends StatelessWidget {
             value: _AccountAction.followRequests,
             child: _FollowRequestsItem(count: pending),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AccountAction.settings,
-          child: Text('Settings'),
+          child: AppMenuItemRow(
+            icon: Icons.settings_outlined,
+            label: 'Settings',
+          ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _AccountAction.signOut,
-          child: Text('Sign out'),
+          child: AppMenuItemRow(icon: Icons.logout, label: 'Sign out'),
         ),
       ],
       child: ConstrainedBox(

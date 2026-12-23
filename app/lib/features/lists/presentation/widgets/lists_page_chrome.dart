@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'list_row.dart';
 
 /// Whether the window is a phone (the dzeroth-mobile mocks); tablet and
@@ -11,52 +13,6 @@ bool isListsPhone(BuildContext context) =>
 /// The page row look for the window's width.
 ListRowStyle listsPageRowStyle(BuildContext context) =>
     isListsPhone(context) ? ListRowStyle.phone : ListRowStyle.wide;
-
-/// The title of a Lists page header (the mocks' title over a muted
-/// subtitle): a one-line 800-weight title and, when there is one, the
-/// subtitle (the @handle, the List's name).
-class ListsHeaderTitle extends StatelessWidget {
-  const ListsHeaderTitle({super.key, required this.title, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final phone = isListsPhone(context);
-    final subtitle = this.subtitle;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontSize: phone
-                ? AppListsLayout.phoneTitle
-                : AppListsLayout.wideTitle,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        if (subtitle != null && subtitle.isNotEmpty)
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: phone
-                  ? AppListsLayout.phoneSubtitle
-                  : AppListsLayout.wideSubtitle,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 /// A section's title over its rows ("Pinned", "Your Lists", "Add from your
 /// Lists"), with an optional text link at the end ("Manage"). Announced as a
@@ -115,7 +71,11 @@ class ListsSectionHeader extends StatelessWidget {
             ),
           ),
           if (onAction != null)
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            AppPillButton(
+              label: actionLabel!,
+              variant: AppButtonVariant.text,
+              onPressed: onAction,
+            ),
         ],
       ),
     );
@@ -144,11 +104,7 @@ class ListsRaisedIconButton extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         boxShadow: AppShadows.searchRaised,
       ),
-      child: IconButton(
-        tooltip: tooltip,
-        icon: Icon(icon),
-        onPressed: onPressed,
-      ),
+      child: AppIconButton(icon: icon, tooltip: tooltip, onPressed: onPressed),
     );
   }
 }

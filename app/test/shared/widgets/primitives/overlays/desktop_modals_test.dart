@@ -67,12 +67,7 @@ Widget _triggers(BuildContext context) {
       button(
         _confirmKey,
         'confirm',
-        () => AppConfirmDialog.show(
-          context,
-          title: 'Leave?',
-          message: 'You can join again.',
-          confirmLabel: 'Leave',
-        ),
+        () => showAppDialog<bool>(context: context, builder: (_) => AppConfirmDialog(title: 'Leave?', message: 'You can join again.', confirmLabel: 'Leave',),),
       ),
       button(
         _sheetDialogKey,

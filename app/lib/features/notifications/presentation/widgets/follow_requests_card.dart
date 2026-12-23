@@ -168,15 +168,10 @@ class FollowRequestsCard extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: Text("Couldn't load requests.", style: muted)),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(
-                      AppSpacing.minTapTarget,
-                      AppSpacing.minTapTarget,
-                    ),
-                  ),
+                AppPillButton(
+                  label: 'Retry',
+                  variant: AppButtonVariant.text,
                   onPressed: onRetry,
-                  child: const Text('Retry'),
                 ),
               ],
             ),
@@ -255,7 +250,7 @@ class _SkeletonRows extends StatelessWidget {
               const Padding(
                 padding: EdgeInsetsDirectional.only(end: AppSpacing.md),
                 child: SizedBox(
-                  height: AppSpacing.minTapTarget + 2 * AppSpacing.sm,
+                  height: AppSpacing.minTapTarget + 2 * AppSpacing.smd,
                   child: Center(
                     child: AppSkeletonBlock(
                       width: AppSpacing.minButtonWidth,
@@ -305,13 +300,10 @@ class _SeeAll extends StatelessWidget {
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
-      child: TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        ),
+      child: AppPillButton(
+        label: kSeeAllRequestsLabel,
+        variant: AppButtonVariant.text,
         onPressed: () => context.go(AppRouter.followRequestsPath),
-        child: const Text(kSeeAllRequestsLabel),
       ),
     ),
   );

@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -22,7 +23,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -166,9 +166,7 @@ void main() {
   }
 
   Finder action(String label) => find.byWidgetPredicate(
-    (widget) => widget is FilledButton
-        ? widget.child is Text && (widget.child as Text).data == label
-        : widget is AppPillButton && widget.label == label,
+    (widget) => widget is AppPillButton && widget.label == label,
   );
 
   Future<void> tapRequest(WidgetTester tester) async {
@@ -430,7 +428,10 @@ void main() {
     await tapRequest(tester);
 
     expect(action('Request export'), findsNothing);
-    expect(tester.widget<FilledButton>(action('Preparing…')).onPressed, isNull);
+    expect(
+      tester.widget<AppPillButton>(action('Preparing…')).onPressed,
+      isNull,
+    );
     verify(
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).called(2);
@@ -582,9 +583,7 @@ void main() {
       expect(find.text('Your data, your copy.'), findsOneWidget);
       expect(find.text('dzeroth-export.json'), findsOneWidget);
       expect(
-        find.text(
-          'Ready · available until ${DateFormat('d MMM').format(until)}',
-        ),
+        find.text('Ready · available until ${formatDay(until)}'),
         findsOneWidget,
       );
       expect(find.textContaining('15 min'), findsNothing);
@@ -695,13 +694,12 @@ void main() {
 
     void expectFooter(String label, Color color) {
       final finder = action(label);
-      final pill = tester.widget<FilledButton>(finder);
-      expect(find.byType(FilledButton), findsOneWidget);
-      expect(tester.getRect(finder), const Rect.fromLTWH(20, 770, 350, 54));
-      final states = pill.onPressed == null
-          ? {WidgetState.disabled}
-          : <WidgetState>{};
-      expect(pill.style?.backgroundColor?.resolve(states), color);
+      expect(find.byType(AppPillButton), findsOneWidget);
+      expect(tester.getRect(finder), const Rect.fromLTWH(20, 772, 350, 52));
+      final fill = tester.widget<Ink>(
+        find.descendant(of: finder, matching: find.byType(Ink)),
+      );
+      expect((fill.decoration! as BoxDecoration).color, color);
     }
 
     expectFooter('Request export', AppPalette.navy);
@@ -712,7 +710,10 @@ void main() {
     );
     await tapRequest(tester);
     expectFooter('Preparing…', AppPalette.lightContainerHighest);
-    expect(tester.widget<FilledButton>(action('Preparing…')).onPressed, isNull);
+    expect(
+      tester.widget<AppPillButton>(action('Preparing…')).onPressed,
+      isNull,
+    );
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();

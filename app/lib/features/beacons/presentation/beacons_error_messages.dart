@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../domain/beacons_feature_flag.dart';
 
 /// F28b: a plan's audience only widens (community to public), never
@@ -54,11 +54,7 @@ String beaconsErrorMessage(AppException error) {
     LimitReachedException() => "You've reached the limit for this action.",
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",
-    final RateLimitedException e => rateLimitedMessage(e),
     FeatureDisabledException() => "Plans aren't available yet.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
-    NetworkException() => 'No connection. Check your network and try again.',
     NotFoundException() => 'This plan is unavailable.',
     ValidationException(field: 'details') =>
       'Details must be one line of plain text, up to 300 characters.',
@@ -68,8 +64,10 @@ String beaconsErrorMessage(AppException error) {
       'Pick a time between 5 minutes and 30 days from now.',
     ValidationException(field: 'audience') => kPlanAudienceWidenNote,
     ValidationException() => 'Check the details of your plan, then try again.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to continue.',
-    _ => 'Something went wrong. Please try again.',
+    _ => commonActionErrorMessage(
+      error,
+      emailNotVerifiedMessage: 'Please verify your email address to continue.',
+      fallback: 'Something went wrong. Please try again.',
+    ),
   };
 }

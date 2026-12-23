@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../e2ee/encryption_copy.dart' show unsentDiscardText;
 
@@ -32,9 +33,7 @@ class UnsentActions {
       final answer = await run();
       final line = answer == null ? null : unsentDiscardText(answer);
       if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
+        messenger.showAppSnack(line);
       }
     } finally {
       _discarding.remove(localId);

@@ -8,6 +8,8 @@ import 'package:dzeroth/shared/widgets/post/menus/post_pin_control.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 /// The Pin / Unpin rows of a post's overflow menu. The card reads no
@@ -244,7 +246,7 @@ void main() {
 
       expect(pinned, [postId(7)]);
       expect(find.text('Pinned to your profile.'), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
     });
 
     testWidgets('replacing another pin asks first; Cancel changes nothing', (
@@ -285,7 +287,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(unpinned, 1);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       expect(find.text('Unpinned from your profile.'), findsOneWidget);
     });
   });

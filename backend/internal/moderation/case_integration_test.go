@@ -51,7 +51,7 @@ func countAction(as []AuditAction, a AuditAction) int {
 
 func TestCases_ReportsFoldIntoOneCaseAndQueueOrders(t *testing.T) {
 	c := newTestClient(t)
-	repo := NewFirestoreRepo(c, quota.New(c))
+	repo := NewFirestoreRepo(c, quota.New(c)).WithCursorKey([]byte("cursor-key"))
 	ctx := context.Background()
 	// Post 1: three spam reports. Post 2: one urgent report by an established reporter. Post 3: 30 urgent reports by
 	// day-old accounts (a brigade): HIGH, never URGENT.
@@ -95,6 +95,9 @@ func TestCases_ReportsFoldIntoOneCaseAndQueueOrders(t *testing.T) {
 	}
 	if _, err := repo.ListCases(ctx, CaseFilter{State: CaseStatePending}, 2, "not-a-token"); !errors.Is(err, ErrBadPageToken) {
 		t.Fatalf("bad token = %v", err)
+	}
+	if _, err := repo.ListCases(ctx, CaseFilter{State: CaseStatePending, Severity: SeverityHigh}, 2, page.Next); !errors.Is(err, ErrBadPageToken) {
+		t.Fatalf("another filter's token = %v", err)
 	}
 }
 

@@ -372,7 +372,7 @@ void main() {
         final notNow = tester.getRect(
           find.ancestor(
             of: find.text('Not now'),
-            matching: find.byType(TextButton),
+            matching: find.byType(AppPillButton),
           ),
         );
         final link = tester.getRect(

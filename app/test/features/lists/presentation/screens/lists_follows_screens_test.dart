@@ -24,6 +24,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/fakes/lists_pinned_stub.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 
@@ -149,7 +150,7 @@ void main() {
       expectNoOverflow(tester);
       expect(
         env.size.width < 600
-            ? find.byTooltip('Discover lists')
+            ? find.byUiTooltip('Discover lists')
             : find.text('Discover lists'),
         findsOneWidget,
       );
@@ -177,7 +178,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Discover lists'), findsNothing);
-      expect(find.byTooltip('Discover lists'), findsNothing);
+      expect(find.byUiTooltip('Discover lists'), findsNothing);
       expect(find.text('Lists you follow'), findsNothing);
       verifyNoFollowRpcs();
     },
@@ -192,7 +193,7 @@ void main() {
     await openLists(tester, _on);
 
     expect(find.text('Lists you follow'), findsNothing);
-    expect(find.byTooltip('Discover lists'), findsOneWidget);
+    expect(find.byUiTooltip('Discover lists'), findsOneWidget);
     expect(find.textContaining("haven't created any Lists"), findsOneWidget);
   });
 
@@ -271,7 +272,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Discover lists'));
+    await tester.tap(find.byUiTooltip('Discover lists'));
     await tester.pumpAndSettle();
 
     expect(find.text('discover page'), findsOneWidget);

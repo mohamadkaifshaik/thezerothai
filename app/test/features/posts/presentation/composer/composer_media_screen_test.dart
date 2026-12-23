@@ -792,7 +792,7 @@ void main() {
           expect(tester.takeException(), isNull);
           for (final target in [
             find.widgetWithText(AppPillButton, 'Save'),
-            find.widgetWithText(TextButton, 'Cancel'),
+            find.widgetWithText(AppPillButton, 'Cancel'),
           ]) {
             expect(
               tester.getSize(target).height,
@@ -848,7 +848,7 @@ void main() {
               final screen = Rect.fromLTWH(0, 0, width, 900);
               for (final target in [
                 inEditor(find.widgetWithText(AppPillButton, 'Save')),
-                inEditor(find.widgetWithText(TextButton, 'Cancel')),
+                inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
               ]) {
                 final r = tester.getRect(target);
                 expect(r.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
@@ -887,7 +887,7 @@ void main() {
       expect(tester.takeException(), isNull);
       for (final target in [
         inEditor(find.widgetWithText(AppPillButton, 'Save')),
-        inEditor(find.widgetWithText(TextButton, 'Cancel')),
+        inEditor(find.widgetWithText(AppPillButton, 'Cancel')),
       ]) {
         final r = tester.getRect(target);
         expect(r.bottom, lessThanOrEqualTo(640 - 300 + 0.5));

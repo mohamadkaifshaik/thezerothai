@@ -2,6 +2,9 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -116,17 +119,12 @@ class _CommunityModerationLogScreenState
   Future<void> _restore(String postId) async {
     final error = await _log.restore(postId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null
-                ? 'Restored to the Community.'
-                : communitiesErrorMessage(error),
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      error == null
+          ? 'Restored to the Community.'
+          : communitiesErrorMessage(error),
+    );
   }
 
   Widget _centered(Widget child) =>
@@ -199,7 +197,7 @@ class _CommunityModerationLogScreenState
                   'Removed posts, bans and role changes are listed here. '
                   'Owners and moderators can see this log.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
+                    fontSize: AppFontSize.small,
                     height: 19 / 13,
                     letterSpacing: 0,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -220,15 +218,13 @@ class _CommunityModerationLogScreenState
           final i = index - lead;
           if (i == state.entries.length) {
             if (state.loadMoreFailed) {
-              return TextButton(
+              return AppPillButton(
+                label: "Couldn't load more. Retry",
+                variant: AppButtonVariant.text,
                 onPressed: _log.loadMore,
-                child: const Text("Couldn't load more. Retry"),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final entry = state.entries[i];
           return BlocBuilder<
@@ -295,49 +291,19 @@ class _CommunityModerationLogScreenState
         child: AppMainColumn(
           child: Column(
             children: [
-              AppBackHeader(
-                title: 'Moderation log',
-                onBack: _back,
-                titleContent: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Moderation log',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    // Not over a log the viewer cannot read (locked, gone, failed):
-                    // "Moderators only" would say it twice. The line is kept
-                    // either way.
-                    BlocBuilder<
-                      CommunityModerationLogCubit,
-                      ModerationLogState
-                    >(
-                      bloc: _log,
-                      buildWhen: (a, b) => a.status != b.status,
-                      builder: (context, log) {
-                        final show =
-                            _communityName.isNotEmpty &&
-                            log.status != ModerationLogStatus.error;
-                        return ExcludeSemantics(
-                          excluding: !show,
-                          child: Text(
-                            show ? '$_communityName · Moderators only' : ' ',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            // dz: 12 w600, muted.
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: context.appColors.secondaryOnRaised,
-                                ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+              BlocBuilder<CommunityModerationLogCubit, ModerationLogState>(
+                bloc: _log,
+                buildWhen: (a, b) => a.status != b.status,
+                builder: (context, log) => AppBackHeader(
+                  title: 'Moderation log',
+                  onBack: _back,
+                  // Not over a log the viewer cannot read (locked, gone,
+                  // failed): "Moderators only" would say it twice.
+                  subtitle:
+                      _communityName.isEmpty ||
+                          log.status == ModerationLogStatus.error
+                      ? ''
+                      : '$_communityName · Moderators only',
                 ),
               ),
               Expanded(

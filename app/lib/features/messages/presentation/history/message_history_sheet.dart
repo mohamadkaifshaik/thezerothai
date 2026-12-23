@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/history/message_history.dart';
@@ -230,10 +232,10 @@ class MessageHistorySheet extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
-                  IconButton(
+                  AppIconButton(
                     key: closeKey,
+                    icon: Icons.close,
                     tooltip: 'Close',
-                    icon: const Icon(Icons.close),
                     onPressed: state.running
                         ? null
                         : () => Navigator.maybePop(context),
@@ -259,7 +261,9 @@ class MessageHistorySheet extends StatelessWidget {
                   state.failure == null
                       ? const Padding(
                           padding: EdgeInsets.all(AppSpacing.lg),
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(
+                            child: AppSpinner(size: AppIconSize.xl),
+                          ),
                         )
                       : AppPillButton(
                           label: 'Try again',

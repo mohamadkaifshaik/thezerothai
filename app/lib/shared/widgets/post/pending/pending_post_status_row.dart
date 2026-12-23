@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
+import '../../primitives/buttons/app_icon_button.dart';
+import '../../primitives/buttons/app_pill_button.dart';
+import '../../primitives/feedback/app_snack.dart';
 
 const kMemoryOnlyWarning =
     'This post is only in memory. Closing the app will lose it.';
@@ -194,9 +197,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
       message = 'Couldn’t copy post text.';
     }
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppSnack(context, message);
   }
 
   @override
@@ -230,17 +231,16 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
         ? '${String.fromCharCodes(preview.runes.take(kLabelPreviewLength))}…'
         : preview;
     final about = preview.isEmpty ? 'your post' : '"$short"';
-    final minTap = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
     Widget action(String label, String semantics, VoidCallback onTap) =>
         Semantics(
           button: true,
           label: semantics,
           excludeSemantics: true,
           onTap: onTap,
-          child: TextButton(
-            style: TextButton.styleFrom(minimumSize: minTap),
+          child: AppPillButton(
+            label: label,
+            variant: AppButtonVariant.text,
             onPressed: onTap,
-            child: Text(label),
           ),
         );
     return Semantics(
@@ -331,14 +331,10 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                 else if (holding && onUndo != null)
                   action('Undo', 'Undo sending $about', onUndo)
                 else if ((failed || waiting) && onDismiss != null)
-                  IconButton(
+                  AppIconButton(
+                    icon: Icons.close,
                     tooltip: 'Dismiss $about',
-                    constraints: BoxConstraints(
-                      minWidth: minTap.width,
-                      minHeight: minTap.height,
-                    ),
                     onPressed: onDismiss,
-                    icon: const Icon(Icons.close),
                   ),
               ],
             ),

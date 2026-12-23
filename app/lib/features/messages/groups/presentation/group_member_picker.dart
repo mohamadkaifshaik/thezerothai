@@ -4,7 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
+import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/people_source.dart';
 import '../groups_feature_flag.dart';
@@ -110,17 +114,17 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
   Widget build(BuildContext context) {
     final shown = _people.where(_matches).toList();
     return Scaffold(
-      appBar: AppBar(
-        leading: CloseButton(onPressed: () => Navigator.pop(context)),
-        title: Text(widget.title),
+      appBar: AppPageBar.close(
+        title: widget.title,
+        onBack: () => Navigator.pop(context),
         actions: [
-          TextButton(
+          AppPillButton(
+            label:
+                '${widget.doneLabel}${_picked.isEmpty ? '' : ' (${_picked.length})'}',
+            variant: AppButtonVariant.text,
             onPressed: _picked.isEmpty
                 ? null
                 : () => Navigator.pop(context, _picked.keys.toList()),
-            child: Text(
-              '${widget.doneLabel}${_picked.isEmpty ? '' : ' (${_picked.length})'}',
-            ),
           ),
         ],
       ),
@@ -128,12 +132,8 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search people you follow',
-                isDense: true,
-              ),
+            child: AppSearchBox(
+              hint: 'Search people you follow',
               onChanged: (v) => setState(() => _filter = v.trim()),
             ),
           ),
@@ -153,9 +153,10 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                 children: [
                   Text(_error!),
                   const SizedBox(height: 8),
-                  TextButton(
+                  AppPillButton(
+                    label: 'Try again',
+                    variant: AppButtonVariant.text,
                     onPressed: _loading ? null : () => unawaited(_loadMore()),
-                    child: const Text('Try again'),
                   ),
                 ],
               ),
@@ -172,10 +173,7 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                 itemCount: shown.length + (_loading ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i >= shown.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
+                    return const AppLoadMoreFooter.loading();
                   }
                   final p = shown[i];
                   final id = p.user.userId;

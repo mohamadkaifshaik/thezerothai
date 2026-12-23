@@ -408,7 +408,9 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, 'Change handle').last,
+      );
       await tester.pumpAndSettle();
 
       verify(
@@ -438,7 +440,9 @@ void main() {
       await type(tester, 'new_one');
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, 'Change handle').last,
+      );
       await tester.pump();
 
       await tester.pump(const Duration(milliseconds: 300));
@@ -463,7 +467,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
+      await tester.tap(find.widgetWithText(AppPillButton, 'Cancel').last);
       await tester.pumpAndSettle();
 
       verifyNever(
@@ -519,7 +523,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, 'Change handle').last,
+      );
       await tester.pumpAndSettle();
 
       expect(
@@ -553,7 +559,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, 'Change handle').last,
+      );
       await tester.pumpAndSettle();
 
       expect(reported.single, isA<StateError>());
@@ -606,7 +614,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, 'Change handle').last,
+      );
       await tester.pumpAndSettle();
 
       expect(

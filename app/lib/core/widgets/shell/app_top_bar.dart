@@ -31,12 +31,9 @@ import '../states/app_tap_area.dart';
 ///   row unless a tab bar follows ([AppTopBar.divider] false, or the
 ///   sliver's `bottom`): the tab bar's own hairline is then the only
 ///   divider.
-/// * [back]: the Dz back header (the pushed Z screens): a 44 dp back arrow
-///   (48 dp tap area), an Inter 22/800 title and the same actions.
-///   [AppTopBar.onBack] is its callback (without one the arrow pops the
-///   route). Settings passes [AppTextStyles.dzBackTitleSettings] as its
-///   `titleStyle`.
-enum AppTopBarStyle { classic, primary, back }
+///
+/// A pushed screen's header is `AppBackHeader`.
+enum AppTopBarStyle { classic, primary }
 
 /// The top bar of a main screen: a row with, on narrow layouts, the account
 /// **avatar button** (36dp avatar in a 48dp tap target) that opens the
@@ -77,7 +74,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
     this.titleWidget,
     this.style = AppTopBarStyle.classic,
-    this.titleStyle,
     this.accountMonogram,
     this.divider = true,
   }) : _height = null;
@@ -93,7 +89,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
     this.titleWidget,
     this.style = AppTopBarStyle.classic,
-    this.titleStyle,
     this.accountMonogram,
     this.divider = true,
     required double height,
@@ -106,13 +101,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// [AppTopBarStyle.primary] only: the 1 dp hairline under the row. Pass
   /// false when a tab bar follows the header (its hairline is the divider).
   final bool divider;
-
-  /// The title's type role on the Dz styles, when the artboard differs from
-  /// the default ([AppTextStyles.dzScreenTitle] for [AppTopBarStyle.primary],
-  /// [AppTextStyles.dzTitle] for [AppTopBarStyle.back]): e.g.
-  /// [AppTextStyles.dzBackTitleSettings] on Settings. Primary screens never
-  /// pass one. Ignored by [AppTopBarStyle.classic].
-  final TextStyle? titleStyle;
 
   /// The bar sized for the text scale of [context]: the row is [heightOf],
   /// so a large text scale grows the bar instead of shrinking the title.
@@ -131,7 +119,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     Widget? titleWidget,
     double? titleWidgetHeight,
     AppTopBarStyle style = AppTopBarStyle.classic,
-    TextStyle? titleStyle,
     String? accountMonogram,
     bool divider = true,
   }) => AppTopBar._(
@@ -145,7 +132,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     onBack: onBack,
     titleWidget: titleWidget,
     style: style,
-    titleStyle: titleStyle,
     accountMonogram: accountMonogram,
     divider: divider,
     height: heightOf(
@@ -155,7 +141,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       wordmark: wordmark,
       titleWidgetHeight: titleWidget == null ? null : titleWidgetHeight,
       style: style,
-      titleStyle: titleStyle,
       divider: divider,
     ),
   );
@@ -169,7 +154,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     bool wordmark = false,
     double? titleWidgetHeight,
     AppTopBarStyle style = AppTopBarStyle.classic,
-    TextStyle? titleStyle,
     bool divider = true,
   }) {
     if (style == AppTopBarStyle.primary) {
@@ -179,20 +163,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             titleWidgetHeight: titleWidgetHeight,
           ) +
           (divider ? AppHeaderTokens.divider : 0);
-    }
-    if (style != AppTopBarStyle.classic) {
-      // The Dz header as the canvas renders it (content-box): a 76 dp row
-      // (60 + 8 + 8) growing when the title's line outgrows its 60 dp
-      // content, plus the 1 dp hairline under the row.
-      final scaler = MediaQuery.textScalerOf(context);
-      final textStyle = _dzTitleStyle(Theme.of(context), style, titleStyle);
-      final line =
-          scaler.scale(textStyle.fontSize ?? 24) * (textStyle.height ?? 1.25);
-      final row = math.max(
-        AppSize.dzHeaderRow,
-        (line + _verticalPadding * 4 + _dzRowPadding * 2).ceilToDouble(),
-      );
-      return row + AppSize.dzHeaderBorder;
     }
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -277,7 +247,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     Widget? titleWidget,
     double? titleWidgetHeight,
     AppTopBarStyle style = AppTopBarStyle.classic,
-    TextStyle? titleStyle,
     Widget? bottom,
     double bottomHeight = 0,
     bool divider = true,
@@ -294,7 +263,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     titleWidget: titleWidget,
     titleWidgetHeight: titleWidgetHeight,
     style: style,
-    titleStyle: titleStyle,
     bottom: bottom,
     bottomHeight: bottomHeight,
     divider: divider,
@@ -308,24 +276,20 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           AppTopBarStyle.classic => AppSize.headerRow,
           AppTopBarStyle.primary =>
             AppHeaderTokens.row + (divider ? AppHeaderTokens.divider : 0),
-          AppTopBarStyle.back => AppSize.dzHeaderRow + AppSize.dzHeaderBorder,
         },
   );
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (style != AppTopBarStyle.classic) {
+    if (style == AppTopBarStyle.primary) {
       return PreferredSize(
         preferredSize: preferredSize,
         child: _DzBarFrame(
           height: preferredSize.height,
-          borderWidth: _borderOf(style, divider: divider),
-          primary: style == AppTopBarStyle.primary,
+          borderWidth: divider ? AppHeaderTokens.divider : 0,
           child: _DzBarRow(
-            style: style,
             title: title,
-            titleStyle: titleStyle,
             actions: actions,
             showAccountAvatar: showAccountAvatar,
             onBack: onBack,
@@ -369,27 +333,6 @@ const double _alpha = 0.88;
 
 /// Space kept above and below the title block when the bar grows.
 const double _verticalPadding = AppSpacing.xs;
-
-/// The Dz header's own top and bottom padding (`padding: 8px ...`).
-const double _dzRowPadding = 8;
-
-/// The title role of a Dz header: [override] or the style's default.
-TextStyle _dzTitleStyle(
-  ThemeData theme,
-  AppTopBarStyle style,
-  TextStyle? override,
-) =>
-    override ??
-    switch (style) {
-      AppTopBarStyle.primary => AppTextStyles.dzScreenTitle(theme),
-      _ => AppTextStyles.dzTitle(theme),
-    };
-
-/// The hairline under a Dz header row.
-double _borderOf(AppTopBarStyle style, {required bool divider}) =>
-    style == AppTopBarStyle.primary
-    ? (divider ? AppHeaderTokens.divider : 0)
-    : AppSize.dzHeaderBorder;
 
 /// Vertical air kept above and below the primary header's content when a
 /// large text scale grows the row past [AppHeaderTokens.row].
@@ -436,7 +379,6 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
     this.titleWidget,
     this.titleWidgetHeight,
     this.style = AppTopBarStyle.classic,
-    this.titleStyle,
     this.bottom,
     this.bottomHeight = 0,
     this.divider = true,
@@ -444,7 +386,6 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
   });
 
   final AppTopBarStyle style;
-  final TextStyle? titleStyle;
   final VoidCallback? onBack;
   final Widget? titleWidget;
   final double? titleWidgetHeight;
@@ -464,43 +405,6 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (style == AppTopBarStyle.primary) return _primary(context);
-    if (style != AppTopBarStyle.classic) {
-      final height = AppTopBar.heightOf(
-        context,
-        style: style,
-        titleStyle: titleStyle,
-      );
-      return SliverAppBar(
-        floating: true,
-        snap: true,
-        automaticallyImplyLeading: false,
-        excludeHeaderSemantics: true,
-        toolbarHeight: height,
-        titleSpacing: 0,
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
-        title: _AmbientTextScale(
-          textScaler: MediaQuery.textScalerOf(context),
-          // The row sits above the hairline the shape paints in the last dp.
-          child: SizedBox(
-            height: height,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSize.dzHeaderBorder),
-              child: _DzBarRow(
-                style: style,
-                title: title,
-                titleStyle: titleStyle,
-                actions: actions,
-                showAccountAvatar: showAccountAvatar,
-                onBack: onBack,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     return SliverAppBar(
       floating: true,
       snap: true,
@@ -575,7 +479,6 @@ extension on _SliverTopBar {
               child: Padding(
                 padding: EdgeInsets.only(bottom: border),
                 child: _DzBarRow(
-                  style: AppTopBarStyle.primary,
                   title: title,
                   actions: actions,
                   showAccountAvatar: showAccountAvatar,
@@ -770,12 +673,10 @@ class _DzBarFrame extends StatelessWidget {
     required this.height,
     required this.borderWidth,
     required this.child,
-    this.primary = false,
   });
 
   final double height;
   final double borderWidth;
-  final bool primary;
   final Widget child;
 
   @override
@@ -786,13 +687,7 @@ class _DzBarFrame extends StatelessWidget {
         color: colors.surface,
         border: borderWidth == 0
             ? null
-            : Border(
-                bottom: BorderSide(
-                  color: primary
-                      ? _primaryDividerColor(context)
-                      : colors.outlineVariant,
-                ),
-              ),
+            : Border(bottom: BorderSide(color: _primaryDividerColor(context))),
       ),
       child: SafeArea(
         bottom: false,
@@ -808,14 +703,11 @@ class _DzBarFrame extends StatelessWidget {
   }
 }
 
-/// The row of the Dz header variants ([AppTopBarStyle.screen] and
-/// [AppTopBarStyle.back]): 8 dp from the start edge, 12 dp from the end, the
-/// title between the leading control and the actions.
+/// The row of [AppTopBarStyle.primary] ([AppHeaderTokens]): the title between
+/// the leading control and the actions.
 class _DzBarRow extends StatelessWidget {
   const _DzBarRow({
-    required this.style,
     this.title,
-    this.titleStyle,
     this.actions,
     this.showAccountAvatar = true,
     this.onBack,
@@ -824,9 +716,7 @@ class _DzBarRow extends StatelessWidget {
     this.titleWidget,
   });
 
-  final AppTopBarStyle style;
   final String? title;
-  final TextStyle? titleStyle;
   final List<Widget>? actions;
   final bool showAccountAvatar;
   final VoidCallback? onBack;
@@ -836,67 +726,6 @@ class _DzBarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (style == AppTopBarStyle.primary) return _primary(context);
-    final theme = Theme.of(context);
-    final back = style == AppTopBarStyle.back;
-    final narrow = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final showAvatar =
-        !back &&
-        showAccountAvatar &&
-        narrow &&
-        AppShellScope.maybeOf(context) != null;
-    final Widget leading;
-    if (back) {
-      leading = _BackArrow(
-        onPressed: onBack ?? () => Navigator.maybePop(context),
-      );
-    } else if (showAvatar) {
-      leading = AppAvatarButton(
-        size: AppSize.dzHeaderAvatar,
-        monogram: accountMonogram,
-      );
-    } else {
-      leading = const SizedBox(width: AppSpacing.sm);
-    }
-    final textStyle = _dzTitleStyle(theme, style, titleStyle);
-    // The host spans the row's side padding, so the back arrow's and the
-    // round actions' 48 dp rings stay reachable where they reach past the
-    // Row's own bounds (2 dp into the 8 / 12 dp padding).
-    return AppTapAreaHost(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 8, end: 12),
-        child: Row(
-          children: [
-            leading,
-            SizedBox(width: back ? 6 : AppSpacing.smd - 4),
-            Expanded(
-              child: title == null
-                  ? const SizedBox.shrink()
-                  : Semantics(
-                      header: true,
-                      child: Text(
-                        title!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textStyle,
-                      ),
-                    ),
-            ),
-            for (final action in actions ?? const <Widget>[])
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
-                child: action,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-extension on _DzBarRow {
-  /// The primary header's row ([AppHeaderTokens]).
-  Widget _primary(BuildContext context) {
     final theme = Theme.of(context);
     final narrow = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final showAvatar =
@@ -952,7 +781,7 @@ extension on _DzBarRow {
                 title!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _dzTitleStyle(theme, AppTopBarStyle.primary, titleStyle),
+                style: AppTextStyles.dzScreenTitle(theme),
               ),
             );
     }
@@ -993,7 +822,7 @@ extension on _DzBarRow {
   }
 }
 
-/// The 44 dp back arrow of [AppTopBarStyle.back]: a 22 dp chevron, with a
+/// The 44 dp back arrow of a primary bar with [AppTopBar.onBack]: a 22 dp chevron, with a
 /// 48 dp tap area around it (the layout keeps 44).
 class _BackArrow extends StatelessWidget {
   const _BackArrow({required this.onPressed});

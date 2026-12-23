@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -56,7 +60,6 @@ import '../post_error_messages.dart';
 import '../drafts/draft_problem_hint.dart';
 import '../shared/loaded_post.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
-import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 
 part 'reply_composer_phone.dart';
@@ -78,16 +81,9 @@ class ReplyComposerScreen extends StatelessWidget {
   Widget build(BuildContext context) => LoadedPost(
     postId: postId,
     loadingFrame: (child) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Reply'),
-        leading: IconButton(
-          tooltip: 'Close',
-          icon: const Icon(Icons.close),
-          onPressed: () => context.canPop()
+      appBar: AppPageBar.close(title: 'Reply', onBack: () => context.canPop()
               ? context.pop()
-              : context.go(AppRouter.postPath(postId)),
-        ),
-      ),
+              : context.go(AppRouter.postPath(postId)),),
       body: child,
     ),
     builder: (context, view) {
@@ -176,11 +172,7 @@ class ReplyComposerScreen extends StatelessWidget {
             (curr.refusal != null && prev.refusal == null),
         listener: (context, state) {
           final cubit = context.read<AttachmentsCubit>();
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(content: Text(state.refusal ?? kPickFailedMessage)),
-            );
+          showAppSnack(context, state.refusal ?? kPickFailedMessage);
           if (state.refusal != null) {
             cubit.refusalShown();
           } else {
@@ -324,23 +316,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
       // The phone page (screen 42) asks in a bottom sheet.
       final discard = _replyPhoneLayout(context)
           ? await _askDiscardSheet(context)
-          : await showAppMaterialDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Discard reply?'),
-                content: const Text('Your reply will be lost.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Keep editing'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Discard'),
-                  ),
-                ],
-              ),
-            );
+          : await showAppAlertConfirm(context, title: 'Discard reply?', message: 'Your reply will be lost.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
       _asking = false;
       if (!mounted || discard != true) return;
     }
@@ -403,9 +379,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           // goes and takes it in once it exists.
           _leaveOnce();
         } else if (state.error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(replyErrorMessage(state.error!))),
-          );
+          showAppSnack(context, replyErrorMessage(state.error!));
           context.read<ComposerCubit>().errorShown();
         }
       },
@@ -684,11 +658,7 @@ class _ReplyHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSize.headerRow),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Close',
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
-          ),
+          AppIconButton(icon: Icons.close, tooltip: 'Close', onPressed: onClose,),
           const Spacer(),
           ?reply,
         ],

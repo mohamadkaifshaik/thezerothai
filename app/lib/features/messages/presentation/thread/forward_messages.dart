@@ -10,6 +10,8 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -150,19 +152,13 @@ Future<void> forwardMessages(
       failed++;
     }
   }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          failed == 0
-              ? 'Forwarded'
-              : failed == chosen.length
-              ? "Couldn't forward. Try again."
-              : "Couldn't forward to $failed of ${chosen.length} chats.",
-        ),
-      ),
-    );
+  messenger.showAppSnack(
+    failed == 0
+        ? 'Forwarded'
+        : failed == chosen.length
+        ? "Couldn't forward. Try again."
+        : "Couldn't forward to $failed of ${chosen.length} chats.",
+  );
 }
 
 Future<void> _forward(
@@ -232,14 +228,9 @@ class _ForwardPickerState extends State<ForwardPicker> {
         if (widget.targets.length > 8)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: TextField(
+            child: AppSearchBox(
               key: ForwardPicker.searchKey,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search chats',
-              ),
+              hint: 'Search chats',
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
@@ -264,11 +255,7 @@ class _ForwardPickerState extends State<ForwardPicker> {
                                     ? _chosen.add(t.id)
                                     : _chosen.remove(t.id),
                               ),
-                        secondary: AppAvatar(
-                          url: t.avatarUrl,
-                          radius: 18,
-                          name: t.name,
-                        ),
+                        secondary: AppAvatar(url: t.avatarUrl, name: t.name),
                         title: Text(
                           t.name,
                           maxLines: 1,

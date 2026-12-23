@@ -51,21 +51,21 @@ void main() {
 
   testWidgets('the headline is hidden without claim_live', (tester) async {
     await rigWith(features: {kFeatureE2eeRequired})
-        .open(tester, body: const ClaimHeadline());
+        .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
     expect(covers(), findsNothing);
   });
 
   testWidgets('hidden without e2ee_required', (tester) async {
     await rigWith(features: {kFeatureClaimLive})
-        .open(tester, body: const ClaimHeadline());
+        .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
   });
 
   testWidgets('hidden on iOS', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
-      await rigWith().open(tester, body: const ClaimHeadline());
+      await rigWith().open(tester, body: const _Claim());
       expect(headline(), findsNothing);
       expect(covers(), findsNothing);
     } finally {
@@ -75,20 +75,20 @@ void main() {
 
   testWidgets('hidden while the vault is unavailable', (tester) async {
     await rigWith(vaultStatus: VaultStatus.unavailable)
-        .open(tester, body: const ClaimHeadline());
+        .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
     expect(covers(), findsNothing);
   });
 
   testWidgets('hidden while the vault is open in another tab', (tester) async {
     await rigWith(vaultStatus: VaultStatus.heldElsewhere)
-        .open(tester, body: const ClaimHeadline());
+        .open(tester, body: const _Claim());
     expect(headline(), findsNothing);
   });
 
   testWidgets('hides at once when the vault stops opening', (tester) async {
     final rig = rigWith();
-    await rig.open(tester, body: const ClaimHeadline());
+    await rig.open(tester, body: const _Claim());
     expect(headline(), findsOneWidget);
     rig.device.vaultStatus.value = VaultStatus.unavailable;
     await tester.pump();
@@ -101,25 +101,25 @@ void main() {
   ) async {
     final rig = rigWith();
     rig.device.engineUnavailable.value = true;
-    await rig.open(tester, body: const ClaimHeadline());
+    await rig.open(tester, body: const _Claim());
     expect(rig.statusCubit!.state.blocksMessaging, isTrue);
     expect(headline(), findsNothing);
   });
 
   testWidgets('hidden while the flag set is not known', (tester) async {
     // No signed-in user and an `unknown` onboarding state: featuresPending.
-    await rigWith(signedInAs: null).open(tester, body: const ClaimHeadline());
+    await rigWith(signedInAs: null).open(tester, body: const _Claim());
     expect(headline(), findsNothing);
   });
 
   testWidgets('hidden while the flag set is another user\'s', (tester) async {
     final rig = rigWith()..stateUid = 'uid-2';
-    await rig.open(tester, body: const ClaimHeadline());
+    await rig.open(tester, body: const _Claim());
     expect(headline(), findsNothing);
   });
 
   testWidgets('hidden without the encryption wiring', (tester) async {
-    await rigWith(withDevice: false).open(tester, body: const ClaimHeadline());
+    await rigWith(withDevice: false).open(tester, body: const _Claim());
     expect(headline(), findsNothing);
   });
 
@@ -130,7 +130,7 @@ void main() {
   ]) {
     testWidgets('always shown with its covers link ($name)', (tester) async {
       final rig = rigWith();
-      await rig.open(tester, size: size, body: const ClaimHeadline());
+      await rig.open(tester, size: size, body: const _Claim());
       expect(tester.takeException(), isNull);
       expect(headline(), findsOneWidget);
       expect(covers(), findsOneWidget);
@@ -160,13 +160,13 @@ void main() {
   testWidgets('always shown with its covers link at text scale 2', (
     tester,
   ) async {
-    await rigWith().open(tester, textScale: 2, body: const ClaimHeadline());
+    await rigWith().open(tester, textScale: 2, body: const _Claim());
     expect(tester.takeException(), isNull);
     expect(headline(), findsOneWidget);
     expect(covers(), findsOneWidget);
   });
 
-  testWidgets('ClaimHeadline alone: no OnboardingBloc means hidden', (
+  testWidgets('the claim alone: no OnboardingBloc means hidden', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -174,7 +174,7 @@ void main() {
         home: Material(
           child: RepositoryProvider<EncryptionDevice>.value(
             value: FakeEncryptionDevice(),
-            child: const ClaimHeadline(),
+            child: const _Claim(),
           ),
         ),
       ),
@@ -218,7 +218,7 @@ void main() {
       tester,
     ) async {
       final rig = rigWithRefresh(answerAge: kResumeFlagsMaxAge);
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       expect(headline(), findsOneWidget);
       expect(refreshes(rig), 1);
       await close(tester);
@@ -228,7 +228,7 @@ void main() {
       tester,
     ) async {
       final rig = rigWithRefresh(answerAge: const Duration(minutes: 14));
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       expect(headline(), findsOneWidget);
       verifyNever(
         () => rig.onboarding.add(any(that: isA<OnboardingRefreshRequested>())),
@@ -240,7 +240,7 @@ void main() {
       tester,
     ) async {
       final rig = rigWithRefresh();
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       verifyNever(
         () => rig.onboarding.add(any(that: isA<OnboardingRefreshRequested>())),
       );
@@ -267,7 +267,7 @@ void main() {
 
     testWidgets('the check stops when the claim stops showing', (tester) async {
       final rig = rigWithRefresh();
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       expect(headline(), findsOneWidget);
       rig.device.vaultStatus.value = VaultStatus.unavailable;
       await tester.pump();
@@ -291,7 +291,7 @@ void main() {
       tester,
     ) async {
       final rig = rigWithRefresh();
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       final keeper = tester.element(find.byType(ClaimFlagsKeeper));
       rig.device.vaultStatus.value = VaultStatus.unavailable;
       await tester.pump();
@@ -304,7 +304,7 @@ void main() {
     testWidgets('offline: hidden once the last successful GetMe is over 30 '
         'minutes old, shown again after an answer', (tester) async {
       final rig = rigWithRefresh();
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       // The asks at 15 and 30 minutes get no answer (offline).
       for (var i = 0; i < 30; i++) {
         now = now.add(kClaimFlagsCheckEvery);
@@ -332,7 +332,7 @@ void main() {
         features: {kFeatureE2eeRequired},
         answerAge: kResumeFlagsMaxAge,
       );
-      await rig.open(tester, body: const ClaimHeadline());
+      await rig.open(tester, body: const _Claim());
       now = now.add(const Duration(minutes: 30));
       await tester.pump(const Duration(minutes: 30));
       expect(headline(), findsNothing);
@@ -342,4 +342,15 @@ void main() {
       await close(tester);
     });
   });
+}
+
+/// The claim as Encryption settings draws it.
+class _Claim extends StatelessWidget {
+  const _Claim();
+
+  @override
+  Widget build(BuildContext context) => ClaimVisibilityBuilder(
+    builder: (_, visible) =>
+        visible ? const ClaimHeadlineBody() : const SizedBox.shrink(),
+  );
 }

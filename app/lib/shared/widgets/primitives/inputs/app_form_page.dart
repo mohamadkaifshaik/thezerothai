@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../display/app_accent_headline.dart';
-import '../layout/app_back_header.dart';
 import '../buttons/app_pill_button.dart';
+import '../layout/app_page_bar.dart';
 
 /// One action of an [AppFormPage].
 @immutable
@@ -44,15 +44,11 @@ class AppFormPage extends StatelessWidget {
     this.headlineAccent,
     this.headlineTail = '.',
     required this.children,
-    this.leading,
+    this.onBack,
     this.eyebrow,
     this.eyebrowColor,
     this.primary,
     this.secondary,
-    this.phoneArtboard = false,
-    this.phoneBack,
-    this.phoneHeadlineLeading,
-    this.pairedPhoneActions = false,
   });
 
   final String title;
@@ -64,60 +60,34 @@ class AppFormPage extends StatelessWidget {
   final String headlineTail;
   final List<Widget> children;
 
-  /// The app bar's leading widget; null keeps its default.
-  final Widget? leading;
+  /// As [AppPageBar.onBack].
+  final VoidCallback? onBack;
   final String? eyebrow;
 
   /// Defaults to the accent text colour.
   final Color? eyebrowColor;
   final AppFormAction? primary;
   final AppFormAction? secondary;
-  final bool phoneArtboard;
-  final VoidCallback? phoneBack;
-  final Widget? phoneHeadlineLeading;
-  final bool pairedPhoneActions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final artboard = phone && phoneArtboard;
-    final size = artboard
-        ? 28.0
-        : phone
+    final size = phone
         ? AppAccountLayout.phoneHeadline
         : AppAccountLayout.wideHeadline;
-    final headlineStyle = artboard
-        ? TextStyle(
-            fontFamily: AppFonts.body,
-            color: theme.colorScheme.onSurface,
-            fontSize: size,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.7,
-            height: 34 / 28,
-          )
-        : null;
     final headline = headlineAccent == null
-        ? AppAccentHeadline.plain(
-            headlineLead,
-            size: size,
-            style: headlineStyle,
-          )
+        ? AppAccentHeadline.plain(headlineLead, size: size)
         : AppAccentHeadline(
             lead: headlineLead,
             accent: headlineAccent!,
             size: size,
             tail: headlineTail,
-            style: headlineStyle,
           );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (artboard && phoneHeadlineLeading != null) ...[
-          phoneHeadlineLeading!,
-          const SizedBox(height: 14),
-        ],
-        if (!artboard && eyebrow != null) ...[
+        if (eyebrow != null) ...[
           Text(
             eyebrow!,
             style: AppTextStyles.eyebrow(theme)
@@ -126,19 +96,15 @@ class AppFormPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
         ],
         headline,
-        for (final (index, child) in children.indexed) ...[
-          SizedBox(
-            height: artboard && index == 0
-                ? AppSpacing.sm
-                : AppAccountLayout.sectionGap,
-          ),
+        for (final child in children) ...[
+          SizedBox(height: AppAccountLayout.sectionGap),
           child,
         ],
       ],
     );
     final actions = _actions(phone);
-    final horizontalPadding = artboard ? 20.0 : AppAccountLayout.pagePaddingH;
-    final bottomPadding = artboard ? 20.0 : AppAccountLayout.pagePaddingBottom;
+    final horizontalPadding = AppAccountLayout.pagePaddingH;
+    final bottomPadding = AppAccountLayout.pagePaddingBottom;
     final body = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -194,22 +160,8 @@ class AppFormPage extends StatelessWidget {
       ),
     );
     return Scaffold(
-      appBar: artboard ? null : AppBar(leading: leading, title: Text(title)),
-      body: artboard
-          ? SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  AppBackHeader(
-                    title: title,
-                    onBack: phoneBack,
-                    verticalPadding: 14,
-                  ),
-                  Expanded(child: body),
-                ],
-              ),
-            )
-          : body,
+      appBar: AppPageBar(title: title, onBack: onBack),
+      body: body,
     );
   }
 
@@ -231,21 +183,6 @@ class AppFormPage extends StatelessWidget {
       busySemanticsLabel: action.busySemanticsLabel,
     );
     if (phone) {
-      if (pairedPhoneActions && first != null && second != null) {
-        return Row(
-          children: [
-            Expanded(
-              child: pill(
-                second,
-                variant: AppButtonVariant.outline,
-                size: AppButtonSize.large,
-              ),
-            ),
-            const SizedBox(width: AppAccountLayout.actionsGap),
-            Expanded(child: pill(first, size: AppButtonSize.large)),
-          ],
-        );
-      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

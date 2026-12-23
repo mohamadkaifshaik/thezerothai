@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text("It's spam"));
     await tester.pump();
-    final send = find.widgetWithText(FilledButton, 'Send report');
+    final send = find.widgetWithText(AppPillButton, 'Send report');
     await tester.ensureVisible(send);
     await tester.pumpAndSettle();
     await tester.tap(send);
@@ -126,7 +126,7 @@ void main() {
 
     await tester.tap(find.byKey(RequestBanner.deleteKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Delete').last);
     await tester.pumpAndSettle();
 
     expect(server.count('/${MessagingService.name}/DeleteConversation'), 1);

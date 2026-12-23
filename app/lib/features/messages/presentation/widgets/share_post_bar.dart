@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/messaging_feature_flag.dart';
 import '../bloc/share_post_cubit.dart';
 import '../share_post_error_messages.dart';
@@ -46,11 +47,7 @@ class SharePostRowTrailing extends StatelessWidget {
           color: context.appColors.accentText,
         );
       case ShareRowStatus.sending:
-        return const SizedBox(
-          width: AppIconSize.md,
-          height: AppIconSize.md,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        );
+        return const AppSpinner();
       case ShareRowStatus.sent:
         return _Labelled(
           icon: Icons.check_circle,
@@ -186,11 +183,6 @@ class SharePostBar extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: 'Add a caption (optional)',
                             isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.field,
-                              ),
-                            ),
                           ),
                         ),
                       ),

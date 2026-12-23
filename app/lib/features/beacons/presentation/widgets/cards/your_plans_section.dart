@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../beacons_error_messages.dart';
@@ -99,7 +100,11 @@ class _YourPlansSectionState extends State<YourPlansSection> {
                   ),
                 ),
               ),
-              TextButton(onPressed: cubit.load, child: const Text('Retry')),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
+                onPressed: cubit.load,
+              ),
             ],
           ),
         );

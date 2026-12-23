@@ -6,11 +6,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -277,11 +281,22 @@ class _BookmarksScreenState extends State<BookmarksScreen>
           child: Column(
             children: [
               if (phone)
-                SavedPhoneHeader(
+                AppBackHeader(
+                  title: kSavedTitle,
                   onBack: _back,
-                  onClear: historyUid == null
-                      ? null
-                      : () => _clearHistory(historyUid),
+                  actions: [
+                    if (historyUid != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.sm,
+                        ),
+                        child: AppRoundAction(
+                          icon: DzIcons.trash,
+                          tooltip: kClearHistoryLabel,
+                          onPressed: () => _clearHistory(historyUid),
+                        ),
+                      ),
+                  ],
                 )
               else
                 // A rail destination on wide screens: no Back (roadmap
@@ -301,10 +316,16 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                   ],
                 ),
               if (phone && offered.length > 1)
-                SavedPhoneTabs(
-                  labels: [for (final tab in offered) tab.label],
-                  selectedIndex: offered.indexOf(current),
-                  onChanged: select,
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: AppTabBar(
+                    segmented: true,
+                    compactSegments: true,
+                    semanticLabel: 'Saved sections',
+                    tabs: [for (final tab in offered) AppTab(label: tab.label)],
+                    selectedIndex: offered.indexOf(current),
+                    onChanged: select,
+                  ),
                 )
               else if (offered.length > 1)
                 AppTabBar(
@@ -463,36 +484,19 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
 
   void _showRemoval(BuildContext context, BookmarkRemoval removal) {
     final cubit = context.read<BookmarksListCubit>();
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    final bar = messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Removed from Bookmarks',
-          style: widget.phone
-              ? const TextStyle(color: AppPalette.white, fontSize: 14)
-              : null,
-        ),
-        backgroundColor: widget.phone ? AppPalette.navy : null,
-        behavior: widget.phone ? SnackBarBehavior.floating : null,
-        margin: widget.phone ? const EdgeInsets.fromLTRB(16, 0, 16, 20) : null,
-        padding: widget.phone
-            ? const EdgeInsetsDirectional.fromSTEB(16, 2, 8, 2)
-            : null,
-        shape: widget.phone
-            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
-            : null,
-        // An Undo has no use after a few seconds: do not keep it.
-        persist: false,
-        // A withheld row has no Undo: AddBookmark of a post the caller
-        // can no longer see answers NOT_FOUND, so it could only fail.
-        action: removal.view.withheld
-            ? null
-            : SnackBarAction(
-                label: 'Undo',
-                textColor: widget.phone ? AppPalette.tealElectric : null,
-                onPressed: () => unawaited(cubit.restore(removal)),
-              ),
-      ),
+    final messenger = ScaffoldMessenger.of(context);
+    final bar = messenger.showAppSnack(
+      'Removed from Bookmarks',
+      // An Undo has no use after a few seconds: do not keep it.
+      persist: false,
+      // A withheld row has no Undo: AddBookmark of a post the caller
+      // can no longer see answers NOT_FOUND, so it could only fail.
+      action: removal.view.withheld
+          ? null
+          : SnackBarAction(
+              label: 'Undo',
+              onPressed: () => unawaited(cubit.restore(removal)),
+            ),
     );
     _removalBar = bar;
     unawaited(
@@ -505,20 +509,15 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
 
   void _showFailure(BuildContext context, BookmarkListFailure failure) {
     final cubit = context.read<BookmarksListCubit>();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            engagementErrorMessage(
-              failure.error,
-              action: failure.saving
-                  ? EngagementAction.bookmark
-                  : EngagementAction.unbookmark,
-            ),
-          ),
-        ),
-      );
+    showAppSnack(
+      context,
+      engagementErrorMessage(
+        failure.error,
+        action: failure.saving
+            ? EngagementAction.bookmark
+            : EngagementAction.unbookmark,
+      ),
+    );
     cubit.failureShown();
   }
 
@@ -563,9 +562,9 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
               ? const SavedPhoneHint('You can save up to 1,000 posts.')
               : null,
           empty: widget.phone
-              ? const SavedPhoneEmpty(
+              ? const AppEmptyView(
                   title: kBookmarksEmptyTitle,
-                  body: kBookmarksEmptyBody,
+                  subtitle: kBookmarksEmptyBody,
                 )
               : const AppEmptyView(
                   icon: Icons.bookmark_border,

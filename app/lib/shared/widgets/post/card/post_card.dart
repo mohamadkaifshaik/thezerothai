@@ -8,12 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../../../format/view_count.dart';
+import '../../primitives/feedback/app_snack.dart';
+import '../link_preview/open_link.dart';
 import 'article_preview_card.dart';
 import '../media/double_tap_like_overlay.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
@@ -82,7 +84,7 @@ import '../../user/follow_button.dart';
 import '../gates/protected_post_box.dart';
 import '../gates/unavailable_post_box.dart';
 
-export 'post_card_link_preview.dart' show PostLinkPreview, launchPostLink;
+export 'post_card_link_preview.dart' show PostLinkPreview;
 
 part 'post_card_actions.dart';
 part 'post_card_author.dart';
@@ -268,7 +270,7 @@ class PostCard extends StatelessWidget {
   /// Opens a profile by user_id. Defaults to pushing `/u/<userId>`.
   final void Function(String userId)? onOpenProfile;
 
-  /// Opens an `http(s)` link. Defaults to [launchPostLink] plus a
+  /// Opens an `http(s)` link. Defaults to [openExternalLink], with its
   /// "Couldn't open link" snackbar on failure.
   final void Function(Uri uri)? onOpenLink;
 
@@ -293,7 +295,7 @@ class PostCard extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final style = TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 15,
+      fontSize: AppFontSize.body,
       fontWeight: FontWeight.w400,
       letterSpacing: 0,
       color: ink,
@@ -732,7 +734,7 @@ class PostCard extends StatelessWidget {
                       color: lightThread
                           ? AppPostDetail.disabledLight
                           : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: ExcludeSemantics(
                       child: Text(
@@ -1067,7 +1069,7 @@ class PostCard extends StatelessWidget {
                         text: '${formatPostTimestamp(created)} · ',
                         children: [
                           TextSpan(
-                            text: NumberFormat.decimalPattern().format(views),
+                            text: formatFullCount(views),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: theme.colorScheme.onSurface,

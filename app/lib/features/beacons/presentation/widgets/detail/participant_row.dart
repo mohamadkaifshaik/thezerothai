@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../../shared/widgets/user/person_row.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../profile/presentation/bloc/user_summary_cubit.dart';
 
@@ -31,33 +31,11 @@ class ParticipantRow extends StatelessWidget {
   final bool phoneRequest;
   final String? rosterRole;
 
-  static const _rosterTints = [
-    AppPalette.amberOnLight,
-    AppPalette.communityAvatarBlue,
-    AppPalette.avatarPink,
-    AppPalette.avatarGreen,
-    AppPalette.tealText,
-    AppPalette.navy2,
-    AppPalette.avatarBrick,
-    AppPalette.communityAvatarPurple,
-  ];
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final phoneRoster = rosterRole != null;
     final phoneStyle = phoneRequest || phoneRoster;
-    // The name's style, which its verified tick follows.
-    final nameStyle = phoneStyle
-        ? TextStyle(
-            fontFamily: AppFonts.body,
-            fontSize: 15,
-            height: 18 / 15,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
-          )
-        : theme.textTheme.titleSmall;
     final light = theme.brightness == Brightness.light;
     final divider = phoneStyle && light
         ? AppPalette.lightContainerHighest
@@ -81,114 +59,32 @@ class ParticipantRow extends StatelessWidget {
       detail,
       if (note.isNotEmpty) note,
     ].join(', ');
-    final row = Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            button: onTap != null,
-            label: spoken,
-            excludeSemantics: true,
-            onTap: onTap,
-            child: InkWell(
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTapTarget,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: phoneStyle ? 0 : AppSpacing.md,
-                    vertical: phoneRequest
-                        ? 0
-                        : phoneRoster
-                        ? 8
-                        : AppSpacing.sm,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: phoneStyle
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      AppAvatar(
-                        url: u.avatarUrl,
-                        name: name,
-                        radius: phoneRoster ? 20 : AppSize.avatarRow / 2,
-                        fallbackFontSize: phoneRoster
-                            ? 14
-                            : phoneRequest
-                            ? 16
-                            : null,
-                        fallbackTint: rosterRole == 'Organiser'
-                            ? AppPalette.navyDeep
-                            : phoneStyle
-                            ? _rosterTints[avatarTintIndex(
-                                name,
-                                tintCount: _rosterTints.length,
-                              )]
-                            : null,
-                      ),
-                      const SizedBox(width: AppSpacing.smd),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // The name gives way first; the tick after it
-                            // stays.
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: nameStyle,
-                                  ),
-                                ),
-                                if (verified != null) ...[
-                                  const SizedBox(width: AppSpacing.xs),
-                                  VerifiedBadge(
-                                    kind: verified,
-                                    nameStyle: nameStyle,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            Text(
-                              detail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: phoneStyle
-                                  ? TextStyle(
-                                      fontFamily: AppFonts.body,
-                                      fontSize: 13,
-                                      height: 16 / 13,
-                                      color: muted,
-                                    )
-                                  : theme.textTheme.bodySmall?.copyWith(
-                                      color: muted,
-                                    ),
-                            ),
-                            if (note.isNotEmpty && !phoneRequest) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                note,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: context.appColors.text2,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    final row = PersonRow(
+      name: title,
+      avatarUrl: u.avatarUrl,
+      avatarName: name,
+      detail: detail,
+      verified: verified,
+      nameMaxLines: 2,
+      semanticsLabel: spoken,
+      onTap: onTap,
+      padding: EdgeInsets.symmetric(
+        horizontal: phoneStyle ? 0 : AppSpacing.md,
+        vertical: phoneRequest ? 0 : AppSpacing.sm,
+      ),
+      below: [
+        if (note.isNotEmpty && !phoneRequest)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              note,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.appColors.text2,
               ),
             ),
           ),
-        ),
-        ?trailing,
       ],
+      trailing: trailing,
     );
     if (phoneRequest) {
       return Padding(
@@ -196,7 +92,7 @@ class ParticipantRow extends StatelessWidget {
         child: Material(
           color: light ? AppPalette.white : theme.colorScheme.surfaceContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
             side: BorderSide(color: divider),
           ),
           clipBehavior: Clip.antiAlias,
@@ -214,7 +110,7 @@ class ParticipantRow extends StatelessWidget {
                         color: light
                             ? AppPalette.lightContainerHigh
                             : theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(AppRadius.tile),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -225,7 +121,7 @@ class ParticipantRow extends StatelessWidget {
                           '“$note”',
                           style: TextStyle(
                             fontFamily: AppFonts.body,
-                            fontSize: 14,
+                            fontSize: AppFontSize.label,
                             height: 20 / 14,
                             color: context.appColors.text2,
                           ),
