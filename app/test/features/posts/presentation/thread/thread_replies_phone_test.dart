@@ -110,31 +110,22 @@ void main() {
     expect(tester.getSize(find.byTooltip('Back')), const Size.square(48));
   });
 
-  testWidgets(
-    'the author posts share one rail; the opened last post is tinted',
-    (tester) async {
-      await _open(tester);
-      // One rail, from the first post into the second; none under the last.
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == AppThread.rail,
-        ),
-        findsOneWidget,
-      );
-      final tint = find.ancestor(
-        of: _card(2),
-        matching: find.byKey(const ValueKey('open-post-highlight')),
-      );
-      expect(tester.widget<ColoredBox>(tint).color, AppThread.openPost);
-      expect(
-        find.ancestor(
-          of: _card(1),
-          matching: find.byKey(const ValueKey('open-post-highlight')),
-        ),
-        findsNothing,
-      );
-    },
-  );
+  testWidgets('a rail runs from the first post into the opened last one, '
+      'which is the large card', (tester) async {
+    await _open(tester);
+    PostCard card(int n) => tester.widget(_card(n));
+    expect(card(1).focal, isFalse);
+    expect(card(2).focal, isTrue);
+    // Its two parts: under the first post, above the second.
+    final rail = find.byKey(const ValueKey('conversation-rail'));
+    final parts = [
+      for (var i = 0; i < tester.widgetList(rail).length; i++)
+        tester.getRect(rail.at(i)),
+    ].where((r) => r.top < tester.getRect(_card(2)).bottom).toList();
+    expect(parts, hasLength(2));
+    expect(parts[0].center.dx, parts[1].center.dx);
+    expect(parts[0].bottom, parts[1].top);
+  });
 
   testWidgets('docked bottom reply composer sits below the scroll view', (
     tester,
@@ -155,14 +146,13 @@ void main() {
     expect(find.text('Newest'), findsOneWidget);
   });
 
-  testWidgets('Replies count, Replying to, On: line and the Author tag', (
-    tester,
-  ) async {
+  testWidgets('replies count, On: line and the Author tag', (tester) async {
     await _open(tester);
-    expect(find.text('Replies · 5'), findsOneWidget);
+    expect(find.text('5 replies'), findsOneWidget);
     // Top-level: 11 answers the first post (no context line), 12 answers the
-    // second (the "On:" line names it).
-    expect(find.text('Replying to @${kThreadAuthor.handle}'), findsNWidgets(2));
+    // second (the "On:" line names it). Neither says who it answers: the
+    // posts above do.
+    expect(find.textContaining('Replying to'), findsNothing);
     expect(find.text('On: “${kSelfThreadTexts[1]}”'), findsOneWidget);
     final chip = find.byKey(const ValueKey('reply-context'));
     expect(chip, findsOneWidget);
@@ -183,7 +173,9 @@ void main() {
     );
   });
 
-  testWidgets('replies to a reply sit indented; the rest fold', (tester) async {
+  testWidgets('replies to a reply stand under it on the rail; the rest fold', (
+    tester,
+  ) async {
     await _open(tester);
     await tester.scrollUntilVisible(
       find.text('About two weeks.'),
@@ -194,30 +186,23 @@ void main() {
       find.text('How long did the migration take?'),
     );
     final nested = tester.getTopLeft(find.text('About two weeks.'));
-    // The 52 dp indent, less the nested avatar being 8 dp narrower.
-    expect(
-      nested.dx - top.dx,
-      AppThread.nestedIndent - (40 - AppThread.nestedAvatar),
-    );
-    expect(
-      tester.getSize(
-        find.descendant(of: _card(13), matching: find.byType(AppAvatar)).first,
-      ),
-      const Size.square(AppThread.nestedAvatar),
-    );
-    expect(
-      tester.getSize(
-        find.descendant(of: _card(11), matching: find.byType(AppAvatar)).first,
-      ),
-      const Size.square(40),
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(ValueKey('reply-${postId(13)}')),
-        matching: find.byKey(const ValueKey('nested-rail')),
-      ),
-      findsOneWidget,
-    );
+    expect(nested.dx, top.dx);
+    for (final n in [11, 13]) {
+      expect(
+        tester.getSize(
+          find.descendant(of: _card(n), matching: find.byType(AppAvatar)).first,
+        ),
+        const Size.square(40),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('reply-${postId(n)}')),
+          matching: find.byKey(const ValueKey('conversation-rail')),
+        ),
+        // 13 has a part above it and one below, to "Show 1 more reply".
+        n == 11 ? findsOneWidget : findsNWidgets(2),
+      );
+    }
     // The second reply to 11 is folded.
     expect(find.text('Longer for us.'), findsNothing);
     final more = find.text('Show 1 more reply');
@@ -298,7 +283,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send reply'));
     await tester.pumpAndSettle();
-    expect(find.text('Replies · 6'), findsOneWidget);
+    expect(find.text('6 replies'), findsOneWidget);
     expect(find.text('Sent'), findsOneWidget);
     final mine = find.text('Saving this thread.');
     expect(mine, findsOneWidget);

@@ -10,7 +10,6 @@ class _ContextPost extends StatelessWidget {
     this.connectBefore = false,
     this.connectAfter = false,
     this.threadPosition,
-    this.threadReferenceStyle = false,
   });
 
   final pb.PostView view;
@@ -19,7 +18,6 @@ class _ContextPost extends StatelessWidget {
   final bool connectBefore;
   final bool connectAfter;
   final String? threadPosition;
-  final bool threadReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -33,13 +31,10 @@ class _ContextPost extends StatelessWidget {
             onTap: () =>
                 context.pushReplacement(AppRouter.postPath(view.post.postId)),
             child: ConversationRow(
-              threadReferenceStyle: threadReferenceStyle,
               connectBefore: connectBefore,
               connectAfter: connectAfter,
               child: PostCard(
-                threadReferenceStyle: threadReferenceStyle,
-                indentBody:
-                    threadReferenceStyle || connectBefore || connectAfter,
+                inConversation: true,
                 view: view,
                 threadPosition: threadPosition,
                 viewerUserId: viewerUserId,
@@ -78,7 +73,7 @@ class _Tombstone extends StatelessWidget {
   }
 }
 
-/// "Replying to @handle" above a post, aligned with the content column.
+/// "Replying to @handle" above the open post, on its text's edge.
 class _ReplyingTo extends StatelessWidget {
   const _ReplyingTo({required this.handle});
 
@@ -87,13 +82,11 @@ class _ReplyingTo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gutter = postCardGutterOf(context);
     return Padding(
-      // Where the post body starts (the card's gutter, avatar column and gap).
-      padding: EdgeInsetsDirectional.fromSTEB(
-        gutter + kPostBodyStart,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        kFeedPostGutter,
         AppSpacing.sm,
-        gutter,
+        kFeedPostGutter,
         0,
       ),
       child: Text(
@@ -105,38 +98,5 @@ class _ReplyingTo extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// The open post among a self-thread's equal cards: the highlighted-row
-/// tint (as an unread notification), a hint only; the post's own semantics
-/// are unchanged. [on] false draws [child] alone.
-class _OpenPostHighlight extends StatelessWidget {
-  const _OpenPostHighlight({
-    required this.on,
-    required this.phoneThread,
-    required this.child,
-  });
-
-  final bool on;
-  final bool phoneThread;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final lightThread = phoneThread && theme.brightness == Brightness.light;
-    if (on) {
-      return ColoredBox(
-        key: const ValueKey('open-post-highlight'),
-        color: lightThread
-            ? AppThread.openPost
-            : theme.colorScheme.primary.withValues(alpha: AppOpacity.rowTint),
-        child: child,
-      );
-    }
-    return lightThread
-        ? ColoredBox(color: AppPalette.white, child: child)
-        : child;
   }
 }

@@ -61,21 +61,16 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerWide }
 ///   text. Every action's tap area is 48 dp (`AppTapArea`).
 /// * [spread]: DzPost and ZPhotoViewer. Every action in a 48 dp box, spread
 ///   evenly across the width.
-/// * [distributed]: an opened post and its replies on tablet and desktop:
-///   48 dp boxes, the first at the leading edge, the last at the trailing edge,
-///   the free space shared between them.
-///
-/// [reply] is the X-style reply row (reply and like, no counts);
-/// [threadReply] is the phone thread's reply row (screen 41): the same two
-/// actions with their counts.
-enum PostActionBarLayout {
-  compact,
-  spread,
-  distributed,
-  reply,
-  thread,
-  threadReply,
-}
+/// * [distributed]: an opened post: 48 dp boxes, the first at the leading
+///   edge, the last at the trailing edge, the free space shared between them.
+/// * [conversation]: a row of its conversation: the same shares, never wider
+///   than [kConversationActionsMax], in [compact]'s 44 dp boxes. The reply
+///   glyph lines up with the text, and an action stands in the same place in
+///   every row, with a short count or none.
+enum PostActionBarLayout { compact, spread, distributed, conversation }
+
+/// The widest a conversation row's actions grow.
+const kConversationActionsMax = 460.0;
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
@@ -106,7 +101,6 @@ class PostActionBar extends StatelessWidget {
     this.style = PostActionBarStyle.feed,
     this.layout = PostActionBarLayout.compact,
     this.showCounts = true,
-    this.postDetailReferenceStyle = false,
   });
 
   /// The look; see [PostActionBarStyle].
@@ -118,7 +112,6 @@ class PostActionBar extends StatelessWidget {
   /// Draw the reply, repost, like and share counts. The opened post turns
   /// this off when the screen shows its own "4 Replies 0 Reposts" line.
   final bool showCounts;
-  final bool postDetailReferenceStyle;
 
   final PostActions actions;
   final int replyCount;
@@ -164,26 +157,24 @@ class PostActionBar extends StatelessWidget {
     final colors = context.appColors;
     final viewer = style != PostActionBarStyle.feed;
     final spread = layout == PostActionBarLayout.spread;
-    final threadReply = layout == PostActionBarLayout.threadReply;
-    final reply = layout == PostActionBarLayout.reply || threadReply;
-    final thread = layout == PostActionBarLayout.thread;
-    final light = Theme.of(context).brightness == Brightness.light;
+    final conversation = layout == PostActionBarLayout.conversation;
     final idle = style == PostActionBarStyle.photoViewerWide
         ? AppColors.onPhotoBackground
         : viewer
         ? AppPhotoPanel.muted
-        : (reply || thread || postDetailReferenceStyle) && light
-        ? AppPostDetail.actionLight
         : colors.text2;
-    final compact = layout == PostActionBarLayout.compact || thread;
-    final target = reply
-        ? 40.0
-        : compact
+    final compact = layout == PostActionBarLayout.compact;
+    final target = compact || conversation
         ? AppIconSize.actionTarget
         : AppIconSize.actionTargetSpread;
     // Compact: reply, repost and like are as wide as their content; save
-    // and share are square boxes.
-    final countedWidth = compact || reply ? 0.0 : target;
+    // and share are square boxes. In a conversation they are at least as wide
+    // as one with a single digit.
+    final countedWidth = compact
+        ? 0.0
+        : conversation
+        ? _conversationActionMin
+        : target;
     final weight = viewer ? FontWeight.w400 : FontWeight.w600;
     int? shown(int count) => showCounts ? count : null;
 
@@ -197,12 +188,12 @@ class PostActionBar extends StatelessWidget {
           idleColor: idle,
           countWeight: weight,
           label: 'Reply',
-          count: reply && !threadReply ? null : shown(replyCount),
-          threadCountStyle: thread || threadReply,
+          count: shown(replyCount),
+          alignStart: conversation,
           onPressed: actions.onReply,
           disabledHint: actions.onReply == null ? replyDisabledHint : null,
         ),
-      if (!reply && (_shows(actions.onRepost) || actions.onRepostFrom != null))
+      if (_shows(actions.onRepost) || actions.onRepostFrom != null)
         Builder(
           builder: (buttonContext) => _ActionButton(
             icon: DzIcons.repost,
@@ -214,7 +205,8 @@ class PostActionBar extends StatelessWidget {
             idleColor: idle,
             countWeight: weight,
             label: reposted ? 'Undo repost' : 'Repost',
-            count: thread ? null : shown(repostCount),
+            count: shown(repostCount),
+            alignStart: conversation,
             active: reposted,
             activeColor: viewer ? AppEngagement.reposted : colors.repost,
             onPressed: actions.onRepostFrom != null
@@ -232,7 +224,7 @@ class PostActionBar extends StatelessWidget {
           countWeight: weight,
           label: liked ? 'Unlike' : 'Like',
           count: shown(likeCount),
-          threadCountStyle: thread || threadReply,
+          alignStart: conversation,
           active: liked,
           fillsWhenActive: true,
           activeColor: viewer ? AppEngagement.liked : colors.like,
@@ -240,7 +232,7 @@ class PostActionBar extends StatelessWidget {
         ),
     ];
     // Offered only with a callback (never as a disabled placeholder).
-    final saved = reply || actions.onBookmark == null
+    final saved = actions.onBookmark == null
         ? null
         : _ActionButton(
             icon: DzIcons.save,
@@ -256,8 +248,7 @@ class PostActionBar extends StatelessWidget {
             onPressed: actions.onBookmark,
           );
     final shareShown =
-        !reply &&
-        (showDisabled || actions.onShare != null || actions.onShareAt != null);
+        showDisabled || actions.onShare != null || actions.onShareAt != null;
     final share = !shareShown
         ? null
         : Builder(
@@ -269,13 +260,13 @@ class PostActionBar extends StatelessWidget {
               idleColor: idle,
               countWeight: weight,
               label: 'Share',
-              count: thread ? null : shown(shareCount),
+              count: shown(shareCount),
               onPressed: actions.onShareAt != null
                   ? () => actions.onShareAt!(targetRectOf(buttonContext))
                   : actions.onShare,
             ),
           );
-    final views = reply || thread || viewCount == null
+    final views = viewCount == null
         ? null
         : Center(
             // As wide as the stat: in a Wrap a plain Center would take the
@@ -288,12 +279,6 @@ class PostActionBar extends StatelessWidget {
               color: viewer ? idle : null,
             ),
           );
-    if (reply) {
-      return AppTapArea.bleed(
-        bleed: AppIconSize.actionSidePadding,
-        child: Wrap(spacing: 6, children: counted),
-      );
-    }
     final leading = <Widget>[...counted];
     // Views stay a read-only stat after the actions.
     final trailing = <Widget>[?saved, ?share, ?views];
@@ -309,6 +294,27 @@ class PostActionBar extends StatelessWidget {
             return Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: items,
+            );
+          }
+          if (conversation) {
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: kConversationActionsMax,
+                ),
+                child: AppTapArea.bleed(
+                  bleed: AppIconSize.actionSidePadding,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: items,
+                    ),
+                  ),
+                ),
+              ),
             );
           }
           if (!compact) {
@@ -333,7 +339,7 @@ class PostActionBar extends StatelessWidget {
           // leaves no room. The row hangs into the gutter by the actions'
           // side padding (DzHome `margin: 0 -10px`), and grows its own tap
           // area to 48 dp so the actions' rings can be reached.
-          final row = AppTapArea.bleed(
+          return AppTapArea.bleed(
             bleed: AppIconSize.actionSidePadding,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,19 +357,15 @@ class PostActionBar extends StatelessWidget {
               ],
             ),
           );
-          return thread
-              ? Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    end: AppIconSize.actionSidePadding,
-                  ),
-                  child: row,
-                )
-              : row;
         },
       ),
     );
   }
 }
+
+/// A counted action of a conversation row with one digit: side padding,
+/// glyph, gap, digit, side padding.
+const _conversationActionMin = 54.0;
 
 class _ActionButton extends StatefulWidget {
   const _ActionButton({
@@ -374,7 +376,7 @@ class _ActionButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.count,
-    this.threadCountStyle = false,
+    this.alignStart = false,
     this.active = false,
     this.fillsWhenActive = false,
     this.strokeWidth,
@@ -402,7 +404,9 @@ class _ActionButton extends StatefulWidget {
   final double minWidth;
   final String label;
   final int? count;
-  final bool threadCountStyle;
+
+  /// The glyph at the box's start when [minWidth] is wider than the content.
+  final bool alignStart;
   final bool active;
 
   /// Like and save fill their glyph when on; repost only recolours.
@@ -521,7 +525,10 @@ class _ActionButtonState extends State<_ActionButton>
             minWidth: widget.minWidth,
             minHeight: widget.target,
           ),
-          child: Center(
+          child: Align(
+            alignment: widget.alignStart
+                ? AlignmentDirectional.centerStart
+                : Alignment.center,
             widthFactor: 1,
             heightFactor: 1,
             child: Padding(
@@ -550,7 +557,7 @@ class _ActionButtonState extends State<_ActionButton>
                         strokeWidth: widget.strokeWidth,
                       ),
                     ),
-                    if (shown > 0 || widget.threadCountStyle)
+                    if (shown > 0)
                       const SizedBox(width: AppIconSize.actionCountGap),
                     if (shown > 0)
                       Flexible(
@@ -590,12 +597,6 @@ class _ActionButtonState extends State<_ActionButton>
                               style: AppTextStyles.dzCount(theme).copyWith(
                                 color: color,
                                 fontWeight: widget.countWeight,
-                                fontFeatures: widget.threadCountStyle
-                                    ? const []
-                                    : null,
-                                height: widget.threadCountStyle
-                                    ? 16 / 13
-                                    : null,
                               ),
                             ),
                           ),

@@ -28,13 +28,10 @@ class _RepostPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gutter = postCardGutterOf(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        gutter,
-        AppSpacing.sm,
-        gutter,
-        AppSpacing.sm,
+      padding: const EdgeInsets.symmetric(
+        horizontal: kFeedPostGutter,
+        vertical: AppSpacing.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,20 +41,17 @@ class _RepostPlaceholder extends StatelessWidget {
             isOwn: isOwn,
             trailing: menu,
           ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: kPostAvatarInset),
-            child: placeholder == EmbedPlaceholder.protected
-                ? ProtectedPostBox(
-                    author: original,
-                    actionLabel: onUndo == null ? null : 'Undo repost',
-                    actionSemanticLabel:
-                        "Undo repost of @${original.handle}'s post",
-                    onAction: onUndo,
-                  )
-                : UnavailablePostBox(
-                    message: EmbeddedPostCard.placeholderMessage(placeholder),
-                  ),
-          ),
+          placeholder == EmbedPlaceholder.protected
+              ? ProtectedPostBox(
+                  author: original,
+                  actionLabel: onUndo == null ? null : 'Undo repost',
+                  actionSemanticLabel:
+                      "Undo repost of @${original.handle}'s post",
+                  onAction: onUndo,
+                )
+              : UnavailablePostBox(
+                  message: EmbeddedPostCard.placeholderMessage(placeholder),
+                ),
         ],
       ),
     );

@@ -23,6 +23,7 @@ void main() {
     required String handle,
     bool verified = false,
     bool reply = false,
+    bool marked = false,
     double width = 390,
     double textScale = 1,
     TextDirection direction = TextDirection.ltr,
@@ -47,8 +48,8 @@ void main() {
             ),
           ),
           now: DateTime.utc(2026, 9),
-          replyReferenceStyle: reply,
-          indentBody: reply,
+          inConversation: reply,
+          threadAuthor: marked,
           graphActionsEnabled: false,
         ),
       ),
@@ -115,6 +116,64 @@ void main() {
   testWidgets('a reply\'s line follows the same rule', (tester) async {
     await pump(tester, name: 'Alexandra Johnson', handle: 'al', reply: true);
     expect(cut(tester, find.text('Alexandra Johnson')), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the date is never cut for a long handle', (tester) async {
+    for (final reply in [false, true]) {
+      await pump(
+        tester,
+        name: 'Mohamad',
+        handle: 'a_handle_of_thirty_characters_',
+        reply: reply,
+      );
+      expect(cut(tester, find.text('Mar 14')), isFalse);
+      expect(cut(tester, find.text('Mohamad')), isFalse);
+    }
+  });
+
+  testWidgets('in a conversation the name stays whole and the handle gives '
+      'way', (tester) async {
+    await pump(
+      tester,
+      name: 'Priya Suresh',
+      handle: 'priyas_draws_things',
+      reply: true,
+      width: 300,
+    );
+    expect(cut(tester, find.text('Priya Suresh')), isFalse);
+    expect(cut(tester, find.text('Mar 14')), isFalse);
+    expect(cut(tester, find.text('@priyas_draws_things')), isTrue);
+  });
+
+  testWidgets('double text: the name keeps its place beside a date, without '
+      'the handle', (tester) async {
+    for (final reply in [false, true]) {
+      await pump(
+        tester,
+        name: 'Vikram Shetty',
+        handle: 'vikram',
+        width: 390,
+        textScale: 2,
+        reply: reply,
+      );
+      expect(tester.getSize(find.text('Vikram Shetty')).width, greaterThan(90));
+      expect(find.text('@vikram'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('beside the "Author" mark the name stays whole and the handle '
+      'gives way', (tester) async {
+    await pump(
+      tester,
+      name: 'Alexandra Johnson',
+      handle: 'alexandra_j',
+      reply: true,
+      marked: true,
+    );
+    expect(cut(tester, find.text('Alexandra Johnson')), isFalse);
+    expect(find.text('Author'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

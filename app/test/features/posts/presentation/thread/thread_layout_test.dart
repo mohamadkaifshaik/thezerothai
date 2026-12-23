@@ -246,7 +246,7 @@ void main() {
       await open(tester);
 
       expect(
-        tester.getRect(find.text('Replies · 1')).bottom,
+        tester.getRect(find.text('1 reply')).bottom,
         lessThanOrEqualTo(tester.getRect(find.text('a reply')).top),
       );
     });

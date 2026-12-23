@@ -229,18 +229,19 @@ void main() {
           size: Size(width, 800),
         );
 
-        final gutter = postCardGutter(width);
+        const gutter = kFeedPostGutter;
+        const bodyStart = kFeedPostAvatar + kPostAvatarGap;
         expect(
           tester.getTopLeft(find.text('Replying to @hu1')).dx,
-          closeTo(gutter + kPostBodyStart, 0.5),
+          closeTo(gutter + bodyStart, 0.5),
         );
         final viewerAvatar = tester.getRect(find.byType(CircleAvatar).last);
         expect(
           viewerAvatar.center.dx,
-          closeTo(gutter + AppSpacing.minTapTarget / 2, 0.5),
+          closeTo(gutter + kFeedPostAvatar / 2, 0.5),
         );
         final field = tester.getRect(find.byType(TextField));
-        expect(field.left, closeTo(gutter + kPostBodyStart, 0.5));
+        expect(field.left, closeTo(gutter + bodyStart, 0.5));
         expect(field.right, closeTo(width - gutter, 0.5));
         // Without the viewer, replying to your own plan post offered Join.
         expect(

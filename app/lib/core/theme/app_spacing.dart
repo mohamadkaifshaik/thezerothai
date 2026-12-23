@@ -60,8 +60,6 @@ abstract final class AppPostDetail {
   static const repliesBackgroundLight = Color(0xFFEEF1F4);
   static const inkLight = Color(0xFF0D1528);
   static const mutedLight = Color(0xFF5B6475);
-  static const actionLight = Color(0xFF475569);
-  static const disabledLight = Color(0xFFE2E8F0);
   static const authorFillLight = Color(0xFFCCFBF1);
   static const authorInkLight = Color(0xFF115E59);
 
@@ -82,40 +80,25 @@ abstract final class AppPostDetail {
   }
 }
 
-/// Colors and dimensions of the phone self-thread artboard.
+/// Colours and dimensions of a conversation's rows.
 abstract final class AppThread {
-  static const canvas = Color(0xFFFAFAFA);
   static const highlight = Color(0xFFDCF4EF);
-  static const rail = Color(0xFF8FBFBC);
-  static const positionInk = Color(0xFF334155);
 
-  // Screen 41 (thread with replies).
-  /// The opened post's tint.
-  static const openPost = Color(0xFFE6F0EF);
-
-  /// The "Author" tag's fill (its ink is [AppPalette.tealText]).
-  static const authorFill = Color(0xFFDCF4EF);
+  /// The rail between a reply and its answer.
+  static Color railOf(BuildContext context) => Theme.of(context)
+      .colorScheme
+      .primary
+      .withValues(alpha: AppOpacity.threadRail);
 
   /// A reply the viewer just sent.
   static const ownReply = Color(0xFFF0FAF8);
 
-  /// The thin rail beside replies to a reply.
-  static const nestedRail = Color(0xFFE6EAEE);
-
-  /// The short line before "Show N more replies".
-  static const moreLine = Color(0xFFC9D3DC);
-
   /// The "On: ..." chip behind a reply to an earlier post.
   static const contextChip = Color(0xFFEEF1F4);
 
-  static const double nestedAvatar = 32;
-  static const double nestedIndent = 52;
-  static const double moreIndent = 68;
   static const double moreHeight = 44;
   static const double statusDot = 7;
-
   static const double avatar = 40;
-  static const double rowTop = 14;
   static const double railGap = 4;
   static const double railWidth = 2;
 }
@@ -223,22 +206,16 @@ abstract final class AppIconSize {
   static const double actionCountGap = 5;
 }
 
-/// The opened post on its post page: text 17dp on a 24dp line on phones (the
-/// mobile PostDetail design), 21dp at 1.4 from the tablet width up (the
-/// tablet and desktop PostDetail designs); action glyphs a step above the
-/// list rows.
+/// The opened post on its post page: `AppTextStyles.dzBodyDetail` on phones,
+/// 21 dp at 1.4 from the tablet width up; action glyphs a step above the list
+/// rows.
 abstract final class AppFocalPost {
-  static const double bodySize = 19;
-  static const double bodyLineHeight = 27;
   static const double bodySizeWide = 21;
   static const double bodyLineHeightWide = 29.4;
   static const double actionIcon = AppIconSize.actionDetail;
 
-  /// Below 600dp the actions use the same 21 px glyph as the DzPost artboard
-  /// (it was the list size, 18, before the Dz redesign) and the avatar is
-  /// 48dp.
-  static const double actionIconPhone = AppIconSize.actionDetail;
-  static const double phoneAvatar = 48;
+  /// Its author's photo; a list row's is smaller.
+  static const double avatar = 48;
 }
 
 /// Opacity levels for tints over a surface.

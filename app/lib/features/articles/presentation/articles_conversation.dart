@@ -171,7 +171,6 @@ class _ArticleActionPill extends StatelessWidget {
             // The views stat stays on the post page: five actions fit.
             focal: true,
             layout: PostActionBarLayout.spread,
-            postDetailReferenceStyle: true,
           ),
         ),
       ),

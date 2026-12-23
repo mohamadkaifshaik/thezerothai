@@ -206,12 +206,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               }
             },
             child: Scaffold(
-              backgroundColor:
-                  phone &&
-                      chain.length > 0 &&
-                      Theme.of(context).brightness == Brightness.light
-                  ? AppThread.canvas
-                  : null,
               appBar: phone || !header
                   ? null
                   : AppTopBar.of(

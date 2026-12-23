@@ -80,112 +80,54 @@ class _FocalAuthorLines extends StatelessWidget {
   }
 }
 
+/// A list card's or conversation row's author on one line: the name (and
+/// badges), the handle and the age.
 class _AuthorLine extends StatelessWidget {
   const _AuthorLine({
     required this.displayName,
     required this.handle,
     required this.verified,
     required this.time,
-    required this.homeReferenceStyle,
-    this.replyReferenceStyle = false,
-    this.threadReferenceStyle = false,
-    this.threadAuthor = false,
-    this.threadReply = false,
     this.protected = false,
+    this.nameFirst = false,
   });
 
-  /// A reply in the phone thread (screen 41): the "Author" tag in the
-  /// design's teal pair.
-  final bool threadReply;
+  /// A row of a conversation, where the line is short: the name stays whole
+  /// and the handle gives way. In a list the two share what there is.
+  final bool nameFirst;
 
   final String displayName;
   final String? handle;
   final VerifiedKind? verified;
   final bool protected;
   final String time;
-  final bool homeReferenceStyle;
-  final bool replyReferenceStyle;
-  final bool threadReferenceStyle;
-  final bool threadAuthor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final lightThread =
-        threadReferenceStyle && theme.brightness == Brightness.light;
-    final threadStyle = AppTextStyles.dzBody(theme).copyWith(
-      height: 19 / 15,
-      letterSpacing: 0,
-      color: lightThread ? AppPostDetail.inkLight : null,
-    );
-    final metaStyle = threadReferenceStyle
-        ? threadStyle.copyWith(
-            color: lightThread ? AppPostDetail.mutedLight : muted,
-          )
-        : homeReferenceStyle || replyReferenceStyle
-        ? AppTextStyles.dzBody(theme).copyWith(color: muted)
-        : theme.textTheme.bodyMedium?.copyWith(color: muted);
+    final metaStyle = AppTextStyles.dzBody(theme)
+        .copyWith(color: theme.colorScheme.onSurfaceVariant);
+    // Large text has no room for both: the photo and the name say who it is.
+    final handle = MediaQuery.textScalerOf(context).scale(1) >= 1.5
+        ? null
+        : this.handle;
     return FairRow(
-      crossAxisAlignment: homeReferenceStyle || replyReferenceStyle
-          ? CrossAxisAlignment.baseline
-          : CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
+      keep: {
+        if (time.isNotEmpty) (handle == null ? 1 : 2): .5,
+        if (nameFirst) 0: 1,
+      },
       children: [
         ..._nameWithBadges(
           theme,
           displayName: displayName,
           verified: verified,
           protected: protected,
-          onBaseline: homeReferenceStyle || replyReferenceStyle,
-          style: threadReferenceStyle
-              ? threadStyle.copyWith(fontWeight: FontWeight.w700)
-              : replyReferenceStyle
-              ? AppTextStyles.dzBody(theme)
-                    .copyWith(fontWeight: FontWeight.w700)
-              : null,
+          onBaseline: true,
         ),
-        if (threadAuthor)
-          Container(
-            margin: const EdgeInsetsDirectional.only(start: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              color: theme.brightness == Brightness.light
-                  ? (threadReply
-                        ? AppThread.authorFill
-                        : AppPostDetail.authorFillLight)
-                  : theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(threadReply ? 5 : 4),
-            ),
-            child: Text(
-              'Author',
-              style: AppTextStyles.dzMeta(theme).copyWith(
-                fontSize: AppFontSize.badge,
-                fontWeight: threadReply ? FontWeight.w800 : FontWeight.w700,
-                color: theme.brightness == Brightness.light
-                    ? (threadReply
-                          ? AppPalette.tealText
-                          : AppPostDetail.authorInkLight)
-                    : theme.colorScheme.onPrimaryContainer,
-              ),
-            ),
-          ),
-        if ((replyReferenceStyle || threadReferenceStyle) &&
-            (handle != null || time.isNotEmpty)) ...[
-          SizedBox(width: threadReferenceStyle ? 6 : AppSpacing.xs),
-          Flexible(
-            child: Text(
-              [
-                if (handle != null) '@$handle',
-                if (time.isNotEmpty) time,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: metaStyle,
-            ),
-          ),
-        ] else if (handle != null) ...[
-          SizedBox(width: homeReferenceStyle ? 6 : AppSpacing.xs),
+        if (handle != null) ...[
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               '@$handle',
@@ -195,11 +137,16 @@ class _AuthorLine extends StatelessWidget {
             ),
           ),
         ],
-        if (!replyReferenceStyle &&
-            !threadReferenceStyle &&
-            time.isNotEmpty) ...[
+        if (time.isNotEmpty) ...[
           Text(' · ', style: metaStyle),
-          Text(time, maxLines: 1, style: metaStyle),
+          Flexible(
+            child: Text(
+              time,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle,
+            ),
+          ),
         ],
       ],
     );

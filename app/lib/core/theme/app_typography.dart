@@ -26,8 +26,6 @@ abstract final class AppTypeTokens {
   static const double wordmarkTracking = 0.13;
   static const double bodySize = 15;
   static const double bodyLineHeight = 1.42;
-  static const double focalPostSize = AppFocalPost.bodySize;
-  static const double focalPostLineHeight = AppFocalPost.bodyLineHeight;
 
   /// The reply composer's text (ReplyComposer mocks): 19 sp full screen on a
   /// phone, 20 sp in the tablet and desktop dialog, at 1.35 / 1.4.
@@ -219,14 +217,6 @@ abstract final class AppTextStyles {
     AppTypeTokens.wordmarkWeight,
     height: 1.2,
     tracking: AppTypeTokens.wordmarkTracking,
-  ).copyWith(color: theme.colorScheme.onSurface);
-
-  /// The opened post's text: Inter 17 sp on a 24 dp line.
-  static TextStyle focalPost(ThemeData theme) => _type(
-    AppFonts.body,
-    AppTypeTokens.focalPostSize,
-    AppTypeTokens.weightBody,
-    height: AppTypeTokens.focalPostLineHeight / AppTypeTokens.focalPostSize,
   ).copyWith(color: theme.colorScheme.onSurface);
 
   // ---- Dz redesign roles (design canvas, G0). Sizes, weights, spacing and

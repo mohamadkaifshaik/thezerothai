@@ -3,73 +3,62 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'post_card.dart';
 
-/// Connect only adjacent posts with an actual parent/child relationship.
-/// The rail sits in the avatar column, never across post text or controls.
+/// Joins a post to the one below or above it with a thin rail. The rail runs
+/// down the photo column, never across text or controls. Only posts with an
+/// actual parent and answer are joined.
 class ConversationRow extends StatelessWidget {
   const ConversationRow({
     super.key,
     required this.child,
     this.connectBefore = false,
     this.connectAfter = false,
-    this.threadReferenceStyle = false,
   });
 
   final Widget child;
   final bool connectBefore;
   final bool connectAfter;
-  final bool threadReferenceStyle;
+
+  /// The middle of the photo column, from the row's start.
+  static const double railCentre = kFeedPostGutter + kFeedPostAvatar / 2;
+
+  /// Where the text of a conversation row starts.
+  static const double textStart =
+      kFeedPostGutter + kFeedPostAvatar + kPostAvatarGap;
+
+  static const double _photoTop = AppSpacing.smd;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    if (threadReferenceStyle) {
-      return Stack(
-        children: [
-          if (connectAfter)
-            PositionedDirectional(
-              start:
-                  AppSpacing.md + (AppThread.avatar - AppThread.railWidth) / 2,
-              top: AppThread.rowTop + AppThread.avatar + AppThread.railGap,
-              bottom: 0,
-              width: AppThread.railWidth,
-              child: ColoredBox(
-                color: light
-                    ? AppThread.rail
-                    : theme.colorScheme.primary.withValues(
-                        alpha: AppOpacity.threadRail,
-                      ),
-              ),
-            ),
-          child,
-        ],
-      );
-    }
-    // The middle of the card's avatar column, from its gutter.
-    final rail = postCardGutterOf(context) + AppSpacing.minTapTarget / 2 - 1;
-    // The design's teal rail: the accent at 35%.
-    final railColor = Theme.of(context).colorScheme.primary
-        .withValues(alpha: AppOpacity.threadRail);
     return Stack(
       children: [
         if (connectBefore)
-          PositionedDirectional(
-            start: rail,
+          const PositionedDirectional(
+            start: railCentre - AppThread.railWidth / 2,
             top: 0,
-            height: kPostListTop,
-            width: 2,
-            child: ColoredBox(color: railColor),
+            height: _photoTop - AppThread.railGap,
+            child: ConversationRail(),
           ),
         if (connectAfter)
-          PositionedDirectional(
-            start: rail,
-            top: kPostListTop + AppSpacing.minTapTarget,
+          const PositionedDirectional(
+            start: railCentre - AppThread.railWidth / 2,
+            top: _photoTop + kFeedPostAvatar + AppThread.railGap,
             bottom: 0,
-            width: 2,
-            child: ColoredBox(color: railColor),
+            child: ConversationRail(),
           ),
         child,
       ],
     );
   }
+}
+
+/// The rail itself, as tall as it is given.
+class ConversationRail extends StatelessWidget {
+  const ConversationRail({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    key: const ValueKey('conversation-rail'),
+    width: AppThread.railWidth,
+    child: ColoredBox(color: AppThread.railOf(context)),
+  );
 }

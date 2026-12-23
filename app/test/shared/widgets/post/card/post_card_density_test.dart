@@ -111,11 +111,13 @@ void main() {
     expectNoOverflow(tester);
   });
 
-  testWidgets('the open post keeps its 12dp padding', (tester) async {
+  testWidgets('the open post ends on the hairline under its actions', (
+    tester,
+  ) async {
     await pumpRow(tester, focal: true);
 
     final card = tester.getRect(find.byType(PostCard));
     final bar = tester.getRect(find.byType(PostActionBar));
-    expect(card.bottom - bar.bottom, closeTo(AppSpacing.smd, 0.5));
+    expect(card.bottom - bar.bottom, closeTo(1, 0.5));
   });
 }

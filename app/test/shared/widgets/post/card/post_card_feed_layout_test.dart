@@ -55,9 +55,9 @@ Future<void> _pump(
   textScale: textScale,
 );
 
-PostCard _card(pb.PostView view, {bool indentBody = false}) => PostCard(
+PostCard _card(pb.PostView view, {bool inConversation = false}) => PostCard(
   view: view,
-  indentBody: indentBody,
+  inConversation: inConversation,
   graphActionsEnabled: false,
   actions: PostActions(
     onReply: () {},
@@ -96,10 +96,10 @@ void main() {
     expect(frame.right, lessThanOrEqualTo(card.right - kFeedPostGutter));
   });
 
-  testWidgets('indentBody keeps the body beside the avatar (thread rail)', (
+  testWidgets('inConversation keeps the body beside the avatar (thread rail)', (
     tester,
   ) async {
-    await _pump(tester, _card(_view(), indentBody: true));
+    await _pump(tester, _card(_view(), inConversation: true));
     final avatar = tester.getRect(find.byType(AppAvatar));
     final text = tester.getRect(find.text('hello there'));
     expect(text.left, greaterThan(avatar.right));

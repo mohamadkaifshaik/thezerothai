@@ -14,12 +14,18 @@ String formatRelativeTime(DateTime time, DateTime now) {
   return formatDayNear(time, now);
 }
 
-/// The full time under an opened post: `9:11 PM · Nov 1, 2026`, in the
-/// device zone (X's post page).
-String formatPostTimestamp(DateTime time) {
+/// The full time under an opened post, in the device zone: `Today, 8:48 AM`,
+/// `Yesterday, 8:48 AM`, else `Nov 1, 2026, 9:11 PM`. Times in the future
+/// read as today.
+String formatPostTimestamp(DateTime time, DateTime now) {
   final local = time.toLocal();
-  return '${DateFormat.jm().format(local)} · '
-      '${formatFullDay(local)}';
+  final days = _dayOf(now.toLocal()).difference(_dayOf(local)).inDays;
+  final day = switch (days) {
+    <= 0 => 'Today',
+    1 => 'Yesterday',
+    _ => formatFullDay(local),
+  };
+  return '$day, ${DateFormat.jm().format(local)}';
 }
 
 /// The same instant spelled out for screen readers: `5 minutes ago`.

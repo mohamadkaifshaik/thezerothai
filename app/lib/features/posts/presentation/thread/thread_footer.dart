@@ -150,8 +150,8 @@ class _BackgroundReplies extends StatelessWidget {
               ),
               if (r.status == PendingReplyStatus.failed)
                 Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: postCardGutterOf(context) + kPostAvatarInset,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: kFeedPostGutter,
                     bottom: AppSpacing.sm,
                   ),
                   child: Row(
@@ -219,8 +219,8 @@ class _ReplyComposer extends StatefulWidget {
   /// with a hairline outline, holding the viewer's 32 dp avatar and the field
   /// (typed in place), then Photo (with `media`), Emoji and Expand, which
   /// open the reply page with their picker ([ReplyStart]). Once there is
-  /// text they give way to the length ring and Reply. Wider keeps the 48 dp
-  /// avatar column, the 20 sp prompt and Reply.
+  /// text they give way to the length ring and Reply. Wider keeps the photo
+  /// of the rows around it, the 20 sp prompt and Reply.
   final bool compact;
 
   @override
@@ -419,7 +419,6 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             ),
           );
         }
-        final gutter = postCardGutterOf(context);
         return DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
@@ -428,8 +427,8 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             ),
           ),
           child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: gutter,
+            padding: const EdgeInsets.symmetric(
+              horizontal: kFeedPostGutter,
               vertical: AppSpacing.smd,
             ),
             child: Column(
@@ -442,15 +441,10 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                         end: kPostAvatarGap,
                       ),
                       child: ExcludeSemantics(
-                        child: SizedBox(
-                          width: AppSpacing.minTapTarget,
-                          child: Center(
-                            child: AppAvatar.sized(
-                              url: avatarUrl,
-                              size: AppAvatarSize.post,
-                              name: viewer.displayName,
-                            ),
-                          ),
+                        child: AppAvatar(
+                          url: avatarUrl,
+                          radius: kFeedPostAvatar / 2,
+                          name: viewer.displayName,
                         ),
                       ),
                     ),

@@ -252,37 +252,35 @@ void main() {
   group('opened post', () {
     for (final width in _widths) {
       final wide = width >= 600;
-      testWidgets(
-        'at $width: ${wide ? '56 dp avatar, 21 sp' : '46 dp avatar, '
-                  '17 sp'} text',
-        (tester) async {
-          await _pump(
-            tester,
-            PostCard(
-              view: _view(),
-              focal: true,
-              graphActionsEnabled: false,
-              actions: _actions(),
-            ),
-            width: width,
-          );
+      testWidgets('at $width: 48 dp avatar, ${wide ? 21 : 19} sp text', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          PostCard(
+            view: _view(),
+            focal: true,
+            graphActionsEnabled: false,
+            actions: _actions(),
+          ),
+          width: width,
+        );
 
-          expect(
-            tester.getSize(find.byType(AppAvatar)).width,
-            wide ? AppSize.avatarLg : AppFocalPost.phoneAvatar,
-          );
-          final text = tester.widget<PostRichText>(find.byType(PostRichText));
-          expect(
-            text.style?.fontSize,
-            wide ? AppFocalPost.bodySizeWide : AppFocalPost.bodySize,
-          );
-          expectNoOverflow(tester);
-        },
-      );
+        expect(
+          tester.getSize(find.byType(AppAvatar)).width,
+          AppFocalPost.avatar,
+        );
+        final text = tester.widget<PostRichText>(find.byType(PostRichText));
+        expect(
+          text.style?.fontSize,
+          wide ? AppFocalPost.bodySizeWide : 19,
+        );
+        expectNoOverflow(tester);
+      });
     }
   });
 
-  testWidgets('an opened reply keeps the 42 dp avatar at 1200, so the '
+  testWidgets('an opened reply keeps the 40 dp avatar of a row at 1200, so the '
       'thread rail meets its middle', (tester) async {
     final view = _view()..post.replyToPostId = postId(9);
     await _pump(
@@ -296,7 +294,7 @@ void main() {
       width: 1200,
     );
 
-    expect(tester.getSize(find.byType(AppAvatar)).width, AppSize.avatarPost);
+    expect(tester.getSize(find.byType(AppAvatar)).width, kFeedPostAvatar);
     final text = tester.widget<PostRichText>(find.byType(PostRichText));
     expect(text.style?.fontSize, AppFocalPost.bodySizeWide);
   });

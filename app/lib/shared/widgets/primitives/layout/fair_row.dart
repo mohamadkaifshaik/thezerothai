@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +14,14 @@ class FairRow extends Row {
     super.key,
     super.crossAxisAlignment,
     super.textBaseline,
+    this.keep = const {},
     super.children,
   });
+
+  /// Which [Flexible] children (counted among themselves, from 0) keep their
+  /// full width before the others get any, in this order, each up to a part
+  /// (0 to 1) of what is still free.
+  final Map<int, double> keep;
 
   @override
   RenderFlex createRenderObject(BuildContext context) => _RenderFairRow(
@@ -24,7 +33,17 @@ class FairRow extends Row {
     textBaseline: textBaseline,
     clipBehavior: clipBehavior,
     spacing: spacing,
+    keep: keep,
   );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderFlex renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderFairRow).keep = keep;
+  }
 }
 
 class _RenderFairRow extends RenderFlex {
@@ -37,7 +56,15 @@ class _RenderFairRow extends RenderFlex {
     super.textBaseline,
     super.clipBehavior,
     super.spacing,
-  });
+    required Map<int, double> keep,
+  }) : _keep = keep;
+
+  Map<int, double> _keep;
+  set keep(Map<int, double> value) {
+    if (mapEquals(value, _keep)) return;
+    _keep = value;
+    markNeedsLayout();
+  }
 
   /// Shares are whole numbers in [RenderFlex]: this many to a pixel.
   static const _sharesPerPixel = 64;
@@ -62,6 +89,19 @@ class _RenderFairRow extends RenderFlex {
       }
     }
     if (free <= 0) return;
+    final kept = [
+      for (final MapEntry(:key, :value) in _keep.entries) (wanted[key], value),
+    ];
+    for (final ((data, natural), part) in kept) {
+      // A pixel stays for each of the rest: every share is at least that.
+      final room = free - (wanted.length - 1);
+      if (wanted.length == 1 || room <= 0) break;
+      final most = math.min(room, free * part);
+      final share = math.min(natural, most);
+      data.flex = (share * _sharesPerPixel).round();
+      free -= share;
+      wanted.removeWhere((w) => identical(w.$1, data));
+    }
     // The smallest first: what one leaves over goes to those after it.
     wanted.sort((a, b) => a.$2.compareTo(b.$2));
     var left = free;
