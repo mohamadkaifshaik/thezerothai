@@ -734,7 +734,7 @@ extension type MessagingServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+  /// Creates a group with the caller (admin) and 1-31 other people, 1-63 with "groups_large" on (member_ids, deduplicated, never the caller).
   /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
   /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
   Future<dzerothmessagingv1messaging.CreateGroupResponse> createGroup(
@@ -808,7 +808,7 @@ extension type MessagingServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+  /// Adds 1-31 people, 1-63 with "groups_large" on (admins only, else PERMISSION_DENIED).
   /// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
   Future<dzerothmessagingv1messaging.AddGroupMembersResponse> addGroupMembers(
     dzerothmessagingv1messaging.AddGroupMembersRequest input, {

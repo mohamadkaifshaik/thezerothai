@@ -307,7 +307,7 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 	if s.d.Profiles == nil {
 		return nil, errors.New("messaging: group members need the profile directory")
 	}
-	profiles, err := s.d.Profiles.GetProfiles(ctx, g.Members)
+	profiles, err := s.profilesOf(ctx, g.Members)
 	if err != nil {
 		return nil, s.failure(ctx, opGroupRead, uid, gid, err)
 	}
@@ -403,7 +403,7 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
 }
 
-// memberCount is len(members) as the wire int32 (a group never passes MaxGroupMembers).
+// memberCount is len(members) as the wire int32 (a group never passes MaxLargeGroupMembers).
 func memberCount(members []string) int32 {
-	return int32(min(len(members), MaxGroupMembers)) //nolint:gosec // G115: at most MaxGroupMembers
+	return int32(min(len(members), MaxLargeGroupMembers)) //nolint:gosec // G115: at most MaxLargeGroupMembers
 }

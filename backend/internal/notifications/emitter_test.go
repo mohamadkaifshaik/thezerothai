@@ -80,15 +80,15 @@ func TestPrepare_CutsAtMaxRecipientsPerEmit(t *testing.T) {
 	}
 }
 
-// TestPubSubEmitter_GroupSyncReachesEveryMember (P0-4): a 32-member group's sync nudge used to reach 10 members.
+// TestPubSubEmitter_GroupSyncReachesEveryMember (P0-4): a group's sync nudge used to reach 10 members.
 // Every member now gets one, in chunks of at most MaxRecipientsPerEvent, each one valid for the fan-out.
 func TestPubSubEmitter_GroupSyncReachesEveryMember(t *testing.T) {
 	pub := &fakePublisher{}
-	members := append([]string{"a"}, groupOf(31)...) // the actor's own devices are a recipient of a sync nudge
+	members := append([]string{"a"}, groupOf(63)...) // the actor's own devices are a recipient of a sync nudge
 	mustNoErr(t, NewPubSubEmitter(pub, messagingFlags{}, nil).Emit(context.Background(),
 		Event{Type: TypeGroupSync, ActorID: "a", RecipientIDs: members, ConversationID: convA, At: t0}))
-	if len(pub.data) != 4 {
-		t.Fatalf("publishes = %d, want 4 (10+10+10+2)", len(pub.data))
+	if len(pub.data) != 7 {
+		t.Fatalf("publishes = %d, want 7 (6 of 10 and 4)", len(pub.data))
 	}
 	got := map[string]bool{}
 	for _, d := range pub.data {

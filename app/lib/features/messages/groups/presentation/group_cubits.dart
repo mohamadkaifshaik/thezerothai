@@ -17,6 +17,7 @@ import '../../domain/message_pins.dart';
 import '../../domain/thread_poller.dart';
 import '../domain/group_chats.dart';
 import '../domain/group_crypto.dart' show GroupOutboxEvent;
+import '../groups_feature_flag.dart' show kMaxGroupMembers;
 import 'group_copy.dart';
 
 /// The groups of the Messages inbox: every loaded `ListGroups` page (most
@@ -299,6 +300,12 @@ const Duration kGroupBehindSyncEvery = Duration(seconds: 20);
 /// Pushes for an open group within this window cause one refresh.
 const Duration kGroupRefreshCoalesce = Duration(milliseconds: 300);
 
+/// Over how long the members of a group of [members] tell that they read a new
+/// message: at once up to 32, then an eighth of a second for each.
+Duration groupReadSpread(int members) => members <= kMaxGroupMembers
+    ? Duration.zero
+    : Duration(milliseconds: members * 125);
+
 /// Builds the poller of an open group. [pushed]: whether the server pushes
 /// this group's messages to the caller (it is loaded and not muted).
 typedef GroupPollerBuilder = ThreadPoller Function(
@@ -543,7 +550,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       emit(
         state.copyWith(thread: keepOlderPages(state.thread, _withSent(next))),
       );
-      if (arrived) await _chats.markRead(groupId).catchError((Object _) {});
+      if (arrived) await _markRead(next.group);
       return arrived;
     } finally {
       _refreshing = false;
@@ -559,6 +566,10 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     _pushTimer?.cancel();
     _expiryTimer?.cancel();
     _retryTimer?.cancel();
+    if (_readTimer case final waiting?) {
+      waiting.cancel();
+      unawaited(_tellRead());
+    }
     unawaited(_outbox.cancel());
     _poller?.dispose();
     return super.close();
@@ -638,11 +649,28 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     final before = state.thread;
     final thread = keepOlderPages(before, _withSent(fresh));
     emit(state.copyWith(loading: false, thread: thread));
-    if (thread.group.unreadCount > 0) {
-      await _chats.markRead(groupId).catchError((Object _) {});
-    }
+    if (thread.group.unreadCount > 0) await _markRead(thread.group);
     return before != null && _arrived(before, thread);
   }
+
+  Timer? _readTimer;
+
+  /// Tells the server that the thread was read. In a large group not at once:
+  /// everyone who has it open reads a message at the same moment, and each
+  /// writes to the same record of the group.
+  Future<void> _markRead(pb.Group group) async {
+    final spread = groupReadSpread(group.members.length);
+    if (spread == Duration.zero) return _tellRead();
+    _readTimer ??= Timer(spread * _random.nextDouble(), () {
+      _readTimer = null;
+      unawaited(_tellRead());
+    });
+  }
+
+  Future<void> _tellRead() =>
+      _chats.markRead(groupId).catchError((Object _) {});
+
+  static final math.Random _random = math.Random();
 
   static bool _arrived(GroupThread before, GroupThread after) {
     final had = {for (final i in before.items) i.id};

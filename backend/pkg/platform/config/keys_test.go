@@ -6,7 +6,7 @@ import (
 )
 
 // TestLoad_KeysRateLimitDefaults pins the key directory's limits: the write bucket 20/min, the read bucket 60/min, the
-// claim bucket 20/min, the claim daily cap 300 and the per-target claim daily cap 20.
+// claim bucket 70/min (a group of 64 is 63 claims), the claim daily cap 300 and the per-target claim daily cap 20.
 func TestLoad_KeysRateLimitDefaults(t *testing.T) {
 	clearEnv(t)
 	cfg, err := Load()
@@ -17,8 +17,8 @@ func TestLoad_KeysRateLimitDefaults(t *testing.T) {
 	if rl.KeysDeviceLookupsPerDay != 2000 || rl.KeysNewAccountDeviceLookupsPerDay != 600 {
 		t.Errorf("device lookup defaults = %d/%d, want 2000/600", rl.KeysDeviceLookupsPerDay, rl.KeysNewAccountDeviceLookupsPerDay)
 	}
-	if rl.KeysWritePerUserPerMinute != 20 || rl.KeysReadPerUserPerMinute != 60 || rl.KeysClaimPerUserPerMinute != 20 {
-		t.Errorf("keys buckets = %d/%d/%d, want 20/60/20", rl.KeysWritePerUserPerMinute, rl.KeysReadPerUserPerMinute, rl.KeysClaimPerUserPerMinute)
+	if rl.KeysWritePerUserPerMinute != 20 || rl.KeysReadPerUserPerMinute != 60 || rl.KeysClaimPerUserPerMinute != 70 {
+		t.Errorf("keys buckets = %d/%d/%d, want 20/60/70", rl.KeysWritePerUserPerMinute, rl.KeysReadPerUserPerMinute, rl.KeysClaimPerUserPerMinute)
 	}
 	if rl.KeysClaimsPerDay != 300 {
 		t.Errorf("KeysClaimsPerDay = %d, want 300", rl.KeysClaimsPerDay)

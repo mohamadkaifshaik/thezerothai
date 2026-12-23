@@ -259,7 +259,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 	// Key directory (KeyService): RegisterKeyDevice, RemoveKeyDevice and UploadKeyPackages share a write bucket
 	// (RATE_LIMIT_KEYS_WRITE_PER_MIN, 20/min per instance); ListMyKeyDevices and GetKeyDevices share a read bucket
-	// (RATE_LIMIT_KEYS_READ_PER_MIN, 60/min); ClaimKeyPackages has its own (RATE_LIMIT_KEYS_CLAIM_PER_MIN, 20/min) and the
+	// (RATE_LIMIT_KEYS_READ_PER_MIN, 60/min); ClaimKeyPackages has its own (RATE_LIMIT_KEYS_CLAIM_PER_MIN, 70/min: one claim per person of a new group) and the
 	// per-uid daily cap "keys_claims_daily" (KEYS_CLAIMS_PER_DAY, 300), because each claim consumes other users' one-time
 	// key packages. The per-(caller, target) cap "keys_claims_per_target_daily" (KEYS_CLAIMS_PER_TARGET_PER_DAY, 20) is
 	// drawn on by the keys service, not here (the interceptor cannot see the target).

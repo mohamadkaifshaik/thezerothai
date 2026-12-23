@@ -93,6 +93,10 @@ GroupChats buildGroupChats({
                       d.heldUntil.toDateTime().isAfter(DateTime.now())))
                 d.deviceId,
           ],
+          welcomeDevicesMax: () =>
+              onboardingBloc.state.enabledFeatures.contains(kFeatureGroupsLarge)
+              ? kGroupWelcomeDevicesLarge
+              : kGroupWelcomeDevicesMax,
           // Disappearing group messages (audit PR 3.4): the vault's sweeper.
           onExpiringStored: onExpiringStored,
         )

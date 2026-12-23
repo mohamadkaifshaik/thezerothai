@@ -17,5 +17,14 @@ const kFeatureGroupsOutbox = 'groups_outbox';
 /// `MaxGroupMembers`).
 const kMaxGroupMembers = 32;
 
+/// The flag of larger groups (`FEATURE_GROUPS_LARGE`): whether this person may
+/// make and grow a group to [kMaxLargeGroupMembers]. Being in one needs
+/// nothing.
+const kFeatureGroupsLarge = 'groups_large';
+
+/// The most people in one group with [kFeatureGroupsLarge] on (the server's
+/// `MaxLargeGroupMembers`).
+const kMaxLargeGroupMembers = 64;
+
 /// The most characters in a group name (the server's rule).
 const kMaxGroupNameLength = 64;

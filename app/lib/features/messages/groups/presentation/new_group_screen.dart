@@ -49,7 +49,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     final picked = await widget.pickPeople(
       context,
       exclude: _members.toSet(),
-      max: kMaxGroupMembers - 1 - _members.length,
+      max: groupMembersLimit(context) - 1 - _members.length,
     );
     if (picked != null && mounted) {
       setState(() => _members = [..._members, ...picked]);
@@ -139,7 +139,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                       ? 'Add people'
                       : '${_members.length} people added',
                 ),
-                subtitle: Text('Up to ${kMaxGroupMembers - 1} people besides you'),
+                subtitle: Text(
+                  'Up to ${groupMembersLimit(context) - 1} people besides you',
+                ),
                 onTap: _creating ? null : _pick,
                 trailing: _members.isEmpty
                     ? null
