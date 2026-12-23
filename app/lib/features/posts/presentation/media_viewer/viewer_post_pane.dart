@@ -8,10 +8,18 @@ import '../thread/post_detail_screen.dart';
 /// drawn as on one: the reply bar stays at the bottom, and the photo or video
 /// itself is not shown a second time.
 class ViewerPostPane extends StatelessWidget {
-  const ViewerPostPane({super.key, required this.postId, required this.width});
+  const ViewerPostPane({
+    super.key,
+    required this.postId,
+    required this.width,
+    this.belowPost,
+  });
 
   final String postId;
   final double width;
+
+  /// See [PostDetailScreen.belowPost].
+  final Widget? belowPost;
 
   /// The pane's width in a [window] wide window; null below the width that
   /// has room for one.
@@ -51,7 +59,11 @@ class ViewerPostPane extends StatelessWidget {
           ),
           child: SizedBox(
             width: width,
-            child: PostDetailScreen(postId: postId, inViewer: true),
+            child: PostDetailScreen(
+              postId: postId,
+              inViewer: true,
+              belowPost: belowPost,
+            ),
           ),
         ),
       ),

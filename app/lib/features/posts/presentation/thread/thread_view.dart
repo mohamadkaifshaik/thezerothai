@@ -1,10 +1,15 @@
 part of 'thread_screen.dart';
 
 class _ThreadView extends StatefulWidget {
-  const _ThreadView({required this.fallbackBuilder, required this.inViewer});
+  const _ThreadView({
+    required this.fallbackBuilder,
+    required this.inViewer,
+    this.belowPost,
+  });
 
   final WidgetBuilder fallbackBuilder;
   final bool inViewer;
+  final Widget? belowPost;
 
   @override
   State<_ThreadView> createState() => _ThreadViewState();
@@ -182,7 +187,10 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                   error: state.error!,
                   onRetry: context.read<ThreadCubit>().load,
                 ),
-                _ => _ThreadBody(showMedia: header),
+                _ => _ThreadBody(
+                  showMedia: header,
+                  belowPost: widget.belowPost,
+                ),
               },
             ),
           );

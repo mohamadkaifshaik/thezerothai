@@ -54,16 +54,98 @@ class ViewerTopBar extends StatelessWidget {
   );
 }
 
-/// "2 of 4".
-class ViewerCounter extends StatelessWidget {
-  const ViewerCounter({super.key, required this.index, required this.count});
+/// Whether a text field has the focus (a reply typed beside the photo or
+/// video): the viewers leave its keys alone.
+bool get viewerIsTyping =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>() !=
+    null;
 
-  final int index;
-  final int count;
+/// Turns to the post before and after in a viewer that goes through posts;
+/// null at an end.
+typedef ViewerPager = ({VoidCallback? previous, VoidCallback? next});
+
+/// Up and down beside the photo or video, with [middle] between them (the
+/// next photo of the same post).
+class ViewerPagerArrows extends StatelessWidget {
+  const ViewerPagerArrows({
+    super.key,
+    required this.pager,
+    required this.noun,
+    this.middle,
+  });
+
+  final ViewerPager pager;
+
+  /// What they turn to: "video", "post".
+  final String noun;
+  final Widget? middle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: AppSpacing.smd,
+    children: [
+      ViewerRoundButton(
+        tooltip: 'Previous $noun',
+        icon: Icons.keyboard_arrow_up,
+        onPressed: pager.previous,
+        size: AppPostsLayout.viewerArrow,
+      ),
+      ?middle,
+      ViewerRoundButton(
+        tooltip: 'Next $noun',
+        icon: Icons.keyboard_arrow_down,
+        onPressed: pager.next,
+        size: AppPostsLayout.viewerArrow,
+      ),
+    ],
+  );
+}
+
+/// A round grey control over the black stage, with a white glyph.
+class ViewerRoundButton extends StatelessWidget {
+  const ViewerRoundButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.size = AppPostsLayout.photoButton,
+    this.iconSize,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final double size;
+
+  /// Null: the theme's.
+  final double? iconSize;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    icon: Icon(icon, size: iconSize),
+    style: IconButton.styleFrom(
+      minimumSize: Size.square(size),
+      backgroundColor: AppPhotoPanel.pill,
+      disabledBackgroundColor: AppPhotoPanel.pill,
+      foregroundColor: AppColors.onPhotoBackground,
+      disabledForegroundColor: AppPhotoPanel.muted,
+    ),
+  );
+}
+
+/// The title of the top row: "2 of 4", "Videos".
+class ViewerTitle extends StatelessWidget {
+  const ViewerTitle(this.text, {super.key});
+
+  final String text;
 
   @override
   Widget build(BuildContext context) => Text(
-    '$index of $count',
+    text,
     maxLines: 1,
     overflow: TextOverflow.fade,
     softWrap: false,

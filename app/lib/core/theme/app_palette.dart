@@ -209,6 +209,15 @@ abstract final class AppGradients {
     end: Alignment.bottomCenter,
     colors: [AppPalette.photoScrim, AppPalette.photoScrimClear],
   );
+
+  /// Behind full screen's controls, over a clip that may be bright: white
+  /// text reads on it up to the author's row.
+  static const LinearGradient videoScrim = LinearGradient(
+    begin: Alignment.bottomCenter,
+    end: Alignment.topCenter,
+    colors: [Color(0xD9000000), Color(0xB3000000), AppPalette.photoScrimClear],
+    stops: [0, 0.7, 1],
+  );
   static const LinearGradient photoScrimBottom = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,

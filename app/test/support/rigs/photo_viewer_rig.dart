@@ -6,6 +6,8 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/media/domain/processed_image.dart'
+    show kVideoContentType;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -16,6 +18,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as gpb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/media/video_dock.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,6 +29,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../fakes/fake_video_controller.dart';
 import '../fakes/photo_viewer_fakes.dart';
 import '../fixtures/posts_fixtures.dart';
 
@@ -99,6 +103,38 @@ class PhotoViewerRig {
     return v;
   }
 
+  /// Post [n] with one clip in it.
+  pb.PostView video({
+    int n = 1,
+    String author = 'Rahul Nair',
+    String text = 'Loop done. 14 km, two chai stops.',
+    int labels = 0,
+    Size size = const Size(1920, 1080),
+  }) {
+    final v = postView(n, text: text);
+    v.post
+      ..author = _author('author$n', author)
+      ..conversationId = postId(n)
+      ..createdAt = ts.Timestamp.fromDateTime(DateTime(2020, 3, 14, 9, 30))
+      ..likeCount = Int64(96)
+      ..media.add(
+        common.MediaRef(
+          url: 'https://cdn.example/clip$n.mp4',
+          thumbUrl: 'https://cdn.example/clip${n}_t.jpg',
+          width: size.width.toInt(),
+          height: size.height.toInt(),
+          contentType: kVideoContentType,
+          videoLabels: labels,
+        ),
+      );
+    return v;
+  }
+
+  /// The players made so far, by link.
+  final Map<String, FakeVideoController> players = {};
+  FakeVideoController player([int n = 1]) =>
+      players['https://cdn.example/clip$n.mp4']!;
+
   static pb.PostView _reply(int n, String id, String name, String text) {
     final v = postView(n, text: text);
     v.post
@@ -117,12 +153,20 @@ class PhotoViewerRig {
     pb.PostView? view,
     double textScale = 1,
     FakeViewerPhotoIo? photoIo,
+    List<pb.PostView> next = const [],
+    VideoDock? dock,
+    FakeVideoController Function(Uri url) makePlayer = FakeVideoController.new,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     final post = view ?? this.view();
-    when(() => posts.getPost(any())).thenAnswer((_) async => post);
+    final all = {
+      for (final v in [post, ...next]) v.post.postId: v,
+    };
+    when(
+      () => posts.getPost(any()),
+    ).thenAnswer((call) async => all[call.positionalArguments.first] ?? post);
     when(
       () => posts.getThread(
         any(),
@@ -130,8 +174,8 @@ class PhotoViewerRig {
         pageSize: any(named: 'pageSize'),
       ),
     ).thenAnswer(
-      (_) async => pb.GetThreadResponse(
-        focal: post,
+      (call) async => pb.GetThreadResponse(
+        focal: all[call.positionalArguments.first] ?? post,
         replies: [
           _reply(12, 'priyas', 'Priya Suresh', 'The tree makes it.'),
           _reply(
@@ -160,6 +204,7 @@ class PhotoViewerRig {
           'replies',
           'graph',
           'media',
+          'reports',
         },
       ),
     );
@@ -177,6 +222,11 @@ class PhotoViewerRig {
             postId: state.pathParameters['id']!,
             index: int.parse(state.pathParameters['index']!),
             photoIo: io,
+            nearbyVideos: {
+              for (final v in next) v.post.postId: const [0],
+            },
+            createVideoController: (url) =>
+                players[url] = makePlayer(Uri.parse(url)),
           ),
         ),
         text('/post/:id', (s) => 'POST ${s.pathParameters['id']}'),
@@ -189,28 +239,29 @@ class PhotoViewerRig {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MultiRepositoryProvider(
+    final app = MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<PostsRepository>.value(value: posts),
+        RepositoryProvider<GraphRepository>.value(value: _graph),
+      ],
+      child: MultiBlocProvider(
         providers: [
-          RepositoryProvider<PostsRepository>.value(value: posts),
-          RepositoryProvider<GraphRepository>.value(value: _graph),
+          BlocProvider<OnboardingBloc>.value(value: onboarding),
+          BlocProvider<EngagementCubit>.value(value: _engagement),
         ],
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider<OnboardingBloc>.value(value: onboarding),
-            BlocProvider<EngagementCubit>.value(value: _engagement),
-          ],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: appLightTheme,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(textScale)),
-              child: child!,
-            ),
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: appLightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
           ),
         ),
       ),
+    );
+    await tester.pumpWidget(
+      dock == null ? app : VideoDockScope(dock: dock, child: app),
     );
     unawaited(router.push(AppRouter.postPhotoPath(postId(1), 1)));
     await settle(tester);

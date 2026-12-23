@@ -432,6 +432,58 @@ void main() {
       );
     });
 
+    testWidgets('a wide window has arrows to the posts before and after, for '
+        'photos and videos alike', (tester) async {
+      await pumpApp(
+        tester,
+        items: [
+          ..._items(1),
+          ExploreFeedItem(
+            post: videoPost(2),
+            source: ExploreFeedSource.following,
+          ),
+          ..._items(1, from: 3),
+        ],
+        openAt: 0,
+        size: const Size(1024, 768),
+      );
+      Finder arrow(String name) => find.byTooltip('$name post');
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(Icons.keyboard_arrow_up),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(arrow('Next'));
+      await settle(tester);
+      expect(find.byType(PostVideoViewer), findsOneWidget);
+      // The label takes the place of "Videos".
+      expect(find.text('Following'), findsOneWidget);
+      expect(find.text('Videos'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(find.byType(PostPhotoViewer), findsOneWidget);
+      await tester.tap(arrow('Previous'));
+      await settle(tester);
+      expect(find.byType(PostVideoViewer), findsOneWidget);
+      // Full screen: the way out is with the clip's own controls.
+      await tester.tap(find.byTooltip('Full screen'));
+      await settle(tester);
+      expect(find.byTooltip('Back'), findsNothing);
+      // The keys do not turn to another post under it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(find.byType(PostVideoViewer), findsOneWidget);
+      await tester.tap(find.byTooltip('Exit full screen'));
+      await settle(tester);
+      expect(find.byTooltip('Back'), findsOneWidget);
+    });
+
     testWidgets('the grid tile and the preview show no source label', (
       tester,
     ) async {
@@ -796,36 +848,37 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('a sensitive video page has the author, Follow and PhotoBottomPanel', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pumpApp(
-        tester,
-        items: [
-          ExploreFeedItem(
-            post: _post(1, contentType: 'video/mp4', videoLabels: 2),
-            source: ExploreFeedSource.recommended,
-          ),
-        ],
-        features: const {'engagement', 'replies', 'graph'},
-        openAt: 0,
-      );
-      expect(
-        find.byKey(const ValueKey('explore-viewer-sensitive')),
-        findsOneWidget,
-      );
-      expect(find.byType(PostVideoViewer), findsNothing);
-      expect(find.byType(CachedNetworkImage), findsNothing);
-      expect(find.byType(PhotoBottomPanel), findsOneWidget);
-      final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
-      expect(bar.style, PostActionBarStyle.photoViewer);
-      expect(find.text('Author 1'), findsOneWidget);
-      expect(find.byType(FollowButton), findsOneWidget);
-      expect(source(), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('^Like')), findsOneWidget);
-      handle.dispose();
-    });
+    testWidgets(
+      'a sensitive video page has the author, Follow and PhotoBottomPanel',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(
+          tester,
+          items: [
+            ExploreFeedItem(
+              post: _post(1, contentType: 'video/mp4', videoLabels: 2),
+              source: ExploreFeedSource.recommended,
+            ),
+          ],
+          features: const {'engagement', 'replies', 'graph'},
+          openAt: 0,
+        );
+        expect(
+          find.byKey(const ValueKey('explore-viewer-sensitive')),
+          findsOneWidget,
+        );
+        expect(find.byType(PostVideoViewer), findsNothing);
+        expect(find.byType(CachedNetworkImage), findsNothing);
+        expect(find.byType(PhotoBottomPanel), findsOneWidget);
+        final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
+        expect(bar.style, PostActionBarStyle.photoViewer);
+        expect(find.text('Author 1'), findsOneWidget);
+        expect(find.byType(FollowButton), findsOneWidget);
+        expect(source(), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('^Like')), findsOneWidget);
+        handle.dispose();
+      },
+    );
   });
 
   testWidgets('back returns to the grid where it was scrolled', (tester) async {

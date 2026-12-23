@@ -32,6 +32,7 @@ import '../../domain/reply_pickers.dart';
 import '../../domain/reply_start.dart';
 import '../../data/posts_repository.dart';
 import '../../../../core/session/user_ids.dart';
+import 'viewer_menu.dart';
 
 /// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
 /// box.
@@ -964,15 +965,9 @@ class AltCard extends StatelessWidget {
   );
 }
 
-/// An entry of [PhotoMoreMenu].
-enum _MoreAction { save, post, share, viewPost }
-
-/// The viewer's "More options": X's round grey ⋮ button at the top end of the
-/// viewer, opening Save photo, Post photo and Share (each only with its
-/// callback) and View post. A phone passes no [onPost] or [onShare]: they are
-/// in the sheet a hold on the photo opens. The menu is X's: a
-/// near-black surface with no border and regular-weight labels, dropping
-/// below the button.
+/// The photo viewer's [ViewerMenu]: Save photo, Post photo and Share (each
+/// only with its callback) and View post. A phone passes no [onPost] or
+/// [onShare]: they are in the sheet a hold on the photo opens.
 class PhotoMoreMenu extends StatelessWidget {
   const PhotoMoreMenu({
     super.key,
@@ -988,72 +983,16 @@ class PhotoMoreMenu extends StatelessWidget {
   final VoidCallback? onShare;
 
   @override
-  Widget build(BuildContext context) {
-    final entries = <(_MoreAction, String, Widget)>[
-      if (onSave != null)
-        (_MoreAction.save, 'Save photo', const DzIcon(DzIcons.download)),
-      if (onPost != null)
-        (_MoreAction.post, 'Post photo', const DzIcon(DzIcons.compose)),
-      if (onShare != null)
-        (_MoreAction.share, 'Share', const DzIcon(DzIcons.share)),
-      (_MoreAction.viewPost, 'View post', const Icon(Icons.open_in_new)),
-    ];
-    final dark = appViewerTheme;
-    return Theme(
-      // This menu only: the app's other menus keep their navy and border.
-      data: dark.copyWith(
-        popupMenuTheme: dark.popupMenuTheme.copyWith(
-          color: AppPhotoPanel.menu,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.field),
-          ),
-          position: PopupMenuPosition.under,
-          labelTextStyle: WidgetStatePropertyAll(
-            dark.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w400,
-              color: AppColors.onPhotoBackground,
-            ),
-          ),
-        ),
-      ),
-      // The chosen entry names its action, so the menu runs what was shown
-      // even if Save turned up while it was open.
-      child: PopupMenuButton<_MoreAction>(
-        tooltip: 'More options',
-        onSelected: (action) => switch (action) {
-          _MoreAction.save => onSave?.call(),
-          _MoreAction.post => onPost?.call(),
-          _MoreAction.share => onShare?.call(),
-          _MoreAction.viewPost => onViewPost(),
-        },
-        // The circle is 44 dp from its minimum size either way; with no
-        // padding the menu hangs from the 48 dp tap box's bottom, and the
-        // offset lifts it to the circle's (X: flush under the button).
-        padding: EdgeInsets.zero,
-        offset: const Offset(
-          0,
-          -(AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2,
-        ),
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(AppPostsLayout.photoButton),
-          backgroundColor: AppPhotoPanel.pill,
-          foregroundColor: AppColors.onPhotoBackground,
-        ),
-        icon: const Icon(Icons.more_vert, color: AppColors.onPhotoBackground),
-        itemBuilder: (_) => [
-          for (final (action, label, icon) in entries)
-            PopupMenuItem<_MoreAction>(
-              value: action,
-              child: Row(
-                children: [
-                  icon,
-                  const SizedBox(width: AppSpacing.smd),
-                  Flexible(child: Text(label)),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ViewerMenu(
+    entries: [
+      for (final (label, icon, onTap) in [
+        ('Save photo', const DzIcon(DzIcons.download) as Widget, onSave),
+        ('Post photo', const DzIcon(DzIcons.compose), onPost),
+        ('Share', const DzIcon(DzIcons.share), onShare),
+        ('View post', const Icon(Icons.open_in_new), onViewPost),
+      ])
+        if (onTap != null)
+          (label: label, icon: icon, state: null, onTap: onTap),
+    ],
+  );
 }
