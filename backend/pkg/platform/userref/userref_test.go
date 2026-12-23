@@ -47,6 +47,7 @@ const (
 var wantAnnotated = map[protoreflect.FullName]commonv1.UserRefKind{
 	"dzeroth.articles.v1.Article.author_id":                            translate,
 	"dzeroth.rankings.v1.GetCreatorBreakdownRequest.creator_user_id":   translate,
+	"dzeroth.beacons.v1.ListHostedBeaconsRequest.user_id":              translate,
 	"dzeroth.beacons.v1.ListSharedBeaconsRequest.peer_user_id":         translate,
 	"dzeroth.beacons.v1.RemoveParticipantRequest.user_id":              translate,
 	"dzeroth.beacons.v1.RespondToJoinRequestRequest.user_id":           translate,

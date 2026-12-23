@@ -24,6 +24,7 @@ const (
 // race free.
 type fakeRepo struct {
 	mu sync.Mutex
+	fakeHosted
 
 	create CreateResult
 	update UpdateResult
@@ -73,6 +74,28 @@ type fakeRepo struct {
 	countErr error
 	nqueries []NearbyQuery
 	cqueries []NearbyQuery
+}
+
+// Hosted plans: hosted answers ListHosted, hostedN HostedCount; hqueries and hreads record the calls.
+type fakeHosted struct {
+	hosted   []Beacon
+	hostedN  int64
+	hqueries []HostedQuery
+	hreads   int
+}
+
+func (f *fakeRepo) ListHosted(_ context.Context, q HostedQuery) ([]Beacon, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hqueries = append(f.hqueries, q)
+	return append([]Beacon(nil), f.hosted...), f.err
+}
+
+func (f *fakeRepo) HostedCount(context.Context, string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hreads++
+	return f.hostedN, f.err
 }
 
 func (f *fakeRepo) ListNearby(_ context.Context, q NearbyQuery) ([]Beacon, error) {

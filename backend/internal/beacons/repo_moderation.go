@@ -36,6 +36,7 @@ func (r *FirestoreRepo) SetHidden(ctx context.Context, beaconID string, hidden b
 		if d.Hidden == hidden {
 			return nil
 		}
+		d.Hidden = hidden // operatorUpdate moves the hosted number with it
 		var hv any = firestore.Delete
 		if hidden {
 			hv = true
@@ -46,7 +47,8 @@ func (r *FirestoreRepo) SetHidden(ctx context.Context, beaconID string, hidden b
 
 // operatorUpdate is the one transaction of the opsctl levers: read the beacon (ErrNotFound when it is gone), ask change
 // for the field-level writes, and only when there are any write them with updatedAt (never a Set, so a beacon deleted
-// in between stays deleted and no other field is touched). changed reports whether anything was written.
+// in between stays deleted and no other field is touched), and the organiser's hosted number when the plan left or
+// joined it. changed reports whether anything was written.
 func (r *FirestoreRepo) operatorUpdate(ctx context.Context, beaconID string, now time.Time, change func(d *beaconDoc) []firestore.Update) (bool, error) {
 	if r == nil || r.client == nil {
 		return false, fmt.Errorf("beacons: repo is not wired")
@@ -70,6 +72,7 @@ func (r *FirestoreRepo) operatorUpdate(ctx context.Context, beaconID string, now
 			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
+		updates = append(updates, r.recount(b, &d)...)
 		b.Update(r.ref(beaconID), append(updates, firestore.Update{Path: "updatedAt", Value: now.UTC()}))
 		if err := b.Err(); err != nil {
 			return err

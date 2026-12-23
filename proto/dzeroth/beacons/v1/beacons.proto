@@ -74,7 +74,7 @@ syntax = "proto3";
 //   that rewrites them); nothing is written.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_BEACONS_WRITE_PER_MIN (10: Create, Update, Cancel),
 //   RATE_LIMIT_BEACONS_ACTION_PER_MIN (20: Request, Withdraw, Respond, Leave, Remove), RATE_LIMIT_BEACONS_READ_PER_MIN
-//   (30: Get, List*, ListSharedBeacons, ListNearbyBeacons, ListAreaPlanCounts) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
+//   (30: Get, List*, ListSharedBeacons, ListNearbyBeacons, ListAreaPlanCounts, ListHostedBeacons) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
 //   "beacons_created_daily"); honour retry_after.
 // - DEGRADED_MODE=readonly refuses every mutation through the existing interceptor; the reads still answer.
 package dzeroth.beacons.v1;
@@ -225,6 +225,14 @@ service BeaconService {
   // is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
   // that reads "a few" can list nothing for this caller.
   rpc ListAreaPlanCounts(ListAreaPlanCountsRequest) returns (ListAreaPlanCountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The public plans one user hosts, for their profile and for the host of a plan: UPCOMING (soonest first) with how many
+  // they have hosted, or PAST (most recent first, the last 30 days: older plans are deleted). Community plans are never
+  // listed or counted here, not even for their members or for the host. user_id may be the caller. A user who is missing,
+  // not ACTIVE, or across a block with the caller => NOT_FOUND; a muted host is listed (this is their own page). A
+  // cancelled or hidden plan is neither listed nor counted.
+  rpc ListHostedBeacons(ListHostedBeaconsRequest) returns (ListHostedBeaconsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
@@ -659,6 +667,21 @@ message ListNearbyBeaconsResponse {
   dzeroth.location.v1.AreaSummary area = 3;
   // First page only; unset on later pages.
   NearbyCount count = 4;
+}
+
+message ListHostedBeaconsRequest {
+  // [A-Za-z0-9-]{1,128}, else VALIDATION "user_id".
+  string user_id = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // UNSPECIFIED = UPCOMING.
+  MyBeaconsWindow window = 2;
+}
+
+message ListHostedBeaconsResponse {
+  // At most 20 (UPCOMING) or 50 (PAST).
+  repeated BeaconView views = 1;
+  // Public plans this user has hosted to the end, UPCOMING only (0 in PAST). Counted from the day this shipped: a plan that
+  // ended before then is not in it. It outlives the plans, which are deleted 30 days after their start.
+  int32 hosted_count = 2;
 }
 
 message ListAreaPlanCountsRequest {}

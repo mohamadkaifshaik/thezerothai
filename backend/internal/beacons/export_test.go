@@ -13,7 +13,10 @@ import (
 type fakeSource struct {
 	beacons     []ExportedBeacon
 	memberships []ExportedMembership
+	hosted      int64
 }
+
+func (s fakeSource) HostedCount(context.Context, string) (int64, error) { return s.hosted, nil }
 
 func (s fakeSource) ExportBeaconsPage(_ context.Context, _ string, after string, limit int) ([]ExportedBeacon, error) {
 	start := 0
@@ -44,7 +47,7 @@ func (s fakeSource) ExportMembershipsPage(_ context.Context, _ string, after str
 // TestExporter_StreamsBothSectionsAcrossPages: {"beacons":[...],"memberships":[...]} with every row, in id order, over
 // more than one page.
 func TestExporter_StreamsBothSectionsAcrossPages(t *testing.T) {
-	src := fakeSource{}
+	src := fakeSource{hosted: 7}
 	for i := range exportPage + 1 {
 		src.beacons = append(src.beacons, ExportedBeacon{BeaconID: fmt.Sprintf("%019d", i), Title: "t", StartAt: testNow, EndAt: testNow.Add(time.Hour)})
 	}
@@ -56,9 +59,13 @@ func TestExporter_StreamsBothSectionsAcrossPages(t *testing.T) {
 	var out struct {
 		Beacons     []ExportedBeacon     `json:"beacons"`
 		Memberships []ExportedMembership `json:"memberships"`
+		HostedCount int64                `json:"hostedCount"`
 	}
 	if err := json.Unmarshal(buf.Bytes(), &out); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, buf.String())
+	}
+	if out.HostedCount != 7 {
+		t.Fatalf("hostedCount = %d", out.HostedCount)
 	}
 	if len(out.Beacons) != exportPage+1 || out.Beacons[exportPage].BeaconID != fmt.Sprintf("%019d", exportPage) {
 		t.Fatalf("beacons = %d rows", len(out.Beacons))
@@ -146,7 +153,7 @@ func TestExporter_EmptyUser(t *testing.T) {
 	if err := NewExporter(fakeSource{}).ExportUser(context.Background(), "u", &buf); err != nil {
 		t.Fatal(err)
 	}
-	if got := buf.String(); got != "{\"beacons\":[],\"memberships\":[]}\n" {
+	if got := buf.String(); got != "{\"beacons\":[],\"memberships\":[],\"hostedCount\":0}\n" {
 		t.Fatalf("export = %q", got)
 	}
 }
