@@ -219,7 +219,11 @@ func toNearbyResponse(p NearbyPage) *beaconsv1.ListNearbyBeaconsResponse {
 		out.Items = append(out.Items, &beaconsv1.NearbyBeacon{View: toView(it.View), Proximity: proximityToProto(it.Proximity)})
 	}
 	if p.Count != nil {
-		out.Count = &beaconsv1.NearbyCount{Few: p.Count.Few, Plans: int32(min(p.Count.Plans, nearbyCountCap))} //nolint:gosec // bounded by nearbyCountCap
+		out.Count = toNearbyCount(*p.Count)
 	}
 	return out
+}
+
+func toNearbyCount(c NearbyCount) *beaconsv1.NearbyCount {
+	return &beaconsv1.NearbyCount{Few: c.Few, Plans: int32(min(c.Plans, nearbyCountCap))} //nolint:gosec // bounded by nearbyCountCap
 }

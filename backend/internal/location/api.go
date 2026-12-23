@@ -74,6 +74,9 @@ type Catalog interface {
 	Pickable(id string) bool
 	// Resolve follows a retired id's successor chain to the live entry; a live id resolves to itself.
 	Resolve(id string) (Area, bool)
+	// Page returns at most limit entries with an id after `after` ("" = from the start), in id order, and whether more
+	// follow; retired entries included.
+	Page(after string, limit int) ([]Area, bool)
 	// Version is the catalogue version (areas.json "version").
 	Version() int64
 }

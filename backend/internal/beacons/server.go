@@ -327,6 +327,25 @@ func (s *Server) ListNearbyBeacons(ctx context.Context, req *connect.Request[bea
 	return connect.NewResponse(toNearbyResponse(page)), nil
 }
 
+// ListAreaPlanCounts is read class (FEATURE_BEACONS not globally off); the service adds FEATURE_LOCATION on for the caller
+// before any Firestore work.
+func (s *Server) ListAreaPlanCounts(ctx context.Context, _ *connect.Request[beaconsv1.ListAreaPlanCountsRequest]) (*connect.Response[beaconsv1.ListAreaPlanCountsResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "ListAreaPlanCounts", false)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	counts, err := s.svc.ListAreaPlanCounts(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	out := &beaconsv1.ListAreaPlanCountsResponse{Counts: make([]*beaconsv1.AreaPlanCount, 0, len(counts))}
+	for _, c := range counts {
+		out.Counts = append(out.Counts, &beaconsv1.AreaPlanCount{AreaId: c.AreaID, Count: toNearbyCount(c.Count)})
+	}
+	return connect.NewResponse(out), nil
+}
+
 // CheckInBeacon verifies an accepted participant's attendance during the plan window.
 func (s *Server) CheckInBeacon(ctx context.Context, req *connect.Request[beaconsv1.CheckInBeaconRequest]) (*connect.Response[beaconsv1.CheckInBeaconResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "CheckInBeacon", true)

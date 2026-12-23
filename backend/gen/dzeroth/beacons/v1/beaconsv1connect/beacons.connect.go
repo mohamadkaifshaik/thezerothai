@@ -76,7 +76,7 @@
 //     that rewrites them); nothing is written.
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_BEACONS_WRITE_PER_MIN (10: Create, Update, Cancel),
 //     RATE_LIMIT_BEACONS_ACTION_PER_MIN (20: Request, Withdraw, Respond, Leave, Remove), RATE_LIMIT_BEACONS_READ_PER_MIN
-//     (30: Get, List*, ListSharedBeacons, ListNearbyBeacons) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
+//     (30: Get, List*, ListSharedBeacons, ListNearbyBeacons, ListAreaPlanCounts) per uid per instance, and the daily cap BEACONS_CREATED_PER_DAY (10, limit_name
 //     "beacons_created_daily"); honour retry_after.
 //   - DEGRADED_MODE=readonly refuses every mutation through the existing interceptor; the reads still answer.
 package beaconsv1connect
@@ -151,6 +151,9 @@ const (
 	// BeaconServiceListNearbyBeaconsProcedure is the fully-qualified name of the BeaconService's
 	// ListNearbyBeacons RPC.
 	BeaconServiceListNearbyBeaconsProcedure = "/dzeroth.beacons.v1.BeaconService/ListNearbyBeacons"
+	// BeaconServiceListAreaPlanCountsProcedure is the fully-qualified name of the BeaconService's
+	// ListAreaPlanCounts RPC.
+	BeaconServiceListAreaPlanCountsProcedure = "/dzeroth.beacons.v1.BeaconService/ListAreaPlanCounts"
 	// BeaconServiceCheckInBeaconProcedure is the fully-qualified name of the BeaconService's
 	// CheckInBeacon RPC.
 	BeaconServiceCheckInBeaconProcedure = "/dzeroth.beacons.v1.BeaconService/CheckInBeacon"
@@ -279,6 +282,12 @@ type BeaconServiceClient interface {
 	// graph); with an activity, up to 204 rows are read to fill the page. If the backing Firestore index is not ready the answer is an empty first page with no count, never an
 	// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
 	ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error)
+	// How many public plans every place of the area catalogue has, for the area picker: a CITY's own whole city, an AREA with
+	// its neighbours, the same plans ListNearbyBeacons finds with no filter. Needs FEATURE_LOCATION on for the caller, as
+	// ListNearbyBeacons. K-anonymous (NearbyCount); a number of 20 or more is rounded to tens (render as "about"). The answer
+	// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
+	// that reads "a few" can list nothing for this caller.
+	ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error)
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
@@ -385,6 +394,13 @@ func NewBeaconServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listAreaPlanCounts: connect.NewClient[v1.ListAreaPlanCountsRequest, v1.ListAreaPlanCountsResponse](
+			httpClient,
+			baseURL+BeaconServiceListAreaPlanCountsProcedure,
+			connect.WithSchema(beaconServiceMethods.ByName("ListAreaPlanCounts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		checkInBeacon: connect.NewClient[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse](
 			httpClient,
 			baseURL+BeaconServiceCheckInBeaconProcedure,
@@ -410,6 +426,7 @@ type beaconServiceClient struct {
 	listParticipants     *connect.Client[v1.ListParticipantsRequest, v1.ListParticipantsResponse]
 	listSharedBeacons    *connect.Client[v1.ListSharedBeaconsRequest, v1.ListSharedBeaconsResponse]
 	listNearbyBeacons    *connect.Client[v1.ListNearbyBeaconsRequest, v1.ListNearbyBeaconsResponse]
+	listAreaPlanCounts   *connect.Client[v1.ListAreaPlanCountsRequest, v1.ListAreaPlanCountsResponse]
 	checkInBeacon        *connect.Client[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse]
 }
 
@@ -481,6 +498,11 @@ func (c *beaconServiceClient) ListSharedBeacons(ctx context.Context, req *connec
 // ListNearbyBeacons calls dzeroth.beacons.v1.BeaconService.ListNearbyBeacons.
 func (c *beaconServiceClient) ListNearbyBeacons(ctx context.Context, req *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error) {
 	return c.listNearbyBeacons.CallUnary(ctx, req)
+}
+
+// ListAreaPlanCounts calls dzeroth.beacons.v1.BeaconService.ListAreaPlanCounts.
+func (c *beaconServiceClient) ListAreaPlanCounts(ctx context.Context, req *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error) {
+	return c.listAreaPlanCounts.CallUnary(ctx, req)
 }
 
 // CheckInBeacon calls dzeroth.beacons.v1.BeaconService.CheckInBeacon.
@@ -611,6 +633,12 @@ type BeaconServiceHandler interface {
 	// graph); with an activity, up to 204 rows are read to fill the page. If the backing Firestore index is not ready the answer is an empty first page with no count, never an
 	// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
 	ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error)
+	// How many public plans every place of the area catalogue has, for the area picker: a CITY's own whole city, an AREA with
+	// its neighbours, the same plans ListNearbyBeacons finds with no filter. Needs FEATURE_LOCATION on for the caller, as
+	// ListNearbyBeacons. K-anonymous (NearbyCount); a number of 20 or more is rounded to tens (render as "about"). The answer
+	// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
+	// that reads "a few" can list nothing for this caller.
+	ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error)
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
@@ -713,6 +741,13 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	beaconServiceListAreaPlanCountsHandler := connect.NewUnaryHandler(
+		BeaconServiceListAreaPlanCountsProcedure,
+		svc.ListAreaPlanCounts,
+		connect.WithSchema(beaconServiceMethods.ByName("ListAreaPlanCounts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	beaconServiceCheckInBeaconHandler := connect.NewUnaryHandler(
 		BeaconServiceCheckInBeaconProcedure,
 		svc.CheckInBeacon,
@@ -749,6 +784,8 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 			beaconServiceListSharedBeaconsHandler.ServeHTTP(w, r)
 		case BeaconServiceListNearbyBeaconsProcedure:
 			beaconServiceListNearbyBeaconsHandler.ServeHTTP(w, r)
+		case BeaconServiceListAreaPlanCountsProcedure:
+			beaconServiceListAreaPlanCountsHandler.ServeHTTP(w, r)
 		case BeaconServiceCheckInBeaconProcedure:
 			beaconServiceCheckInBeaconHandler.ServeHTTP(w, r)
 		default:
@@ -814,6 +851,10 @@ func (UnimplementedBeaconServiceHandler) ListSharedBeacons(context.Context, *con
 
 func (UnimplementedBeaconServiceHandler) ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListNearbyBeacons is not implemented"))
+}
+
+func (UnimplementedBeaconServiceHandler) ListAreaPlanCounts(context.Context, *connect.Request[v1.ListAreaPlanCountsRequest]) (*connect.Response[v1.ListAreaPlanCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListAreaPlanCounts is not implemented"))
 }
 
 func (UnimplementedBeaconServiceHandler) CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {

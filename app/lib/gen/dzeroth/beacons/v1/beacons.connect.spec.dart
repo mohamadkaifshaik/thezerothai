@@ -220,6 +220,19 @@ abstract final class BeaconService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
+  /// How many public plans every place of the area catalogue has, for the area picker: a CITY's own whole city, an AREA with
+  /// its neighbours, the same plans ListNearbyBeacons finds with no filter. Needs FEATURE_LOCATION on for the caller, as
+  /// ListNearbyBeacons. K-anonymous (NearbyCount); a number of 20 or more is rounded to tens (render as "about"). The answer
+  /// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
+  /// that reads "a few" can list nothing for this caller.
+  static const listAreaPlanCounts = connect.Spec(
+    '/$name/ListAreaPlanCounts',
+    connect.StreamType.unary,
+    dzerothbeaconsv1beacons.ListAreaPlanCountsRequest.new,
+    dzerothbeaconsv1beacons.ListAreaPlanCountsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
   /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
   static const checkInBeacon = connect.Spec(

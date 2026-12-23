@@ -46,8 +46,9 @@ const (
 )
 
 type service struct {
-	d   Deps
-	now func() time.Time
+	d      Deps
+	now    func() time.Time
+	counts areaCounts
 }
 
 // New builds the beacons service. It never touches Firestore itself; the flag gate is the handler's (Guard), before this

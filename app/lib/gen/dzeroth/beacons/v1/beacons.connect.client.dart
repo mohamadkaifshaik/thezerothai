@@ -352,6 +352,28 @@ extension type BeaconServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// How many public plans every place of the area catalogue has, for the area picker: a CITY's own whole city, an AREA with
+  /// its neighbours, the same plans ListNearbyBeacons finds with no filter. Needs FEATURE_LOCATION on for the caller, as
+  /// ListNearbyBeacons. K-anonymous (NearbyCount); a number of 20 or more is rounded to tens (render as "about"). The answer
+  /// is the same for everyone and up to 10 minutes old: it is counted before blocks and hidden plans are applied, so an area
+  /// that reads "a few" can list nothing for this caller.
+  Future<dzerothbeaconsv1beacons.ListAreaPlanCountsResponse> listAreaPlanCounts(
+    dzerothbeaconsv1beacons.ListAreaPlanCountsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BeaconService.listAreaPlanCounts,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
   Future<dzerothbeaconsv1beacons.CheckInBeaconResponse> checkInBeacon(
