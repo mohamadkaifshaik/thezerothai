@@ -49,7 +49,6 @@ Widget _editProfilePhoneHeader(
             ),
             AppPillButton(
               label: 'Save',
-              variant: AppButtonVariant.navy,
               compact: true,
               disabledFill: theme.brightness == Brightness.light
                   ? AppPostDetail.ruleLight
@@ -99,7 +98,7 @@ Widget _editProfileHandle(
   return Material(
     color: light ? AppPalette.white : colors.surfaceContainer,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       side: BorderSide(color: rule),
     ),
     clipBehavior: Clip.antiAlias,

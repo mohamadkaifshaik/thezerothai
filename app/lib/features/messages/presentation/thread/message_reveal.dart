@@ -156,7 +156,7 @@ class RevealedMessage extends StatelessWidget {
         key: tintKey(id),
         decoration: BoxDecoration(
           color: AppPalette.tealElectric.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         child: child,
       ),

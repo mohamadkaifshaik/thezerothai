@@ -43,7 +43,7 @@ class PlanDateTile extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.xs),
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

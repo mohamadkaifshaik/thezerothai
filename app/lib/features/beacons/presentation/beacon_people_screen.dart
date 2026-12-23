@@ -380,7 +380,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// A request's Decline and Accept, side by side under the row (the
   /// designs' PlanPeople): halves of the row, never cut at large text.
   Widget _requestActions(pb.Participant p, BeaconPeopleCubit requests) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final busy = requests.state.busyUserId != null;
     final busyHere = requests.state.busyUserId == p.user.userId;
     return Row(
@@ -397,7 +396,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Accept',
-            variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
+            variant: AppButtonVariant.navy,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
             onPressed: busy ? null : () => requests.accept(p.user.userId),
@@ -473,7 +472,7 @@ class _RequestsSummary extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppPalette.navy,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -529,7 +528,7 @@ class _SummaryChip extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: highlighted ? AppPalette.phoneNavSelection : AppPalette.navy2,
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(AppRadius.thumb),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

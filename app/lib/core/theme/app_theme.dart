@@ -112,7 +112,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
   // (existing call sites rely on it) and are 48 dp tall.
   const stretchTarget = Size.fromHeight(AppSpacing.minTapTarget);
   final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(AppRadius.menu),
+    borderRadius: BorderRadius.circular(AppRadius.field),
     side: BorderSide(color: colorScheme.outline),
   );
   OutlineInputBorder fieldBorder(Color color, {double width = 1}) =>
@@ -366,7 +366,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       dragHandleSize: const Size(36, 4),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.sheetTop),
+          top: Radius.circular(AppRadius.card),
         ),
       ),
     ),
@@ -393,7 +393,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
         color: isDark ? colorScheme.onSurface : colorScheme.onInverseSurface,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.menu),
+        borderRadius: BorderRadius.circular(AppRadius.field),
       ),
     ),
     // AppTabBar is restyled in phase 2; this covers Material's TabBar.

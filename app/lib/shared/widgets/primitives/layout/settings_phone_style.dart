@@ -8,7 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 /// The light palette of the phone Settings artboard, with theme colors in
 /// dark mode so the screen responds to its own appearance controls.
 abstract final class SettingsPhoneStyle {
-  static const radius = BorderRadius.all(Radius.circular(AppRadius.panel));
+  static const radius = BorderRadius.all(Radius.circular(AppRadius.card));
   static const rowPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
   static const teal = AppPalette.tealText;
 
@@ -98,7 +98,7 @@ class SettingsPhoneIconTile extends StatelessWidget {
             : dark
             ? colors.primaryContainer
             : AppPalette.drawerTileTeal,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
       ),
       child: icon == Icons.delete_forever_outlined
           ? DzIcon(DzIcons.trash, size: 20, color: tint)

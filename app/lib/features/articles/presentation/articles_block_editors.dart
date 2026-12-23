@@ -236,7 +236,7 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              borderRadius: BorderRadius.circular(AppRadius.tag),
               child: SizedBox.square(
                 dimension: 56,
                 child: Image.memory(

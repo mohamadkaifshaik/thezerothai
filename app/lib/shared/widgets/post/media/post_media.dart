@@ -1143,7 +1143,7 @@ class PostMediaPreview extends StatelessWidget {
                   wide: false,
                   maxHeight: maxHeight,
                 ),
-                AppRadius.md,
+                AppRadius.thumb,
                 colors,
               ),
             );

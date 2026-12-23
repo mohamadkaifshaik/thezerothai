@@ -243,7 +243,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             AppTapArea(
               child: InkWell(
                 onTap: widget.onRequests,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadius.thumb),
                 child: AppTintBadge(
                   label: count == 1 ? '1 request' : '$count requests',
                   tone: tone,

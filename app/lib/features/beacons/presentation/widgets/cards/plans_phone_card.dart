@@ -175,7 +175,7 @@ class PlansPhoneCard extends StatelessWidget {
                       color: light
                           ? AppPalette.lightContainerHigh
                           : colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderRadius: BorderRadius.circular(AppRadius.tag),
                     ),
                     child: Text(
                       '${activityLabel(plan.activity)} · $scope',

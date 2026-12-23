@@ -144,7 +144,7 @@ void main() {
         final material = tester.widget<Material>(_sheetMaterial);
         expect(
           (material.shape! as RoundedRectangleBorder).borderRadius,
-          const BorderRadius.vertical(top: Radius.circular(AppRadius.sheetTop)),
+          const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         );
         // The handle is a 48 dp target around a 36 x 4 pill, 3:1 on the sheet.
         final handle = tester.getRect(find.byType(AppSheetHandle));

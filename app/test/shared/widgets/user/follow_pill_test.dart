@@ -84,7 +84,7 @@ void main() {
   });
 
   group('colours', () {
-    testWidgets('Follow: dark theme pale pill, light theme near-black', (
+    testWidgets('Follow: pearl on dark, navy on light, as every row button', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -93,11 +93,11 @@ void main() {
           brightness: Brightness.dark,
         ),
       );
-      expect(_decoration(tester).color, const Color(0xFFEFF3F4));
+      expect(_decoration(tester).color, AppPalette.pearl);
       expect(_decoration(tester).border, isNull);
       expect(_decoration(tester).boxShadow, isNull);
       expect(_decoration(tester).gradient, isNull);
-      expect(_labelStyle(tester, 'Follow').color, const Color(0xFF0F1419));
+      expect(_labelStyle(tester, 'Follow').color, AppPalette.navy);
       expect(
         _decoration(tester).borderRadius,
         BorderRadius.circular(AppRadius.pill),
@@ -107,8 +107,8 @@ void main() {
         _host(FollowPill(label: 'Follow', onPressed: () {})),
       );
       await tester.pumpAndSettle();
-      expect(_decoration(tester).color, const Color(0xFF0F1419));
-      expect(_labelStyle(tester, 'Follow').color, const Color(0xFFFFFFFF));
+      expect(_decoration(tester).color, AppPalette.navy);
+      expect(_labelStyle(tester, 'Follow').color, AppPalette.pearl);
     });
 
     testWidgets('onDark draws the dark-theme pill in the light theme', (
@@ -117,13 +117,13 @@ void main() {
       await tester.pumpWidget(
         _host(FollowPill(label: 'Follow', onDark: true, onPressed: () {})),
       );
-      expect(_decoration(tester).color, const Color(0xFFEFF3F4));
+      expect(_decoration(tester).color, AppPalette.pearl);
     });
 
     testWidgets('Following: transparent, 1dp border per theme', (tester) async {
       for (final (brightness, border) in [
-        (Brightness.dark, const Color(0xFF536471)),
-        (Brightness.light, const Color(0xFFCFD9DE)),
+        (Brightness.dark, AppPalette.uiBorderOnDark),
+        (Brightness.light, AppPalette.uiBorderOnLight),
       ]) {
         await tester.pumpWidget(
           _host(
@@ -225,7 +225,7 @@ void main() {
       addTearDown(mouse.removePointer);
       await tester.pump();
       expect(find.text('Follow'), findsOneWidget);
-      expect(_decoration(tester).color, const Color(0xFF0F1419));
+      expect(_decoration(tester).color, AppPalette.navy);
     });
   });
 
@@ -241,7 +241,7 @@ void main() {
       final spinner = tester.widget<CircularProgressIndicator>(
         find.byType(CircularProgressIndicator),
       );
-      expect(spinner.color, const Color(0xFFFFFFFF));
+      expect(spinner.color, AppPalette.pearl);
       // The label stays laid out, invisibly, so the pill keeps its size.
       expect(
         tester

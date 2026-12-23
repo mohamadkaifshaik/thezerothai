@@ -110,7 +110,7 @@ class AppNoticeBanner extends StatelessWidget {
         margin: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           border: Border.all(color: context.appColors.uiBorder),
         ),
         padding: const EdgeInsetsDirectional.only(

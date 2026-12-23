@@ -120,7 +120,6 @@ class AppealSheet extends StatelessWidget {
                       key: const ValueKey('appeal-send'),
                       label: 'Send appeal',
                       busy: state.submitting,
-                      variant: AppButtonVariant.navy,
                       onPressed: state.canSubmit ? cubit.submit : null,
                     ),
                   ),

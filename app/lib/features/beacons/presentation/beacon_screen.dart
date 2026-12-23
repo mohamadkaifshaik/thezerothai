@@ -660,9 +660,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
                       viewer.canWithdraw ||
                           (viewer.canLeave && onMessage == null)
                       ? AppButtonVariant.outline
-                      : viewer.canLeave && onMessage != null
-                      ? AppButtonVariant.primary
-                      : AppButtonVariant.navy,
+                      : AppButtonVariant.primary,
                   size: AppButtonSize.large,
                   onPressed: state.busy == null ? action : null,
                 ),

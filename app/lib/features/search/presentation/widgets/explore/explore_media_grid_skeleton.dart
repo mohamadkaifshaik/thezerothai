@@ -65,7 +65,7 @@ class ExploreMediaGridSkeleton extends StatelessWidget {
             ),
             itemCount: count,
             itemBuilder: (context, _) =>
-                const AppSkeletonBlock(radius: AppRadius.md),
+                const AppSkeletonBlock(radius: AppRadius.thumb),
           ),
         ),
       ),

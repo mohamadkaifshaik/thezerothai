@@ -106,7 +106,9 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
                             maxHeight: AltTextEditorView.previewMaxHeight,
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.thumb,
+                            ),
                             child: Image.memory(
                               preview,
                               fit: BoxFit.contain,

@@ -121,7 +121,7 @@ void main() {
         expect(material.color, AppPalette.navy);
         expect(
           material.borderRadius,
-          BorderRadius.circular(AppRadius.cardSmall),
+          BorderRadius.circular(AppRadius.postAttachment),
         );
         expect(
           contrast(AppPalette.pearl, AppPalette.navy),

@@ -513,18 +513,23 @@ void main() {
     });
 
     test('radius and size', () {
-      expect(AppRadius.card, 24);
-      expect(AppRadius.cardSmall, 20);
-      expect(AppRadius.field, 16);
-      expect(AppRadius.tile, 14);
-      expect(AppRadius.bubble, 22);
-      expect(AppRadius.panel, 22);
-      expect(AppRadius.bubbleTail, 6);
-      expect(AppRadius.sheetTop, 32);
+      // A corner says what a thing is: a tag, a small picture, a field, a
+      // card, a button.
       expect(
-        [AppRadius.xs, AppRadius.sm, AppRadius.md, AppRadius.pill],
-        [6, 8, 12, 999],
+        [
+          AppRadius.tag,
+          AppRadius.thumb,
+          AppRadius.field,
+          AppRadius.card,
+          AppRadius.pill,
+        ],
+        [8, 12, 16, 24, 999],
       );
+      // A post keeps its own corners.
+      expect(AppRadius.postAttachment, 20);
+      expect(AppRadius.mediaLabel, 6);
+      expect(AppRadius.bubble, 22);
+      expect(AppRadius.bubbleTail, 6);
       expect(AppSize.buttonHeight, 52);
       expect(AppSize.buttonHeightLarge, 56);
       // The Dz artboards' floating bar: 64 tall, 16 inset, 14 above bottom.
@@ -955,7 +960,7 @@ void _componentThemes() {
         expect(
           sheet.shape,
           const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
         );
         expect(sheet.elevation, 0);

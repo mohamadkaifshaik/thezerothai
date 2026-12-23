@@ -146,7 +146,6 @@ class AddToListsSheet extends StatelessWidget {
             subtitle: 'Create a List first, then add people to it.',
             action: AppPillButton(
               label: 'Create a List',
-              variant: AppButtonVariant.navy,
               stretch: true,
               onPressed: () =>
                   Navigator.of(context).pop(AddToListsResult.createList),

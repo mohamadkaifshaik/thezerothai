@@ -88,7 +88,7 @@ class PlanTipsSection extends StatelessWidget {
             child: InkWell(
               key: const ValueKey('plan-tips-toggle'),
               onTap: onToggle,
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderRadius: BorderRadius.circular(AppRadius.thumb),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: AppSpacing.minTapTarget,

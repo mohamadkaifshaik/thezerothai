@@ -295,9 +295,6 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
         AuthFormError(message: widget.formError),
         AppPillButton(
           label: widget.submitLabel,
-          variant: _phoneSignIn
-              ? AppButtonVariant.navy
-              : AppButtonVariant.primary,
           busy: widget.isSubmitting && widget.showSubmitSpinner,
           size: AppButtonSize.large,
           onPressed:

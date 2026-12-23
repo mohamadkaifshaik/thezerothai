@@ -139,7 +139,7 @@ class OwnDeviceRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: AppPalette.drawerTileTeal,
                                 borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
+                                  AppRadius.thumb,
                                 ),
                               ),
                               alignment: Alignment.center,

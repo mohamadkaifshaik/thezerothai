@@ -105,7 +105,7 @@ class _AppPlanStripState extends State<AppPlanStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.cardSmall);
+    final radius = BorderRadius.circular(AppRadius.postAttachment);
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,

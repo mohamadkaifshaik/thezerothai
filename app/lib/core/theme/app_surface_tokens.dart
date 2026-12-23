@@ -172,10 +172,10 @@ abstract final class AppPostsLayout {
   /// text card above the row (navy, radius 12, 14/20).
   static const double photoAltChipHeight = 30;
   static const double photoAltChipBorder = 1.5;
-  static const double photoAltChipRadius = AppRadius.sm;
+  static const double photoAltChipRadius = AppRadius.tag;
   static const double photoAltChipText = 12;
   static const double photoAltChipPadH = 10;
-  static const double photoAltCardRadius = AppRadius.md;
+  static const double photoAltCardRadius = AppRadius.thumb;
   static const double photoAltCardText = 14;
   static const double photoAltCardPadV = 10;
   static const double photoAltCardPadH = AppSpacing.smd;

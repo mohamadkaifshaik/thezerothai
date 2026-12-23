@@ -299,7 +299,6 @@ class _AreaStepState extends State<_AreaStep> {
                         label: area == null
                             ? 'See plans'
                             : 'See plans in ${area.name}',
-                        variant: AppButtonVariant.navy,
                         size: AppButtonSize.large,
                         onPressed: area == null || saving
                             ? null
@@ -367,7 +366,7 @@ class _AreaMap extends StatelessWidget {
     image: true,
     excludeSemantics: true,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: SizedBox(
         height: 190,
         child: CustomPaint(
@@ -379,7 +378,7 @@ class _AreaMap extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: AppPalette.white,
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

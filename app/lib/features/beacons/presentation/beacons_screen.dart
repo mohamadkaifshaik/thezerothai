@@ -509,7 +509,6 @@ class PlansList extends StatelessWidget {
                   subtitle: 'Create one and invite people along.',
                   action: AppPillButton(
                     label: 'Create a plan',
-                    variant: AppButtonVariant.navy,
                     onPressed: () => _push(context, AppRouter.planNewPath),
                   ),
                 ),

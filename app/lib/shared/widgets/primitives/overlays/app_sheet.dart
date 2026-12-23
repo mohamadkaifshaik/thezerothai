@@ -358,7 +358,7 @@ class _AppMenuSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final radius = BorderRadius.circular(AppRadius.menu);
+    final radius = BorderRadius.circular(AppRadius.field);
     return Shortcuts(
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),

@@ -35,7 +35,7 @@ class AppLoadingView extends StatelessWidget {
               if (leading)
                 const AppSkeletonRow(
                   avatarSize: AppSize.avatarMd,
-                  leadingRadius: AppRadius.md,
+                  leadingRadius: AppRadius.thumb,
                   barWidths: [0.6, 0.35],
                 )
               else

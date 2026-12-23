@@ -172,7 +172,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                   sliver: DecoratedSliver(
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(AppRadius.panel),
+                      borderRadius: BorderRadius.circular(AppRadius.card),
                       border: Border.fromBorderSide(_rule(context)),
                     ),
                     sliver: SliverPadding(
@@ -501,7 +501,6 @@ class _DirectoryHeading extends StatelessWidget {
             message: tooltip,
             child: AppPillButton(
               label: 'New List',
-              variant: AppButtonVariant.navy,
               compact: true,
               onPressed: onCreate,
             ),
@@ -561,7 +560,7 @@ class _DirectoryRow extends StatelessWidget {
                         height: 48,
                         decoration: BoxDecoration(
                           color: background,
-                          borderRadius: BorderRadius.circular(AppRadius.tile),
+                          borderRadius: BorderRadius.circular(AppRadius.thumb),
                         ),
                         child: Center(
                           child: DzIcon(

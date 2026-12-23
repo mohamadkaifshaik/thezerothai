@@ -281,7 +281,6 @@ class CreateProfilePhoneView extends StatelessWidget {
       children: [
         AppPillButton(
           label: 'Continue',
-          variant: AppButtonVariant.navy,
           size: AppButtonSize.large,
           onPressed: onSubmit,
         ),

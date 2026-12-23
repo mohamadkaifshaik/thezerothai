@@ -256,7 +256,6 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
                   AppPillButton(
                     label: kNewMessageLabel,
                     icon: Icons.edit_outlined,
-                    variant: AppButtonVariant.navy,
                     stretch: true,
                     onPressed: onNewMessage,
                   ),

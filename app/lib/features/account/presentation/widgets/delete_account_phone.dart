@@ -175,7 +175,7 @@ class _ExportCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       side: BorderSide(color: AppPostDetail.rule(context)),
     );
     return Material(
@@ -196,7 +196,7 @@ class _ExportCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
                 child: DzIcon(
                   DzIcons.download,

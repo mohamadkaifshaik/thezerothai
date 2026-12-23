@@ -32,7 +32,7 @@ class UnreadableUnsentRow extends StatelessWidget {
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: colors.error),
       ),
       child: Padding(

@@ -17,7 +17,7 @@ class GifBadge extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surface.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.tag),
           border: Border.all(color: colors.outlineVariant),
         ),
         child: Padding(

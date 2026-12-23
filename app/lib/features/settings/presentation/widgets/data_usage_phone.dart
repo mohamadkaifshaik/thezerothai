@@ -167,7 +167,7 @@ class _DataSaverCard extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   onTap: onPressed,
-                  borderRadius: BorderRadius.circular(AppRadius.panel),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                   child: SettingsPhoneSwitch(
                     value: value,
                     enabled: onPressed != null,

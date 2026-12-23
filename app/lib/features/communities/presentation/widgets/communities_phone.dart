@@ -44,7 +44,7 @@ class JoinedCommunityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const radius = BorderRadius.all(Radius.circular(AppRadius.cardSmall));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.card));
     final members = _members(community);
     const palette = [
       AppCommunitiesPhone.tealTile,
@@ -117,7 +117,7 @@ class CreateCommunityCard extends StatelessWidget {
     final border = dark
         ? AppPalette.uiBorderOnDark
         : AppPalette.uiBorderOnLight;
-    const radius = BorderRadius.all(Radius.circular(AppRadius.cardSmall));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.card));
     return CustomPaint(
       foregroundPainter: _CreateBorder(border),
       child: Material(
@@ -177,7 +177,7 @@ class _CreateBorder extends CustomPainter {
       ..addRRect(
         RRect.fromRectAndRadius(
           Offset.zero & size,
-          const Radius.circular(AppRadius.cardSmall),
+          const Radius.circular(AppRadius.card),
         ).deflate(stroke / 2),
       );
     final paint = Paint()

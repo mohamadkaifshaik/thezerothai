@@ -76,7 +76,7 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: AppPalette.mediaControlScrim,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: BorderRadius.circular(AppRadius.thumb),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

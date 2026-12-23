@@ -38,7 +38,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           color: dark
               ? colors.surfaceContainerHighest
               : AppPalette.segmentedTrackLight,

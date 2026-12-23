@@ -363,12 +363,12 @@ class _EditProfileViewState extends State<_EditProfileView> {
 
     return InkWell(
       key: const ValueKey('edit-links-row'),
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.circular(AppRadius.field),
       onTap: state.isSaving ? null : () => _openLinks(context, cubit, state),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           border: Border.all(
             color: hasError
                 ? colors.error

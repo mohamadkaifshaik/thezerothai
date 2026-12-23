@@ -80,7 +80,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           return Container(
             decoration: BoxDecoration(
               color: Theme.of(ctx).colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: ctx.appColors.hairline),
             ),
             child: CreatorBreakdownPanel(

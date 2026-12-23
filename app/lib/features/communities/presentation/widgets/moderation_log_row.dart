@@ -186,7 +186,7 @@ class ModerationLogRow extends StatelessWidget {
                 height: kModerationLogTileSize,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
                 child: Icon(
                   moderationLogIcon(entry.action),
@@ -315,7 +315,7 @@ class ModerationLogRow extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadius.thumb),
                 color: light ? fill : scheme.surfaceContainerHighest,
               ),
               alignment: Alignment.center,

@@ -212,7 +212,7 @@ class EditorToolButton extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           onTap: onPressed,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -222,7 +222,7 @@ class EditorToolButton extends StatelessWidget {
                 height: 52,
                 decoration: BoxDecoration(
                   color: selected ? EditorColors.onButton : EditorColors.button,
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                 ),
                 child: Icon(
                   icon,

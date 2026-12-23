@@ -53,7 +53,7 @@ void main() {
           matching: find.byType(ClipRRect),
         ),
       );
-      expect(clip.borderRadius, BorderRadius.circular(AppRadius.cardSmall));
+      expect(clip.borderRadius, BorderRadius.circular(AppRadius.card));
 
       // Leading tile and muted chevron.
       expect(find.byType(AppTileIcon), findsNWidgets(2));

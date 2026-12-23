@@ -367,7 +367,7 @@ class _HelpRow extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    borderRadius: BorderRadius.circular(AppRadius.tag),
                     border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
                   child: Padding(

@@ -1148,9 +1148,9 @@ class _UploadCoverButton extends StatelessWidget {
         excludeSemantics: true,
         child: Material(
           color: EditorColors.onButton,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
+            borderRadius: BorderRadius.circular(AppRadius.thumb),
             onTap: onPressed,
             child: const SizedBox(
               width: kFilmstripHeight,

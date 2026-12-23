@@ -85,7 +85,7 @@ class _EnhanceModeState extends State<EnhanceMode> {
       data: appViewerTheme,
       child: Material(
         color: EditorColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
         clipBehavior: Clip.antiAlias,
         child: SettingsRow(
           icon: null,

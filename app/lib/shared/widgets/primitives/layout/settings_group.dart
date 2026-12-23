@@ -127,7 +127,7 @@ class SettingsGroup extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: phone
                     ? SettingsPhoneStyle.radius
-                    : BorderRadius.circular(AppRadius.cardSmall),
+                    : BorderRadius.circular(AppRadius.card),
                 child: SettingsGroupScope(
                   style: style,
                   child: Column(children: rows),
@@ -163,10 +163,10 @@ class SettingsGroup extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.surfaceContainer,
             border: Border.all(color: colors.outlineVariant),
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall - 1),
+            borderRadius: BorderRadius.circular(AppRadius.card - 1),
             child: SettingsGroupScope(
               style: style,
               child: Column(
@@ -197,7 +197,7 @@ class SettingsGroup extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             // Clips the row ripples to the card's rounded corners.
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               child: Column(
                 children: [
                   for (var i = 0; i < rows.length; i++) ...[
@@ -569,7 +569,7 @@ class SettingsGroupPlaceholder extends StatelessWidget {
                             AppSkeletonBlock(
                               width: AppSpacing.xl + AppSpacing.sm,
                               height: AppSpacing.xl + AppSpacing.sm,
-                              radius: AppRadius.md,
+                              radius: AppRadius.thumb,
                             ),
                             SizedBox(width: AppSpacing.md),
                             Expanded(

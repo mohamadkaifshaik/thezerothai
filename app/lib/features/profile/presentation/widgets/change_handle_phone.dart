@@ -93,9 +93,7 @@ class _ChangeHandlePhone extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: context.appColors.sunkenFill,
-                        borderRadius: BorderRadius.circular(
-                          AppRadius.cardSmall,
-                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
@@ -272,7 +270,6 @@ class _ChangeHandlePhone extends StatelessWidget {
                     child: AppPillButton(
                       label: 'Save',
                       size: AppButtonSize.large,
-                      variant: AppButtonVariant.navy,
                       disabledFill: light ? AppPostDetail.ruleLight : null,
                       busy: state.isSaving,
                       busySemanticsLabel: 'Saving',

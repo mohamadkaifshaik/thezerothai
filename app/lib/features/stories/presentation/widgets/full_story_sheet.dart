@@ -137,7 +137,6 @@ class FullStorySheet extends StatelessWidget {
                           key: const ValueKey('full-story-add'),
                           label: 'Add Missing Context',
                           icon: Icons.add,
-                          variant: AppButtonVariant.navy,
                           stretch: true,
                           onPressed: postId.isEmpty
                               ? null
@@ -298,7 +297,7 @@ class _Timeline extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(
             color: here.bg,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.field),
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.smd),

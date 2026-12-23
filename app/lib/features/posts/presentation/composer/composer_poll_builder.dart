@@ -136,7 +136,7 @@ class _ComposerPollBuilderState extends State<ComposerPollBuilder> {
     final box = DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -243,7 +243,7 @@ class _SensitiveInfoHint extends StatelessWidget {
       child: InkWell(
         key: const ValueKey("poll-sensitive-hint"),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.tag),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Align(
@@ -375,7 +375,7 @@ class _LengthRow extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.tag),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Row(
@@ -541,7 +541,6 @@ class _PollLengthSheetState extends State<_PollLengthSheet> {
               const SizedBox(height: AppSpacing.sm),
               AppPillButton(
                 label: 'Done',
-                variant: AppButtonVariant.navy,
                 stretch: true,
                 onPressed: () =>
                     Navigator.of(context)

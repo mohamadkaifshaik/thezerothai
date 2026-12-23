@@ -270,7 +270,6 @@ class _Form extends StatelessWidget {
                 child: AppPillButton(
                   label: 'Send report',
                   busy: state.submitting,
-                  variant: AppButtonVariant.navy,
                   onPressed: state.canSubmit ? cubit.submit : null,
                 ),
               );
@@ -310,7 +309,7 @@ class _ReasonRow extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Row(
@@ -391,7 +390,6 @@ class _Confirmation extends StatelessWidget {
               width: double.infinity,
               child: AppPillButton(
                 label: 'Done',
-                variant: AppButtonVariant.navy,
                 onPressed: () => Navigator.of(context).pop(
                   already ? ReportOutcome.alreadyReported : ReportOutcome.sent,
                 ),

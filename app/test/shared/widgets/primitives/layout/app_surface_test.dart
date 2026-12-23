@@ -124,7 +124,7 @@ void main() {
                   .decoration!
               as BoxDecoration;
       final colors = env.isDark ? AppColors.dark : AppColors.light;
-      expect(deco.borderRadius, BorderRadius.circular(AppRadius.cardSmall));
+      expect(deco.borderRadius, BorderRadius.circular(AppRadius.card));
       expect((deco.border! as Border).top.color, colors.hairline);
       final scheme = buildAppTheme(brightness: env.brightness).colorScheme;
       expect(

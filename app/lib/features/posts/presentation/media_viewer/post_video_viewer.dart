@@ -749,7 +749,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
             child: const IgnorePointer(
               child: Material(
                 color: AppColors.mediaDisclosureBackground,
-                borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs)),
+                borderRadius: BorderRadius.all(
+                  Radius.circular(AppRadius.mediaLabel),
+                ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Text(

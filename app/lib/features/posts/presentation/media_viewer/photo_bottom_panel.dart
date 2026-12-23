@@ -995,7 +995,7 @@ class PhotoMoreMenu extends StatelessWidget {
         popupMenuTheme: dark.popupMenuTheme.copyWith(
           color: AppPhotoPanel.menu,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.menu),
+            borderRadius: BorderRadius.circular(AppRadius.field),
           ),
           position: PopupMenuPosition.under,
           labelTextStyle: WidgetStatePropertyAll(

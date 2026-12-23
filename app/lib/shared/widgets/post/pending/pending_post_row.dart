@@ -82,7 +82,7 @@ class PendingPostRow extends StatelessWidget {
                         end: AppSpacing.sm,
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderRadius: BorderRadius.circular(AppRadius.tag),
                         child: ExcludeSemantics(
                           child: Image.memory(
                             bytes,

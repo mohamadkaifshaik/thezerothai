@@ -109,7 +109,7 @@ class UnsentCard extends StatelessWidget {
             : theme.colorScheme.surface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(
             width: 1.5,
             color: checked == true

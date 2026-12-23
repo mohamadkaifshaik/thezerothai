@@ -176,9 +176,7 @@ class SearchResultsPhonePeople extends StatelessWidget {
                           ? AppPalette.white
                           : theme.colorScheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppRadius.cardSmall,
-                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                         side: BorderSide(color: AppPostDetail.rule(context)),
                       ),
                       clipBehavior: Clip.antiAlias,

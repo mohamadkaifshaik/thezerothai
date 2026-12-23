@@ -37,7 +37,7 @@ class AppSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: elevated ? colors.surfaceContainerHighest : base,
         border: Border.all(color: borderColor ?? context.appColors.hairline),
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: child,
     );

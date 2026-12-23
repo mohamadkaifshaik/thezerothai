@@ -38,7 +38,7 @@ class AltTextChip extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.surface.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(AppRadius.tag),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(

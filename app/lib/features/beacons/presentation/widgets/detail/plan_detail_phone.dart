@@ -66,7 +66,7 @@ class PlanDetailPhone extends StatelessWidget {
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerLowest,
             border: border,
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
@@ -474,7 +474,7 @@ class PlanDetailPhoneNote extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppPalette.teal),
       ),
       child: Column(

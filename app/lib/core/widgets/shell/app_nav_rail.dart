@@ -753,7 +753,7 @@ class _RailItem extends StatelessWidget {
         ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs / 2),
             child: content,
@@ -815,7 +815,7 @@ class _BrandMark extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           child: const ColoredBox(
             color: AppPalette.navy,
             child: DzMark(size: _size),

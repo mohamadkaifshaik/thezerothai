@@ -238,7 +238,7 @@ class _ChoiceRow extends StatelessWidget {
     final leading = display.leading.contains(index);
     final voting = onVote != null;
     final disabled = display.blocked && !voting;
-    final radius = BorderRadius.circular(AppRadius.md);
+    final radius = BorderRadius.circular(AppRadius.thumb);
     final accent = context.appColors.accentText;
 
     final spoken = [
@@ -384,7 +384,7 @@ class PollEmbedSummary extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final text = summary(poll, now);
-    final radius = BorderRadius.circular(AppRadius.md);
+    final radius = BorderRadius.circular(AppRadius.thumb);
     final box = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
       child: Padding(

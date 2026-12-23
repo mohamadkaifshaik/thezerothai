@@ -254,7 +254,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
         padding: const EdgeInsets.all(AppSpacing.smd),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           border: Border.all(
             color: failed ? scheme.error : scheme.outlineVariant,
           ),
@@ -266,7 +266,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
                   child: SizedBox.square(
                     dimension: AppSpacing.xl,
                     child: thumb == null
@@ -342,7 +342,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
               const SizedBox(height: AppSpacing.sm),
               ExcludeSemantics(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
                   child: LinearProgressIndicator(
                     value: post.holdSeconds == 0
                         ? 0
@@ -355,7 +355,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
               const SizedBox(height: AppSpacing.sm),
               ExcludeSemantics(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
                   child: LinearProgressIndicator(value: post.progress),
                 ),
               ),

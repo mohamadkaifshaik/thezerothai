@@ -56,7 +56,7 @@ Future<EditedLinksResult?> showEditLinksModal(
     backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.sheetTop),
+        top: Radius.circular(AppRadius.card),
       ),
     ),
     builder: (context) => editor(inDialog: false),
@@ -191,7 +191,7 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
                       child: Text('Links', style: AppTextStyles.dzTitle(theme)),
                     ),
                   ),
-                  AppPillButton(key: const ValueKey('edit-links-save'), label: 'Save', variant: AppButtonVariant.navy, compact: true, onPressed: canSave ? _save : null,),
+                  AppPillButton(key: const ValueKey('edit-links-save'), label: 'Save', compact: true, onPressed: canSave ? _save : null,),
                 ],
               ),
             ),

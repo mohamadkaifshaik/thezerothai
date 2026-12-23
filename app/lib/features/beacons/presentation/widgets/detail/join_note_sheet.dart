@@ -114,7 +114,6 @@ class _JoinNoteSheetState extends State<JoinNoteSheet> {
           const SizedBox(height: AppSpacing.md),
           AppPillButton(
             label: 'Send request',
-            variant: AppButtonVariant.navy,
             stretch: true,
             onPressed: issue == null && !missing
                 ? () => Navigator.of(context).pop(normalizeListText(_note.text))
