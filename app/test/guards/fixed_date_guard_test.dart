@@ -23,6 +23,11 @@ import 'package:flutter_test/flutter_test.dart';
 const Map<String, String> _allowlist = {
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'looks/notifications_look_test.dart':
+      'the page is given its own clock, so days, ages and the times of the '
+      'plans are fixed too',
+  'features/notifications/domain/notification_lines_test.dart':
+      'the days and times are computed from the now the test passes in',
   'looks/feed_posts_look_test.dart':
       'the posts are from 2020, so a post is always old enough to print the '
       'full date; the plan card only prints its date',
