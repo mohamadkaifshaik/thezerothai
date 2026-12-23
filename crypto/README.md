@@ -214,9 +214,9 @@ the owner's decision, with a reason and a review date.
 Do not extend the review date or add an entry without asking the owner again.
 
 `osv-scanner` on `Cargo.lock` reports those two and RUSTSEC-2026-0330 and RUSTSEC-2026-0331 (`libcrux-kem` 0.0.9, fix 0.0.10;
-the crate is in `Cargo.lock` but not in the build graph of any target, so cargo-deny does not see it). CI does not run either
-check yet; when the proposed CI change adds the `Cargo.lock` scan, those findings need the owner's decision in
-`osv-scanner.toml` too.
+the crate is in `Cargo.lock` but not in the build graph of any target, so cargo-deny does not see it). CI runs cargo-deny
+but does not run `osv-scanner` on `Cargo.lock` yet; when the proposed CI change adds that scan, those findings need the
+owner's decision in `osv-scanner.toml` too.
 
 ### Updating OpenMLS
 
