@@ -62,7 +62,7 @@ type ViewRollupRepo interface {
 	AcquireViewRollup(ctx context.Context, now time.Time, minInterval time.Duration) (bool, error)
 	// DirtyViewMarkers is Q-V1: up to limit markers of windows before window (foldBefore), oldest first.
 	DirtyViewMarkers(ctx context.Context, window int64, limit int) ([]ViewMarker, error)
-	// FoldViews reads the shards of postIDs (at most ViewRollupPage; one GetAll) and sets each post's viewCount to the
+	// FoldViews reads the existing shards of postIDs (at most ViewRollupPage; one query each) and sets each post's viewCount to the
 	// sum in one batch. A post that is gone gets its shards deleted instead. It reports how many posts it folded and how
 	// many were gone.
 	FoldViews(ctx context.Context, postIDs []string, days map[string]string) (folded, gone int, err error)
@@ -173,7 +173,7 @@ func (r *FirestoreRepo) FoldViews(ctx context.Context, postIDs []string, days ma
 			return 0, 0, err
 		}
 	}
-	totals, err := viewShards.Read(ctx, r.client, refs, viewShardField)
+	totals, err := viewShards.ReadExisting(ctx, refs, viewShardField)
 	if err != nil {
 		return 0, 0, fmt.Errorf("posts: fold views: %w", err)
 	}

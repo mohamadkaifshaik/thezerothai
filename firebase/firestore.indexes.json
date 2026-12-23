@@ -575,6 +575,7 @@
     { "collectionGroup": "reposts", "fieldPath": "createdAt", "indexes": [] },
     { "collectionGroup": "reposts", "fieldPath": "repostPostId", "indexes": [] },
     { "collectionGroup": "impressions", "fieldPath": "postId", "indexes": [] },
+    { "collectionGroup": "impressions", "fieldPath": "posts", "indexes": [] },
     { "collectionGroup": "impressions", "fieldPath": "day", "indexes": [] },
     { "collectionGroup": "impressions", "fieldPath": "createdAt", "indexes": [] },
 

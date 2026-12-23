@@ -140,8 +140,18 @@ func groupMemberIDs(uid string, raw []string, limit int) ([]string, error) {
 // (CanMessage) and each person has group chats on. The first refusal is CANNOT_MESSAGE.
 func (s *service) checkAddable(ctx context.Context, uid string, members []string) error {
 	if s.d.Profiles != nil && len(members) > 1 {
-		// One read fills the profile cache CanMessage asks person by person; a failure shows there.
-		_, _ = s.profilesOf(ctx, members)
+		// One batched read each fills the caches CanMessage asks person by person: the profiles, then, for the people who
+		// take messages only from accounts they follow, whether they follow the caller. A failure shows in CanMessage.
+		profiles, _ := s.profilesOf(ctx, members)
+		var following []string
+		for _, m := range members {
+			if p, ok := profiles[m]; ok && s.recipientFollowingOnly(m, p) {
+				following = append(following, m)
+			}
+		}
+		if len(following) > 1 && s.d.Suggestions.Follows != nil {
+			_, _ = s.d.Suggestions.Follows.FollowersAmong(ctx, uid, following)
+		}
 	}
 	for _, m := range members {
 		switch err := s.CanMessage(ctx, uid, m); {

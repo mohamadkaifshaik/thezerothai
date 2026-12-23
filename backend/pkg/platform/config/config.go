@@ -356,6 +356,11 @@ type Config struct {
 	// Not a feature flag: no RPC changes, every count stays exact; a hot post's count lags by at most one rollup window
 	// plus one tick. Raise it only when engagement_txn_contention shows hot posts.
 	HotCounterThreshold int64
+	// HotSocialCounterThreshold is HOT_SOCIAL_COUNTER_THRESHOLD (default 0 = off, at least 0): the number of followers of an
+	// account or list, or members of a community, at which a follow, join, unfollow or leave no longer writes the count on
+	// that one document but in the pending documents the publish-scheduled tick folds back (pkg/platform/hotcount). Counts stay
+	// exact; a hot one lags by up to a tick. Turning it off again is safe: the fold goes on until nothing is pending.
+	HotSocialCounterThreshold int64
 	// FeatureBeaconQuickJoin is the flag (wire name `beacon_quick_join`) gating the follow-gated empty note of
 	// BeaconService.RequestToJoin: with it on for the caller, an empty note is accepted only when the organiser follows the
 	// caller (else FAILED_PRECONDITION "note_required"), and ViewerState.quick_join_allowed is computed by GetBeacon and the
@@ -1513,6 +1518,13 @@ func Load() (Config, error) {
 	if hotCounterThreshold < 0 {
 		return Config{}, fmt.Errorf("config: HOT_COUNTER_THRESHOLD must be >= 0 (got %d)", hotCounterThreshold)
 	}
+	hotSocialCounterThreshold, err := getInt("HOT_SOCIAL_COUNTER_THRESHOLD", 0)
+	if err != nil {
+		return Config{}, err
+	}
+	if hotSocialCounterThreshold < 0 {
+		return Config{}, fmt.Errorf("config: HOT_SOCIAL_COUNTER_THRESHOLD must be >= 0 (got %d)", hotSocialCounterThreshold)
+	}
 	featureBeaconQuickJoin, err := flags.LoadSpec("BEACON_QUICK_JOIN", "beacon_quick_join", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1844,6 +1856,7 @@ func Load() (Config, error) {
 		CreatorInsightsStatsSince:    creatorInsightsStatsSince,
 		PostViewsPublicThreshold:     int64(postViewsPublicThreshold),
 		HotCounterThreshold:          int64(hotCounterThreshold),
+		HotSocialCounterThreshold:    int64(hotSocialCounterThreshold),
 		FeatureBeaconQuickJoin:       featureBeaconQuickJoin,
 		FeatureReadReceipts:          featureReadReceipts,
 		FeatureProfileExtras:         featureProfileExtras,

@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -127,6 +128,10 @@ type FirestoreRepo struct {
 	// Nil stages nothing.
 	stats identity.StatsWriter
 	hooks followHooks
+	// hot takes the follows and unfollows of a very popular account off its users document (HOT_SOCIAL_COUNTER_THRESHOLD);
+	// nil is off. knownFollowers is the cached followersCount Unfollow decides with; Follow reads the target anyway.
+	hot            *hotcount.Counter
+	knownFollowers func(ctx context.Context, uid string) int64
 
 	// Test seams for Unfollow's retry loop; nil means production behaviour (real commit, jittered timer).
 	commitBatch func(ctx context.Context, b *store.FirestoreBatch) error
@@ -160,6 +165,22 @@ func (r *FirestoreRepo) SetCounters(c identity.Counters) {
 // SetStats wires the creator stats seam (F2, users/{uid}/dailyStats). Call once at startup; nil (the default) stages
 // nothing, so opsctl and tests that do not ask write no stats.
 func (r *FirestoreRepo) SetStats(s identity.StatsWriter) { r.stats = s }
+
+// SetHotFollowers wires the hot path of followersCount. known is a cached count (0 when unknown, which is the plain path).
+// Blocks, the purge, accepted requests and the privacy job stay on the plain path: their rate is one person's.
+func (r *FirestoreRepo) SetHotFollowers(c *hotcount.Counter, known func(ctx context.Context, uid string) int64) {
+	r.hot, r.knownFollowers = c, known
+}
+
+// addFollowers appends a followersCount change of uid, last seen at known followers. The plain write also requires uid's
+// document to exist; the hot one does not (hotcount), so a caller must know that it does.
+func (r *FirestoreRepo) addFollowers(b store.Batch, uid string, delta, known int64) {
+	if r.hot.Hot(known) {
+		r.hot.Stage(b, uid, delta)
+		return
+	}
+	r.counters.AddFollowersCount(b, uid, delta)
+}
 
 // stageFollowers stages a follower change of uid on now's IST day next to the followersCount Update of the same uid,
 // whose Exists precondition keeps a gone account out (identity.StatsWriter). actor (the follower, or the other side of a
@@ -345,6 +366,32 @@ func (r *FirestoreRepo) SnapshotInTx(ctx context.Context, tx *firestore.Transact
 	return d.toSnapshot(), nil
 }
 
+// OwnSideTxReader is a TxReader that leaves out what others did to uid: blockedBy (up to 10,000 entries, about half of the
+// largest document), its overflow flag and the pending requests. A caller that only asks whom uid follows, mutes and
+// blocks reads the rest through the same transaction, for the same one read, with half the bytes.
+func (r *FirestoreRepo) OwnSideTxReader() TxReader { return ownSideTxReader{r} }
+
+type ownSideTxReader struct{ r *FirestoreRepo }
+
+// SnapshotInTx implements TxReader. A projection needs a query; one by document id reads the one document, and a write of
+// that document (or its creation) conflicts with the transaction exactly as with a Get.
+func (o ownSideTxReader) SnapshotInTx(_ context.Context, tx *firestore.Transaction, uid string) (Snapshot, error) {
+	q := o.r.client.Collection(graphCollection).Where(firestore.DocumentID, "==", o.r.graphRef(uid)).
+		Select("following", "blocked", "muted").Limit(1)
+	docs, err := tx.Documents(q).GetAll()
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("graph: read own side in transaction: %w", err)
+	}
+	if len(docs) == 0 {
+		return Snapshot{}, nil
+	}
+	var d doc
+	if err := docs[0].DataTo(&d); err != nil {
+		return Snapshot{}, errors.New("graph: decode own side in transaction")
+	}
+	return d.toSnapshot(), nil
+}
+
 // maxRequested is the cap of graph/{uid}.requested, the caller's outgoing pending follow requests.
 const maxRequested = 500
 
@@ -481,7 +528,7 @@ func (r *FirestoreRepo) Follow(ctx context.Context, callerUID, targetUID string,
 		}
 		b.Update(r.graphRef(callerUID), callerUpdates)
 		r.counters.AddFollowingCount(b, callerUID, 1)
-		r.counters.AddFollowersCount(b, targetUID, 1)
+		r.addFollowers(b, targetUID, 1, target.FollowersCount) // the target was read, so it exists
 		r.stageFollowers(b, targetUID, callerUID, now, 1, 0)
 		if b.Err() != nil {
 			return b.Err()
@@ -531,6 +578,10 @@ func (r *FirestoreRepo) Unfollow(ctx context.Context, callerUID, targetUID strin
 		return false, err
 	}
 	gained, lost := followerExit(edge.CreatedAt, now)
+	var known int64
+	if r.hot != nil && r.knownFollowers != nil {
+		known = r.knownFollowers(ctx, targetUID)
+	}
 	// D1: unlike RunTransaction, a bare batch commit is not retried by the SDK when it loses a lock race with a
 	// Follow/Block transaction on the same docs (Aborted). Retry a bounded number of times with a short
 	// backoff; a failed attempt writes nothing.
@@ -544,7 +595,7 @@ func (r *FirestoreRepo) Unfollow(ctx context.Context, callerUID, targetUID strin
 				{Path: "updatedAt", Value: now},
 			})
 			r.counters.AddFollowingCount(b, callerUID, -1)
-			r.counters.AddFollowersCount(b, targetUID, -1)
+			r.addFollowers(b, targetUID, -1, known) // the edge exists, so the target does (the invariant above)
 			r.stageFollowers(b, targetUID, callerUID, now, gained, lost)
 			b.Set(churnRef, followChurnData(callerUID, targetUID, identity.StatsDay(now), now), firestore.MergeAll)
 		})

@@ -228,11 +228,8 @@ func TestImpressionDay_ISTBoundary(t *testing.T) {
 			t.Errorf("ImpressionDay(%s) = %s, want %s", tc.at, got, tc.want)
 		}
 	}
-	if got := impressionID(pidA, "20261115"); got != pidA+"_20261115" {
-		t.Errorf("impressionID = %q", got)
-	}
-	d := newImpressionDoc(pidA, "20261115", time.Date(2026, 11, 14, 20, 0, 0, 0, time.UTC))
-	if d.ExpireAt.Sub(d.CreatedAt) != 48*time.Hour || d.PostID != pidA || d.Day != "20261115" {
+	d := newImpressionDoc("20261115", []string{pidA}, time.Date(2026, 11, 14, 20, 0, 0, 0, time.UTC))
+	if d.ExpireAt.Sub(d.CreatedAt) != 48*time.Hour || len(d.Posts) != 1 || d.Posts[0] != pidA || d.Day != "20261115" {
 		t.Errorf("impression doc = %+v, want expireAt = createdAt + 48h", d)
 	}
 }

@@ -1,12 +1,17 @@
-// repo_impressions.go is the Firestore side of RecordImpressions (F1 post views): users/{uid}/impressions/{postId}_{day}
-// {postId, day, createdAt, expireAt}, one per viewer, post and IST day. It is the dedupe record of a view and holds no
-// one else's uid. expireAt = createdAt + 48 h is the Firestore TTL field (the TTL policy is an owner step); the account
-// erasure deletes the subcollection outright (purge_impressions.go), because TTL alone is not erasure. The shard
-// increment and the rollup marker are posts' writes, staged through posts.ViewWriter in the same batch.
+// repo_impressions.go is the Firestore side of RecordImpressions (F1 post views): users/{uid}/impressions/{day}
+// {day, posts, createdAt, expireAt}, ONE document per viewer and IST day that lists the ids of the posts whose view was
+// counted that day. It is the dedupe record of a view and holds no one else's uid. A call reads and writes it once however
+// many posts it reports; one document per post (the layout until 2026-12-23, {postId}_{day}) cost a read, a write and a TTL
+// delete for each. expireAt = createdAt + 48 h is the Firestore TTL field (the TTL policy is an owner step); the account
+// erasure deletes the subcollection outright (purge_impressions.go), documents of the old layout included, because TTL alone
+// is not erasure. The old documents are not consulted: on the day this ships, a post a viewer had already seen that day can
+// count once more. The shard increment and the rollup marker are posts' writes, staged through posts.ViewWriter in the same
+// transaction.
 //
 //	Q-I1 users/{uid}/impressions LIMIT 500   -> no index (a plain collection read; erasure)
 //
-// No field of an impression doc is ever queried: createdAt, day and expireAt can be exempt from indexing (owner step).
+// No field of an impression doc is ever queried: day, posts, createdAt and expireAt can be exempt from indexing. posts must
+// be: an indexed array writes an index entry per element.
 package engagement
 
 import (
@@ -26,10 +31,13 @@ import (
 const (
 	// ImpressionsSubcollection is users/{uid}/impressions (lifecycle tables).
 	ImpressionsSubcollection = "impressions"
-	// ImpressionTTL is expireAt - createdAt: two days, so yesterday's doc still dedupes until today's IST day is over.
+	// ImpressionTTL is expireAt - createdAt: two days, so a day's document lives past the end of its IST day.
 	ImpressionTTL = 48 * time.Hour
-	// impressionAttempts is how many times RecordImpressions re-reads after losing a Create to a concurrent call.
-	impressionAttempts = 2
+	// maxImpressionsPerDay bounds posts, the ids one viewer's day keeps (about 100 KB): past it their views stop counting
+	// until the next IST day. IMPRESSIONS_RECORDED_PER_DAY bounds the calls long before a person gets there.
+	maxImpressionsPerDay = 5000
+	// impressionRuns is how many times a contended transaction is run again after the SDK's own attempts.
+	impressionRuns = 2
 )
 
 var _ ImpressionRepo = (*FirestoreRepo)(nil)
@@ -40,25 +48,22 @@ func ImpressionDay(t time.Time) string {
 	return strings.ReplaceAll(quota.TodayAt(t), "-", "")
 }
 
-// impressionID is the doc id {postId}_{yyyymmdd}.
-func impressionID(postID, day string) string { return postID + "_" + day }
-
-// impressionDoc is users/{uid}/impressions/{postId}_{day}.
+// impressionDoc is users/{uid}/impressions/{day}.
 type impressionDoc struct {
-	PostID    string    `firestore:"postId"`
 	Day       string    `firestore:"day"`
+	Posts     []string  `firestore:"posts"`
 	CreatedAt time.Time `firestore:"createdAt"`
 	// ExpireAt is the TTL field: CreatedAt + ImpressionTTL.
 	ExpireAt time.Time `firestore:"expireAt"`
 }
 
-func newImpressionDoc(postID, day string, now time.Time) impressionDoc {
+func newImpressionDoc(day string, postIDs []string, now time.Time) impressionDoc {
 	now = now.UTC()
-	return impressionDoc{PostID: postID, Day: day, CreatedAt: now, ExpireAt: now.Add(ImpressionTTL)}
+	return impressionDoc{Day: day, Posts: postIDs, CreatedAt: now, ExpireAt: now.Add(ImpressionTTL)}
 }
 
-func (r *FirestoreRepo) impressionRef(uid, postID, day string) *firestore.DocumentRef {
-	return r.client.Collection(usersCollection).Doc(uid).Collection(ImpressionsSubcollection).Doc(impressionID(postID, day))
+func (r *FirestoreRepo) impressionRef(uid, day string) *firestore.DocumentRef {
+	return r.client.Collection(usersCollection).Doc(uid).Collection(ImpressionsSubcollection).Doc(day)
 }
 
 // RecordImpressions implements ImpressionRepo.
@@ -70,51 +75,61 @@ func (r *FirestoreRepo) RecordImpressions(ctx context.Context, uid string, postI
 		return 0, nil
 	}
 	day := ImpressionDay(now)
-	pending := postIDs
-	for attempt := 0; ; attempt++ {
-		fresh, err := r.unseen(ctx, uid, pending, day)
-		if err != nil || len(fresh) == 0 {
-			return 0, err
-		}
-		var committed func()
-		res, err := store.CommitWithRetry(ctx, r.newBatch, r.retryConfig(), func(b store.Batch) {
-			for _, id := range fresh {
-				b.Create(r.impressionRef(uid, id, day), newImpressionDoc(id, day, now))
+	ref := r.impressionRef(uid, day)
+	counted, committed := 0, func() {}
+	attempts, err := store.RunTransactionRetry(ctx, r.client, store.TxnRetry{MaxRuns: impressionRuns, Backoff: 50 * time.Millisecond},
+		func(_ context.Context, tx *firestore.Transaction) error {
+			counted, committed = 0, func() {} // a re-run starts over
+			var seen impressionDoc
+			snap, err := tx.Get(ref)
+			switch {
+			case status.Code(err) == codes.NotFound:
+			case err != nil:
+				return fmt.Errorf("read: %w", err)
+			default:
+				if err := snap.DataTo(&seen); err != nil {
+					return fmt.Errorf("decode: %w", err)
+				}
 			}
-			committed = r.w.Views.StageViews(b, fresh, now)
+			fresh := unseen(seen.Posts, postIDs)
+			if len(fresh) == 0 {
+				return nil
+			}
+			b := store.NewFirestoreTxBatch(tx)
+			if snap == nil || !snap.Exists() {
+				b.Create(ref, newImpressionDoc(day, fresh, now))
+			} else {
+				add := make([]any, len(fresh))
+				for i, id := range fresh {
+					add[i] = id
+				}
+				b.Update(ref, []firestore.Update{{Path: "posts", Value: firestore.ArrayUnion(add...)}})
+			}
+			counted, committed = len(fresh), r.w.Views.StageViews(b, fresh, now)
+			return b.Err()
 		})
-		store.NoteTxnAttempts(ctx, "engagement_txn_contention", res.Attempts)
-		switch {
-		case err == nil && res.Committed:
-			committed()
-			return len(fresh), nil
-		case err == nil:
-			return 0, nil // no precondition other than the Creates: nothing was written
-		case status.Code(err) == codes.AlreadyExists && attempt+1 < impressionAttempts:
-			pending = fresh // a concurrent call of the same viewer won some Creates: re-read and count the rest
-		case status.Code(err) == codes.AlreadyExists:
-			return 0, nil
-		default:
-			return 0, fmt.Errorf("engagement: record impressions: %w", err)
-		}
+	store.NoteTxnAttempts(ctx, "engagement_txn_contention", attempts)
+	if err != nil {
+		return 0, fmt.Errorf("engagement: record impressions: %w", err)
 	}
+	committed()
+	return counted, nil
 }
 
-// unseen is one GetAll of the day's impression docs of postIDs; it returns the ids without one, in order.
-func (r *FirestoreRepo) unseen(ctx context.Context, uid string, postIDs []string, day string) ([]string, error) {
-	refs := make([]*firestore.DocumentRef, len(postIDs))
-	for i, id := range postIDs {
-		refs[i] = r.impressionRef(uid, id, day)
+// unseen is the ids of postIDs that are not in seen, each once, in order, as many as the day still has room for.
+func unseen(seen, postIDs []string) []string {
+	have := make(map[string]struct{}, len(seen)+len(postIDs))
+	for _, id := range seen {
+		have[id] = struct{}{}
 	}
-	snaps, err := r.client.GetAll(ctx, refs)
-	if err != nil {
-		return nil, fmt.Errorf("engagement: read impressions: %w", err)
-	}
+	room := max(maxImpressionsPerDay-len(seen), 0)
 	out := make([]string, 0, len(postIDs))
-	for i, s := range snaps {
-		if s == nil || !s.Exists() {
-			out = append(out, postIDs[i])
+	for _, id := range postIDs {
+		if _, dup := have[id]; dup || len(out) == room {
+			continue
 		}
+		have[id] = struct{}{}
+		out = append(out, id)
 	}
-	return out, nil
+	return out
 }

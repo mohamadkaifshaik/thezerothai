@@ -63,7 +63,7 @@ func newIT(t *testing.T, mut func(*itEnv)) *itEnv {
 		reg: flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: keys.FlagName, Mode: flags.On}),
 	}
 	graphRepo := graph.NewFirestoreRepo(fs)
-	e.txSocial, e.txProfs = graphRepo, identity.NewFirestoreRepo(fs, graphRepo)
+	e.txSocial, e.txProfs = graphRepo.OwnSideTxReader(), identity.NewFirestoreRepo(fs, graphRepo)
 	e.clock.Store(time.Now().UTC().Truncate(time.Second).UnixMicro())
 	e.profs = &fakeProfiles{profiles: map[string]identity.Profile{}}
 	e.addUser(alice, "alice", false)

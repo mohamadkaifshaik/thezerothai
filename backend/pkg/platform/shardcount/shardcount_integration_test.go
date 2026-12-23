@@ -58,6 +58,17 @@ func TestIntegration_IncrementReadFold(t *testing.T) {
 	if err != nil || tot[0].Get(countField) != 27 {
 		t.Fatalf("Read = %v, %v, want 27", tot, err)
 	}
+	// ReadExisting agrees, in order, with a parent that has no shard and one whose collection holds a shard above N.
+	none, few := client.Collection("posts").Doc("none"), client.Collection("posts").Doc("few")
+	for id, n := range map[string]int64{"3": 5, "10": 100} {
+		if _, err := few.Collection("viewShards").Doc(id).Set(ctx, map[string]any{"count": n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := c.ReadExisting(ctx, []*firestore.DocumentRef{few, none, parent}, countField)
+	if err != nil || all[0].Get(countField) != 5 || all[1].Get(countField) != 0 || all[2].Get(countField) != 27 {
+		t.Fatalf("ReadExisting = %v, %v, want 5, 0 and 27", all, err)
+	}
 	snaps, err := client.GetAll(ctx, c.Refs(parent))
 	if err != nil {
 		t.Fatal(err)

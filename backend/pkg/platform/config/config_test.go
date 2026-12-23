@@ -1005,6 +1005,25 @@ func TestLoad_BeaconQuickJoin(t *testing.T) {
 
 // TestLoad_PostViews (F1 post views): the flag defaults off, the public threshold defaults to 1000 and must be >= 1, and
 // the RecordImpressions bucket and daily call cap have their defaults and refuse a zero cap.
+func TestLoad_HotSocialCounterThreshold(t *testing.T) {
+	for value, want := range map[string]int64{"": 0, "0": 0, "1000": 1000} {
+		clearEnv(t)
+		if value != "" {
+			t.Setenv("HOT_SOCIAL_COUNTER_THRESHOLD", value)
+		}
+		if cfg, err := Load(); err != nil || cfg.HotSocialCounterThreshold != want {
+			t.Errorf("%q: %d, %v; want %d", value, cfg.HotSocialCounterThreshold, err, want)
+		}
+	}
+	for _, bad := range []string{"-1", "many"} {
+		clearEnv(t)
+		t.Setenv("HOT_SOCIAL_COUNTER_THRESHOLD", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "HOT_SOCIAL_COUNTER_THRESHOLD") {
+			t.Errorf("%q: error = %v, want it refused by name", bad, err)
+		}
+	}
+}
+
 func TestLoad_HotCounterThreshold(t *testing.T) {
 	clearEnv(t)
 	cfg, err := Load()

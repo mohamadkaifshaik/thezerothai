@@ -113,7 +113,7 @@ func (s *service) JoinCommunity(ctx context.Context, uid string, in MembershipIn
 	}
 	res, err := s.d.Repo.Join(ctx, JoinParams{
 		UID: uid, ID: c.ID, IdemKey: idempotency.Key(uid, rpcJoinCommunity, in.Key), RequestHash: joinHash(c.ID),
-		MaxJoined: s.d.Limits.MaxJoined, Private: c.Private(),
+		MaxJoined: s.d.Limits.MaxJoined, Private: c.Private(), MemberCount: c.MemberCount,
 	})
 	if dr := (*DeclinedRecentlyError)(nil); errors.As(err, &dr) {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
@@ -176,7 +176,7 @@ func (s *service) LeaveCommunity(ctx context.Context, uid string, in MembershipI
 	}
 	res, err := s.d.Repo.Leave(ctx, LeaveParams{
 		UID: uid, ID: c.ID, IdemKey: idempotency.Key(uid, rpcLeaveCommunity, in.Key), RequestHash: joinHash(c.ID),
-		ModeratorHint: c.RoleOf(uid) == RoleModerator, ModlogMax: s.d.Limits.ModlogMax,
+		ModeratorHint: c.RoleOf(uid) == RoleModerator, ModlogMax: s.d.Limits.ModlogMax, MemberCount: c.MemberCount,
 	})
 	if err != nil {
 		return View{}, mapErr(ctx, "leave", uid, c.ID, err)

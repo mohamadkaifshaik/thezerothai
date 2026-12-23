@@ -138,13 +138,21 @@ func (s *Store) Ref(uid string) *firestore.DocumentRef {
 // Get reads today's counters for uid inside tx, treating "not found" and "rolled over to a new day" the
 // same way: a fresh Record for today with all counters at 0.
 func (s *Store) Get(ctx context.Context, tx *firestore.Transaction, uid string) (Record, error) {
-	today := Today()
 	snap, err := tx.Get(s.Ref(uid))
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
-			return Record{Day: today}, nil
+			return Record{Day: Today()}, nil
 		}
 		return Record{}, fmt.Errorf("quota: get %s: %w", uid, err)
+	}
+	return FromSnapshot(uid, snap)
+}
+
+// FromSnapshot is Get for a caller that read Ref(uid) itself, together with other documents (tx.GetAll).
+func FromSnapshot(uid string, snap *firestore.DocumentSnapshot) (Record, error) {
+	today := Today()
+	if !snap.Exists() {
+		return Record{Day: today}, nil
 	}
 	var rec Record
 	if err := snap.DataTo(&rec); err != nil {

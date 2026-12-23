@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/hotcount"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -741,6 +742,10 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 	}
 	return profile, invalidateOldHandleLower, nil
 }
+
+// FollowersFamily is users/{uid}.followersCount for pkg/platform/hotcount: graph spreads the follows of a very popular account
+// over pending documents, and the fold brings them back.
+var FollowersFamily = hotcount.Family{Name: "followers", Collection: usersCollection, Field: "followersCount"}
 
 // AddPostsCount, AddFollowersCount and AddFollowingCount implement Counters: an atomic
 // FieldValue.Increment appended to a batch/transaction another module already opened (unit-of-work seam).

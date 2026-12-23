@@ -489,9 +489,10 @@ type Impressions interface {
 
 // ImpressionRepo is the storage seam of RecordImpressions; repo_impressions.go implements it, tests use a fake.
 type ImpressionRepo interface {
-	// RecordImpressions reads users/{uid}/impressions/{postId}_{day} for postIDs (one GetAll; day = ImpressionDay(now)) and
-	// for the absent ones commits one batch: Create each impression doc (expireAt = now + ImpressionTTL) plus the views
-	// staged through posts.ViewWriter. Contention is retried; a Create lost to a concurrent call of the same viewer re-reads
-	// once. It returns how many views it counted. Exhausted contention is an error wrapping store.ErrContended.
+	// RecordImpressions, in one transaction, reads users/{uid}/impressions/{day} (one read; day = ImpressionDay(now)) and
+	// for the posts it does not list yet adds them (expireAt = the day's first call + ImpressionTTL) and stages their views
+	// through posts.ViewWriter. Contention is retried, so concurrent calls of one viewer count a post once. It returns how
+	// many views it counted; past maxImpressionsPerDay posts a day it counts no more. Exhausted contention is an error
+	// store.IsContention recognises.
 	RecordImpressions(ctx context.Context, uid string, postIDs []string, now time.Time) (counted int, err error)
 }
