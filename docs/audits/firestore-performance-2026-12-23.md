@@ -1,8 +1,28 @@
 # Firestore architecture and performance audit
 
-Read-only audit of commit `b7fdee8`, 2026-12-23. Nothing in the repository was changed.
+Read-only audit of commit `b7fdee8`, 2026-12-23.
 
 **Paths.** Unless they start with `app/`, `infra/`, `firebase/`, `scripts/` or `docs/`, paths are relative to `backend/`. So `internal/posts/...` means `backend/internal/posts/...`.
+
+## Status of the fixes
+
+Everything below was fixed on 2026-12-23 except the last four rows. The findings describe the code as it was audited.
+
+| Finding | Status |
+| --- | --- |
+| P0-1 digest sweep, P0-2 report clusters | Fixed. A test now compares the Go queries with the declared indexes. |
+| P1-1 open threads, P2-2 top replies | Fixed. A thread's first page is shared for 5 s, and later pages of top replies for 60 s. |
+| P1-2 popular accounts, P2-5 communities and lists | Fixed behind `HOT_SOCIAL_COUNTER_THRESHOLD`: on in dev, off in prod (`docs/runbooks/hot-social-counters.md`). |
+| P1-3 busy group chats | Fixed behind `GROUP_READ_POSITIONS`: on in dev, off in prod. |
+| P1-4 post views | Fixed. One document per viewer and day. |
+| P1-5 latest posts | Fixed. Needs the new posts(isReply, createdAt) index, which a release deploys and waits for. |
+| P2-1, P2-9 unused indexes, `riskSignals` expiry | Fixed in config. The expiry policy needs a `terraform apply`. |
+| P2-3, P2-6, P2-7, P3-2, P3-3, P3-4 round trips | Fixed. |
+| P2-8 guards | Fixed. The promotion also waits for single-field indexes. |
+| P1-6 expiry policies | Open: only someone with project access can see which ones exist. |
+| P2-4 rankings scan | Not changed: the saving is small and a mistake gives a wrong leaderboard. |
+| P3-1 articles index | Not changed: needs Query Explain on a real project first. |
+| P3-5 | Left as it is, as recommended. |
 
 ## Summary
 

@@ -66,6 +66,9 @@ type GroupRepo interface {
 	// GetGroupMessage reads one message (a report's lookup; never cached).
 	GetGroupMessage(ctx context.Context, gid, msgID string) (GroupMsgDoc, bool, error)
 	ListGroupMessages(ctx context.Context, gid string, q GroupMsgQuery) ([]GroupMsgRow, error)
+	// GroupMarks is uid's read marks by group id, and SetGroupMark replaces one (groups_read_marks.go).
+	GroupMarks(ctx context.Context, uid string) (map[string]GroupMark, error)
+	SetGroupMark(ctx context.Context, uid, gid string, m GroupMark) error
 	// DeleteGroupTreePage deletes a page of a group's messages, then (a call that finds none) the group document.
 	DeleteGroupTreePage(ctx context.Context, gid string) (int, error)
 }

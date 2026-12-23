@@ -466,6 +466,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "groupReads", "fieldPath": "marks", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "likeCount", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "repostCount", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "replyCount", "indexes": [] },

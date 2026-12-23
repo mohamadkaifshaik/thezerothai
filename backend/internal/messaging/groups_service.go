@@ -684,6 +684,12 @@ func (s *service) MarkGroupRead(ctx context.Context, uid string, req *messagingv
 		return nil, errors.New("messaging: group chats are not configured")
 	}
 	logger.SetRequestField(ctx, fieldGroupHash, logger.HashConversation(gid))
+	if s.d.GroupReadPositions {
+		if err := s.markGroupRead(ctx, uid, gid); err != nil {
+			return nil, s.groupErr(ctx, uid, gid, err)
+		}
+		return &messagingv1.MarkGroupReadResponse{}, nil
+	}
 	_, err := s.d.Groups.UpdateGroup(ctx, gid, func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
 		if !found || !g.isMember(uid) {
 			return nil, false, ErrNotFound

@@ -629,6 +629,10 @@ type Config struct {
 	// account's posting restriction is active, LikePost and VotePoll are refused too. false restores the earlier
 	// behavior, where a posting-restricted account can still like and vote (Engagement audit E-08).
 	RestrictedBlocksEngagement bool
+	// GroupReadPositions is GROUP_READ_POSITIONS (default false): opening a group chat notes the read in the reader's own
+	// document (users/{uid}/groupReads) instead of writing the group's, so a busy group's sends do not wait for its readers.
+	// Turning it off again shows a group's whole count as unread until it is opened once (messaging/groups_read_marks.go).
+	GroupReadPositions bool
 	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
 	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
 	// design is redone (no cross-instance delivery, 30 s Cloud Run request timeout, unchecked typing frames; production
@@ -1280,6 +1284,14 @@ func Load() (Config, error) {
 	if rl.SharedDailyCaps, err = strconv.ParseBool(getenv("RATE_LIMIT_SHARED_DAILY_CAPS", "false")); err != nil {
 		return Config{}, fmt.Errorf("config: invalid RATE_LIMIT_SHARED_DAILY_CAPS (want true|false)")
 	}
+	groupReadPositions := false
+	switch v := strings.ToLower(getenv("GROUP_READ_POSITIONS", "false")); v {
+	case "true", "1":
+		groupReadPositions = true
+	case "false", "0":
+	default:
+		return Config{}, fmt.Errorf("config: invalid GROUP_READ_POSITIONS %q (want true|false)", v)
+	}
 	realtimeWS := false
 	switch v := strings.ToLower(getenv("REALTIME_WS", "false")); v {
 	case "true", "1":
@@ -1922,6 +1934,7 @@ func Load() (Config, error) {
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
 		RestrictedBlocksEngagement:   restrictedBlocksEngagement,
+		GroupReadPositions:           groupReadPositions,
 		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,

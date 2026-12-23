@@ -16,8 +16,24 @@ type fakeGroups struct {
 	msgs     map[string]map[string]GroupMsgDoc
 	commits  map[string]map[commitPair]GroupCommitDoc
 	welcomes map[string]map[string]GroupWelcomeRow // by owner uid, then pointer id
+	marks    map[string]map[string]GroupMark       // by uid, then group id
 	writes   int
 	err      error
+}
+
+func (f *fakeGroups) GroupMarks(_ context.Context, uid string) (map[string]GroupMark, error) {
+	return maps.Clone(f.marks[uid]), f.err
+}
+
+func (f *fakeGroups) SetGroupMark(_ context.Context, uid, gid string, m GroupMark) error {
+	if f.marks == nil {
+		f.marks = map[string]map[string]GroupMark{}
+	}
+	if f.marks[uid] == nil {
+		f.marks[uid] = map[string]GroupMark{}
+	}
+	f.marks[uid][gid] = m
+	return f.err
 }
 
 func newFakeGroups() *fakeGroups {

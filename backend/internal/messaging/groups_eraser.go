@@ -233,8 +233,12 @@ func (r *FirestoreRepo) LeaveGroupErased(ctx context.Context, uid, gid string) (
 	return alone, nil
 }
 
-// DeleteGroupWelcomesPage implements GroupPurger (as DeleteWelcomesPage, for users/{uid}/groupWelcomes).
+// DeleteGroupWelcomesPage implements GroupPurger (as DeleteWelcomesPage, for users/{uid}/groupWelcomes). It also deletes the
+// one document of the user's group read marks (groups_read_marks.go), which names the groups they were in.
 func (r *FirestoreRepo) DeleteGroupWelcomesPage(ctx context.Context, uid string) (int, bool, error) {
+	if _, err := r.groupReadsRef(uid).Delete(ctx); err != nil {
+		return 0, false, redactErr(fmt.Errorf("messaging: delete group marks: %w", err), uid)
+	}
 	return r.deletePageOf(ctx, r.client.Collection(usersCollection).Doc(uid).Collection(groupWelcomesCollection), uid, "group welcomes")
 }
 

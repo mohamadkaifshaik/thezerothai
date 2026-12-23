@@ -353,12 +353,12 @@ extension type EngagementServiceClient (connect.Transport _transport) {
   ///    who blocks the caller or whom the caller may not see (a protected author the caller does not follow), and the
   ///    caller's own posts are dropped silently. A viewer who blocks the author (the post still opens for them) is
   ///    counted, never identified.
-  /// 5. One GetAll of users/{uid}/impressions/{postId}_{yyyymmdd} (IST day) for what is left; for each absent doc, in
-  ///    one batch: Create the impression {postId, day, createdAt, expireAt = createdAt + 48 h} and increment one of 10
-  ///    shard docs posts/{id}/viewShards/{n}. The impression doc is the dedupe record (a concurrent duplicate loses its
-  ///    Create and commits nothing). A rollup folds the shards into posts/{id}.viewCount.
+  /// 5. One read of users/{uid}/impressions/{yyyymmdd} (IST day), which lists the posts already counted; for the others, in
+  ///    one transaction: add them to it (day, posts, createdAt, expireAt = createdAt + 48 h) and increment one of 10
+  ///    shard docs posts/{id}/viewShards/{n} each. The impression doc is the dedupe record (a concurrent duplicate runs
+  ///    again and counts nothing). A rollup folds the shards into posts/{id}.viewCount.
   /// Idempotency (the like rule): keyed by (caller, post, IST day); the key is validated but not stored.
-  /// Worst case: the post read (cache-first, 0-2 batch reads of up to 50) + 50 reads + 100 writes (plus one small
+  /// Worst case: the post read (cache-first, 0-2 batch reads of up to 50) + 1 read + 51 writes (plus one small
   /// rollup marker per post and instance every 5 minutes). Hot-post shard contention after the bounded retry =>
   /// UNAVAILABLE with retry_after: the client drops the batch.
   Future<dzerothengagementv1engagement.RecordImpressionsResponse> recordImpressions(

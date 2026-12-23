@@ -56,7 +56,9 @@ type Deps struct {
 	Repo Repo
 	// Groups stores plaintext group chats (groups_repo.go); nil makes every group RPC an internal error.
 	Groups GroupRepo
-	Social Social
+	// GroupReadPositions is GROUP_READ_POSITIONS: a read is noted in the reader's own document (groups_read_marks.go).
+	GroupReadPositions bool
+	Social             Social
 	// TxSocial reads the recipient's graph inside the send transaction and TxProfiles the recipient's users doc inside the
 	// transaction of a send that creates a conversation; both are required for SendMessage.
 	TxSocial   TxSocial

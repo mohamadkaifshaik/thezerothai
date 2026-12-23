@@ -22,7 +22,7 @@ People see one difference: the shown count of a hot account can be up to about f
 
 Set it to `0`. The fold keeps running on every tick, so pending changes still reach the counts.
 
-Rolling the API back to a build from before 2026-12-23 stops the fold. Pending changes then wait, uncounted, until a newer build
+Rolling the API back to a build that does not have this feature stops the fold. Pending changes then wait, uncounted, until a newer build
 runs. Set the threshold to `0` and wait for one tick (or call `/internal/cron/hot-counter-fold`) before such a rollback.
 
 ## Check or repair a count
