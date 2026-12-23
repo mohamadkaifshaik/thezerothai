@@ -7,11 +7,15 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_screen.dart';
+import 'package:dzeroth/features/posts/data/drafts_repository.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
+import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_list.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_post_row.dart';
+import 'package:dzeroth/features/posts/presentation/shared/unsent_post_layout.dart';
 import 'package:dzeroth/features/posts/presentation/scheduled/edit_scheduled_post.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -24,6 +28,7 @@ import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
+import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
@@ -97,7 +102,7 @@ void main() {
         ),
         GoRoute(
           path: '/scheduled',
-          builder: (context, state) => const ScheduledPostsScreen(),
+          builder: (context, state) => const DraftsScreen(draftsOn: false),
         ),
       ],
     );
@@ -108,12 +113,20 @@ void main() {
         child: MultiRepositoryProvider(
           providers: [
             RepositoryProvider<PostsRepository>.value(value: repo),
+            RepositoryProvider<DraftsRepository>.value(
+              value: FakeDraftsRepository(),
+            ),
             RepositoryProvider<UnexpectedErrorReporter>.value(
               value: (error, stack) {},
             ),
           ],
-          child: BlocProvider<OnboardingBloc>.value(
-            value: onboardingWithFlags(flags),
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<OnboardingBloc>.value(
+                value: onboardingWithFlags(flags),
+              ),
+              BlocProvider<AuthBloc>.value(value: signedInAuthBloc()),
+            ],
             child: MaterialApp.router(
               routerConfig: router,
               theme: buildAppTheme(brightness: brightness),
@@ -126,69 +139,46 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('three looks, one list', () {
+  /// Taps [label] in the menu of the first row.
+  Future<void> choose(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('More options').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+
+  group('one look at every size', () {
     for (final brightness in Brightness.values) {
       for (final size in const [
         Size(390, 844),
         Size(768, 1024),
         Size(1440, 900),
       ]) {
-        final wide = size.width >= 600;
         testWidgets(
-          '${brightness.name} ${size.width.toInt()}: cards, count and actions',
+          '${brightness.name} ${size.width.toInt()}: rows, their day and menu',
           (tester) async {
             await open(tester, size: size, brightness: brightness);
             expect(tester.takeException(), isNull);
             expect(find.text('Scheduled posts'), findsOneWidget);
-            expect(find.text('2 posts'), findsOneWidget);
-            expect(find.byType(AppCard), findsNWidgets(2));
-            // The same actions on every card, at every width.
-            expect(_pill('Edit'), findsNWidgets(2));
-            expect(_pill('Post now'), findsNWidgets(2));
+            expect(find.byType(ScheduledPostRow), findsNWidgets(2));
+            // Both are due on one day: one heading.
+            expect(find.byType(UnsentHeading), findsOneWidget);
             expect(find.byTooltip('More options'), findsNWidgets(2));
-            expect(_pill('Cancel'), findsNothing);
-            // What differs: Post now is a text button on phones and the
-            // navy pill on tablet and desktop.
-            final postNow = tester.widget<AppPillButton>(
-              _pill('Post now').first,
-            );
-            expect(
-              postNow.variant,
-              wide ? AppButtonVariant.navy : AppButtonVariant.text,
-            );
             await _capture(tester, '${brightness.name}_${size.width.toInt()}');
           },
         );
       }
     }
 
-    for (final size in const [Size(390, 844), Size(1440, 900)]) {
-      testWidgets(
-        '${size.width.toInt()} without scheduled_posts: Cancel on the card',
-        (tester) async {
-          await open(tester, size: size, flags: kScheduledListOnly);
-          expect(_pill('Edit'), findsNothing);
-          expect(_pill('Post now'), findsNothing);
-          expect(find.byTooltip('More options'), findsNothing);
-          expect(_pill('Cancel'), findsNWidgets(2));
-          expect(find.bySemanticsLabel('Cancel scheduled post'), findsWidgets);
-        },
-      );
-    }
-
-    testWidgets('one post: "1 post"', (tester) async {
-      when(
-        () => repo.listScheduledPosts(
-          pageToken: any(named: 'pageToken'),
-          pageSize: any(named: 'pageSize'),
-        ),
-      ).thenAnswer(
-        (_) async => pb.ListScheduledPostsResponse(
-          scheduledPosts: [scheduledPost(1, text: 'solo')],
-        ),
-      );
-      await open(tester);
-      expect(find.text('1 post'), findsOneWidget);
+    testWidgets('without scheduled_posts: only Cancel in the menu', (
+      tester,
+    ) async {
+      await open(tester, flags: kScheduledListOnly);
+      await tester.tap(find.byTooltip('More options').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Post now'), findsNothing);
+      expect(find.text('Cancel scheduled post'), findsOneWidget);
     });
 
     testWidgets('a failed post offers Dismiss only', (tester) async {
@@ -225,10 +215,7 @@ void main() {
         ),
       );
       await open(tester);
-      await tester.tap(find.byTooltip('More options').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel scheduled post'));
-      await tester.pumpAndSettle();
+      await choose(tester, 'Cancel scheduled post');
       // The existing confirmation.
       expect(find.byType(AppDialog), findsOneWidget);
       await tester.tap(find.text('Cancel post'));
@@ -239,7 +226,7 @@ void main() {
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
       ).called(1);
-      expect(find.byType(AppCard), findsOneWidget);
+      expect(find.byType(ScheduledPostRow), findsOneWidget);
     });
   });
 
@@ -264,8 +251,7 @@ void main() {
           ),
         );
         await open(tester, size: size);
-        await tester.tap(_pill('Post now').first);
-        await tester.pumpAndSettle();
+        await choose(tester, 'Post now');
         expect(find.text(kPostNowTitle), findsOneWidget);
         await tester.tap(_pill('Post now').last);
         await tester.pumpAndSettle();
@@ -275,16 +261,14 @@ void main() {
             idempotencyKey: any(named: 'idempotencyKey'),
           ),
         ).called(1);
-        expect(find.byType(AppCard), findsOneWidget);
+        expect(find.byType(ScheduledPostRow), findsOneWidget);
         expect(find.text('Your post is out.'), findsOneWidget);
-        expect(find.text('1 post'), findsOneWidget);
       });
     }
 
     testWidgets('keeping it sends nothing', (tester) async {
       await open(tester);
-      await tester.tap(_pill('Post now').first);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Post now');
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
       verifyNever(
@@ -293,7 +277,7 @@ void main() {
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
       );
-      expect(find.byType(AppCard), findsNWidgets(2));
+      expect(find.byType(ScheduledPostRow), findsNWidgets(2));
     });
 
     testWidgets('a failure puts the card back and says it stays', (
@@ -301,11 +285,10 @@ void main() {
     ) async {
       stubPostNow(() async => throw const NetworkException('offline'));
       await open(tester);
-      await tester.tap(_pill('Post now').first);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Post now');
       await tester.tap(_pill('Post now').last);
       await tester.pumpAndSettle();
-      expect(find.byType(AppCard), findsNWidgets(2));
+      expect(find.byType(ScheduledPostRow), findsNWidgets(2));
       expect(
         find.text("Couldn't confirm your post went out. Pull down to check."),
         findsOneWidget,
@@ -334,8 +317,7 @@ void main() {
             (_) async => scheduledPost(1, text: 'Football at 8 instead.'),
           );
           await open(tester, size: size);
-          await tester.tap(_pill('Edit').first);
-          await tester.pumpAndSettle();
+          await choose(tester, 'Edit');
           expect(find.byType(EditScheduledPostView), findsOneWidget);
           expect(
             find.ancestor(
@@ -378,8 +360,7 @@ void main() {
             throw const ValidationException('bad', field: 'publish_at'),
       );
       await open(tester);
-      await tester.tap(_pill('Edit').first);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Edit');
       await tester.enterText(
         find.descendant(
           of: find.byType(EditScheduledPostView),
@@ -412,8 +393,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await tester.tap(_pill('Edit').first);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Edit');
       await tester.enterText(
         find.descendant(
           of: find.byType(EditScheduledPostView),
@@ -427,8 +407,7 @@ void main() {
 
     testWidgets('a 320dp phone fits the editor', (tester) async {
       await open(tester, size: const Size(320, 640));
-      await tester.tap(_pill('Edit').first);
-      await tester.pumpAndSettle();
+      await choose(tester, 'Edit');
       expect(tester.takeException(), isNull);
     });
   });

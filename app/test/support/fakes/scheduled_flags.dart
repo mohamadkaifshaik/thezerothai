@@ -1,4 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -22,6 +26,28 @@ OnboardingBloc onboardingWithFlags(Set<String> flags) {
     initialState: OnboardingState(
       status: OnboardingStatus.ready,
       enabledFeatures: flags,
+    ),
+  );
+  return bloc;
+}
+
+class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
+    implements AuthBloc {}
+
+/// An [AuthBloc] with `uid-1` signed in.
+AuthBloc signedInAuthBloc() {
+  final bloc = _MockAuthBloc();
+  whenListen(
+    bloc,
+    const Stream<AuthState>.empty(),
+    initialState: const AuthState(
+      status: AuthStatus.authenticated,
+      user: AppUser(
+        uid: 'uid-1',
+        email: 'a@example.com',
+        emailVerified: true,
+        isPasswordProvider: true,
+      ),
     ),
   );
   return bloc;

@@ -12,7 +12,6 @@ import '../../../features/posts/presentation/composer/composer_screen.dart';
 import '../../../features/posts/presentation/drafts/drafts_screen.dart';
 import '../../../features/posts/presentation/media_viewer/post_photo_screen.dart';
 import '../../../features/posts/presentation/composer/reply_composer_screen.dart';
-import '../../../features/posts/presentation/scheduled/scheduled_posts_screen.dart';
 import '../../../features/search/presentation/explore_feed_viewer_screen.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';
@@ -165,7 +164,8 @@ List<RouteBase> draftRoutes() => [
       child: ShellFramedPage(
         location: state.matchedLocation,
         pageKey: state.pageKey,
-        child: const ScheduledPostsScreen(),
+        // With `drafts` on the route redirects to the page's tab.
+        child: const DraftsScreen(draftsOn: false),
       ),
     ),
   ),

@@ -6,7 +6,10 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart'
     show kScheduledUnavailableTitle;
-import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_screen.dart';
+import 'package:dzeroth/features/posts/data/drafts_repository.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
+import 'package:dzeroth/features/posts/presentation/scheduled/scheduled_posts_list.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
@@ -22,6 +25,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
 import '../../../../support/fixtures/scheduled_fixtures.dart';
+import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
@@ -96,7 +100,7 @@ void main() {
         ),
         GoRoute(
           path: '/scheduled',
-          builder: (context, state) => const ScheduledPostsScreen(),
+          builder: (context, state) => const DraftsScreen(draftsOn: false),
         ),
       ],
     );
@@ -104,12 +108,20 @@ void main() {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<PostsRepository>.value(value: repo),
+          RepositoryProvider<DraftsRepository>.value(
+            value: FakeDraftsRepository(),
+          ),
           RepositoryProvider<UnexpectedErrorReporter>.value(
             value: (error, stack) {},
           ),
         ],
-        child: BlocProvider<OnboardingBloc>.value(
-          value: onboardingWithFlags(flags),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<OnboardingBloc>.value(
+              value: onboardingWithFlags(flags),
+            ),
+            BlocProvider<AuthBloc>.value(value: signedInAuthBloc()),
+          ],
           child: MaterialApp.router(
             routerConfig: router,
             theme: buildAppTheme(brightness: brightness),
@@ -133,8 +145,16 @@ void main() {
     return router;
   }
 
-  Finder willSend(pb.ScheduledPost p) =>
-      find.text(willSendOnText(p.publishAt.toDateTime()));
+  Finder clock(pb.ScheduledPost p) =>
+      find.textContaining(formatScheduledClock(p.publishAt.toDateTime()));
+
+  /// Cancel in the menu of the row at [index].
+  Future<void> cancelRow(WidgetTester tester, [int index = 0]) async {
+    await tester.tap(find.byTooltip('More options').at(index));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel scheduled post'));
+    await tester.pumpAndSettle();
+  }
 
   group('states', () {
     testWidgets('loading: a skeleton, announced', (tester) async {
@@ -156,23 +176,29 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('empty: a heading over a muted line, no illustration', (
-      tester,
-    ) async {
-      stubList((_) => page([]));
-      await open(tester);
+    testWidgets(
+      'empty: a heading over a muted line, no illustration, nothing to select',
+      (tester) async {
+        stubList((_) => page([]));
+        await open(tester);
 
-      expect(find.text('Nothing scheduled'), findsOneWidget);
-      expect(
-        find.text('Schedule a post and it will show up here.'),
-        findsOneWidget,
-      );
-      expect(find.byType(Icon), findsOneWidget, reason: 'only the back arrow');
-      // Start aligned, near the top.
-      final heading = tester.getTopLeft(find.text('Nothing scheduled'));
-      expect(heading.dx, lessThan(40));
-      expect(heading.dy, lessThan(200));
-    });
+        expect(find.text('Nothing scheduled'), findsOneWidget);
+        expect(
+          find.text('Schedule a post and it will show up here.'),
+          findsOneWidget,
+        );
+        expect(
+          find.byType(Icon),
+          findsOneWidget,
+          reason: 'only the back arrow',
+        );
+        expect(find.text('Select'), findsNothing);
+        expect(
+          tester.getCenter(find.text('Nothing scheduled')).dx,
+          closeTo(195, 1),
+        );
+      },
+    );
 
     testWidgets('error: a friendly message and Retry', (tester) async {
       var fail = true;
@@ -235,7 +261,7 @@ void main() {
       },
     );
 
-    testWidgets('rows: the time, the text, a photo count and Cancel', (
+    testWidgets('rows: the clock, the text, a photo count and a menu', (
       tester,
     ) async {
       final first = scheduledPost(1, text: 'first post', media: 2);
@@ -243,12 +269,12 @@ void main() {
       stubList((_) => page([first, second]));
       await open(tester);
 
-      expect(willSend(first), findsOneWidget);
+      expect(clock(first), findsOneWidget);
       expect(find.text('first post'), findsOneWidget);
-      expect(find.text('2 photos'), findsOneWidget);
-      expect(willSend(second), findsOneWidget);
-      expect(find.text('1 photo'), findsOneWidget);
-      expect(find.text('Cancel'), findsNWidgets(2));
+      expect(find.textContaining(', 2 photos'), findsOneWidget);
+      expect(clock(second), findsOneWidget);
+      expect(find.textContaining(', 1 photo'), findsOneWidget);
+      expect(find.byTooltip('More options'), findsNWidgets(2));
       expect(find.text('Dismiss'), findsNothing);
       // The server order is kept.
       expect(
@@ -257,11 +283,11 @@ void main() {
       );
     });
 
-    testWidgets('a long text is cut at three lines', (tester) async {
+    testWidgets('a long text is cut at two lines', (tester) async {
       stubList((_) => page([scheduledPost(1, text: 'word ' * 200)]));
       await open(tester);
       final text = tester.widget<Text>(find.textContaining('word word'));
-      expect(text.maxLines, 3);
+      expect(text.maxLines, 2);
       expect(text.overflow, TextOverflow.ellipsis);
     });
 
@@ -295,8 +321,8 @@ void main() {
         expect(find.text(message), findsWidgets, reason: message);
       }
       expect(find.text('Dismiss'), findsNWidgets(failures.length));
-      expect(find.text('Cancel'), findsNothing);
-      expect(find.textContaining('Could not send on'), findsWidgets);
+      expect(find.byTooltip('More options'), findsNothing);
+      expect(find.textContaining('A post due '), findsWidgets);
       expect(
         find.textContaining('scheduled '),
         findsNothing,
@@ -305,7 +331,7 @@ void main() {
       expect(find.text('Something went wrong.'), findsNWidgets(2));
     });
 
-    testWidgets('a row reads as one node: time then text; the button apart', (
+    testWidgets('a row reads as one node: text then time; the menu apart', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -314,14 +340,11 @@ void main() {
       await open(tester);
 
       final label =
-          '${willSendOnText(item.publishAt.toDateTime())}. hello there';
+          'hello there. ${willSendOnText(item.publishAt.toDateTime())}';
       expect(find.bySemanticsLabel(label), findsOneWidget);
-      final button = tester.getSemantics(
-        find.bySemanticsLabel('Cancel scheduled post'),
-      );
-      expect(button.rect.height, greaterThanOrEqualTo(48));
-      expect(button.rect.width, greaterThanOrEqualTo(48));
-      expect(button.getSemanticsData().flagsCollection.isButton, isTrue);
+      final button = tester.getSize(find.byTooltip('More options'));
+      expect(button.height, greaterThanOrEqualTo(48));
+      expect(button.width, greaterThanOrEqualTo(48));
       handle.dispose();
     });
   });
@@ -432,8 +455,7 @@ void main() {
       stubCancel();
       await open(tester);
 
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
       expect(find.text('Cancel this scheduled post?'), findsOneWidget);
       expect(find.text('It will not be sent.'), findsOneWidget);
       expect(find.text('Cancel post'), findsOneWidget);
@@ -450,8 +472,7 @@ void main() {
         'and an outlined secondary pill, both 48dp', (tester) async {
       stubList((_) => page([scheduledPost(1)]));
       await open(tester);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
 
       expect(find.byType(AppDialog), findsOneWidget);
       final primary = tester.widget<AppPillButton>(
@@ -490,8 +511,7 @@ void main() {
       ).thenAnswer((_) => gate.future);
       await open(tester);
 
-      await tester.tap(find.text('Cancel').first);
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
       await tester.tap(find.text('Cancel post'));
       await tester.pump();
       await tester.pump();
@@ -515,8 +535,7 @@ void main() {
       stubCancel(null, const NetworkException('offline'));
       await open(tester);
 
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
       await tester.tap(find.text('Cancel post'));
       await tester.pumpAndSettle();
 
@@ -539,8 +558,7 @@ void main() {
       );
       await open(tester);
 
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
       await tester.tap(find.text('Cancel post'));
       await tester.pumpAndSettle();
 
@@ -555,8 +573,7 @@ void main() {
       stubCancel();
       await open(tester);
 
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await cancelRow(tester);
       await tester.tap(find.text('Cancel post'));
       await tester.pumpAndSettle();
 
@@ -628,18 +645,14 @@ void main() {
         textScale: 2,
       );
       expect(tester.takeException(), isNull);
-      expect(find.text('Cancel'), findsOneWidget);
-      expect(find.text('Dismiss'), findsOneWidget);
-      // Large text: the action sits under the text, not squeezing it.
-      expect(
-        tester.getTopLeft(find.text('Cancel')).dy,
-        greaterThan(tester.getBottomLeft(find.textContaining('word word')).dy),
-      );
-      final button = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Cancel'),
-      );
-      expect(button.height, greaterThanOrEqualTo(48));
-      expect(button.right, lessThanOrEqualTo(320));
+      for (final action in [
+        find.byTooltip('More options'),
+        find.widgetWithText(AppPillButton, 'Dismiss'),
+      ]) {
+        final rect = tester.getRect(action);
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(rect.right, lessThanOrEqualTo(320));
+      }
     });
   }
 }

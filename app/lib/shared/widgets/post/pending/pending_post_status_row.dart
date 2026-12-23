@@ -139,7 +139,8 @@ class PendingPostStatusRow extends StatefulWidget {
     return p.photosNotSaved ? '$base. ${_notSavedSpoken(p)}' : base;
   }
 
-  static String _preview(PendingPost p) {
+  /// The post in one line of words ("Photo post" with no text).
+  static String preview(PendingPost p) {
     final collapsed = p.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (collapsed.isNotEmpty) return collapsed;
     if (p.thumbnails.isEmpty && p.photosTotal == 0) return '';
@@ -225,7 +226,7 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
         ? Icons.check_circle_outline
         : Icons.schedule_send_outlined;
     final tone = failed ? scheme.error : scheme.onSurfaceVariant;
-    final preview = PendingPostStatusRow._preview(post);
+    final preview = PendingPostStatusRow.preview(post);
     // Labels and tooltips name the post by its first words only.
     final short = preview.runes.length > kLabelPreviewLength
         ? '${String.fromCharCodes(preview.runes.take(kLabelPreviewLength))}…'

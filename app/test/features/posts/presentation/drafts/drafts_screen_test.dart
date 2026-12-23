@@ -18,6 +18,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/shared/unsent_post_layout.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
 import 'package:dzeroth/shared/widgets/post/pending/pending_posts_section.dart';
@@ -45,6 +46,10 @@ class _MockPostsRepository extends Mock implements PostsRepository {}
 /// the Scheduled tab around the list, Edit mode with bulk delete, the
 /// empty state, opening a draft, and layout across widths, themes and text
 /// scales.
+/// The rows that are checkboxes now (Select mode).
+Finder checkboxes() =>
+    find.byWidgetPredicate((w) => w is UnsentRow && w.selected != null);
+
 void main() {
   const user = AppUser(
     uid: 'uid-1',
@@ -273,10 +278,10 @@ void main() {
       seed();
       await open(tester);
       expect(find.text('Edited 3m ago'), findsOneWidget);
-      expect(find.text('Edited 1h ago · Poll'), findsOneWidget);
+      expect(find.text('Edited 1h ago, with a poll'), findsOneWidget);
       final handle = tester.ensureSemantics();
       expect(
-        find.bySemanticsLabel(RegExp('Lunch\\?\\. Poll\\. Edited .* ago')),
+        find.bySemanticsLabel(RegExp('Lunch\\?\\. Edited .* ago, with a poll')),
         findsOneWidget,
       );
       handle.dispose();
@@ -336,11 +341,11 @@ void main() {
       expect(await drafts.read('uid-1', 'old'), isNull);
     });
 
-    testWidgets('empty: centered guidance with Edit available', (tester) async {
+    testWidgets('empty: centered guidance, nothing to select', (tester) async {
       await open(tester);
       expect(find.text(kDraftsEmptyTitle), findsOneWidget);
       expect(find.text(kDraftsEmptyBody), findsOneWidget);
-      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Select'), findsNothing);
     });
 
     testWidgets('does not call the server for the Unsent tab', (tester) async {
@@ -363,14 +368,12 @@ void main() {
     });
   });
 
-  group('Edit mode', () {
-    Finder checkboxes() => find.byType(Checkbox);
-
-    testWidgets('Edit shows checkboxes; Done hides them', (tester) async {
+  group('Select mode', () {
+    testWidgets('Select shows checkboxes; Done hides them', (tester) async {
       seed();
       await open(tester);
       expect(checkboxes(), findsNothing);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       expect(checkboxes(), findsNWidgets(2));
       expect(find.text('Select all'), findsOneWidget);
@@ -385,7 +388,7 @@ void main() {
     ) async {
       seed();
       await open(tester);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       AppPillButton delete() =>
           tester.widget(find.widgetWithText(AppPillButton, 'Delete'));
@@ -394,7 +397,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('composer 0000000000000002'), findsNothing);
       expect(
-        tester.widget<Checkbox>(checkboxes().last).value,
+        tester.widget<UnsentRow>(checkboxes().last).selected,
         isTrue,
         reason: 'the second row is selected',
       );
@@ -413,7 +416,7 @@ void main() {
     ) async {
       seed();
       await open(tester);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
@@ -435,12 +438,12 @@ void main() {
       expect(find.text('2 unsent posts discarded.'), findsOneWidget);
     });
 
-    testWidgets('deleting one keeps the rest and leaves Edit mode', (
+    testWidgets('deleting one keeps the rest and leaves Select mode', (
       tester,
     ) async {
       seed();
       await open(tester);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('First thought'));
       await tester.pumpAndSettle();
@@ -457,7 +460,7 @@ void main() {
     testWidgets('targets are at least 48dp', (tester) async {
       seed();
       await open(tester);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       for (final finder in [
         find.widgetWithText(AppPillButton, 'Done'),
@@ -492,15 +495,15 @@ void main() {
     ) async {
       seed();
       await open(tester);
-      expect(find.text('Edit'), findsOneWidget);
-      await tester.tap(find.text('Edit'));
+      expect(find.text('Select'), findsOneWidget);
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
-      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(checkboxes(), findsNWidgets(2));
       await tester.tap(find.widgetWithText(InkWell, kDraftsTabScheduled).first);
       await tester.pumpAndSettle();
       expect(find.text('Nothing scheduled'), findsOneWidget);
-      expect(find.text('Edit'), findsOneWidget);
-      await tester.tap(find.text(kDraftsTabUnsent));
+      expect(find.text('Select'), findsNothing);
+      await tester.tap(find.text('$kDraftsTabUnsent, 2'));
       await tester.pumpAndSettle();
       expect(find.text('First thought'), findsOneWidget);
     });
@@ -529,7 +532,9 @@ void main() {
         ),
       );
       await open(tester, scheduledTab: true, flags: kScheduledActions);
-      expect(find.text('· 1 photo'), findsOneWidget);
+      expect(find.textContaining(', 1 photo'), findsOneWidget);
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Post now'));
       await tester.pumpAndSettle();
       expect(find.text('Post this now?'), findsOneWidget);
@@ -539,7 +544,7 @@ void main() {
       expect(find.text('Nothing scheduled'), findsOneWidget);
     });
 
-    testWidgets('Edit selects pending posts and confirms bulk cancellation', (
+    testWidgets('Select picks pending posts and confirms bulk cancellation', (
       tester,
     ) async {
       final first = scheduledPost(1);
@@ -566,9 +571,9 @@ void main() {
         ),
       );
       await open(tester, scheduledTab: true);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
-      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(checkboxes(), findsNWidgets(2));
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete (2)'));
@@ -584,7 +589,7 @@ void main() {
       ).captured;
       expect(removed, [first.scheduledId, second.scheduledId]);
       expect(find.text('2 scheduled posts cancelled.'), findsOneWidget);
-      expect(find.byType(Checkbox), findsNothing);
+      expect(checkboxes(), findsNothing);
     });
     testWidgets('the tab bar names both tabs', (tester) async {
       await open(tester);
@@ -597,7 +602,10 @@ void main() {
   });
 
   group('layout', () {
-    forEachThemeAndWidth('Unsent posts and Edit mode fit', (tester, env) async {
+    forEachThemeAndWidth('Unsent posts and Select mode fit', (
+      tester,
+      env,
+    ) async {
       seed();
       drafts.rows.add(
         draft(
@@ -615,7 +623,7 @@ void main() {
         textScale: env.textScale,
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
