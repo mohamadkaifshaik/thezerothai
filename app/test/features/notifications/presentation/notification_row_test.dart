@@ -1,9 +1,12 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
+import 'package:dzeroth/features/notifications/presentation/notification_subjects.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
-import 'package:dzeroth/shared/widgets/post/card/post_card.dart'
-    show postCardGutter;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -11,48 +14,48 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fixtures/notifications_fixtures.dart';
 
 void main() {
+  final mark = find.byType(DzIcon);
+
   for (final width in const [360.0, 599.0, 600.0, 1024.0, 1440.0]) {
-    testWidgets(
-      'at $width: the post gutter, row padding and leading graphics',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = Size(width, 800);
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Align(
-                alignment: Alignment.topCenter,
-                child: NotificationRow(
-                  notification: notif('n1', minutesAgo: 5, actorCount: 3),
-                  unread: false,
-                  now: kNotifBase,
-                  onTap: () {},
-                ),
+    testWidgets('at $width: the photo with its mark, then the sentence', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: NotificationRow(
+                notification: notif('n1', minutesAgo: 5),
+                unread: false,
+                now: kNotifBase,
+                onTap: () {},
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        final row = tester.getRect(find.byType(NotificationRow));
-        final tile = tester.getRect(find.byType(AppTileIcon));
-        final phone = width < AppBreakpoints.mobile;
-        expect(tile.left - row.left, phone ? 16 : postCardGutter(width));
-        expect(tile.top - row.top, phone ? 12 : 14);
-        if (width < AppBreakpoints.mobile) {
-          expect(tile.size, const Size.square(40));
-          expect(find.byType(AppAvatar), findsNothing);
-        } else {
-          final avatar = tester.getRect(find.byType(AppAvatar));
-          expect(avatar.left - tile.right, 14);
-          expect(avatar.size, const Size.square(30));
-        }
-        expect(tester.takeException(), isNull);
-      },
-    );
+      final row = tester.getRect(find.byType(NotificationRow));
+      final photo = tester.getRect(find.byType(AppAvatar));
+      expect(photo.topLeft - row.topLeft, const Offset(16, 12));
+      expect(photo.size, const Size.square(44));
+      // The 24 dp mark hangs 4 dp over the photo's corner.
+      expect(
+        tester.getCenter(mark),
+        photo.bottomRight + const Offset(4 - 12, 4 - 12),
+      );
+      final sentence = tester.getRect(find.text('Alice followed you'));
+      expect(sentence.left, photo.right + 14);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   Widget wrap({required bool unread, double textScale = 1}) {
@@ -78,9 +81,18 @@ void main() {
     );
   }
 
-  testWidgets('every type sits in the teal tile (dz.css .ico), the glyph '
-      'in the accent text colour', (tester) async {
-    Future<(Color?, double)> tile(NotificationType type, IconData icon) async {
+  testWidgets('each kind has its mark', (tester) async {
+    for (final (type, icon) in [
+      (NotificationType.NOTIFICATION_TYPE_LIKE, DzIcons.like),
+      (NotificationType.NOTIFICATION_TYPE_REPOST, DzIcons.repost),
+      (NotificationType.NOTIFICATION_TYPE_MENTION, DzIcons.at),
+      (NotificationType.NOTIFICATION_TYPE_REPLY, DzIcons.reply),
+      (NotificationType.NOTIFICATION_TYPE_FOLLOW, DzIcons.personAdd),
+      (NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST, DzIcons.plans),
+      (NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED, DzIcons.calendar),
+      (NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER, DzIcons.shield),
+      (NotificationType.NOTIFICATION_TYPE_UNSPECIFIED, DzIcons.bell),
+    ]) {
       await tester.pumpWidget(
         MaterialApp(
           theme: appDarkTheme,
@@ -94,33 +106,98 @@ void main() {
           ),
         ),
       );
-      final glyph = find.descendant(
-        of: find.byType(AppTileIcon),
-        matching: find.byIcon(icon),
+      expect(tester.widget<DzIcon>(mark).data, same(icon), reason: '$type');
+    }
+  });
+
+  test('a mark is readable on its fill in both themes (3:1)', () {
+    double contrast((Color, Color) tone) {
+      final (a, b) = (
+        tone.$1.computeLuminance() + 0.05,
+        tone.$2.computeLuminance() + 0.05,
       );
-      return (
-        tester.widget<Icon>(glyph).color,
-        tester.getSize(find.byType(AppTileIcon)).width,
-      );
+      return a > b ? a / b : b / a;
     }
 
-    for (final (type, icon) in [
-      (NotificationType.NOTIFICATION_TYPE_LIKE, Icons.favorite_border),
-      (NotificationType.NOTIFICATION_TYPE_REPOST, Icons.repeat),
-      (NotificationType.NOTIFICATION_TYPE_MENTION, Icons.alternate_email),
-      (
-        NotificationType.NOTIFICATION_TYPE_FOLLOW,
-        Icons.person_add_alt_outlined,
-      ),
-      (
-        NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED,
-        Icons.edit_calendar_outlined,
-      ),
-    ]) {
-      final (color, size) = await tile(type, icon);
-      expect(color, AppColors.dark.accentText, reason: '$type');
-      expect(size, AppIconSize.xl, reason: '$type');
+    for (final tone in AppNotificationMark.values) {
+      expect(contrast(tone.light), greaterThan(3), reason: '$tone light');
+      expect(contrast(tone.dark), greaterThan(3), reason: '$tone dark');
     }
+  });
+
+  group('a row about a plan', () {
+    final start = kNotifBase.toLocal().add(const Duration(days: 40));
+    beacons.BeaconView plan({bool going = true}) =>
+        beaconView(startAt: start, title: 'Sunrise walk')
+          ..viewer.participantState = going
+              ? beacons.ParticipantState.PARTICIPANT_STATE_ACCEPTED
+              : beacons.ParticipantState.PARTICIPANT_STATE_UNSPECIFIED;
+
+    Future<String> label(
+      WidgetTester tester,
+      NotificationType type, {
+      String? detail,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: NotificationRow(
+              notification: notif('p', minutesAgo: 5, type: type),
+              unread: false,
+              now: kNotifBase,
+              subject: NotificationSubject.plan(plan()),
+              detail: detail,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      return tester.getSemantics(find.byType(NotificationRow)).label;
+    }
+
+    testWidgets('a request names the plan and carries the note', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      expect(
+        await label(
+          tester,
+          NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST,
+          detail: 'Happy to join.',
+        ),
+        'Alice asked to join Sunrise walk, Happy to join., 5 minutes ago',
+      );
+      expect(find.text('Happy to join.'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a change leads with the plan, when it is now and your part', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final when = planWhenText(start, now: kNotifBase);
+      expect(
+        await label(tester, NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED),
+        "Sunrise walk has changed, $when, you're going, 5 minutes ago",
+      );
+      // The plan's drawing stands in for a person.
+      expect(find.byType(AppScene), findsOneWidget);
+      expect(find.byType(AppAvatar), findsNothing);
+      expect(
+        await label(
+          tester,
+          NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED,
+        ),
+        'Sunrise walk was cancelled, $when, 5 minutes ago',
+      );
+      expect(
+        await label(tester, NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED),
+        "Alice accepted you into Sunrise walk, $when, you're going, "
+        '5 minutes ago',
+      );
+      expect(find.byType(AppAvatar), findsOneWidget);
+      handle.dispose();
+    });
   });
 
   testWidgets('a plan update reads "changed a plan you joined"', (
@@ -253,12 +330,13 @@ void main() {
       tester.getSemantics(find.byType(NotificationRow)).label,
       'Alice followed you, 5 minutes ago',
     );
-    // The button sits between the sentence and the time (the design's order).
+    // The time ends the sentence's line; the button sits under both.
     final sentence = tester.getRect(find.text('Alice followed you'));
     final button = tester.getRect(find.byType(FilledButton));
     final time = tester.getRect(find.text('5m'));
     expect(button.top, greaterThanOrEqualTo(sentence.bottom));
-    expect(time.top, greaterThanOrEqualTo(button.bottom));
+    expect(time.left, greaterThanOrEqualTo(sentence.right));
+    expect(time.bottom, lessThanOrEqualTo(button.top));
 
     await tester.tap(find.byType(FilledButton));
     expect((rowTaps, actionTaps), (0, 1));
@@ -267,7 +345,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('RTL: the tile leads on the right', (tester) async {
+  testWidgets('RTL: the photo leads on the right, its mark at its left', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Directionality(
@@ -283,9 +363,13 @@ void main() {
         ),
       ),
     );
-    final tile = tester.getRect(find.byType(AppTileIcon));
+    final photo = tester.getRect(find.byType(AppAvatar));
     final text = tester.getRect(find.text('Alice followed you'));
-    expect(tile.left, greaterThan(text.right));
+    expect(photo.left, greaterThan(text.right));
+    expect(
+      tester.getCenter(mark),
+      photo.bottomLeft + const Offset(-4 + 12, 4 - 12),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -322,9 +406,7 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
   });
 
-  testWidgets('an unread phone row uses the reference tint and no dot', (
-    tester,
-  ) async {
+  testWidgets('an unread row has the tint and a dot', (tester) async {
     await tester.pumpWidget(wrap(unread: true));
 
     expect(
@@ -338,7 +420,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('notification-unread-dot')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('notification-unread-dot')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a read row has no dot', (tester) async {
@@ -530,7 +615,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(VerifiedSheet), findsNothing);
 
-      await tester.tap(find.byType(AppTileIcon));
+      await tester.tap(find.byType(AppAvatar));
       expect(taps, 1);
     });
   });

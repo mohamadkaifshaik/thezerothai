@@ -17,7 +17,7 @@ class NotificationSettingsAction extends StatelessWidget {
     if (!notificationPrefsEnabled(context)) return const SizedBox.shrink();
     // The shared header action, at every width.
     return AppRoundAction(
-      icon: DzIcons.sliders,
+      icon: DzIcons.gear,
       tooltip: kNotificationSettingsTitle,
       onPressed: () => context.push(AppRouter.notificationSettingsPath),
     );

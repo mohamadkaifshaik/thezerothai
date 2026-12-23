@@ -85,14 +85,6 @@ void main() {
           0,
           22,
         ),
-        'caps (ZLists)': (
-          AppTextStyles.dzCaps,
-          'Inter',
-          13,
-          FontWeight.w700,
-          1,
-          18,
-        ),
         'eyebrow (ZWelcome)': (
           AppTextStyles.dzEyebrow,
           'Inter',

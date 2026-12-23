@@ -311,7 +311,13 @@ void main() {
             hasLength(tab == _Tab.explore ? 0 : 1),
             reason: '${tab.name} header nodes',
           );
-          if (phone) {
+          // Alerts starts with its title at the edge; the menu is one tap
+          // away, on Home.
+          final hasAvatar = phone && tab != _Tab.notifications;
+          if (!hasAvatar) {
+            expect(find.byType(AppAvatarButton), findsNothing);
+          }
+          if (hasAvatar) {
             final avatar = nodes.where((n) => n.label == 'Open account menu');
             expect(avatar, hasLength(1), reason: '${tab.name} avatar node');
             expect(
@@ -338,7 +344,7 @@ void main() {
           colors[tab] = tester
               .widget<SliverAppBar>(find.byType(SliverAppBar))
               .backgroundColor;
-          if (phone) {
+          if (hasAvatar) {
             final avatar = find.descendant(
               of: bar(),
               matching: find.byType(AppAvatar),
@@ -362,8 +368,6 @@ void main() {
               );
               avatars[tab] = tester.getTopLeft(avatar);
             }
-          } else {
-            expect(find.byType(AppAvatarButton), findsNothing);
           }
           // Every action is the same 44 dp round disc, 16 dp from the end.
           final actions = find.descendant(

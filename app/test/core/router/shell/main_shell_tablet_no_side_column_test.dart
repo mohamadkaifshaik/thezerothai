@@ -16,8 +16,8 @@ import '../../../support/rigs/theme_harness.dart';
 const _page = '/bookmarks';
 
 /// On the tablet layout a page keeps the whole content beside the rail,
-/// except those that share a wide tablet with the side column (Home:
-/// `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
+/// except those that share a wide tablet with the side column (Home and
+/// Notifications: `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
 /// exactly what band A (600-839 dp) draws, in the real `MainShell`.
 /// List-detail pages keep their list pane in band B; desktop (>= 1200 dp)
 /// has its side column everywhere.
@@ -202,7 +202,6 @@ void main() {
       '/bookmarks',
       '/plans/b1/edit',
       '/explore',
-      '/notifications',
       '/search',
       '/follow-requests',
       '/profile/alice/followers',
@@ -248,7 +247,7 @@ void main() {
       await rig.pump(tester, location: _page);
       expectNoPane(tester, rig);
 
-      rig.router.go('/notifications');
+      rig.router.go('/explore');
       await tester.pumpAndSettle();
       expectNoPane(tester, rig);
       expect(primaryRect(tester).width, 1024 - 80);

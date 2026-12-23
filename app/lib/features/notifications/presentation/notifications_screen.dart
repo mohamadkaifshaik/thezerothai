@@ -6,12 +6,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/network/app_exception.dart';
-import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
+import '../../../gen/dzeroth/beacons/v1/beacons.pbenum.dart' show BeaconStatus;
 import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -21,10 +20,9 @@ import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
-import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../shared/widgets/post/card/timeline_gap_row.dart';
 import '../../beacons/data/beacons_repository.dart';
-import '../../beacons/domain/beacon_text_rules.dart' show isBeaconId;
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
@@ -32,15 +30,19 @@ import '../../posts/data/posts_repository.dart';
 import '../data/hidden_actors.dart';
 import '../data/notifications_repository.dart';
 import '../data/notifications_store.dart' show NotificationEntry;
+import '../domain/notification_lines.dart';
 import '../domain/notification_location.dart';
 import '../domain/notifications_feature_flag.dart';
 import 'bloc/follow_back_cubit.dart';
+import 'bloc/join_requests_cubit.dart';
 import 'bloc/notifications_cubit.dart';
 import 'bloc/push_cubit.dart';
 import 'bloc/unread_badge_cubit.dart';
+import 'notification_subjects.dart';
 import 'notifications_error_messages.dart';
 import 'widgets/follow_back_button.dart';
 import 'widgets/follow_requests_row.dart';
+import 'widgets/join_request_answer.dart';
 import 'widgets/notification_row.dart';
 import 'widgets/push_opt_in_card.dart';
 import 'widgets/notification_settings_action.dart';
@@ -52,7 +54,10 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 /// seen (once per refresh). With the `notifications` flag off, the Phase 0
 /// placeholder shows (the route also redirects away).
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.clock = DateTime.now});
+
+  /// What time it is, for the days and ages of the rows.
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +79,7 @@ class NotificationsScreen extends StatelessWidget {
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
         hiddenActors: context.read<NotificationHiddenActors?>(),
       )..load(),
-      child: const _NotificationsView(),
+      child: _NotificationsView(clock: clock),
     );
   }
 }
@@ -103,48 +108,33 @@ List<NotificationsTab> notificationsTabsFor(BuildContext context) {
   final plans = isFeatureEnabled(context, kFeatureBeacons);
   return [
     NotificationsTab.all,
-    NotificationsTab.mentions,
     if (plans) NotificationsTab.plans,
+    NotificationsTab.mentions,
   ];
 }
 
-class _NotificationsUiCache {
-  static const int _maxSubjectEntries = 250;
-
-  NotificationsTab? lastTab;
-  final Map<(bool, String), String?> subjects = {};
-
-  void clear() {
-    lastTab = null;
-    subjects.clear();
-  }
-
-  void rememberSubject(bool isPlan, String id, String? text) {
-    final key = (isPlan, id);
-    if (!subjects.containsKey(key) && subjects.length >= _maxSubjectEntries) {
-      subjects.remove(subjects.keys.first);
-    }
-    subjects[key] = text;
-  }
+/// The tab last open, kept with the repository for the session.
+class _LastTab {
+  NotificationsTab? tab;
 }
 
-final _notificationsUiCaches = Expando<_NotificationsUiCache>(
-  'notifications_ui_cache',
-);
+final _lastTabs = Expando<_LastTab>('notifications_last_tab');
 
-_NotificationsUiCache _uiCacheFor(NotificationsRepository repo) {
-  final existing = _notificationsUiCaches[repo];
+_LastTab _lastTabOf(NotificationsRepository repo) {
+  final existing = _lastTabs[repo];
   if (existing != null) return existing;
-  final created = _NotificationsUiCache();
-  _notificationsUiCaches[repo] = created;
+  final created = _LastTab();
+  _lastTabs[repo] = created;
   try {
-    repo.addSessionResetListener(created.clear);
+    repo.addSessionResetListener(() => created.tab = null);
   } catch (_) {}
   return created;
 }
 
 class _NotificationsView extends StatefulWidget {
-  const _NotificationsView();
+  const _NotificationsView({required this.clock});
+
+  final DateTime Function() clock;
 
   @override
   State<_NotificationsView> createState() => _NotificationsViewState();
@@ -155,120 +145,28 @@ class _NotificationsViewState extends State<_NotificationsView>
   final ScrollController _controller = ScrollController();
   TabController? _tabController;
   List<NotificationsTab> _tabs = const [NotificationsTab.all];
-  late DateTime _now = DateTime.now();
+  late DateTime _now = widget.clock();
   bool _tickerEnabled = true;
 
-  /// Notifies rows when a batch of subject excerpts finishes resolving.
-  final ValueNotifier<int> _subjectVersion = ValueNotifier<int>(0);
+  /// The posts and plans the rows are about.
+  late final NotificationSubjects _subjects = NotificationSubjects(
+    notifications: context.read<NotificationsRepository>(),
+    posts: context.read<PostsRepository?>(),
+    beacons: context.read<BeaconsRepository?>(),
+    onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+  );
 
-  // In-flight subject keys so concurrent page landings never duplicate RPCs.
-  final Set<(bool, String)> _subjectsInFlight = {};
-
-  static const int _kSubjectBatchConcurrency = 4;
-
-  (bool, String)? _subjectKeyOf(pb.Notification notification, bool plans) {
-    final type = notification.type;
-    if (type == NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST ||
-        type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED) {
-      final id = notification.beaconId;
-      if (!plans || !isBeaconId(id)) return null;
-      return (true, id);
-    }
-    if (type == NotificationType.NOTIFICATION_TYPE_REPLY ||
-        type == NotificationType.NOTIFICATION_TYPE_MENTION ||
-        type == NotificationType.NOTIFICATION_TYPE_LIKE) {
-      final id = notification.postId;
-      if (id.isEmpty) return null;
-      return (false, id);
-    }
-    return null;
-  }
-
-  /// Resolves missing subject excerpts for [entries] in bounded concurrent
-  /// batches when a page lands (matching [_followBack.resolve]), instead of
-  /// firing N+1 RPCs from `SliverList.builder`'s `itemBuilder`.
-  Future<void> _resolveSubjects(
-    List<NotificationEntry> entries, {
-    required bool plans,
-  }) async {
-    if (!mounted) return;
-    final uiCache = _uiCacheFor(context.read<NotificationsRepository>());
-    final postsRepo = context.read<PostsRepository?>();
-    final beaconsRepo = context.read<BeaconsRepository?>();
-    final reportError = context.read<UnexpectedErrorReporter>();
-    final pending = <(bool, String)>[];
-    final seen = <(bool, String)>{};
-    for (final entry in entries) {
-      final n = entry.value;
-      if (n == null) continue;
-      final key = _subjectKeyOf(n, plans);
-      if (key == null || !seen.add(key)) continue;
-      if (uiCache.subjects.containsKey(key) ||
-          _subjectsInFlight.contains(key)) {
-        continue;
-      }
-      if (key.$1 && beaconsRepo == null) continue;
-      if (!key.$1 && postsRepo == null) continue;
-      pending.add(key);
-    }
-    if (pending.isEmpty) return;
-    _subjectsInFlight.addAll(pending);
-    for (var i = 0; i < pending.length; i += _kSubjectBatchConcurrency) {
-      if (!mounted) break;
-      final chunk = pending.sublist(
-        i,
-        (i + _kSubjectBatchConcurrency).clamp(0, pending.length),
-      );
-      var updated = false;
-      await Future.wait([
-        for (final key in chunk)
-          _readSubject(
-            uiCache,
-            key.$1,
-            key.$2,
-            reportError,
-            key.$1
-                ? () async =>
-                      (await beaconsRepo!.getBeacon(key.$2)).beacon.title
-                : () async => (await postsRepo!.getPost(key.$2)).post.text,
-          ).then((changed) {
-            if (changed) updated = true;
-          }),
-      ]);
-      if (mounted && updated) {
-        _subjectVersion.value++;
-      }
-    }
-  }
-
-  Future<bool> _readSubject(
-    _NotificationsUiCache uiCache,
-    bool isPlan,
-    String id,
-    UnexpectedErrorReporter reportError,
-    Future<String> Function() read,
-  ) async {
-    final key = (isPlan, id);
-    try {
-      final text = (await read()).trim().replaceAll(RegExp(r'\s+'), ' ');
-      final resolved = text.isEmpty ? null : text;
-      uiCache.rememberSubject(isPlan, id, resolved);
-      return true;
-    } on AppException {
-      // Cache null so a deleted/inaccessible post or plan is not hammered on
-      // subsequent page landings within the session.
-      uiCache.rememberSubject(isPlan, id, null);
-      return false;
-    } catch (error, stack) {
-      reportError(error, stack);
-      return false;
-    } finally {
-      _subjectsInFlight.remove(key);
-    }
+  /// The requests to join the viewer's plans (made on first use).
+  JoinRequestsCubit? _joinRequestsCubit;
+  JoinRequestsCubit? get _joinRequests {
+    final beacons = context.read<BeaconsRepository?>();
+    return beacons == null
+        ? null
+        : _joinRequestsCubit ??= JoinRequestsCubit(repository: beacons);
   }
 
   Future<void> _refresh(NotificationsCubit cubit) {
-    final now = DateTime.now();
+    final now = widget.clock();
     if (now.difference(_now) >= const Duration(seconds: 60)) {
       setState(() => _now = now);
     }
@@ -311,7 +209,8 @@ class _NotificationsViewState extends State<_NotificationsView>
     _controller
       ..removeListener(_onScroll)
       ..dispose();
-    _subjectVersion.dispose();
+    _subjects.dispose();
+    _joinRequestsCubit?.close();
     _followBackCubit?.close();
     super.dispose();
   }
@@ -322,8 +221,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!_restoredTab) {
       _restoredTab = true;
-      final saved = _uiCacheFor(context.read<NotificationsRepository>())
-          .lastTab;
+      final saved = _lastTabOf(context.read<NotificationsRepository>()).tab;
       if (saved != null) _tab = saved;
     }
   }
@@ -353,7 +251,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     if (controller == null || controller.indexIsChanging) return;
     final next = _tabs[controller.index];
     if (next != _tab) {
-      _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
+      _lastTabOf(context.read<NotificationsRepository>()).tab = next;
       setState(() => _showTab(next));
     }
   }
@@ -385,7 +283,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     // Resume only: never poll in the background or on a timer, and never
     // churn covered routes or clear cached subjects on shade dismissal.
     if (state == AppLifecycleState.resumed && mounted && _tickerEnabled) {
-      final now = DateTime.now();
+      final now = widget.clock();
       if (now.difference(_now) >= const Duration(seconds: 60)) {
         setState(() => _now = now);
       }
@@ -424,26 +322,22 @@ class _NotificationsViewState extends State<_NotificationsView>
               : null,
         );
         final next = tabs[index];
-        _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
+        _lastTabOf(context.read<NotificationsRepository>()).tab = next;
         setState(() => _showTab(next));
       },
       tabs: [for (final t in tabs) AppTab(label: t.label)],
     );
-    // F14 turned on after a page landed (a GetMe refresh): ask for what is
-    // already loaded, so no reserved line waits forever. Deduplicated, and
-    // never again for a failed actor (only a new page retries those), so a
-    // later build costs nothing.
-    if (followBack) {
-      final loaded = cubit.state;
-      if (!loaded.refreshing && loaded.entries.isNotEmpty) {
-        unawaited(_followBack.resolve(loaded.entries, retryFailed: false));
-      }
-    }
-    if (phone) {
-      final loaded = cubit.state;
-      if (!loaded.refreshing && loaded.entries.isNotEmpty) {
-        unawaited(_resolveSubjects(loaded.entries, plans: plans));
-      }
+    // A feature turned on after a page landed (a GetMe refresh): ask for what
+    // is already loaded. Deduplicated, and never again for a failed ask (only
+    // a new page retries those), so a later build costs nothing.
+    final loaded = cubit.state;
+    if (!loaded.refreshing && loaded.entries.isNotEmpty) {
+      _resolve(
+        loaded.entries,
+        followBack: followBack,
+        plans: plans,
+        retryFailed: false,
+      );
     }
     Widget tabBodyFor(NotificationsTab pageTab) => LayoutBuilder(
       builder: (context, constraints) {
@@ -461,10 +355,14 @@ class _NotificationsViewState extends State<_NotificationsView>
                   key: PageStorageKey('notifications-${pageTab.name}'),
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    _inset(
-                      inset,
-                      const SliverToBoxAdapter(child: FollowRequestsRow()),
-                    ),
+                    // The requests have a row of their own in the list while
+                    // one of them is loaded.
+                    if (pageTab == NotificationsTab.all &&
+                        !state.entries.any(_asksToFollow))
+                      _inset(
+                        inset,
+                        const SliverToBoxAdapter(child: FollowRequestsRow()),
+                      ),
                     _inset(
                       inset,
                       const SliverToBoxAdapter(
@@ -523,18 +421,11 @@ class _NotificationsViewState extends State<_NotificationsView>
           listener: (context, _) => cubit.refreshOnPush(),
         ),
         BlocListener<NotificationsCubit, NotificationsState>(
-          // F14 (`graph` on): once a page has landed, one batched ask for
-          // its new follow actors.
-          listenWhen: (a, b) => followBack && _pageLanded(a, b),
+          // Once a page has landed, one batched ask of each kind for its new
+          // rows; never one per row.
+          listenWhen: _pageLanded,
           listener: (context, state) =>
-              unawaited(_followBack.resolve(state.entries)),
-        ),
-        BlocListener<NotificationsCubit, NotificationsState>(
-          // Phone layout shows subject excerpts: batch-resolve once per landed
-          // page instead of firing N+1 RPCs from itemBuilder.
-          listenWhen: (a, b) => phone && _pageLanded(a, b),
-          listener: (context, state) =>
-              unawaited(_resolveSubjects(state.entries, plans: plans)),
+              _resolve(state.entries, followBack: followBack, plans: plans),
         ),
       ],
       child: Scaffold(
@@ -545,6 +436,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                   AppTopBar.sliver(
                     style: AppTopBarStyle.primary,
                     title: 'Notifications',
+                    showAccountAvatar: false,
                     actions: const [NotificationSettingsAction()],
                     bottom: Material(child: tabBar),
                     bottomHeight: AppTabBar.heightFor(
@@ -562,6 +454,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                   AppTopBar.sliver(
                     style: AppTopBarStyle.primary,
                     title: 'Notifications',
+                    showAccountAvatar: false,
                     actions: const [NotificationSettingsAction()],
                     divider: false,
                   ),
@@ -574,6 +467,25 @@ class _NotificationsViewState extends State<_NotificationsView>
               ),
       ),
     );
+  }
+
+  static bool _asksToFollow(NotificationEntry entry) =>
+      entry.value?.type == NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST;
+
+  /// Reads what the rows need beyond themselves.
+  void _resolve(
+    List<NotificationEntry> entries, {
+    required bool followBack,
+    required bool plans,
+    bool retryFailed = true,
+  }) {
+    if (followBack) {
+      unawaited(_followBack.resolve(entries, retryFailed: retryFailed));
+    }
+    if (plans) {
+      unawaited(_joinRequests?.resolve(entries, retryFailed: retryFailed));
+    }
+    unawaited(_subjects.resolve(entries, plans: plans));
   }
 
   /// Shows [next]: a new visit, with its own [kFilteredTabAutoPages].
@@ -634,10 +546,7 @@ class _NotificationsViewState extends State<_NotificationsView>
       if (state.status == NotificationsStatus.error && state.error != null) {
         child = AppErrorView(error: state.error!, onRetry: cubit.refresh);
       } else if (state.status == NotificationsStatus.loading) {
-        child = const PostListSkeleton(
-          semanticsLabel: 'Loading notifications',
-          indentBody: true,
-        );
+        child = const _LoadingRows();
       } else {
         child = _empty(tab, phone: phone);
       }
@@ -683,39 +592,25 @@ class _NotificationsViewState extends State<_NotificationsView>
     final since = state.highlightSince;
     bool isNew(DateTime? created) =>
         created != null && (since == null || created.isAfter(since));
-    final firstNew = phone
-        ? entries.indexWhere((entry) {
-            final item = entry.value;
-            return item != null &&
-                item.hasCreatedAt() &&
-                isNew(item.createdAt.toDateTime());
-          })
-        : -1;
-    final firstEarlier = phone
-        ? entries.indexWhere((entry) {
-            final item = entry.value;
-            return item != null &&
-                !isNew(
-                  item.hasCreatedAt() ? item.createdAt.toDateTime() : null,
-                );
-          })
-        : -1;
+    final lines = notificationLines(entries, _now);
     return [
       _inset(
         inset,
         SliverList.builder(
-          itemCount: entries.length,
+          itemCount: lines.length,
           findChildIndexCallback: (key) {
             if (key is! ValueKey<String>) return null;
-            final index = entries.indexWhere(
-              (e) => 'notification-${e.itemKey}' == key.value,
+            final index = lines.indexWhere(
+              (l) => 'notification-${l.entry.itemKey}' == key.value,
             );
             return index < 0 ? null : index;
           },
           itemBuilder: (context, index) {
-            final entry = entries[index];
+            final line = lines[index];
+            final entry = line.entry;
             final key = ValueKey('notification-${entry.itemKey}');
-            if (entry.isGap) {
+            final n = line.notification;
+            if (n == null) {
               return TimelineGapRow(
                 key: key,
                 noun: 'notifications',
@@ -723,77 +618,16 @@ class _NotificationsViewState extends State<_NotificationsView>
                 onTap: () => cubit.fillGap(entry.itemKey),
               );
             }
-            final n = entry.value!;
-            final created = n.hasCreatedAt() ? n.createdAt.toDateTime() : null;
-            final unread = isNew(created);
-            final location = notificationLocation(
-              type: notificationTypeWire(n.type),
-              postId: n.postId,
-              actorId: n.actor.userId,
-              beaconId: n.beaconId,
-              communityId: n.communityId,
-            );
-            final followBackActor = followBack ? followBackActorOf(n) : null;
-            final subjectKey = phone ? _subjectKeyOf(n, plans) : null;
-            final uiCache = subjectKey == null
-                ? null
-                : _uiCacheFor(context.read<NotificationsRepository>());
-            Widget row([String? subjectText]) => NotificationRow(
-              notification: n,
-              unread: unread,
-              now: _now,
-              subjectText: subjectText,
-              onTap: () {
-                if (location != null) context.push(location);
-              },
-              action:
-                  plans &&
-                      n.type ==
-                          NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST
-                  ? _ReviewRequest(beaconId: n.beaconId, phone: phone)
-                  : followBackActor == null
-                  ? null
-                  : FollowBackSlot(
-                      key: ValueKey('follow-back-$followBackActor'),
-                      cubit: _followBack,
-                      actorId: followBackActor,
-                    ),
+            final unread = isNew(
+              n.hasCreatedAt() ? n.createdAt.toDateTime() : null,
             );
             return Column(
               key: key,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (index == firstNew || index == firstEarlier)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        14,
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                      ),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          index == firstNew ? 'NEW' : 'EARLIER',
-                          style: AppTextStyles.dzCaps(Theme.of(context))
-                              .copyWith(height: 16 / 13),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (subjectKey == null)
-                  row()
-                else if (uiCache!.subjects.containsKey(subjectKey))
-                  row(uiCache.subjects[subjectKey])
-                else
-                  ValueListenableBuilder<int>(
-                    valueListenable: _subjectVersion,
-                    builder: (context, _, _) =>
-                        row(uiCache.subjects[subjectKey]),
-                  ),
-                if (!phone) const Divider(height: 1),
+                if (line.header case final day?) _DayHeader(day: day),
+                _row(n, unread: unread, followBack: followBack, plans: plans),
               ],
             );
           },
@@ -801,6 +635,79 @@ class _NotificationsViewState extends State<_NotificationsView>
       ),
       _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
     ];
+  }
+
+  Widget _row(
+    pb.Notification n, {
+    required bool unread,
+    required bool followBack,
+    required bool plans,
+  }) {
+    final location = notificationLocation(
+      type: notificationTypeWire(n.type),
+      postId: n.postId,
+      actorId: n.actor.userId,
+      beaconId: n.beaconId,
+      communityId: n.communityId,
+    );
+    Widget row({JoinRequest? request, Widget? action}) => ListenableBuilder(
+      listenable: _subjects,
+      builder: (context, _) {
+        final subject = _subjects.of(n, plans: plans);
+        final over = switch (subject?.plan?.beacon.status) {
+          BeaconStatus.BEACON_STATUS_CANCELLED ||
+          BeaconStatus.BEACON_STATUS_ENDED => true,
+          _ => false,
+        };
+        final note = request?.note ?? '';
+        return NotificationRow(
+          notification: n,
+          unread: unread,
+          now: _now,
+          subject: subject,
+          detail: note.isEmpty ? null : '\u201C$note\u201D',
+          onTap: () {
+            if (location != null) context.push(location);
+          },
+          // Nothing left to answer once the plan is over.
+          action: request != null && over ? null : action,
+        );
+      },
+    );
+    final requests = plans ? _joinRequests : null;
+    if (joinRequestOf(n) case final key? when requests != null) {
+      return BlocSelector<
+        JoinRequestsCubit,
+        Map<JoinRequestKey, JoinRequest>,
+        JoinRequest?
+      >(
+        bloc: requests,
+        selector: (state) => state[key],
+        builder: (context, request) => row(
+          request: request,
+          action: request?.status == JoinRequestStatus.closed
+              ? null
+              : JoinRequestAnswer(
+                  requests: requests,
+                  requestKey: key,
+                  handle: n.actor.handle,
+                ),
+        ),
+      );
+    }
+    if (n.type == NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST) {
+      return row(action: const ReviewFollowRequests());
+    }
+    final actor = followBack ? followBackActorOf(n) : null;
+    return row(
+      action: actor == null
+          ? null
+          : FollowBackSlot(
+              key: ValueKey('follow-back-$actor'),
+              cubit: _followBack,
+              actorId: actor,
+            ),
+    );
   }
 
   Widget _empty(NotificationsTab tab, {required bool phone}) {
@@ -875,34 +782,51 @@ class _NotificationsViewState extends State<_NotificationsView>
   }
 }
 
-/// "Review" on a join request (the mock's primary pill): opens the plan's
-/// People page, where the request is answered. Nothing for a malformed id,
-/// as the row's own tap opens nothing then.
-class _ReviewRequest extends StatelessWidget {
-  const _ReviewRequest({required this.beaconId, required this.phone});
-
-  final String beaconId;
-  final bool phone;
+/// Rows shaped like notifications while the first page loads.
+class _LoadingRows extends StatelessWidget {
+  const _LoadingRows();
 
   @override
-  Widget build(BuildContext context) {
-    if (!isBeaconId(beaconId)) return const SizedBox.shrink();
-    void openRequest() => context.push(AppRouter.planPeoplePath(beaconId));
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: phone
-          ? AppPillButton(
-              label: 'Review request',
-              variant: AppButtonVariant.navy,
-              compact: true,
-              onPressed: openRequest,
-            )
-          : AppPillButton(
-              label: 'Review request',
-              variant: AppButtonVariant.navy,
-              compact: true,
-              onPressed: openRequest,
+  Widget build(BuildContext context) => AppSkeletonScope(
+    semanticsLabel: 'Loading notifications',
+    child: Column(
+      children: [
+        for (var i = 0; i < 6; i++)
+          const AppSkeletonRow(
+            avatarSize: 44,
+            barWidths: [0.7, 0.5],
+            gap: 14,
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.smd,
             ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
+}
+
+/// "Today", "This week", "Earlier": where a part of the list starts.
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.day});
+
+  final NotificationDay day;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.md,
+      AppSpacing.md,
+      6,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        day.label,
+        style: AppTextStyles.dzSubtitle(Theme.of(context))
+            .copyWith(fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
 }

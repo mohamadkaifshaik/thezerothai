@@ -16,6 +16,7 @@ import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart
 import 'package:dzeroth/features/notifications/presentation/bloc/push_opt_in_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/notifications_screen.dart';
+import 'package:dzeroth/features/notifications/presentation/widgets/follow_requests_row.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -28,7 +29,7 @@ import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dar
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_skeleton.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -37,8 +38,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/fakes/fake_beacons_server.dart';
 import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fixtures/notifications_fixtures.dart';
 
 class MockNotificationsRepository extends Mock
@@ -347,7 +350,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mia mentioned you'), findsOneWidget);
-      expect(find.text('Rae replied to your post'), findsOneWidget);
+      expect(find.text('Rae replied to you'), findsOneWidget);
       expect(find.text('Alice followed you'), findsNothing);
       expect(find.text('Lou liked your post'), findsNothing);
       verifyNoMoreInteractions(repo);
@@ -462,8 +465,9 @@ void main() {
     });
   });
 
-  testWidgets('phone shows authorized excerpts and titles and reuses reads '
-      'across filters', (tester) async {
+  testWidgets('excerpts and plan titles, read once across the tabs', (
+    tester,
+  ) async {
     const planId = '1234567890123456789';
     final postsRepo = MockPostsRepository();
     final plansRepo = MockBeaconsRepository();
@@ -473,6 +477,15 @@ void main() {
     );
     when(() => postsRepo.getPost('2'))
         .thenThrow(const NotFoundException('Post unavailable'));
+    when(
+      () => plansRepo.listParticipants(
+        beaconId: planId,
+        filter: plans.ParticipantFilter.PARTICIPANT_FILTER_REQUESTED,
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer(
+      (_) async => const ParticipantsPage(participants: [], nextPageToken: ''),
+    );
     when(() => plansRepo.getBeacon(planId)).thenAnswer(
       (_) async => plans.BeaconView(
         beacon: plans.Beacon(title: 'Sunday morning cricket'),
@@ -585,14 +598,14 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester);
 
-    expect(find.text('Bob requested to follow you'), findsOneWidget);
+    expect(find.text('Bob wants to follow you'), findsOneWidget);
     expect(find.text('Cy accepted your follow request'), findsOneWidget);
     expect(
-      find.bySemanticsLabel(RegExp('Bob requested to follow you, .* ago')),
+      find.bySemanticsLabel(RegExp('Bob wants to follow you, .* ago')),
       findsOneWidget,
     );
 
-    await tester.tap(find.textContaining('requested to follow'));
+    await tester.tap(find.textContaining('wants to follow'));
     await tester.pumpAndSettle();
     expect(visited, ['/follow-requests']);
 
@@ -879,6 +892,137 @@ void main() {
     expect(visited, ['/plans/$id']);
   });
 
+  group('a request to join, answered in its row', () {
+    late FakeBeaconsServer server;
+
+    setUp(() {
+      server = FakeBeaconsServer()
+        ..mine.add(
+          beaconView(
+            startAt: DateTime.now().add(const Duration(days: 2)),
+            title: 'Quiet study hour',
+            canManage: true,
+          ),
+        )
+        ..requests[kBeaconIdA] = [
+          participant(userId: 'u2', handle: 'alice', note: 'In a corner.'),
+        ];
+      stubList(
+        snapshotOfNotifs([
+          notif(
+            'r',
+            minutesAgo: 1,
+            type: NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST,
+            beaconId: kBeaconIdA,
+          ),
+        ]),
+      );
+    });
+
+    Future<void> openRequest(WidgetTester tester) => open(
+      tester,
+      features: const {'notifications', 'beacons'},
+      plansRepo: server,
+    );
+
+    testWidgets('the note, and Accept in place', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openRequest(tester);
+      expect(find.text('\u201CIn a corner.\u201D'), findsOneWidget);
+      expect(find.bySemanticsLabel("Accept @alice's request"), findsOneWidget);
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      expect(server.calls.last, 'respond:accept');
+      expect(find.text('Accepted'), findsOneWidget);
+      expect(find.text('Accept'), findsNothing);
+      expect(find.text('Decline'), findsNothing);
+      // The row itself did not open.
+      expect(visited, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('Decline asks first', (tester) async {
+      await openRequest(tester);
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text("Decline @alice's request?"), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(server.calls, isNot(contains('respond:decline')));
+
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Decline').last);
+      await tester.pumpAndSettle();
+      expect(server.calls.last, 'respond:decline');
+      expect(find.text('Declined'), findsOneWidget);
+    });
+
+    testWidgets('a full plan says so and keeps the buttons', (tester) async {
+      server.mine.first.beacon.openSpots = 0;
+      await openRequest(tester);
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('This plan is full.'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+    });
+
+    testWidgets('answered before: no buttons, the row stays', (tester) async {
+      server.requests[kBeaconIdA] = [];
+      await openRequest(tester);
+      expect(find.text('Accept'), findsNothing);
+      expect(find.text('Alice asked to join Quiet study hour'), findsOneWidget);
+    });
+
+    testWidgets('a plan that is over has nothing to answer', (tester) async {
+      server.mine.first.beacon.status =
+          plans.BeaconStatus.BEACON_STATUS_CANCELLED;
+      await openRequest(tester);
+      expect(find.text('Accept'), findsNothing);
+    });
+
+    testWidgets('when the requests cannot be read: the way to them', (
+      tester,
+    ) async {
+      // The cached page and the refresh both ask.
+      server.refusals.addAll(List.filled(4, const NetworkException('offline')));
+      await openRequest(tester);
+      expect(find.text('Review request'), findsOneWidget);
+    });
+
+    testWidgets('double text on a narrow phone', (tester) async {
+      await open(
+        tester,
+        features: const {'notifications', 'beacons'},
+        plansRepo: server,
+        size: const Size(320, 800),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Accept'), findsOneWidget);
+    });
+  });
+
+  testWidgets('requests to follow share one row, which replaces the entry on '
+      'top', (tester) async {
+    stubList(
+      snapshotOfNotifs([
+        for (final (i, name) in ['Leela', 'Arjun', 'Nikhil'].indexed)
+          notif(
+            'q$i',
+            type: NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST,
+            actorId: 'r$i',
+            handle: 'r$i',
+            displayName: name,
+          ),
+      ]),
+    );
+    await open(tester);
+    expect(find.text('Leela and 2 others want to follow you'), findsOneWidget);
+    expect(find.byType(NotificationRow), findsOneWidget);
+    expect(find.byType(FollowRequestsRow), findsNothing);
+  });
+
   group('Plans tab (F15)', () {
     List<pb.Notification> mixed() => [
       notif('f', minutesAgo: 1),
@@ -906,38 +1050,39 @@ void main() {
         ),
     ];
 
-    testWidgets('beacons on: All, Mentions, Plans (one order on every band), equal '
-        'width; Plans filters the loaded rows with no extra RPC', (
-      tester,
-    ) async {
-      stubList(snapshotOfNotifs(mixed(), seenAt: kNotifBase));
-      await open(tester, features: const {'notifications', 'beacons'});
+    testWidgets(
+      'beacons on: All, Plans, Mentions (one order on every band), equal '
+      'width; Plans filters the loaded rows with no extra RPC',
+      (tester) async {
+        stubList(snapshotOfNotifs(mixed(), seenAt: kNotifBase));
+        await open(tester, features: const {'notifications', 'beacons'});
 
-      final bar = tester.getRect(find.byType(AppTabBar));
-      for (final (i, label) in ['All', 'Mentions', 'Plans'].indexed) {
-        expect(
-          tester.getCenter(find.text(label)).dx,
-          closeTo(bar.left + 12 + (bar.width - 24) * (2 * i + 1) / 6, 1),
-          reason: label,
-        );
-      }
-      clearInteractions(repo);
+        final bar = tester.getRect(find.byType(AppTabBar));
+        for (final (i, label) in ['All', 'Plans', 'Mentions'].indexed) {
+          expect(
+            tester.getCenter(find.text(label)).dx,
+            closeTo(bar.left + 12 + (bar.width - 24) * (2 * i + 1) / 6, 1),
+            reason: label,
+          );
+        }
+        clearInteractions(repo);
 
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(find.text('Plan0 asked to join your plan'), findsOneWidget);
-      expect(find.text('Plan1 accepted you into their plan'), findsOneWidget);
-      expect(find.text('Plan2 cancelled a plan you joined'), findsOneWidget);
-      expect(find.text('Plan3 changed a plan you joined'), findsOneWidget);
-      expect(find.text('Alice followed you'), findsNothing);
-      expect(find.text('Mia mentioned you'), findsNothing);
-      verifyNoMoreInteractions(repo);
+        await tester.tap(find.text('Plans'));
+        await tester.pumpAndSettle();
+        expect(find.text('Plan0 asked to join your plan'), findsOneWidget);
+        expect(find.text('Plan1 accepted you into their plan'), findsOneWidget);
+        expect(find.text('Plan2 cancelled a plan you joined'), findsOneWidget);
+        expect(find.text('Plan3 changed a plan you joined'), findsOneWidget);
+        expect(find.text('Alice followed you'), findsNothing);
+        expect(find.text('Mia mentioned you'), findsNothing);
+        verifyNoMoreInteractions(repo);
 
-      // A plan update opens the plan, as the other plan types do.
-      await tester.tap(find.text('Plan3 changed a plan you joined'));
-      await tester.pumpAndSettle();
-      expect(visited, ['/plans/1234567890123456783']);
-    });
+        // A plan update opens the plan, as the other plan types do.
+        await tester.tap(find.text('Plan3 changed a plan you joined'));
+        await tester.pumpAndSettle();
+        expect(visited, ['/plans/1234567890123456783']);
+      },
+    );
 
     testWidgets('beacons off: no Plans tab (All, Mentions only)', (
       tester,
@@ -1259,7 +1404,7 @@ void main() {
         final tile = tester.getRect(
           find.descendant(
             of: find.byKey(const ValueKey('notification-f1')),
-            matching: find.byType(AppTileIcon),
+            matching: find.byType(AppAvatar),
           ),
         );
         final rect = tester.getRect(button);
@@ -1313,7 +1458,7 @@ void main() {
       Size(1440, 900),
     ]) {
       testWidgets('${size.width.toInt()}x${size.height.toInt()}: '
-          'All, Mentions, Plans', (tester) async {
+          'All, Plans, Mentions', (tester) async {
         stubList(snapshotOfNotifs([notif('a')], seenAt: kNotifBase));
         await open(
           tester,
@@ -1328,8 +1473,8 @@ void main() {
               ),
             )
             .dx;
-        expect(x('All'), lessThan(x('Mentions')));
-        expect(x('Mentions'), lessThan(x('Plans')));
+        expect(x('All'), lessThan(x('Plans')));
+        expect(x('Plans'), lessThan(x('Mentions')));
         expect(tester.takeException(), isNull);
       });
     }
@@ -1347,13 +1492,13 @@ void main() {
       final bar = tester.getRect(find.byType(AppTabBar));
       final innerWidth =
           bar.width - 24; // AppTabTokens.rowPadding: 12 each side
-      // One tab order on every band: All, Mentions, Plans.
+      // One tab order on every band: All, Plans, Mentions.
       expect(
-        tester.getCenter(find.text('Mentions')).dx,
+        tester.getCenter(find.text('Plans')).dx,
         closeTo(bar.left + 12 + innerWidth * 3 / 6, 1),
       );
       expect(
-        tester.getCenter(find.text('Plans')).dx,
+        tester.getCenter(find.text('Mentions')).dx,
         closeTo(bar.left + 12 + innerWidth * 5 / 6, 1),
       );
     });
