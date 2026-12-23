@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/share/native_share.dart';
 import '../../../../shared/media/media_cache_key.dart';
+import 'photo_download.dart';
 import 'photo_gallery.dart';
 
 /// [bytes] as a JPEG: unchanged when they already are one, otherwise decoded
@@ -36,6 +37,9 @@ abstract interface class ViewerPhotoIo {
   /// Whether this device can save a photo to its gallery.
   Future<bool> canSave();
 
+  /// Whether a photo is saved by downloading it (a browser).
+  bool get canDownload;
+
   /// Whether this device has a native share sheet.
   bool get canShare;
 
@@ -45,6 +49,9 @@ abstract interface class ViewerPhotoIo {
 
   /// Saves [bytes] to the gallery as a JPEG.
   Future<void> save(Uint8List bytes);
+
+  /// Downloads [bytes] as a JPEG through the browser.
+  Future<void> download(Uint8List bytes);
 
   /// Shares [bytes] as a JPEG through the native share sheet. [anchor] is the
   /// global rectangle of the tapped control (iPad and macOS place the popover
@@ -58,6 +65,9 @@ class DefaultViewerPhotoIo implements ViewerPhotoIo {
 
   @override
   Future<bool> canSave() => canSavePhotoToGallery();
+
+  @override
+  bool get canDownload => canDownloadPhoto;
 
   @override
   bool get canShare => const SharePlusNativeShare().isAvailable;
@@ -101,6 +111,10 @@ class DefaultViewerPhotoIo implements ViewerPhotoIo {
 
   @override
   Future<void> save(Uint8List bytes) => savePhotoToGallery(asJpeg(bytes));
+
+  @override
+  Future<void> download(Uint8List bytes) async =>
+      downloadPhoto(asJpeg(bytes), 'dzeroth-photo.jpg');
 
   @override
   Future<void> share(Uint8List bytes, {Rect? anchor}) async {

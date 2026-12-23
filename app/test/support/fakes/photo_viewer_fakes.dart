@@ -11,6 +11,7 @@ class FakeViewerPhotoIo implements ViewerPhotoIo {
   FakeViewerPhotoIo({
     this.saveAvailable = false,
     this.shareAvailable = false,
+    this.downloadAvailable = false,
     this.loadError,
     this.saveError,
     this.canSaveGate,
@@ -20,6 +21,9 @@ class FakeViewerPhotoIo implements ViewerPhotoIo {
 
   bool saveAvailable;
   bool shareAvailable;
+
+  /// A browser: saving is a download.
+  bool downloadAvailable;
 
   /// Thrown by [bytesOf] when set (offline, still loading).
   Object? loadError;
@@ -44,12 +48,19 @@ class FakeViewerPhotoIo implements ViewerPhotoIo {
 
   final List<Uint8List> saved = [];
   final List<Uint8List> shared = [];
+  final List<Uint8List> downloaded = [];
 
   @override
   Future<bool> canSave() async {
     final gate = canSaveGate;
     return gate != null ? gate.future : saveAvailable;
   }
+
+  @override
+  bool get canDownload => downloadAvailable;
+
+  @override
+  Future<void> download(Uint8List bytes) async => downloaded.add(bytes);
 
   @override
   bool get canShare => shareAvailable;

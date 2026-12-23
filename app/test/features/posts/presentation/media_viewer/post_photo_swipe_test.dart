@@ -161,10 +161,10 @@ void main() {
     await open(tester, size: const Size(700, 900));
     await tester.tap(find.byTooltip('Next image'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
     await tester.tap(find.byTooltip('Previous image'));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
   });
 
   testWidgets('a zoomed picture does not page', (tester) async {

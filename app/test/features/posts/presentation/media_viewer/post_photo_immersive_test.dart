@@ -499,7 +499,7 @@ void main() {
       await open(tester, size: wide);
       expect(find.byType(PostDetailScreen), findsOneWidget);
       final shownPane = paneWidth(tester);
-      expect(shownPane, 380);
+      expect(shownPane, 384);
       final shownArea = tester.getSize(find.byType(PageView)).width;
       expect(shownArea, wide.width - shownPane);
 
@@ -536,7 +536,7 @@ void main() {
       await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 20));
       await tester.pump(const Duration(milliseconds: 90));
       final mid = tester.getSize(find.byType(PageView)).width;
-      expect(mid, greaterThan(wide.width - 380));
+      expect(mid, greaterThan(wide.width - 384));
       expect(mid, lessThan(wide.width));
       await settle(tester);
     });
@@ -555,7 +555,7 @@ void main() {
       tester,
     ) async {
       await open(tester, size: wide);
-      await tester.tap(find.byTooltip('Hide post'));
+      await tester.tap(find.text('Hide post'));
       await settle(tester);
       expect(find.byType(PostDetailScreen), findsNothing);
       await tapPicture(tester);

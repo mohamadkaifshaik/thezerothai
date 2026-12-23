@@ -61,7 +61,7 @@ class ExploreFeedViewerArgs {
 }
 
 /// The small label that says which feed a post came from. Shown only in the
-/// viewer, under the top-end header control.
+/// viewer: under the top-end header control on a phone, in the top row wider.
 String exploreFeedSourceLabel(ExploreFeedSource source) => switch (source) {
   ExploreFeedSource.following => 'Following',
   ExploreFeedSource.viral => 'Trending',
@@ -668,8 +668,11 @@ class _ViewerPageState extends State<_ViewerPage> {
           onClose: widget.onClose,
           enableHero: false,
           onZoomChanged: widget.onZoomChanged,
+          label: label,
         ),
-        sourcePill,
+        // Wider, the label stands in the viewer's top row.
+        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
+          sourcePill,
       ],
     );
   }

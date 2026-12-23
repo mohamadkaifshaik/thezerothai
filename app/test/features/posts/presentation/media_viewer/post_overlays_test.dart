@@ -323,14 +323,14 @@ void main() {
     tester,
   ) async {
     final router = await open(tester, AppRouter.postPhotoPath(postId(1), 1));
-    expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(
       router.routeInformationProvider.value.uri.path,
       AppRouter.postPhotoPath(postId(1), 2),
     );
-    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Timeline'), findsOneWidget);

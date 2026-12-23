@@ -158,6 +158,7 @@ class PostCard extends StatelessWidget {
     this.replyLead,
     this.replyStatus,
     this.compactMedia = false,
+    this.showMedia = true,
   });
 
   final pb.PostView view;
@@ -167,6 +168,10 @@ class PostCard extends StatelessWidget {
   /// [AppSize.postMediaReplyRowHeight]) at their own ratio, so a tall picture
   /// does not take over the conversation.
   final bool compactMedia;
+
+  /// False where the photo or video itself is already on screen (the post
+  /// beside it in the viewer).
+  final bool showMedia;
 
   /// A reply in the phone thread (screen 41), used with
   /// [replyReferenceStyle] and [indentBody]: reply and like with counts, the
@@ -463,6 +468,7 @@ class PostCard extends StatelessWidget {
     final text = isRepost ? embedded!.text : _post.text;
     final media = isRepost ? embedded!.media : _post.media;
     final showsMedia =
+        showMedia &&
         media.isNotEmpty &&
         !(isRepost ? embedded!.hasArticle() : _post.hasArticle());
     final mentions = isRepost ? const <pb.Mention>[] : _post.mentions;

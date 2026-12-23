@@ -343,9 +343,10 @@ void main() {
 
   testWidgets('View post has its own glyph, not the Reply one', (tester) async {
     await open(tester, view());
+    await tester.tap(find.byTooltip('More options'));
+    await settle(tester);
     expect(find.byIcon(Icons.open_in_new), findsOneWidget);
-    // Reply in the row is the design's own icon, so the Material chat glyph
-    // is gone and View post's is the only chat-like one.
+    // Reply in the row is the design's own icon, and nothing else is like it.
     expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
     expect(findDz(DzIcons.reply), findsOneWidget);
   });

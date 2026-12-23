@@ -1,9 +1,10 @@
 part of 'thread_screen.dart';
 
 class _ThreadView extends StatefulWidget {
-  const _ThreadView({required this.fallbackBuilder});
+  const _ThreadView({required this.fallbackBuilder, required this.inViewer});
 
   final WidgetBuilder fallbackBuilder;
+  final bool inViewer;
 
   @override
   State<_ThreadView> createState() => _ThreadViewState();
@@ -160,6 +161,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               backToRootPostId: isNested ? convId : null,
             );
           });
+          final header = !widget.inViewer;
           final phone =
               MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
           final content = Center(
@@ -180,12 +182,12 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                   error: state.error!,
                   onRetry: context.read<ThreadCubit>().load,
                 ),
-                _ => const _ThreadBody(),
+                _ => _ThreadBody(showMedia: header),
               },
             ),
           );
           final interceptDeepLinkBack =
-              chain.backToRootPostId != null && !context.canPop();
+              header && chain.backToRootPostId != null && !context.canPop();
           return PopScope(
             canPop: !interceptDeepLinkBack,
             onPopInvokedWithResult: (didPop, _) {
@@ -202,7 +204,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                       Theme.of(context).brightness == Brightness.light
                   ? AppThread.canvas
                   : null,
-              appBar: phone
+              appBar: phone || !header
                   ? null
                   : AppTopBar.of(
                       context,
@@ -227,7 +229,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                 // The floating bar overlays the page: the scroll view runs
                 // behind it and ends with the bar's inset.
                 bottom: false,
-                child: phone
+                child: phone && header
                     ? Column(
                         children: [
                           PostPageHeader(
