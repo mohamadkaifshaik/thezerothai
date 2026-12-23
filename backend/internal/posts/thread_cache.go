@@ -94,6 +94,11 @@ func (c *threadCache) load(ctx context.Context, k threadKey, need, ask int, maxA
 	c.track(k.root, flight, 1)
 	defer c.track(k.root, flight, -1)
 	v, err, _ := c.sf.Do(flight, func() (any, error) {
+		if r, ok := c.lru.Get(k); ok && r.answers(ask, c.now(), threadPollTTL) {
+			// The previous leader filled it between our get and Do. Callers of one flight may differ in need and maxAge, so
+			// it must hold for the strictest of them.
+			return r, nil
+		}
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), threadLoadTimeout)
 		defer cancel()
 		at := c.now()
