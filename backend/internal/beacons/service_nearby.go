@@ -26,6 +26,9 @@ const (
 	// nearbyCountCap bounds the count aggregation of a multi-page result (one read per 1,000 index entries, so one read):
 	// past it the count reads nearbyCountCap ("about").
 	nearbyCountCap = 1000
+	// nearbyActivityReads bounds the reads of one call that keeps one activity: the Nearby indexes have no activity, so
+	// its rows are picked out of full reads.
+	nearbyActivityReads = 4
 
 	reasonAreaNotSet = "area_not_set"
 
@@ -44,10 +47,13 @@ const (
 )
 
 // NearbyInput is a ListNearbyBeacons request after the transport layer. AreaID "" means the caller's stored area; Scope
-// "" means NearbyScopeArea.
+// "" means NearbyScopeArea, Activity "" every activity, a zero From now and a zero Before no end.
 type NearbyInput struct {
 	AreaID    string
 	Scope     NearbyScope
+	Activity  Activity
+	From      time.Time
+	Before    time.Time
 	Limit     int32
 	PageToken string
 }
@@ -97,9 +103,13 @@ func (s *service) kMin() int {
 	return DefaultNearbyKMin
 }
 
-// nearbyBinding ties a page token to the viewer, the resolved area and the effective scope.
-func nearbyBinding(viewer, areaID string, scope NearbyScope) string {
-	return "beacons|nearby|" + viewer + "|" + areaID + "|" + string(scope)
+// nearbyBinding ties a page token to the viewer, the resolved area, the effective scope and the filters asked for.
+func nearbyBinding(viewer, areaID string, scope NearbyScope, in NearbyInput) string {
+	b := "beacons|nearby|" + viewer + "|" + areaID + "|" + string(scope)
+	if in.Activity != "" {
+		b += "|a" + string(in.Activity)
+	}
+	return b + windowBinding(in.From, in.Before)
 }
 
 // resolveNearbyArea is step 4 of the gates: the request's area (any catalogue id, retired included: browsing an area is
@@ -174,7 +184,17 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 		scope = NearbyScopeCity // a city-level area matches its whole city, whatever was sent
 	}
 	logger.SetRequestField(ctx, fieldNearbyScope, string(scope))
-	binding := nearbyBinding(viewer, area.ID, scope)
+	if err := validateListActivity(in.Activity); err != nil {
+		return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
+	}
+	from := in.From
+	if floor := listFloor(s.now()); from.Before(floor) {
+		from = floor
+	}
+	if err := validateBefore(from, in.Before); err != nil {
+		return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
+	}
+	binding := nearbyBinding(viewer, area.ID, scope, in)
 	afterStart, afterID, err := s.decodeAfter(binding, in.PageToken)
 	if err != nil {
 		return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
@@ -185,14 +205,14 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 	if first {
 		probe = min(max(size, s.kMin())+1, maxListDocs)
 	}
-	q := NearbyQuery{From: listFloor(s.now()), AfterStartAt: afterStart, AfterID: afterID, Limit: probe}
+	q := NearbyQuery{From: from, Before: in.Before, AfterStartAt: afterStart, AfterID: afterID, Limit: probe}
 	if scope == NearbyScopeCity {
 		q.CityID = area.CityID
 	} else {
 		q.AreaID = area.ID
 	}
 	out := NearbyPage{Area: area}
-	raw, err := s.d.Repo.ListNearby(ctx, q)
+	raw, resume, err := s.nearbyRows(ctx, q, in.Activity)
 	if errors.Is(err, ErrNearbyIndex) {
 		slog.WarnContext(ctx, "beacons_nearby_index_not_ready", fieldNearbyScope, string(scope), "query", "list")
 		return out, nil
@@ -201,10 +221,13 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 		return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
 	}
 	page := raw[:min(len(raw), size)]
-	if len(raw) > size {
+	switch {
+	case len(raw) > size:
 		out.NextPageToken = s.encodeAfter(binding, raw[size-1])
+	case resume != nil: // the reads ran out before the page was full: go on from the last row read
+		out.NextPageToken = s.encodeAfter(binding, *resume)
 	}
-	whole := first && len(raw) < probe
+	whole := first && len(raw) < probe && resume == nil
 	filtered := page
 	if whole {
 		filtered = raw // count every probed row the viewer may see; render only this page's
@@ -213,7 +236,7 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 	if err != nil {
 		return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
 	}
-	if first {
+	if first && (whole || in.Activity == "") { // the aggregation cannot tell one activity
 		if out.Count, err = s.nearbyCount(ctx, q, scope, whole, len(shown)); err != nil {
 			return NearbyPage{}, mapErr(ctx, "nearby", viewer, "", err)
 		}
@@ -228,6 +251,37 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 		out.Items = append(out.Items, NearbyItem{View: v, Proximity: proximity(v.Beacon.Area.AreaID, area)})
 	}
 	return out, nil
+}
+
+// nearbyRows is one ListNearby read, or, with an activity, as many as it takes to find q.Limit rows of it, at most
+// nearbyActivityReads. resume is the last row read when more may follow that were not looked at; nil otherwise.
+func (s *service) nearbyRows(ctx context.Context, q NearbyQuery, activity Activity) (rows []Beacon, resume *Beacon, err error) {
+	if activity == "" {
+		rows, err = s.d.Repo.ListNearby(ctx, q)
+		return rows, nil, err
+	}
+	want := q.Limit
+	q.Limit = maxListDocs
+	for range nearbyActivityReads {
+		read, err := s.d.Repo.ListNearby(ctx, q)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, b := range read {
+			if b.Activity == activity {
+				rows = append(rows, b)
+			}
+		}
+		if len(rows) >= want {
+			return rows[:want], nil, nil
+		}
+		if len(read) < q.Limit {
+			return rows, nil, nil
+		}
+		last := read[len(read)-1]
+		q.AfterStartAt, q.AfterID, resume = last.StartAt, last.ID, &last
+	}
+	return rows, resume, nil
 }
 
 // nearbyCount is the first page's count: visible rows when the probe held the whole result, else one aggregation

@@ -162,6 +162,9 @@ func (s *Server) ListBeacons(ctx context.Context, req *connect.Request[beaconsv1
 	if m.GetFrom() != nil {
 		in.From = m.GetFrom().AsTime()
 	}
+	if m.GetBefore() != nil {
+		in.Before = m.GetBefore().AsTime()
+	}
 	page, err := s.svc.ListBeacons(ctx, uid, in)
 	if err != nil {
 		return nil, err
@@ -306,7 +309,18 @@ func (s *Server) ListNearbyBeacons(ctx context.Context, req *connect.Request[bea
 	}
 	defer cancel()
 	m := req.Msg
-	page, err := s.svc.ListNearby(ctx, uid, NearbyInput{AreaID: m.GetAreaId(), Scope: nearbyScopeFromProto(m.GetScope()), Limit: m.GetLimit(), PageToken: m.GetPageToken()})
+	activity, err := listActivityFromProto(m.GetActivity())
+	if err != nil {
+		return nil, err
+	}
+	in := NearbyInput{AreaID: m.GetAreaId(), Scope: nearbyScopeFromProto(m.GetScope()), Activity: activity, Limit: m.GetLimit(), PageToken: m.GetPageToken()}
+	if m.GetFrom() != nil {
+		in.From = m.GetFrom().AsTime()
+	}
+	if m.GetBefore() != nil {
+		in.Before = m.GetBefore().AsTime()
+	}
+	page, err := s.svc.ListNearby(ctx, uid, in)
 	if err != nil {
 		return nil, err
 	}

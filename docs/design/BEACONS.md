@@ -146,7 +146,8 @@ people who came) is the signal this record is waiting for.
 - **Discovery window.** `ListBeacons` and `ListNearbyBeacons` read `startAt >= now - 30 min` (`beacons.StartedGrace`)
   and drop, in memory, every row already ENDED or CANCELLED, so a plan that just began and can still be joined stays
   discoverable for half an hour and an ended plan is never served. `ListBeacons.from` can raise that floor, never lower
-  it (an old `from` used to page through ended plans until their TTL).
+  it (an old `from` used to page through ended plans until their TTL). Both take `before`, the end of the window (a day,
+  a weekend; the client works out its own days).
 - **Membership TTL.** `users/{uid}/beaconMemberships/{beaconId}` rows carry the beacon's `expireAt` (moved on a
   reschedule) and have their own TTL policy, `beacon_memberships_expire_at`, so they leave with their beacon instead of
   dangling. Rows written before the field existed: run `opsctl beacon backfill-membership-ttl --project P --dry-run`,

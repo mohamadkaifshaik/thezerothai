@@ -56,7 +56,10 @@ Clients cannot read or write any of this: `firebase/firestore.rules` is deny-all
 area, soonest first, with the `area` scope (the area and its neighbours, matched on `nearAreaIds`) or the `city` scope
 (matched on `cityId`). With no area in the request it reads the caller's stored area through `location.Reader`; a
 retired stored area follows its successor. The count on the first page is K-anonymous (`LOCATION_NEARBY_K_MIN`,
-default 5: fewer reads "a few"). No area id is logged.
+default 5: fewer reads "a few"). No area id is logged. `from` and `before` keep one day or a weekend, in the query.
+`activity` keeps one activity; the Nearby indexes do not hold it, so the service picks its rows out of at most 4 reads
+of 51 plans per call: a page can be short while a next token is set, and the count is sent only when the reads reached
+the end.
 
 A missing composite index makes Nearby fail with "index not ready"; the `beacons_nearby_index_not_ready` alert in
 `infra/terraform/modules/monitoring/main.tf` reports it.
