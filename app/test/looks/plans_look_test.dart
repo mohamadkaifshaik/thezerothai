@@ -1,0 +1,87 @@
+import 'package:dzeroth/features/beacons/presentation/widgets/form/discard_plan_dialog.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/fixtures/beacons_fixtures.dart';
+import '../support/helpers/screen_golden.dart';
+import '../support/helpers/screen_looks.dart';
+import '../support/rigs/plans_tablet_rig.dart';
+
+// How the Plans pages look.
+
+/// A day that is always ahead, so the cards print the same date on any day
+/// the test runs. The single-figure day shows how a card pads it.
+DateTime _start(int hour) => DateTime(2099, 6, 5, hour);
+
+void main() {
+  setUpAll(loadScreenFonts);
+
+  Future<void> open(
+    WidgetTester tester,
+    ScreenLook look, {
+    String location = '/plans',
+    bool organiser = false,
+  }) async {
+    final rig = PlansTabletRig();
+    var hour = 9;
+    for (final list in [rig.server.public, rig.server.mine]) {
+      for (var i = 0; i < list.length; i++) {
+        final b = list[i].beacon;
+        list[i] = beaconView(
+          startAt: _start(hour++),
+          id: b.beaconId,
+          title: b.title,
+          venue: b.venue,
+          canManage: organiser,
+        );
+      }
+    }
+    final id = kRigPlans.first.$1;
+    rig.server.going[id] = [
+      participant(userId: 'sana', name: 'Sana Iyer'),
+      participant(userId: 'kabir', name: 'Kabir Rao'),
+    ];
+    rig.server.requests[id] = [
+      participant(
+        userId: 'meera',
+        name: 'Meera Nair',
+        state: ParticipantState.PARTICIPANT_STATE_REQUESTED,
+        note: 'I can bring a board game.',
+      ),
+    ];
+    await rig.pump(
+      tester,
+      location: location,
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      textDirection: look.direction,
+    );
+  }
+
+  final plan = '/plans/${kRigPlans.first.$1}';
+
+  pictureScreen('plans', open, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen(
+    'plans_mine',
+    (tester, look) => open(tester, look, location: '/plans/mine'),
+  );
+  pictureScreen('plan', (tester, look) => open(tester, look, location: plan));
+  pictureScreen(
+    'plan_people',
+    (tester, look) =>
+        open(tester, look, location: '$plan/people', organiser: true),
+  );
+  pictureScreen('plan_discard', (tester, look) async {
+    await open(tester, look);
+    confirmDiscardPlan(
+      tester.element(find.byType(Scaffold).first),
+      title: 'Discard this plan?',
+      body: 'Your plan is not posted yet.',
+    ).ignore();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard'), findsOneWidget);
+  }, looks: kOverlayLooks);
+}

@@ -211,15 +211,25 @@ class ProfileTabletRig {
   String ownName = 'Alice A';
   int? ownFollowers;
 
+  /// When both people joined, when a picture must read the same on any day
+  /// (null: 90 days ago).
+  DateTime? joinedAt;
+
+  identity.Profile _joined(identity.Profile profile) {
+    final at = joinedAt;
+    if (at != null) profile.createdAt = ts.Timestamp.fromDateTime(at);
+    return profile;
+  }
+
   identity.Profile get ownProfile {
-    final profile = rigProfile(kRigOwnId, kRigOwnHandle, ownName);
+    final profile = _joined(rigProfile(kRigOwnId, kRigOwnHandle, ownName));
     final followers = ownFollowers;
     if (followers != null) profile.followersCount = Int64(followers);
     return profile;
   }
 
   identity.Profile get otherProfile =>
-      rigProfile(kRigOtherId, kRigOtherHandle, 'Kaif Shaik');
+      _joined(rigProfile(kRigOtherId, kRigOtherHandle, 'Kaif Shaik'));
 
   identity.Profile _profileFor({String? handle, String? userId}) =>
       handle == kRigOwnHandle || userId == kRigOwnId

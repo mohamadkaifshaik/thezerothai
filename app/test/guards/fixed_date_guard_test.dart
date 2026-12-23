@@ -21,6 +21,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'looks/plans_look_test.dart':
+      'the plans start in 2099, so they are ahead of the real clock; the '
+      'cards only print the date',
+  'looks/posts_look_test.dart':
+      'the posts are from 2020, so a post is always old enough to print the '
+      'full date',
+  'looks/profile_look_test.dart':
+      'the created time is only formatted into "Joined March 2026"; nothing '
+      'compares it with the real clock',
   'features/messages/presentation/history/message_backup_sheet_test.dart':
       'the date of a backup, only shown (also in the goldens); the sheet has '
       'no clock',
