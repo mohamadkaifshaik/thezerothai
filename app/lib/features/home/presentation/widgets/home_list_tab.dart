@@ -21,7 +21,6 @@ import '../../../timeline/data/timeline_repository.dart';
 import '../../../timeline/domain/feed_key.dart';
 import '../../../timeline/presentation/bloc/timeline_cubit.dart';
 import '../../../timeline/presentation/timeline_feed_view.dart';
-import 'home_tab_bar.dart';
 import 'home_top_bar.dart';
 import 'pinned_community_summary.dart';
 import '../../../../core/session/user_ids.dart';
@@ -35,16 +34,10 @@ import '../../../../core/session/user_ids.dart';
 /// A List or community the server answers NOT_FOUND shows the calm unavailable
 /// state with "Unpin from Home".
 class HomeListTab extends StatefulWidget {
-  const HomeListTab({
-    super.key,
-    required this.tab,
-    required this.active,
-    this.includeTopBar = true,
-  });
+  const HomeListTab({super.key, required this.tab, required this.active});
 
   final HomeTabEntry tab;
   final bool active;
-  final bool includeTopBar;
 
   @override
   State<HomeListTab> createState() => _HomeListTabState();
@@ -112,10 +105,8 @@ class _HomeListTabState extends State<HomeListTab> {
         child: TimelineFeedView(
           viewerUserId: viewerUserId,
           active: widget.active,
-          nested: !widget.includeTopBar,
-          scrollViewKey: widget.includeTopBar
-              ? null
-              : PageStorageKey('home-tab-${widget.tab.key}'),
+          nested: true,
+          scrollViewKey: PageStorageKey('home-tab-${widget.tab.key}'),
           retapSignal: context.read<HomeRetapSignal?>(),
           emptyTitle: 'No posts yet',
           emptySubtitle: _isCommunity
@@ -124,7 +115,11 @@ class _HomeListTabState extends State<HomeListTab> {
           fillViewport: true,
           showPending: false,
           homeReferenceStyle: true,
-          newPostsPillTop: HomeTopBar.belowHeaders(context),
+          newPostsPillTop: HomeTopBar.newPostsTop(
+            context,
+            nested: true,
+            tabs: true,
+          ),
           unavailableView: BlocSelector<HomeTabsCubit, HomeTabsState, bool>(
             selector: (state) => state.saving,
             builder: (context, saving) => _isCommunity
@@ -132,13 +127,6 @@ class _HomeListTabState extends State<HomeListTab> {
                 : ListUnavailableView(onUnpin: _unpin, busy: saving),
           ),
           headerSlivers: [
-            if (widget.includeTopBar)
-              ...HomeTopBar.slivers(
-                context,
-                phoneTitle: 'Posts',
-                pinned: true,
-                tabBar: const HomeTabBar(),
-              ),
             if (communities != null)
               SliverToBoxAdapter(
                 child: PinnedCommunitySummary(

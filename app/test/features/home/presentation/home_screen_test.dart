@@ -214,9 +214,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the phone wordmark and Following leave and return together', (
-      tester,
-    ) async {
+    testWidgets('one timeline: no tab bar; the phone header leaves and '
+        'returns', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
@@ -228,25 +227,20 @@ void main() {
 
       final feed = find.byType(CustomScrollView);
       final wordmark = find.text('DZEROTH');
-      final following = find.text('Following');
       expect(wordmark.hitTestable(), findsOneWidget);
-      expect(following.hitTestable(), findsOneWidget);
-      // One tab fits the width: it takes the whole row (the alignment rule).
-      expect(tester.getCenter(following).dx, closeTo(390 / 2, 0.5));
+      expect(find.byType(AppTabBar), findsNothing);
+      expect(find.text('Following'), findsNothing);
 
       await tester.drag(feed, const Offset(0, -620));
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsNothing);
-      expect(following.hitTestable(), findsNothing);
 
       await tester.drag(feed, const Offset(0, 90));
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsOneWidget);
-      expect(following.hitTestable(), findsOneWidget);
       expect(find.text("What's your plan?").hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
     });
-
   });
 
   testWidgets('renders the cache first, then offers the new post in a pill', (
@@ -267,20 +261,20 @@ void main() {
     refreshed.complete(snapshotOf([3, 2, 1], since: 's2'));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 new post'), findsOneWidget);
-    // The pill floats under the two header rows: no layout shift.
+    expect(find.text('Show 1 new post'), findsOneWidget);
+    // The button floats under the header: no layout shift.
     expect(tester.getTopLeft(find.text('post 2')), before);
     expect(
-      tester.getRect(find.text('1 new post')).top,
-      greaterThan(AppSize.headerRow * 2),
+      tester.getRect(find.text('Show 1 new post')).top,
+      greaterThan(AppHeaderTokens.row),
     );
     expect(find.text('post 3'), findsNothing);
 
-    await tester.tap(find.text('1 new post'));
+    await tester.tap(find.text('Show 1 new post'));
     await tester.pumpAndSettle();
 
     expect(find.text('post 3'), findsOneWidget);
-    expect(find.text('1 new post'), findsNothing);
+    expect(find.text('Show 1 new post'), findsNothing);
   });
 
   testWidgets('empty feed suggests following people', (tester) async {
@@ -834,7 +828,7 @@ void main() {
       for (final width in const [360.0, 600.0, 1200.0]) {
         for (final scale in const [1.0, 1.3, 2.0]) {
           testWidgets(
-            '${entry.key} ${width.toInt()}dp x$scale: header, tab, row and '
+            '${entry.key} ${width.toInt()}dp x$scale: header, row and '
             'posts do not overflow; feed <= 600dp',
             (tester) async {
               tester.view.physicalSize = Size(width, 1600);
@@ -846,7 +840,10 @@ void main() {
               await open(tester, theme: entry.value, textScale: scale);
 
               expect(tester.takeException(), isNull);
-              expect(find.text('Following'), findsOneWidget);
+              expect(
+                find.text(width < 600 ? 'DZEROTH' : 'Home'),
+                findsOneWidget,
+              );
               expect(find.text('post 3'), findsOneWidget);
               expect(
                 tester.getSize(find.byType(PostCard).first).width,
@@ -870,16 +867,13 @@ void main() {
       await optIn.load('uid-a');
     }
 
-    testWidgets('shows once under the tab bar, above the feed', (tester) async {
+    testWidgets('shows once under the header, above the feed', (tester) async {
       await ready();
       await open(tester, features: on);
 
       expect(find.text(title), findsOneWidget);
       final card = tester.getTopLeft(find.text(title)).dy;
-      expect(
-        card,
-        greaterThan(tester.getBottomLeft(find.text('Following')).dy),
-      );
+      expect(card, greaterThan(tester.getBottomLeft(find.text('Home')).dy));
       expect(card, lessThan(tester.getTopLeft(find.text('post 2')).dy));
     });
 
@@ -988,7 +982,7 @@ void main() {
     });
 
     for (final width in const [360.0, 800.0, 1440.0]) {
-      testWidgets('at ${width.toInt()} dp the feed starts under the tabs', (
+      testWidgets('at ${width.toInt()} dp the feed starts under the header', (
         tester,
       ) async {
         tester.view.devicePixelRatio = 1;
@@ -999,7 +993,7 @@ void main() {
         await open(tester);
 
         expect(find.text("What's your plan?"), findsNothing);
-        expect(find.text('Following'), findsOneWidget);
+        expect(find.byType(AppTabBar), findsNothing);
         expect(find.text('post 2'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -1023,8 +1017,8 @@ void main() {
 
     tearDown(() => suggestions.close());
 
-    testWidgets('sits once in the header: under the tab bar and the opt-in '
-        'card, above the feed', (tester) async {
+    testWidgets('sits once under the header and the opt-in card, above '
+        'the feed', (tester) async {
       // Tall enough to build the header and the feed below the card.
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(600, 1600);
@@ -1037,10 +1031,7 @@ void main() {
       // Home shows one suggestion at a time; the rest come as it is acted on.
       expect(find.byType(UserListRow), findsOneWidget);
       final card = tester.getTopLeft(find.text(title)).dy;
-      expect(
-        card,
-        greaterThan(tester.getBottomLeft(find.text('Following')).dy),
-      );
+      expect(card, greaterThan(tester.getBottomLeft(find.text('Home')).dy));
       expect(
         card,
         greaterThan(tester.getTopLeft(find.text('Turn on notifications')).dy),
@@ -1085,7 +1076,7 @@ void main() {
       await open(tester, features: on, suggestions: suggestions);
 
       expect(find.text(title), findsNothing);
-      expect(find.text('Following'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
       expect(find.text('post 2'), findsOneWidget);
     });
 
@@ -1121,35 +1112,37 @@ void main() {
 
     // Every cell of the matrix below the desktop side column, with the
     // targets the ui-catalog demands (Follow, the x).
-    forEachThemeAndWidth('matrix: the card fits and its targets are 48dp', (
-      tester,
-      env,
-    ) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = Size(env.size.width, 1200);
-      addTearDown(tester.view.reset);
-      await open(
-        tester,
-        features: on,
-        suggestions: suggestions,
-        theme: env.isDark ? appDarkTheme : appLightTheme,
-        textScale: env.textScale,
-      );
+    forEachThemeAndWidth(
+      'matrix: the card fits and its targets are 48dp',
+      (tester, env) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(env.size.width, 1200);
+        addTearDown(tester.view.reset);
+        await open(
+          tester,
+          features: on,
+          suggestions: suggestions,
+          theme: env.isDark ? appDarkTheme : appLightTheme,
+          textScale: env.textScale,
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(find.text(title), findsOneWidget);
-      expect(find.byType(UserListRow), findsOneWidget);
-      expectInsideHorizontally(
-        tester,
-        find.byType(UserListRow),
-        env.size.width,
-      );
-      expectMinTarget(
-        tester,
-        find.byTooltip('Dismiss @user1'),
-        reason: 'Dismiss @user1',
-      );
-      expect(find.text('Show more'), findsNothing);
-    }, widths: const [360, 600], textScales: kMatrixTextScalesLarge);
+        expect(tester.takeException(), isNull);
+        expect(find.text(title), findsOneWidget);
+        expect(find.byType(UserListRow), findsOneWidget);
+        expectInsideHorizontally(
+          tester,
+          find.byType(UserListRow),
+          env.size.width,
+        );
+        expectMinTarget(
+          tester,
+          find.byTooltip('Dismiss @user1'),
+          reason: 'Dismiss @user1',
+        );
+        expect(find.text('Show more'), findsNothing);
+      },
+      widths: const [360, 600],
+      textScales: kMatrixTextScalesLarge,
+    );
   });
 }

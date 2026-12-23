@@ -72,7 +72,7 @@ import 'page_below.dart';
 /// ADR-0034: Home, Explore, Plans, Notifications and Messages (each behind
 /// its flag, except Plans: it is never turned off, and with `beacons` off its
 /// page shows the paused state) are the bottom bar and the first rail items;
-/// Lists, Communities, Saved, Profile and More follow on the rail and in the
+/// Rankings, Communities, Lists, Saved, Profile and More follow on the rail and in the
 /// drawer (Profile also from the avatar); Settings and Sign out live in the
 /// avatar drawer (phones) and the account chip menu (wide screens), like X.
 /// Wired as a `ShellRoute` builder in
@@ -127,9 +127,9 @@ class MainShell extends StatelessWidget {
     void Function(BuildContext anchor)? onMore,
   }) {
     const secondary = AppNavGroup.secondary;
-    // Home, Explore, Plans, Notifications, Messages are the primaries
-    // (ADR-0034); Lists, Communities, Saved, Profile, More follow as
-    // secondary.
+    // Home, Explore, Plans, Messages, Notifications are the primaries
+    // (ADR-0034); Rankings, Communities, Lists, Saved, Profile, More follow
+    // as secondary.
     const home = _Destination(
       _Tab.home,
       AppNavDestination(
@@ -138,7 +138,6 @@ class MainShell extends StatelessWidget {
         label: 'Home',
         dzIcon: DzIcons.home,
         dzFilledWhenSelected: true,
-        floatingSelectedColor: AppPalette.phoneNavSelection,
       ),
     );
     final exploreTab = explore
@@ -161,7 +160,6 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.adjust,
               label: 'Plans',
               dzIcon: DzIcons.plans,
-              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;
@@ -172,22 +170,21 @@ class MainShell extends StatelessWidget {
               icon: Icons.emoji_events_outlined,
               selectedIcon: Icons.emoji_events,
               label: 'Rankings',
-              floatingSelectedColor: AppPalette.phoneNavSelection,
+              // Off the phone bar: the drawer opens it.
+              group: secondary,
             ),
           )
         : null;
     final notificationsTab = notifications
-        ? _Destination(
+        ? const _Destination(
             _Tab.notifications,
             AppNavDestination(
               icon: Icons.notifications_none,
               selectedIcon: Icons.notifications,
               label: 'Notifications',
+              barLabel: 'Alerts',
               dzIcon: DzIcons.bell,
-              // Notifications lives in Home's top header on a phone while
-              // Rankings takes its slot in the bottom bar.
-              group: secondary,
-              floatingSelectedColor: AppPalette.phoneNavSelection,
+              dzFilledWhenSelected: true,
             ),
           )
         : null;
@@ -198,8 +195,8 @@ class MainShell extends StatelessWidget {
               icon: Icons.mail_outline,
               selectedIcon: Icons.mail,
               label: 'Messages',
+              barLast: true,
               dzIcon: DzIcons.mail,
-              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;
@@ -218,19 +215,9 @@ class MainShell extends StatelessWidget {
       home,
       ?exploreTab,
       ?plansTab,
-      ?rankingsTab,
       ?messagesTab,
       ?notificationsTab,
-      if (lists)
-        const _Destination(
-          _Tab.lists,
-          AppNavDestination(
-            icon: Icons.list_alt_outlined,
-            selectedIcon: Icons.list_alt,
-            label: 'Lists',
-            group: secondary,
-          ),
-        ),
+      ?rankingsTab,
       if (communities)
         const _Destination(
           _Tab.communities,
@@ -238,6 +225,16 @@ class MainShell extends StatelessWidget {
             icon: Icons.groups_outlined,
             selectedIcon: Icons.groups,
             label: 'Communities',
+            group: secondary,
+          ),
+        ),
+      if (lists)
+        const _Destination(
+          _Tab.lists,
+          AppNavDestination(
+            icon: Icons.list_alt_outlined,
+            selectedIcon: Icons.list_alt,
+            label: 'Lists',
             group: secondary,
           ),
         ),
@@ -467,7 +464,8 @@ class MainShell extends StatelessWidget {
             badgeSemanticLabel: '${unreadBadgeLabel(unread)} unread',
             dzIcon: t.destination.dzIcon,
             dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
-            floatingSelectedColor: t.destination.floatingSelectedColor,
+            barLabel: t.destination.barLabel,
+            barLast: t.destination.barLast,
             group: t.destination.group,
           )
         else if (t.tab == _Tab.messages && unreadMessages > 0)
@@ -475,10 +473,10 @@ class MainShell extends StatelessWidget {
             icon: t.destination.icon,
             selectedIcon: t.destination.selectedIcon,
             label: t.destination.label,
-            badgeCount: unreadMessages,
             dzIcon: t.destination.dzIcon,
             dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
-            floatingSelectedColor: t.destination.floatingSelectedColor,
+            barLabel: t.destination.barLabel,
+            barLast: t.destination.barLast,
             group: t.destination.group,
             badgeLabel: unreadBadgeLabel(unreadMessages),
             badgeSemanticLabel: unreadMessages == 1
@@ -660,7 +658,7 @@ class MainShell extends StatelessWidget {
             AppRouter.explorePath,
             AppRouter.plansPath,
             AppRouter.plansMinePath,
-            AppRouter.rankingsPath,
+            AppRouter.notificationsPath,
             AppRouter.messagesPath,
           }.contains(_shellTopLocation(context) ?? location),
           moreHasOwnRows: moreHasOwnRows,

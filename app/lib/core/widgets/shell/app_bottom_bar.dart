@@ -9,12 +9,11 @@ import 'app_nav_destination.dart';
 /// inset 16 from the sides and 14 above the bottom safe area, with
 /// [AppShadows.navBar]. Navy in both themes.
 ///
-/// Cells are equal width and five 50 dp round items sit in them. The selected
-/// one has the teal glyph on a tinted pill ([activePill]); a destination's
-/// `dzIcon` draws the design's stroke icon.
-/// The bar is icon-only: each cell carries a tooltip and is announced with
-/// the full label of its destination, as selected or not, and its badge
-/// ("Messages, 3 unread conversations").
+/// Cells are equal width, each a 23 dp icon over its name; the selected one is
+/// teal, and [AppNavDestination.dzFilledWhenSelected] icons turn solid. A
+/// destination's `dzIcon` draws the design's stroke icon. News shows as a red
+/// dot on the icon and is spoken with the name ("Messages, 3 unread
+/// conversations").
 ///
 /// Only the pill takes pointer events: the transparent area around it lets
 /// taps through to the page below.
@@ -30,11 +29,7 @@ class AppFloatingBottomBar extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// The selected item's pill (artboards: #123B44; the drawer's dark teal
-  /// tile is the nearest token).
-  static const Color activePill = AppPalette.drawerTileTealDark;
-
-  /// The pill's and the filled glyph's change of state (reduce-motion: none).
+  /// The filled glyph's change of state (reduce-motion: none).
   static const Duration fadeTime = Duration(milliseconds: 160);
 
   /// Horizontal padding inside the pill, on each side of the cells.
@@ -98,124 +93,100 @@ class _FloatingCell extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// The unread dot's offset from the item's top and end edges (DzHome).
-  static const double _dotInset = 12;
-
-  /// Where the 24 dp glyph sits inside the 50 dp item.
-  static const double _glyphInset =
-      (AppSize.floatingNavItem - AppIconSize.lg) / 2;
-
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final color = selected ? colors.navBarSelected : colors.navBarUnselected;
-    final reduce = MediaQuery.disableAnimationsOf(context);
+    final name = destination.barLabel ?? destination.label;
+    final news = destination.badgeLabel.isNotEmpty;
     final dz = destination.dzIcon;
     final Widget glyph = dz == null
         ? Icon(
             selected ? destination.selectedIcon : destination.icon,
             color: color,
-            size: AppIconSize.lg,
+            size: AppSize.floatingNavIcon,
           )
         : DzIcon(
             dz,
             color: color,
             fill: selected && destination.dzFilledWhenSelected ? 1 : 0,
-            fillDuration: reduce
+            fillDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : AppFloatingBottomBar.fadeTime,
-            size: AppIconSize.lg,
+            size: AppSize.floatingNavIcon,
           );
-    final counted =
-        destination.badgeCount != null && destination.badgeCount! > 0;
-    final disc = AnimatedContainer(
-      duration: reduce ? Duration.zero : AppFloatingBottomBar.fadeTime,
-      width: AppSize.floatingNavItem,
-      height: AppSize.floatingNavItem,
-      alignment: Alignment.center,
-      decoration: ShapeDecoration(
-        shape: const CircleBorder(),
-        // The active pill is #123B44 in the artboards; the drawer's dark
-        // teal tile (#123A3C) is the nearest token.
-        color: selected
-            ? destination.floatingSelectedColor ??
-                  AppFloatingBottomBar.activePill
-            : null,
-      ),
-      child: destination.badgeLabel.isEmpty
-          ? glyph
-          : SizedBox.square(
-              dimension: AppSize.floatingNavItem,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  glyph,
-                  // The unread dot: `top: 12px; right: 12px` of the 50 dp
-                  // item (DzHome). A count badge rides the glyph's corner,
-                  // 4 dp outside it.
-                  PositionedDirectional(
-                    top: counted ? _glyphInset - AppSpacing.xs : _dotInset,
-                    end: counted ? _glyphInset - AppSpacing.xs : _dotInset,
-                    child: _FloatingBadge(destination: destination),
-                  ),
-                ],
-              ),
-            ),
-    );
-    // The 50 dp round item sits in a cell that is at least 48 dp wide.
-    final Widget content = Center(child: disc);
-    final overlay = colors.navBarSelected;
-    final cell = InkResponse(
-      onTap: onTap,
-      containedInkWell: true,
-      highlightShape: BoxShape.rectangle,
-      customBorder: const CircleBorder(),
-      overlayColor: WidgetStateProperty.resolveWith(
-        (states) => overlay.withValues(
-          alpha: states.contains(WidgetState.focused) ? 0.24 : 0.12,
-        ),
-      ),
-      child: content,
-    );
-    // The cell excludes its children from semantics, so the badge is spoken
-    // here: "Messages, 3 unread conversations".
-    final badge = destination.badgeLabel.isEmpty
-        ? null
-        : (destination.badgeSemanticLabel ?? destination.badgeLabel);
     return Semantics(
       button: true,
       selected: selected,
       inMutuallyExclusiveGroup: true,
-      label: badge == null ? destination.label : '${destination.label}, $badge',
+      label: news
+          ? '$name, ${destination.badgeSemanticLabel ?? destination.badgeLabel}'
+          : name,
       onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: destination.tooltipText,
         excludeFromSemantics: true,
-        child: cell,
+        child: InkResponse(
+          onTap: onTap,
+          containedInkWell: true,
+          highlightShape: BoxShape.rectangle,
+          customBorder: const StadiumBorder(),
+          overlayColor: WidgetStateProperty.resolveWith(
+            (states) => colors.navBarSelected.withValues(
+              alpha: states.contains(WidgetState.focused) ? 0.24 : 0.12,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  glyph,
+                  if (news)
+                    const Positioned(
+                      top: -AppSpacing.xs,
+                      right: -AppSpacing.xs,
+                      child: _NewsDot(),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              // The bar keeps its height: a larger text size gets the tooltip
+              // and the spoken name instead.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.2),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: color,
+                    fontSize: 11,
+                    height: 13 / 11,
+                    letterSpacing: 0,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The badge of a floating-bar cell: the count when the destination carries
-/// one (messages), the unread dot otherwise (activity). The bar is navy in
-/// both themes, so the badge reads the dark colour set.
-class _FloatingBadge extends StatelessWidget {
-  const _FloatingBadge({required this.destination});
-
-  final AppNavDestination destination;
+/// The unread dot of a cell; the cell speaks it.
+class _NewsDot extends StatelessWidget {
+  const _NewsDot();
 
   @override
-  Widget build(BuildContext context) {
-    final spoken = destination.badgeSemanticLabel ?? destination.badgeLabel;
-    final count = destination.badgeCount;
-    return Theme(
-      data: Theme.of(context).copyWith(extensions: const [AppColors.dark]),
-      child: count != null && count > 0
-          ? AppCountBadge(count: count, semanticsLabel: spoken, onNavy: true)
-          : AppUnreadDot(semanticsLabel: spoken, showRing: false),
-    );
-  }
+  Widget build(BuildContext context) => AppUnreadDot(
+    semanticsLabel: 'New',
+    color: AppPalette.phoneNavDot,
+    ringColor: context.appColors.navBarSurface,
+  );
 }

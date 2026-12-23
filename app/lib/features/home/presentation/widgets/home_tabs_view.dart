@@ -14,7 +14,8 @@ import 'home_top_bar.dart';
 /// The body of Home with pinned timelines: Following, then one
 /// [HomeListTab] per pinned tab, all fed by the [HomeTabsCubit] above.
 ///
-/// Uses a [NestedScrollView] with [HomeTopBar] + [HomeTabBar] in the header
+/// Uses a [NestedScrollView] with [HomeTopBar] and, with a pinned tab, a
+/// [HomeTabBar] in the header
 /// and a [TabBarView] in the body so users can swipe horizontally between
 /// Home tabs while the teal active indicator animates in sync. Pulling down
 /// refreshes the tab on screen ([NestedRefresh]: a tab's own indicator never
@@ -22,7 +23,12 @@ import 'home_top_bar.dart';
 class HomeTabsView extends StatefulWidget {
   const HomeTabsView({super.key, required this.following});
 
-  final Widget Function(BuildContext context, Widget tabBar, bool active)
+  /// The Following feed; `tabs` tells whether a tab bar stands over it.
+  final Widget Function(
+    BuildContext context, {
+    required bool active,
+    required bool tabs,
+  })
   following;
 
   @override
@@ -107,7 +113,7 @@ class _HomeTabsViewState extends State<HomeTabsView>
           )
           ..add(state.selectedKey);
         final selected = state.selectedKey;
-        final tabBar = HomeTabBar(controller: controller);
+        final tabs = state.tabs.isNotEmpty;
         return ShellFab(
           action: null,
           child: NestedRefresh(
@@ -117,9 +123,7 @@ class _HomeTabsViewState extends State<HomeTabsView>
               headerSliverBuilder: (context, _) {
                 final slivers = HomeTopBar.slivers(
                   context,
-                  phoneTitle: 'Posts',
-                  pinned: true,
-                  tabBar: tabBar,
+                  tabBar: tabs ? HomeTabBar(controller: controller) : null,
                 );
                 return [
                   if (slivers.length > 1)
@@ -141,8 +145,8 @@ class _HomeTabsViewState extends State<HomeTabsView>
                     index: 0,
                     child: widget.following(
                       context,
-                      tabBar,
-                      selected == kFollowingTabKey,
+                      active: selected == kFollowingTabKey,
+                      tabs: tabs,
                     ),
                   ),
                   for (final (i, tab) in state.tabs.indexed)
@@ -151,11 +155,7 @@ class _HomeTabsViewState extends State<HomeTabsView>
                       tabs: controller,
                       index: i + 1,
                       child: _visited.contains(tab.key)
-                          ? HomeListTab(
-                              tab: tab,
-                              active: tab.key == selected,
-                              includeTopBar: false,
-                            )
+                          ? HomeListTab(tab: tab, active: tab.key == selected)
                           : const PostListSkeleton(rows: 4),
                     ),
                 ],

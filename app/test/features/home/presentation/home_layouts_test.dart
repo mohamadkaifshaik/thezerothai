@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
@@ -9,6 +8,7 @@ import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_list_tab.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
@@ -275,9 +275,8 @@ void main() {
       );
       final feedKey = FeedKey.community(community.id);
       when(() => tabs.tabs).thenReturn([community]);
-      when(
-        () => tabs.isPinned(HomeTabKind.community, community.id),
-      ).thenReturn(true);
+      when(() => tabs.isPinned(HomeTabKind.community, community.id))
+          .thenReturn(true);
       when(() => timeline.sinceRefresh(feedKey)).thenReturn(null);
       when(() => timeline.sinceRefreshAttempt(feedKey)).thenReturn(null);
       final snapshot = TimelineSnapshot(
@@ -308,7 +307,8 @@ void main() {
   }
 
   group('the three looks', () {
-    testWidgets('phone: the DZEROTH wordmark, no Post button', (tester) async {
+    testWidgets('phone: logo and wordmark first, the avatar last, no Post '
+        'button', (tester) async {
       await open(tester, _sizes['phone']!);
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(
@@ -318,14 +318,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        tester
-            .widget<AppFloatingBottomBar>(find.byType(AppFloatingBottomBar))
-            .destinations
-            .first
-            .floatingSelectedColor,
-        AppPalette.phoneNavSelection,
-      );
+      final mark = tester.getRect(find.byType(DzMark));
+      final name = tester.getRect(find.text('DZEROTH'));
+      final avatar = tester.getRect(find.byType(AppAvatarButton));
+      expect(mark.left, 16);
+      expect(name.left, greaterThan(mark.right));
+      expect(avatar.left, greaterThan(name.left));
+      // The avatar itself ends 16 in; its tap target is wider.
+      expect(avatar.right - (48 - 36) / 2, 390 - 16);
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
       expect(find.text("What's your plan?"), findsNothing);

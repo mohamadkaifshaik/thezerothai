@@ -1,6 +1,4 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_notifications_button.dart';
-import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
@@ -316,21 +314,4 @@ void main() {
       await cubit.close();
     },
   );
-
-  testWidgets('HomeNotificationsButton shows unread badge', (tester) async {
-    final badgeCubit = UnreadBadgeCubit()..seed(5);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appLightTheme,
-        home: Scaffold(
-          body: BlocProvider<UnreadBadgeCubit>.value(
-            value: badgeCubit,
-            child: const HomeNotificationsButton(),
-          ),
-        ),
-      ),
-    );
-    expect(find.text('5'), findsOneWidget);
-    await badgeCubit.close();
-  });
 }

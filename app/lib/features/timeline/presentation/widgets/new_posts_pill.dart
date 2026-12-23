@@ -4,9 +4,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../bloc/timeline_state.dart';
 
-/// The "N new posts" pill a feed shows instead of inserting posts above what
+/// The "Show N new posts" button a feed shows instead of inserting posts above what
 /// the user is reading (section 7). Tap to show them. Up to three small author
-/// avatars (overlapping) sit between the arrow and the label.
+/// avatars (overlapping) lead it.
 ///
 /// Semantics: one button, "Show new posts" (the count is its value); a polite
 /// live region, so a screen reader announces it once, when it appears.
@@ -22,13 +22,17 @@ class NewPostsPill extends StatelessWidget {
   final VoidCallback onTap;
   final List<NewPostAuthor> authors;
 
-  static const double _avatarRadius = 10;
-  static const double _avatarStep = 14;
+  static const double _avatarRadius = 12;
+  static const double _avatarStep = 18;
+  static const double _ring = 2;
 
   @override
   Widget build(BuildContext context) {
     final label = count == 1 ? '1 new post' : '$count new posts';
     final shown = authors.take(kNewPostAvatarCount).toList();
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    const shape = StadiumBorder();
     return Semantics(
       button: true,
       liveRegion: true,
@@ -36,42 +40,75 @@ class NewPostsPill extends StatelessWidget {
       value: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: FilledButton(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, AppSpacing.minTapTarget),
-          shape: const StadiumBorder(),
+      child: DecoratedBox(
+        decoration: const ShapeDecoration(
+          shape: shape,
+          shadows: AppShadows.softRaised,
         ),
-        onPressed: onTap,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.arrow_upward, size: 18),
-            if (shown.isNotEmpty) ...[
-              const SizedBox(width: AppSpacing.xs),
-              SizedBox(
-                key: const ValueKey('new-posts-avatars'),
-                width: _avatarRadius * 2 + _avatarStep * (shown.length - 1),
-                height: _avatarRadius * 2,
-                child: Stack(
+        child: Material(
+          color: colors.tealTint,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTapTarget,
+              ),
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: shown.isEmpty ? AppSpacing.md : 10,
+                  end: AppSpacing.md,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.sm,
                   children: [
-                    for (var i = 0; i < shown.length; i++)
-                      Positioned(
-                        left: _avatarStep * i,
-                        child: AppAvatar(
-                          url: shown[i].avatarUrl,
-                          name: shown[i].name,
-                          radius: _avatarRadius,
-                          maxDecodePx: 64,
-                        ),
+                    if (shown.isNotEmpty) _faces(shown, colors.tealTint),
+                    Text(
+                      'Show $label',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.accentText,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(width: AppSpacing.xs),
-            Text(label),
-          ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  /// The authors' avatars, each over the one before with a ring of the
+  /// button's colour.
+  Widget _faces(List<NewPostAuthor> shown, Color ring) {
+    const face = 2 * (_avatarRadius + _ring);
+    return SizedBox(
+      key: const ValueKey('new-posts-avatars'),
+      width: face + _avatarStep * (shown.length - 1),
+      height: face,
+      child: Stack(
+        children: [
+          for (final (i, author) in shown.indexed)
+            Positioned(
+              left: _avatarStep * i,
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
+                child: Padding(
+                  padding: const EdgeInsets.all(_ring),
+                  child: AppAvatar(
+                    url: author.avatarUrl,
+                    name: author.name,
+                    radius: _avatarRadius,
+                    maxDecodePx: 64,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

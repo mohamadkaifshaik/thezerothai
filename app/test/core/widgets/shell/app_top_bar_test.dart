@@ -11,6 +11,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/helpers/contrast.dart';
@@ -377,24 +378,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('wordmark: draws DZEROTH centred in the wordmark style, '
-        'named by the title as the header', (tester) async {
+    AppTopBar brand(BuildContext context, {String? title = 'Home'}) =>
+        AppTopBar.of(
+          context,
+          title: title,
+          wordmark: true,
+          style: AppTopBarStyle.primary,
+        );
+
+    testWidgets('wordmark: logo and DZEROTH at the start, the avatar at the '
+        'end, named by the title as the header', (tester) async {
       final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Home', wordmark: true),
-        openDrawer: () {},
-      );
+      await pump(tester, bar: brand, openDrawer: () {});
 
       expect(find.text('Home'), findsNothing);
-      final text = tester.widget<Text>(find.text('DZEROTH'));
-      expect(text.style, AppTextStyles.wordmark(appLightTheme));
-      expect(text.style!.fontWeight, AppTypeTokens.wordmarkWeight);
+      final mark = tester.getRect(find.byType(DzMark));
+      final name = tester.getRect(find.text('DZEROTH'));
+      final avatar = tester.getRect(find.byType(AppAvatarButton));
+      expect(mark.left, AppHeaderTokens.visualInset);
+      expect(name.left, mark.right + 10);
+      expect(avatar.left, greaterThan(name.left));
       expect(
-        text.style!.fontVariations?.where((v) => v.axis == 'wght'),
-        anyOf(isNull, isEmpty),
+        tester.getRect(find.byType(AppAvatar)).right,
+        360 - AppHeaderTokens.visualInset,
       );
-      expect(tester.getCenter(find.text('DZEROTH')).dx, closeTo(180, 1));
       expect(
         tester.getSemantics(find.text('DZEROTH')),
         isSemantics(label: 'Home', isHeader: true),
@@ -406,10 +413,7 @@ void main() {
     testWidgets('wordmark without a title is left out of semantics (the '
         'screen has its own heading)', (tester) async {
       final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, wordmark: true),
-      );
+      await pump(tester, bar: (context) => brand(context, title: null));
 
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(find.bySemanticsLabel('DZEROTH'), findsNothing);
@@ -424,24 +428,16 @@ void main() {
     });
 
     testWidgets('wordmark fits at 360dp and text scale 2.0', (tester) async {
-      await pump(
-        tester,
-        bar: (context) => AppTopBar.of(context, title: 'Home', wordmark: true),
-        openDrawer: () {},
-        textScale: 2,
-      );
+      await pump(tester, bar: brand, openDrawer: () {}, textScale: 2);
 
       final paragraph = tester.renderObject<RenderParagraph>(
         find.text('DZEROTH'),
       );
       expect(paragraph.textScaler, const TextScaler.linear(2));
       expect(paragraph.didExceedMaxLines, isFalse);
-      expectInsideHorizontally(tester, find.text('DZEROTH'), 360);
       expect(
-        tester.getRect(find.text('DZEROTH')).left,
-        greaterThanOrEqualTo(
-          tester.getRect(find.byType(AppAvatarButton)).right,
-        ),
+        tester.getRect(find.text('DZEROTH')).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(AppAvatarButton)).left),
       );
       expectNoOverflow(tester);
     });
@@ -610,8 +606,12 @@ void main() {
       (tester, env) async {
         await pump(
           tester,
-          bar: (context) =>
-              AppTopBar.of(context, title: 'Home', wordmark: true),
+          bar: (context) => AppTopBar.of(
+            context,
+            title: 'Home',
+            wordmark: true,
+            style: AppTopBarStyle.primary,
+          ),
           openDrawer: () {},
           size: env.size,
           brightness: env.brightness,
@@ -691,7 +691,11 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpSliver(
         tester,
-        sliver: AppTopBar.sliver(title: 'Home', wordmark: true),
+        sliver: AppTopBar.sliver(
+          title: 'Home',
+          wordmark: true,
+          style: AppTopBarStyle.primary,
+        ),
       );
 
       expect(find.text('Home'), findsNothing);
@@ -699,7 +703,10 @@ void main() {
         tester.getSemantics(find.text('DZEROTH')),
         isSemantics(label: 'Home', isHeader: true),
       );
-      expect(tester.getCenter(find.text('DZEROTH')).dx, closeTo(180, 1));
+      expect(
+        tester.getRect(find.byType(DzMark)).left,
+        AppHeaderTokens.visualInset,
+      );
       handle.dispose();
     });
 

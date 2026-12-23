@@ -31,6 +31,7 @@ const _alerts = AppNavDestination(
   icon: Icons.notifications_none,
   selectedIcon: Icons.notifications,
   label: 'Notifications',
+  barLabel: 'Alerts',
 );
 const _messages = AppNavDestination(
   icon: Icons.mail_outline,
@@ -160,7 +161,9 @@ void main() {
         final handle = tester.ensureSemantics();
         await _pump(tester, width: width);
 
-        final cells = [for (final d in _five) _cell(tester, d.label)];
+        final cells = [
+          for (final d in _five) _cell(tester, d.barLabel ?? d.label),
+        ];
         for (final cell in cells) {
           expect(cell.width, closeTo(cells.first.width, 0.01));
           expect(cell.width, greaterThanOrEqualTo(48));
@@ -184,46 +187,15 @@ void main() {
   });
 
   group('selection', () {
-    testWidgets('the selected cell is the filled glyph in navBarSelected on a '
-        '12 % teal disc; the others are the outline in navBarUnselected', (
-      tester,
-    ) async {
+    testWidgets('the selected cell is the filled glyph in navBarSelected; '
+        'the others are the outline in navBarUnselected', (tester) async {
       await _pump(tester, selected: 2);
 
       final selected = tester.widget<Icon>(find.byIcon(Icons.event));
       expect(selected.color, AppColors.light.navBarSelected);
       expect(find.byIcon(Icons.event_outlined), findsNothing);
-      final disc = tester.widget<Container>(
-        find.ancestor(
-          of: find.byIcon(Icons.event),
-          matching: find.byType(Container),
-        ),
-      );
-      expect(
-        (disc.decoration! as ShapeDecoration).color,
-        // The artboards' tinted pill (was a 12 % teal disc).
-        AppFloatingBottomBar.activePill,
-      );
-      expectSize(
-        tester,
-        find.ancestor(
-          of: find.byIcon(Icons.event),
-          matching: find.byType(Container),
-        ),
-        width: AppSize.floatingNavItem,
-        height: AppSize.floatingNavItem,
-        tolerance: 0,
-      );
-
       final other = tester.widget<Icon>(find.byIcon(Icons.home_outlined));
       expect(other.color, AppColors.light.navBarUnselected);
-      final plain = tester.widget<Container>(
-        find.ancestor(
-          of: find.byIcon(Icons.home_outlined),
-          matching: find.byType(Container),
-        ),
-      );
-      expect((plain.decoration! as ShapeDecoration).color, isNull);
     });
 
     testWidgets('with no selection every glyph is the outline one', (
@@ -269,21 +241,21 @@ void main() {
     });
   });
 
-  group('icon-only', () {
+  group('names', () {
     for (final scale in [1.0, 2.0]) {
-      testWidgets('x$scale: no visible labels; a tooltip and the full '
-          'semantics label per cell', (tester) async {
+      testWidgets('x$scale: a short name in view, the full one in the '
+          'tooltip', (tester) async {
         final handle = tester.ensureSemantics();
         await _pump(tester, destinations: _two, textScale: scale, selected: 1);
 
-        expect(find.text('Home'), findsNothing);
-        expect(find.text('Notifications'), findsNothing);
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Alerts'), findsOneWidget);
         expect(find.byUiTooltip('Home'), findsOneWidget);
         expect(find.byUiTooltip('Notifications'), findsOneWidget);
         expect(
-          tester.getSemantics(find.bySemanticsLabel('Notifications')),
+          tester.getSemantics(find.bySemanticsLabel('Alerts')),
           isSemantics(
-            label: 'Notifications',
+            label: 'Alerts',
             isButton: true,
             isSelected: true,
             hasSelectedState: true,
@@ -330,77 +302,33 @@ void main() {
       label: 'Messages',
       badgeLabel: '3',
       badgeSemanticLabel: '3 unread conversations',
-      badgeCount: 3,
     );
 
     for (final brightness in Brightness.values) {
-      testWidgets('activity is the dot, messages the count, both readable on '
-          'navy in ${brightness.name}', (tester) async {
+      testWidgets('news is a red dot, no digits, readable on navy in '
+          '${brightness.name}', (tester) async {
         await _pump(
           tester,
           destinations: const [_home, unreadAlerts, unreadMessages],
           brightness: brightness,
         );
 
-        // Activity: the dot, no digits.
-        expect(find.byType(AppUnreadDot), findsOneWidget);
+        final dots = find.byType(AppUnreadDot);
+        expect(dots, findsNWidgets(2));
         expect(find.text('7'), findsNothing);
-        final dot = tester.widget<AppUnreadDot>(find.byType(AppUnreadDot));
-        // DzHome: a plain 8 dp dot on the bar, no ring.
-        expect(dot.showRing, isFalse);
+        expect(find.text('3'), findsNothing);
         expect(
-          tester.getSize(find.byType(AppUnreadDot)),
-          const Size.square(AppUnreadDot.size),
+          contrast(AppPalette.phoneNavDot, AppPalette.navy),
+          greaterThanOrEqualTo(3),
         );
-        final core = tester.widget<Container>(
-          find
-              .descendant(
-                of: find.byType(AppUnreadDot),
-                matching: find.byType(Container),
-              )
-              .last,
-        );
-        final coreColor = (core.decoration! as BoxDecoration).color!;
-        expect(coreColor, AppPalette.tealElectric);
-        expect(contrast(coreColor, AppPalette.navy), greaterThanOrEqualTo(3));
-
-        // Messages: the count, inverted for the navy pill.
-        final count = tester.widget<AppCountBadge>(find.byType(AppCountBadge));
-        expect(count.count, 3);
-        expect(count.onNavy, isTrue);
-        expect(find.text('3'), findsOneWidget);
-
-        // Both stay inside the pill.
         final pill = tester.getRect(_pill);
-        for (final badge in [
-          find.byType(AppUnreadDot),
-          find.byType(AppCountBadge),
-        ]) {
-          final rect = tester.getRect(badge);
+        for (var i = 0; i < 2; i++) {
+          final rect = tester.getRect(dots.at(i));
           expect(rect.top, greaterThanOrEqualTo(pill.top));
           expect(rect.bottom, lessThanOrEqualTo(pill.bottom));
         }
       });
     }
-
-    testWidgets('a count above the cap shows as 99+', (tester) async {
-      await _pump(
-        tester,
-        destinations: const [
-          _home,
-          AppNavDestination(
-            icon: Icons.mail_outline,
-            selectedIcon: Icons.mail,
-            label: 'Messages',
-            badgeLabel: '99+',
-            badgeSemanticLabel: '99+ unread conversations',
-            badgeCount: 100,
-          ),
-        ],
-      );
-
-      expect(find.text('99+'), findsOneWidget);
-    });
 
     testWidgets('the badge is spoken with the cell: "Messages, 3 unread '
         'conversations"', (tester) async {
@@ -425,7 +353,6 @@ void main() {
       await _pump(tester);
 
       expect(find.byType(AppUnreadDot), findsNothing);
-      expect(find.byType(AppCountBadge), findsNothing);
     });
   });
 
@@ -435,18 +362,13 @@ void main() {
           ' are AA', () {
         expect(colors.navBarSurface, AppPalette.navy);
         expect(colors.navBarUnselected, AppPalette.mutedOnDark);
-        // 7.15: the unselected glyph (>= 3).
+        // 7.15: the unselected glyph and its name (>= 4.5).
         expect(
           contrast(colors.navBarUnselected, colors.navBarSurface),
           closeTo(7.15, 0.05),
         );
         expect(
           contrast(colors.navBarSelected, colors.navBarSurface),
-          greaterThanOrEqualTo(4.5),
-        );
-        // The selected glyph sits on the tinted pill, not on bare navy.
-        expect(
-          contrast(colors.navBarSelected, AppFloatingBottomBar.activePill),
           greaterThanOrEqualTo(4.5),
         );
       });
@@ -515,7 +437,6 @@ void main() {
               label: 'Messages',
               badgeLabel: '99+',
               badgeSemanticLabel: '99+ unread conversations',
-              badgeCount: 100,
             ),
           ],
         );

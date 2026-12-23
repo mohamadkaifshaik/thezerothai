@@ -12,7 +12,6 @@ import '../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../core/widgets/states/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
@@ -40,12 +39,11 @@ import '../../../core/session/user_ids.dart';
 /// The Home timeline (section 7): the cached feed renders at
 /// once, then one throttled refresh with `since_token`; pull-to-refresh,
 /// resume and a 60 s foreground auto-refresh bring new posts behind an
-/// "N new posts" pill. With the posts flag off the Phase 0 placeholder stays.
+/// "Show N new posts" button. With the posts flag off the Phase 0 placeholder stays.
 ///
-/// With `lists` on, the tab bar also carries the user's
-/// pinned Lists: Following first and fixed, then the
-/// pinned tabs, then "+" for Manage pinned. With either off Home is the one
-/// Following feed and makes no Lists call.
+/// With `lists` on and something pinned, a tab bar carries Following, first
+/// and fixed, then the pinned Lists and communities. With `lists` off Home is
+/// the one Following feed and makes no Lists call.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -62,16 +60,9 @@ class HomeScreen extends StatelessWidget {
       return Scaffold(
         body: _FollowingFeed(
           viewerUserId: viewerUserId,
-          // One tab: custom list tabs arrive with the Lists wave.
-          tabBar: AppTabBar(
-            autoWidth: true,
-            style: AppTabBarStyle.primary,
-            semanticLabel: 'Home timelines',
-            selectedIndex: 0,
-            onChanged: (_) {},
-            tabs: const [AppTab(label: 'Following')],
-          ),
           active: true,
+          nested: false,
+          tabs: false,
         ),
       );
     }
@@ -84,13 +75,13 @@ class HomeScreen extends StatelessWidget {
       ),
       child: Scaffold(
         body: HomeTabsView(
-          following: (context, tabBar, active) => _FollowingFeed(
-            viewerUserId: viewerUserId,
-            tabBar: tabBar,
-            active: active,
-            showPinnedControl: true,
-            includeTopBar: false,
-          ),
+          following: (context, {required active, required tabs}) =>
+              _FollowingFeed(
+                viewerUserId: viewerUserId,
+                active: active,
+                nested: true,
+                tabs: tabs,
+              ),
         ),
       ),
     );
@@ -98,24 +89,25 @@ class HomeScreen extends StatelessWidget {
 }
 
 /// The Following tab: the chronological home feed with the opt-in card and
-/// "Who to follow" above it. [tabBar] is the tab row
-/// of its header; [active] is false while another Home tab is shown.
+/// "Who to follow" above it. [active] is false while another Home tab is
+/// shown.
 class _FollowingFeed extends StatelessWidget {
   const _FollowingFeed({
     required this.viewerUserId,
-    required this.tabBar,
     required this.active,
-    this.showPinnedControl = false,
-    this.includeTopBar = true,
+    required this.nested,
+    required this.tabs,
   });
 
-  /// The bar's round "Pinned timelines" button.
-  final bool showPinnedControl;
-  final bool includeTopBar;
-
   final String? viewerUserId;
-  final Widget tabBar;
   final bool active;
+
+  /// Inside [HomeTabsView], which draws the header; else the feed has its
+  /// own.
+  final bool nested;
+
+  /// A tab bar stands under the header.
+  final bool tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -174,27 +166,21 @@ class _FollowingFeed extends StatelessWidget {
         child: TimelineFeedView(
           viewerUserId: viewerUserId,
           active: active,
-          nested: !includeTopBar,
-          scrollViewKey: includeTopBar
-              ? null
-              : const PageStorageKey('home-following'),
+          nested: nested,
+          scrollViewKey: nested ? const PageStorageKey('home-following') : null,
           retapSignal: context.read<HomeRetapSignal?>(),
           homeReferenceStyle: true,
           // A Home page can be short (muted and blocked authors are dropped,
           // refill rounds are capped): follow the next page until the view
           // can scroll, or it stalls with nothing to scroll.
           fillViewport: true,
-          // Under the two header rows (top bar + tab bar).
-          newPostsPillTop: HomeTopBar.belowHeaders(context),
+          newPostsPillTop: HomeTopBar.newPostsTop(
+            context,
+            nested: nested,
+            tabs: tabs,
+          ),
           headerSlivers: [
-            if (includeTopBar)
-              ...HomeTopBar.slivers(
-                context,
-                phoneTitle: 'Posts',
-                // Pinned timelines exist only with the tabs (lists).
-                pinned: showPinnedControl,
-                tabBar: tabBar,
-              ),
+            if (!nested) ...HomeTopBar.slivers(context, tabBar: null),
             // No "What's your plan?" entry row (removed at the owner's
             // request, 2026-12-05): posting is the pencil button.
             // One opt-in card above the feed; hidden unless the

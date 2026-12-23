@@ -26,15 +26,15 @@ void main() {
         ),
       ),
     );
-    expect(find.text('4 new posts'), findsOneWidget);
+    expect(find.text('Show 4 new posts'), findsOneWidget);
     expect(find.byType(AppAvatar), findsNWidgets(3));
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byType(NewPostsPill));
     expect(taps, 1);
   });
 
   testWidgets('without authors there are no avatars', (tester) async {
     await tester.pumpWidget(_host(NewPostsPill(count: 1, onTap: () {})));
-    expect(find.text('1 new post'), findsOneWidget);
+    expect(find.text('Show 1 new post'), findsOneWidget);
     expect(find.byType(AppAvatar), findsNothing);
   });
 

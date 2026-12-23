@@ -26,7 +26,7 @@ import '../../theme/app_theme.dart';
 /// avatar button of the top bar (`AppTopBar`). Top to bottom: the account
 /// header (avatar, name, handle, the Following / Followers counts, an aqua
 /// corner glow), a grid of up to four tinted quick tiles (Articles, Lists,
-/// Communities, History), Profile and Follow requests, then the shell entries
+/// Communities, Saved), Profile, Rankings and Follow requests, then the shell entries
 /// (Creator Studio, Premium, Advertise, Calls) and Settings and Privacy (Sign
 /// out lives in Settings, not here). Type is plain: regular-weight row labels,
 /// medium tile labels, a semibold name. Plans is a primary destination (bar and rail), so it has no row here
@@ -90,6 +90,13 @@ class AppDrawer extends StatelessWidget {
           onTap: () =>
               _go(context, () => context.go(AppRouter.profilePath(handle))),
         ),
+      _DrawerRow(
+        key: const ValueKey('drawer-rankings'),
+        icon: Icons.emoji_events_outlined,
+        label: 'Rankings',
+        chevron: true,
+        onTap: () => _go(context, () => context.go(AppRouter.rankingsPath)),
+      ),
       // A protected account's requests (or any pending count). Needs
       // `graph`; never `private_accounts` for a protected caller (undo rule).
       if (showFollowRequests)
@@ -130,10 +137,8 @@ class AppDrawer extends StatelessWidget {
           children: [
             if (profile != null) _AccountHeader(profile: profile),
             if (tiles.isNotEmpty) _TileGrid(tiles: tiles),
-            if (accountRows.isNotEmpty) ...[
-              if (profile != null || tiles.isNotEmpty) divider(),
-              ...accountRows,
-            ],
+            if (profile != null || tiles.isNotEmpty) divider(),
+            ...accountRows,
             divider(),
             for (final entry in shellEntries)
               _DrawerRow(

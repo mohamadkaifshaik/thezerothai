@@ -351,6 +351,13 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       category: state.category,
                       onScopeChanged: cubit.setScope,
                       onCategoryChanged: cubit.setCategory,
+                      onBack:
+                          MediaQuery.sizeOf(context).width <
+                              AppBreakpoints.mobile
+                          ? () => context.canPop()
+                                ? context.pop()
+                                : context.go(AppRouter.homePath)
+                          : null,
                       onFilter: () => _openOptInSheet(context, viewer),
                       onShare: canShareBoard
                           ? (anchorCtx) {

@@ -6,15 +6,12 @@ import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 
 /// The Home tab bar with pinned timelines: Following first, then the
-/// pinned tabs in order. (Manage pinned opens from the Feed top bar:
-/// `PinnedTimelinesButton`.) A thin
-/// BLoC binding of [AppTabBar] (content-sized, scrolls when it overflows);
+/// pinned tabs in order. A thin BLoC binding of [AppTabBar] (content-sized, scrolls when it overflows);
 /// it reads the [HomeTabsCubit] above it and selects by tab key.
 class HomeTabBar extends StatelessWidget {
-  const HomeTabBar({super.key, this.community = false, this.controller});
+  const HomeTabBar({super.key, required this.controller});
 
-  final bool community;
-  final TabController? controller;
+  final TabController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +25,8 @@ class HomeTabBar extends StatelessWidget {
           semanticLabel: 'Home timelines',
           selectedIndex: state.selectedIndex,
           onChanged: (i) {
-            if (controller != null && i < controller!.length) {
-              controller!.animateTo(
+            if (i < controller.length) {
+              controller.animateTo(
                 i,
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
