@@ -16,6 +16,12 @@ abstract class AreaPickerState with _$AreaPickerState {
     @Default(AreaPickerLoad.loading) AreaPickerLoad load,
     @Default(<AreaEntry>[]) List<AreaEntry> areas,
     @Default('') String query,
+
+    /// The plans of each area by id; empty until known.
+    @Default(<String, AreaPlans>{}) Map<String, AreaPlans> counts,
+
+    /// The ticked area.
+    AreaRef? chosen,
     AppException? error,
   }) = _AreaPickerState;
 
@@ -27,9 +33,9 @@ abstract class AreaPickerState with _$AreaPickerState {
 
 /// The catalogue behind the picker, searched on the device.
 class AreaPickerCubit extends Cubit<AreaPickerState> {
-  AreaPickerCubit({required LocationRepository repository})
+  AreaPickerCubit({required LocationRepository repository, AreaRef? chosen})
     : _repository = repository,
-      super(const AreaPickerState());
+      super(AreaPickerState(chosen: chosen));
 
   final LocationRepository _repository;
 
@@ -44,6 +50,18 @@ class AreaPickerCubit extends Cubit<AreaPickerState> {
       emit(state.copyWith(load: AreaPickerLoad.failed, error: error));
     }
   }
+
+  /// How many plans each area has. The picker works without them.
+  Future<void> loadCounts() async {
+    try {
+      final counts = await _repository.planCounts();
+      if (!isClosed) emit(state.copyWith(counts: counts));
+    } on AppException {
+      // The rows stay without a number.
+    }
+  }
+
+  void choose(AreaRef area) => emit(state.copyWith(chosen: area));
 
   void search(String query) => emit(state.copyWith(query: query));
 }

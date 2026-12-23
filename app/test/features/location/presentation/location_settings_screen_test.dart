@@ -90,6 +90,8 @@ void main() {
 
       expect(find.text(kLocationSearchHint), findsOneWidget);
       await tester.tap(find.text(fakeAreaTwo.name));
+      await tester.pump();
+      await tester.tap(find.text('Use ${fakeAreaTwo.name}'));
       await tester.pumpAndSettle();
 
       expect(repo.calls, contains('set:${fakeAreaTwo.id}'));
@@ -110,6 +112,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(kLocationAdultTick), findsNothing);
       await tester.tap(find.text(locationAllOf(fakeCityBlr.name)));
+      await tester.pump();
+      await tester.tap(find.text('Use all of ${fakeCityBlr.name}'));
       await tester.pumpAndSettle();
       expect(repo.calls, contains('set:${fakeCityBlr.id}'));
       expect(repo.lastConsent, isNull);
@@ -127,6 +131,8 @@ void main() {
       await tester.tap(find.text(kLocationChooseArea));
       await tester.pumpAndSettle();
       await tester.tap(find.text(fakeAreaOne.name));
+      await tester.pump();
+      await tester.tap(find.text('Use ${fakeAreaOne.name}'));
       await tester.pumpAndSettle();
       await _reveal(tester, kLocationAdultTick);
       expect(find.text(kLocationAdultTick), findsOneWidget);

@@ -8,6 +8,7 @@ import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/location/data/area_catalog_cache.dart';
 import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart' as pbe;
@@ -73,9 +74,38 @@ void main() {
         ),
         pb.ClearAreaRequest() => pb.ClearAreaResponse(settings: _settings()),
         pb.ListAreasRequest() => listPages.removeAt(0),
+        beacons.ListAreaPlanCountsRequest() =>
+          beacons.ListAreaPlanCountsResponse(
+            counts: [
+              beacons.AreaPlanCount(
+                areaId: 'in.x',
+                count: beacons.NearbyCount(plans: 40),
+              ),
+              beacons.AreaPlanCount(
+                areaId: 'in.x.one',
+                count: beacons.NearbyCount(few: true),
+              ),
+            ],
+          ),
         _ => throw StateError('unexpected $input'),
       };
     });
+  });
+
+  test('planCounts: the plans of each area, "a few" without a number', () async {
+    final counts = await build().planCounts();
+    expect(counts.keys, ['in.x', 'in.x.one']);
+    expect(counts['in.x'], const AreaPlans(plans: 40));
+    expect(counts['in.x.one'], const AreaPlans.few());
+  });
+
+  test('planCounts: nothing is sent with location off', () async {
+    enabled = false;
+    await expectLater(
+      build().planCounts(),
+      throwsA(isA<FeatureDisabledException>()),
+    );
+    expect(requests, isEmpty);
   });
 
   test(

@@ -105,3 +105,24 @@ class AreaCatalog {
   final int version;
   final List<AreaEntry> areas;
 }
+
+/// How many public plans an area has: a number from five on, "a few" below.
+class AreaPlans {
+  const AreaPlans({required int this.plans});
+  const AreaPlans.few() : plans = null;
+
+  final int? plans;
+
+  /// The server rounds from twenty on.
+  String get label => switch (plans) {
+    null => 'A few plans',
+    final n when n >= 20 => 'About $n plans',
+    final n => '$n plans',
+  };
+
+  @override
+  bool operator ==(Object other) => other is AreaPlans && other.plans == plans;
+
+  @override
+  int get hashCode => plans.hashCode;
+}

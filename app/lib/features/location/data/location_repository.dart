@@ -7,6 +7,7 @@ import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_epoch.dart';
+import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../gen/dzeroth/location/v1/location.pb.dart' as pb;
 import '../../../gen/dzeroth/location/v1/location.pbenum.dart' as pbe;
 import '../domain/location_models.dart';
@@ -202,6 +203,22 @@ class LocationRepository {
     return _pendingCatalog = _loadCatalog().whenComplete(() {
       if (epoch == _epoch.value) _pendingCatalog = null;
     });
+  }
+
+  /// How many public plans each area has, by area id; one without plans is
+  /// left out. Up to ten minutes old, and the same for everyone.
+  Future<Map<String, AreaPlans>> planCounts() async {
+    final response = await _gate.run(
+      () => _apiClient.beacons.listAreaPlanCounts(
+        beacons.ListAreaPlanCountsRequest(),
+      ),
+    );
+    return {
+      for (final c in response.counts)
+        c.areaId: c.count.few
+            ? const AreaPlans.few()
+            : AreaPlans(plans: c.count.plans),
+    };
   }
 
   Future<AreaCatalog> _loadCatalog() async {
