@@ -145,6 +145,22 @@ const Notification$json = {
       '10': 'actors'
     },
     {'1': 'community_id', '3': 9, '4': 1, '5': 9, '10': 'communityId'},
+    {
+      '1': 'previous_start_at',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'previousStartAt'
+    },
+    {
+      '1': 'start_at',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'startAt'
+    },
   ],
 };
 
@@ -157,7 +173,9 @@ final $typed_data.Uint8List notificationDescriptor = $convert.base64Decode(
     'YXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdBIbCg'
     'liZWFjb25faWQYByABKAlSCGJlYWNvbklkEjkKBmFjdG9ycxgIIAMoCzIhLmR6ZXJvdGguY29t'
     'bW9uLnYxLkF1dGhvclNuYXBzaG90UgZhY3RvcnMSIQoMY29tbXVuaXR5X2lkGAkgASgJUgtjb2'
-    '1tdW5pdHlJZA==');
+    '1tdW5pdHlJZBJGChFwcmV2aW91c19zdGFydF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5U'
+    'aW1lc3RhbXBSD3ByZXZpb3VzU3RhcnRBdBI1CghzdGFydF9hdBgLIAEoCzIaLmdvb2dsZS5wcm'
+    '90b2J1Zi5UaW1lc3RhbXBSB3N0YXJ0QXQ=');
 
 @$core.Deprecated('Use listNotificationsRequestDescriptor instead')
 const ListNotificationsRequest$json = {

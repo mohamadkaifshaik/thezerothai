@@ -116,6 +116,7 @@ func TestUpdateBeacon_NotifiesAcceptedOnReschedule(t *testing.T) {
 		b.UpdatedAt = time.Date(2026, 11, 9, 13, 0, 0, 0, time.UTC)
 		return b
 	}
+	was := newEnv().openBeacon().StartAt.Add(-30 * time.Minute)
 	for _, tc := range []struct {
 		name      string
 		res       UpdateResult
@@ -123,6 +124,7 @@ func TestUpdateBeacon_NotifiesAcceptedOnReschedule(t *testing.T) {
 		want      int
 	}{
 		{"rescheduled with accepted people", UpdateResult{Outcome: Written, Beacon: updated(), Rescheduled: true, Accepted: []string{"p1", "p2"}}, nil, 1},
+		{"the start moved: the event carries both times", UpdateResult{Outcome: Written, Beacon: updated(), Rescheduled: true, PreviousStartAt: was, Accepted: []string{"p1"}}, nil, 1},
 		{"rescheduled, nobody accepted", UpdateResult{Outcome: Written, Beacon: updated(), Rescheduled: true}, nil, 0},
 		{"title only", UpdateResult{Outcome: Written, Beacon: updated(), Accepted: []string{"p1"}}, nil, 0},
 		{"replay", UpdateResult{Outcome: Replayed, Beacon: updated(), Rescheduled: true, Accepted: []string{"p1"}}, nil, 0},
@@ -145,6 +147,13 @@ func TestUpdateBeacon_NotifiesAcceptedOnReschedule(t *testing.T) {
 				ev := e.events.updated[0]
 				if ev.BeaconID != testBeaconID || ev.OrganiserUID != testOrganiser || len(ev.ParticipantUIDs) != len(tc.res.Accepted) || !ev.At.Equal(tc.res.Beacon.UpdatedAt) {
 					t.Fatalf("event = %+v", ev)
+				}
+				want := time.Time{} // duration or cost only: no times
+				if !tc.res.PreviousStartAt.IsZero() {
+					want = tc.res.Beacon.StartAt
+				}
+				if !ev.PreviousStartAt.Equal(tc.res.PreviousStartAt) || !ev.StartAt.Equal(want) {
+					t.Fatalf("event times = %v -> %v, want %v -> %v", ev.PreviousStartAt, ev.StartAt, tc.res.PreviousStartAt, want)
 				}
 			}
 		})

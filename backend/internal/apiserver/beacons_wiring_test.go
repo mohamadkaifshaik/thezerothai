@@ -170,13 +170,14 @@ func TestBeaconCancel_BypassesRecipientCap(t *testing.T) {
 // accepted means no event; an empty slot is a no-op.
 func TestBeaconNotifier_UpdatedChunks(t *testing.T) {
 	at := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	was, now := at.Add(time.Hour), at.Add(90*time.Minute)
 	for _, tc := range []struct{ n, wantEvents int }{{0, 0}, {1, 1}, {10, 1}, {11, 2}, {20, 2}} {
 		uids := make([]string, tc.n)
 		for i := range uids {
 			uids[i] = fmt.Sprintf("p%02d", i)
 		}
 		rec := &recordingEmitter{}
-		if err := (beaconNotifier{slot: &emitterSlot{em: rec}}).Updated(context.Background(), beacons.UpdateEvent{BeaconID: beaconNotifID, OrganiserUID: "uid-o", ParticipantUIDs: uids, At: at}); err != nil {
+		if err := (beaconNotifier{slot: &emitterSlot{em: rec}}).Updated(context.Background(), beacons.UpdateEvent{BeaconID: beaconNotifID, OrganiserUID: "uid-o", ParticipantUIDs: uids, At: at, PreviousStartAt: was, StartAt: now}); err != nil {
 			t.Fatalf("%d participants: %v", tc.n, err)
 		}
 		if len(rec.events) != tc.wantEvents {
@@ -184,6 +185,9 @@ func TestBeaconNotifier_UpdatedChunks(t *testing.T) {
 		}
 		var got []string
 		for _, e := range rec.events {
+			if !e.PreviousStartAt.Equal(was) || !e.StartAt.Equal(now) {
+				t.Errorf("%d participants: times = %v -> %v", tc.n, e.PreviousStartAt, e.StartAt)
+			}
 			if e.Type != notifications.TypeBeaconUpdated || e.ActorID != "uid-o" || e.BeaconID != beaconNotifID || e.PostID != "" || !e.At.Equal(at) {
 				t.Errorf("%d participants: event = %+v", tc.n, e)
 			}

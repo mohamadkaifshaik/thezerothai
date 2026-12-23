@@ -151,9 +151,24 @@ class NotificationRow extends StatelessWidget {
         title.isNotEmpty &&
         (type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED ||
             type == NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED);
+    final move =
+        planLeads &&
+            type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED &&
+            n.hasPreviousStartAt() &&
+            n.hasStartAt()
+        ? planMoveText(
+            n.previousStartAt.toDateTime().toLocal(),
+            n.startAt.toDateTime().toLocal(),
+            now: now.toLocal(),
+          )
+        : null;
     final others = n.actorCount - 1;
     final after = <_Words>[
-      if (planLeads)
+      if (planLeads && move != null) ...[
+        (' moved to ', bold: false),
+        (move.to, bold: true),
+        if (move.day.isNotEmpty) (move.day, bold: false),
+      ] else if (planLeads)
         type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED
             ? (' has changed', bold: false)
             : (' was cancelled', bold: false)
@@ -172,7 +187,13 @@ class NotificationRow extends StatelessWidget {
           (' ${_verb(type, many: others > 0)}', bold: false),
       ],
     ];
-    final detail = this.detail ?? _detailOf(plan) ?? subject?.text ?? '';
+    final detail =
+        this.detail ??
+        (move == null
+            ? _detailOf(plan)
+            : 'It was ${move.from}. ${_sentenceCase(planLineNote(plan!))}.') ??
+        subject?.text ??
+        '';
     // The tick of the person named, said after the name.
     final verified = planLeads
         ? null
@@ -300,6 +321,9 @@ class NotificationRow extends StatelessWidget {
       ),
     );
   }
+
+  static String _sentenceCase(String text) =>
+      text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
   /// When a plan is now, with the viewer's part in it.
   String? _detailOf(beacons.BeaconView? plan) {

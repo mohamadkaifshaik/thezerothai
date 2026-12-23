@@ -60,7 +60,19 @@ func TestBeaconUpdate_RescheduleNotifiesAcceptedOncePerEdit(t *testing.T) {
 		t.Fatalf("beacon after the move = start %v accepted %d", b.GetStartAt().AsTime(), b.GetAcceptedCount())
 	}
 	for _, p := range []testUser{p1, p2} {
-		waitForDoc(t, e.fs, "users/"+p.uid+"/notifications/"+updatedRowID(b))
+		path := "users/" + p.uid + "/notifications/" + updatedRowID(b)
+		waitForDoc(t, e.fs, path)
+		row, err := e.fs.Doc(path).Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The row says from when to when.
+		if got, _ := row.DataAt("startAt"); got == nil || !got.(time.Time).Equal(newStart) {
+			t.Errorf("row startAt = %v, want %v", got, newStart)
+		}
+		if _, err := row.DataAt("previousStartAt"); err != nil {
+			t.Errorf("row previousStartAt: %v", err)
+		}
 	}
 	// A replay of the same key returns the stored outcome and notifies nobody again.
 	if _, err := bc.UpdateBeacon(ctx, authed(org.token, move)); err != nil {

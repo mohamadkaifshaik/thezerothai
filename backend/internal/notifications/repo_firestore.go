@@ -121,6 +121,9 @@ type notificationDoc struct {
 	CommunityID string    `firestore:"communityId,omitempty"`
 	CreatedAt   time.Time `firestore:"createdAt"`
 	ExpireAt    time.Time `firestore:"expireAt"`
+	// PreviousStartAt and StartAt are set together on a beacon_updated row whose edit moved the start; absent otherwise.
+	PreviousStartAt *time.Time `firestore:"previousStartAt,omitempty"`
+	StartAt         *time.Time `firestore:"startAt,omitempty"`
 	// PushPending marks a row whose push reached no device for a retryable reason; the redelivery that settles the push
 	// deletes it (PushRetryStore). Absent on every other row.
 	PushPending bool `firestore:"pushPending,omitempty"`
@@ -140,11 +143,27 @@ type tokenIndexDoc struct {
 }
 
 func (d notificationDoc) toNotification(id string) Notification {
-	return Notification{
+	n := Notification{
 		ID: id, Type: Type(d.Type), PostID: d.PostID, BeaconID: d.BeaconID, CommunityID: d.CommunityID, CreatedAt: d.CreatedAt.UTC(), ActorIDs: d.ActorIDs, ActorCount: d.ActorCount,
 		Actor: Actor{UserID: d.Actor.UserID, Handle: d.Actor.Handle, DisplayName: d.Actor.DisplayName,
 			AvatarURL: d.Actor.AvatarURL, Verified: d.Actor.Verified},
 	}
+	if d.PreviousStartAt != nil && d.StartAt != nil {
+		n.PreviousStartAt, n.StartAt = d.PreviousStartAt.UTC(), d.StartAt.UTC()
+	}
+	return n
+}
+
+// toDoc is the stored form of a new row.
+func toDoc(n Notification) notificationDoc {
+	d := notificationDoc{
+		Type: string(n.Type), Actor: toActorDoc(n.Actor), ActorIDs: n.ActorIDs, ActorCount: max(n.ActorCount, len(n.ActorIDs)),
+		PostID: n.PostID, BeaconID: n.BeaconID, CommunityID: n.CommunityID, CreatedAt: n.CreatedAt, ExpireAt: n.CreatedAt.Add(TTL),
+	}
+	if !n.PreviousStartAt.IsZero() && !n.StartAt.IsZero() {
+		d.PreviousStartAt, d.StartAt = &n.PreviousStartAt, &n.StartAt
+	}
+	return d
 }
 
 func toActorDoc(a Actor) actorDoc {
@@ -165,11 +184,7 @@ func (r *FirestoreRepo) tokenRef(token string) *firestore.DocumentRef {
 
 // Create implements Repo.
 func (r *FirestoreRepo) Create(ctx context.Context, recipientUID string, n Notification) (bool, error) {
-	doc := notificationDoc{
-		Type: string(n.Type), Actor: toActorDoc(n.Actor), ActorIDs: n.ActorIDs, ActorCount: max(n.ActorCount, len(n.ActorIDs)),
-		PostID: n.PostID, BeaconID: n.BeaconID, CommunityID: n.CommunityID, CreatedAt: n.CreatedAt, ExpireAt: n.CreatedAt.Add(TTL),
-	}
-	_, err := r.notifications(recipientUID).Doc(n.ID).Create(ctx, doc)
+	_, err := r.notifications(recipientUID).Doc(n.ID).Create(ctx, toDoc(n))
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
 			return false, nil

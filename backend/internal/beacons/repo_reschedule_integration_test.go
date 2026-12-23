@@ -71,6 +71,9 @@ func TestRepo_RescheduleMovesEveryRow(t *testing.T) {
 	if err != nil || res.Outcome != Written || !res.Rescheduled {
 		t.Fatalf("reschedule = %+v, %v", res, err)
 	}
+	if !res.PreviousStartAt.Equal(e.b.StartAt) {
+		t.Fatalf("previous start = %v, want %v", res.PreviousStartAt, e.b.StartAt)
+	}
 	accepted := append([]string(nil), res.Accepted...)
 	sort.Strings(accepted)
 	if fmt.Sprint(accepted) != "[p1 p2]" {
@@ -137,7 +140,7 @@ func TestRepo_RescheduleRules(t *testing.T) {
 	t.Run("cost only", func(t *testing.T) {
 		cost := CostSplitEvenly
 		res, err := e.update("org-r3", "integration-key-rs21", UpdateParams{Cost: &cost, MaxEditRows: MaxEditRows})
-		if err != nil || !res.Rescheduled || res.Beacon.Cost != CostSplitEvenly || len(res.Accepted) != 2 {
+		if err != nil || !res.Rescheduled || res.Beacon.Cost != CostSplitEvenly || len(res.Accepted) != 2 || !res.PreviousStartAt.IsZero() {
 			t.Fatalf("cost = %+v, %v", res, err)
 		}
 		if got := e.docTime(t, "beacons/"+e.b.ID+"/beaconParticipants/p1", "expireAt"); !got.Equal(e.b.ExpireAt) {
