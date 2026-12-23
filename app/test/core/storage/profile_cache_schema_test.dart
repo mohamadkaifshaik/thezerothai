@@ -21,6 +21,7 @@ void main() {
             cachedAtSeconds: cachedAt.millisecondsSinceEpoch ~/ 1000,
           ),
         );
+        raw.execute(kLegacyDraftsTableSql);
         raw.execute('PRAGMA user_version = 12');
       },
     );

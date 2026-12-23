@@ -4,6 +4,8 @@ import 'package:dzeroth/features/engagement/data/post_history_repository.dart';
 import 'package:dzeroth/features/engagement/domain/bookmark_history_feature_flag.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fixtures/legacy_profile_cache.dart';
+
 void main() {
   test('migrates a v13 database forward, keeping rows and adding post '
       'history', () async {
@@ -15,6 +17,7 @@ void main() {
             PRIMARY KEY (setting_key)
           )''');
         raw.execute("INSERT INTO app_setting_entries VALUES ('theme', 'dark')");
+        raw.execute(kLegacyDraftsTableSql);
         raw.execute('PRAGMA user_version = 13');
       },
     );
@@ -23,7 +26,7 @@ void main() {
 
     expect(await db.readSetting('theme'), 'dark');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 17);
+    expect(version.read<int>('user_version'), 18);
 
     final repo = PostHistoryRepository(db);
     await repo.recordOpen(uid: 'u1', postId: 'p1');

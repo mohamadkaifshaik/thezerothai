@@ -287,6 +287,16 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a row says that a plan is attached', (tester) async {
+      drafts.rows.add(
+        draft('0000000000000009', 'Weekend loop', minutesAgo: 90).copyWith(
+          plan: const DraftPlan(id: '1234567890123456789', title: 'Ride'),
+        ),
+      );
+      await open(tester);
+      expect(find.text('Edited 1h ago, plan attached'), findsOneWidget);
+    });
+
     testWidgets('tapping a row opens the composer on that draft id', (
       tester,
     ) async {

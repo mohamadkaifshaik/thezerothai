@@ -27,3 +27,21 @@ String legacyProfileCacheRowSql({required int cachedAtSeconds}) =>
     'is_private, verified, followers_count, following_count, posts_count, '
     "cached_at) VALUES ('u1', 'alice', 'Alice A', 'hi', 1, 1, 10, 20, 30, "
     '$cachedAtSeconds)';
+
+/// The drafts table as versions 12 to 17 had it. Every device from version 9
+/// on has one, so a fixture of those versions needs it: version 18 adds a
+/// column to it.
+const kLegacyDraftsTableSql = '''
+  CREATE TABLE composer_draft_entries (
+    draft_id TEXT NOT NULL, uid TEXT NOT NULL,
+    draft_text TEXT NOT NULL,
+    poll_json TEXT NOT NULL DEFAULT '',
+    reply_policy TEXT NOT NULL DEFAULT 'everyone',
+    paid_partnership INTEGER NOT NULL DEFAULT 0,
+    made_with_ai INTEGER NOT NULL DEFAULT 0,
+    community_id TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    send_key TEXT NULL, send_kind TEXT NULL,
+    send_publish_at INTEGER NULL, send_started_at INTEGER NULL,
+    PRIMARY KEY (uid, draft_id)
+  )''';

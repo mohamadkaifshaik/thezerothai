@@ -34,12 +34,16 @@ class DraftRow extends StatelessWidget {
     final age = now.difference(draft.updatedAt);
     final fullAge = formatRelativeTimeSpoken(draft.updatedAt, now);
     final on = age.inDays >= 7 ? 'on ' : '';
-    final poll = draft.poll == null ? '' : ', with a poll';
+    final extra = draft.poll != null
+        ? ', with a poll'
+        : draft.plan != null
+        ? ', plan attached'
+        : '';
     return UnsentRow(
       text: text.isEmpty ? 'No text' : text,
       icon: Icons.edit_outlined,
-      when: 'Edited $on${_displayAge(age, fullAge)}$poll',
-      spokenWhen: 'Edited $on$fullAge$poll',
+      when: 'Edited $on${_displayAge(age, fullAge)}$extra',
+      spokenWhen: 'Edited $on$fullAge$extra',
       selected: editing ? selected : null,
       onTap: onTap,
       menu: UnsentMenu(items: [('Edit', onTap), ('Delete', onDelete)]),

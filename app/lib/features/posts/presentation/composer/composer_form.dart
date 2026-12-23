@@ -20,7 +20,7 @@ mixin _ComposerForm on _ComposerHost {
         communityChoices: state.communityChoices,
         audienceNotice: state.audienceNotice,
         sessionEnded: state.sessionEnded,
-        beaconId: state.beaconId,
+        plan: state.plan,
       ),
     );
   }
@@ -34,6 +34,18 @@ mixin _ComposerForm on _ComposerHost {
     final r = rules;
     if (!r.showPoll || r.poll != ComposerBlock.none) return;
     emit(state.copyWith(poll: newDraftPoll(), clearError: true));
+  }
+
+  /// Shares [plan] on the post, in place of another. Ignored when the rules
+  /// offer no plan now. A community's plan goes to its own community.
+  void planAdded(DraftPlan plan) {
+    if (state.isSubmitting) return;
+    final r = rules;
+    if (!r.showPlan || r.plan != ComposerBlock.none) return;
+    emit(state.copyWith(plan: plan, clearError: true));
+    if (plan.communityId.isEmpty) return;
+    _pendingCommunityId = plan.communityId;
+    _resolvePendingCommunity();
   }
 
   /// "Remove poll": back to a plain post. Always allowed unless sending.
@@ -201,7 +213,15 @@ mixin _ComposerForm on _ComposerHost {
     }
     // An explicit choice settles what an unmatched draft id was waiting for.
     _pendingCommunityId = '';
-    emit(state.copyWith(audience: audience, clearError: true));
+    // The server takes a community's plan only in a post to that community.
+    final home = state.plan?.communityId ?? '';
+    emit(
+      state.copyWith(
+        audience: audience,
+        clearPlan: home.isNotEmpty && home != audience.communityId,
+        clearError: true,
+      ),
+    );
   }
 
   /// Reads the caller's communities for the picker: the session cache when it

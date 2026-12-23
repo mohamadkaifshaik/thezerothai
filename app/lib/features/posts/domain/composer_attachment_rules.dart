@@ -37,6 +37,12 @@ enum ComposerBlock {
     _ => 'Add poll',
   };
 
+  String get planTooltip => switch (this) {
+    hasPoll => "A plan can't go with a poll",
+    scheduled => "A post with a plan can't be scheduled",
+    _ => 'Add a plan',
+  };
+
   String get gifTooltip => switch (this) {
     hasPoll => "Polls can't have a GIF",
     scheduled => "GIFs can't be scheduled",
@@ -87,6 +93,7 @@ class ComposerAttachmentRules {
     this.scheduled = false,
     this.inCommunity = false,
     this.hasPlan = false,
+    this.flagPlan = false,
   });
 
   final bool flagPolls;
@@ -107,8 +114,14 @@ class ComposerAttachmentRules {
   /// A plan is attached to the post.
   final bool hasPlan;
 
+  /// Plans may be shared on posts (`beacons` and `post_beacon_embed`).
+  final bool flagPlan;
+
   /// The Poll button exists at all.
   bool get showPoll => flagPolls && engagementOn && !isReply && !isQuote;
+
+  /// The Plan button exists at all: a plan rides on a root post.
+  bool get showPlan => flagPlan && !isReply && !isQuote;
 
   /// The GIF button exists at all.
   bool get showGif => flagGif && mediaOn;
@@ -131,6 +144,14 @@ class ComposerAttachmentRules {
     if (hasPoll) return ComposerBlock.hasPoll;
     if (hasPhotos) return ComposerBlock.hasPhotos;
     if (hasGif) return ComposerBlock.hasGif; // one GIF per post
+    if (scheduled) return ComposerBlock.scheduled;
+    return ComposerBlock.none;
+  }
+
+  /// A plan excludes a poll and a schedule, as they exclude it. With one
+  /// attached the button stays on, to choose another.
+  ComposerBlock get plan {
+    if (hasPoll) return ComposerBlock.hasPoll;
     if (scheduled) return ComposerBlock.scheduled;
     return ComposerBlock.none;
   }
