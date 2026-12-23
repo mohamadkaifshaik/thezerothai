@@ -1,5 +1,5 @@
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_detail_phone.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_summary.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,12 +37,12 @@ void main() {
         textScale: env?.textScale ?? 1,
       );
 
-  group('plan summary', () {
+  group('the plan page', () {
     for (final (brand, subscriber, kind) in kTickCases) {
       testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
         await pumpIn(
           tester,
-          PlanSummary(
+          PlanOverview(
             beacon: plan(brand: brand, subscriber: subscriber),
           ),
           null,
@@ -57,40 +57,17 @@ void main() {
     ) async {
       await pumpIn(
         tester,
-        PlanSummary(
+        PlanOverview(
           beacon: plan(name: _long, subscriber: true),
-          organiserTrailing: OutlinedButton(
+          organiserAction: AppPillButton(
+            label: 'Edit',
+            compact: true,
+            variant: AppButtonVariant.outline,
             onPressed: () {},
-            child: const Text('Edit'),
           ),
         ),
         env,
       );
-      expectNoOverflow(tester);
-      expectTickAfterName(tester, find.text(_long), env.size.width);
-    }, textScales: kMatrixTextScalesLarge);
-  });
-
-  group('phone plan detail', () {
-    Widget detail(pb.Beacon beacon) =>
-        PlanDetailPhone(beacon: beacon, faces: const [], showGoingNote: false);
-
-    for (final (brand, subscriber, kind) in kTickCases) {
-      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
-        await pumpIn(
-          tester,
-          detail(plan(brand: brand, subscriber: subscriber)),
-          null,
-        );
-        expect(shownTick(tester), kind);
-      });
-    }
-
-    forEachThemeAndWidth('a long name wraps beside the tick', (
-      tester,
-      env,
-    ) async {
-      await pumpIn(tester, detail(plan(name: _long, brand: true)), env);
       expectNoOverflow(tester);
       expectTickAfterName(tester, find.text(_long), env.size.width);
     }, textScales: kMatrixTextScalesLarge);

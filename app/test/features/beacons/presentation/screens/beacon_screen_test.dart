@@ -1,4 +1,3 @@
-import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -105,13 +104,13 @@ void main() {
           find.text('Cancel plan'),
           tc.cancel ? findsOneWidget : findsNothing,
         );
-        expect(find.text('1 of 3 open'), findsOneWidget);
+        expect(find.textContaining(' of 4'), findsOneWidget);
         expect(find.text('Bring a book'), findsOneWidget);
         expect(find.text('Hall'), findsOneWidget);
         expect(find.text('Orla'), findsOneWidget);
         expect(find.textContaining('Free'), findsOneWidget);
         expect(find.textContaining('Quiet'), findsOneWidget);
-        expect(find.text(formatWeekday(start)), findsOneWidget);
+        expect(find.byKey(const ValueKey('plan-when')), findsOneWidget);
       });
     }
   });
@@ -136,6 +135,8 @@ void main() {
     server.public.add(beaconView(startAt: start, canManage: true));
     await open(tester);
 
+    await tester.ensureVisible(find.text('Cancel plan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
     expect(find.text('Cancel this plan?'), findsOneWidget);
@@ -147,6 +148,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.receivedKeys, isEmpty);
 
+    await tester.ensureVisible(find.text('Cancel plan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan').last);
@@ -162,6 +165,8 @@ void main() {
     await open(tester);
     server.refusals.add(StateConflictException('ended'));
 
+    await tester.ensureVisible(find.text('Cancel plan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel plan'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(AppPillButton, 'Cancel plan').last);
@@ -196,7 +201,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    // The organiser's page also reads the first faces going (ACCEPTED, 3).
+    // The organiser's page also reads the first faces going (ACCEPTED).
     expect(server.calls, ['get', 'get', 'people:accepted']);
   });
 }

@@ -3,6 +3,8 @@ import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacon_detail_cubit.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacon_detail_state.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart'
+    show AuthorSnapshot;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -30,7 +32,7 @@ void main() {
       () => beacons.listParticipants(
         beaconId: _bid,
         filter: pb.ParticipantFilter.PARTICIPANT_FILTER_ACCEPTED,
-        limit: 3,
+        limit: 7,
       ),
     ).thenAnswer(
       (_) async => ParticipantsPage(participants: const [], nextPageToken: ''),
@@ -50,6 +52,23 @@ void main() {
     await cubit.load();
     expect(cubit.state.status, BeaconDetailStatus.error);
     expect(cubit.state.error, isA<NotFoundException>());
+  });
+
+  test("open also reads the organiser's plans; load, for a join elsewhere, "
+      'does not', () async {
+    when(() => beacons.getBeacon(_bid)).thenAnswer(
+      (_) async => _view()..beacon.organiser = AuthorSnapshot(userId: 'org'),
+    );
+    when(() => beacons.listHosted('org'))
+        .thenAnswer((_) async => const HostedPlans(views: [], hosted: 14));
+    final cubit = BeaconDetailCubit(repository: beacons, beaconId: _bid);
+
+    await cubit.load();
+    verifyNever(() => beacons.listHosted(any()));
+    expect(cubit.state.hosted, isNull);
+
+    await cubit.open();
+    expect(cubit.state.hosted?.hosted, 14);
   });
 
   test(

@@ -105,10 +105,6 @@ String planSpotsText(pb.Beacon b) => switch (b.openSpots - b.acceptedCount) {
   final left => '$left spots left',
 };
 
-/// `2 of 3 seats taken`.
-String beaconSeatsText(pb.Beacon b) =>
-    '${b.acceptedCount} of ${b.openSpots} seats taken';
-
 String statusLabel(pb.BeaconStatus s) => switch (s) {
   pb.BeaconStatus.BEACON_STATUS_OPEN => 'Open',
   pb.BeaconStatus.BEACON_STATUS_FULL => 'Full',

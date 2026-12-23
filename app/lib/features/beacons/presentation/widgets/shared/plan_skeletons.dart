@@ -96,8 +96,8 @@ class _PlanCardSkeleton extends StatelessWidget {
   }
 }
 
-/// PlanDetail's loading state: a navy-card-shaped hero block (eyebrow, title,
-/// fact lines) and the organiser row, announced once as [semanticsLabel].
+/// The plan page while it loads: the drawing, the lines under it and the
+/// cards, announced once as [semanticsLabel].
 class PlanDetailSkeleton extends StatelessWidget {
   const PlanDetailSkeleton({super.key, this.semanticsLabel = 'Loading plan'});
 
@@ -105,41 +105,37 @@ class PlanDetailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final block = context.appColors.hairline;
     return AppSkeletonScope(
       semanticsLabel: semanticsLabel,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
+            ColoredBox(
               key: kPlanHeroSkeletonKey,
-              decoration: BoxDecoration(
-                color: context.appColors.hairline,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Bar(0.3, AppSpacing.sm + AppSpacing.xs),
-                    SizedBox(height: AppSpacing.md),
-                    _Bar(0.8, AppSpacing.xl),
-                    SizedBox(height: AppSpacing.md),
-                    _Bar(0.6, AppSpacing.md),
-                    SizedBox(height: AppSpacing.sm),
-                    _Bar(0.5, AppSpacing.md),
-                    SizedBox(height: AppSpacing.sm),
-                    _Bar(0.4, AppSpacing.md),
-                  ],
-                ),
-              ),
+              color: block,
+              child: const SizedBox(height: 180),
             ),
-            const SizedBox(height: AppSpacing.md),
-            const AppSkeletonRow(
-              avatarSize: AppSpacing.xl + AppSpacing.sm,
-              barWidths: [0.4, 0.25],
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpacing.md,
+                children: [
+                  const _Bar(0.4, AppSpacing.md),
+                  const _Bar(0.7, AppSpacing.xl),
+                  for (final height in [104.0, 80.0, 180.0])
+                    Container(
+                      height: height,
+                      decoration: BoxDecoration(
+                        color: block,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ),

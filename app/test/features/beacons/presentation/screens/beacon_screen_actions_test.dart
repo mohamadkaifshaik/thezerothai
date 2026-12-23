@@ -144,10 +144,10 @@ void main() {
       expect(find.text('You’re going'), findsOneWidget);
       expect(find.text('Leave plan'), findsOneWidget);
       // Going participants may see who else is going (ListParticipants).
-      expect(find.text('Going · 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-people-card')), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Cancel plan'), findsNothing);
-      await tester.tap(find.text('Going · 2'));
+      await tester.tap(find.byKey(const ValueKey('plan-people-card')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/$kBeaconIdA/people');
     });
@@ -157,11 +157,11 @@ void main() {
     ) async {
       server.public.add(view(canManage: true));
       final router = await open(tester);
-      expect(find.text('Going · 2'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-people-card')), findsOneWidget);
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Cancel plan'), findsOneWidget);
       expect(find.text('Ask to join'), findsNothing);
-      await tester.tap(find.text('Going · 2'));
+      await tester.tap(find.byKey(const ValueKey('plan-people-card')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/$kBeaconIdA/people');
       router.pop();
@@ -273,7 +273,7 @@ void main() {
 
     expect(server.calls.where((c) => c == 'leave'), hasLength(1));
     expect(find.text('You’re going'), findsNothing);
-    expect(find.text('3 of 3 open'), findsOneWidget);
+    expect(find.text('3 spots left of 4'), findsOneWidget);
   });
 
   group('the menu and Message', () {

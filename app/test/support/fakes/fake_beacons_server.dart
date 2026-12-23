@@ -230,6 +230,16 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
     return _page(mine, limit, pageToken);
   }
 
+  /// What [listHosted] answers; null fails it. It is no part of [calls].
+  HostedPlans? hosted = const HostedPlans(views: []);
+  final List<String> hostedAsked = [];
+
+  @override
+  Future<HostedPlans> listHosted(String userId, {bool past = false}) async {
+    hostedAsked.add(userId);
+    return hosted ?? (throw const NotFoundException('hosted'));
+  }
+
   @override
   Future<pb.BeaconView> getBeacon(String beaconId) async {
     if (holdGet case final hold?) await hold.future;

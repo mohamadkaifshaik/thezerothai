@@ -43,7 +43,7 @@ void main() {
       () => beacons.listParticipants(
         beaconId: _bid,
         filter: pb.ParticipantFilter.PARTICIPANT_FILTER_ACCEPTED,
-        limit: 3,
+        limit: 7,
       ),
     ).thenAnswer(
       (_) async => ParticipantsPage(participants: const [], nextPageToken: ''),

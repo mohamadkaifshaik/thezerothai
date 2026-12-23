@@ -13,7 +13,7 @@ import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_summary.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_tips.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/moderation/domain/reports_feature_flag.dart';
@@ -164,46 +164,52 @@ void main() {
       expect(find.byType(BeaconRow), findsWidgets);
     });
 
-    testWidgets('Edit from a plan: no Preview action and no cancel box while it '
-        'loads, both once it has', (tester) async {
-      final rig = PlansTabletRig();
-      _organise(rig);
-      await rig.pump(
-        tester,
-        location: AppRouter.planPath(kBeaconIdA),
-        realForms: true,
-      );
-      final hold = rig.server.holdGet = Completer<void>();
-      await tester.tap(find.widgetWithText(AppPillButton, 'Edit'));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Loading plan'), findsOneWidget);
-      expect(_previewAction, findsNothing);
-      expect(_cancelCard, findsNothing);
+    testWidgets(
+      'Edit from a plan: no Preview action and no cancel box while it '
+      'loads, both once it has',
+      (tester) async {
+        final rig = PlansTabletRig();
+        _organise(rig);
+        await rig.pump(
+          tester,
+          location: AppRouter.planPath(kBeaconIdA),
+          realForms: true,
+        );
+        final hold = rig.server.holdGet = Completer<void>();
+        await tester.tap(find.widgetWithText(AppPillButton, 'Edit'));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Loading plan'), findsOneWidget);
+        expect(_previewAction, findsNothing);
+        expect(_cancelCard, findsNothing);
 
-      hold.complete();
-      await tester.pumpAndSettle();
-      expect(_previewAction, findsOneWidget);
-      expect(_cancelCard, findsOneWidget);
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(_previewAction, findsOneWidget);
+        expect(_cancelCard, findsOneWidget);
 
-      rig.router.pop();
-      await tester.pumpAndSettle();
-      expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
-    });
+        rig.router.pop();
+        await tester.pumpAndSettle();
+        expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
+      },
+    );
 
-    testWidgets('a failed load: no preview and no cancel box over the error, both '
-        'after Retry', (tester) async {
-      final rig = PlansTabletRig();
-      rig.server.refusals.add(const NetworkException('down'));
-      await rig.pump(tester, location: _editPath, realForms: true);
-      expect(find.text('Retry'), findsOneWidget);
-      expect(_previewAction, findsNothing);
-      expect(_cancelCard, findsNothing);
+    testWidgets(
+      'a failed load: no preview and no cancel box over the error, both '
+      'after Retry',
+      (tester) async {
+        final rig = PlansTabletRig();
+        rig.server.refusals.add(const NetworkException('down'));
+        await rig.pump(tester, location: _editPath, realForms: true);
+        expect(find.text('Retry'), findsOneWidget);
+        expect(_previewAction, findsNothing);
+        expect(_cancelCard, findsNothing);
 
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
-      expect(_previewAction, findsOneWidget);
-      expect(_cancelCard, findsOneWidget);
-    });
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(_previewAction, findsOneWidget);
+        expect(_cancelCard, findsOneWidget);
+      },
+    );
 
     testWidgets('a plan that does not exist: nothing over not-found', (
       tester,
@@ -241,7 +247,7 @@ void main() {
       await _peek(tester, () async {
         expect(_inDialogPreview(find.text(kPlanPreviewUntitled)), findsOne);
         expect(_inDialogPreview(find.text(kPlanPreviewNoVenue)), findsOne);
-        expect(_inDialogPreview(find.text('0 of 3 seats taken')), findsOne);
+        expect(_inDialogPreview(find.text('3 spots left of 4')), findsOne);
         expect(_inDialogPreview(find.text('Alice A')), findsOneWidget);
         expect(_inDialogPreview(find.text('Organiser')), findsOneWidget);
         // No details yet: nothing drawn for them.
@@ -282,9 +288,7 @@ void main() {
       await _peek(tester, () async {
         expect(
           _inDialogPreview(
-            find.text(
-              '${label('Pick a date')} at ${label('Pick a time')} · 60 min',
-            ),
+            find.text('${label('Pick a date')} at ${label('Pick a time')}'),
           ),
           findsOneWidget,
         );
@@ -292,25 +296,22 @@ void main() {
 
       await choosePlan(tester, 'Length', '1 hr 30 min');
       await _peek(tester, () async {
-        expect(
-          _inDialogPreview(find.textContaining(RegExp(r' · 90 min$'))),
-          findsOneWidget,
-        );
+        expect(_inDialogPreview(find.text('1 hr 30 min')), findsOneWidget);
       });
 
       await _tapInForm(tester, find.byUiTooltip('More spots'));
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('0 of 4 seats taken')), findsOne);
+        expect(_inDialogPreview(find.text('4 spots left of 5')), findsOne);
       });
 
       await choosePlan(tester, 'Cost', 'Split evenly');
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('Cost: Split evenly')), findsOne);
+        expect(_inDialogPreview(find.text('Split evenly')), findsOne);
       });
 
       await choosePlan(tester, 'Chat', 'Open to chat');
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('Chat: Open to chat')), findsOne);
+        expect(_inDialogPreview(find.text('Open to chat')), findsOne);
       });
       expect(rig.server.calls, isEmpty);
     });
@@ -376,7 +377,7 @@ void main() {
         realForms: true,
       );
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('2 of 3 seats taken')), findsOne);
+        expect(_inDialogPreview(find.text('1 spot left of 4')), findsOne);
         expect(_inDialogPreview(find.text('Full')), findsNothing);
         expect(_inDialogPreview(find.text('Orla')), findsOneWidget);
       });
@@ -391,12 +392,12 @@ void main() {
 
       await _tapInForm(tester, find.byUiTooltip('Fewer spots'));
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('2 of 2 seats taken')), findsOne);
+        expect(_inDialogPreview(find.text('Full of 3')), findsOne);
         expect(_inDialogPreview(find.text('Full')), findsOneWidget);
       });
       await _tapInForm(tester, find.byUiTooltip('More spots'));
       await _peek(tester, () async {
-        expect(_inDialogPreview(find.text('2 of 3 seats taken')), findsOne);
+        expect(_inDialogPreview(find.text('1 spot left of 4')), findsOne);
         expect(_inDialogPreview(find.text('Full')), findsNothing);
       });
       expect(rig.server.calls, ['get']);
@@ -440,9 +441,7 @@ void main() {
       await _peek(tester, () async {
         expect(
           _inDialogPreview(
-            find.text(
-              '${label('Pick a date')} at ${label('Pick a time')} · 60 min',
-            ),
+            find.text('${label('Pick a date')} at ${label('Pick a time')}'),
           ),
           findsOneWidget,
         );
@@ -450,15 +449,12 @@ void main() {
 
       await choosePlan(tester, 'Length', '2 hr');
       await _peek(tester, () async {
-        expect(
-          _inDialogPreview(find.textContaining(RegExp(r' · 120 min$'))),
-          findsOneWidget,
-        );
+        expect(_inDialogPreview(find.text('2 hr')), findsOneWidget);
       });
       await choosePlan(tester, 'Cost', 'Everyone pays their own');
       await _peek(tester, () async {
         expect(
-          _inDialogPreview(find.text('Cost: Everyone pays their own')),
+          _inDialogPreview(find.text('Everyone pays their own')),
           findsOneWidget,
         );
       });
@@ -561,7 +557,7 @@ void main() {
       final page = find.byType(BeaconScreen);
       expect(page, findsOneWidget);
       Finder inPage(Finder f) => find.descendant(of: page, matching: f);
-      expect(inPage(find.byType(PlanSummary)), findsOneWidget);
+      expect(inPage(find.byType(PlanOverview)), findsOneWidget);
       expect(style(inPage(find.text('Board games'))), previewTitle);
       expect(style(inPage(find.text('Library hall'))), previewVenue);
       expect(style(inPage(find.text(kMeetingPointNote))), previewNote);
@@ -601,7 +597,7 @@ void main() {
         expect(rect.center.dx, closeTo(_contentCentre(w), 1));
         // The preview lines start where the dialog title does.
         expect(
-          tester.getTopLeft(_inDialogPreview(find.byType(PlanSummary))).dx,
+          tester.getTopLeft(_inDialogPreview(find.byType(PlanOverview))).dx,
           closeTo(
             tester
                 .getTopLeft(

@@ -6,11 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/share/share_links.dart';
-import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../../shared/widgets/post/menus/post_share_menu.dart';
-import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../communities/domain/communities_feature_flag.dart';
 import '../../../../messages/domain/messaging_feature_flag.dart';
 import '../../../../messages/domain/share_post_target.dart';
@@ -122,30 +120,4 @@ Future<void> showPlanShareMenu(
           }
         : null,
   );
-}
-
-/// The Share icon on the plan's hero. Draws nothing when
-/// [planShareOptions] is null.
-class PlanShareButton extends StatelessWidget {
-  const PlanShareButton({super.key, required this.view, this.onDark = true});
-
-  final pb.BeaconView view;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    if (planShareOptions(context, view) == null) {
-      return const SizedBox.shrink();
-    }
-    return Builder(
-      builder: (context) => AppIconButton(
-        icon: Icons.ios_share,
-        tooltip: kSharePlanTitle,
-        color: onDark ? AppPalette.pearl : null,
-        onPressed: () => unawaited(
-          showPlanShareMenu(context, view, anchor: targetRectOf(context)),
-        ),
-      ),
-    );
-  }
 }

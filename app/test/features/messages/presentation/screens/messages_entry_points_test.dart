@@ -47,7 +47,7 @@ class _MockPosts extends Mock implements PostsRepository {}
 /// `app_router_deep_link_test`); a tapped push (`PushCubit.onOpen` is
 /// `router.push(location)` in `AppWidget`) from a shell page, over another
 /// thread, over the people picker and over the composer; the profile's
-/// Message button and the plan's "Message organiser" (both
+/// Message button and the plan's Message (both
 /// `openConversationWith`); the people picker (`pushReplacement`); and the
 /// draft's first send (`pushReplacement` of the new conversation). The app
 /// has no "share to DM".
@@ -351,7 +351,7 @@ void main() {
     }
   });
 
-  group('the plan\'s "Message organiser"', () {
+  group('the plan\'s Message', () {
     testWidgets('1024: the draft opens in the split page with the Messages '
         'list; back returns to the plan', (tester) async {
       final beacons = FakeBeaconsServer()
@@ -376,7 +376,7 @@ void main() {
       );
       expect(find.byType(BeaconScreen), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppPillButton, 'Message organiser'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Message'));
       await tester.pumpAndSettle();
 
       expect(rig.stack, [

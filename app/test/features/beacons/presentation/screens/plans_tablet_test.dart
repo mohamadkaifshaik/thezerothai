@@ -81,10 +81,10 @@ void main() {
       await rig.pump(tester, width: 1440);
       expect(tester.getSize(find.byType(BeaconsScreen)).width, 974);
 
-      // A plan is a page of the usual width again.
+      // So does a plan, for the card beside it.
       await tester.tap(find.text(kRigPlans[0].$2));
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(BeaconScreen)).width, 600);
+      expect(tester.getSize(find.byType(BeaconScreen)).width, 974);
     });
 
     testWidgets('RTL: the cards start at the right, the next plans end at '
@@ -323,18 +323,13 @@ void main() {
         );
         expect(venue, findsOneWidget);
         final note = find.text(kMeetingPointNote);
-        if (width < 600) {
-          expect(note, findsNothing);
-          expect(find.text('WHERE'), findsOneWidget);
-        } else {
-          expect(note, findsOneWidget);
-          final venueRect = tester.getRect(venue);
-          expect(
-            tester.getRect(note).top,
-            greaterThanOrEqualTo(venueRect.bottom),
-          );
-          expect(tester.getRect(note).left, venueRect.left);
-        }
+        expect(note, findsOneWidget);
+        final venueRect = tester.getRect(venue);
+        expect(
+          tester.getRect(note).top,
+          greaterThanOrEqualTo(venueRect.bottom),
+        );
+        expect(tester.getRect(note).left, venueRect.left);
         expectNoOverflow(tester);
       });
     }

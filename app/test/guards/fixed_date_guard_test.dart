@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'features/beacons/domain/plan_calendar_test.dart':
+      'the plan start and the time of writing are both handed to '
+      'planCalendarFile; nothing is compared with today',
   'features/beacons/domain/plan_day_test.dart':
       'the window is computed from the now the test passes in; no other clock '
       'is read',

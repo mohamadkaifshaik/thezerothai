@@ -1,7 +1,7 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,45 +9,53 @@ import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
-/// T8e: PlanDetail's reading column (F in band A, the LD detail in band B). The
-/// plan is at most 680 and centred in its pane or detail; a detail narrower
-/// than 680 is filled. Phones and desktop keep the 600 column.
+/// The plan page: one reading column, at most 680 and centred in its pane,
+/// with the next step under it; from 760 on, the step's card beside it.
 void main() {
-  Rect column(WidgetTester tester) => tester.getRect(
-    find.descendant(
-      of: find.byType(BeaconScreen),
-      matching: find.byType(AppMainColumnBleed),
-    ),
-  );
+  final facts = find.byKey(const ValueKey('plan-facts'));
+  final step = find.byKey(const ValueKey('plan-next-step'));
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
-  for (final (width, rtl) in [
-    (600.0, false),
-    (839.0, false),
-    (840.0, false),
-    (1024.0, false),
-    (1199.0, false),
-    (1199.0, true),
+  for (final (width, rtl, beside) in [
+    (600.0, false, false),
+    (839.0, false, false),
+    (840.0, false, true),
+    (1024.0, false, true),
+    (1199.0, false, true),
+    (1199.0, true, true),
   ]) {
-    testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: at most 680, centred '
-        'in the pane', (tester) async {
+    testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: '
+        '${beside ? 'the card beside' : 'one column, centred'}', (
+      tester,
+    ) async {
       final rig = PlansTabletRig();
+      rig.server.public.first.viewer = pb.ViewerState(canRequest: true);
       await rig.pump(
         tester,
         location: AppRouter.planPath(kBeaconIdA),
         width: width,
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       );
-      final c = width - AppSize.railCompact;
-      final area = Rect.fromLTWH(rtl ? 0 : 80, 0, c, 900);
-      final col = column(tester);
-      expect(
-        col.width,
-        moreOrLessEquals(
-          area.width < AppSize.readableMax ? area.width : AppSize.readableMax,
-        ),
+      final pane = Rect.fromLTWH(
+        rtl ? 0 : AppSize.railCompact,
+        0,
+        width - AppSize.railCompact,
+        900,
       );
-      expect(col.center.dx, moreOrLessEquals(area.center.dx));
+      final plan = tester.getRect(facts);
+      if (beside) {
+        final both = plan.expandToInclude(tester.getRect(step));
+        expect(both.left, pane.left + 20);
+        expect(both.right, pane.right - 20);
+        expect(tester.getSize(step).width, 340);
+      } else {
+        expect(
+          plan.width + 40,
+          pane.width < AppSize.readableMax ? pane.width : AppSize.readableMax,
+        );
+        expect(plan.center.dx, moreOrLessEquals(pane.center.dx));
+        expect(tester.getSize(step).width, pane.width);
+      }
       expectNoOverflow(tester);
       await done(tester);
     });
@@ -62,21 +70,18 @@ void main() {
       textScale: 2,
     );
     expectNoOverflow(tester);
-    expect(column(tester).width, AppSize.readableMax);
+    expect(tester.getSize(facts).width, AppSize.readableMax - 40);
     await done(tester);
   });
 
-  for (final width in [360.0, 1440.0]) {
-    testWidgets('${width.toInt()}: today\'s column', (tester) async {
-      final rig = PlansTabletRig();
-      await rig.pump(
-        tester,
-        location: AppRouter.planPath(kBeaconIdA),
-        width: width,
-      );
-      final col = column(tester);
-      expect(col.width, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
-      await done(tester);
-    });
-  }
+  testWidgets('1440: the pages\' wide column', (tester) async {
+    final rig = PlansTabletRig();
+    await rig.pump(
+      tester,
+      location: AppRouter.planPath(kBeaconIdA),
+      width: 1440,
+    );
+    expect(tester.getSize(find.byType(PlanCover)).width, AppSize.widePage);
+    await done(tester);
+  });
 }
