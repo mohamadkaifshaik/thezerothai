@@ -178,7 +178,7 @@ func newMem() *memPurger {
 // run drives the eraser to completion and returns the number of calls.
 func runEraser(t *testing.T, p *memPurger, killAfter int) (calls int, finalCP Checkpoint) {
 	t.Helper()
-	e := NewEraser(p, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e := NewEraser(p, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	var cp []byte
 	for calls < 200 {
 		next, done, err := e.PurgeUser(context.Background(), "me", cp)
@@ -312,7 +312,7 @@ func TestEraser_OldCheckpointsResume(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := newMem()
 			tt.prep(p)
-			e := NewEraser(p, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			e := NewEraser(p, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			cp := []byte(tt.cp)
 			for range 100 {
 				next, done, err := e.PurgeUser(context.Background(), "me", cp)
@@ -359,7 +359,7 @@ func TestEraser_ResumesAfterACrashOrErrorAtEveryCall(t *testing.T) {
 // The checkpoint is ids and counters only: no uid, no text, and an unreadable one is an error, not a restart.
 func TestEraser_CheckpointHoldsNoUIDAndRejectsGarbage(t *testing.T) {
 	p := newMem()
-	e := NewEraser(p, nil)
+	e := NewEraser(p, nil, nil)
 	next, _, err := e.PurgeUser(context.Background(), "uid-secret-user", nil)
 	if err != nil {
 		t.Fatal(err)

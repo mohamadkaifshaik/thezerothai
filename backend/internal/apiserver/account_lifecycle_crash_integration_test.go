@@ -277,7 +277,7 @@ func (e *lifecycleEnv) newCrashChain(t *testing.T, plan *crashPlan) *crashChain 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []identity.StepEraser{apilifecycle.PostsEraserStep(postsRepo), apilifecycle.GraphEraserStep(graphRepo), apilifecycle.EngagementEraserStep(engRepo), apilifecycle.ScheduledEraserStep(posts.NewScheduledEraser(postsRepo)), apilifecycle.BookmarkEraserStep(engagement.NewBookmarkEraser(engRepo)), apilifecycle.MessagingEraserStep(messaging.NewFirestoreRepo(e.fs, nil), nil), apilifecycle.ListsEraserStep(lists.NewEraser(lists.NewFirestoreRepo(e.fs, nil, nil))), apilifecycle.CommunitiesEraserStep(communities.NewEraser(communities.NewFirestoreRepo(e.fs, nil), idSvc.(identity.Directory), communities.WithChunk(1)))} {
+	for _, s := range []identity.StepEraser{apilifecycle.PostsEraserStep(postsRepo), apilifecycle.GraphEraserStep(graphRepo), apilifecycle.EngagementEraserStep(engRepo), apilifecycle.ScheduledEraserStep(posts.NewScheduledEraser(postsRepo)), apilifecycle.BookmarkEraserStep(engagement.NewBookmarkEraser(engRepo)), apilifecycle.MessagingEraserStep(messaging.NewFirestoreRepo(e.fs, nil), nil, nil), apilifecycle.ListsEraserStep(lists.NewEraser(lists.NewFirestoreRepo(e.fs, nil, nil))), apilifecycle.CommunitiesEraserStep(communities.NewEraser(communities.NewFirestoreRepo(e.fs, nil), idSvc.(identity.Directory), communities.WithChunk(1)))} {
 		if err := l.RegisterEraser(identity.BeforeIdentity, crashStep{s, plan}); err != nil {
 			t.Fatal(err)
 		}

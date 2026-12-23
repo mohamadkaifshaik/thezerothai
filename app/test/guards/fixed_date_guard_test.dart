@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'features/messages/presentation/history/message_backup_sheet_test.dart':
+      'the date of a backup, only shown (also in the goldens); the sheet has '
+      'no clock',
   'features/messages/presentation/inbox_items_test.dart':
       'formatInboxTime gets an injected now; the merge sorts fixed dates '
       'against each other only',

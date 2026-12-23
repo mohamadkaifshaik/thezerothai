@@ -220,7 +220,7 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := RegisterFollowRequestsLifecycle(l, graphRepo); err != nil {
 		t.Fatal(err)
 	}
-	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
+	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	listsRepo := lists.NewFirestoreRepo(nil, nil, nil)
@@ -281,7 +281,7 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := RegisterFollowRequestsLifecycle(l, graphRepo); err == nil {
 		t.Error("registering the follow_requests step twice was accepted")
 	}
-	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err == nil {
+	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil, nil); err == nil {
 		t.Error("registering the messaging step twice was accepted")
 	}
 	if err := RegisterListsLifecycle(l, listsRepo, nil, nil, nil); err == nil {

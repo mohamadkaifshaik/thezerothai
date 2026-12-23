@@ -47,7 +47,7 @@ func (f *fakeArchives) DeleteArchive(_ context.Context, uid, id string) error {
 func archiveRig(t *testing.T, mode flags.Mode) (*groupRig, *fakeChatMedia, *fakeArchives) {
 	t.Helper()
 	r := newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: keys.FlagName, Mode: flags.On},
-		flags.Spec{Name: HistoryTransferFlagName, Mode: mode})
+		flags.Spec{Name: HistoryTransferFlagName, Mode: mode}, flags.Spec{Name: EncryptedBackupFlagName, Mode: mode})
 	store, repo := &fakeChatMedia{}, &fakeArchives{of: map[string]map[string]ArchiveDoc{}}
 	r.svc.d.ChatMedia, r.svc.d.Archives = store, repo
 	return r, store, repo
@@ -189,6 +189,107 @@ func TestArchive_TheFlag(t *testing.T) {
 	r, _, _ := archiveRig(t, flags.Off)
 	_, err := r.svc.OfferArchive(verifiedCtx(), alice, offer(1))
 	if ae := wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED); ae.Metadata["feature"] != HistoryTransferFlagName {
+		t.Fatalf("feature = %q", ae.Metadata["feature"])
+	}
+}
+
+func (r *groupRig) backUp(t *testing.T, n, device int) {
+	t.Helper()
+	r.now = r.now.Add(time.Minute)
+	resp, err := r.svc.PutBackup(verifiedCtx(), alice, &messagingv1.PutBackupRequest{
+		ArchiveId: archiveID(n), DeviceId: devOf(alice, device), Header: []byte("sealed"), Files: 2,
+	})
+	if err != nil {
+		t.Fatalf("PutBackup: %v", err)
+	}
+	if got := resp.GetExpiresAt().AsTime().Sub(r.now); got != BackupRetention {
+		t.Fatalf("kept for %v", got)
+	}
+}
+
+func (r *groupRig) backups(t *testing.T, uid string) []string {
+	t.Helper()
+	resp, err := r.svc.ListBackups(context.Background(), uid, &messagingv1.ListBackupsRequest{})
+	if err != nil {
+		t.Fatalf("ListBackups: %v", err)
+	}
+	var out []string
+	for _, b := range resp.GetBackups() {
+		out = append(out, b.GetArchiveId())
+	}
+	return out
+}
+
+func getBackup(r *groupRig, uid, device string, n int, backup bool) error {
+	_, err := r.svc.GetArchiveDownload(context.Background(), uid, &messagingv1.GetArchiveDownloadRequest{ArchiveId: archiveID(n), DeviceId: device, Backup: backup})
+	return err
+}
+
+// Each device has one backup: a new device never replaces that of a lost one, which stays when the lost one is removed.
+func TestBackup_OnePerDevice(t *testing.T) {
+	r, store, _ := archiveRig(t, flags.On)
+	r.backUp(t, 1, 1)
+	r.backUp(t, 2, 2)
+	r.backUp(t, 3, 2)
+	if got := r.backups(t, alice); !slices.Equal(got, []string{archiveID(3), archiveID(1)}) {
+		t.Fatalf("backups = %v", got)
+	}
+	if len(store.deleted) != 2 || !strings.HasPrefix(store.deleted[0], backupPrefix) {
+		t.Fatalf("deleted %v, want the two files of the replaced one", store.deleted)
+	}
+	r.devices.active[alice] = []string{devOf(alice, 2)}
+	if err := getBackup(r, alice, devOf(alice, 2), 1, true); err != nil {
+		t.Fatalf("the backup of a removed device: %v", err)
+	}
+	// The removed one takes and makes none.
+	wantValidation(t, getBackup(r, alice, devOf(alice, 1), 1, true), "device_id")
+	_, err := r.svc.PutBackup(verifiedCtx(), alice, &messagingv1.PutBackupRequest{ArchiveId: archiveID(9), DeviceId: devOf(alice, 1), Header: []byte("h"), Files: 1})
+	wantValidation(t, err, "device_id")
+}
+
+func TestBackup_StaysApartFromOffersAndOtherPeople(t *testing.T) {
+	r, store, _ := archiveRig(t, flags.On)
+	up, err := r.svc.CreateArchiveUpload(verifiedCtx(), alice, &messagingv1.CreateArchiveUploadRequest{ArchiveId: archiveID(1), SizeBytes: 100, ContentMd5: emptyMD5, Backup: true})
+	if err != nil || !strings.HasPrefix(up.GetUploadUrl(), "https://put/"+backupPrefix) {
+		t.Fatalf("CreateArchiveUpload = %v, %v", up, err)
+	}
+	r.backUp(t, 1, 1)
+	if _, err := r.svc.OfferArchive(verifiedCtx(), alice, offer(2)); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.archives(t, devOf(alice, 2)); !slices.Equal(got, []string{archiveID(2)}) {
+		t.Fatalf("offers = %v", got)
+	}
+	wantAPICode(t, getBackup(r, alice, devOf(alice, 2), 1, false), connect.CodeNotFound)
+	wantAPICode(t, getBackup(r, alice, devOf(alice, 2), 2, true), connect.CodeNotFound)
+	wantAPICode(t, getBackup(r, bob, devOf(bob, 1), 1, true), connect.CodeNotFound)
+	if got := r.backups(t, bob); len(got) != 0 {
+		t.Fatalf("bob sees %v", got)
+	}
+	// A delete of the other kind leaves it.
+	if _, err := r.svc.DeleteArchive(verifiedCtx(), alice, &messagingv1.DeleteArchiveRequest{ArchiveId: archiveID(1)}); err != nil || len(store.deleted) != 0 {
+		t.Fatalf("DeleteArchive: %v, deleted %v", err, store.deleted)
+	}
+	// Six offers push out offers only.
+	for n := 10; n < 10+maxArchives; n++ {
+		r.now = r.now.Add(time.Minute)
+		if _, err := r.svc.OfferArchive(verifiedCtx(), alice, offer(n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := r.backups(t, alice); !slices.Equal(got, []string{archiveID(1)}) {
+		t.Fatalf("backups = %v", got)
+	}
+	r.now = r.now.Add(BackupRetention)
+	if got := r.backups(t, alice); len(got) != 0 {
+		t.Fatalf("past their time: %v", got)
+	}
+}
+
+func TestBackup_TheFlag(t *testing.T) {
+	r, _, _ := archiveRig(t, flags.Off)
+	_, err := r.svc.ListBackups(context.Background(), alice, &messagingv1.ListBackupsRequest{})
+	if ae := wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED); ae.Metadata["feature"] != EncryptedBackupFlagName {
 		t.Fatalf("feature = %q", ae.Metadata["feature"])
 	}
 }

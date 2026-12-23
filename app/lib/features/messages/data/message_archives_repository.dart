@@ -12,6 +12,7 @@ import '../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../keys/data/keys_repository.dart';
 import '../domain/chat_images.dart';
+import '../domain/history/message_backup.dart';
 import '../domain/history/message_history.dart';
 import 'messaging_repository.dart' show kMlsRpcTimeout;
 
@@ -23,9 +24,13 @@ class MessageArchivesRepository implements ArchiveApi {
     required ApiClient apiClient,
     required ServiceFeatureGate gate,
     required ChatImagesApi files,
+    this.backup = false,
   }) : _api = apiClient,
        _gate = gate,
        _files = files;
+
+  /// The files are those of backups.
+  final bool backup;
 
   final ApiClient _api;
   final ServiceFeatureGate _gate;
@@ -47,6 +52,7 @@ class MessageArchivesRepository implements ArchiveApi {
           file: file,
           sizeBytes: Int64(sealed.length),
           contentMd5: base64Encode(md5.convert(sealed).bytes),
+          backup: backup,
         ),
       ),
     );
@@ -82,6 +88,7 @@ class MessageArchivesRepository implements ArchiveApi {
           archiveId: archiveId,
           deviceId: deviceId,
           file: file,
+          backup: backup,
         ),
       )).url,
     );
@@ -91,7 +98,7 @@ class MessageArchivesRepository implements ArchiveApi {
   @override
   Future<void> delete(String archiveId) => _call(
     () => _api.messaging.deleteArchive(
-      pb.DeleteArchiveRequest(archiveId: archiveId),
+      pb.DeleteArchiveRequest(archiveId: archiveId, backup: backup),
     ),
   );
 }
@@ -115,4 +122,48 @@ class DirectoryOwnKeys implements OwnKeys {
         excludeDeviceId: exceptDeviceId,
         idempotencyKey: newKey(),
       )).keyPackages;
+}
+
+/// [BackupApi] over `MessagingService` (behind the `encrypted_backup` flag's
+/// gate), as [MessageArchivesRepository].
+class MessageBackupsRepository implements BackupApi {
+  MessageBackupsRepository({
+    required ApiClient apiClient,
+    required ServiceFeatureGate gate,
+    required ChatImagesApi files,
+  }) : _api = apiClient,
+       _archives = MessageArchivesRepository(
+         apiClient: apiClient,
+         gate: gate,
+         files: files,
+         backup: true,
+       );
+
+  final ApiClient _api;
+  final MessageArchivesRepository _archives;
+
+  @override
+  Future<void> upload(String archiveId, int file, Uint8List sealed) =>
+      _archives.upload(archiveId, file, sealed);
+
+  @override
+  Future<void> put(pb.PutBackupRequest request) =>
+      _archives._call(() => _api.messaging.putBackup(request));
+
+  @override
+  Future<List<pb.Backup>> list() => _archives._call(
+    () async =>
+        (await _api.messaging.listBackups(pb.ListBackupsRequest())).backups,
+  );
+
+  @override
+  Future<Uint8List> download(
+    String archiveId,
+    String deviceId,
+    int file, {
+    required int maxBytes,
+  }) => _archives.download(archiveId, deviceId, file, maxBytes: maxBytes);
+
+  @override
+  Future<void> delete(String archiveId) => _archives.delete(archiveId);
 }

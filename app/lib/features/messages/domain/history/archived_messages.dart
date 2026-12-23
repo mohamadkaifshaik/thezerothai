@@ -19,11 +19,13 @@ const _controls = {
 /// now, and the reactions and pins on it. Not what was deleted, ran out or did
 /// not open, and not the lines this device wrote for itself.
 ///
-/// [onConversation]: how many conversations are done, of how many.
+/// [onConversation]: how many conversations are done, of how many. [gently]:
+/// with a pause after each page, for work the person did not ask for.
 Stream<pb.ArchivedMessage> archivableMessages(
   SecureVault vault, {
   required DateTime Function() now,
   void Function(int done, int of)? onConversation,
+  bool gently = false,
 }) async* {
   final ids = await vault.messageConversations();
   for (final (i, id) in ids.indexed) {
@@ -45,6 +47,9 @@ Stream<pb.ArchivedMessage> archivableMessages(
           if (out != null) yield out;
         }
         if (page.length < kArchivePage) break;
+        if (gently) {
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }
         before = page.last.sortKey;
       }
     }

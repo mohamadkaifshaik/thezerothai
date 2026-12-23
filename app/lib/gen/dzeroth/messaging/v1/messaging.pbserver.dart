@@ -111,6 +111,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.GetArchiveDownloadRequest request);
   $async.Future<$5.DeleteArchiveResponse> deleteArchive(
       $pb.ServerContext ctx, $5.DeleteArchiveRequest request);
+  $async.Future<$5.PutBackupResponse> putBackup(
+      $pb.ServerContext ctx, $5.PutBackupRequest request);
+  $async.Future<$5.ListBackupsResponse> listBackups(
+      $pb.ServerContext ctx, $5.ListBackupsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -204,6 +208,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.GetArchiveDownloadRequest();
       case 'DeleteArchive':
         return $5.DeleteArchiveRequest();
+      case 'PutBackup':
+        return $5.PutBackupRequest();
+      case 'ListBackups':
+        return $5.ListBackupsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -314,6 +322,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return getArchiveDownload(ctx, request as $5.GetArchiveDownloadRequest);
       case 'DeleteArchive':
         return deleteArchive(ctx, request as $5.DeleteArchiveRequest);
+      case 'PutBackup':
+        return putBackup(ctx, request as $5.PutBackupRequest);
+      case 'ListBackups':
+        return listBackups(ctx, request as $5.ListBackupsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

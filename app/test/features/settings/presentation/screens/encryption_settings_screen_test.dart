@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/messages/domain/history/message_backup.dart';
 import 'package:dzeroth/features/messages/domain/history/message_history.dart';
+import 'package:dzeroth/features/messages/presentation/history/message_backup_sheet.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' show Backup;
 import 'package:dzeroth/features/messages/presentation/history/message_history_sheet.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/encryption_devices_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -149,6 +152,8 @@ void main() {
     bool deviceSignOut = false,
     MessageHistory? history,
     bool historyOn = true,
+    MessageBackup? backup,
+    bool backupOn = true,
     AuthRepository? authRepository,
     AppUser? user = _passwordUser,
     bool? passwordOnly,
@@ -175,6 +180,7 @@ void main() {
           if (flagOn) kFeatureE2eeDm,
           if (deviceSignOut) kFeatureDeviceSignOut,
           if (historyOn) kFeatureHistoryTransfer,
+          if (backupOn) kFeatureEncryptedBackup,
         },
       ),
     );
@@ -207,6 +213,8 @@ void main() {
             RepositoryProvider<EncryptedMessaging?>.value(
               value: withPort ? port : null,
             ),
+            if (backup != null)
+              RepositoryProvider<MessageBackup>.value(value: backup),
             if (history != null)
               RepositoryProvider<MessageHistory>.value(value: history),
             RepositoryProvider<UnexpectedErrorReporter?>.value(
@@ -1847,6 +1855,18 @@ void main() {
     );
   }
 
+  testWidgets('the encrypted backup: with the flag, while the vault is '
+      'open', (tester) async {
+    final backup = _FakeBackup();
+    await pump(tester, backup: backup, backupOn: false);
+    expect(find.text(kBackupTitle), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, backup: backup);
+    await tester.tap(find.text(kBackupTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(kBackupAbout), findsOneWidget);
+  });
+
   testWidgets('message history: for the other devices, not for one that is '
       'held, and only with the flag', (tester) async {
     final history = _FakeHistory();
@@ -1887,6 +1907,18 @@ extension on OwnDevice {
     inDirectory: inDirectory ?? this.inDirectory,
     inConversations: inConversations,
   );
+}
+
+class _FakeBackup implements MessageBackup {
+  @override
+  Future<BackupState?> state() async => null;
+
+  @override
+  Future<List<Backup>> stored() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
 }
 
 class _FakeHistory implements MessageHistory {

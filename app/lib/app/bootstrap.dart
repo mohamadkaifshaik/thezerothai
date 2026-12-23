@@ -941,6 +941,17 @@ Future<Widget> bootstrap(
         )
       : null;
 
+  final messageBackup = e2eeVaultSupported
+      ? buildMessageBackup(
+          apiClient: apiClient,
+          onboardingBloc: onboardingBloc,
+          vaultSession: vaultSession,
+          engine: engine,
+          metered: () => networkTypeService.metered,
+          onStored: () => e2eePipeline?.sweepExpiredSoon(),
+          onUnexpectedError: reportUnexpectedError,
+        )
+      : null;
   final messageHistory = e2eeVaultSupported
       ? buildMessageHistory(
           apiClient: apiClient,
@@ -1085,6 +1096,7 @@ Future<Widget> bootstrap(
     groupChats: groupChats,
     chatMedia: chatMedia,
     messageHistory: messageHistory,
+    messageBackup: messageBackup,
   );
   // Photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.
