@@ -531,10 +531,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
 
   Widget _olderFooter(ThreadCubit cubit, ThreadState state) {
     if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (state.loadMoreFailed) {
       return Padding(

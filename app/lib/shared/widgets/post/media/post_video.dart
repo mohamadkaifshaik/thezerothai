@@ -10,6 +10,7 @@ import '../../../../features/media/data/image/photo_gallery.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import '../../primitives/feedback/app_snack.dart';
+import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
 
@@ -669,10 +670,7 @@ class _PostVideoState extends State<PostVideo>
                       tooltip: 'Save video to gallery',
                       onPressed: _downloading ? null : _download,
                       icon: _downloading
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const AppSpinner()
                           : const Icon(Icons.download_outlined),
                     )
                   : const SizedBox.shrink(),
@@ -725,7 +723,7 @@ class _PostVideoState extends State<PostVideo>
               children: [
                 widget.poster,
                 if (_linking && !_autoStarted)
-                  const Center(child: CircularProgressIndicator()),
+                  const Center(child: AppSpinner(size: AppIconSize.xl)),
                 // No play glyph over a feed video (as in Telegram): the still
                 // is the tile, "Play video" is its label. Only a clip that
                 // failed to start shows its retry mark.
@@ -759,7 +757,7 @@ class _PostVideoState extends State<PostVideo>
             fit: StackFit.expand,
             children: [
               widget.poster,
-              const Center(child: CircularProgressIndicator()),
+              const Center(child: AppSpinner(size: AppIconSize.xl)),
             ],
           );
         }

@@ -13,6 +13,7 @@ import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../../communities/data/communities_repository.dart'
@@ -138,15 +139,7 @@ class _PagingTailState extends State<_PagingTail> {
         ),
       );
     }
-    return const Padding(
-      padding: EdgeInsets.all(AppSpacing.md),
-      child: Center(
-        child: SizedBox.square(
-          dimension: AppSpacing.lg,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-    );
+    return const AppLoadMoreFooter.loading();
   }
 }
 

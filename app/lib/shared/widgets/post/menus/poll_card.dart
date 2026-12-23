@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../features/engagement/domain/poll_display.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../format/poll_time.dart';
+import '../../primitives/feedback/app_spinner.dart';
 
 /// Founder, 2026-10-31, finding L-3: shown under the results. Never
 /// promise secrecy of votes: in a small poll the totals can reveal a choice.
@@ -164,10 +165,7 @@ class PollCard extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   child: refreshing
-                      ? const SizedBox.square(
-                          dimension: AppIconSize.md,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const AppSpinner()
                       : const Text('See final results'),
                 ),
               ),

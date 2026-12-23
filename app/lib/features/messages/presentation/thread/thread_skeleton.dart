@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 
 /// Placeholder bubbles while a thread loads for the first time.
 class ThreadSkeleton extends StatelessWidget {
@@ -8,32 +9,24 @@ class ThreadSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = Theme.of(context).colorScheme.surfaceContainerHigh;
     Widget bar(double fraction, {required bool own}) => Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.xs,
       ),
-      child: Align(
+      child: FractionallySizedBox(
         alignment: own
             ? AlignmentDirectional.centerEnd
             : AlignmentDirectional.centerStart,
-        child: FractionallySizedBox(
-          widthFactor: fraction,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(AppRadius.field),
-            ),
-            child: const SizedBox(height: AppSpacing.xl + AppSpacing.xs),
-          ),
+        widthFactor: fraction,
+        child: const AppSkeletonBlock(
+          height: AppSpacing.xl + AppSpacing.xs,
+          radius: AppRadius.field,
         ),
       ),
     );
-    return Semantics(
-      label: 'Loading messages',
-      liveRegion: true,
-      excludeSemantics: true,
+    return AppSkeletonScope(
+      semanticsLabel: 'Loading messages',
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [

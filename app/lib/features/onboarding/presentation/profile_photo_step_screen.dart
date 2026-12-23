@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
@@ -233,11 +234,7 @@ class ProfilePhotoCircle extends StatelessWidget {
                       opacity: busy ? 0.5 : 1,
                       child: AppAvatar(url: '', radius: d / 2, bytes: bytes),
                     ),
-                    if (busy)
-                      const SizedBox.square(
-                        dimension: AppIconSize.lg,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    if (busy) const AppSpinner(size: AppIconSize.lg),
                   ],
                 ),
         ),

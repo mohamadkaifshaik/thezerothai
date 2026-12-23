@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../encryption_copy.dart';
 
@@ -122,14 +123,7 @@ class ConversationStateNotice extends StatelessWidget {
           style: TextButton.styleFrom(minimumSize: minSize),
           onPressed: resetting ? null : onReset,
           child: resetting
-              ? const SizedBox(
-                  width: AppIconSize.md,
-                  height: AppIconSize.md,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    semanticsLabel: kResetRunningLabel,
-                  ),
-                )
+              ? const AppSpinner(semanticsLabel: kResetRunningLabel)
               : const Text(kConversationResetAction),
         ),
     ];

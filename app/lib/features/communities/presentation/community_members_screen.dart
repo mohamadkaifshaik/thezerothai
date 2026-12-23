@@ -16,6 +16,7 @@ import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -810,9 +811,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
               ? 'moderators'
               : 'members';
           if (state.status == UserListStatus.loadingMore) {
-            return const Center(
-              child: CircularProgressIndicator(strokeWidth: 2),
-            );
+            return const Center(child: AppSpinner(size: AppIconSize.xl));
           }
           return TextButton(
             onPressed: state.error == null

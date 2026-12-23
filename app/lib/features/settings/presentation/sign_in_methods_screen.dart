@@ -16,6 +16,7 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
@@ -441,11 +442,7 @@ class _SignInMethodRow extends StatelessWidget {
               if (busy)
                 const Padding(
                   padding: EdgeInsets.all(AppSpacing.xs),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: AppSpinner(),
                 ),
             ],
           ),

@@ -2,6 +2,7 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 
@@ -221,10 +222,7 @@ class _CommunityModerationLogScreenState
                 child: const Text("Couldn't load more. Retry"),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final entry = state.entries[i];
           return BlocBuilder<

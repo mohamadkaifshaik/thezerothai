@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../feedback/app_spinner.dart';
 import 'app_section_header.dart';
 import '../feedback/app_skeleton.dart';
 import '../display/app_status_pill.dart';
@@ -445,11 +446,7 @@ class SettingsRow extends StatelessWidget {
                   ),
                 ] else if (toggled != null && busy) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  const SizedBox(
-                    width: busySize,
-                    height: busySize,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  const AppSpinner(),
                 ] else if (toggled != null) ...[
                   SizedBox(width: phone ? 14 : AppSpacing.sm),
                   if (phone)

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
@@ -240,11 +241,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                 suffixIcon: switch (state.handleCheckStatus) {
                   HandleCheckStatus.checking => const Padding(
                     padding: EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-                    child: SizedBox(
-                      width: AppIconSize.sm,
-                      height: AppIconSize.sm,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: AppSpinner(size: AppIconSize.sm),
                   ),
                   HandleCheckStatus.available => Icon(
                     Icons.check_circle,

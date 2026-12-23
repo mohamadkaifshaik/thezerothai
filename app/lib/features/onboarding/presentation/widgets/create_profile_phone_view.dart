@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
@@ -316,12 +317,9 @@ class CreateProfilePhoneView extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 8,
                   children: [
-                    SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(
-                        color: colors.onSurfaceVariant,
-                        strokeWidth: 2,
-                      ),
+                    AppSpinner(
+                      size: AppIconSize.sm,
+                      color: colors.onSurfaceVariant,
                     ),
                     const Flexible(child: Text('Continue')),
                   ],

@@ -15,6 +15,7 @@ import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -1115,12 +1116,7 @@ class _HandleRow extends StatelessWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
-                    if (busy)
-                      const SizedBox(
-                        width: AppIconSize.md,
-                        height: AppIconSize.md,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                    if (busy) const AppSpinner(),
                   ],
                 ),
               ),

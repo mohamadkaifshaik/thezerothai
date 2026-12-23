@@ -13,6 +13,7 @@ import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as communities_
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph_pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -368,10 +369,7 @@ class _OnboardingCommunitiesScreenState
                       ),
                       const SizedBox(height: 20),
                       if (_loading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
+                        const AppLoadingView(label: 'Loading communities', rows: 4)
                       else if (_loadError != null)
                         _LoadErrorCard(
                           onRetry: () => unawaited(_load()),

@@ -12,6 +12,7 @@ import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -303,13 +304,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: state.loadingMore
-                      ? const Center(
-                          child: SizedBox(
-                            width: AppIconSize.lg,
-                            height: AppIconSize.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
+                      ? const Center(child: AppSpinner(size: AppIconSize.lg))
                       : TextButton(
                           onPressed: _cubit.loadMore,
                           child: const Text('Load more'),

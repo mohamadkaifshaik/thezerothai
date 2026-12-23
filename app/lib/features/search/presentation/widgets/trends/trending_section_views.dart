@@ -5,6 +5,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../bloc/search_results_cubit.dart' show searchErrorToApp;
 import '../search/search_status_views.dart';
 
@@ -149,15 +150,7 @@ class TrendingFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(
-          child: SizedBox.square(
-            dimension: AppSpacing.lg,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (pagingFailed) {
       return Semantics(

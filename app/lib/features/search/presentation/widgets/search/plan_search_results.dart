@@ -9,6 +9,7 @@ import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../beacons/data/beacons_repository.dart';
 import '../../../../beacons/presentation/bloc/beacons_cubit.dart';
 import '../../../../beacons/presentation/bloc/beacons_state.dart';
@@ -119,7 +120,7 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
     required VoidCallback more,
     required VoidCallback retry,
   }) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return const AppLoadingView(label: 'Loading plans');
     final needle = widget.query.toLowerCase();
     final matches = views
         .where(

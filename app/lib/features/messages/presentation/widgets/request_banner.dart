@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../e2ee/widgets/conversation_encryption_note.dart';
 
 /// Messages a sender may send to a request before the recipient accepts it
@@ -177,14 +178,7 @@ class RequestBanner extends StatelessWidget {
                     style: FilledButton.styleFrom(minimumSize: minSize),
                     onPressed: busy ? null : actions.accept,
                     child: actions.accepting
-                        ? const SizedBox(
-                            width: AppIconSize.md,
-                            height: AppIconSize.md,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: 'Accepting',
-                            ),
-                          )
+                        ? const AppSpinner(semanticsLabel: 'Accepting')
                         : const Text('Accept'),
                   ),
                 OutlinedButton(

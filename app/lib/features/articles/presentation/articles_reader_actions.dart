@@ -91,15 +91,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
     if (_deleting.contains(id)) {
       return const SizedBox.square(
         dimension: AppArticleReader.actionSize,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              semanticsLabel: 'Deleting',
-            ),
-          ),
-        ),
+        child: Center(child: AppSpinner(semanticsLabel: 'Deleting')),
       );
     }
     final shareUrl = ShareLinksScope.maybeOf(context)?.articleUrl(id);

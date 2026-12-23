@@ -7,6 +7,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
 import '../domain/location_copy.dart';
@@ -68,7 +69,7 @@ class _PickerBody extends StatelessWidget {
           child: BlocBuilder<AreaPickerCubit, AreaPickerState>(
             builder: (context, state) {
               if (state.load == AreaPickerLoad.loading) {
-                return const Center(child: CircularProgressIndicator());
+                return const AppLoadingView(label: 'Loading areas');
               }
               if (state.load == AreaPickerLoad.failed) {
                 return AppErrorView(

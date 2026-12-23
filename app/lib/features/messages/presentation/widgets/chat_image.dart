@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_images.dart';
 
@@ -241,10 +242,7 @@ class _ChatImageViewState extends State<ChatImageView> {
             child: !_loading && _error == null
                 ? _TapToView(onTap: _load)
                 : _error == null
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AppSpinner(size: AppIconSize.lg)
                 : Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: Text(
@@ -353,15 +351,11 @@ class _Uploading extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
-          child: SizedBox.square(
-            dimension: 28,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              // All of it left, the answer has not come: it turns again.
-              value: progress == null || progress! >= 1 ? null : progress,
-              color: AppColors.onPhotoBackground,
-              semanticsLabel: ChatImageCopy.sending,
-            ),
+          child: AppSpinner(
+            size: 28,
+            value: progress == null || progress! >= 1 ? null : progress,
+            color: AppColors.onPhotoBackground,
+            semanticsLabel: ChatImageCopy.sending,
           ),
         ),
       ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/people_source.dart';
 import '../groups_feature_flag.dart';
@@ -172,10 +173,7 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                 itemCount: shown.length + (_loading ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i >= shown.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
+                    return const AppLoadMoreFooter.loading();
                   }
                   final p = shown[i];
                   final id = p.user.userId;

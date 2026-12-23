@@ -16,6 +16,7 @@ import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/media/media_prefetch.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart'
     show PaneWideSliver;
@@ -737,10 +738,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
       ),
       builder: (context, footer) {
         if (footer.loadingMore) {
-          return const Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          );
+          return const AppLoadMoreFooter.loading();
         }
         if (footer.loadMoreFailed) {
           return Padding(

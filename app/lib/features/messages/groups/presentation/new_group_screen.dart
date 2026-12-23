@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
 import 'group_copy.dart';
@@ -88,11 +89,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           TextButton(
             onPressed: _ready ? _create : null,
             child: _creating
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AppSpinner()
                 : const Text('Create'),
           ),
         ],

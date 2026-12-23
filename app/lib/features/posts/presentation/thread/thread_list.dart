@@ -534,11 +534,7 @@ Widget _nestedReplies({
           top: 6,
           bottom: 6,
         ),
-        child: const SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: const AppSpinner(size: AppIconSize.sm),
       ),
     },
   );

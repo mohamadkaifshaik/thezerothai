@@ -37,9 +37,9 @@ class _PostRepliesSliverState extends State<PostRepliesSliver> {
         switch (state.status) {
           case ThreadStatus.loading:
             return const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: PostListSkeleton(
+                rows: 3,
+                semanticsLabel: 'Loading replies',
               ),
             );
           case ThreadStatus.error:

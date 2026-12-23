@@ -9,6 +9,7 @@ import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
@@ -533,10 +534,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     double gutter,
   ) {
     if (state.status == MessageSearchStatus.searching || state.loadingOlder) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (!state.canLoadOlder) return const SizedBox(height: AppSpacing.lg);
     final error = state.olderError;

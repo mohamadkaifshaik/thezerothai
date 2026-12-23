@@ -6,6 +6,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -118,7 +119,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                 children: [
                   header,
                   const Expanded(
-                    child: Center(child: CircularProgressIndicator()),
+                    child: AppLoadingView(label: 'Loading the console'),
                   ),
                 ],
               );

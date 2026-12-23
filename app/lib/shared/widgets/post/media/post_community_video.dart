@@ -33,7 +33,7 @@ class _CommunityVideoPlayer extends StatelessWidget {
         picture,
         if (loading)
           const Center(
-            child: CircularProgressIndicator(color: AppPalette.white),
+            child: AppSpinner(size: AppIconSize.xl, color: AppPalette.white),
           )
         else if (failed || playing)
           Center(

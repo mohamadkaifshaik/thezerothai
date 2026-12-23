@@ -17,6 +17,7 @@ import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
@@ -858,10 +859,7 @@ class _NotificationsViewState extends State<_NotificationsView>
 
   Widget _footer(NotificationsCubit cubit, NotificationsState state) {
     if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     if (state.loadMoreFailed) {
       return Padding(

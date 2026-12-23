@@ -12,6 +12,7 @@ import '../../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -702,8 +703,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                             AppSpacing.md,
                                           ),
                                           child: Center(
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
+                                            child: AppSpinner(
+                                              size: AppIconSize.xl,
                                             ),
                                           ),
                                         )
@@ -1220,10 +1221,7 @@ class _RepairNotice extends StatelessWidget {
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: busy ? null : onReset,
                 child: busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const AppSpinner()
                     : const Text(kGroupRepairReset),
               ),
             )

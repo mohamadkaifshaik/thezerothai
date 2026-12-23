@@ -8,6 +8,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -268,7 +269,7 @@ class _MessageBackupSheetState extends State<MessageBackupSheet> {
               BackupViewState(loading: true) => [
                 const Padding(
                   padding: EdgeInsets.all(AppSpacing.lg),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: AppSpinner(size: AppIconSize.xl)),
                 ),
               ],
               BackupViewState(running: true, :final progress) => [

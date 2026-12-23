@@ -13,6 +13,7 @@ import '../../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/media/media_prefetch.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/post/card/post_card.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
@@ -469,16 +470,7 @@ class _HistoryPostListState extends State<HistoryPostList> {
       );
     }
     if (widget.loadingMore || pending) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(
-          child: SizedBox(
-            width: AppIconSize.md,
-            height: AppIconSize.md,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     final note = widget.endNote;
     if (note != null && !widget.hasMore) return note;

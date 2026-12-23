@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../feedback/app_spinner.dart';
 
 /// How an [AppPillButton] is filled (dz.css `.btn.*`).
 enum AppButtonVariant {
@@ -119,7 +120,6 @@ class AppPillButton extends StatelessWidget {
           ? FontWeight.w700
           : null,
     );
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A compact pill is centred (and shrinks) inside its 48dp tap box, and a
     // tap anywhere in the box is the pill's (only while it is enabled); the
     // regular pill fills the width its parent gives it (forms).
@@ -192,16 +192,7 @@ class AppPillButton extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (busy) ...[
-                          SizedBox(
-                            width: AppIconSize.md,
-                            height: AppIconSize.md,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: labelColor,
-                              // Reduced motion: a still arc, not a spinner.
-                              value: reduceMotion ? 0.75 : null,
-                            ),
-                          ),
+                          AppSpinner(color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
                         ] else if (icon != null) ...[
                           Icon(icon, size: AppIconSize.md, color: labelColor),

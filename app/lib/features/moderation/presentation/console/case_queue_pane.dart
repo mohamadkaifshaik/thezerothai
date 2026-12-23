@@ -6,6 +6,7 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import 'console_copy.dart';
 import 'console_cubits.dart';
 import 'console_widgets.dart';
@@ -91,7 +92,7 @@ class CaseQueuePane extends StatelessWidget {
   }
 
   Widget _list(BuildContext context, CaseQueueCubit cubit, CaseQueueState s) {
-    if (s.loading) return const Center(child: CircularProgressIndicator());
+    if (s.loading) return const AppLoadingView(label: 'Loading cases');
     if (s.error != null && s.items.isEmpty) {
       return AppErrorView(error: s.error!, onRetry: cubit.load);
     }

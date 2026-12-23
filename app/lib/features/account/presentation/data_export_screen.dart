@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
@@ -255,7 +256,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
           liveRegion: true,
           child: Column(
             children: [
-              const CircularProgressIndicator(),
+              const AppSpinner(size: AppIconSize.xl),
               const SizedBox(height: AppSpacing.md),
               Text(
                 state.phase == DataExportPhase.requesting

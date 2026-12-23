@@ -11,6 +11,7 @@ import '../../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../beacons/presentation/widgets/shared/refresh_on_resume.dart';
@@ -470,11 +471,7 @@ class _LoadMore extends StatelessWidget {
             if (state.loadingMore)
               Semantics(
                 label: 'Loading more plans',
-                child: const SizedBox(
-                  width: AppIconSize.lg,
-                  height: AppIconSize.lg,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: const AppSpinner(size: AppIconSize.lg),
               )
             else
               TextButton(

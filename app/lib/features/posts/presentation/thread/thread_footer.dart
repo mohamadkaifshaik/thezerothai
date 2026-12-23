@@ -24,10 +24,7 @@ class _Footer extends StatelessWidget {
     final cubit = context.read<ThreadCubit>();
     final Widget page;
     if (state.loadingMore) {
-      page = const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      page = const AppLoadMoreFooter.loading();
     } else if (state.loadMoreError != null) {
       page = Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),

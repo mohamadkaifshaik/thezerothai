@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../bloc/create_community_cubit.dart';
 import 'community_avatar.dart';
 
@@ -48,12 +49,9 @@ class CommunityAvatarEditor extends StatelessWidget {
               ),
               if (state.preparingAvatar)
                 const Center(
-                  child: SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: 'Preparing photo',
-                    ),
+                  child: AppSpinner(
+                    size: AppIconSize.lg,
+                    semanticsLabel: 'Preparing photo',
                   ),
                 ),
             ],

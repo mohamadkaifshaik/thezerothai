@@ -10,6 +10,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -197,10 +198,7 @@ class _CommunityHiddenPostsScreenState
                 child: const Text('Load more'),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final post = state.posts[i];
           return BlocBuilder<

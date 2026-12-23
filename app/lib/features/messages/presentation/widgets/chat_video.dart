@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/chat_images.dart';
 import '../../domain/chat_videos.dart';
 import '../../domain/e2ee/sender/message_attachment.dart' show clockOf;
@@ -201,16 +202,13 @@ class _ChatVideoViewState extends State<ChatVideoView> {
                   child: _Badge(
                     round: true,
                     child: widget.uploading
-                        ? SizedBox.square(
-                            dimension: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              value: (widget.progress ?? 1) >= 1
-                                  ? null
-                                  : widget.progress,
-                              color: AppColors.onPhotoBackground,
-                              semanticsLabel: VideoCopy.sending,
-                            ),
+                        ? AppSpinner(
+                            size: 28,
+                            value: (widget.progress ?? 1) >= 1
+                                ? null
+                                : widget.progress,
+                            color: AppColors.onPhotoBackground,
+                            semanticsLabel: VideoCopy.sending,
                           )
                         : const Icon(
                             Icons.play_arrow_rounded,
@@ -421,7 +419,8 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 Center(child: Image.memory(still, fit: BoxFit.contain)),
               Center(
                 child: _error == null
-                    ? CircularProgressIndicator(
+                    ? AppSpinner(
+                        size: AppIconSize.xl,
                         color: AppColors.onPhotoBackground,
                         value: _loaded,
                       )
@@ -460,13 +459,10 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                       )
                     : Padding(
                         padding: const EdgeInsets.all(12),
-                        child: SizedBox.square(
-                          dimension: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: AppColors.onPhotoBackground,
-                            value: _saving,
-                          ),
+                        child: AppSpinner(
+                          size: AppIconSize.lg,
+                          color: AppColors.onPhotoBackground,
+                          value: _saving,
                         ),
                       ),
               ),

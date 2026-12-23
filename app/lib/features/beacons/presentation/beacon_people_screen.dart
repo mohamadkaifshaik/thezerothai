@@ -12,6 +12,7 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -709,13 +710,7 @@ class _List extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: state.loadingMore
-                      ? const Center(
-                          child: SizedBox(
-                            width: AppIconSize.lg,
-                            height: AppIconSize.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
+                      ? const Center(child: AppSpinner(size: AppIconSize.lg))
                       : Center(
                           child: TextButton(
                             onPressed: cubit.loadMore,

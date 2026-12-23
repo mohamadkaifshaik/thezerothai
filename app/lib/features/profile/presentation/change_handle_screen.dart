@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/format/coarse_wait.dart';
 import '../../../shared/widgets/primitives/display/app_accent_headline.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
@@ -267,11 +268,7 @@ class _StatusIcon extends StatelessWidget {
         label: 'Checking availability',
         child: const Padding(
           padding: EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-          child: SizedBox(
-            width: AppIconSize.sm,
-            height: AppIconSize.sm,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+          child: AppSpinner(size: AppIconSize.sm),
         ),
       ),
       HandleCheckStatus.available => Semantics(

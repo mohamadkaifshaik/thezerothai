@@ -8,6 +8,7 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -90,7 +91,9 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
                   bloc: _cubit,
                   builder: (context, state) {
                     if (state.loading && state.enforcements.isEmpty) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const AppLoadingView(
+                        label: 'Loading your account status',
+                      );
                     }
                     if (state.error != null && state.enforcements.isEmpty) {
                       return AppErrorView(

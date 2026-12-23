@@ -5,6 +5,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -269,10 +270,7 @@ class _AddContextFormState extends State<AddContextForm> {
             key: const ValueKey('add-context-submit'),
             onPressed: _canSend ? _submit : null,
             child: _sending
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const AppSpinner()
                 : const Text('Submit for review'),
           ),
         ],

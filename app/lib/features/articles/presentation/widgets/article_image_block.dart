@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
 import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../domain/article.dart';
 
@@ -217,7 +218,7 @@ class _ArticleImageViewer extends StatelessWidget {
                                   imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                                   fit: BoxFit.contain,
                                   placeholder: (_, _) =>
-                                      const CircularProgressIndicator(),
+                                      const AppSpinner(size: AppIconSize.xl),
                                   errorWidget: (_, _, _) => const Icon(
                                     Icons.broken_image_outlined,
                                     color: onPhoto,

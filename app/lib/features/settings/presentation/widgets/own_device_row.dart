@@ -8,6 +8,7 @@ import '../../../../shared/format/calendar_day.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
@@ -220,15 +221,7 @@ class OwnDeviceRow extends StatelessWidget {
                             child: const SizedBox(
                               width: AppSpacing.minTapTarget,
                               height: AppSpacing.minTapTarget,
-                              child: Center(
-                                child: SizedBox(
-                                  width: SettingsRow.busySize,
-                                  height: SettingsRow.busySize,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
+                              child: Center(child: AppSpinner()),
                             ),
                           )
                         : Semantics(

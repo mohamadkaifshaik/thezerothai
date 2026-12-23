@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart'
     show ReportedMessageEdit;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../data/moderation_repository.dart';
@@ -272,11 +273,7 @@ class _Form extends StatelessWidget {
                   ),
                   onPressed: state.canSubmit ? cubit.submit : null,
                   child: state.submitting
-                      ? const SizedBox(
-                          width: AppIconSize.md,
-                          height: AppIconSize.md,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const AppSpinner()
                       : const Text('Send report'),
                 ),
               );

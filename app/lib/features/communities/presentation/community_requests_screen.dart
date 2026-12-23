@@ -12,6 +12,7 @@ import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -165,10 +166,7 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
                 child: const Text('Load more'),
               );
             }
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
+            return const AppLoadMoreFooter.loading();
           }
           final request = state.requests[i];
           final user = request.user.user;

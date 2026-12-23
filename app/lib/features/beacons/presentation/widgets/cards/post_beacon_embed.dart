@@ -12,6 +12,7 @@ import '../../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../../shared/format/calendar_day.dart';
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacon_labels.dart';
@@ -443,13 +444,10 @@ class _JoinButton extends StatelessWidget {
               ),
             ),
         child: busy
-            ? const SizedBox.square(
-                dimension: AppIconSize.sm,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppPlanStrip.accent,
-                  semanticsLabel: 'Sending request',
-                ),
+            ? const AppSpinner(
+                size: AppIconSize.sm,
+                color: AppPlanStrip.accent,
+                semanticsLabel: 'Sending request',
               )
             : const Text(kPlanAskToJoin, textAlign: TextAlign.center),
       ),

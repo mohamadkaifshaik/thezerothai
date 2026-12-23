@@ -9,6 +9,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../../shared/widgets/post/media/post_video.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../data/image/photo_gallery.dart';
 import '../../data/upload/media_repository.dart';
@@ -709,10 +710,7 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (attachment.status) {
       case AttachmentStatus.processing:
-        return const SizedBox.square(
-          dimension: AppIconSize.lg,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        );
+        return const AppSpinner(size: AppIconSize.lg);
       case AttachmentStatus.uploading:
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

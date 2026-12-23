@@ -21,6 +21,7 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -759,11 +760,7 @@ class PlansLoadMore extends StatelessWidget {
           if (state.loadingMore)
             Semantics(
               label: 'Loading more plans',
-              child: SizedBox(
-                width: AppIconSize.lg,
-                height: AppIconSize.lg,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              child: AppSpinner(size: AppIconSize.lg),
             )
           else
             TextButton(onPressed: onLoadMore, child: const Text('Load more')),

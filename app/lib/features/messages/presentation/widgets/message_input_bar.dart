@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
@@ -328,12 +329,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                                 ? null
                                 : widget.onAttach,
                             icon: widget.attachBusy
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
+                                ? const AppSpinner()
                                 : Icon(
                                     widget.attachPhotosOnly
                                         ? Icons.photo_outlined
@@ -582,12 +578,7 @@ class _SendButton extends StatelessWidget {
             )
           : null,
       constraints: BoxConstraints.tightFor(width: size, height: size),
-      icon: busy
-          ? const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(icon, size: 20),
+      icon: busy ? const AppSpinner() : Icon(icon, size: 20),
     );
     if (light || !enabled) return button;
     return DecoratedBox(

@@ -14,6 +14,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -477,16 +478,7 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
           ),
           SliverToBoxAdapter(
             child: state.status == ScheduledPostsStatus.loadingMore
-                ? const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Center(
-                      child: SizedBox(
-                        width: AppIconSize.md,
-                        height: AppIconSize.md,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  )
+                ? const AppLoadMoreFooter.loading()
                 : state.notice != null && cubit.noticeFromPaging
                 ? _notice(state, cubit)
                 : const SizedBox(height: AppSpacing.lg),

@@ -6,6 +6,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../data/communities_repository.dart';
@@ -115,12 +116,7 @@ class _EditCommunityScreenState extends State<EditCommunityScreen> {
       return _message(AppErrorView(error: error, onRetry: _load));
     }
     if (args == null) {
-      return _message(
-        const Padding(
-          padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(semanticsLabel: 'Loading community'),
-        ),
-      );
+      return _message(const AppLoadingView(label: 'Loading community'));
     }
     final community = args.community;
     final active =

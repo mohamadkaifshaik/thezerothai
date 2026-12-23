@@ -11,6 +11,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -804,7 +805,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     }
     if (project == null) {
       return const Center(
-        child: CircularProgressIndicator(color: EditorColors.onButton),
+        child: AppSpinner(size: AppIconSize.xl, color: EditorColors.onButton),
       );
     }
     final onMain = _tool == null;

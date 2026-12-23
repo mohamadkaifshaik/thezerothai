@@ -6,7 +6,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
+import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
@@ -47,7 +49,7 @@ class CaseDetailView extends StatelessWidget {
         final detail = state.detail;
         if (detail == null) {
           if (state.loading) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoadingView(label: 'Loading the case');
           }
           return AppErrorView(
             error: state.error!,
@@ -99,12 +101,7 @@ class _Body extends StatelessWidget {
                 style: theme.textTheme.titleMedium,
               ),
             ),
-            if (state.loading || state.busy)
-              const SizedBox(
-                width: AppIconSize.md,
-                height: AppIconSize.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+            if (state.loading || state.busy) const AppSpinner(),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),

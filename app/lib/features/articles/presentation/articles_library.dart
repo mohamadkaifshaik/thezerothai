@@ -241,13 +241,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
               const SizedBox.square(
                 dimension: 48,
                 child: Center(
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: 'Deleting',
-                    ),
-                  ),
+                  child: AppSpinner(semanticsLabel: 'Deleting'),
                 ),
               )
             else

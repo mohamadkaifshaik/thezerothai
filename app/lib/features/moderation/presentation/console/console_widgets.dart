@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import 'console_copy.dart';
 
 /// The severity as a small outlined label: urgent in the error colour, high
@@ -69,10 +70,7 @@ class ConsoleListFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const AppLoadMoreFooter.loading();
     }
     final e = error;
     return Padding(

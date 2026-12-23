@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../primitives/feedback/app_spinner.dart';
 
 /// How a [FollowPill] is painted.
 enum FollowPillStyle {
@@ -184,11 +185,7 @@ class _FollowPillState extends State<FollowPill> {
             alignment: Alignment.center,
             children: [
               Opacity(opacity: 0, child: ExcludeSemantics(child: label)),
-              SizedBox(
-                width: AppFollowButton.spinner,
-                height: AppFollowButton.spinner,
-                child: CircularProgressIndicator(strokeWidth: 2, color: ink),
-              ),
+              AppSpinner(size: AppFollowButton.spinner, color: ink),
             ],
           )
         : label;

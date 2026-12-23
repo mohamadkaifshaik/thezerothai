@@ -10,6 +10,7 @@ import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_prompt_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../domain/message_controls.dart'
     show kFeatureTimerChoices, kMessageTimerTitle, messageTimerLabel;
 import '../../domain/messaging_feature_flag.dart' show kFeatureInboxOrganize;
@@ -236,7 +237,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             title: const Text(kGroupInfoTitle),
           ),
           body: thread == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const UserListSkeleton(semanticsLabel: 'Loading the group')
               : _body(context, cubit, state, thread),
         );
       },
