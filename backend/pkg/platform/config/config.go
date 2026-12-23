@@ -358,8 +358,8 @@ type Config struct {
 	HotCounterThreshold int64
 	// HotSocialCounterThreshold is HOT_SOCIAL_COUNTER_THRESHOLD (default 0 = off, at least 0): the number of followers of an
 	// account or list, or members of a community, at which a follow, join, unfollow or leave no longer writes the count on
-	// that one document but in the pending documents the publish-scheduled tick folds back (pkg/platform/hotcount). Counts stay
-	// exact; a hot one lags by up to a tick. Turning it off again is safe: the fold goes on until nothing is pending.
+	// that one document but in the pending documents a cron tick folds back (pkg/platform/hotcount): every 5 minutes in prod, hourly
+	// in dev. Counts stay exact; a hot one lags by up to a tick. Turning it off again is safe: the fold goes on until nothing is pending.
 	HotSocialCounterThreshold int64
 	// FeatureBeaconQuickJoin is the flag (wire name `beacon_quick_join`) gating the follow-gated empty note of
 	// BeaconService.RequestToJoin: with it on for the caller, an empty note is accepted only when the organiser follows the

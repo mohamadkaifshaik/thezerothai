@@ -18,7 +18,9 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
-// The fold rides the publish-scheduled tick before the view rollup, which keeps at least the last 5 of the 28 s both share.
+// The fold rides the publish-scheduled tick (every 5 minutes, prod only) before the view rollup, and the hourly
+// trends-refresh tick (dev and prod) before the ciphertext sweep. Both leave the steps after it at least the last 5 of the
+// 28 s they share.
 const (
 	hotCounterCutoff  = 23 * time.Second
 	hotCounterStepMax = 5 * time.Second
