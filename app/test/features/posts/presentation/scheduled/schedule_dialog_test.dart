@@ -71,8 +71,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  AppPillButton confirmPill(WidgetTester tester) =>
-      tester.widget<AppPillButton>(find.byType(AppPillButton));
+  AppPillButton confirmPill(WidgetTester tester) => tester
+      .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Confirm'));
 
   testWidgets('wide: a centred dialog with the specified parts', (
     tester,

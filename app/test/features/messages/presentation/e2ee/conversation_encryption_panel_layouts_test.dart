@@ -144,7 +144,9 @@ void main() {
     final surface = find
         .ancestor(
           of: find.text(kSecurityCodeHeader),
-          matching: find.byType(ClipRRect),
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.clipBehavior == Clip.antiAlias,
+          ),
         )
         .first;
     expect(tester.getSize(surface).width, lessThanOrEqualTo(AppSize.dialogMax));

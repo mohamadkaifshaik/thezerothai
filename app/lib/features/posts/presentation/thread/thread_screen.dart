@@ -149,14 +149,19 @@ class PostPageHeader extends StatelessWidget {
       onBack: () => leavePostScreen(context),
       actions: [
         if (rootId != null && rootId.isNotEmpty)
-          AppPillButton(
-            key: const ValueKey('back-to-root-post'),
-            label: 'Back to Post',
-            icon: Icons.turn_left_rounded,
-            variant: AppButtonVariant.text,
-            compact: true,
-            singleLine: true,
-            onPressed: () => navigateBackToRootPost(context, rootId),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * .6,
+            ),
+            child: AppPillButton(
+              key: const ValueKey('back-to-root-post'),
+              label: 'Back to Post',
+              icon: Icons.turn_left_rounded,
+              variant: AppButtonVariant.text,
+              compact: true,
+              singleLine: true,
+              onPressed: () => navigateBackToRootPost(context, rootId),
+            ),
           ),
       ],
     );

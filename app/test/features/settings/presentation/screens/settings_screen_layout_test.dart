@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
@@ -499,14 +500,9 @@ void main() {
       size: const Size(390, 844),
     );
 
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.toolbarHeight, 77);
-    expect(
-      appBar.shape,
-      const Border(bottom: BorderSide(color: Color(0xffe6eaee))),
-    );
+    expect(tester.getSize(find.byType(AppBackHeader)).height, 65);
     final title = find.text('Settings');
-    expect(tester.getTopLeft(title).dx, 58);
+    expect(tester.getTopLeft(title).dx, 56);
     expect(tester.widget<Text>(title).style?.fontFamily, AppFonts.heading);
 
     final account = find.byWidgetPredicate(
@@ -522,7 +518,7 @@ void main() {
                 const BorderRadius.all(Radius.circular(22)),
       ),
     );
-    expect(tester.getRect(card), const Rect.fromLTWH(16, 124, 358, 224));
+    expect(tester.getRect(card), const Rect.fromLTWH(16, 112, 358, 224));
     expect(
       (tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color,
       Colors.white,
@@ -534,7 +530,7 @@ void main() {
           matching: find.byType(SettingsPhoneIconTile).first,
         ),
       ),
-      const Rect.fromLTWH(30, 144, 40, 40),
+      const Rect.fromLTWH(30, 132, 40, 40),
     );
 
     final logout = find.widgetWithText(AppPillButton, 'Sign out');

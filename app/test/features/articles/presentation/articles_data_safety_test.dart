@@ -227,7 +227,10 @@ void main() {
       expect(
         tester
             .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.chevron_left),
+              find.ancestor(
+                of: find.byTooltip('Back'),
+                matching: find.byType(IconButton),
+              ),
             )
             .onPressed,
         isNotNull,

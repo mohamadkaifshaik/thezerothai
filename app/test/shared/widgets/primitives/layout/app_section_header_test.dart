@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_section_header.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,7 @@ void main() {
       await tester.tap(find.text('View all'));
       expect(taps, 1);
       expect(
-        tester.getSize(find.byType(TextButton)).height,
+        tester.getSize(find.byType(AppPillButton)).height,
         greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );
     });
@@ -71,7 +72,7 @@ void main() {
       await tester.pumpWidget(
         _host(const AppSectionHeader(title: 'Your posts')),
       );
-      expect(find.byType(TextButton), findsNothing);
+      expect(find.byType(AppPillButton), findsNothing);
     });
 
     testWidgets('long title, subtitle and action at 2.0 scale and 320 dp '

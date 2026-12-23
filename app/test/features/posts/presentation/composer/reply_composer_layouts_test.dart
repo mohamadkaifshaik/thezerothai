@@ -147,8 +147,8 @@ void main() {
         final field = tester.getRect(find.byType(TextField));
         if (c.width < AppBreakpoints.mobile) {
           // The phone page (screen 42) has its own tests
-          // (reply_composer_phone_test.dart): the counter is text, not a ring.
-          expect(_ring, findsNothing);
+          // (reply_composer_phone_test.dart).
+          expect(_ring, findsOneWidget);
           expect(
             reply.bottom,
             lessThanOrEqualTo(

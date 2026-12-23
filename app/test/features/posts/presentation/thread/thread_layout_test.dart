@@ -211,7 +211,7 @@ void main() {
               // Reply.
               final control = size.width < 600
                   ? find.byTooltip('Add emoji')
-                  : find.byType(AppPillButton);
+                  : find.widgetWithText(AppPillButton, 'Reply');
               expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
             },
           );
@@ -299,7 +299,7 @@ void main() {
           expect(photo.left, greaterThanOrEqualTo(field.right));
           expect(emoji.left, greaterThanOrEqualTo(photo.right));
           expect(expand.left, greaterThanOrEqualTo(emoji.right));
-          expect(find.byType(AppPillButton), findsNothing);
+          expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
 
           // Typing: they give way to the length ring and the compact Reply.
           await tester.enterText(find.byType(TextField), 'hello');
@@ -307,7 +307,9 @@ void main() {
           expect(find.byTooltip('Expand reply'), findsNothing);
           expect(replyButton(tester).compact, isTrue);
           final ring = tester.getRect(find.byType(CharacterCounter));
-          final reply = tester.getRect(find.byType(AppPillButton));
+          final reply = tester.getRect(
+            find.widgetWithText(AppPillButton, 'Reply'),
+          );
           expect(
             ring.left,
             greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).right),
@@ -504,7 +506,7 @@ void main() {
 
       const gutter = (1440 - AppLayout.mainColumnMaxWidth) / 2;
       expect(
-        tester.getTopRight(find.byType(AppPillButton)).dx,
+        tester.getTopRight(find.widgetWithText(AppPillButton, 'Reply')).dx,
         lessThanOrEqualTo(1440 - gutter),
       );
       expect(

@@ -801,14 +801,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Deletes are intentionally unguarded: removing a row can never leak one
-  /// user's data into another's cache.
-  Future<void> deleteProfile(String userId) {
-    return (delete(
-      profileCacheEntries,
-    )..where((t) => t.userId.equals(userId))).go();
-  }
-
   /// All uids the signed-in user is cached as following.
   Future<List<String>> cachedFollowingIds() async {
     final rows = await select(followingCacheEntries).get();

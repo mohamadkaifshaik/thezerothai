@@ -45,7 +45,6 @@ abstract final class ChatImageCopy {
   static const sending = 'Sending photo…';
   static const failed = "Couldn't send the photo. Try again.";
   static const unsupported = "Can't use this photo.";
-  static const encryptedOnly = kPhotosEncryptedOnly;
   static const expired = 'Photo no longer available';
   static const damaged = "Couldn't load photo";
   static const label = 'Photo';

@@ -192,6 +192,7 @@ void main() {
 
   group('initials fallback', () {
     test('initials: first and last word, upper-cased, rune safe', () {
+      expect(avatarInitials('@hana'), 'H');
       expect(avatarInitials('ada lovelace'), 'AL');
       expect(avatarInitials('  Grace  Brewster Hopper '), 'GH');
       expect(avatarInitials('madonna'), 'M');

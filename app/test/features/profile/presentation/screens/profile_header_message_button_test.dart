@@ -20,8 +20,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 
@@ -105,7 +103,7 @@ void main() {
     of: find.byWidgetPredicate(
       (w) => w is Tooltip && (w.message ?? '').startsWith('Message @'),
     ),
-    matching: find.byType(AppPillButton),
+    matching: find.byType(OutlinedButton),
   );
 
   group('ProfileHeader Message button', () {

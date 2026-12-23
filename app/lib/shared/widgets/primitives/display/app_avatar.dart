@@ -26,10 +26,12 @@ enum AppAvatarSize {
 }
 
 /// Up to two initials of [name] (first letters of its first and last word),
-/// upper-cased; empty when [name] has no letters.
+/// upper-cased; empty when [name] has no letters. For someone with no display
+/// name it is an @handle, whose first letter is not the "@".
 String avatarInitials(String name) {
   final words = name
       .trim()
+      .replaceFirst(RegExp('^@'), '')
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
       .toList();

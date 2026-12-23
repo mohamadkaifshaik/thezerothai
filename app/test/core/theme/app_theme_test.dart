@@ -542,7 +542,7 @@ void main() {
       expect(AppSize.floatingNavInset, 16);
       expect(AppSize.floatingNavBottom, 14);
       expect(AppSize.fabRedesign, 58);
-      expect(AppSize.avatarRow, 44);
+      expect(AppSize.avatarRow, 40);
       expect(AppSize.avatarPost, 42);
       expect(AppSize.avatarLg, 56);
       expect(AppSize.avatarXl, 120);

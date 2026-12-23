@@ -292,10 +292,6 @@ class CommunitiesRepository {
     });
   }
 
-  /// Hands [community] to the header listener (also for headers other
-  /// repositories saw, e.g. a community feed answer).
-  void noteCommunity(pb.Community community) => _seen(community);
-
   void _seen(pb.Community community) {
     if (community.communityId.isNotEmpty) _onCommunitySeen?.call(community);
   }

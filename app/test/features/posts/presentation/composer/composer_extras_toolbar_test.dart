@@ -741,7 +741,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'a' * 300);
       await tester.pump();
       expect(find.byType(DraftProblemHint), findsOneWidget);
-      expect(find.text('300/280'), findsOneWidget);
+      expect(find.text('-20'), findsOneWidget);
       expect(gif(), findsOneWidget);
       expect(poll(), findsOneWidget);
       expect(tester.takeException(), isNull);

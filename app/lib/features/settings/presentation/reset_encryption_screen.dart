@@ -362,6 +362,7 @@ class _ResetEncryptionScreenState extends State<ResetEncryptionScreen> {
         appBar: AppPageBar(
           title: kResetTitle,
           busy: running,
+          showBack: Navigator.maybeOf(context) != null,
           onBack: () =>
               leaveSettingsLeaf(context, AppRouter.resetEncryptionPath),
         ),

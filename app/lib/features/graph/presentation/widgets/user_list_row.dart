@@ -171,6 +171,8 @@ class UserListRow extends StatelessWidget {
     final row = PersonRow(
       name: name,
       avatarUrl: user.avatarUrl,
+      // No name to take initials from: the person glyph.
+      avatarName: hidden || gone ? '' : null,
       detail: hidden || (gone && user.handle.isEmpty) ? null : handleLine,
       verified: verified,
       isPrivate: user.isPrivate,

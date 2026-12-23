@@ -271,7 +271,7 @@ void main() {
       );
       if (pushed) router.push('/compose/articles');
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.path,
@@ -553,7 +553,7 @@ void main() {
         tester.getRect(find.byType(LinearProgressIndicator)),
         const Rect.fromLTWH(0, 73, 390, 3),
       );
-      expect(find.text('24 Nov 2026'), findsOneWidget);
+      expect(find.text('Nov 24, 2026'), findsOneWidget);
       expect(find.text('DESIGN · 1 MIN READ'), findsOneWidget);
       expect(find.text('Following'), findsOneWidget);
       await _capture(tester, boundaryKey, 'articles-reader-screen-25');

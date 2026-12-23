@@ -45,9 +45,6 @@ abstract final class AppComposerTray {
         : theme.colorScheme.surfaceContainerHigh;
   }
 
-  /// The soft shadow above the sheet.
-  static const sheetShadow = Color(0x140D1B24);
-
   /// The circle and icon colours of a tile.
   static (Color fill, Color ink) tone(
     BuildContext context,
@@ -98,7 +95,6 @@ abstract final class AppThread {
   static const highlight = Color(0xFFDCF4EF);
   static const rail = Color(0xFF8FBFBC);
   static const positionInk = Color(0xFF334155);
-  static const addBorder = Color(0xFF9AA3B2);
 
   // Screen 41 (thread with replies).
   /// The opened post's tint.
@@ -119,16 +115,10 @@ abstract final class AppThread {
   /// The "On: ..." chip behind a reply to an earlier post.
   static const contextChip = Color(0xFFEEF1F4);
 
-  /// The reply box's pill border.
-  static const replyBoxBorder = Color(0xFF9AA3B2);
-
   static const double nestedAvatar = 32;
   static const double nestedIndent = 52;
   static const double moreIndent = 68;
   static const double moreHeight = 44;
-  static const double replyBoxAvatar = 36;
-  static const double replyBoxPill = 42;
-  static const double replyBoxBorderWidth = 1.5;
   static const double statusDot = 7;
 
   static const double avatar = 40;
@@ -142,7 +132,6 @@ abstract final class AppReplyPage {
   static const double headerHeight = 60;
   static const double closeTarget = 44;
   static const double titleSize = 20;
-  static const double sendHeight = 40;
   static const double bodyTop = 14;
   static const double bodyGutter = 16;
   static const double columnGap = 12;
@@ -152,17 +141,13 @@ abstract final class AppReplyPage {
   static const double replyingToSize = 13;
   static const double fieldSize = 17;
   static const double fieldLine = 25;
-  static const double fieldMinHeight = 120;
   static const double photoHeight = 180;
   static const double photoRadius = 16;
   static const double removeTarget = 40;
-  static const double removeDot = 28;
   static const double altHeight = 28;
   static const double altSize = 12;
   static const double toolTarget = 44;
   static const double toolIcon = 22;
-  static const double counterSize = 13;
-  static const double sheetRadius = 32;
   static const double actionHeight = 52;
 
   /// The rail from the answered post down to the viewer's avatar.
@@ -170,9 +155,6 @@ abstract final class AppReplyPage {
 
   /// The "+ ALT" chip's fill (navy-deep at 80 %).
   static const Color altFill = Color(0xCC08101F);
-
-  /// The "Discard reply?" sheet's outlined button.
-  static const Color keepBorder = Color(0xFF7A8392);
 
   /// The answered post's text.
   static const Color targetInk = Color(0xFF2A3446);
@@ -204,9 +186,6 @@ abstract final class AppSpacing {
 
   /// Between a post action's glyph and its count.
   static const double actionGap = 6;
-
-  /// Between two post actions (icon plus count) in the packed row.
-  static const double actionItemGap = 20;
 
   /// Minimum width of a short filled action button (an app-bar "Save").
   static const double minButtonWidth = 72;
@@ -289,9 +268,6 @@ abstract final class AppLayout {
   /// 1dp borders.
   static const double mainColumnMaxWidth = AppSize.contentMax;
 
-  /// Fixed width of the right-hand column shown from [AppBreakpoints.desktop].
-  static const double sideColumnWidth = AppSize.sideColumn;
-
   /// Widest a conversation state notice grows (it centres above the composer).
   static const double stateNoticeMaxWidth = 720;
 }
@@ -355,10 +331,6 @@ abstract final class AppFollowButton {
   static const double spinner = 16;
   static const double disabledOpacity = 0.5;
 
-  /// The keyboard focus ring: width and the gap between it and the pill.
-  /// The Message circle that sits beside Follow on a profile hero (X): the
-  /// icon inside a 36dp outlined circle, in a 48dp hit target.
-  static const double circleIcon = 20;
   static const double focusRingWidth = 2;
   static const double focusRingGap = 2;
 
@@ -447,30 +419,13 @@ abstract final class AppSize {
   /// One row of a header: the top bar row, and the tab row below it.
   static const double headerRow = 53;
 
-  /// The Dz header variants' row, as the canvas renders it. The artboards
-  /// have no shared `box-sizing` rule (no `* {}` reset in any `.dc.html` or
-  /// in canvas.json; `border-box` appears only inline on a few inputs,
-  /// toggles and badges), so their headers are CSS `content-box`:
-  /// `height: 60px` + `padding: 8px` top and bottom = a 76 dp row, and the
-  /// 1 dp `border-bottom` below it ([dzHeaderBorder]), 77 dp in all.
-  /// 40 dp avatar, 44 dp action.
-  static const double dzHeaderRow = 76;
-
   /// The hairline under a Dz header, outside its row (content-box border).
   static const double dzHeaderBorder = 1;
-
-  /// Other rendered header rows (content-box, border excluded): DzPost
-  /// `52 + 2x8` = 68 (69 with the border), DzThread and DzCompose
-  /// `56 + 2x8` = 72, and the DzHome top row `56 + 2x8` = 72 over a
-  /// [dzTabRow] tab row.
-  static const double dzHeaderRowPost = 68;
-  static const double dzHeaderRowCompact = 72;
 
   /// The Dz feed tab row (DzHome, DzMedia: `height: 46px`, no vertical
   /// padding) and the DzProfile one (50).
   static const double dzTabRow = 46;
   static const double dzTabRowProfile = 50;
-  static const double dzHeaderAvatar = 40;
   static const double dzHeaderAction = 44;
 
   /// Thickness of the active-tab bar (it is as wide as the label).
@@ -483,9 +438,6 @@ abstract final class AppSize {
 
   /// Bottom navigation bar height (X: 54; ours keeps the 56dp M3 height).
   static const double bottomNav = 56;
-
-  /// Pitch of the items of the left navigation rail.
-  static const double navRailItem = 50;
 
   /// Rows of the avatar drawer and of the Settings list.
   static const double drawerRow = 56;
@@ -519,7 +471,6 @@ abstract final class AppSize {
 
   /// Visual heights of compact pills (the 48dp tap target stays around them).
   static const double pillCompact = 36;
-  static const double pillSmall = 32;
 
   /// The wide-layout "Post" pill in the navigation rail (X: 233 x 52).
   static const double railPostWidth = 233;

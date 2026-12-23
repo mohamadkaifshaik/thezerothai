@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -508,7 +509,7 @@ void main() {
     });
   });
 
-  group('AppConfirmDialog.show', () {
+  group('showAppAlertConfirm', () {
     testWidgets('resolves true on confirm, false on cancel and on Escape', (
       tester,
     ) async {
@@ -521,7 +522,7 @@ void main() {
               body: Builder(
                 builder: (context) => ElevatedButton(
                   key: _triggerKey,
-                  onPressed: () async => out = await AppConfirmDialog.show(
+                  onPressed: () async => out = await showAppAlertConfirm(
                     context,
                     title: 'Remove?',
                     message: 'Gone for good.',

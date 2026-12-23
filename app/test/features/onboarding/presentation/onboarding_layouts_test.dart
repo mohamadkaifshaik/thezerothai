@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -124,7 +125,7 @@ void main() {
       tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
       greaterThan(tester.getRect(cont(phone)).bottom),
     );
-    expect(tester.getRect(cont(phone)), const Rect.fromLTWH(20, 726, 350, 54));
+    expect(tester.getRect(cont(phone)), const Rect.fromLTWH(20, 720, 350, 52));
     expect(
       tester.getRect(find.text('Display name')).top,
       lessThan(tester.getRect(find.text('Handle')).top),
@@ -158,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(imagePicker.pickAvatar).called(1);
 
-    await tester.tap(find.widgetWithText(AppPillButton, '@kaif_builds'));
+    await tester.tap(find.widgetWithText(AppFilterPill, '@kaif_builds'));
     await tester.pump();
     expect(
       tester.widget<TextField>(find.byType(TextField).last).controller?.text,

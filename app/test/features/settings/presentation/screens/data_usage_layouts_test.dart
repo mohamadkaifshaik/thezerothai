@@ -9,8 +9,6 @@ import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -134,11 +132,11 @@ void main() {
           find.text('Opening a post still loads the full image.'),
           findsOneWidget,
         );
-        final feedHigh = tester.widget<AppPillButton>(
-          find.widgetWithText(AppPillButton, 'High quality').first,
+        final feedHigh = tester.widget<TextButton>(
+          find.widgetWithText(TextButton, 'High quality').first,
         );
-        final uploadHigh = tester.widget<AppPillButton>(
-          find.widgetWithText(AppPillButton, 'High quality').last,
+        final uploadHigh = tester.widget<TextButton>(
+          find.widgetWithText(TextButton, 'High quality').last,
         );
         expect(feedHigh.onPressed, isNull);
         expect(uploadHigh.onPressed, isNotNull);
@@ -230,15 +228,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(kAutoplayTitle), findsOneWidget);
       expect(find.text(kAutoplayNote), findsOneWidget);
-      await tester.tap(find.widgetWithText(AppPillButton, 'Wi-Fi only'));
+      await tester.tap(find.widgetWithText(TextButton, 'Wi-Fi only'));
       await tester.pumpAndSettle();
       expect(cubit.state.autoplay, AutoplayMedia.wifiOnly);
 
       await tester.tap(_switch());
       await tester.pumpAndSettle();
       expect(find.text(kAutoplayOffByDataSaver), findsOneWidget);
-      final never = tester.widget<AppPillButton>(
-        find.widgetWithText(AppPillButton, 'Never'),
+      final never = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Never'),
       );
       expect(never.onPressed, isNull);
       // The saved choice comes back when Data saver is turned off.

@@ -12,7 +12,6 @@ import '../domain/group_crypto_ports.dart'
 
 // The words of group chats, in one place.
 
-const kGroupsTitle = 'Groups';
 const kNewGroupTitle = 'New group';
 const kGroupNameLabel = 'Group name';
 const kGroupInfoTitle = 'Group info';

@@ -429,11 +429,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'block',
-          child: AppMenuItemRow(
-            icon: Icons.block,
-            label: 'Decline and block',
-            destructive: true,
-          ),
+          child: AppMenuItemRow(icon: Icons.block, label: 'Decline and block'),
         ),
       ],
     );

@@ -19,7 +19,8 @@ void main() {
   test('today reads as a time, any other day as a date', () {
     expect(
       formatTodayOrDay(DateTime(2026, 12, 23, 15, 5), now),
-      'Today, 3:05 PM',
+      // The locale data puts a narrow no-break space before PM.
+      'Today, 3:05\u202fPM',
     );
     expect(formatTodayOrDay(DateTime(2026, 12, 22, 23, 59), now), 'Dec 22');
   });

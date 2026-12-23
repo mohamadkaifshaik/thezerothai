@@ -71,9 +71,6 @@ class InsightsPanel extends StatelessWidget {
     return parts.join(' ');
   }
 
-  /// The drawn height of a window button (iOS's 44 pt minimum target).
-  static const windowButtonHeight = 44.0;
-
   /// From this width the four tiles sit in one row.
   static const wideGridFrom = AppBreakpoints.mobile;
 

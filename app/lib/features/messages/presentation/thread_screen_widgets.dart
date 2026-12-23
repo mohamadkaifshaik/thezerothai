@@ -112,11 +112,7 @@ class _InfoMenu extends StatelessWidget {
         if (canBlock)
           PopupMenuItem(
             value: _MenuAction.block,
-            child: AppMenuItemRow(
-              icon: Icons.block,
-              label: 'Block$handle',
-              destructive: true,
-            ),
+            child: AppMenuItemRow(icon: Icons.block, label: 'Block$handle'),
           ),
         if (showReport)
           PopupMenuItem(

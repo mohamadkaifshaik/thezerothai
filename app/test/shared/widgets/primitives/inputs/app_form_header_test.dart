@@ -52,7 +52,8 @@ void main() {
       await tester.pumpWidget(
         _host(AppFormHeader(title: 'Change handle', onCancel: () {})),
       );
-      expect(find.byType(AppPillButton), findsNothing);
+      // Cancel alone.
+      expect(find.byType(AppPillButton), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
     });
 
@@ -61,7 +62,9 @@ void main() {
         _host(AppFormHeader(title: 'T', onCancel: () {}, actionLabel: 'Save')),
       );
       expect(
-        tester.widget<AppPillButton>(find.byType(AppPillButton)).onPressed,
+        tester
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'))
+            .onPressed,
         isNull,
       );
     });
@@ -81,11 +84,15 @@ void main() {
         ),
       );
       expect(
-        tester.widget<TextButton>(find.byType(TextButton)).onPressed,
+        tester
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Cancel'))
+            .onPressed,
         isNull,
       );
       expect(
-        tester.widget<AppPillButton>(find.byType(AppPillButton)).busy,
+        tester
+            .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'))
+            .busy,
         isTrue,
       );
       expect(find.bySemanticsLabel('Saving'), findsOneWidget);
@@ -104,11 +111,11 @@ void main() {
         isSemantics(label: 'Edit profile', isHeader: true),
       );
       expect(
-        tester.getSemantics(find.widgetWithText(TextButton, 'Cancel')),
+        tester.getSemantics(find.widgetWithText(AppPillButton, 'Cancel')),
         isSemantics(label: 'Cancel', isButton: true, isEnabled: true),
       );
       expect(
-        tester.getSize(find.widgetWithText(TextButton, 'Cancel')).height,
+        tester.getSize(find.widgetWithText(AppPillButton, 'Cancel')).height,
         greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );
       handle.dispose();

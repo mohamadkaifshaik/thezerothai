@@ -36,9 +36,6 @@ class ListMembersPage {
   bool get hasMore => nextPageToken.isNotEmpty;
 }
 
-/// 1 page of [ListsRepository.listFollowedLists] / [ListsRepository.discoverLists].
-typedef ListFollowsPage = ListsPage;
-
 /// The only caller of `ListService`.
 ///
 /// - **Flag.** Every RPC needs `lists` in `GetMe.enabled_features`

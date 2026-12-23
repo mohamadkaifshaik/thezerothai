@@ -26,7 +26,6 @@ class AppSearchBox extends StatefulWidget {
     this.label,
     this.helperFor,
     this.autofocus = false,
-    this.enabled = true,
     this.trailing,
   });
 
@@ -41,7 +40,6 @@ class AppSearchBox extends StatefulWidget {
   /// A helper line under the box for its current text (null: none).
   final String? Function(String text)? helperFor;
   final bool autofocus;
-  final bool enabled;
 
   /// Takes the place of Clear while there is text (the inbox offers a search
   /// in the messages themselves).
@@ -150,7 +148,6 @@ class _AppSearchBoxState extends State<AppSearchBox> {
         builder: (context, value, _) => TextField(
           controller: _text,
           focusNode: widget.focusNode,
-          enabled: widget.enabled,
           autofocus: widget.autofocus,
           autocorrect: false,
           enableSuggestions: false,

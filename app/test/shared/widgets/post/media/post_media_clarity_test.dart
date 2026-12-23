@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/display/app_network_image.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
@@ -123,8 +124,8 @@ void main() {
     );
     expect(holder, isA<ColoredBox>());
     final thumb = (holder as ColoredBox).child;
-    expect(thumb, isA<CachedNetworkImage>());
-    expect((thumb! as CachedNetworkImage).imageUrl, 'https://cdn/t.jpg');
+    expect(thumb, isA<AppNetworkImage>());
+    expect((thumb! as AppNetworkImage).url, 'https://cdn/t.jpg');
   });
 
   testWidgets(
@@ -160,7 +161,7 @@ void main() {
           image.imageUrl,
           Exception(),
         ) as ColoredBox;
-        expect((error.child! as CachedNetworkImage).imageUrl, refs[i].thumbUrl);
+        expect((error.child! as AppNetworkImage).url, refs[i].thumbUrl);
       }
     },
   );

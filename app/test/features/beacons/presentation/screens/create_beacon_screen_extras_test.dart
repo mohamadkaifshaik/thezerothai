@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/fakes/fake_location_repository.dart';
@@ -101,7 +100,7 @@ void main() {
         ),
       );
       expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
-      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
     });

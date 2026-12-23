@@ -1,9 +1,9 @@
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
-import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,11 +78,13 @@ void main() {
           ),
         );
 
-        AppConfirmDialog.show(
-          _shell(tester),
-          title: 'Leave?',
-          message: 'You can join again.',
-          confirmLabel: 'Leave',
+        showAppDialog<bool>(
+          context: _shell(tester),
+          builder: (_) => AppConfirmDialog(
+            title: 'Leave?',
+            message: 'You can join again.',
+            confirmLabel: 'Leave',
+          ),
         );
         await tester.pumpAndSettle();
         final box = openDialogRect(tester);
@@ -135,11 +137,13 @@ void main() {
       ),
     );
 
-    AppConfirmDialog.show(
-      _shell(tester),
-      title: 'Leave?',
-      message: 'You can join again.',
-      confirmLabel: 'Leave',
+    showAppDialog<bool>(
+      context: _shell(tester),
+      builder: (_) => AppConfirmDialog(
+        title: 'Leave?',
+        message: 'You can join again.',
+        confirmLabel: 'Leave',
+      ),
     );
     await tester.pumpAndSettle();
     expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
@@ -156,11 +160,13 @@ void main() {
     );
     final column = _renderedColumn(tester);
 
-    AppConfirmDialog.show(
-      _shell(tester),
-      title: 'Leave?',
-      message: 'You can join again.',
-      confirmLabel: 'Leave',
+    showAppDialog<bool>(
+      context: _shell(tester),
+      builder: (_) => AppConfirmDialog(
+        title: 'Leave?',
+        message: 'You can join again.',
+        confirmLabel: 'Leave',
+      ),
     );
     await tester.pumpAndSettle();
     expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
@@ -175,11 +181,13 @@ void main() {
       tester,
     ) async {
       await _pump(tester, width: from, location: AppRouter.settingsPath);
-      AppConfirmDialog.show(
-        tester.element(find.byType(AppNavRail)),
-        title: 'Leave?',
-        message: 'You can join again.',
-        confirmLabel: 'Leave',
+      showAppDialog<bool>(
+        context: tester.element(find.byType(AppNavRail)),
+        builder: (_) => AppConfirmDialog(
+          title: 'Leave?',
+          message: 'You can join again.',
+          confirmLabel: 'Leave',
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -201,11 +209,13 @@ void main() {
   testWidgets('a dialog opened at 1440 on Settings and narrowed to 1024 '
       'follows the tablet content area', (tester) async {
     await _pump(tester, width: 1440, location: AppRouter.settingsPath);
-    AppConfirmDialog.show(
-      _shell(tester),
-      title: 'Leave?',
-      message: 'You can join again.',
-      confirmLabel: 'Leave',
+    showAppDialog<bool>(
+      context: _shell(tester),
+      builder: (_) => AppConfirmDialog(
+        title: 'Leave?',
+        message: 'You can join again.',
+        confirmLabel: 'Leave',
+      ),
     );
     await tester.pumpAndSettle();
 

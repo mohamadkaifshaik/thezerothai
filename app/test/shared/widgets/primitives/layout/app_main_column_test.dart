@@ -448,9 +448,9 @@ void main() {
           );
           final area = _paneRect(width, pane: pane, textDirection: dir);
           final cancel = tester.getRect(
-            find.widgetWithText(TextButton, 'Cancel'),
+            find.widgetWithText(AppPillButton, 'Cancel'),
           );
-          final save = tester.getRect(find.byType(AppPillButton));
+          final save = tester.getRect(find.byType(AppPillButton).last);
           if (rtl) {
             expect(cancel.right, closeTo(area.right - AppSpacing.xs, 0.5));
             expect(save.left, closeTo(area.left + AppSpacing.xs, 0.5));
@@ -563,8 +563,8 @@ void main() {
             expect(tester.takeException(), isNull);
             final controls = form
                 ? [
-                    find.widgetWithText(TextButton, 'Cancel'),
-                    find.byType(AppPillButton),
+                    find.widgetWithText(AppPillButton, 'Cancel'),
+                    find.widgetWithText(AppPillButton, 'Schedule'),
                   ]
                 : [find.byTooltip('Back'), find.byTooltip('More')];
             for (final control in controls) {
@@ -575,7 +575,7 @@ void main() {
             if (form) {
               final action = tester.renderObject<RenderParagraph>(
                 find.descendant(
-                  of: find.byType(AppPillButton),
+                  of: find.widgetWithText(AppPillButton, 'Schedule'),
                   matching: find.text('Schedule'),
                 ),
               );
@@ -638,8 +638,8 @@ void main() {
       }
       final rect = MatrixUtils.transformRect(matrix, node.rect);
       expect(rect.width, greaterThan(0));
-      final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
-      final action = tester.getRect(find.byType(AppPillButton));
+      final cancel = tester.getRect(find.widgetWithText(AppPillButton, 'Cancel'));
+      final action = tester.getRect(find.byType(AppPillButton).last);
       expect(rect.left, greaterThanOrEqualTo(cancel.right - 0.5));
       expect(rect.right, lessThanOrEqualTo(action.left + 0.5));
       semantics.dispose();
@@ -723,11 +723,11 @@ void main() {
         await _pump(tester, width: width, pane: pane, flags: flags, form: true);
         final body = _body(tester);
         expect(
-          tester.getRect(find.widgetWithText(TextButton, 'Cancel')).left,
+          tester.getRect(find.widgetWithText(AppPillButton, 'Cancel')).left,
           body.left + AppSpacing.sm,
         );
         expect(
-          tester.getRect(find.byType(AppPillButton)).right,
+          tester.getRect(find.byType(AppPillButton).last).right,
           body.right - AppSpacing.sm,
         );
       });

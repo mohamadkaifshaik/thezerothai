@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../../support/rigs/plans_tablet_rig.dart';
 
 // The plan's Share entry through the real shell (phone, tablet with the list
@@ -40,7 +41,7 @@ void main() {
           shareLinks: const ShareLinks(origin: 'https://dzeroth.com'),
         );
 
-        await tester.tap(find.byTooltip(kSharePlanTitle));
+        await tester.tap(find.byUiTooltip(kSharePlanTitle));
         await tester.pumpAndSettle();
 
         expect(find.text(kPostAboutPlanLabel), findsOneWidget);
@@ -53,6 +54,6 @@ void main() {
   testWidgets('no ShareLinks: no entry through the shell', (tester) async {
     final rig = PlansTabletRig();
     await rig.pump(tester, location: AppRouter.planPath(kBeaconIdA));
-    expect(find.byTooltip(kSharePlanTitle), findsNothing);
+    expect(find.byUiTooltip(kSharePlanTitle), findsNothing);
   });
 }
