@@ -103,14 +103,6 @@ void main() {
         ),
         // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
         // brand system sets them in Inter Display and the font is not bundled.
-        'headlinePlans (DzPlans)': (
-          AppTextStyles.dzHeadlinePlans,
-          'PlusJakartaSans',
-          32,
-          FontWeight.w800,
-          -1,
-          37,
-        ),
         'screenTitle (DzPlans)': (
           AppTextStyles.dzScreenTitle,
           'PlusJakartaSans',

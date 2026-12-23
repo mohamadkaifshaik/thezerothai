@@ -112,14 +112,10 @@ Finder get _askOnThePlan => find.descendant(
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
 Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
 
-/// My plans: the shared round header action at every width.
-Finder _myPlansAction(bool phone) => find.byWidgetPredicate(
+/// My plans on a phone: the shared round header action.
+final _myPlansAction = find.byWidgetPredicate(
   (w) => w is AppRoundAction && w.tooltip == 'My plans',
 );
-
-/// The one of [a] and [b] on screen (the header icon or the headline pill).
-Finder _either(Finder a, Finder b) =>
-    a.evaluate().isNotEmpty ? a.first : b.first;
 
 void main() {
   setUpAll(() async {
@@ -128,7 +124,6 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final phone = size.width < 600;
-    final desktop = size.width >= 1200;
 
     group('$name (${size.width.toInt()} dp)', () {
       group('Home', () {
@@ -136,22 +131,13 @@ void main() {
           await _open(tester, size, AppRouter.plansPath);
           expect(find.text('Flat white before work'), findsWidgets);
           expect(find.text('1 spot left'), findsWidgets);
-          // My plans is the header's round action at every width (one with
-          // the other tab screens); New plan too on the phone and in the list
-          // pane. The page's pills beside the headline are the designs'.
-          final pills = !phone && size.width < 840 || desktop;
-          expect(_pillMyPlans, findsNothing);
-          // The tablet's empty detail pane carries a content-sized New plan
-          // pill too.
-          final placeholderPill = !phone && !desktop && size.width >= 840;
+          // Both ways out are in the header, once: My plans in words from
+          // 600 dp, New plan in words at every width.
+          expect(_pillMyPlans, phone ? findsNothing : findsOneWidget);
+          expect(_myPlansAction, phone ? findsOneWidget : findsNothing);
+          expect(_pillNewPlan, findsOneWidget);
           expect(
-            _pillNewPlan,
-            pills || placeholderPill ? findsOneWidget : findsNothing,
-          );
-          expect(_myPlansAction(phone), findsOneWidget);
-          // "Your plans" on the tablet layout and the desktop, not the phone.
-          expect(
-            find.text('Your plans'),
+            find.text('Your next plans'),
             phone ? findsNothing : findsOneWidget,
           );
           // No separate seat-count row belongs on the list card.
@@ -161,12 +147,12 @@ void main() {
 
         testWidgets('My plans and New plan open their pages', (tester) async {
           final rig = await _open(tester, size, AppRouter.plansPath);
-          await tester.tap(_either(_myPlansAction(phone), _pillMyPlans));
+          await tester.tap(phone ? _myPlansAction : _pillMyPlans);
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.plansMinePath);
           rig.router.pop();
           await tester.pumpAndSettle();
-          await tester.tap(_either(find.byTooltip('New plan'), _pillNewPlan));
+          await tester.tap(_pillNewPlan);
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.planNewPath);
         });
@@ -186,13 +172,8 @@ void main() {
           final hero = tester.getRect(find.byKey(const ValueKey('plan-hero')));
           expect(hero.top, phone ? 81 : 0);
           final back = find.byTooltip('Back');
-          expect(
-            back,
-            size.width < 840 || desktop ? findsOneWidget : findsNothing,
-          );
-          if (back.evaluate().isNotEmpty) {
-            expect(hero.contains(tester.getCenter(back)), !phone);
-          }
+          expect(back, findsOneWidget);
+          expect(hero.contains(tester.getCenter(back)), !phone);
           expect(find.text('Organiser'), findsOneWidget);
           expect(_askOnThePlan, findsOneWidget);
           expect(find.text('Plan'), phone ? findsOneWidget : findsNothing);

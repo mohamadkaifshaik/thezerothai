@@ -17,6 +17,7 @@ import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
@@ -369,16 +370,27 @@ void main() {
               avatars[tab] = tester.getTopLeft(avatar);
             }
           }
-          // Every action is the same 44 dp round disc, 16 dp from the end.
+          // Every action is the same 44 dp round disc, 16 dp from the end;
+          // Plans ends with its New plan pill, in words.
           final actions = find.descendant(
             of: bar(),
             matching: find.byType(AppRoundAction),
           );
+          final plans = tab == _Tab.plans;
+          if (plans) {
+            final pill = find.widgetWithText(AppPillButton, 'New plan');
+            expect(
+              pane.right - tester.getRect(pill).right,
+              AppHeaderTokens.visualInset,
+            );
+          }
           // Home has no bell (Alerts is in the bar and on the rail); wide
           // Home has "Manage pinned tabs".
           expect(
             actions,
-            tab == _Tab.home && phone ? findsNothing : findsWidgets,
+            tab == _Tab.home && phone || plans && !phone
+                ? findsNothing
+                : findsWidgets,
             reason: '${tab.name} actions',
           );
           for (final a in actions.evaluate()) {
@@ -388,7 +400,7 @@ void main() {
               reason: '${tab.name} action size',
             );
           }
-          if (actions.evaluate().isNotEmpty) {
+          if (actions.evaluate().isNotEmpty && !plans) {
             expect(
               pane.right - tester.getRect(actions.last).right,
               AppHeaderTokens.visualInset,

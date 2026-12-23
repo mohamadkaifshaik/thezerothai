@@ -41,7 +41,7 @@ void main() {
   ).then((_) {});
 
   for (final size in const [Size(360, 800), Size(1280, 900)]) {
-    testWidgets('a saved area opens on "Near Alpha Nagar" (${size.width})', (
+    testWidgets('a saved area opens on the plans near it (${size.width})', (
       tester,
     ) async {
       server.nearbyArea = fakeAreaOne;
@@ -65,14 +65,14 @@ void main() {
         size: size,
       );
 
-      expect(find.text('Near Alpha Nagar'), findsOneWidget);
+      expect(find.text('Alpha Nagar'), findsWidgets);
       expect(find.text('Near tea'), findsOneWidget);
       expect(find.text('Far tea'), findsNothing);
       expect(find.text(kPlansAreaPrompt), findsNothing);
 
-      await tester.ensureVisible(find.text('Public'));
+      await tester.tap(find.text('Alpha Nagar').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Public'));
+      await tester.tap(find.text('All public plans'));
       await tester.pumpAndSettle();
       expect(find.text('Far tea'), findsOneWidget);
     });

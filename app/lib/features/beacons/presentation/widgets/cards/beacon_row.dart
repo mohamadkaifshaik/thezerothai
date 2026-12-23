@@ -27,22 +27,16 @@ String? planViewerBadge(pb.ViewerState v) {
 /// One plan in a list. Plans and Explore draw the [PlanCard], the same at
 /// every width.
 ///
-/// [dense] is the compact row of "Your plans" (the designs' side box rows):
-/// the activity tile, title, when, and the viewer's part. [compact] is the
-/// row of My plans: the tile, the viewer's part in the eyebrow ("ORGANISING ·
+/// [compact] is the row of My plans: the tile, the viewer's part in the eyebrow ("ORGANISING ·
 /// COFFEE"), title and when, and the going count (or "Waiting") at the end.
 ///
 /// The whole card is the tap target (>= 48 dp) and speaks title, when,
-/// venue, the spots left or the status, and the viewer's part as one label. [selected]
-/// marks the open plan in the band B list pane (tablet layout): a 2 dp
-/// indicator outline and `selected` in semantics.
+/// venue, the spots left or the status, and the viewer's part as one label.
 class BeaconRow extends StatelessWidget {
   const BeaconRow({
     super.key,
     required this.view,
     this.onTap,
-    this.selected = false,
-    this.dense = false,
     this.compact = false,
     this.proximity,
     this.scope,
@@ -50,12 +44,11 @@ class BeaconRow extends StatelessWidget {
     this.past = false,
     this.requestCountRevision = 0,
     this.onRequests,
+    this.margin = PlanCard.defaultMargin,
   });
 
   final pb.BeaconView view;
   final VoidCallback? onTap;
-  final bool selected;
-  final bool dense;
   final bool compact;
 
   /// Who the plan is for, spoken with the card ("Public", a community).
@@ -64,6 +57,9 @@ class BeaconRow extends StatelessWidget {
   final bool past;
   final int requestCountRevision;
   final VoidCallback? onRequests;
+
+  /// See [PlanCard.margin].
+  final EdgeInsetsGeometry margin;
 
   /// Where the plan's area sits relative to the area asked for (Explore
   /// Nearby rows): the area line reads "In your area", "Nearby: AREA" or
@@ -84,8 +80,7 @@ class BeaconRow extends StatelessWidget {
     final spoken = [
       activityLabel(b.activity),
       b.title,
-      if (!dense && !compact)
-        scope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
+      if (!compact) scope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
       when,
       b.venue,
       ?area,
@@ -95,13 +90,11 @@ class BeaconRow extends StatelessWidget {
     ].join(', ');
     Widget spokenAs(Widget child) => Semantics(
       button: onTap != null,
-      selected: selected ? true : null,
       label: spoken,
       excludeSemantics: true,
       onTap: onTap,
       child: child,
     );
-    if (dense) return spokenAs(_dense(context, badge, when));
     if (compact && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
       return MyPlansPhoneCard(
         view: view,
@@ -117,63 +110,14 @@ class BeaconRow extends StatelessWidget {
       return _compactCard(context, badge, when, spokenAs: spokenAs);
     }
     return PlanCard(
+      margin: margin,
       view: view,
       badge: badge,
       proximity: proximity,
-      selected: selected,
       onOpen: onTap,
       onJoined: onJoined,
       spoken: spoken,
     );
-  }
-
-  Widget _dense(BuildContext context, String? badge, String when) {
-    final theme = Theme.of(context);
-    final b = view.beacon;
-    final row = InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.smd,
-          ),
-          child: Row(
-            children: [
-              AppTileIcon(icon: activityIcon(b.activity)),
-              const SizedBox(width: AppSpacing.smd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      b.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      when,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (badge != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                AppStatusPill(label: badge, tone: AppStatusTone.info),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-    return selected
-        ? Material(color: context.appColors.selectedRow, child: row)
-        : row;
   }
 
   /// My plans' row on a wide window: a card around [_compactBody].

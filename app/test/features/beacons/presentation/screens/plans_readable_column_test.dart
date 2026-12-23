@@ -1,6 +1,5 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,7 +30,7 @@ void main() {
     (1199.0, true),
   ]) {
     testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: at most 680, centred '
-        'in the ${width >= 840 ? 'detail' : 'pane'}', (tester) async {
+        'in the pane', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
@@ -40,13 +39,7 @@ void main() {
         textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       );
       final c = width - AppSize.railCompact;
-      final Rect area;
-      if (width < AppBreakpoints.expanded) {
-        area = Rect.fromLTWH(rtl ? 0 : 80, 0, c, 900);
-      } else {
-        final list = ShellGeometry.listPaneWidthFor(c);
-        area = Rect.fromLTWH(rtl ? 0 : 80 + list + 1, 0, c - list - 1, 900);
-      }
+      final area = Rect.fromLTWH(rtl ? 0 : 80, 0, c, 900);
       final col = column(tester);
       expect(
         col.width,

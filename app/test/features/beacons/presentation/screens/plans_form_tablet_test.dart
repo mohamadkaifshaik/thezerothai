@@ -7,6 +7,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
@@ -162,24 +163,23 @@ void main() {
   });
 
   group('band B: a pushed form has no context pane', () {
-    testWidgets('New plan from the Plans list: the form replaces the list '
-        'pane, with the Preview action and inline tips; back restores it', (
+    testWidgets('New plan from the Plans list: the form replaces the '
+        'page, with the Preview action and inline tips; back restores it', (
       tester,
     ) async {
       final rig = PlansTabletRig();
       await rig.pump(tester, realForms: true);
-      expect(findPlansPane(), findsOneWidget);
 
       await tester.tap(find.widgetWithText(AppPillButton, 'New plan'));
       await tester.pumpAndSettle();
-      expect(findPlansPane(), findsNothing);
+      expect(find.byType(BeaconRow), findsNothing);
       expect(_previewAction, findsOneWidget);
       expect(find.byKey(_tipsToggle), findsOneWidget);
       expectTabletPanes(tester, _formPage(), 1024);
 
       rig.router.pop();
       await tester.pumpAndSettle();
-      expect(findPlansPane(), findsOneWidget);
+      expect(find.byType(BeaconRow), findsWidgets);
     });
 
     testWidgets('Edit from a plan: no Preview action and no tips while it '
@@ -205,7 +205,7 @@ void main() {
 
       rig.router.pop();
       await tester.pumpAndSettle();
-      expect(findPlansPane(), findsOneWidget);
+      expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
     });
 
     testWidgets('a failed load: no preview and no tips over the error, both '

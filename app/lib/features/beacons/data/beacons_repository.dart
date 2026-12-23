@@ -1,5 +1,8 @@
 import 'package:connectrpc/connect.dart' as connect;
 
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    show Timestamp;
+
 import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
@@ -86,13 +89,22 @@ class BeaconsRepository {
   /// is never emptied here); UNSPECIFIED is every activity and sends no
   /// filter, so that request is byte for byte the unfiltered one. A server
   /// from before F29 ignores the field: the caller drops other activities.
+  /// [from] and [before] keep one window (`from <= start < before`), with the
+  /// same caveat.
   Future<BeaconsPage> listBeacons({
     String communityId = '',
     int limit = 0,
     String pageToken = '',
     pb.BeaconActivity activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+    DateTime? from,
+    DateTime? before,
   }) async {
-    final request = pb.ListBeaconsRequest(limit: limit, pageToken: pageToken);
+    final request = pb.ListBeaconsRequest(
+      limit: limit,
+      pageToken: pageToken,
+      from: _stamp(from),
+      before: _stamp(before),
+    );
     if (communityId.isEmpty) {
       request.public = true;
     } else {
@@ -108,17 +120,26 @@ class BeaconsRepository {
   /// Public plans in one area (Explore Nearby): [areaId] empty is the
   /// caller's stored area (FAILED_PRECONDITION `area_not_set` when none, as a
   /// [StateConflictException]); [scope] UNSPECIFIED sends none (the server
-  /// reads it as AREA). Needs `location` for the caller on the server (a
+  /// reads it as AREA). [activity], [from] and [before] as in [listBeacons];
+  /// with an activity a page may be short while more follow. Needs `location` for the caller on the server (a
   /// [FeatureDisabledException] otherwise).
   Future<NearbyPage> listNearby({
     String areaId = '',
     pb.NearbyScope scope = pb.NearbyScope.NEARBY_SCOPE_UNSPECIFIED,
     int limit = 0,
     String pageToken = '',
+    pb.BeaconActivity activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+    DateTime? from,
+    DateTime? before,
   }) async {
     final r = await _call(
       () => _apiClient.beacons.listNearbyBeacons(
         pb.ListNearbyBeaconsRequest(
+          activity: activity == pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED
+              ? null
+              : activity,
+          from: _stamp(from),
+          before: _stamp(before),
           areaId: areaId,
           scope: scope,
           limit: limit,
@@ -356,6 +377,9 @@ class BeaconsRepository {
     );
     return BeaconsPage(views: r.views.toList(), nextPageToken: r.nextPageToken);
   }
+
+  static Timestamp? _stamp(DateTime? time) =>
+      time == null ? null : Timestamp.fromDateTime(time.toUtc());
 
   Future<T> _call<T>(Future<T> Function() call) async {
     final out = await _gate.run<_Out<T>>(() async {

@@ -253,11 +253,6 @@ abstract final class AppTextStyles {
   static TextStyle dzHeadlineXl(ThemeData t) =>
       _dz(t, _b, 38, FontWeight.w800, line: 42, spacing: -1.2);
 
-  /// The Plans headline ("What's your plan?", DzPlans): Inter Display 32/800, -1
-  /// (the artboard sets no line-height; 37 here).
-  static TextStyle dzHeadlinePlans(ThemeData t) =>
-      _dz(t, _h, 32, FontWeight.w800, line: 37, spacing: -1);
-
   /// Page headline (ZArea, ZCreateProfile, ZSignIn): Inter 30/800, -0.8, 36.
   static TextStyle dzHeadlineL(ThemeData t) =>
       _dz(t, _b, 30, FontWeight.w800, line: 36, spacing: -0.8);

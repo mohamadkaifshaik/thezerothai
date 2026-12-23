@@ -9,7 +9,6 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -30,10 +29,6 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 /// `/plans/mine` (R39): the caller's plans, Upcoming or Past, by role (R12:
 /// the designs' role pills and compact rows with the viewer's part in the
 /// eyebrow, "ORGANISING · COFFEE").
-///
-/// In band B of the tablet layout a row opens the plan with `go`: `/plans/:id`
-/// there is the list–detail with the all-plans list beside it. Everywhere else
-/// it is pushed, as before.
 class MyBeaconsScreen extends StatefulWidget {
   const MyBeaconsScreen({super.key});
 
@@ -76,14 +71,6 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   }
 
   Future<void> _open(String id, {bool requests = false}) async {
-    final geometry = ShellGeometry.maybeOf(context);
-    if (!requests &&
-        geometry != null &&
-        geometry.tablet &&
-        geometry.band == ShellBand.expanded) {
-      context.go(AppRouter.planPath(id));
-      return;
-    }
     await context.push(
       requests ? AppRouter.planPeoplePath(id) : AppRouter.planPath(id),
     );

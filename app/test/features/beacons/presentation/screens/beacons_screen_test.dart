@@ -33,6 +33,9 @@ class _MockCommunities extends Mock implements CommunitiesRepository {}
 Finder _inRow(String text) =>
     find.descendant(of: find.byType(BeaconRow), matching: find.text(text));
 
+/// Whose plans the page shows: all public ones.
+final _public = find.widgetWithText(AppFilterPill, 'All public plans');
+
 void main() {
   late FakeBeaconsServer server;
   // Tomorrow at noon local: always in the future, and the same time of day
@@ -230,12 +233,12 @@ void main() {
   });
 
   testWidgets(
-    'Public alone without communities; extra chips with them, and a refused '
+    'Public alone without communities; a choice with them, and a refused '
     'community shows its copy while Public still loads',
     (tester) async {
       server.public.add(beaconView(startAt: start(2)));
       await open(tester);
-      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
+      expect(_public, findsOneWidget);
 
       final communities = _MockCommunities();
       when(() => communities.enabled).thenReturn(true);
@@ -255,8 +258,8 @@ void main() {
       server.refusals.clear();
       await open(tester, communities: communities);
 
-      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
-      expect(find.widgetWithText(AppFilterPill, 'Gardeners'), findsOneWidget);
+      await tester.tap(_public);
+      await tester.pumpAndSettle();
       server.refusals.add(
         CommunityForbiddenException(CommunityForbiddenReason.notMember),
       );
@@ -268,7 +271,9 @@ void main() {
       );
       expect(find.byType(BeaconRow), findsNothing);
 
-      await tester.tap(find.text('Public'));
+      await tester.tap(find.widgetWithText(AppFilterPill, 'Gardeners'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All public plans'));
       await tester.pumpAndSettle();
       expect(_inRow('Coffee'), findsOneWidget);
     },
@@ -282,7 +287,7 @@ void main() {
     ) async {
       server.public.add(beaconView(startAt: start(2)));
       await open(tester, size: Size(width, 900));
-      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
+      expect(_public, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -300,7 +305,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.calls, ['list:', 'list:']);
 
-    await tester.tap(find.byUiTooltip('New plan'));
+    await tester.tap(find.text('New plan'));
     await tester.pumpAndSettle();
     router.pop();
     await tester.pumpAndSettle();

@@ -135,22 +135,42 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
     int limit = 0,
     String pageToken = '',
     pb.BeaconActivity activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+    DateTime? from,
+    DateTime? before,
   }) async {
     listActivities.add(activity);
+    windows.add((from: from, before: before));
     if (holdList case final hold?) await hold.future;
     _refuse('list:$communityId');
     final audience = communityId.isEmpty
         ? public
         : (byCommunity[communityId] ?? const <pb.BeaconView>[]);
-    final source =
-        ignoresActivity ||
-            activity == pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED
-        ? audience
-        : [
-            for (final v in audience)
-              if (v.beacon.activity == activity) v,
-          ];
-    return _page(source, limit, pageToken);
+    return _page(
+      ignoresActivity
+          ? audience
+          : [
+              for (final v in audience)
+                if (_asked(v, activity, from, before)) v,
+            ],
+      limit,
+      pageToken,
+    );
+  }
+
+  /// The window of every ListBeacons and ListNearbyBeacons, in order.
+  final List<({DateTime? from, DateTime? before})> windows = [];
+
+  static bool _asked(
+    pb.BeaconView view,
+    pb.BeaconActivity activity,
+    DateTime? from,
+    DateTime? before,
+  ) {
+    final start = view.beacon.startAt.toDateTime();
+    return (activity == pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED ||
+            view.beacon.activity == activity) &&
+        (from == null || !start.isBefore(from)) &&
+        (before == null || start.isBefore(before));
   }
 
   /// Explore Nearby: the rows ListNearbyBeacons answers (paged by [pageSize]),
@@ -170,16 +190,24 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
     pb.NearbyScope scope = pb.NearbyScope.NEARBY_SCOPE_UNSPECIFIED,
     int limit = 0,
     String pageToken = '',
+    pb.BeaconActivity activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+    DateTime? from,
+    DateTime? before,
   }) async {
     calls.add('nearby');
     nearbyScopes.add(scope);
+    windows.add((from: from, before: before));
     if (nearbyRefusals.isNotEmpty) throw nearbyRefusals.removeAt(0);
     final start = pageToken.isEmpty ? 0 : int.parse(pageToken);
     final size = limit <= 0 ? pageSize : limit;
-    final end = (start + size).clamp(0, nearby.length);
+    final asked = [
+      for (final n in nearby)
+        if (_asked(n.view, activity, from, before)) n,
+    ];
+    final end = (start + size).clamp(0, asked.length);
     return NearbyPage(
-      items: nearby.sublist(start, end),
-      nextPageToken: end < nearby.length ? '$end' : '',
+      items: asked.sublist(start, end),
+      nextPageToken: end < asked.length ? '$end' : '',
       area: nearbyArea,
       count: start == 0 ? nearbyCount : null,
     );
