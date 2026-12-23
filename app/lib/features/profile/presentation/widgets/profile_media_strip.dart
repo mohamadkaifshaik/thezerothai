@@ -171,7 +171,7 @@ class ProfileMediaStripPlaceholder extends StatelessWidget {
                 tile: (_) => DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(AppRadius.thumb),
                   ),
                 ),
               ),
@@ -220,7 +220,7 @@ class ProfileMediaThumb extends StatelessWidget {
     super.key,
     required this.media,
     required this.onOpen,
-    this.radius = AppRadius.md,
+    this.radius = AppRadius.thumb,
   });
 
   final common.MediaRef media;

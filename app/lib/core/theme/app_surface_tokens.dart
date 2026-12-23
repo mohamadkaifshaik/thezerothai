@@ -172,10 +172,10 @@ abstract final class AppPostsLayout {
   /// text card above the row (navy, radius 12, 14/20).
   static const double photoAltChipHeight = 30;
   static const double photoAltChipBorder = 1.5;
-  static const double photoAltChipRadius = AppRadius.sm;
+  static const double photoAltChipRadius = AppRadius.tag;
   static const double photoAltChipText = 12;
   static const double photoAltChipPadH = 10;
-  static const double photoAltCardRadius = AppRadius.md;
+  static const double photoAltCardRadius = AppRadius.thumb;
   static const double photoAltCardText = 14;
   static const double photoAltCardPadV = 10;
   static const double photoAltCardPadH = AppSpacing.smd;
@@ -195,9 +195,6 @@ abstract final class AppPlansLayout {
   // The list cards: the phone's 20 dp page gutter, the wide layouts' 16 dp.
   static const double phoneGutter = 20;
   static const double wideGutter = 16;
-
-  // The list card's inner padding; "I'm in" lines up with the card's text.
-  static const double cardPad = 20;
 
   // The compact rows of My plans (the tile, then eyebrow, title and time).
   static const double tileSize = 52;

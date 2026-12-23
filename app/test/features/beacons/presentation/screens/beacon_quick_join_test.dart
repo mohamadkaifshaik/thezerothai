@@ -16,8 +16,8 @@ import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// One-tap "I'm in" (`beacon_quick_join`): the card pill, the plan page's
-/// primary action, the required note in the sheet and the `note_required`
+/// One-tap join (`beacon_quick_join`): "Ask to join" on a card, "I'm in" on the
+/// plan page, the required note in the sheet and the `note_required`
 /// fallback, for every flag mode and `quick_join_allowed`.
 void main() {
   late FakeBeaconsServer server;
@@ -79,7 +79,7 @@ void main() {
     );
   }
 
-  final pill = find.widgetWithText(AppPillButton, 'Join');
+  final pill = find.widgetWithText(AppPillButton, 'Ask to join');
   final sendButton = find.widgetWithText(AppPillButton, 'Send request');
   final inlineSend = find.widgetWithText(AppPillButton, 'Send request');
 
@@ -91,15 +91,12 @@ void main() {
         server.public.add(beaconView(startAt: start, quickJoin: true));
         await openList(tester, flagOn, size: size);
         expectNoOverflow(tester);
-        final action = name == 'phone'
-            ? pill
-            : find.widgetWithText(AppPillButton, kPlanImIn);
-        expect(action, findsOneWidget);
-        expectMinTarget(tester, action);
+        expect(pill, findsOneWidget);
+        expectMinTarget(tester, pill);
       });
     }
 
-    testWidgets('flag on, not allowed: Join requires a note', (tester) async {
+    testWidgets('flag on, not allowed: asking requires a note', (tester) async {
       server.public.add(beaconView(startAt: start));
       await openList(tester, flagOn);
       await tester.tap(pill);
@@ -114,7 +111,9 @@ void main() {
       expect(find.text('Requested'), findsWidgets);
     });
 
-    testWidgets('flag off: Join opens the optional note sheet', (tester) async {
+    testWidgets('flag off: asking opens the optional note sheet', (
+      tester,
+    ) async {
       server.public.add(beaconView(startAt: start, quickJoin: true));
       await openList(tester, flagOff);
       await tester.tap(pill);

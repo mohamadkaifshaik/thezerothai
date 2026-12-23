@@ -228,7 +228,7 @@ class _VideoStageState extends State<VideoStage> {
                 border: _moving == null
                     ? null
                     : Border.all(color: EditorColors.accent, width: 1.5),
-                borderRadius: BorderRadius.circular(AppRadius.xs),
+                borderRadius: BorderRadius.circular(AppRadius.tag),
               ),
             ),
           ),

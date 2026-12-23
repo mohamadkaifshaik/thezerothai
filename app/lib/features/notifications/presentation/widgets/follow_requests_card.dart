@@ -283,7 +283,12 @@ class _AcceptButton extends StatelessWidget {
     label: 'Accept follow request from @$handle',
     excludeSemantics: true,
     onTap: onPressed,
-    child: AppPillButton(label: 'Accept', compact: true, onPressed: onPressed),
+    child: AppPillButton(
+      label: 'Accept',
+      variant: AppButtonVariant.navy,
+      compact: true,
+      onPressed: onPressed,
+    ),
   );
 }
 

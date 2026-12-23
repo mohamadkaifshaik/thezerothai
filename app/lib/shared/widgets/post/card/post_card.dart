@@ -734,7 +734,7 @@ class PostCard extends StatelessWidget {
                       color: lightThread
                           ? AppPostDetail.disabledLight
                           : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: BorderRadius.circular(AppRadius.thumb),
                     ),
                     child: ExcludeSemantics(
                       child: Text(

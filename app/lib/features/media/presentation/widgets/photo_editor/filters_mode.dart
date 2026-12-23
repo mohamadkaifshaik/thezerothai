@@ -197,7 +197,7 @@ class _FiltersModeState extends State<FiltersMode> {
                     ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    borderRadius: BorderRadius.circular(AppRadius.tag),
                     child: thumb == null
                         ? const ColoredBox(color: EditorColors.button)
                         : ColorFiltered(

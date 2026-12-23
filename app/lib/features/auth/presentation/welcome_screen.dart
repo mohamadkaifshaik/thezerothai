@@ -457,7 +457,7 @@ class _PlanCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: coffee ? AppPalette.welcomePlanSlate : _green,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: const [
           BoxShadow(
             color: AppPalette.welcomePlanShadow,

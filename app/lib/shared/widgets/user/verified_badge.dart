@@ -229,7 +229,6 @@ class VerifiedSheet extends StatelessWidget {
                 width: double.infinity,
                 child: AppPillButton(
                   label: 'Get Plus',
-                  variant: AppButtonVariant.navy,
                   stretch: true,
                   onPressed: () => Navigator.of(context).pop(true),
                 ),

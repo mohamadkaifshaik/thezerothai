@@ -23,7 +23,7 @@ class SignInMethodsReviewBanner extends StatelessWidget {
       ),
       child: Material(
         color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(

@@ -42,7 +42,7 @@ class CommunityAvatar extends StatefulWidget {
 
   /// The tile's corner radius at [size]: the default tile's ratio.
   static double radiusFor(double size) =>
-      size * AppRadius.tile / AppSpacing.xxl;
+      size * AppRadius.thumb / AppSpacing.xxl;
 
   @override
   State<CommunityAvatar> createState() => _CommunityAvatarState();

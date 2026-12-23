@@ -102,7 +102,7 @@ class SiteLinksRow extends StatelessWidget {
           link: true,
           child: InkWell(
             onTap: () => open(context),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.tag),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.xs,
@@ -188,7 +188,7 @@ class PrivacyPolicyLink extends StatelessWidget {
           link: true,
           child: InkWell(
             onTap: () => launchPrivacyPolicy(context),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.tag),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.xs,

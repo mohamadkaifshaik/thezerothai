@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
-import 'package:dzeroth/core/icons/dz_icon.dart';
-import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
+import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -72,7 +72,7 @@ void main() {
     routes: routes(),
   );
 
-  testWidgets('rows show the activity, title, when, venue and seats', (
+  testWidgets('rows show the drawing, when, title, venue and the spots left', (
     tester,
   ) async {
     final view = beaconView(startAt: start(2), accepted: 1, openSpots: 3);
@@ -92,21 +92,13 @@ void main() {
     expect(find.text('Plans'), findsOneWidget);
     expect(_inRow('Coffee'), findsOneWidget);
     expect(find.text('Run'), findsOneWidget);
-    final context = tester.element(find.byType(BeaconRow).first);
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(start(2)));
-    expect(_inRow(time), findsOneWidget);
-    expect(_inRow('Coffee · Public'), findsOneWidget);
+    expect(_inRow(planWhenText(start(2))), findsOneWidget);
     expect(_inRow('Hall'), findsNWidgets(2));
-    for (final icon in [DzIcons.clock, DzIcons.mapPin]) {
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is DzIcon && w.data == icon && w.size == 14,
-        ),
-        findsNWidgets(2),
-      );
-    }
-    expect(_inRow('1/3 going'), findsOneWidget);
+    expect(
+      tester.widgetList<AppScene>(find.byType(AppScene)).map((s) => s.kind),
+      [AppSceneKind.coffee, AppSceneKind.court],
+    );
+    expect(_inRow('2 spots left'), findsOneWidget);
     expect(find.text('Full'), findsOneWidget);
     expect(find.text('Open'), findsNothing);
     expect(find.byType(BeaconRow), findsNWidgets(2));
@@ -188,9 +180,7 @@ void main() {
     expect(find.text('plan $kBeaconIdA'), findsOneWidget);
   });
 
-  testWidgets('a failed load shows the copy and Retry reloads', (
-    tester,
-  ) async {
+  testWidgets('a failed load shows the copy and Retry reloads', (tester) async {
     server.refusals.add(NetworkException('offline'));
     await open(tester);
 

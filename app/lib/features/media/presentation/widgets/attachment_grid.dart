@@ -383,7 +383,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
           ? AppReplyPage.photoRadius
           : widget.mobilePost
           ? 12
-          : AppRadius.md,
+          : AppRadius.thumb,
     );
 
     return Semantics(

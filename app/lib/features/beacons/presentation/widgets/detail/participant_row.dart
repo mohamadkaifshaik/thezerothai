@@ -92,7 +92,7 @@ class ParticipantRow extends StatelessWidget {
         child: Material(
           color: light ? AppPalette.white : theme.colorScheme.surfaceContainer,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             side: BorderSide(color: divider),
           ),
           clipBehavior: Clip.antiAlias,
@@ -110,7 +110,7 @@ class ParticipantRow extends StatelessWidget {
                         color: light
                             ? AppPalette.lightContainerHigh
                             : theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(AppRadius.tile),
+                        borderRadius: BorderRadius.circular(AppRadius.thumb),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(

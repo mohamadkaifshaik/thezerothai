@@ -42,7 +42,9 @@ class EncryptionSettingsHero extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: AppPalette.phoneNavSelection,
-                            borderRadius: BorderRadius.circular(AppRadius.tile),
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.thumb,
+                            ),
                           ),
                           child: const DzIcon(
                             DzIcons.lock,
@@ -139,7 +141,7 @@ class EncryptionSettingsDeviceGroup extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: light ? AppPalette.white : theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(AppRadius.panel),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               boxShadow: const [
                 BoxShadow(
                   color: AppShadows.navy5,
@@ -174,7 +176,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.panel),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       side: BorderSide(
         color: light
             ? AppPalette.settingsSignOutBorder

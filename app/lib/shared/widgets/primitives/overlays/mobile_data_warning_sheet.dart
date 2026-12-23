@@ -181,7 +181,7 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                           decoration: BoxDecoration(
                                             color: colors.secondaryContainer,
                                             borderRadius: BorderRadius.circular(
-                                              AppRadius.md,
+                                              AppRadius.thumb,
                                             ),
                                           ),
                                           child: Icon(

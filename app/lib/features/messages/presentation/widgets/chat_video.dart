@@ -184,7 +184,7 @@ class _ChatVideoViewState extends State<ChatVideoView> {
       child: MouseRegion(
         cursor: playable ? SystemMouseCursors.click : MouseCursor.defer,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           child: SizedBox(
             width: box.width,
             height: box.height,

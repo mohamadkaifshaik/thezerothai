@@ -331,7 +331,7 @@ class _DevicePermissionBanner extends StatelessWidget {
         color: dark
             ? theme.colorScheme.surfaceContainerHigh
             : AppPalette.warningSurfaceLight,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

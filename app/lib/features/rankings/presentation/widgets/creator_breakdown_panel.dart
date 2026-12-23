@@ -141,7 +141,7 @@ class CreatorBreakdownPanel extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.smd),
               decoration: BoxDecoration(
                 color: cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(AppRadius.tile),
+                borderRadius: BorderRadius.circular(AppRadius.field),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -174,7 +174,7 @@ class AddSuggestionButton extends StatelessWidget {
       child: AppPillButton(
         label: 'Add',
         compact: true,
-        variant: AppButtonVariant.primary,
+        variant: AppButtonVariant.navy,
         onPressed: busy ? null : onPressed,
       ),
     );

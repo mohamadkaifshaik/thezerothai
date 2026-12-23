@@ -51,7 +51,7 @@ class InsightsMetricTile extends StatelessWidget {
                   ? AppPalette.navy2
                   : AppPalette.navy)
             : colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),

@@ -287,7 +287,6 @@ class _Actions extends StatelessWidget {
             AppPillButton(
               key: const ValueKey('case-resolve'),
               label: 'Resolve',
-              variant: AppButtonVariant.navy,
               stretch: true,
               onPressed: busy
                   ? null
@@ -401,7 +400,7 @@ class _Banner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: color),
       ),
       child: Row(

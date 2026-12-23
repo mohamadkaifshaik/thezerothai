@@ -151,7 +151,6 @@ class DataExportPhone extends StatelessWidget {
                   liveRegion: true,
                   child: AppPillButton(
                     label: label,
-                    variant: AppButtonVariant.navy,
                     size: AppButtonSize.large,
                     onPressed: action,
                   ),
@@ -310,7 +309,7 @@ class _ArchiveCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: SettingsPhoneStyle.card(context),
             border: Border.all(color: AppPostDetail.rule(context)),
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: Row(
             children: [
@@ -322,7 +321,7 @@ class _ArchiveCard extends StatelessWidget {
                   color: dark
                       ? colors.primaryContainer
                       : AppPalette.drawerTileTeal,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
                 child: DzIcon(
                   _document,

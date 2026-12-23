@@ -4,13 +4,6 @@ abstract final class AppFollowRequests {
   static const noticeLight = Color(0xFFDCF4EF);
   static const noticeInkLight = Color(0xFF2A3446);
   static const declineBorderLight = Color(0xFF7A8392);
-  static const avatarTints = [
-    Color(0xFFC2255C),
-    Color(0xFF2B8A3E),
-    Color(0xFF8A4B00),
-    Color(0xFF354BA2),
-    Color(0xFF644398),
-  ];
 }
 
 /// The colour of one tile in the phone composer's attachment tray.
@@ -279,28 +272,28 @@ abstract final class AppRadius {
   /// A tile in the several-images row (X: 8).
   static const double postMediaTile = 8;
 
-  /// Small tags and thumbnails.
-  static const double xs = 6;
-  static const double sm = 8;
+  /// What a post carries: a plan, a quote, an article.
+  static const double postAttachment = 20;
 
-  /// Compact boxes inside a card: a tile, a thumbnail, a chip with corners.
-  static const double md = 12;
-  static const double pill = 999;
+  /// The small label over a video ("Made with AI").
+  static const double mediaLabel = 6;
 
-  // Redesign tokens (ADR-0033).
-  static const double card = 24;
-  static const double cardSmall = 20;
+  // Everywhere else a corner says what a thing is, in five sizes.
+
+  /// Tags and tickets.
+  static const double tag = 8;
+
+  /// Small pictures and icon tiles in a row.
+  static const double thumb = 12;
+
+  /// Fields, photos, notices and menus.
   static const double field = 16;
-  static const double tile = 14;
-  static const double bubble = 22;
 
-  /// A settings group on a phone, and the track of a segmented control.
-  static const double panel = 22;
-  static const double bubbleTail = 6;
-  static const double sheetTop = 32;
+  /// Cards, groups of settings, dialogs and sheets.
+  static const double card = 24;
 
-  /// Menus, popup menus and snackbars.
-  static const double menu = 16;
+  /// Buttons, chips, people and search.
+  static const double pill = 999;
 }
 
 /// Responsive layout breakpoints (window width, dp).
@@ -317,9 +310,9 @@ abstract final class AppBreakpoints {
   static const double desktop = 1200;
 }
 
-/// The Follow button, as on x.com (measured 2026-11): a 32dp pill (36dp
-/// large) inside a 48dp hit target. Its colours are fixed per theme, not
-/// taken from the brand palette.
+/// The Follow button: a 32dp pill (36dp large) inside a 48dp hit target, in
+/// the colours of every other action inside a row (navy on light, pearl on
+/// dark). Its danger red is its own.
 abstract final class AppFollowButton {
   static const double heightCompact = 32;
   static const double heightLarge = 36;
@@ -334,17 +327,17 @@ abstract final class AppFollowButton {
   static const double focusRingWidth = 2;
   static const double focusRingGap = 2;
 
-  /// Follow, dark theme: pale fill, near-black label.
-  static const Color darkFill = Color(0xFFEFF3F4);
-  static const Color darkFillText = Color(0xFF0F1419);
+  /// Follow, dark theme.
+  static const Color darkFill = AppPalette.pearl;
+  static const Color darkFillText = AppPalette.navy;
 
-  /// Follow, light theme: near-black fill, white label.
-  static const Color lightFill = Color(0xFF0F1419);
-  static const Color lightFillText = Color(0xFFFFFFFF);
+  /// Follow, light theme.
+  static const Color lightFill = AppPalette.navy;
+  static const Color lightFillText = AppPalette.pearl;
 
   /// Following / Requested outline.
-  static const Color darkBorder = Color(0xFF536471);
-  static const Color lightBorder = Color(0xFFCFD9DE);
+  static const Color darkBorder = AppPalette.uiBorderOnDark;
+  static const Color lightBorder = AppPalette.uiBorderOnLight;
 
   /// Unfollow / Cancel on hover or press, and the Unblock fill.
   static const Color danger = Color(0xFFF4212E);
@@ -475,13 +468,6 @@ abstract final class AppSize {
   /// The wide-layout "Post" pill in the navigation rail (X: 233 x 52).
   static const double railPostWidth = 233;
   static const double railPostHeight = 52;
-
-  /// Mobile floating compose button.
-  static const double fab = 56;
-
-  // Redesign tokens (ADR-0033). `bottomNav` and `fab` switch in phase 3.
-  static const double buttonHeight = 52;
-  static const double buttonHeightLarge = 56;
 
   /// The floating bar as the Dz artboards draw it: 64 tall (radius 32), 16
   /// from the sides, 14 above the bottom, five 50 round items (was 66 / 20 /

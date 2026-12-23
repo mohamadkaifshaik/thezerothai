@@ -1054,7 +1054,7 @@ class BubbleQuoteBlock extends StatelessWidget {
     final bar = own
         ? foreground
         : (quote.color ?? context.appColors.accentText);
-    final radius = BorderRadius.circular(AppRadius.cardSmall);
+    final radius = BorderRadius.circular(AppRadius.field);
     return Material(
       color: foreground.withValues(alpha: 0.08),
       borderRadius: radius,
@@ -1182,7 +1182,7 @@ Widget _content(
     key: kSharedPostCardKey,
     decoration: BoxDecoration(
       color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+      borderRadius: BorderRadius.circular(AppRadius.field),
     ),
     child: shared != null
         ? EmbeddedPostCard(

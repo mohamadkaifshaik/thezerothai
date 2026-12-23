@@ -436,7 +436,6 @@ void main() {
       expect(AppPalette.pearl, const Color(0xFFFAFAFA));
       expect(AppPalette.white, const Color(0xFFFFFFFF));
       expect(AppPalette.teal, const Color(0xFF12B8A6));
-      expect(AppPalette.tealDark, const Color(0xFF0B8C7F));
       expect(AppPalette.tealElectric, const Color(0xFF19D3BE));
       expect(AppPalette.text2, const Color(0xFF2A3446));
       expect(AppPalette.tealText, const Color(0xFF087066));
@@ -479,10 +478,6 @@ void main() {
         Color(0xFFFFFFFF),
         Color(0xFFEEF1F4),
       ]);
-      expect(AppGradients.lightBubble.colors, const [
-        Color(0xFFFFFFFF),
-        Color(0xFFE6EAEE),
-      ]);
       expect(AppGradients.darkCard.colors, const [
         Color(0xFF1B2A44),
         Color(0xFF0D1528),
@@ -513,20 +508,21 @@ void main() {
     });
 
     test('radius and size', () {
-      expect(AppRadius.card, 24);
-      expect(AppRadius.cardSmall, 20);
-      expect(AppRadius.field, 16);
-      expect(AppRadius.tile, 14);
-      expect(AppRadius.bubble, 22);
-      expect(AppRadius.panel, 22);
-      expect(AppRadius.bubbleTail, 6);
-      expect(AppRadius.sheetTop, 32);
+      // A corner says what a thing is: a tag, a small picture, a field, a
+      // card, a button.
       expect(
-        [AppRadius.xs, AppRadius.sm, AppRadius.md, AppRadius.pill],
-        [6, 8, 12, 999],
+        [
+          AppRadius.tag,
+          AppRadius.thumb,
+          AppRadius.field,
+          AppRadius.card,
+          AppRadius.pill,
+        ],
+        [8, 12, 16, 24, 999],
       );
-      expect(AppSize.buttonHeight, 52);
-      expect(AppSize.buttonHeightLarge, 56);
+      // A post keeps its own corners.
+      expect(AppRadius.postAttachment, 20);
+      expect(AppRadius.mediaLabel, 6);
       // The Dz artboards' floating bar: 64 tall, 16 inset, 14 above bottom.
       expect(AppSize.floatingNavHeight, 64);
       expect(AppSize.floatingNavInset, 16);
@@ -537,7 +533,6 @@ void main() {
       expect(AppSize.avatarLg, 56);
       expect(AppSize.avatarXl, 120);
       expect(AppSize.bottomNav, 56);
-      expect(AppSize.fab, 56);
     });
 
     test('typography tokens', () {
@@ -645,13 +640,6 @@ void main() {
       atLeast(AppPalette.dangerOnDark, AppPalette.navy2, 4.5, 5.16);
     });
 
-    test('tealDark is large display text only', () {
-      final r = contrast(AppPalette.tealDark, AppPalette.pearl);
-      expect(r, closeTo(3.97, 0.02));
-      expect(r, greaterThanOrEqualTo(3));
-      expect(r, lessThan(4.5), reason: 'fails body text: keep it >= 24 sp');
-    });
-
     test('teal accents fail on light, so they are never text there', () {
       expect(contrast(AppPalette.teal, AppPalette.pearl), closeTo(2.39, 0.02));
       expect(contrast(AppPalette.tealElectric, AppPalette.pearl), lessThan(3));
@@ -669,31 +657,6 @@ void main() {
         expect(c, isNot(AppPalette.teal));
         expect(c, isNot(AppPalette.tealElectric));
       }
-    });
-  });
-
-  group('auth palette contrast', () {
-    void check(String label, Color fg, Map<String, Color> bgs) {
-      for (final bg in bgs.entries) {
-        test('$label on ${bg.key} is at least 4.5:1', () {
-          expect(contrast(fg, bg.value), greaterThanOrEqualTo(4.5));
-        });
-      }
-    }
-
-    check('muted', AppAuthPalette.muted, {
-      'paper': AppAuthPalette.paper,
-      'white': AppAuthPalette.white,
-      'tabTrack': AppAuthPalette.tabTrack,
-      'welcome': AppAuthPalette.welcome,
-    });
-    check('link', AppAuthPalette.link, {'paper': AppAuthPalette.paper});
-    check('darkMuted', AppAuthPalette.darkMuted, {
-      'navy': AppAuthPalette.navy,
-      'darkField': AppAuthPalette.darkField,
-      'darkTabTrack': AppAuthPalette.darkTabTrack,
-      'darkSelectedTab': AppAuthPalette.darkSelectedTab,
-      'darkWelcome': AppAuthPalette.darkWelcome,
     });
   });
 
@@ -955,7 +918,7 @@ void _componentThemes() {
         expect(
           sheet.shape,
           const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
         );
         expect(sheet.elevation, 0);

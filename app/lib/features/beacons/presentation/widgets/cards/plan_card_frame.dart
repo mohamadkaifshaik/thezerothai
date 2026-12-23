@@ -12,9 +12,7 @@ class PlanCardFrame extends StatelessWidget {
   final Widget child;
 
   static const EdgeInsets padding = EdgeInsets.all(15);
-  static final BorderRadius _radius = BorderRadius.circular(
-    AppRadius.cardSmall,
-  );
+  static final BorderRadius _radius = BorderRadius.circular(AppRadius.card);
 
   @override
   Widget build(BuildContext context) {

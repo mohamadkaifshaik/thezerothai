@@ -21,7 +21,7 @@ class OwnDeviceAlert extends StatelessWidget {
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),

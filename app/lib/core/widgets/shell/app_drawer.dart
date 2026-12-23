@@ -477,7 +477,7 @@ class _TileCard extends StatelessWidget {
       child: Material(
         key: tile.key,
         color: tint,
-        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: tile.onTap,

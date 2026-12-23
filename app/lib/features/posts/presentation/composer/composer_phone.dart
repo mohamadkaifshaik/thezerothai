@@ -192,7 +192,7 @@ class _QuickChip extends StatelessWidget {
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         side: BorderSide(color: AppPostDetail.controlBorder(context)),
         textStyle: theme.textTheme.bodyMedium?.copyWith(
@@ -994,7 +994,7 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
         padding: const EdgeInsets.fromLTRB(_phoneGutter, 0, _phoneGutter, 4),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
+            borderRadius: BorderRadius.circular(AppRadius.thumb),
             border: Border.all(color: AppPostDetail.rule(context)),
           ),
           child: Padding(
@@ -1135,9 +1135,9 @@ class _RecentCameraTile extends StatelessWidget {
         onTap: enabled ? onTap : null,
         child: Material(
           color: enabled ? fill : fill.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.thumb),
             onTap: onTap,
             child: SizedBox.square(
               dimension: _recentTile,
@@ -1184,7 +1184,7 @@ class _RecentPhotoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selected = order != null;
-    final radius = BorderRadius.circular(AppRadius.md);
+    final radius = BorderRadius.circular(AppRadius.thumb);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 4),
       child: Semantics(
@@ -1285,9 +1285,9 @@ class _RecentManageTile extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.thumb),
           onTap: onTap,
           child: SizedBox.square(
             dimension: _recentTile,

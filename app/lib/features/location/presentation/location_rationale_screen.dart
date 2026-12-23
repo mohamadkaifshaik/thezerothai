@@ -76,7 +76,6 @@ class _LocationRationaleScreenState extends State<LocationRationaleScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppPillButton(
                   label: kLocationContinue,
-                  variant: AppButtonVariant.navy,
                   stretch: true,
                   onPressed: _adult
                       ? () => context.pop(

@@ -20,7 +20,7 @@ class AppTileIcon extends StatelessWidget {
        background = null,
        foreground = null,
        glyphSize = AppIconSize.lg,
-       radius = AppRadius.tile;
+       radius = AppRadius.thumb;
 
   /// The Dz settings-row tile: [size] 40, radius 12, the same teal tint, with
   /// a stroke icon from `DzIcons`.

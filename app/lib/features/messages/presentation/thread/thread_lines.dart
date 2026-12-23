@@ -70,7 +70,7 @@ class ThreadEncryptionNote extends StatelessWidget {
             color: green
                 ? AppFollowRequests.noticeLight
                 : theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(AppRadius.tile),
+            borderRadius: BorderRadius.circular(AppRadius.field),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

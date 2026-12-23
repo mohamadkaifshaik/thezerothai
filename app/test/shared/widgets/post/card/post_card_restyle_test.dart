@@ -405,7 +405,10 @@ void main() {
             .first,
       );
       final shape = frame.shape! as RoundedRectangleBorder;
-      expect(shape.borderRadius, BorderRadius.circular(AppRadius.cardSmall));
+      expect(
+        shape.borderRadius,
+        BorderRadius.circular(AppRadius.postAttachment),
+      );
       expect(shape.side.width, 1);
     });
   });

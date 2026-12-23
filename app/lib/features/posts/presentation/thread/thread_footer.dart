@@ -373,7 +373,6 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                             AppPillButton(
                               label: 'Reply',
                               compact: true,
-                              variant: AppButtonVariant.navy,
                               busy: state.isSubmitting,
                               busySemanticsLabel: 'Sending reply',
                               onPressed: state.canSubmit && !widget.blocked

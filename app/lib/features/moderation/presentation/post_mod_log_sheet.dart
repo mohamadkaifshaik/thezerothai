@@ -107,7 +107,7 @@ class _ActiveChallengeCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(

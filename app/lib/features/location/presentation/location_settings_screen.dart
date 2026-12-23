@@ -177,7 +177,6 @@ class _Body extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: AppPillButton(
             label: kLocationChooseArea,
-            variant: AppButtonVariant.navy,
             stretch: true,
             onPressed: state.busy ? null : () => chooseArea(context),
           ),

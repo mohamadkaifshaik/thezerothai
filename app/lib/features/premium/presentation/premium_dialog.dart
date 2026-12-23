@@ -157,7 +157,6 @@ class _SubscriptionActions extends StatelessWidget {
                 AppPillButton(
                   label:
                       'Get Plus · ${state.offerings.single.localizedPrice}/month',
-                  variant: AppButtonVariant.navy,
                   stretch: true,
                   onPressed: () => cubit.purchase(state.offerings.single),
                 ),

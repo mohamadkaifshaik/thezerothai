@@ -321,7 +321,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                       hint: 'Opens their profile',
                       child: InkWell(
                         key: const ValueKey('article-byline'),
-                        borderRadius: BorderRadius.circular(AppRadius.tile),
+                        borderRadius: BorderRadius.circular(AppRadius.field),
                         onTap: () => context.go(AppRouter.profilePath(handle)),
                         child: padded,
                       ),
@@ -429,7 +429,7 @@ extension _ArticlesReader on _ArticlesScreenState {
         key: const ValueKey('article-code-block'),
         decoration: BoxDecoration(
           color: _readerCodeSurface(context),
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          borderRadius: BorderRadius.circular(AppRadius.field),
           border: Border.all(color: _readerRule(context)),
         ),
         child: Directionality(

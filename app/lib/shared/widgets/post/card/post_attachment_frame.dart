@@ -10,7 +10,9 @@ class PostAttachmentFrame extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
 
-  static final BorderRadius radius = BorderRadius.circular(AppRadius.cardSmall);
+  static final BorderRadius radius = BorderRadius.circular(
+    AppRadius.postAttachment,
+  );
 
   @override
   Widget build(BuildContext context) => Material(

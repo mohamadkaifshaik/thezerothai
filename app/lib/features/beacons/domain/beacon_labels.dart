@@ -1,4 +1,5 @@
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/format/calendar_day.dart';
 import '../../../shared/format/scheduled_time.dart';
 
 /// Fixed user copy for the plan enums. A value this build does not
@@ -48,6 +49,34 @@ String goingSentence(List<String> names, int total) {
       ? '${names.first} and 1 other are going'
       : '${names.first} and $others others are going';
 }
+
+/// When a plan starts, on its card: `Today, 5:30 PM`, `Tomorrow, 7:00 AM`,
+/// `Sat, Dec 26, 7:00 AM`, with the year when it is not this one. [start] is
+/// local time.
+String planWhenText(DateTime start, {DateTime? now, bool use24Hour = false}) {
+  final today = now ?? DateTime.now();
+  final days = DateTime.utc(
+    start.year,
+    start.month,
+    start.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  final day = switch (days) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    _ =>
+      start.year == today.year
+          ? formatWeekday(start)
+          : formatScheduledDate(start),
+  };
+  return '$day, ${formatScheduledClock(start, use24Hour: use24Hour)}';
+}
+
+/// The places still open: `3 spots left`, `1 spot left`, or `Full`.
+String planSpotsText(pb.Beacon b) => switch (b.openSpots - b.acceptedCount) {
+  <= 0 => 'Full',
+  1 => '1 spot left',
+  final left => '$left spots left',
+};
 
 /// `2 of 3 seats taken`.
 String beaconSeatsText(pb.Beacon b) =>

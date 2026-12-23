@@ -192,7 +192,7 @@ void main() {
       final clip = tester.widget<ClipRRect>(
         find.descendant(of: _tile('p1'), matching: find.byType(ClipRRect)),
       );
-      expect(clip.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(clip.borderRadius, BorderRadius.circular(AppRadius.thumb));
       await _pumpChild(tester, const ProfileMediaStripPlaceholder());
       final box = tester
           .widgetList<DecoratedBox>(
@@ -205,7 +205,7 @@ void main() {
           .whereType<BoxDecoration>()
           .where((d) => d.color != null && d.border == null)
           .first;
-      expect(box.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(box.borderRadius, BorderRadius.circular(AppRadius.thumb));
     });
 
     testWidgets('a tile is one button, read once, not also an image', (

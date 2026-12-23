@@ -145,7 +145,7 @@ class _PublishDialogState extends State<_PublishDialog> {
                   if (widget.cover case final cover?) ...[
                     ClipRRect(
                       key: const ValueKey('publish-preview-cover'),
-                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      borderRadius: BorderRadius.circular(AppRadius.field),
                       child: AspectRatio(aspectRatio: 5 / 2, child: cover),
                     ),
                     const SizedBox(height: AppSpacing.sm),

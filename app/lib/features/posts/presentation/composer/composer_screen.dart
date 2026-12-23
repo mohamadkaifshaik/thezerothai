@@ -1186,7 +1186,6 @@ class _ComposerViewState extends State<_ComposerView> {
         );
         final post = AppPillButton(
           label: scheduling ? 'Schedule' : 'Post',
-          variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
           compact: true,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,

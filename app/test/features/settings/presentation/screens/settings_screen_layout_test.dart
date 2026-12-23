@@ -515,7 +515,7 @@ void main() {
             widget is DecoratedBox &&
             widget.decoration is BoxDecoration &&
             (widget.decoration as BoxDecoration).borderRadius ==
-                const BorderRadius.all(Radius.circular(22)),
+                BorderRadius.circular(AppRadius.card),
       ),
     );
     expect(tester.getRect(card), const Rect.fromLTWH(16, 112, 358, 224));

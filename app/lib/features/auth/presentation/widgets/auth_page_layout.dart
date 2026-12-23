@@ -1263,7 +1263,7 @@ class AuthShowcase extends StatelessWidget {
       height: AppAuthLayout.showcaseGlyph,
       decoration: BoxDecoration(
         color: teal.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
       ),
       alignment: Alignment.center,
       child: DzIcon(icon, size: AppIconSize.md, color: teal),

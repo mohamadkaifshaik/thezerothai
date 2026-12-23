@@ -93,7 +93,7 @@ class AppSkeletonBlock extends StatelessWidget {
     super.key,
     this.width,
     this.height,
-    this.radius = AppRadius.sm,
+    this.radius = AppRadius.tag,
     this.circle = false,
   });
 
@@ -161,7 +161,7 @@ class AppSkeletonRow extends StatelessWidget {
             width: avatarSize,
             height: avatarSize,
             circle: leadingRadius == null,
-            radius: leadingRadius ?? AppRadius.sm,
+            radius: leadingRadius ?? AppRadius.tag,
           ),
           SizedBox(width: gap),
           Expanded(
@@ -179,7 +179,7 @@ class AppSkeletonRow extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   const AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: AppSkeletonBlock(radius: AppRadius.cardSmall),
+                    child: AppSkeletonBlock(radius: AppRadius.card),
                   ),
                 ],
               ],
@@ -265,7 +265,7 @@ class AppSkeletonCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.smd),
             const AspectRatio(
               aspectRatio: 16 / 9,
-              child: AppSkeletonBlock(radius: AppRadius.cardSmall),
+              child: AppSkeletonBlock(radius: AppRadius.card),
             ),
           ],
         ],

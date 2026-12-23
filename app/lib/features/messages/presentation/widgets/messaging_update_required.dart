@@ -85,12 +85,7 @@ class MessagingUpdateRequired extends StatelessWidget {
         ],
         if (label != null && action != null) ...[
           const SizedBox(height: AppSpacing.lg),
-          AppPillButton(
-            label: label,
-            variant: AppButtonVariant.navy,
-            stretch: true,
-            onPressed: action,
-          ),
+          AppPillButton(label: label, stretch: true, onPressed: action),
         ],
       ],
     );

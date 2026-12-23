@@ -450,7 +450,6 @@ class CommunityHeader extends StatelessWidget {
                   label: 'Post',
                   icon: Icons.edit_outlined,
                   compact: true,
-                  variant: AppButtonVariant.navy,
                   onPressed: compose,
                 ),
               PinToHomeButton(

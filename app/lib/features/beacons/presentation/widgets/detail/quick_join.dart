@@ -12,6 +12,7 @@ import '../../../data/beacons_repository.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../bloc/beacon_detail_cubit.dart';
 import '../../bloc/plans_session.dart';
+import '../cards/post_beacon_embed.dart' show kPlanAskToJoin;
 import 'join_note_sheet.dart';
 
 /// The label of the one-tap join.
@@ -62,9 +63,10 @@ Future<bool> quickJoin(
   return cubit.request(note);
 }
 
-/// "I'm in" on a plan card: a compact pill under the card's text. Owns one
-/// [BeaconDetailCubit] seeded with the card's view, so a retry after a
-/// failure reuses the idempotency key. Once sent, the card says "Requested".
+/// "Ask to join" on a plan card. One tap sends where the server allows it;
+/// elsewhere it opens the note first. Owns one [BeaconDetailCubit] seeded with
+/// the card's view, so a retry after a failure reuses the idempotency key.
+/// Once sent, the card says "Requested".
 class PlanQuickJoinPill extends StatefulWidget {
   const PlanQuickJoinPill({super.key, required this.view, this.onJoined});
 
@@ -108,19 +110,14 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
     final title = widget.view.beacon.title;
     final bool ok;
     final quickEnabled = quickJoinEnabled(context, listen: false);
-    if (widget.onJoined == null ||
-        (quickEnabled && widget.view.viewer.quickJoinAllowed)) {
+    if (quickEnabled && widget.view.viewer.quickJoinAllowed) {
       ok = await quickJoin(
         context,
         cubit,
         title: title,
-        // Keep the list control disabled while its fallback sheet is open.
+        // The control stays disabled while its fallback sheet is open.
         onBusy: (busy) {
-          if (!mounted) return;
-          setState(() {
-            if (widget.onJoined == null) _busy = busy;
-            _asking = !busy;
-          });
+          if (mounted) setState(() => _asking = !busy);
         },
       );
     } else {
@@ -161,10 +158,9 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
     if (_requested) {
       return const AppStatusPill(label: 'Requested', tone: AppStatusTone.info);
     }
-    final list = widget.onJoined != null;
     return AppPillButton(
-      label: list ? 'Join' : kPlanImIn,
-      variant: list ? AppButtonVariant.navy : AppButtonVariant.primary,
+      label: kPlanAskToJoin,
+      variant: AppButtonVariant.navy,
       compact: true,
       busy: _busy && !_asking,
       busySemanticsLabel: 'Sending request',

@@ -95,7 +95,6 @@ class _ErrorBody extends StatelessWidget {
           AppPillButton(
             key: const Key('session-error-retry'),
             label: 'Retry',
-            variant: AppButtonVariant.navy,
             onPressed: () => context.read<OnboardingBloc>().add(
               const OnboardingRefreshRequested(),
             ),

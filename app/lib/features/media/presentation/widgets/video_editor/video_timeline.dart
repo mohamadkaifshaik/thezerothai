@@ -76,7 +76,7 @@ class _Badge extends StatelessWidget {
   Widget _box() => DecoratedBox(
     decoration: BoxDecoration(
       color: EditorColors.background.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(AppRadius.xs),
+      borderRadius: BorderRadius.circular(AppRadius.tag),
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -138,7 +138,7 @@ class PlaybackStrip extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: BorderRadius.circular(AppRadius.thumb),
                       child: Filmstrip(frames: frames),
                     ),
                   ),
@@ -290,11 +290,11 @@ class _TrimStripState extends State<TrimStrip> {
                     color: EditorColors.onButton,
                     borderRadius: BorderRadius.horizontal(
                       left: start
-                          ? const Radius.circular(AppRadius.md)
+                          ? const Radius.circular(AppRadius.thumb)
                           : Radius.zero,
                       right: start
                           ? Radius.zero
-                          : const Radius.circular(AppRadius.md),
+                          : const Radius.circular(AppRadius.thumb),
                     ),
                   ),
                   child: Icon(
@@ -344,7 +344,7 @@ class _TrimStripState extends State<TrimStrip> {
                 top: 28,
                 height: kFilmstripHeight,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  borderRadius: BorderRadius.circular(AppRadius.tag),
                   child: Filmstrip(frames: widget.frames),
                 ),
               ),
@@ -482,7 +482,7 @@ class CoverStrip extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: BorderRadius.circular(AppRadius.thumb),
                       child: Filmstrip(frames: frames),
                     ),
                   ),
@@ -497,7 +497,7 @@ class CoverStrip extends StatelessWidget {
                           color: EditorColors.onButton,
                           width: 3,
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: BorderRadius.circular(AppRadius.thumb),
                       ),
                     ),
                   ),

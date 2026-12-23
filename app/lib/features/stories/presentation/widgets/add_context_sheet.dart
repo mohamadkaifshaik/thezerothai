@@ -261,7 +261,6 @@ class _AddContextFormState extends State<AddContextForm> {
             key: const ValueKey('add-context-submit'),
             label: 'Submit for review',
             busy: _sending,
-            variant: AppButtonVariant.navy,
             stretch: true,
             onPressed: _canSend ? _submit : null,
           ),

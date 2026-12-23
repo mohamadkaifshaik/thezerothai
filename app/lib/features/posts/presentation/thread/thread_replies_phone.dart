@@ -228,7 +228,7 @@ class _ThreadReplyTile extends StatelessWidget {
               color: light
                   ? AppThread.contextChip
                   : theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderRadius: BorderRadius.circular(AppRadius.thumb),
             ),
             child: Text(
               'On: “$contextText”',

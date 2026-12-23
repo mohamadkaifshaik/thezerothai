@@ -116,7 +116,7 @@ class _CountLink extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadius.tag),
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(

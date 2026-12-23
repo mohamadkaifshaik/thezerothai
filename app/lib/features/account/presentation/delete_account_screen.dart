@@ -335,7 +335,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 AppSurface(
                   padding: EdgeInsets.zero,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
                     child: SettingsRow(
                       icon: Icons.download_outlined,
                       title: 'Download my data first',

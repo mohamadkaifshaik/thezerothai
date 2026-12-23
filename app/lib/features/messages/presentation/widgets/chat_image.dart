@@ -272,7 +272,7 @@ class _ChatImageViewState extends State<ChatImageView> {
         child: GestureDetector(
           onTap: bytes != null ? _openFull : (_canRetry ? _load : null),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.tile),
+            borderRadius: BorderRadius.circular(AppRadius.field),
             child: SizedBox(width: box.width, height: box.height, child: child),
           ),
         ),

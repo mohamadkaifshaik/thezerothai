@@ -327,7 +327,6 @@ class _ReplyPhoneHeader extends StatelessWidget {
               ),
               AppPillButton(
                 label: sending ? 'Sending…' : 'Reply',
-                variant: AppButtonVariant.navy,
                 compact: true,
                 busy: sending,
                 busySemanticsLabel: 'Sending reply',

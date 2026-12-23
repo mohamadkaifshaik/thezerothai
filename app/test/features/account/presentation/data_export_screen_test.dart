@@ -702,7 +702,7 @@ void main() {
       expect((fill.decoration! as BoxDecoration).color, color);
     }
 
-    expectFooter('Request export', AppPalette.navy);
+    expectFooter('Request export', AppPalette.tealElectric);
     expect(find.bySemanticsLabel('Export progress'), findsOneWidget);
     expect(
       find.textContaining('Encrypted messages are not included'),
@@ -717,7 +717,7 @@ void main() {
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
-    expectFooter('Download as ZIP', AppPalette.navy);
+    expectFooter('Download as ZIP', AppPalette.tealElectric);
     expect(find.text('dzeroth-export.zip'), findsOneWidget);
     await tester.tap(action('Download as ZIP'));
     await tester.pump();

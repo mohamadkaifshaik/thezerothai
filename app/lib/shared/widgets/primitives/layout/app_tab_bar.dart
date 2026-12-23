@@ -279,7 +279,7 @@ class AppTabBar extends StatelessWidget {
               compactSegments ? 0 : 4,
             ),
             child: Material(
-              borderRadius: BorderRadius.circular(AppRadius.panel),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               color: theme.brightness == Brightness.light
                   ? AppPalette.segmentedTrackLight
                   : theme.colorScheme.surfaceContainerHighest,

@@ -18,7 +18,7 @@ const double kAppFacepileOverlap = 0.25;
 const double kAppFacepileRing = 2;
 
 /// Overlapping circular avatars ("facepile"): up to [maxVisible] of [items]
-/// in a row, each overlapping the one before it by [overlap] of its
+/// in a row, each overlapping the one before it by a quarter of its
 /// diameter. The first avatar (the start edge, left in LTR) sits on top and
 /// each later one tucks under it (reverse z-order). A [ringColor] ring, in
 /// the colour of the surface behind the pile, separates them. With no
@@ -32,11 +32,9 @@ class AppFacepile extends StatelessWidget {
     required this.items,
     this.maxVisible = kAppFacepileMax,
     this.size = kAppFacepileSize,
-    this.overlap = kAppFacepileOverlap,
     this.ringColor,
-    this.ringWidth = kAppFacepileRing,
     this.total,
-  }) : assert(overlap >= 0 && overlap < 1);
+  });
 
   final List<AppFacepileItem> items;
   final int maxVisible;
@@ -44,13 +42,9 @@ class AppFacepile extends StatelessWidget {
   /// The diameter of each avatar, ring included.
   final double size;
 
-  /// The overlap as a share of [size] (0.25: a quarter).
-  final double overlap;
-
   /// The ring's colour: the surface the pile sits on. Null is the page
   /// colour (`colorScheme.surface`).
   final Color? ringColor;
-  final double ringWidth;
 
   /// The real number of people when [items] is only some of them: the rest
   /// show as a "+N" bubble, and the pile is announced (the names, then "+N").
@@ -58,7 +52,7 @@ class AppFacepile extends StatelessWidget {
   final int? total;
 
   /// The distance from one avatar's start edge to the next one's.
-  double get pitch => size * (1 - overlap);
+  double get pitch => size * (1 - kAppFacepileOverlap);
 
   /// The pile's width for [count] avatars.
   double widthFor(int count) => count <= 0 ? 0 : size + (count - 1) * pitch;
@@ -91,12 +85,7 @@ class AppFacepile extends StatelessWidget {
               PositionedDirectional(
                 start: shown.length * pitch,
                 top: 0,
-                child: _More(
-                  extra: extra,
-                  size: size,
-                  ring: ring,
-                  ringWidth: ringWidth,
-                ),
+                child: _More(extra: extra, size: size, ring: ring),
               ),
             for (var i = shown.length - 1; i >= 0; i--)
               PositionedDirectional(
@@ -109,11 +98,11 @@ class AppFacepile extends StatelessWidget {
                     color: ring,
                   ),
                   child: Padding(
-                    padding: EdgeInsets.all(ringWidth),
+                    padding: EdgeInsets.all(kAppFacepileRing),
                     child: AppAvatar(
                       url: shown[i].url,
                       name: shown[i].name,
-                      radius: size / 2 - ringWidth,
+                      radius: size / 2 - kAppFacepileRing,
                       maxDecodePx: (size * 3).round(),
                     ),
                   ),
@@ -136,17 +125,11 @@ class AppFacepileItem {
 }
 
 class _More extends StatelessWidget {
-  const _More({
-    required this.extra,
-    required this.size,
-    required this.ring,
-    required this.ringWidth,
-  });
+  const _More({required this.extra, required this.size, required this.ring});
 
   final int extra;
   final double size;
   final Color ring;
-  final double ringWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +141,7 @@ class _More extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: colors.surfaceContainerHighest,
-        border: Border.all(color: ring, width: ringWidth),
+        border: Border.all(color: ring, width: kAppFacepileRing),
       ),
       child: Text(
         '+$extra',

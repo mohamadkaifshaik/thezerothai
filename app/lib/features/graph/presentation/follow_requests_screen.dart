@@ -318,6 +318,7 @@ class _AnswerButtons extends StatelessWidget {
             onTap: onAccept,
             child: AppPillButton(
               label: 'Accept',
+              variant: AppButtonVariant.navy,
               compact: true,
               onPressed: onAccept,
             ),

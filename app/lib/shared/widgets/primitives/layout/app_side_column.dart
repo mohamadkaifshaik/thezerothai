@@ -92,7 +92,7 @@ class _LinkRow extends StatelessWidget {
     return ListTile(
       minTileHeight: AppSpacing.minTapTarget,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.thumb),
       ),
       leading: Icon(link.icon, color: colors.onSurfaceVariant),
       title: Text(link.label, maxLines: 1, overflow: TextOverflow.ellipsis),

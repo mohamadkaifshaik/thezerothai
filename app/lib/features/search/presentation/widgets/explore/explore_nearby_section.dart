@@ -122,7 +122,6 @@ class ExploreNearbySection extends StatelessWidget {
                   subtitle: kNearbyPromptBody,
                   action: AppPillButton(
                     label: kNearbyChooseArea,
-                    variant: AppButtonVariant.navy,
                     stretch: true,
                     onPressed: () => unawaited(chooseArea(context, cubit)),
                   ),
