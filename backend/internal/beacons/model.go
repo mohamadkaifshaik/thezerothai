@@ -607,6 +607,9 @@ type Service interface {
 	// ListNearby returns a page of public OPEN and FULL beacons in one area (Explore Nearby, Location P2), soonest first,
 	// with the K-anonymous count on the first page. FEATURE_LOCATION on for viewer is checked here, before any read.
 	ListNearby(ctx context.Context, viewer string, in NearbyInput) (NearbyPage, error)
+	// ListAreaPlanCounts returns the K-anonymous count of every catalogue area that has plans, by id, at most areaCountsTTL
+	// old. FEATURE_LOCATION on for viewer is checked here, before any read.
+	ListAreaPlanCounts(ctx context.Context, viewer string) ([]AreaPlanCount, error)
 	// CheckInBeacon verifies that uid is an ACCEPTED participant during the plan window and records attendance.
 	CheckInBeacon(ctx context.Context, uid, key, beaconID string) (time.Time, error)
 }
