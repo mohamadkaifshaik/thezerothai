@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
+
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
@@ -56,20 +59,11 @@ void main() {
     ],
   );
 
-  Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+  const who = 'Who can see it';
 
-  bool chipSelected(WidgetTester tester, String label) =>
-      tester.widget<ChoiceChip>(chip(label)).selected;
-
-  AppPillButton save(WidgetTester tester) =>
-      tester.widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'));
-
-  Future<void> tapChip(WidgetTester tester, String label) async {
-    await tester.ensureVisible(chip(label));
-    await tester.pumpAndSettle();
-    await tester.tap(chip(label));
-    await tester.pump();
-  }
+  AppPillButton save(WidgetTester tester) => tester.widget<AppPillButton>(
+    find.widgetWithText(AppPillButton, 'Save changes'),
+  );
 
   testWidgets('a public plan offers Public alone, with the note', (
     tester,
@@ -77,10 +71,13 @@ void main() {
     seed();
     await open(tester);
     expectNoOverflow(tester);
-    expect(find.text('Who can see it'), findsOneWidget);
-    expect(chip('Public'), findsOneWidget);
-    expect(chipSelected(tester, 'Public'), isTrue);
-    expect(chip('Community'), findsNothing);
+    expect(planAnswer(who, 'Everyone'), findsOneWidget);
+    // One answer: nothing opens.
+    await tester.ensureVisible(planChoice(who));
+    await tester.pumpAndSettle();
+    await tester.tap(planChoice(who));
+    await tester.pumpAndSettle();
+    expect(find.byType(SheetOptionRow), findsNothing);
     expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
@@ -91,17 +88,16 @@ void main() {
     seed(communityId: community);
     await open(tester);
     expectNoOverflow(tester);
-    expect(chipSelected(tester, 'Community'), isTrue);
-    expect(chipSelected(tester, 'Public'), isFalse);
+    expect(planAnswer(who, 'Community'), findsOneWidget);
     expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
     expect(find.text('Who can see it: Community'), findsNothing);
     expect(save(tester).onPressed, isNull);
 
-    await tapChip(tester, 'Public');
-    expect(chipSelected(tester, 'Public'), isTrue);
+    await choosePlan(tester, who, 'Everyone');
+    expect(planAnswer(who, 'Everyone'), findsOneWidget);
     expect(save(tester).onPressed, isNotNull);
     // Back to Community: nothing to save again.
-    await tapChip(tester, 'Community');
+    await choosePlan(tester, who, 'Community');
     expect(save(tester).onPressed, isNull);
   });
 
@@ -110,8 +106,8 @@ void main() {
   ) async {
     seed(communityId: community);
     final router = await open(tester);
-    await tapChip(tester, 'Public');
-    await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+    await choosePlan(tester, who, 'Everyone');
+    await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
 
     final sent = server.lastUpdate!;
@@ -130,8 +126,8 @@ void main() {
     seed(communityId: community);
     server.ignoresAudience = true;
     await open(tester);
-    await tapChip(tester, 'Public');
-    await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+    await choosePlan(tester, who, 'Everyone');
+    await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
     expect(find.text(kPlanAudienceNotSaved), findsOneWidget);
     expect(find.text('Edit plan'), findsOneWidget);
@@ -144,10 +140,10 @@ void main() {
     await open(tester);
     // The refusal answers the Save, not the load.
     server.refusals.add(ValidationException('narrowing', field: 'audience'));
-    await tapChip(tester, 'Public');
-    await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+    await choosePlan(tester, who, 'Everyone');
+    await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
-    // The note under the chips and the save error.
+    // The note under the answer and the save error.
     expect(find.text(kPlanAudienceWidenNote), findsNWidgets(2));
   });
 
@@ -161,8 +157,8 @@ void main() {
     await open(tester);
     expect(find.text(kPlanEditCancelled), findsOneWidget);
     expect(find.widgetWithText(AppPillButton, 'Back'), findsOneWidget);
-    expect(find.widgetWithText(AppPillButton, 'Save'), findsNothing);
-    expect(chip('Public'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Save changes'), findsNothing);
+    expect(planChoice(who), findsNothing);
     expect(find.byKey(const ValueKey('field-Title')), findsNothing);
   });
 
@@ -170,21 +166,21 @@ void main() {
     seed(status: pb.BeaconStatus.BEACON_STATUS_ENDED);
     await open(tester);
     expect(find.text(kPlanEditEnded), findsOneWidget);
-    expect(find.widgetWithText(AppPillButton, 'Save'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Save changes'), findsNothing);
   });
 
   testWidgets('someone who is not the organiser gets no form', (tester) async {
     server.public.add(beaconView(startAt: start));
     await open(tester);
     expect(find.text(kPlanEditNotOrganiser), findsOneWidget);
-    expect(find.widgetWithText(AppPillButton, 'Save'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Save changes'), findsNothing);
     expect(find.byKey(const ValueKey('field-Title')), findsNothing);
     await tester.tap(find.widgetWithText(AppPillButton, 'Back'));
     await tester.pumpAndSettle();
     expect(find.text('plan $kBeaconIdA'), findsOneWidget);
   });
 
-  testWidgets('a community plan names its community on the audience chip', (
+  testWidgets('a community plan names its community under who can see it', (
     tester,
   ) async {
     seed(communityId: community);
@@ -216,7 +212,6 @@ void main() {
         ),
       ],
     );
-    expect(chip('Gardeners'), findsOneWidget);
-    expect(chip('Community'), findsNothing);
+    expect(planAnswer(who, 'Gardeners'), findsOneWidget);
   });
 }

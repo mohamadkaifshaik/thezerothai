@@ -43,6 +43,7 @@ import 'beacon_people_screen.dart' show kPeopleListNote;
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_detail_cubit.dart';
 import 'bloc/beacon_detail_state.dart';
+import 'widgets/form/plan_form_fields.dart';
 import 'widgets/detail/join_note_sheet.dart';
 import 'widgets/detail/plan_detail_phone.dart';
 import 'widgets/detail/plan_share.dart';
@@ -128,14 +129,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   Future<void> _cancel() async {
-    if (!await _confirm(
-      title: 'Cancel this plan?',
-      body: 'People who joined will get a notification.',
-      keep: 'Keep',
-      action: 'Cancel plan',
-    )) {
-      return;
-    }
+    if (!await confirmCancelPlan(context) || !mounted) return;
     await _cubit.cancel();
   }
 

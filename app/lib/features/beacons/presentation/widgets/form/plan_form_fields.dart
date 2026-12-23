@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../../shared/format/calendar_day.dart';
-import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../location/domain/location_models.dart';
+import 'plan_choice_field.dart';
+import '../../../../../core/widgets/shell/context_pane.dart';
+import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
 /// Shows the date picker; null when dismissed. A seam so tests need not drive
 /// the platform dial.
@@ -25,10 +26,11 @@ typedef BeaconPickTime = Future<TimeOfDay?> Function(
   required TimeOfDay initial,
 });
 
-/// The helper under Date and Time on the edit form (F28; the designs'
-/// PlanEdit): a new date or time tells everyone who joined (owner ruling,
-/// third round: `NOTIFICATION_TYPE_BEACON_UPDATED`).
-const kPlanEditNotifyHelper = 'People who joined will be notified.';
+/// Over the edit form of a plan with people going: what an edit tells them.
+/// The server notifies them of a new start, length or cost, not of the rest.
+String planEditNotice(int going) =>
+    '${going == 1 ? '1 person is' : '$going people are'} going. They will be '
+    'told if the day, time, length or cost changes.';
 
 /// The title of the edit form's read-only box (the designs' PlanEdit): what
 /// `UpdateBeacon` does not change.
@@ -50,261 +52,11 @@ const kPlanCosts = <pb.BeaconCost>[
 const kPlanStartedNote =
     "This plan has started, so its time and cost can't change.";
 
-/// One group of a plan form (the designs' `.field label`: 14 sp w600 in
-/// text2): its label, a heading for screen readers as before, over [child].
-class PlanFormSection extends StatelessWidget {
-  const PlanFormSection({super.key, required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: context.appColors.text2,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-/// Two fields of a form side by side when the column has room for both
-/// ([AppPlansLayout.formPairMin]), one over the other otherwise (a phone).
-class PlanPair extends StatelessWidget {
-  const PlanPair({super.key, required this.first, required this.second});
-
-  final Widget first;
-  final Widget second;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (constraints.maxWidth < AppPlansLayout.formPairMin) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [first, second],
-        );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: first),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(child: second),
-        ],
-      );
-    },
-  );
-}
-
-/// A wrapping row of choice pills (the themed [ChoiceChip]: a check and the
-/// indicator colour when selected).
-class PlanChoiceChips<T> extends StatelessWidget {
-  const PlanChoiceChips({
+/// The day or the time of a plan: its label over a box with the value,
+/// opening the picker. One button, "Day, Tue, Nov 17, 2026".
+class PlanWhenField extends StatelessWidget {
+  const PlanWhenField({
     super.key,
-    required this.values,
-    required this.selected,
-    required this.label,
-    required this.enabled,
-    required this.onSelected,
-  });
-
-  final List<T> values;
-  final T selected;
-  final String Function(T) label;
-  final bool enabled;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: AppSpacing.sm,
-    runSpacing: AppSpacing.xs,
-    children: [
-      for (final v in values)
-        ChoiceChip(
-          label: Text(label(v)),
-          selected: v == selected,
-          onSelected: enabled ? (_) => onSelected(v) : null,
-        ),
-    ],
-  );
-}
-
-/// A plan's start as two fields, Date and Time (the designs' PlanCreate and
-/// PlanEdit): each a label over a field-shaped button with its value and a
-/// calendar or clock glyph, opening the picker. Side by side when both
-/// values fit whole; one over the other otherwise (a phone, large text), so
-/// a value is never cut. [helper] (muted) and [error] sit under them.
-class PlanWhenFields extends StatelessWidget {
-  const PlanWhenFields({
-    super.key,
-    required this.start,
-    required this.onPickDate,
-    required this.onPickTime,
-    this.enabled = true,
-    this.durationMinutes,
-    this.helper,
-    this.error,
-  });
-
-  final DateTime start;
-  final VoidCallback onPickDate;
-  final VoidCallback onPickTime;
-  final int? durationMinutes;
-  final bool enabled;
-  final String? helper;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final date = formatScheduledDate(start);
-    final time = formatScheduledClock(start);
-    if (durationMinutes != null &&
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
-      Widget button(
-        String label,
-        String value,
-        String tooltip,
-        VoidCallback tap,
-      ) => Expanded(
-        child: Tooltip(
-          message: tooltip,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.field),
-              ),
-            ),
-            onPressed: enabled ? tap : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: theme.textTheme.bodySmall),
-                Text(value, style: theme.textTheme.titleSmall),
-              ],
-            ),
-          ),
-        ),
-      );
-      return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                button('Date', formatWeekday(start), 'Pick a date', onPickDate),
-                const SizedBox(width: 8),
-                button(
-                  'Time · Duration',
-                  '$time · $durationMinutes min',
-                  'Pick a time',
-                  onPickTime,
-                ),
-              ],
-            ),
-            if (error != null)
-              Text(error!, style: TextStyle(color: theme.colorScheme.error)),
-          ],
-        ),
-      );
-    }
-    final dateField = _PickerField(
-      label: 'Date',
-      value: date,
-      tooltip: 'Pick a date',
-      icon: Icons.calendar_today_outlined,
-      onTap: enabled ? onPickDate : null,
-    );
-    final timeField = _PickerField(
-      label: 'Time',
-      value: time,
-      tooltip: 'Pick a time',
-      icon: Icons.schedule_outlined,
-      onTap: enabled ? onPickTime : null,
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final need = [
-                date,
-                time,
-              ].map((v) => _PickerField.widthFor(context, v)).reduce(_max);
-              final beside = 2 * need + AppSpacing.smd <= constraints.maxWidth;
-              if (beside) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: dateField),
-                    const SizedBox(width: AppSpacing.smd),
-                    Expanded(child: timeField),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  dateField,
-                  const SizedBox(height: AppSpacing.smd),
-                  timeField,
-                ],
-              );
-            },
-          ),
-          if (helper != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                helper!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                error!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  static double _max(double a, double b) => a > b ? a : b;
-}
-
-/// One picker field: [label] above a field-shaped button that shows [value]
-/// and [icon]. One button node, "Date, Tue, Nov 17, 2026", with [tooltip].
-class _PickerField extends StatelessWidget {
-  const _PickerField({
     required this.label,
     required this.value,
     required this.tooltip,
@@ -318,173 +70,19 @@ class _PickerField extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
 
-  static const _padding = EdgeInsets.symmetric(
-    horizontal: AppSpacing.md,
-    vertical: AppSpacing.fieldVertical,
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    excludeFromSemantics: true,
+    child: Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: '$label, $value',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: PlanFieldBox(label: label, value: value, icon: icon, onTap: onTap),
+    ),
   );
-  static const _iconGap = AppSpacing.sm;
-
-  static TextStyle? _valueStyle(ThemeData theme) =>
-      theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600);
-
-  /// The width [value] needs in a field, whole, at the current text scale.
-  static double widthFor(BuildContext context, String value) {
-    final painter = TextPainter(
-      text: TextSpan(text: value, style: _valueStyle(Theme.of(context))),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width + _padding.horizontal + _iconGap + AppIconSize.action + 2;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final enabled = onTap != null;
-    final radius = BorderRadius.circular(AppRadius.field);
-    final fill =
-        theme.inputDecorationTheme.fillColor ??
-        theme.colorScheme.surfaceContainer;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(color: colors.text2),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Tooltip(
-          message: tooltip,
-          excludeFromSemantics: true,
-          child: Semantics(
-            button: true,
-            enabled: enabled,
-            label: '$label, $value',
-            onTap: onTap,
-            excludeSemantics: true,
-            child: Material(
-              color: fill,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: theme.colorScheme.outline),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: AppSpacing.minTapTarget,
-                  ),
-                  child: Padding(
-                    padding: _padding,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            value,
-                            style: _valueStyle(theme)?.copyWith(
-                              color: enabled
-                                  ? theme.colorScheme.onSurface
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: _iconGap),
-                        Icon(
-                          icon,
-                          size: AppIconSize.action,
-                          color: colors.accentText,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Open spots" with its stepper at the end (the designs' PlanCreate and
-/// PlanEdit): two raised 48 dp round buttons around the count, the count
-/// spoken as "3 open spots", and an optional muted [helper] under them.
-class PlanSpotsStepper extends StatelessWidget {
-  const PlanSpotsStepper({
-    super.key,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.enabled,
-    required this.onChanged,
-    this.helper,
-  });
-
-  final int value;
-  final int min;
-  final int max;
-  final bool enabled;
-  final ValueChanged<int> onChanged;
-  final String? helper;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text('Open spots', style: theme.textTheme.titleSmall),
-                ),
-              ),
-              AppIconButton(
-                icon: Icons.remove_circle_outline,
-                tooltip: 'Fewer spots',
-                onPressed: enabled && value > min
-                    ? () => onChanged(value - 1)
-                    : null,
-              ),
-              const SizedBox(width: AppSpacing.smd),
-              Semantics(
-                label: '$value open spots',
-                excludeSemantics: true,
-                child: Text('$value', style: theme.textTheme.titleLarge),
-              ),
-              const SizedBox(width: AppSpacing.smd),
-              AppIconButton(
-                icon: Icons.add_circle_outline,
-                tooltip: 'More spots',
-                onPressed: enabled && value < max
-                    ? () => onChanged(value + 1)
-                    : null,
-              ),
-            ],
-          ),
-          if (helper != null)
-            Text(
-              helper!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The edit form's read-only box (the designs' PlanEdit, "Set when the plan
@@ -558,9 +156,6 @@ const kPlanAreaHint =
     'see the plan sees this area, and people who choose it see the plan in '
     'Nearby.';
 
-/// The one-line hint of the compact (create) area field.
-const kPlanAreaHintShort = "The meeting point's area, not where you live.";
-
 /// Opens the area picker (`/area-picker`) with [chosen] ticked; null when
 /// dismissed.
 Future<AreaRef?> pickPlanArea(BuildContext context, AreaRef? chosen) =>
@@ -578,16 +173,11 @@ class PlanAreaField extends StatelessWidget {
     required this.onPick,
     required this.onClear,
     this.onUseMine,
-    this.compact = false,
   });
 
   /// Fills the caller's saved area (a button while no area is chosen); null
   /// when there is none to offer.
   final VoidCallback? onUseMine;
-
-  /// Compact: no title and a one-line hint (the create form, where the
-  /// essentials must fit a phone without scrolling).
-  final bool compact;
 
   /// The chosen area's label; null when none.
   final String? label;
@@ -654,17 +244,127 @@ class PlanAreaField extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          compact ? kPlanAreaHintShort : kPlanAreaHint,
+          kPlanAreaHint,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
     );
-    if (!compact) return PlanFormSection(title: kPlanAreaTitle, child: body);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: body,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md, bottom: 6),
+          child: Text(kPlanAreaTitle, style: planFieldLabelStyle(theme)),
+        ),
+        body,
+      ],
     );
   }
 }
+
+/// Why the last save or post did not go through.
+class PlanFormError extends StatelessWidget {
+  const PlanFormError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.error,
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet note over the form.
+class PlanFormNotice extends StatelessWidget {
+  const PlanFormNotice(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.tealTint,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.smd,
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: AppIconSize.md,
+              color: colors.accentText,
+            ),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Can't make it?": the way to cancel the plan from its form.
+class PlanCancelCard extends StatelessWidget {
+  const PlanCancelCard({super.key, required this.onCancel});
+
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) => ContextPaneCard(
+    title: "Can't make it?",
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(kPlanCancelNote, style: Theme.of(context).textTheme.bodyMedium),
+          AppPillButton(
+            label: 'Cancel plan',
+            variant: AppButtonVariant.danger,
+            compact: true,
+            onPressed: onCancel,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+const kPlanCancelNote = 'People who joined will get a notification.';
+
+/// Asks before a plan is cancelled. True to cancel it.
+Future<bool> confirmCancelPlan(BuildContext context) => showAppAlertConfirm(
+  context,
+  title: 'Cancel this plan?',
+  message: kPlanCancelNote,
+  confirmLabel: 'Cancel plan',
+  cancelLabel: 'Keep',
+  destructive: true,
+);

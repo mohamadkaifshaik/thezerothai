@@ -19,7 +19,6 @@ import '../../../../beacons/presentation/widgets/shared/refresh_on_resume.dart';
 import '../../../../beacons/presentation/beacons_error_messages.dart';
 import '../../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../../beacons/presentation/widgets/cards/beacon_row.dart';
-import '../../../../beacons/presentation/widgets/form/plan_form_fields.dart';
 import '../../../../beacons/presentation/widgets/shared/plan_skeletons.dart';
 import 'explore_phone_type.dart';
 
@@ -402,17 +401,23 @@ class _Header extends StatelessWidget {
             ],
             if (state.canSwitchScope) ...[
               const SizedBox(height: AppSpacing.smd),
-              PlanChoiceChips<pb.NearbyScope>(
-                values: const [
-                  pb.NearbyScope.NEARBY_SCOPE_AREA,
-                  pb.NearbyScope.NEARBY_SCOPE_CITY,
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final (scope, label) in [
+                    (pb.NearbyScope.NEARBY_SCOPE_AREA, kNearbyScopeArea),
+                    (
+                      pb.NearbyScope.NEARBY_SCOPE_CITY,
+                      nearbyScopeCity(area!.cityName),
+                    ),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: scope == state.scope,
+                      onSelected: (_) => unawaited(cubit.setScope(scope)),
+                    ),
                 ],
-                selected: state.scope,
-                label: (s) => s == pb.NearbyScope.NEARBY_SCOPE_CITY
-                    ? nearbyScopeCity(area!.cityName)
-                    : kNearbyScopeArea,
-                enabled: true,
-                onSelected: (s) => unawaited(cubit.setScope(s)),
               ),
             ],
             Align(

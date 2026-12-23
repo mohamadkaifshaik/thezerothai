@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/fakes/fake_location_repository.dart';
@@ -100,7 +101,7 @@ void main() {
         ),
       );
       expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
     });
@@ -163,11 +164,9 @@ void main() {
       );
       final memory = PlanFormMemory(store: store);
       await open(tester, memory: memory);
-      final more = find.byKey(const ValueKey('plan-more-toggle'));
-      await tester.ensureVisible(more);
-      await tester.tap(more);
-      await tester.pumpAndSettle();
-      expect(find.text('90 min · 5 spots · Split evenly'), findsOneWidget);
+      expect(planAnswer('Length', '1 hr 30 min'), findsOneWidget);
+      expect(planAnswer('Cost', 'Split evenly'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
     });
 
     testWidgets('posting saves the choices, not the title', (tester) async {
@@ -213,7 +212,7 @@ void main() {
 
     testWidgets('follow the activity', (tester) async {
       await open(tester);
-      final walk = find.widgetWithText(ChoiceChip, 'Walk');
+      final walk = planPill('Walk');
       await tester.ensureVisible(walk);
       await tester.pumpAndSettle();
       await tester.tap(walk);

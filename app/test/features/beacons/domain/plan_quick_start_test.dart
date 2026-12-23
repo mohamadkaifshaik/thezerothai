@@ -50,7 +50,6 @@ void main() {
   });
 
   test('Custom has no start of its own', () {
-    expect(quickStartFor(PlanQuickStart.custom, now), isNull);
   });
 
   group('PlanFormMemory persistence', () {

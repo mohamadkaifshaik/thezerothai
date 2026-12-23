@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/layout/app_surface.dart';
 
 /// The title of the plan form tips.
 const kPlanTipsTitle = 'Tips for a good plan';
@@ -52,79 +51,6 @@ class PlanTipsList extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Tips for a good plan", inline at the top of the form, collapsed: a 48 dp
-/// toggle row
-/// that reports its expanded state, and the tips under it when [expanded].
-/// The page owns [expanded], so it survives a resize.
-class PlanTipsSection extends StatelessWidget {
-  const PlanTipsSection({
-    super.key,
-    required this.expanded,
-    required this.onToggle,
-  });
-
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return AppSurface(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: expanded,
-            child: InkWell(
-              key: const ValueKey('plan-tips-toggle'),
-              onTap: onToggle,
-              borderRadius: BorderRadius.circular(AppRadius.thumb),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTapTarget,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.lightbulb_outline,
-                        size: AppIconSize.md,
-                        color: muted,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          kPlanTipsTitle,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        expanded ? Icons.expand_less : Icons.expand_more,
-                        color: muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (expanded) const PlanTipsList(),
         ],
       ),
     );

@@ -11,7 +11,10 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -62,13 +65,11 @@ void main() {
 
   Finder field(String label) => find.byKey(ValueKey('field-$label'));
 
-  bool chipSelected(WidgetTester tester, String label) => tester
-      .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
-      .selected;
-
   bool saveEnabled(WidgetTester tester) =>
       tester
-          .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'))
+          .widget<AppPillButton>(
+            find.widgetWithText(AppPillButton, 'Save changes'),
+          )
           .onPressed !=
       null;
 
@@ -90,13 +91,13 @@ void main() {
     // audience is a selector now (F28b): a public plan offers Public alone.
     expect(find.byUiTooltip('Pick a date'), findsOneWidget);
     expect(find.byUiTooltip('Pick a time'), findsOneWidget);
-    expect(find.text(kPlanEditNotifyHelper), findsOneWidget);
-    expect(chipSelected(tester, '60 min'), isTrue);
-    expect(chipSelected(tester, 'Free'), isTrue);
+    expect(find.text(planEditNotice(2)), findsOneWidget);
+    expect(planAnswer('Length', '1 hr'), findsOneWidget);
+    expect(planAnswer('Cost', 'Free'), findsOneWidget);
     expect(find.text(kPlanSetAtCreation), findsOneWidget);
     expect(find.text('Coffee · Chat: Quiet'), findsOneWidget);
     expect(find.text('Who can see it: Public'), findsNothing);
-    expect(chipSelected(tester, 'Public'), isTrue);
+    expect(planAnswer('Who can see it', 'Everyone'), findsOneWidget);
     expect(find.text(kPlanAudienceWidenNote), findsOneWidget);
     expect(find.textContaining("can't be changed"), findsNothing);
     expect(saveEnabled(tester), isFalse);
@@ -131,7 +132,7 @@ void main() {
     server.refusals.add(ValidationException('bad', field: 'open_spots'));
     await tester.enterText(field('Title'), 'Tea');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
     expect(
       find.text("Open spots can't go below the people already going."),
@@ -146,7 +147,7 @@ void main() {
     await tester.enterText(field('Title'), ' Tea ');
     await tester.enterText(field('Meeting point'), 'Library');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
     await tester.pumpAndSettle();
 
     final sent = server.lastUpdate!;
@@ -184,7 +185,7 @@ void main() {
 
     testWidgets('an untouched form leaves without asking', (tester) async {
       final router = await openPushed(tester);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard your changes?'), findsNothing);
       expect(router.state.uri.path, '/plans/$kBeaconIdA');
@@ -202,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/$kBeaconIdA/edit');
 
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
@@ -214,11 +215,57 @@ void main() {
       final router = await openPushed(tester);
       await tester.enterText(field('Title'), 'Tea');
       await tester.pump();
-      await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
       await tester.pumpAndSettle();
       expect(find.text('Discard your changes?'), findsNothing);
       expect(router.state.uri.path, '/plans/$kBeaconIdA');
       expect(server.lastUpdate, isNotNull);
+    });
+  });
+
+  group("can't make it", () {
+    Future<void> tapCancel(WidgetTester tester) async {
+      final cancel = find.widgetWithText(AppPillButton, 'Cancel plan');
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel this plan?'), findsOneWidget);
+    }
+
+    testWidgets('Cancel plan asks; Keep stays; yes cancels and goes back '
+        'without asking about the edits', (tester) async {
+      final router = await open(tester);
+      await tester.enterText(field('Title'), 'Tea');
+      await tester.pump();
+      await tapCancel(tester);
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+      expect(server.calls, isNot(contains('cancel')));
+      expect(find.text('Edit plan'), findsOneWidget);
+
+      await tapCancel(tester);
+      await tester.tap(find.text('Cancel plan').last);
+      await tester.pumpAndSettle();
+      expect(server.calls, contains('cancel'));
+      expect(server.lastUpdate, isNull);
+      expect(find.text('Discard your changes?'), findsNothing);
+      expect(router.state.uri.path, '/plans/$kBeaconIdA');
+    });
+
+    testWidgets('a cancel that fails says why and keeps the form', (
+      tester,
+    ) async {
+      await open(tester);
+      server.refusals.add(const NetworkException('offline'));
+      await tapCancel(tester);
+      await tester.tap(find.text('Cancel plan').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit plan'), findsOneWidget);
+      expect(
+        find.text(beaconsErrorMessage(const NetworkException('offline'))),
+        findsOneWidget,
+      );
     });
   });
 
@@ -294,7 +341,7 @@ void main() {
     }
 
     Future<void> save(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
       await tester.pumpAndSettle();
     }
 
@@ -370,20 +417,20 @@ void main() {
       );
     });
 
-    testWidgets('a stored length that is not a chip shows as the selected '
-        'one', (tester) async {
+    testWidgets('a stored length that is not one of the answers shows', (
+      tester,
+    ) async {
       server.public.single.beacon.durationMinutes = 50;
       await openSeamed(tester);
-      expect(chipSelected(tester, '50 min'), isTrue);
-      expect(chipSelected(tester, '60 min'), isFalse);
+      expect(planAnswer('Length', '50 min'), findsOneWidget);
       expect(saveEnabled(tester), isFalse);
     });
 
-    testWidgets('duration and cost chips send those two only', (tester) async {
+    testWidgets('length and cost send those two only', (tester) async {
       await openSeamed(tester);
-      await tapField(tester, find.widgetWithText(ChoiceChip, '90 min'));
-      await tapField(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
-      expect(chipSelected(tester, '90 min'), isTrue);
+      await choosePlan(tester, 'Length', '1 hr 30 min');
+      await choosePlan(tester, 'Cost', 'Split evenly');
+      expect(planAnswer('Length', '1 hr 30 min'), findsOneWidget);
       await save(tester);
 
       final sent = server.lastUpdate!;
@@ -431,9 +478,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byUiTooltip('Pick a date'), findsNothing);
       expect(find.byUiTooltip('Pick a time'), findsNothing);
-      expect(find.widgetWithText(ChoiceChip, '90 min'), findsNothing);
-      expect(find.widgetWithText(ChoiceChip, 'Split evenly'), findsNothing);
-      expect(find.text(kPlanEditNotifyHelper), findsNothing);
+      expect(planChoice('Length'), findsNothing);
+      expect(planChoice('Cost'), findsNothing);
+      expect(find.text(planEditNotice(2)), findsNothing);
       expect(find.text(kPlanStartedNote), findsOneWidget);
       expect(
         find.text('Starts ${beaconWhenText(server.public.single.beacon)}'),
@@ -452,7 +499,7 @@ void main() {
         'stays', (tester) async {
       server.ignoresSchedule = true;
       final router = await openSeamed(tester);
-      await tapField(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
+      await choosePlan(tester, 'Cost', 'Split evenly');
       await save(tester);
       expect(find.text(kPlanScheduleNotSaved), findsOneWidget);
       expect(find.text('Edit plan'), findsOneWidget);
@@ -466,8 +513,8 @@ void main() {
       await tester.pumpAndSettle();
       unawaited(router.push<void>('/plans/$kBeaconIdA/edit'));
       await tester.pumpAndSettle();
-      await tapField(tester, find.widgetWithText(ChoiceChip, '30 min'));
-      await tester.tap(find.text('Cancel'));
+      await choosePlan(tester, 'Length', '30 min');
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard your changes?'), findsOneWidget);
     });
@@ -496,10 +543,12 @@ void main() {
           expectMinTarget(tester, find.byUiTooltip(tip), reason: tip);
           final value = tester.renderObject<RenderParagraph>(
             find.descendant(
-              of: find.descendant(
-                of: find.byUiTooltip(tip),
-                matching: find.byType(Text),
-              ),
+              of: find
+                  .descendant(
+                    of: find.byUiTooltip(tip),
+                    matching: find.byType(Text),
+                  )
+                  .last,
               matching: find.byType(RichText),
             ),
           );
@@ -508,12 +557,12 @@ void main() {
       });
     }
 
-    testWidgets('semantics: Date and Time are buttons named with their '
+    testWidgets('semantics: Day and Time are buttons named with their '
         'value', (tester) async {
       final handle = tester.ensureSemantics();
       await openSeamed(tester);
       expect(
-        find.bySemanticsLabel('Date, ${formatScheduledDate(start)}'),
+        find.bySemanticsLabel('Day, ${formatScheduledDate(start)}'),
         findsOneWidget,
       );
       expect(

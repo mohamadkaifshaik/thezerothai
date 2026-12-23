@@ -33,6 +33,8 @@ class AppLabeledField extends StatelessWidget {
     this.plainText = false,
     this.readOnly = false,
     this.suffixIcon,
+    this.prefixIcon,
+    this.fieldName,
     this.onChanged,
   });
 
@@ -57,6 +59,12 @@ class AppLabeledField extends StatelessWidget {
   final bool plainText;
   final bool readOnly;
   final Widget? suffixIcon;
+
+  /// A muted glyph before the text (inline style).
+  final IconData? prefixIcon;
+
+  /// The field's key is `field-<fieldName>`; [label] when null.
+  final String? fieldName;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -132,7 +140,7 @@ class AppLabeledField extends StatelessWidget {
           Semantics(
             label: '$label$count',
             child: TextField(
-              key: ValueKey('field-$label'),
+              key: ValueKey('field-${fieldName ?? label}'),
               controller: controller,
               enabled: enabled,
               readOnly: readOnly,
@@ -156,6 +164,16 @@ class AppLabeledField extends StatelessWidget {
                           : colors.surfaceContainer,
                       hintText: hint,
                       hintStyle: inputStyle.copyWith(color: muted),
+                      prefixIcon: prefixIcon == null
+                          ? null
+                          : Icon(
+                              prefixIcon,
+                              size: AppIconSize.md,
+                              color: muted,
+                            ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 42,
+                      ),
                       suffixIcon: suffixIcon,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 13,

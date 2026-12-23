@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show Tristate;
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
@@ -8,6 +7,7 @@ import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 
@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
@@ -85,11 +86,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// "Custom" reveals the Date and Time pickers.
-  Future<void> openCustomWhen(WidgetTester tester) async {
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Custom'));
-  }
-
   bool createEnabled(WidgetTester tester) {
     final button = tester.widget<AppPillButton>(
       find.widgetWithText(AppPillButton, 'Post plan'),
@@ -103,29 +99,23 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('defaults: Coffee, 60 min, 3 spots, Free, Quiet, Public, and '
+  testWidgets('defaults: Coffee, 1 hr, 3 spots, Free, Quiet, Everyone, and '
       'Post plan waits for a title and a meeting point', (tester) async {
     await open(tester);
 
     expectNoOverflow(tester);
     expect(find.text('New plan'), findsOneWidget);
     expect(find.text('Details'), findsOneWidget);
-    expect(find.text('60 min'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
-    for (final label in ['Free', 'Quiet']) {
-      final chip = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, label),
-      );
-      expect(chip.selected, isTrue, reason: label);
+    for (final (label, answer) in const [
+      ('Length', '1 hr'),
+      ('Cost', 'Free'),
+      ('Chat', 'Quiet'),
+      ('Who can see it', 'Everyone'),
+    ]) {
+      expect(planAnswer(label, answer), findsOneWidget, reason: label);
     }
-    for (final label in ['Coffee', 'Public']) {
-      final node = tester.getSemantics(find.bySemanticsLabel(label));
-      expect(
-        node.getSemanticsData().flagsCollection.isSelected,
-        Tristate.isTrue,
-      );
-    }
-    expect(find.text('Gardeners'), findsNothing);
+    expect(tester.widget<AppFilterPill>(planPill('Coffee')).selected, isTrue);
     expect(createEnabled(tester), isFalse);
     await fillValid(tester);
     expect(createEnabled(tester), isTrue);
@@ -163,7 +153,6 @@ void main() {
     await open(tester);
     await fillValid(tester);
 
-    await openCustomWhen(tester);
     pickedDate = now;
     pickedTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 4)));
     await tapVisible(tester, find.byUiTooltip('Pick a date'));
@@ -188,11 +177,12 @@ void main() {
     final router = await open(tester);
     await fillValid(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
-    await tapVisible(tester, find.widgetWithText(TextButton, 'Study'));
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Open to chat'));
+    // The field scrolls itself into view first.
+    await tester.pumpAndSettle();
+    await tapVisible(tester, planPill('Study'));
+    await choosePlan(tester, 'Cost', 'Split evenly');
+    await choosePlan(tester, 'Chat', 'Open to chat');
     await tapVisible(tester, find.byUiTooltip('More spots'));
-    await openCustomWhen(tester);
     pickedDate = now.add(const Duration(days: 2));
     pickedTime = const TimeOfDay(hour: 18, minute: 30);
     await tapVisible(tester, find.byUiTooltip('Pick a date'));
@@ -241,7 +231,7 @@ void main() {
     await open(tester, communities: communities);
     await fillValid(tester);
 
-    await tapVisible(tester, find.widgetWithText(TextButton, 'Gardeners'));
+    await choosePlan(tester, 'Who can see it', 'Gardeners');
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
 
@@ -276,7 +266,6 @@ void main() {
     var clock = now;
     await open(tester, clock: () => clock);
     await fillValid(tester);
-    await openCustomWhen(tester);
     pickedDate = now;
     pickedTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 6)));
     await tapVisible(tester, find.byUiTooltip('Pick a date'));
@@ -296,7 +285,7 @@ void main() {
     expect(createEnabled(tester), isFalse);
   });
 
-  testWidgets('the essentials fit a 393x830 phone without scrolling', (
+  testWidgets('what, when and where fit a 393x830 phone without scrolling', (
     tester,
   ) async {
     await open(
@@ -309,23 +298,21 @@ void main() {
       ),
     );
     expectNoOverflow(tester);
-    final screen = tester.getRect(find.byType(Scaffold));
+    // Over the pinned Post plan.
+    final end = tester.getRect(find.byType(Divider).last).top;
     for (final f in [
       field('Title'),
+      planPill('Coffee'),
+      find.byUiTooltip('Pick a date'),
+      find.byUiTooltip('Pick a time'),
       field('Meeting point'),
-      field('Details'),
-      find.text('Who can join'),
-      find.widgetWithText(TextButton, 'Public'),
     ]) {
-      expect(
-        screen.contains(tester.getBottomLeft(f)),
-        isTrue,
-        reason: '${f.toString()} at ${tester.getBottomLeft(f)} in $screen',
-      );
+      expect(tester.getRect(f).bottom, lessThan(end), reason: '$f');
     }
-    expect(find.text('More options').hitTestable(), findsNothing);
-    expect(find.byUiTooltip('Pick a time').hitTestable(), findsOneWidget);
-    expect(find.text('0/300'), findsOneWidget);
+    expect(
+      find.widgetWithText(AppPillButton, 'Post plan').hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an over-long Details stays open and visible', (tester) async {
@@ -348,7 +335,7 @@ void main() {
   ) async {
     await open(tester);
     await fillValid(tester);
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Tomorrow'));
+    await tapVisible(tester, planPill('Tomorrow'));
     expect(find.textContaining('10:00'), findsWidgets);
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
@@ -361,9 +348,9 @@ void main() {
   testWidgets('Now starts ten minutes out; Tonight is offered before 18:45 '
       'only', (tester) async {
     await open(tester);
-    expect(find.widgetWithText(ChoiceChip, 'Tonight'), findsOneWidget);
+    expect(planPill('Tonight'), findsOneWidget);
     await fillValid(tester);
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Now'));
+    await tapVisible(tester, planPill('Now'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
     expect(
@@ -377,16 +364,17 @@ void main() {
   ) async {
     final router = await open(tester);
     await fillValid(tester);
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, '90 min'));
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
+    await choosePlan(tester, 'Length', '1 hr 30 min');
+    await choosePlan(tester, 'Cost', 'Split evenly');
     await tapVisible(tester, find.byUiTooltip('More spots'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
 
     router.go('/plans/new');
     await tester.pumpAndSettle();
-    await tapVisible(tester, find.byKey(const ValueKey('plan-more-toggle')));
-    expect(find.text('90 min · 4 spots · Split evenly'), findsOneWidget);
+    expect(planAnswer('Length', '1 hr 30 min'), findsOneWidget);
+    expect(planAnswer('Cost', 'Split evenly'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
   });
 
   group('leaving with edits (C03)', () {
@@ -403,7 +391,7 @@ void main() {
 
     testWidgets('a clean form leaves without asking', (tester) async {
       final router = await openPushed(tester);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
       expect(router.state.uri.path, '/plans');
@@ -415,7 +403,7 @@ void main() {
       final router = await openPushed(tester);
       await tester.enterText(field('Title'), 'Coffee');
       await tester.pump();
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -439,9 +427,9 @@ void main() {
       expect(router.state.uri.path, '/plans');
     });
 
-    testWidgets('a changed chip counts as an edit', (tester) async {
+    testWidgets('a changed choice counts as an edit', (tester) async {
       await openPushed(tester);
-      await tapVisible(tester, find.widgetWithText(ChoiceChip, '30 min'));
+      await choosePlan(tester, 'Length', '30 min');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsOneWidget);

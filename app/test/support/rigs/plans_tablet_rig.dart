@@ -130,6 +130,9 @@ class PlansTabletRig {
   BeaconPickDate? pickDate;
   BeaconPickTime? pickTime;
 
+  /// The clock of the real forms; null: the device's.
+  DateTime Function()? clock;
+
   /// Emits a new `enabled_features` set (a fresh `GetMe`).
   final flagChanges = StreamController<Set<String>>.broadcast();
 
@@ -255,8 +258,9 @@ class PlansTabletRig {
               path: AppRouter.planNewPath,
               builder: (context, state) => realForms
                   ? (pickDate == null || pickTime == null
-                        ? const CreateBeaconScreen()
+                        ? CreateBeaconScreen(now: clock)
                         : CreateBeaconScreen(
+                            now: clock,
                             pickDate: pickDate!,
                             pickTime: pickTime!,
                           ))

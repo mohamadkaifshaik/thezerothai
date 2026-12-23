@@ -26,8 +26,9 @@ void main() {
     String location = '/plans',
     bool organiser = false,
     bool near = false,
+    bool forms = false,
   }) async {
-    final rig = PlansTabletRig();
+    final rig = PlansTabletRig()..clock = () => DateTime(2099, 6, 4, 11);
     var hour = 9;
     for (final list in [rig.server.public, rig.server.mine]) {
       for (var i = 0; i < list.length; i++) {
@@ -95,6 +96,7 @@ void main() {
       brightness: look.brightness,
       textScale: look.textScale,
       textDirection: look.direction,
+      realForms: forms,
     );
   }
 
@@ -134,4 +136,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Discard'), findsOneWidget);
   }, looks: kOverlayLooks);
+  Future<void> form(WidgetTester tester, ScreenLook look, String location) =>
+      open(tester, look, location: location, organiser: true, forms: true);
+  pictureScreen(
+    'plan_new',
+    (tester, look) => form(tester, look, '/plans/new'),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen(
+    'plan_edit',
+    (tester, look) => form(tester, look, '$plan/edit'),
+  );
 }

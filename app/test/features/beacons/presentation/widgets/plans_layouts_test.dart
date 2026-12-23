@@ -14,6 +14,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
@@ -101,7 +102,6 @@ Future<PlansTabletRig> _open(
 
 final _planPath = AppRouter.planPath(kBeaconIdA);
 final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
-final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 
 /// The plan page's own button (the cards beside it have theirs).
@@ -234,32 +234,22 @@ void main() {
       group('PlanCreate', () {
         testWidgets('the look', (tester) async {
           await _open(tester, size, AppRouter.planNewPath);
-          // The same header action and tips at every width, labels over the
-          // fields.
+          // One order at every width: what, when, where, seats, who and cost.
           expect(_previewAction, findsOneWidget);
-          expect(_tipsToggle, findsOneWidget);
           expect(find.text(kPlanTipsTitle), findsOneWidget);
-          final titleLabel = phone ? 'What’s the plan?' : 'Title';
-          final titleField = _field('Title');
-          expect(titleField, findsOneWidget);
-          final label = tester.getRect(find.text(titleLabel));
-          expect(
-            label.bottom,
-            lessThanOrEqualTo(tester.getRect(titleField).top),
-          );
-          // Cost and Open spots share a row where there is room.
-          // The optional fields sit under "More options".
-          if (!phone) {
-            final more = find.byKey(const ValueKey('plan-more-toggle'));
-            await tester.ensureVisible(more);
-            await tester.tap(more);
-            await tester.pumpAndSettle();
+          var last = double.negativeInfinity;
+          for (final f in [
+            _field('Title'),
+            find.byUiTooltip('Pick a date'),
+            _field('Meeting point'),
+            find.text('Open spots'),
+            find.text('Who can see it'),
+            _field('Details'),
+          ]) {
+            final top = tester.getRect(f).top;
+            expect(top, greaterThan(last), reason: '$f');
+            last = top;
           }
-          await tester.ensureVisible(find.text('Open spots'));
-          await tester.pumpAndSettle();
-          final cost = tester.getRect(find.text('Cost'));
-          final spots = tester.getRect(find.text('Open spots'));
-          expect((cost.center.dy - spots.center.dy).abs() < 40, !phone);
           expect(tester.takeException(), isNull);
         });
 
@@ -296,14 +286,13 @@ void main() {
             organiser: true,
           );
           expect(_previewAction, findsOneWidget);
-          expect(_tipsToggle, findsOneWidget);
           expect(
             tester.widget<TextField>(_field('Title')).controller?.text,
             _planTitle,
           );
           await tester.enterText(_field('Title'), '$_planTitle today');
           await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
+          await tester.tap(find.widgetWithText(AppPillButton, 'Save changes'));
           await tester.pumpAndSettle();
           expect(rig.server.lastUpdate?.title, '$_planTitle today');
         });
