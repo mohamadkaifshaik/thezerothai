@@ -268,6 +268,9 @@ func TestAddMember_Integration_Cap(t *testing.T) {
 }
 
 // Two adds of different users race at 149 members: exactly one wins, the other is LIMIT_REACHED, and the list ends at 150.
+// As in TestAddMember_Integration_ConcurrentSameKey, a racer that runs out of time under emulator contention may answer the
+// retryable UNAVAILABLE ("temporarily busy"); its one retry with the same key, made alone, is its final answer (a replay when
+// the add had committed after all).
 func TestAddMember_Integration_CapRace(t *testing.T) {
 	e := newMembersEnv(t, time.Now().Add(-72*time.Hour))
 	id := e.seedLists(t, "owner", 1, manyMembers(149))[0]
@@ -282,6 +285,12 @@ func TestAddMember_Integration_CapRace(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	for i, err := range errs {
+		var ae *apierr.Error
+		if asAPI(err, &ae) && ae.Code == connect.CodeUnavailable && ae.Reason == commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED {
+			_, errs[i] = e.add(context.Background(), i+1, id, targets[i]) // a lost race: a second busy answer fails below
+		}
+	}
 	ok, full := 0, 0
 	for _, err := range errs {
 		var ae *apierr.Error
