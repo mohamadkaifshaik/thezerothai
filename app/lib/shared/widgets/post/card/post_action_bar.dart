@@ -241,7 +241,7 @@ class PostActionBar extends StatelessWidget {
             minWidth: target,
             idleColor: idle,
             countWeight: weight,
-            label: bookmarked ? 'Bookmarked' : 'Bookmark',
+            label: bookmarked ? 'Saved' : 'Save',
             active: bookmarked,
             fillsWhenActive: true,
             activeColor: viewer ? AppEngagement.bookmarked : colors.bookmark,

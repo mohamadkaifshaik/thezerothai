@@ -64,7 +64,7 @@ void main() {
         ];
         expect(counts.map((r) => r.top).toSet(), hasLength(1));
         // The numbers are said once: the actions carry none.
-        for (final label in ['Reply', 'Repost', 'Like', 'Bookmark', 'Share']) {
+        for (final label in ['Reply', 'Repost', 'Like', 'Save', 'Share']) {
           expect(
             _in(1, find.bySemanticsLabel(label)),
             findsOneWidget,

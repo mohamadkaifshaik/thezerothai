@@ -120,7 +120,7 @@ void main() {
         find.ancestor(of: extend, matching: find.byType(CustomScrollView)),
         findsNothing,
       );
-      for (final (label, x) in [('Bookmark', 248.5), ('Share', 326.0)]) {
+      for (final (label, x) in [('Save', 248.5), ('Share', 326.0)]) {
         final action = find.descendant(
           of: _card(1),
           matching: find.bySemanticsLabel(label),

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -26,7 +25,6 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
-import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -195,8 +193,8 @@ void main() {
 
   Finder filledBookmark() => byActionIcon(Icons.bookmark);
   Finder rows() =>
-      find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
-  Finder removedSnack() => find.text('Removed from Bookmarks');
+      find.byType(PostCard);
+  Finder removedSnack() => find.text('Removed from Saved');
 
   group('behind the floating bar', () {
     testWidgets('the list runs to the screen edge and its last row scrolls '
@@ -224,13 +222,13 @@ void main() {
       };
       await open(tester, settle: false);
 
-      expect(find.bySemanticsLabel('Loading bookmarks'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading saved posts'), findsOneWidget);
       expect(rows(), findsNothing);
       expect(find.text('Save posts for later'), findsNothing);
 
       gate.complete();
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Loading bookmarks'), findsNothing);
+      expect(find.bySemanticsLabel('Loading saved posts'), findsNothing);
       expect(rows(), findsOneWidget);
       handle.dispose();
     });
@@ -297,7 +295,7 @@ void main() {
 
       expect(rows(), findsNWidgets(2));
       expect(
-        find.text("You're offline. Showing the bookmarks already loaded."),
+        find.text("You're offline. Showing the saved posts already loaded."),
         findsOneWidget,
       );
     });
@@ -321,7 +319,13 @@ void main() {
       );
       expect(filledBookmark(), findsNWidgets(3));
       expect(find.byType(AppTabBar), findsNothing, reason: 'likes_list off');
-      expect(find.bySemanticsLabel('Bookmarked'), findsNWidgets(3));
+      expect(
+        find.descendant(
+          of: rows(),
+          matching: find.bySemanticsLabel('Saved'),
+        ),
+        findsNWidgets(3),
+      );
       // Every row is in the local set (no flag on the row yet).
       for (final n in [1, 2, 3]) {
         expect(repo.isBookmarked(postId(n)), isTrue);
@@ -468,7 +472,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("You're offline. Showing the bookmarks already loaded."),
+        find.text("You're offline. Showing the saved posts already loaded."),
         findsOneWidget,
       );
       // Halted: more scrolling sends nothing.
@@ -507,7 +511,7 @@ void main() {
 
       expect(rows(), findsNothing);
       expect(
-        find.text("You're offline. Showing the bookmarks already loaded."),
+        find.text("You're offline. Showing the saved posts already loaded."),
         findsOneWidget,
       );
     });
@@ -728,7 +732,7 @@ void main() {
               expect(filledBookmark(), findsWidgets);
               // The column is capped on wide screens.
               final header = tester
-                  .getSize(find.byType(width < 600 ? AppBackHeader : AppTopBar))
+                  .getSize(find.byType(AppBackHeader))
                   .width;
               expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
             },

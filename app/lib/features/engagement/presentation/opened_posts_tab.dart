@@ -3,15 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../posts/data/posts_repository.dart';
-import '../data/post_history_repository.dart';
+import '../domain/saved_view.dart';
 import 'bloc/post_history_cubit.dart';
 import 'engagement_error_messages.dart';
 import 'widgets/history_post_list.dart';
-import 'widgets/saved_phone.dart';
+import 'widgets/saved_rows.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording). It says
 /// the list stays on this device and how many posts it keeps.
@@ -20,7 +18,7 @@ const kOpenedPostsEmptyBody =
     'Posts you open are listed here, on this device only. Dzeroth keeps your '
     '100 most recent.';
 
-/// The History tab of `/bookmarks` (`bookmark_history`): the posts this
+/// History on `/bookmarks` (`bookmark_history`): the posts this
 /// device recorded as opened, newest first, as live post cards.
 ///
 /// - Created the first time the tab is selected. Reads are local until the
@@ -30,27 +28,56 @@ const kOpenedPostsEmptyBody =
 ///   device.
 /// - Display only: the rows come from [PostHistoryCubit].
 class OpenedPostsTab extends StatelessWidget {
-  const OpenedPostsTab({super.key, required this.uid, this.phoneCubit});
+  const OpenedPostsTab({super.key, required this.cubit, this.query = ''});
 
-  /// The signed-in account whose history this shows.
-  final String uid;
-  final PostHistoryCubit? phoneCubit;
+  /// The signed-in account's history; the screen owns it.
+  final PostHistoryCubit cubit;
+
+  /// What the viewer searches for; empty shows every row.
+  final String query;
 
   @override
   Widget build(BuildContext context) {
-    if (phoneCubit case final cubit?) {
-      return BlocProvider.value(
-        value: cubit,
-        child: const _OpenedPostsView(phone: true),
-      );
-    }
-    return BlocProvider<PostHistoryCubit>(
-      create: (context) => PostHistoryCubit(
-        history: context.read<PostHistoryRepository>(),
-        posts: context.read<PostsRepository>(),
-        uid: uid,
-      )..load(),
-      child: const _OpenedPostsView(),
+    return BlocBuilder<PostHistoryCubit, PostHistoryState>(
+      bloc: cubit,
+      builder: (context, state) {
+        const empty = AppEmptyView(
+          icon: Icons.history,
+          title: kOpenedPostsEmptyTitle,
+          subtitle: kOpenedPostsEmptyBody,
+        );
+        final wanted = query.trim();
+        return HistoryPostList(
+          rows: state.items,
+          where: wanted.isEmpty ? null : (post) => savedMatches(post, wanted),
+          whereKey: wanted,
+          noMatch: const SavedNoMatches(),
+          loading: state.status == PostHistoryStatus.loading,
+          loadingMore: false,
+          hasMore: false,
+          error: state.status == PostHistoryStatus.error ? state.error : null,
+          rowKeyPrefix: 'opened',
+          withheldAction: WithheldAction.removeBookmark,
+          loadingLabel: 'Loading history',
+          noticeMessage: (error) => listNoticeMessage(error, noun: 'history'),
+          empty: empty,
+          unavailable: empty,
+          rowHeader: (view) {
+            final id = view.post.postId;
+            final openedAt = state.openedAt[id];
+            return openedAt == null
+                ? const SizedBox.shrink()
+                : OpenedPostLine(
+                    openedAt: openedAt,
+                    onRemove: () => unawaited(cubit.remove(id)),
+                  );
+          },
+          onRefresh: cubit.load,
+          onLoadMore: () {},
+          onReload: cubit.load,
+          onRetryNotice: cubit.load,
+        );
+      },
     );
   }
 }
@@ -65,66 +92,3 @@ Future<bool> confirmClearPostHistory(BuildContext context) =>
       confirmLabel: 'Clear',
       destructive: true,
     );
-
-class _OpenedPostsView extends StatelessWidget {
-  const _OpenedPostsView({this.phone = false});
-
-  final bool phone;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<PostHistoryCubit, PostHistoryState>(
-      builder: (context, state) {
-        final cubit = context.read<PostHistoryCubit>();
-        final empty = const AppEmptyView(
-          icon: Icons.history,
-          title: kOpenedPostsEmptyTitle,
-          subtitle: kOpenedPostsEmptyBody,
-        );
-        final hasRows = state.items.isNotEmpty;
-        return HistoryPostList(
-          rows: state.items,
-          loading: state.status == PostHistoryStatus.loading,
-          loadingMore: false,
-          hasMore: false,
-          error: state.status == PostHistoryStatus.error ? state.error : null,
-          rowKeyPrefix: 'opened',
-          withheldAction: WithheldAction.removeBookmark,
-          loadingLabel: 'Loading history',
-          noticeMessage: (error) => listNoticeMessage(error, noun: 'history'),
-          empty: phone
-              ? const AppEmptyView(
-                  title: kOpenedPostsEmptyTitle,
-                  subtitle: kOpenedPostsEmptyBody,
-                )
-              : empty,
-          unavailable: empty,
-          savedPhone: phone,
-          openedAt: state.openedAt,
-          onRemoveOpened: phone ? (id) => unawaited(cubit.remove(id)) : null,
-          header: phone
-              ? const SavedPhoneHint('Posts you opened on this device.')
-              : hasRows
-              ? Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppPillButton(
-                    label: 'Clear history',
-                    variant: AppButtonVariant.text,
-                    onPressed: () async {
-                      if (await confirmClearPostHistory(context) &&
-                          !cubit.isClosed) {
-                        await cubit.clear();
-                      }
-                    },
-                  ),
-                )
-              : null,
-          onRefresh: cubit.load,
-          onLoadMore: () {},
-          onReload: () => cubit.load(),
-          onRetryNotice: () => cubit.load(),
-        );
-      },
-    );
-  }
-}

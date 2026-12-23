@@ -16,6 +16,7 @@ import 'package:dzeroth/features/engagement/domain/likes_list_feature_flag.dart'
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_state.dart';
+import 'package:dzeroth/features/engagement/domain/saved_view.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
 import 'package:dzeroth/features/engagement/presentation/engagement_error_messages.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -27,7 +28,6 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
-import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:dzeroth/shared/widgets/post/gates/protected_post_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +38,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fixtures/bookmarks_fixtures.dart';
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/helpers/geometry.dart';
@@ -58,7 +59,7 @@ const _message = 'This post is from an account that protects its posts.';
 
 /// The History screen's rows the server withheld (`PostView.withheld`,
 /// the caller's own Likes and Bookmarks of a protected author they can no
-/// longer see): the protected box with Unlike or Remove bookmark, no card, no
+/// longer see): the protected box with Unlike or Remove from Saved, no card, no
 /// thread entry, an optimistic removal that rolls back with the existing copy.
 /// Real cubits and repositories over scripted `ListLikedPosts`,
 /// `ListBookmarks`, `UnlikePost` and `RemoveBookmark`.
@@ -165,7 +166,7 @@ void main() {
         GoRoute(
           path: '/bookmarks',
           builder: (context, state) => BookmarksScreen(
-            initialTab: HistoryTab.fromQuery(state.uri.queryParameters['tab']),
+            initialView: SavedView.fromQuery(state.uri.queryParameters['tab']),
           ),
         ),
         GoRoute(
@@ -208,7 +209,7 @@ void main() {
   }
 
   Finder cards() =>
-      find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
+      find.byType(PostCard);
   Finder boxes() => find.byType(ProtectedPostBox);
   Finder button(String label) => find.widgetWithText(AppPillButton, label);
 
@@ -427,7 +428,7 @@ void main() {
 
   group('Bookmarks tab', () {
     forEachThemeAndWidth(
-      'a withheld bookmark: the box and one 48dp Remove bookmark, no card',
+      'a withheld bookmark: the box and one 48dp Remove from Saved, no card',
       (tester, env) async {
         scriptBookmarks();
         await open(
@@ -441,11 +442,11 @@ void main() {
         expect(boxes(), findsOneWidget);
         expect(find.text('Locked Author 2'), findsOneWidget);
         expect(find.text(_message), findsOneWidget);
-        expect(button('Remove bookmark'), findsOneWidget);
-        expectMinTarget(tester, button('Remove bookmark'));
+        expect(button('Remove from Saved'), findsOneWidget);
+        expectMinTarget(tester, button('Remove from Saved'));
         expectInsideHorizontally(
           tester,
-          button('Remove bookmark'),
+          button('Remove from Saved'),
           env.size.width,
         );
         expectInsideHorizontally(tester, boxes(), env.size.width);
@@ -465,14 +466,14 @@ void main() {
       expect(boxes(), findsOneWidget);
     });
 
-    testWidgets('Remove bookmark removes the row at once and asks '
+    testWidgets('Remove from Saved removes the row at once and asks '
         'RemoveBookmark; the toast has no Undo (AddBookmark would answer '
         'NOT_FOUND)', (tester) async {
       scriptBookmarks();
       final gate = bookmarks.toggleGate = Completer<void>();
       await open(tester);
 
-      await tester.tap(button('Remove bookmark'));
+      await tester.tap(button('Remove from Saved'));
       await tester.pump();
       expect(boxes(), findsNothing);
       expect(cards(), findsNWidgets(2));
@@ -483,7 +484,7 @@ void main() {
       final request = bookmarks.toggles.single as eng.RemoveBookmarkRequest;
       expect(request.postId, postId(2));
       expect(boxes(), findsNothing);
-      expect(find.text('Removed from Bookmarks'), findsOneWidget);
+      expect(find.text('Removed from Saved'), findsOneWidget);
       expect(find.text('Undo'), findsNothing);
     });
 
@@ -500,7 +501,7 @@ void main() {
           find
               .descendant(
                 of: cards(),
-                matching: find.byTooltip('Remove bookmark'),
+                matching: byActionIcon(Icons.bookmark),
               )
               .first,
         );
@@ -509,7 +510,7 @@ void main() {
         gate.complete();
         await tester.pump();
 
-        expect(find.text('Removed from Bookmarks'), findsOneWidget);
+        expect(find.text('Removed from Saved'), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
       },
     );
@@ -524,7 +525,7 @@ void main() {
         common.ErrorReason.ERROR_REASON_UNSPECIFIED,
       );
 
-      await tester.tap(button('Remove bookmark'));
+      await tester.tap(button('Remove from Saved'));
       await tester.pumpAndSettle();
 
       expect(boxes(), findsOneWidget);
@@ -539,28 +540,28 @@ void main() {
       );
     });
 
-    testWidgets('`engagement` off: Remove bookmark is still offered (a '
+    testWidgets('`engagement` off: Remove from Saved is still offered (a '
         'removal needs only the bookmarks flag)', (tester) async {
       scriptBookmarks();
       await open(tester, flags: {'posts', 'bookmarks'});
 
-      expect(button('Remove bookmark'), findsOneWidget);
-      await tester.tap(button('Remove bookmark'));
+      expect(button('Remove from Saved'), findsOneWidget);
+      await tester.tap(button('Remove from Saved'));
       await tester.pumpAndSettle();
       expect(bookmarks.toggles.single, isA<eng.RemoveBookmarkRequest>());
       expect(boxes(), findsNothing);
     });
 
-    testWidgets('the Remove bookmark button is one labelled node naming the '
+    testWidgets('the Remove from Saved button is one labelled node naming the '
         'author', (tester) async {
       final semantics = tester.ensureSemantics();
       scriptBookmarks();
       await open(tester);
 
       expect(
-        tester.getSemantics(button('Remove bookmark')),
+        tester.getSemantics(button('Remove from Saved')),
         matchesSemantics(
-          label: "Remove bookmark, @locked2's post",
+          label: "Remove from Saved, @locked2's post",
           isButton: true,
           isEnabled: true,
           hasEnabledState: true,
@@ -570,7 +571,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('two quick taps on Remove bookmark send ONE request', (
+    testWidgets('two quick taps on Remove from Saved send ONE request', (
       tester,
     ) async {
       scriptBookmarks();
@@ -578,8 +579,8 @@ void main() {
       await open(tester);
 
       // No frame between the taps: the second lands on the same button.
-      await tester.tap(button('Remove bookmark'));
-      await tester.tap(button('Remove bookmark'));
+      await tester.tap(button('Remove from Saved'));
+      await tester.tap(button('Remove from Saved'));
       await tester.pump();
       gate.complete();
       await tester.pumpAndSettle();

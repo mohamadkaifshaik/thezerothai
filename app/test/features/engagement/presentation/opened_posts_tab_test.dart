@@ -143,6 +143,12 @@ void main() {
               addTearDown(tester.view.resetPhysicalSize);
               addTearDown(tester.view.resetDevicePixelRatio);
 
+              final cubit = PostHistoryCubit(
+                history: history,
+                posts: posts,
+                uid: _uid,
+              )..load().ignore();
+              addTearDown(cubit.close);
               await tester.pumpWidget(
                 MaterialApp(
                   theme: dark ? appDarkTheme : appLightTheme,
@@ -159,7 +165,7 @@ void main() {
                       RepositoryProvider<PostsRepository>.value(value: posts),
                       BlocProvider<OnboardingBloc>.value(value: onboarding),
                     ],
-                    child: const Scaffold(body: OpenedPostsTab(uid: _uid)),
+                    child: Scaffold(body: OpenedPostsTab(cubit: cubit)),
                   ),
                 ),
               );

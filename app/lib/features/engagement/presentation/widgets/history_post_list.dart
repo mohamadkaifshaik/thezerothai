@@ -28,7 +28,9 @@ import '../bloc/bookmarks_cubit.dart';
 import '../bloc/engagement_cubit.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../core/session/user_ids.dart';
-import 'saved_phone.dart';
+
+/// The footer button of a list whose automatic paging is paused.
+const kShowMoreResultsLabel = 'Show more results';
 
 /// The scrolling list of one History tab (/): live
 /// [PostCard] rows over a `CustomScrollView` with pull to refresh, a skeleton
@@ -50,9 +52,10 @@ import 'saved_phone.dart';
 /// - [onShowMore], when set, pauses automatic paging: neither a scroll nor a
 ///   short screen calls [onLoadMore], and the footer offers a "Show more
 ///   results" button that calls [onShowMore] instead.
-/// The footer button of a list whose automatic paging is paused.
-const kShowMoreResultsLabel = 'Show more results';
-
+/// - [where] narrows the rows on the device (a chip or a search of Saved). A
+///   narrowed list asks by itself for at most [_blindPages] pages that bring
+///   no match, then offers the same button: a rare kind would otherwise read
+///   everything the viewer ever saved.
 class HistoryPostList extends StatefulWidget {
   const HistoryPostList({
     super.key,
@@ -76,9 +79,10 @@ class HistoryPostList extends StatefulWidget {
     this.bookmarkEnabled,
     this.endNote,
     this.header,
-    this.savedPhone = false,
-    this.openedAt = const {},
-    this.onRemoveOpened,
+    this.rowHeader,
+    this.where,
+    this.whereKey,
+    this.noMatch,
     this.resultRow,
     this.onShowMore,
   });
@@ -125,9 +129,15 @@ class HistoryPostList extends StatefulWidget {
   /// results' people preview); null: nothing.
   final Widget? header;
 
-  final bool savedPhone;
-  final Map<String, DateTime> openedAt;
-  final ValueChanged<String>? onRemoveOpened;
+  /// Above a row's card (when it was opened); null: nothing.
+  final Widget Function(pb.PostView view)? rowHeader;
+
+  /// The rows to show of [rows]; null shows them all. [whereKey] tells one
+  /// narrowing from the next, and [noMatch] is what the list says when it
+  /// ends with rows of which none match.
+  final bool Function(pb.PostView view)? where;
+  final Object? whereKey;
+  final Widget? noMatch;
 
   /// An alternate presentation for an available post, with the same detail
   /// navigation and stable row identity as the standard card.
@@ -167,7 +177,7 @@ enum WithheldAction {
 
   /// The Bookmarks tab: `BookmarksCubit.setBookmarked(saved: false)`. Always
   /// offered (a removal works while the flag is not globally off).
-  removeBookmark('Remove bookmark');
+  removeBookmark('Remove from Saved');
 
   const WithheldAction(this.label);
 
@@ -238,6 +248,39 @@ class _WithheldRow extends StatelessWidget {
 class _HistoryPostListState extends State<HistoryPostList> {
   final ScrollController _controller = ScrollController();
 
+  /// How many pages without a match a narrowed list asks for by itself.
+  static const int _blindPages = 3;
+
+  /// Pages asked for since a row last matched.
+  int _blind = 0;
+  late List<pb.PostView> _rows = _matching();
+
+  List<pb.PostView> _matching() {
+    final where = widget.where;
+    return where == null ? widget.rows : widget.rows.where(where).toList();
+  }
+
+  bool get _searched => widget.where != null && _blind >= _blindPages;
+
+  VoidCallback? get _showMore =>
+      widget.onShowMore ??
+      (_searched
+          ? () {
+              _blind = 0;
+              _ask();
+            }
+          : null);
+
+  void _ask() {
+    if (widget.where != null &&
+        widget.hasMore &&
+        !widget.loading &&
+        !widget.loadingMore) {
+      _blind++;
+    }
+    widget.onLoadMore();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -247,6 +290,14 @@ class _HistoryPostListState extends State<HistoryPostList> {
   @override
   void didUpdateWidget(HistoryPostList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final before = _rows.length;
+    _rows = _matching();
+    if (widget.whereKey != oldWidget.whereKey) {
+      _blind = 0;
+      if (_controller.hasClients) _controller.jumpTo(0);
+    } else if (_rows.length > before) {
+      _blind = 0;
+    }
     // After every change of the rows, once laid out: fill a screen the rows
     // do not fill.
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadMore());
@@ -265,11 +316,11 @@ class _HistoryPostListState extends State<HistoryPostList> {
   void _maybeLoadMore() {
     if (!mounted || !_controller.hasClients) return;
     // Paused: only the footer's button asks for more.
-    if (widget.onShowMore != null) return;
+    if (_showMore != null) return;
     final position = _controller.position;
     final max = position.maxScrollExtent;
     if (max <= 0 || position.pixels >= kPrefetchFraction * max) {
-      widget.onLoadMore();
+      _ask();
     }
   }
 
@@ -299,8 +350,7 @@ class _HistoryPostListState extends State<HistoryPostList> {
         slivers: [
           // A failed refresh sits on top; a failed next page at the end of
           // the list, where the user is.
-          if (notice != null &&
-              (!widget.noticeFromPaging || widget.rows.isEmpty))
+          if (notice != null && (!widget.noticeFromPaging || _rows.isEmpty))
             SliverToBoxAdapter(child: _notice(notice)),
           if (widget.header case final header?)
             SliverToBoxAdapter(child: header),
@@ -352,14 +402,15 @@ class _HistoryPostListState extends State<HistoryPostList> {
         ),
       ];
     }
-    final rows = widget.rows;
+    final rows = _rows;
     if (rows.isEmpty) {
       // No row yet but more pages (the server dropped a whole page): the next
       // page is on its way, so no "empty" claim.
       if (widget.hasMore) {
         return [SliverToBoxAdapter(child: _footer(pending: true))];
       }
-      return [SliverToBoxAdapter(child: widget.empty)];
+      final none = widget.rows.isEmpty ? widget.empty : widget.noMatch;
+      return [SliverToBoxAdapter(child: none ?? widget.empty)];
     }
     return [
       SliverList.builder(
@@ -372,11 +423,7 @@ class _HistoryPostListState extends State<HistoryPostList> {
         itemBuilder: (context, index) {
           final end = (index + 6).clamp(0, rows.length);
           for (var j = index + 1; j < end; j++) {
-            prefetchPostMedia(
-              context,
-              rows[j],
-              includeFull: allowFullImages,
-            );
+            prefetchPostMedia(context, rows[j], includeFull: allowFullImages);
           }
           final view = rows[index];
           // The server withheld this row: its post is by a protected author
@@ -406,28 +453,11 @@ class _HistoryPostListState extends State<HistoryPostList> {
               ),
             );
           }
-          if (widget.savedPhone) {
-            final removeOpened = widget.onRemoveOpened;
-            final action = widget.withheldAction;
-            return SavedPhoneRow(
-              key: ValueKey(_rowKey(view)),
-              view: view,
-              openedAt: widget.openedAt[view.post.postId],
-              onOpen: () => context.push(AppRouter.postPath(_targetOf(view))),
-              actionLabel: removeOpened == null
-                  ? action.label
-                  : 'Remove from history',
-              onRemove: removeOpened != null
-                  ? () => removeOpened(view.post.postId)
-                  : engagementEnabled
-                  ? () => action._run(context, view)
-                  : null,
-            );
-          }
           return Column(
             key: ValueKey(_rowKey(view)),
             mainAxisSize: MainAxisSize.min,
             children: [
+              ?widget.rowHeader?.call(view),
               InkWell(
                 onTap: () => context.push(AppRouter.postPath(_targetOf(view))),
                 child: PostCard(
@@ -458,12 +488,16 @@ class _HistoryPostListState extends State<HistoryPostList> {
       // With no row the banner already sits on top (see build): not twice.
       return pending ? const SizedBox.shrink() : _notice(notice);
     }
-    final showMore = widget.onShowMore;
+    final showMore = _showMore;
     if (showMore != null && widget.hasMore && !widget.loadingMore) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Center(
-          child: AppPillButton(label: kShowMoreResultsLabel, variant: AppButtonVariant.text, onPressed: showMore,),
+          child: AppPillButton(
+            label: kShowMoreResultsLabel,
+            variant: AppButtonVariant.text,
+            onPressed: showMore,
+          ),
         ),
       );
     }

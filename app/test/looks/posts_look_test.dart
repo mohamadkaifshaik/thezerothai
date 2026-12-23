@@ -1,13 +1,18 @@
+import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/share/share_links.dart';
+import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
+import 'package:dzeroth/features/engagement/data/post_history_repository.dart';
+import 'package:dzeroth/features/engagement/domain/saved_view.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
@@ -20,6 +25,7 @@ import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +54,8 @@ import '../support/rigs/thread_shell_rig.dart';
 class _MockSender extends Mock implements PostSender {}
 
 class _MockPosts extends Mock implements PostsRepository {}
+
+class _MockBeacons extends Mock implements BeaconsRepository {}
 
 class _MockEngagement extends Mock implements EngagementRepository {}
 
@@ -116,9 +124,43 @@ Future<void> _openComposer(WidgetTester tester, ScreenLook look) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openSaved(WidgetTester tester, ScreenLook look) async {
+Future<void> _openSaved(
+  WidgetTester tester,
+  ScreenLook look, {
+  SavedView view = SavedView.all,
+}) async {
   final server = FakeBookmarksServer();
-  server.pages[''] = () => bookmarksPage([1, 2, 3]);
+  // The clock stands two days before the plan, so its card is always there.
+  final day = DateTime(2099, 3, 14, 9);
+  final withPlan = postView(2, text: 'Anyone up for doubles on Saturday?')
+    ..bookmarkedByViewer = true
+    ..post.beacon = pb.BeaconPreview(
+      beaconId: kBeaconIdA,
+      title: 'Doubles, all levels',
+      activity: beacons.BeaconActivity.BEACON_ACTIVITY_COFFEE,
+      status: beacons.BeaconStatus.BEACON_STATUS_OPEN,
+      startAt: ts.Timestamp.fromDateTime(day.toUtc()),
+    );
+  final meera = postView(
+    1,
+    text: 'Pens that survive the monsoon: a short list, tested on the bus.',
+  )..bookmarkedByViewer = true;
+  meera.post.author.displayName = 'Meera Joshi';
+  withPlan.post.author.displayName = 'Vikram Iyer';
+  server.pages[''] = () => bookmarksPageOf([meera, withPlan]);
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  final history = PostHistoryRepository(db);
+  await history.recordOpen(uid: 'uid-1', postId: postId(1));
+  final plans = _MockBeacons();
+  when(() => plans.getBeacon(any())).thenAnswer(
+    (_) async => beaconView(
+      startAt: day,
+      title: 'Doubles, all levels',
+      venue: 'Koramangala Indoor Courts',
+      accepted: 2,
+    ),
+  );
   final repo = BookmarksRepository(
     apiClient: ApiClient.withTransport(FakeTransport(server.handle)),
     gate: ServiceFeatureGate(isEnabled: () => true),
@@ -131,18 +173,36 @@ Future<void> _openSaved(WidgetTester tester, ScreenLook look) async {
   addTearDown(engagement.close);
   final posts = _MockPosts();
   when(() => posts.subFeatureEnabled(any())).thenReturn(true);
+  when(() => posts.getPost(any())).thenAnswer((_) async => meera);
   await ContextPaneRig().pump(
     tester,
     location: '/bookmarks',
+    flags: {
+      ...kContextPaneFlags,
+      'replies',
+      'engagement',
+      'bookmarks',
+      'beacons',
+      'post_beacon_embed',
+      'bookmark_history',
+    },
     width: look.width,
     height: look.height,
     brightness: look.brightness,
     textScale: look.textScale,
-    page: (path) => const BookmarksScreen(),
+    page: (path) => BlocProvider<AuthBloc>.value(
+      value: signedInAuthBloc(),
+      child: BookmarksScreen(
+        initialView: view,
+        now: () => day.subtract(const Duration(days: 2)),
+      ),
+    ),
     wrap: (app) => MultiRepositoryProvider(
       providers: [
         RepositoryProvider<BookmarksRepository>.value(value: repo),
         RepositoryProvider<PostsRepository>.value(value: posts),
+        RepositoryProvider<BeaconsRepository>.value(value: plans),
+        RepositoryProvider<PostHistoryRepository>.value(value: history),
         RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
       ],
       child: MultiBlocProvider(
@@ -302,6 +362,11 @@ void main() {
   );
   pictureScreen('composer', _openComposer);
   pictureScreen('saved', _openSaved, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen(
+    'saved_history',
+    (tester, look) => _openSaved(tester, look, view: SavedView.history),
+    looks: kOverlayLooks,
+  );
   pictureScreen('saved_clear', (tester, look) async {
     await _openSaved(tester, look);
     confirmClearPostHistory(tester.element(find.byType(BookmarksScreen)))

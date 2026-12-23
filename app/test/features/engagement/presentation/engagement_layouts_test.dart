@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -104,14 +103,10 @@ void main() {
     testWidgets('$name: Saved header fits the layout', (tester) async {
       await _open(tester, size);
       final phone = name == 'phone';
-      final header = find.byType(phone ? AppBackHeader : AppTopBar);
+      final header = find.byType(AppBackHeader);
       expect(
         find.descendant(of: header, matching: find.text('Saved')),
         findsOneWidget,
-      );
-      expect(
-        find.descendant(of: header, matching: find.text('@alice')),
-        phone ? findsNothing : findsOneWidget,
       );
       // A rail destination from 600 dp: Back only on the phone, which
       // reaches the page from the drawer (P2-1, W5).

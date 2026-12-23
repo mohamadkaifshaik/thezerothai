@@ -479,9 +479,7 @@ class PostBookmarkBinding extends StatelessWidget {
               router?.routeInformationProvider.value.uri.path == route;
           showAppSnack(
             context,
-            state.notice!.saved
-                ? 'Added to Bookmarks'
-                : 'Removed from Bookmarks',
+            state.notice!.saved ? 'Saved' : 'Removed from Saved',
             action:
                 state.notice!.saved &&
                     router != null &&

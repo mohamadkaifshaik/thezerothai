@@ -84,7 +84,7 @@ class DeleteAccountPhone extends StatelessWidget {
                     for (final item in const [
                       'Profile, posts, replies and articles',
                       'Photos and other media you uploaded',
-                      'Lists, bookmarks and followers',
+                      'Lists, saved posts and followers',
                       'Follows, blocks and mutes',
                     ])
                       Row(

@@ -214,8 +214,9 @@ class AppFilterPill extends StatelessWidget {
 /// One row of [AppFilterPill]s (Plans, Rankings, Messages): the pills
 /// [AppPillTokens.gap] apart, the row padded by the content gutter. It
 /// scrolls sideways when it does not fit (a phone, large text) and never
-/// wraps, so a label is never cut. It is a named group and mirrors in RTL.
-class AppFilterPillRow extends StatelessWidget {
+/// wraps, so a label is never cut; the selected pill is brought into view. It
+/// is a named group and mirrors in RTL.
+class AppFilterPillRow extends StatefulWidget {
   const AppFilterPillRow({
     super.key,
     required this.label,
@@ -229,12 +230,51 @@ class AppFilterPillRow extends StatelessWidget {
   final Key? groupKey;
 
   @override
+  State<AppFilterPillRow> createState() => _AppFilterPillRowState();
+}
+
+class _AppFilterPillRowState extends State<AppFilterPillRow> {
+  /// Around the selected pill.
+  final GlobalKey _shown = GlobalKey();
+  late int _selected = _find();
+
+  int _find() =>
+      widget.pills.indexWhere((pill) => pill is AppFilterPill && pill.selected);
+
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(AppFilterPillRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final selected = _find();
+    if (selected == _selected) return;
+    _selected = selected;
+    _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final pill = _shown.currentContext;
+    if (!mounted || pill == null) return;
+    // As little as it takes: a pill in view stays where it is.
+    for (final edge in const [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(pill, alignmentPolicy: edge).ignore();
+    }
+  });
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
-      key: groupKey,
+      key: widget.groupKey,
       container: true,
       explicitChildNodes: true,
-      label: label,
+      label: widget.label,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
@@ -243,9 +283,12 @@ class AppFilterPillRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            for (final (i, pill) in pills.indexed) ...[
+            for (final (i, pill) in widget.pills.indexed) ...[
               if (i > 0) const SizedBox(width: AppPillTokens.gap),
-              pill,
+              if (i == _selected)
+                KeyedSubtree(key: _shown, child: pill)
+              else
+                pill,
             ],
           ],
         ),

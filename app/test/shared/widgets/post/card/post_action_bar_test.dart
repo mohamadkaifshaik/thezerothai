@@ -244,7 +244,7 @@ void main() {
       expect(icon.width, AppIconSize.postAction);
       expect(dzIconOf(tester, DzIcons.save).fill, 0);
       // The accessibility node is the 48 dp tap area.
-      final off = tester.getSemantics(find.bySemanticsLabel('Bookmark'));
+      final off = tester.getSemantics(find.bySemanticsLabel('Save'));
       expect(off.rect.size, const Size.square(AppSpacing.minTapTarget));
       await tester.tap(findDz(DzIcons.save));
       expect(taps, 1);
@@ -263,7 +263,7 @@ void main() {
         dzIconOf(tester, DzIcons.save, filled: true).color,
         AppColors.dark.bookmark,
       );
-      expect(find.bySemanticsLabel('Bookmarked'), findsOneWidget);
+      expect(find.bySemanticsLabel('Saved'), findsOneWidget);
       handle.dispose();
     });
 
