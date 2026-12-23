@@ -37,6 +37,10 @@ GoRoute buildComposeReplyRoute() => GoRoute(
         editor: ReplyComposerScreen(
           postId: state.pathParameters['id']!,
           start: ReplyStart.parse(state.uri.queryParameters['start']),
+          text: switch (state.extra) {
+            final String text => text,
+            _ => '',
+          },
         ),
       ),
     ),

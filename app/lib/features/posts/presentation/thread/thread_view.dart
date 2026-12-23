@@ -2,11 +2,13 @@ part of 'thread_screen.dart';
 
 class _ThreadView extends StatefulWidget {
   const _ThreadView({
+    required this.postId,
     required this.fallbackBuilder,
     required this.inViewer,
     this.belowPost,
   });
 
+  final String postId;
   final WidgetBuilder fallbackBuilder;
   final bool inViewer;
   final Widget? belowPost;
@@ -20,6 +22,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   StreamSubscription<PushState>? _pushSub;
   StreamSubscription<PendingReply>? _replySub;
   int _lastPushReceived = 0;
+  final _peopleLease = ContextPaneLease();
 
   @override
   void initState() {
@@ -63,6 +66,29 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     }
   }
 
+  /// Beside the post on a desktop: the people of its conversation.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.inViewer || !featureEnabledSnapshot(context, kFeatureGraph)) {
+      return;
+    }
+    final cubit = context.read<ThreadCubit>();
+    final graphRepository = context.read<GraphRepository?>();
+    if (graphRepository == null) return;
+    final viewerUserId = context.read<OnboardingBloc>().state.myUserId;
+    _peopleLease.attach(
+      context,
+      AppRouter.postPath(widget.postId),
+      (_) => ConversationPeopleCard(
+        key: ObjectKey(cubit),
+        cubit: cubit,
+        graphRepository: graphRepository,
+        viewerUserId: viewerUserId,
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _poller.setVisible(state == AppLifecycleState.resumed);
@@ -73,6 +99,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_pushSub?.cancel());
     unawaited(_replySub?.cancel());
+    _peopleLease.dispose();
     _poller.dispose();
     super.dispose();
   }

@@ -70,8 +70,12 @@ class ReplyComposerScreen extends StatelessWidget {
     super.key,
     required this.postId,
     this.start = ReplyStart.text,
+    this.text = '',
   });
   final String postId;
+
+  /// Words typed before the page opened (the post page's reply box).
+  final String text;
 
   /// How the composer opens: the field focused, or a photo / GIF picker
   /// started (the photo viewer's reply bar). A picker needs `media` (and
@@ -126,9 +130,10 @@ class ReplyComposerScreen extends StatelessWidget {
                 : context.read<UnexpectedErrorReporter>(),
             // A reply with media closes at once and sends in the background.
             replySender: attachments == null ? null : _replySenderOf(context),
-          ),
+          )..textChanged(text),
           child: _ReplyEditor(
             parent: view,
+            text: text,
             // A picker start that is not offered (or a blocked reply) is a
             // plain focused field.
             start: blocked ? ReplyStart.text : pickers.effective(start),
@@ -196,8 +201,10 @@ class _ReplyEditor extends StatefulWidget {
     required this.parent,
     required this.start,
     required this.tools,
+    required this.text,
   });
   final pb.PostView parent;
+  final String text;
   final ReplyStart start;
 
   /// The composer holds attachments: the Photo / GIF tools show in the footer
@@ -217,7 +224,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
 
   /// The field's text. Owned here (not by the field) so it survives the
   /// editor moving between full screen and a dialog on a resize.
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.text);
 
   /// The field's identity across the phone page and the dialogs, so a resize
   /// keeps its focus, caret and text.

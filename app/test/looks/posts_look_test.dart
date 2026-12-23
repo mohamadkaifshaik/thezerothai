@@ -9,6 +9,7 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
@@ -29,9 +30,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../support/fakes/fake_beacons_server.dart';
 import '../support/fakes/fake_drafts_repository.dart';
 import '../support/fakes/fake_transport.dart';
 import '../support/fakes/scheduled_flags.dart';
+import '../support/fixtures/beacons_fixtures.dart';
 import '../support/fixtures/bookmarks_fixtures.dart';
 import '../support/fixtures/posts_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
@@ -65,16 +68,40 @@ Future<void> _openThread(WidgetTester tester, ScreenLook look) async {
   );
 }
 
-Future<void> _openPost(WidgetTester tester, ScreenLook look) =>
-    ThreadShellRig(thread: planPostThread()).pump(
-      tester,
-      open: postId(1),
-      size: look.size,
-      brightness: look.brightness,
-      textScale: look.textScale,
-      flags: kPlanPostFlags,
-      shareLinks: const ShareLinks(origin: 'https://example.com'),
-    );
+Future<void> _openPost(WidgetTester tester, ScreenLook look) async {
+  final server = FakeBeaconsServer()
+    ..public.addAll([
+      beaconView(
+        id: 'b1',
+        startAt: DateTime(2099, 12, 23, 17, 30),
+        title: 'Filter coffee and sketching',
+      ),
+      beaconView(
+        id: 'b2',
+        startAt: DateTime(2099, 12, 26, 7),
+        title: 'Doubles, all levels',
+        openSpots: 1,
+      ),
+      beaconView(
+        id: 'b3',
+        startAt: DateTime(2099, 12, 26, 8, 30),
+        title: 'Dosa trail, four stops',
+        openSpots: 2,
+      ),
+    ]);
+  final plans = PlansSession(repository: server);
+  addTearDown(plans.dispose);
+  await ThreadShellRig(thread: planPostThread()).pump(
+    tester,
+    open: postId(1),
+    size: look.size,
+    brightness: look.brightness,
+    textScale: look.textScale,
+    flags: kPlanPostFlags,
+    shareLinks: const ShareLinks(origin: 'https://example.com'),
+    plans: plans,
+  );
+}
 
 Future<void> _openComposer(WidgetTester tester, ScreenLook look) async {
   final rig = ComposerTabletRig();
@@ -223,6 +250,24 @@ void main() {
       ...kScreenLooks,
       ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
       kPhoneLargeText,
+    ],
+  );
+  pictureScreen(
+    'post_reply_open',
+    (tester, look) async {
+      await _openPost(tester, look);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField),
+        'Count me in. I can bring a second flask.',
+      );
+      await tester.pumpAndSettle();
+    },
+    looks: const [
+      ScreenLook('phone_light', Size(390, 844), Brightness.light),
+      ScreenLook('phone_dark', Size(390, 844), Brightness.dark),
+      ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
     ],
   );
   pictureScreen('composer', _openComposer);
