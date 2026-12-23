@@ -92,6 +92,9 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
 	// The account-lifecycle backstop runs first after the refresh, every hour (account_backstop_hourly.go).
 	trendsTick := withAccountBackstop(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), lifecycle.HourlyBackstop, log, cfg.ProjectID, time.Now)
+	// The fold of the hot social counters (hot_counter_wiring.go) rides this hourly tick too: it is the only job dev has.
+	hotStep := newHotCounterStep(d.fsClient, cfg.Degraded == config.DegradedReadonly, log)
+	trendsTick = withHotCounterFold(trendsTick, hotStep, cfg.ProjectID, time.Now)
 	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(trendsTick, ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, cfg.Degraded == config.DegradedReadonly, log, cfg.ProjectID))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
@@ -103,8 +106,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The view rollup (F1 post views) rides the same tick last, under its own 15-minute gate (view_rollup_wiring.go);
 	// /internal/cron/view-rollup runs it alone. Skipped while FEATURE_POST_VIEWS is globally off or under DEGRADED_MODE=readonly.
 	viewRollupTick, viewRollupRoute := newViewRollups(postsRepo, func() bool { return featureFlags.GloballyOff(posts.ViewsFlagName) }, cfg.Degraded == config.DegradedReadonly, postsCache.DeletePost)
-	// The fold of the hot social counters runs before the view rollup, 5 s at most (hot_counter_wiring.go).
-	hotStep := newHotCounterStep(d.fsClient, cfg.Degraded == config.DegradedReadonly, log)
+	// The fold of the hot social counters runs before the view rollup, 5 s at most.
 	// Cap the chained scheduled-post sweep at 10 s (out of the 28 s total cutoff) so a burst of due posts
 	// cannot starve the downstream outbox sweep (6 s max), billing webhook recovery (12 s max, >10 s provider budget),
 	// and view rollup steps.
@@ -112,7 +114,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withHotCounterFold(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), hotStep, cfg.ProjectID, time.Now), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
-	// The fold of the hot social counters alone (dev has no Scheduler jobs); in prod it rides the publish-scheduled tick.
+	// The fold of the hot social counters alone, for an operator (dev folds only once an hour otherwise).
 	routes.internal("/internal/cron/hot-counter-fold", cronStepHandler(hotStep.run, hotCounterOp, viewRollupRouteDeadline, log, cfg.ProjectID))
 	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))
 	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
