@@ -68,7 +68,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// The plan strip container (dz.css `.plan`): a navy bar with the `cardSmall`
+/// The plan strip container (dz.css `.plan`): a navy bar with the `postAttachment`
 /// radius, 12 x 16 padding and pearl text. Only the container; the plan
 /// content stays in the beacons feature. Pearl on navy is 15+:1; the accent
 /// on it is the electric teal (9.61).

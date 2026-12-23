@@ -4,13 +4,6 @@ abstract final class AppFollowRequests {
   static const noticeLight = Color(0xFFDCF4EF);
   static const noticeInkLight = Color(0xFF2A3446);
   static const declineBorderLight = Color(0xFF7A8392);
-  static const avatarTints = [
-    Color(0xFFC2255C),
-    Color(0xFF2B8A3E),
-    Color(0xFF8A4B00),
-    Color(0xFF354BA2),
-    Color(0xFF644398),
-  ];
 }
 
 /// The colour of one tile in the phone composer's attachment tray.
@@ -301,10 +294,6 @@ abstract final class AppRadius {
 
   /// Buttons, chips, people and search.
   static const double pill = 999;
-
-  /// A chat bubble, and its corner at the sender's side.
-  static const double bubble = 22;
-  static const double bubbleTail = 6;
 }
 
 /// Responsive layout breakpoints (window width, dp).
@@ -479,13 +468,6 @@ abstract final class AppSize {
   /// The wide-layout "Post" pill in the navigation rail (X: 233 x 52).
   static const double railPostWidth = 233;
   static const double railPostHeight = 52;
-
-  /// Mobile floating compose button.
-  static const double fab = 56;
-
-  // Redesign tokens (ADR-0033). `bottomNav` and `fab` switch in phase 3.
-  static const double buttonHeight = 52;
-  static const double buttonHeightLarge = 56;
 
   /// The floating bar as the Dz artboards draw it: 64 tall (radius 32), 16
   /// from the sides, 14 above the bottom, five 50 round items (was 66 / 20 /

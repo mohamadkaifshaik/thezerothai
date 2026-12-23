@@ -36,7 +36,7 @@ void main() {
     );
   });
 
-  testWidgets('is decoration unless it is given a label', (tester) async {
+  testWidgets('is decoration, hidden from a screen reader', (tester) async {
     final handle = tester.ensureSemantics();
     Widget host(Widget child) => Directionality(
       textDirection: TextDirection.ltr,
@@ -46,10 +46,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(AppScene)), const Size(76, 76));
     expect(find.semantics.byLabel(RegExp('.+')), findsNothing);
-    await tester.pumpWidget(
-      host(const AppScene(AppSceneKind.lake, semanticLabel: 'A lake')),
-    );
-    expect(find.bySemanticsLabel('A lake'), findsOneWidget);
     handle.dispose();
   });
 }

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../shared/widgets/user/follow_pill.dart';
 
 /// The Follow / Following toggle of a List (the `list_follows` flag is the
-/// caller's to check): the x.com [FollowPill] (Following turns into a red
+/// caller's to check): the [FollowPill] (Following turns into a red
 /// "Unfollow" on hover); [onDark] draws it for the navy hero. Disabled while
 /// a call is [busy] (spoken as such).
 class ListFollowButton extends StatelessWidget {

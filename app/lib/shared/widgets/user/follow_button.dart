@@ -19,7 +19,7 @@ import 'follow_pill.dart';
 /// already provided above it in the widget tree (one cubit per profile
 /// header or list row — see `UserListRow`/`ProfileHeader`).
 ///
-/// - Draws the x.com pill ([FollowPill]): "Follow" (filled) when the caller
+/// - Draws the [FollowPill]: "Follow" (filled) when the caller
 ///   has no relationship, "Following" (outlined, "Unfollow" in red on hover)
 ///   when following, and "Unblock" (red) when the caller
 ///   blocks the target — Follow is never offered while blocking (calling it

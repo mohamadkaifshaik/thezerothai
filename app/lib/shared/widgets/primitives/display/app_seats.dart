@@ -27,16 +27,14 @@ class AppSeats extends StatelessWidget {
     required this.taken,
     this.faces = const [],
     this.size = 22,
-    this.gap = 5,
   });
 
   final int total;
   final int taken;
   final List<AppFacepileItem> faces;
 
-  /// The diameter of one seat, and the space between two.
+  /// The diameter of one seat.
   final double size;
-  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +102,7 @@ class AppSeats extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: gap,
+          spacing: 5,
           children: [
             for (var i = 0; i < shown; i++)
               SizedBox.square(dimension: size, child: seat(i)),

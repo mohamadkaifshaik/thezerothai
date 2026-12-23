@@ -13,11 +13,9 @@ const kPlanHeroSkeletonKey = ValueKey('plan-hero-skeleton');
 class PlanCardListSkeleton extends StatelessWidget {
   const PlanCardListSkeleton({
     super.key,
-    this.cards = 3,
     this.semanticsLabel = 'Loading plans',
   });
 
-  final int cards;
   final String semanticsLabel;
   @override
   Widget build(BuildContext context) {
@@ -30,7 +28,7 @@ class PlanCardListSkeleton extends StatelessWidget {
         ),
         child: Column(
           children: [
-            for (var i = 0; i < cards; i++) ...[
+            for (var i = 0; i < 3; i++) ...[
               const _PlanCardSkeleton(),
               const SizedBox(height: 12),
             ],

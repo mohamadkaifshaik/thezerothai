@@ -16,7 +16,7 @@ enum FollowPillStyle {
   danger,
 }
 
-/// The Follow pill of x.com, for every follow control in the app.
+/// The Follow pill, for every follow control in the app.
 ///
 /// 32dp tall (36dp when [large]) inside a 48dp hit target; the label wraps
 /// the pill, which grows with the text size. A [busy] pill keeps its size and

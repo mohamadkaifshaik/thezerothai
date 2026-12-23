@@ -54,24 +54,16 @@ Rect sceneCover(Size size) {
 }
 
 /// [kind] drawn over the whole of its box, cut at the edges like a photo.
-/// Decoration, hidden from a screen reader, unless [semanticLabel] says what
-/// it shows.
+/// Decoration, hidden from a screen reader.
 class AppScene extends StatelessWidget {
-  const AppScene(this.kind, {super.key, this.semanticLabel});
+  const AppScene(this.kind, {super.key});
 
   final AppSceneKind kind;
-  final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final drawing = SizedBox.expand(
-      child: CustomPaint(painter: _ScenePainter(kind)),
-    );
-    final label = semanticLabel;
-    return label == null
-        ? ExcludeSemantics(child: drawing)
-        : Semantics(image: true, label: label, child: drawing);
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.expand(child: CustomPaint(painter: _ScenePainter(kind))),
+  );
 }
 
 class _ScenePainter extends CustomPainter {

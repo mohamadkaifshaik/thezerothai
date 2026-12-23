@@ -1,24 +1,12 @@
 part of 'app_theme.dart';
 
-/// Approved authentication palette; scoped widgets retain the app-wide color policy.
+/// The sign-in providers' own colours, and the border of their buttons.
 abstract final class AppAuthPalette {
-  static const navy = Color(0xFF101829);
-  static const paper = Color(0xFFFAFBF8);
-  static const darkMuted = Color(0xFFA9B3A4);
-  static const muted = Color(0xFF646C5D);
-  static const link = Color(0xFF5D6C52);
   static const providerBorder = Color(0xFFDCE0D8);
-  static const darkField = Color(0xFF182235);
-  static const darkTabTrack = Color(0xFF151F30);
-  static const tabTrack = Color(0xFFEFF1EB);
-  static const darkWelcome = Color(0xFF243A33);
-  static const welcome = Color(0xFFE8F0E3);
-  static const darkSelectedTab = Color(0xFF2A3548);
   static const googleBlue = Color(0xFF4285F4);
   static const googleGreen = Color(0xFF34A853);
   static const googleYellow = Color(0xFFFBBC05);
   static const googleRed = Color(0xFFEA4335);
-  static const white = Color(0xFFFFFFFF);
 }
 
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
@@ -71,8 +59,6 @@ abstract final class AppPalette {
   static const Color white = Color(0xFFFFFFFF);
   static const Color teal = Color(0xFF12B8A6);
 
-  /// Large display text only (3.77 on pearl); never body text.
-  static const Color tealDark = Color(0xFF0B8C7F);
   static const Color tealElectric = Color(0xFF19D3BE);
   static const Color text2 = Color(0xFF2A3446);
 
@@ -232,11 +218,6 @@ abstract final class AppGradients {
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppPalette.white, AppPalette.lightContainerHigh],
-  );
-  static const LinearGradient lightBubble = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [AppPalette.white, AppPalette.lightContainerHighest],
   );
   static const LinearGradient darkCard = LinearGradient(
     begin: Alignment.topCenter,
