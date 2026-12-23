@@ -242,6 +242,9 @@ var lifecycleCollections = []collectionRow{
 	{Name: "beacons", Disposition: erasedByStep, Step: "beacons", Section: "beacons", Owner: "beacons", Cite: "ADR-0032 (Beacons; docs/beacons-plan.md section 5 until the ADR is written)"},
 	{Name: "beaconParticipants", Sub: true, Disposition: erasedByStep, Step: "beacons", Section: "beacons", Owner: "beacons", Cite: "ADR-0032 (Beacons; docs/beacons-plan.md section 5 until the ADR is written)"},
 	{Name: "beaconMemberships", Sub: true, Disposition: erasedByStep, Step: "beacons", Section: "beacons", Owner: "beacons", Cite: "ADR-0032 (Beacons; docs/beacons-plan.md section 5 until the ADR is written)"},
+	// users/{uid}/beaconStats/hosted {hosted}: how many public plans the user has hosted (a number, no id). The `beacons` step
+	// deletes it with the last page of memberships; the `beacons` section exports it.
+	{Name: "beaconStats", Sub: true, Disposition: erasedByStep, Step: "beacons", Section: "beacons", Owner: "beacons", Cite: "ADR-0032 (Beacons; docs/design/BEACONS.md, Hosted plans)"},
 	// Outbox/{kind}:{key} (pkg/platform/outbox) holds a durable follow-up of a committed change: kind, key (a post id), the
 	// uid the item is about, an opaque payload (for post_delete: uid, post id, media ids), attempts and times, with a 30-day
 	// expireAt TTL backstop. The `outbox` step (BeforeIdentity, appended after beacons) deletes every item with uid == the

@@ -243,6 +243,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &beaconsv1.ListNearbyBeaconsRequest{AreaId: w.AreaID, Scope: beaconsv1.NearbyScope_NEARBY_SCOPE_AREA, Limit: 20}
 			}},
+		beaconsv1connect.BeaconServiceListHostedBeaconsProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &beaconsv1.ListHostedBeaconsRequest{UserId: v.id(w.F)}
+		}},
 		beaconsv1connect.BeaconServiceListAreaPlanCountsProcedure: {Phase: uidScanRead, Want: "any", Why: "FEATURE_LOCATION may be off here; either answer is scanned, and it names no one",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message { return &beaconsv1.ListAreaPlanCountsRequest{} }},
 

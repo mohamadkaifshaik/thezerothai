@@ -171,6 +171,22 @@ people who came) is the signal this record is waiting for.
   chip, UNSPECIFIED copy); #715 (a plain-decline fallback without a graph repository, duplicated block copy, a
   nullable onboarding lookup, the edit form's read-only lines, a non-organiser deep link to edit).
 
+## Hosted plans
+
+`ListHostedBeacons` (`backend/internal/beacons/service_hosted.go`) lists one user's public plans for their profile and for
+the page of a plan: the ones to come, or the ones that ended in the last 30 days, and says how many they have hosted.
+Everyone who can see the profile can see it. Community plans are never in it, not even for the host.
+
+- **The number outlives the plans** (deleted 30 days after their start), so it is stored: `users/{uid}/beaconStats/hosted`
+  `{hosted}`. It moves in the transaction that changes a plan (create, cancel, a community plan made public, hide and
+  restore). `beacons/{id}.counted` says whether the plan is in it, so a retry or a repeat never counts twice.
+- **A plan counts from its creation** while it is public, not cancelled and not hidden; the answer takes the live ones off,
+  so a plan shows in the number once it is over.
+- **It starts at zero** for everyone on the day it ships: plans that ended before are not counted. A live older plan joins
+  it at its next edit.
+- It is erased by the `beacons` step and exported in the `beacons` section (`hostedCount`).
+- No new index: both reads use (`organiserId`, `status`, `endAt`).
+
 ## Verdict
 
 Verdict: HOLD — pending the manual pilot signal (docs/beacons-plan.md section 8). The code is verified as above and

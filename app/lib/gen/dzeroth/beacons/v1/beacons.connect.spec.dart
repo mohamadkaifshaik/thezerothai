@@ -233,6 +233,19 @@ abstract final class BeaconService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
+  /// The public plans one user hosts, for their profile and for the host of a plan: UPCOMING (soonest first) with how many
+  /// they have hosted, or PAST (most recent first, the last 30 days: older plans are deleted). Community plans are never
+  /// listed or counted here, not even for their members or for the host. user_id may be the caller. A user who is missing,
+  /// not ACTIVE, or across a block with the caller => NOT_FOUND; a muted host is listed (this is their own page). A
+  /// cancelled or hidden plan is neither listed nor counted.
+  static const listHostedBeacons = connect.Spec(
+    '/$name/ListHostedBeacons',
+    connect.StreamType.unary,
+    dzerothbeaconsv1beacons.ListHostedBeaconsRequest.new,
+    dzerothbeaconsv1beacons.ListHostedBeaconsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
   /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
   static const checkInBeacon = connect.Spec(

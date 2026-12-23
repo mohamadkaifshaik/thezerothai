@@ -51,6 +51,8 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.ListNearbyBeaconsRequest request);
   $async.Future<$3.ListAreaPlanCountsResponse> listAreaPlanCounts(
       $pb.ServerContext ctx, $3.ListAreaPlanCountsRequest request);
+  $async.Future<$3.ListHostedBeaconsResponse> listHostedBeacons(
+      $pb.ServerContext ctx, $3.ListHostedBeaconsRequest request);
   $async.Future<$3.CheckInBeaconResponse> checkInBeacon(
       $pb.ServerContext ctx, $3.CheckInBeaconRequest request);
 
@@ -86,6 +88,8 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
         return $3.ListNearbyBeaconsRequest();
       case 'ListAreaPlanCounts':
         return $3.ListAreaPlanCountsRequest();
+      case 'ListHostedBeacons':
+        return $3.ListHostedBeaconsRequest();
       case 'CheckInBeacon':
         return $3.CheckInBeaconRequest();
       default:
@@ -128,6 +132,8 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
         return listNearbyBeacons(ctx, request as $3.ListNearbyBeaconsRequest);
       case 'ListAreaPlanCounts':
         return listAreaPlanCounts(ctx, request as $3.ListAreaPlanCountsRequest);
+      case 'ListHostedBeacons':
+        return listHostedBeacons(ctx, request as $3.ListHostedBeaconsRequest);
       case 'CheckInBeacon':
         return checkInBeacon(ctx, request as $3.CheckInBeaconRequest);
       default:
