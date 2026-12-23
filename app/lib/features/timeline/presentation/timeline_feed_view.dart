@@ -83,7 +83,6 @@ class TimelineFeedView extends StatefulWidget {
     this.unavailableView,
     this.active = true,
     this.retapSignal,
-    this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
     this.listReferenceStyle = false,
   });
@@ -93,7 +92,6 @@ class TimelineFeedView extends StatefulWidget {
   /// with reduced motion); already at the top, it refreshes for new posts.
   final HomeRetapSignal? retapSignal;
 
-  final bool homeReferenceStyle;
   final bool communityReferenceStyle;
   final bool listReferenceStyle;
 
@@ -714,7 +712,6 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 onRelationshipChanged: (r) => _onRelationship(cubit, r),
                 pinControl: widget.pinControl,
                 moderationControl: widget.moderationControl,
-                homeReferenceStyle: widget.homeReferenceStyle,
                 communityReferenceStyle: widget.communityReferenceStyle,
                 listReferenceStyle: widget.listReferenceStyle,
               ),

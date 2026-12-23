@@ -52,7 +52,6 @@ void main() {
     WidgetTester tester,
     pb.PostView view, {
     bool focal = false,
-    bool home = false,
     bool reply = false,
   }) async {
     final opened = <String>[];
@@ -68,7 +67,6 @@ void main() {
                 viewerUserId: 'u0abcdefghijklmnopqrstuvw2',
                 now: _now,
                 focal: focal,
-                homeReferenceStyle: home,
                 replyReferenceStyle: reply,
                 graphActionsEnabled: false,
                 onOpenProfile: opened.add,
@@ -113,7 +111,7 @@ void main() {
   }
 
   group('the tick sits on the middle of the name', () {
-    // The home feed and replies line the name up on the text baseline: an
+    // The feed and replies line the name up on the text baseline: an
     // icon's baseline is its bottom edge, which lifted the tick above the
     // name there (and only there). The test font hides it: measure with the
     // app's fonts and the real icon font.
@@ -133,13 +131,9 @@ void main() {
       await icons.load();
     });
 
-    for (final (style, home, reply) in [
-      ('feed row', false, false),
-      ('home feed', true, false),
-      ('reply', false, true),
-    ]) {
+    for (final (style, reply) in [('feed row', false), ('reply', true)]) {
       testWidgets(style, (tester) async {
-        await open(tester, _view(subscriber: true), home: home, reply: reply);
+        await open(tester, _view(subscriber: true), reply: reply);
         final name = tester.getRect(find.text('Acme'));
         final tick = tester.getRect(find.byType(VerifiedBadge));
         expect(tick.center.dy, moreOrLessEquals(name.center.dy, epsilon: 0.5));

@@ -9,10 +9,8 @@ import 'post_card.dart';
 /// that is static under reduced motion. Announced once as [semanticsLabel].
 ///
 /// Each row reserves the real card's footprint so nothing jumps when the
-/// posts arrive: the 42dp avatar where the card draws it (its gutter, 20 dp
-/// on phones and 16 dp wider, plus the inset in its 48 dp tap box, 14 dp
-/// down), the body column 12 dp after the tap box and, on every
-/// [mediaEvery]th row, a 16:9 media slot under the text.
+/// posts arrive: the avatar where the card draws it, the name after it and,
+/// on every [mediaEvery]th row, a 16:9 media slot under the text.
 ///
 /// The layout follows the feed card (#936): the header row (avatar, two name
 /// bars), then the body bars and the media slot from the avatar's left edge
@@ -36,7 +34,7 @@ class PostListSkeleton extends StatelessWidget {
   final int mediaEvery;
   final String semanticsLabel;
 
-  /// Same footprint as the real avatar.
+  /// A conversation row's footprint, as [PostCard.indentBody].
   static const double _avatarSize = AppSize.avatarPost;
 
   /// The card's footprint: the avatar circle sits [kPostAvatarInset] in from
@@ -71,11 +69,14 @@ class PostListSkeleton extends StatelessWidget {
                 )
               else
                 AppSkeletonCard(
-                  avatarSize: _avatarSize,
+                  avatarSize: kFeedPostAvatar,
                   barWidths: const [1, 1, 0.7],
                   mediaSlot: mediaEvery > 0 && i % mediaEvery == 1,
-                  padding: padding(gutter),
-                  gap: kPostAvatarInset + kPostAvatarGap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kFeedPostGutter,
+                    vertical: AppSpacing.smd,
+                  ),
+                  gap: kFeedPostNameGap,
                 ),
               const Divider(height: 1),
             ],

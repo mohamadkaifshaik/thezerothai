@@ -49,12 +49,13 @@ Future<void> _pump(
 void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  testWidgets('on iOS the row keeps the left 20 dp free for the back swipe '
-      'and bleeds to the right edge only', (tester) async {
+  testWidgets('on iOS the row keeps the gutter free for the back swipe and '
+      'bleeds to the right edge only', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     await _pump(tester, _view(3));
     final list = tester.getRect(find.byType(ListView));
-    expect(list.left, AppSize.iosBackSwipeEdge);
+    expect(tester.takeException(), isNull);
+    expect(list.left, kFeedPostGutter);
     expect(list.right, 360);
     // The first tile is still on the body text.
     final body = tester.getRect(find.byType(PostRichText));
@@ -67,7 +68,7 @@ void main() {
           .first,
     );
     expect(first.left, closeTo(body.left, 0.5));
-    // A touch in the leftmost 20 dp is not the row's.
+    // A touch in the gutter is not the row's.
     final hit = tester.hitTestOnBinding(Offset(8, list.center.dy));
     expect(
       hit.path.where((e) => e.target is RenderSemanticsGestureHandler).length,
@@ -93,7 +94,7 @@ void main() {
     expect(frame.left, closeTo(avatar.left, 0.5));
     expect(frame.left, closeTo(body.left, 0.5));
     expect(frame.height, closeTo(AppSize.postMediaPhoneMaxHeight, 0.5));
-    expect(frame.right, lessThan(360 - postCardGutter(360)));
+    expect(frame.right, lessThan(360 - kFeedPostGutter));
   });
 
   testWidgets('several images: the row spans the card, the first tile is on '

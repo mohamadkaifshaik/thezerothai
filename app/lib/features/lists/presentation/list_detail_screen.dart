@@ -306,7 +306,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       'Posts from people on this List will show up here.',
                   fillViewport: true,
                   showPending: false,
-                  homeReferenceStyle: true,
                   // Below the top row (Back and the menu on the phone hero,
                   // the bar on wide layouts).
                   newPostsPillTop: AppSize.headerRow + AppSpacing.sm,

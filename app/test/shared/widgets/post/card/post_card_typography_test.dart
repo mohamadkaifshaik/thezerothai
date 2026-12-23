@@ -26,8 +26,7 @@ pb.PostView _view(String text) => pb.PostView(
   ),
 );
 
-/// acceptance: the post body is the redesign's 15 sp on a 1.42 line
-/// (about 21.3 dp, ADR-0033), in both themes, and nothing overflows at text
+/// acceptance: the post body is 15 sp on a 22 dp line, in both themes, and nothing overflows at text
 /// scale 1.3.
 void main() {
   Future<void> pumpCard(WidgetTester tester, MatrixEnv env, String text) =>
@@ -45,22 +44,19 @@ void main() {
       );
 
   forEachThemeAndWidth(
-    'post body line pitch is 21.3dp at scale 1.0 and nothing overflows',
+    'post body line pitch is 22dp at scale 1.0 and nothing overflows',
     (tester, env) async {
       await pumpCard(tester, env, 'one\ntwo\nthree');
 
       final height = tester.getSize(find.byType(PostRichText)).height;
       final pitch = height / 3;
-      // 15dp x 1.42 = 21.3dp per line, times the text scale.
-      expect(pitch, closeTo(21.3 * env.textScale, 1.0));
+      expect(pitch, closeTo(22 * env.textScale, 1.0));
       expectNoOverflow(tester);
     },
     textScales: const [1.0, 1.3],
   );
 
-  testWidgets('the body style is the theme bodyLarge (15 / 1.42)', (
-    tester,
-  ) async {
+  testWidgets('the body style is 15 / 22', (tester) async {
     await pumpCard(
       tester,
       const MatrixEnv(
@@ -72,7 +68,7 @@ void main() {
     );
     final style = tester.widget<PostRichText>(find.byType(PostRichText)).style!;
     expect(style.fontSize, 15);
-    expect(style.height, closeTo(1.42, 0.001));
+    expect(style.height, closeTo(22 / 15, 0.001));
     // dz.css `.acts` glyph (R1 restyle; was 16).
     expect(AppIconSize.action, 18);
   });

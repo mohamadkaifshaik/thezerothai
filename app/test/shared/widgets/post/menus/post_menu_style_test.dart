@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
 
@@ -94,7 +95,8 @@ void main() {
     tester,
   ) async {
     await open(tester, own: true);
-    final size = tester.getSize(find.byTooltip('More options'));
+    // Drawn at 40 dp; the tap area around it is the target.
+    final size = tapAreaOf(tester, find.byTooltip('More options')).size;
     expect(size.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
     expect(size.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
   });

@@ -53,16 +53,16 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerWide }
 /// How the actions sit in the row. The order is the artboards' on every
 /// width: reply, repost, like, save, share (then the views stat).
 ///
-/// * [compact]: DzHome and DzThread (phone feed). Reply, repost and like
-///   at the leading edge, each as wide as its content (10 + glyph [+ 5 +
+/// * [compact]: a post in a list, at every width. Reply, repost and like at
+///   the leading edge, each as wide as its content (10 + glyph [+ 5 +
 ///   count] + 10) and 44 tall, then the free space, then save and share in
 ///   44 x 44 boxes at the trailing edge. The row hangs 10 dp into the gutter
 ///   on each side (`margin: 0 -10px`), so the reply glyph lines up with the
 ///   text. Every action's tap area is 48 dp (`AppTapArea`).
 /// * [spread]: DzPost and ZPhotoViewer. Every action in a 48 dp box, spread
 ///   evenly across the width.
-/// * [distributed]: tablet and desktop rows (their earlier spacing): 48 dp
-///   boxes, the first at the leading edge, the last at the trailing edge,
+/// * [distributed]: an opened post and its replies on tablet and desktop:
+///   48 dp boxes, the first at the leading edge, the last at the trailing edge,
 ///   the free space shared between them.
 ///
 /// [reply] is the X-style reply row (reply and like, no counts);
@@ -252,9 +252,7 @@ class PostActionBar extends StatelessWidget {
             label: bookmarked ? 'Bookmarked' : 'Bookmark',
             active: bookmarked,
             fillsWhenActive: true,
-            activeColor: viewer
-                ? AppEngagement.bookmarked
-                : colors.bookmark,
+            activeColor: viewer ? AppEngagement.bookmarked : colors.bookmark,
             onPressed: actions.onBookmark,
           );
     final shareShown =

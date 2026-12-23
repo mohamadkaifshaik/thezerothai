@@ -1,8 +1,7 @@
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_list_skeleton.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart'
-    show kPostAvatarInset, postCardGutter;
+    show kFeedPostAvatar, kFeedPostGutter;
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +16,7 @@ Rect _rectOf(Element e) {
 }
 
 void main() {
-  forEachThemeAndWidth('skeleton rows reserve a 42dp avatar and media slots, '
+  forEachThemeAndWidth('skeleton rows reserve the avatar and media slots, '
       'without overflow', (tester, env) async {
     await pumpThemed(
       tester,
@@ -34,11 +33,7 @@ void main() {
           (w.decoration! as BoxDecoration).shape == BoxShape.circle,
     );
     expect(circles, findsNWidgets(5));
-    // The card's 42 dp post avatar (R1 restyle; was 40).
-    expect(
-      tester.getSize(circles.first),
-      const Size.square(AppSize.avatarPost),
-    );
+    expect(tester.getSize(circles.first), const Size.square(kFeedPostAvatar));
     // Rows 2 and 5 (index 1, 4) carry a 16:9 media slot.
     expect(find.byType(AspectRatio), findsNWidgets(2));
     final media = tester.getSize(find.byType(AspectRatio).first);
@@ -123,11 +118,10 @@ void main() {
         final avatar = all[0];
         final nameBars = all.sublist(1, 3);
         final bodyBars = all.sublist(3, 6);
-        final gutter = postCardGutter(width);
-        final contentLeft = gutter + kPostAvatarInset;
-        final contentWidth = width - contentLeft - gutter;
+        const contentLeft = kFeedPostGutter;
+        final contentWidth = width - 2 * kFeedPostGutter;
         expect(avatar.left, closeTo(contentLeft, 0.5));
-        expect(avatar.width, AppSize.avatarPost);
+        expect(avatar.width, kFeedPostAvatar);
         for (final bar in nameBars) {
           expect(bar.left, greaterThan(avatar.right));
           expect(bar.center.dy, lessThan(avatar.bottom + 8));

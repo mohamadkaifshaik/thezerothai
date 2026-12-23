@@ -23,6 +23,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
@@ -550,19 +551,14 @@ void main() {
       expect(all, contains('Mention @bob'));
       expect(all, isNot(contains('Hashtag #go')));
 
-      final menu = tester.getSize(find.byTooltip('More options'));
+      final menu = tapAreaOf(tester, find.byTooltip('More options'));
       expect(menu.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
       expect(menu.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-      final avatarTarget = tester.getSize(
-        find
-            .ancestor(
-              of: find.byType(CircleAvatar),
-              matching: find.byType(SizedBox),
-            )
-            .first,
-      );
+      final avatarTarget = tapAreaOf(tester, find.byType(CircleAvatar));
       expect(avatarTarget.width, greaterThanOrEqualTo(48));
       expect(avatarTarget.height, greaterThanOrEqualTo(48));
+      final author = tapAreaOf(tester, find.text('Alice A'));
+      expect(author.height, greaterThanOrEqualTo(48));
       handle.dispose();
     });
   });
