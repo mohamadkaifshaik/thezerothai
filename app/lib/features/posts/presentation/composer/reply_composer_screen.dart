@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../post_subscription_policy.dart';
@@ -14,25 +14,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/close_routes_above.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/telemetry/usage_reporter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/card/conversation_row.dart';
 import '../../../../shared/widgets/post/card/post_card.dart';
-import '../../../../shared/widgets/post/card/article_preview_card.dart';
-import '../../../../shared/widgets/post/media/post_media.dart'
-    show PostMediaPreview;
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
-import '../../../../shared/widgets/primitives/inputs/emoji_panel.dart';
 import '../../../media/data/image/gif_source.dart';
 import '../../../media/data/image/image_picker_service.dart';
 import '../../../media/data/upload/media_repository.dart';
@@ -45,8 +35,6 @@ import '../../../media/presentation/widgets/attachment_grid.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/posts_repository.dart';
 import '../../domain/composer_attachment_rules.dart' show kFeatureGif;
-import '../../domain/post_text_parser.dart';
-import '../../domain/post_text_rules.dart';
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_audience.dart';
 import '../../domain/reply_pickers.dart';
@@ -55,15 +43,14 @@ import '../../domain/viewer_author_snapshot.dart';
 import 'composer_cubit.dart';
 import 'reply_sender.dart';
 import 'composer_extras_buttons.dart' show ComposerGifButton;
+import 'composer_frame.dart';
+import 'composer_panel.dart';
 import 'composer_route.dart';
 import 'composer_screen.dart';
 import '../post_error_messages.dart';
 import '../drafts/draft_problem_hint.dart';
 import '../shared/loaded_post.dart';
 import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
-import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-
-part 'reply_composer_phone.dart';
 
 class ReplyComposerScreen extends StatelessWidget {
   const ReplyComposerScreen({
@@ -214,7 +201,8 @@ class _ReplyEditor extends StatefulWidget {
   State<_ReplyEditor> createState() => _ReplyEditorState();
 }
 
-class _ReplyEditorState extends State<_ReplyEditor> {
+class _ReplyEditorState extends State<_ReplyEditor>
+    with ComposerPanelHost<_ReplyEditor> {
   bool _leaving = false;
   bool _asking = false;
 
@@ -231,18 +219,22 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   final _fieldKey = GlobalKey(debugLabel: 'reply-field');
   final _focus = FocusNode(debugLabel: 'reply-field');
 
-  /// The phone page shows the emoji panel in place of the keyboard. Opened
-  /// by the photo viewer's Emoji button ([ReplyStart.emoji]) or the
-  /// toolbar's.
-  late bool _emoji = widget.start == ReplyStart.emoji;
-
-  /// Where emoji go while the panel is open: the field is unfocused then,
-  /// so its selection is kept here.
-  TextSelection _emojiAt = const TextSelection.collapsed(offset: -1);
+  @override
+  TextEditingController get words => _text;
+  @override
+  FocusNode get wordsFocus => _focus;
+  @override
+  void wordsChanged(String text) =>
+      context.read<ComposerCubit>().textChanged(text);
 
   @override
   void initState() {
     super.initState();
+    initPanel(
+      widget.start == ReplyStart.emoji
+          ? ComposerPanel.emoji
+          : ComposerPanel.none,
+    );
     // Opened by the photo viewer's Photo / GIF button: the picker starts as
     // soon as the screen is up (a cancelled picker leaves the plain reply; the
     // footer's buttons pick again). Not on the web, where a picker needs a
@@ -267,34 +259,6 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     _text.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  /// The panel replaces the keyboard: the field gives up focus (which closes
-  /// the keyboard) and its caret is remembered for the emoji. Closing it
-  /// puts the caret back and brings the keyboard back.
-  void _toggleEmoji() {
-    if (_emoji) {
-      setState(() => _emoji = false);
-      if (_emojiAt.isValid) _text.selection = _emojiAt;
-      _focus.requestFocus();
-    } else {
-      _emojiAt = _text.selection;
-      _focus.unfocus();
-      setState(() => _emoji = true);
-    }
-  }
-
-  /// A tap on the field brings the keyboard back in place of the panel.
-  void _fieldTapped() {
-    if (_emoji) setState(() => _emoji = false);
-  }
-
-  /// Puts [emoji] at the remembered caret. Set from code, so the composer
-  /// is told the text changed (the field's onChanged does not fire).
-  void _insertEmoji(String emoji) {
-    _text.value = insertEmoji(_text.value, _emojiAt, emoji);
-    _emojiAt = _text.selection;
-    context.read<ComposerCubit>().textChanged(_text.text);
   }
 
   /// Leaves after this frame (so [PopScope] lets it), closing first any
@@ -324,19 +288,16 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     if (_asking || state.isSubmitting) return;
     if (state.draft.text.isNotEmpty || state.hasAttachments) {
       _asking = true;
-      // The phone page (screen 42) asks in a bottom sheet.
-      final discard = _replyPhoneLayout(context)
-          ? await _askDiscardSheet(context)
-          : await showAppAlertConfirm(
-              context,
-              title: 'Discard reply?',
-              message: 'Your reply will be lost.',
-              confirmLabel: 'Discard',
-              cancelLabel: 'Keep editing',
-              destructive: true,
-            );
+      final discard = await showAppAlertConfirm(
+        context,
+        title: 'Discard reply?',
+        message: 'Your reply will be lost.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+        destructive: true,
+      );
       _asking = false;
-      if (!mounted || discard != true) return;
+      if (!mounted || !discard) return;
     }
     _leaveOnce();
   }
@@ -374,15 +335,9 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     );
     final blocked = !repliesOn || replyKnownNotAllowed(widget.parent);
     final keyboardContent = _keyboardContent(context, blocked: blocked);
-    // ReplyComposer mocks: full screen (phones, a cold start) puts Reply in
-    // the header; the tablet and desktop dialogs put it in the footer, by
-    // the counter. Only the chrome around the body changes, so the field
-    // keeps its place in the tree across a switch.
-    final phone =
+    final fullScreen =
         ComposerPresentationScope.of(context) ==
         ComposerPresentation.fullScreen;
-    final theme = Theme.of(context);
-    final mobile = _replyPhoneLayout(context);
     return BlocConsumer<ComposerCubit, ComposerState>(
       listener: (context, state) {
         if (_left) return;
@@ -417,272 +372,157 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           child: PopScope(
             canPop:
                 _leaving ||
-                (!(mobile && _emoji) &&
+                (panel == ComposerPanel.none &&
                     !state.isSubmitting &&
                     state.draft.text.isEmpty &&
                     !state.hasAttachments),
             onPopInvokedWithResult: (didPop, _) {
-              if (didPop) return;
-              // Back closes the emoji panel first, as it would the keyboard.
-              if (mobile && _emoji) {
-                setState(() => _emoji = false);
-              } else {
-                _close();
-              }
+              if (didPop || closePanel()) return;
+              _close();
             },
             child: Semantics(
               // Full screen nothing else names the route (the dialogs are
               // named by their frame).
-              label: phone ? 'Reply' : null,
-              namesRoute: phone,
+              label: fullScreen ? 'Reply' : null,
+              namesRoute: fullScreen,
               explicitChildNodes: true,
-              child: mobile
-                  ? Scaffold(
-                      backgroundColor: theme.brightness == Brightness.light
-                          ? AppPalette.pearl
-                          : null,
-                      body: SafeArea(
-                        child: _ReplyPhonePage(
-                          parent: widget.parent,
-                          state: state,
-                          text: _text,
-                          fieldKey: _fieldKey,
-                          focus: _focus,
-                          blocked: blocked,
-                          repliesOn: repliesOn,
-                          tools: widget.tools,
-                          keyboardContent: keyboardContent,
-                          emojiOpen: _emoji,
-                          onClose: _close,
-                          onSend: !blocked && state.canSubmit
-                              ? cubit.submit
-                              : null,
-                          onChanged: cubit.textChanged,
-                          onFieldTap: _fieldTapped,
-                          onToggleEmoji: _toggleEmoji,
-                          onEmoji: _insertEmoji,
-                        ),
-                      ),
-                    )
-                  : Scaffold(
-                      // The dialogs sit inside the safe area already (the legacy one
-                      // keeps the window's padding): only full screen insets.
-                      body: SafeArea(
-                        left: phone,
-                        top: phone,
-                        right: phone,
-                        bottom: phone,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _ReplyHeader(
-                              key: const ValueKey('reply-header'),
-                              onClose: state.isSubmitting ? null : _close,
-                              reply: phone ? reply : null,
+              child: Scaffold(
+                body: SafeArea(
+                  child: AppMainColumn(
+                    showVerticalBorders: false,
+                    child: ComposerFrame(
+                      title: 'Reply',
+                      onClose: state.isSubmitting ? null : _close,
+                      action: reply,
+                      onBodyTap: blocked ? null : _focus.requestFocus,
+                      body: [
+                        ConversationRow(
+                          key: const ValueKey('reply-target'),
+                          connectAfter: true,
+                          // An article's card would open its reader over the
+                          // reply.
+                          child: IgnorePointer(
+                            ignoring: widget.parent.post.hasArticle(),
+                            child: PostCard(
+                              inConversation: true,
+                              compactMedia: true,
+                              view: widget.parent,
+                              // Own posts are told apart (no "Ask to join"
+                              // on the viewer's own plan).
+                              viewerUserId: viewer.userId,
+                              graphActionsEnabled: false,
                             ),
-                            Expanded(
-                              key: const ValueKey('reply-body'),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // The rail runs past "Replying to", toward the
-                                    // viewer's avatar (the mocks).
-                                    ConversationRow(
-                                      connectAfter: true,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          PostCard(
-                                            inConversation: true,
-                                            compactMedia: true,
-                                            view: widget.parent,
-                                            // Own posts are told apart (no "Ask to
-                                            // join" on the viewer's own plan, the
-                                            // own-post menu).
-                                            viewerUserId: viewer.userId,
-                                            graphActionsEnabled: false,
-                                          ),
-                                          // In line with the post above: the body
-                                          // column for the text, the avatar column
-                                          // for the viewer, the card's gutters.
-                                          Padding(
-                                            padding:
-                                                const EdgeInsetsDirectional.only(
-                                                  start:
-                                                      ConversationRow.textStart,
-                                                  end: kFeedPostGutter,
-                                                  bottom: AppSpacing.md,
-                                                ),
-                                            child: _ReplyingTo(
-                                              handle: widget
-                                                  .parent
-                                                  .post
-                                                  .author
-                                                  .handle,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: kFeedPostGutter,
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          AppAvatar(
-                                            url: viewer.avatarUrl,
-                                            radius: kFeedPostAvatar / 2,
-                                            name: viewer.displayName,
-                                          ),
-                                          const SizedBox(width: kPostAvatarGap),
-                                          Expanded(
-                                            child: TextField(
-                                              key: _fieldKey,
-                                              controller: _text,
-                                              focusNode: _focus,
-                                              autofocus: !blocked,
-                                              enabled:
-                                                  !blocked &&
-                                                  !state.isSubmitting,
-                                              minLines: 4,
-                                              maxLines: null,
-                                              maxLengthEnforcement:
-                                                  MaxLengthEnforcement.none,
-                                              inputFormatters: [
-                                                LengthLimitingTextInputFormatter(
-                                                  kComposerInputCap,
-                                                ),
-                                              ],
-                                              style: _fieldStyle(
-                                                theme,
-                                                phone: phone,
-                                              ),
-                                              decoration: const InputDecoration(
-                                                hintText: 'Post your reply',
-                                                // The text starts on the body
-                                                // column, as "Replying to" above.
-                                                contentPadding:
-                                                    EdgeInsets.symmetric(
-                                                      vertical: AppSpacing.sm,
-                                                    ),
-                                                filled: false,
-                                                border: InputBorder.none,
-                                                enabledBorder: InputBorder.none,
-                                                focusedBorder: InputBorder.none,
-                                                disabledBorder:
-                                                    InputBorder.none,
-                                              ),
-                                              onChanged: cubit.textChanged,
-                                              contentInsertionConfiguration:
-                                                  keyboardContent,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (widget.tools)
-                                      const Padding(
-                                        padding: EdgeInsets.only(
-                                          top: AppSpacing.sm,
-                                        ),
-                                        child: AttachmentGrid(),
-                                      ),
-                                    if (blocked)
-                                      Padding(
-                                        padding: const EdgeInsets.all(
-                                          AppSpacing.md,
-                                        ),
-                                        child: Text(
-                                          repliesOn
-                                              ? replyNotAllowedHint(
-                                                  widget.parent,
-                                                )
-                                              : 'Replies are not available.',
-                                        ),
-                                      ),
-                                  ],
+                          ),
+                        ),
+                        ComposerWords(
+                          avatarUrl: viewer.avatarUrl,
+                          avatarName: viewer.displayName,
+                          children: [
+                            _ReplyingTo(
+                              handle: widget.parent.post.author.handle,
+                            ),
+                            _field(blocked, state, cubit, keyboardContent),
+                            if (widget.tools)
+                              const Padding(
+                                padding: EdgeInsets.only(top: AppSpacing.sm),
+                                child: AttachmentGrid(),
+                              ),
+                            if (blocked)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.sm,
+                                ),
+                                child: Text(
+                                  repliesOn
+                                      ? replyNotAllowedHint(widget.parent)
+                                      : 'Replies are not available.',
                                 ),
                               ),
-                            ),
-                            _ReplyFooter(
-                              key: const ValueKey('reply-footer'),
-                              tools: widget.tools && !blocked
-                                  ? _ReplyTools(submitting: state.isSubmitting)
-                                  : null,
-                              problem: DraftProblemHint(
-                                problem: state.draft.problem,
-                                limit: state.draft.maxCodePoints,
-                              ),
-                              counter: CharacterCounter.ring(
-                                remaining: state.draft.remaining,
-                                ringOf: kMaxPostCodePoints,
-                                ringSize: phone
-                                    ? AppSize.counterRingPhone
-                                    : AppSize.counterRing,
-                              ),
-                              reply: phone ? null : reply,
-                            ),
                           ],
                         ),
-                      ),
+                      ],
+                      tools: [
+                        if (widget.tools && !blocked)
+                          ..._tools(context, state.isSubmitting),
+                        if (!blocked) emojiTool(enabled: !state.isSubmitting),
+                      ],
+                      problem: state.draft.problem == null
+                          ? null
+                          : DraftProblemHint(
+                              problem: state.draft.problem,
+                              limit: state.draft.maxCodePoints,
+                            ),
+                      remaining: state.draft.remaining,
+                      limit: state.draft.maxCodePoints,
+                      panel: panel == ComposerPanel.emoji && !blocked
+                          ? emojiPanel()
+                          : null,
                     ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
       },
     );
   }
-}
 
-/// The reply text: 19 sp full screen, 20 sp in the dialogs (the mocks).
-TextStyle? _fieldStyle(ThemeData theme, {required bool phone}) =>
-    theme.textTheme.bodyLarge?.copyWith(
-      fontSize: phone
-          ? AppTypeTokens.replyFieldSizePhone
-          : AppTypeTokens.replyFieldSizeDialog,
-      height: phone
-          ? AppTypeTokens.replyFieldLineHeightPhone
-          : AppTypeTokens.replyFieldLineHeightDialog,
-      fontWeight: AppTypeTokens.weightBody,
+  /// The Photo and GIF tools; the cubit's rules read what is attached now.
+  List<Widget> _tools(BuildContext context, bool submitting) {
+    final rules = context.read<ComposerCubit>().rules;
+    final attachBusy = context.select<AttachmentsCubit, bool>(
+      (c) => c.state.isBusy,
     );
+    return [
+      AddPhotoButton(block: rules.photo),
+      if (rules.showGif)
+        ComposerGifButton(
+          block: rules.gif,
+          enabled: !submitting && !attachBusy,
+          onPressed: () => context.read<AttachmentsCubit>().pickGif(),
+        ),
+    ];
+  }
 
-/// Close at the start; full screen also the Reply pill at the end (the
-/// dialogs carry it in [_ReplyFooter]).
-class _ReplyHeader extends StatelessWidget {
-  const _ReplyHeader({super.key, required this.onClose, this.reply});
-
-  final VoidCallback? onClose;
-  final Widget? reply;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(
-      AppSpacing.sm,
-      0,
-      AppSpacing.md,
-      0,
-    ),
-    // Grows with the pill at large text instead of clipping it.
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSize.headerRow),
-      child: Row(
-        children: [
-          AppIconButton(
-            icon: Icons.close,
-            tooltip: 'Close',
-            onPressed: onClose,
-          ),
-          const Spacer(),
-          ?reply,
-        ],
+  Widget _field(
+    bool blocked,
+    ComposerState state,
+    ComposerCubit cubit,
+    ContentInsertionConfiguration? keyboardContent,
+  ) {
+    final style = ComposerWords.style(context);
+    return TextField(
+      key: _fieldKey,
+      controller: _text,
+      focusNode: _focus,
+      // Opened on the emoji panel: no keyboard over it.
+      autofocus: !blocked && panel == ComposerPanel.none,
+      enabled: !blocked && !state.isSubmitting,
+      minLines: state.hasAttachments ? 2 : 3,
+      maxLines: null,
+      maxLengthEnforcement: MaxLengthEnforcement.none,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      inputFormatters: [LengthLimitingTextInputFormatter(kComposerInputCap)],
+      style: style,
+      decoration: InputDecoration(
+        hintText: 'Post your reply',
+        hintStyle: style.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 6),
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        disabledBorder: InputBorder.none,
       ),
-    ),
-  );
+      onChanged: cubit.textChanged,
+      contentInsertionConfiguration: keyboardContent,
+    );
+  }
 }
 
 /// "Replying to @handle": muted, the handle in the accent and bold.
@@ -711,95 +551,6 @@ class _ReplyingTo extends StatelessWidget {
         color: theme.colorScheme.onSurfaceVariant,
         fontWeight: AppTypeTokens.weightBody,
       ),
-    );
-  }
-}
-
-/// Under a hairline: the draft problem, the character ring and, in the
-/// dialogs, the Reply pill.
-class _ReplyFooter extends StatelessWidget {
-  const _ReplyFooter({
-    super.key,
-    required this.problem,
-    required this.counter,
-    this.reply,
-    this.tools,
-  });
-
-  /// The Photo and GIF buttons, at the start.
-  final Widget? tools;
-  final Widget problem;
-  final Widget counter;
-  final Widget? reply;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(
-        top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-    ),
-    child: Padding(
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Row(
-          children: [
-            ?tools,
-            // The hint is an Expanded itself: it needs a Flex parent.
-            Expanded(child: Row(children: [problem])),
-            counter,
-            if (reply case final reply?) ...[
-              const SizedBox(width: AppSpacing.smd),
-              reply,
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The reply footer's Photo and GIF buttons, driven by the composer's rules
-/// (the same ones as the post composer): they add, or add again after a
-/// cancelled picker or a removed photo, and are off while sending.
-class _ReplyTools extends StatelessWidget {
-  const _ReplyTools({required this.submitting, this.phone = false});
-
-  final bool submitting;
-
-  /// The phone page's glyphs (screen 42).
-  final bool phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<ComposerCubit>();
-    final attachBusy = context.select<AttachmentsCubit, bool>(
-      (c) => c.state.isBusy,
-    );
-    // The rules read what is attached now.
-    context.select<ComposerCubit, (bool, bool)>(
-      (c) => (c.state.hasAttachments, c.state.attachmentsReady),
-    );
-    final rules = cubit.rules;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AddPhotoButton(
-          block: rules.photo,
-          outlineIcon: phone ? const DzIcon(DzIcons.image) : null,
-        ),
-        if (rules.showGif)
-          ComposerGifButton(
-            block: rules.gif,
-            icon: phone ? const _GifGlyph() : null,
-            enabled: !submitting && !attachBusy,
-            onPressed: () => context.read<AttachmentsCubit>().pickGif(),
-          ),
-      ],
     );
   }
 }

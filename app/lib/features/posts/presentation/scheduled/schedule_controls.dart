@@ -6,7 +6,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../shared/format/scheduled_time.dart';
 
-/// The "Schedule post" action in the composer's bottom bar: a
+/// The "Schedule post" action in the composer's tool row: a
 /// schedule-send icon that is filled and accent-coloured while a schedule is
 /// set. Disabled while the post is being sent.
 class ScheduleButton extends StatelessWidget {
@@ -16,9 +16,6 @@ class ScheduleButton extends StatelessWidget {
     required this.enabled,
     required this.onPressed,
     this.tooltip = 'Schedule post',
-    this.outlineIcon,
-    this.label,
-    this.style,
   });
 
   /// A schedule is set.
@@ -28,45 +25,17 @@ class ScheduleButton extends StatelessWidget {
 
   /// The tooltip; the reason when the button is off for a rule (a poll).
   final String tooltip;
-  final Widget? outlineIcon;
-
-  /// A word after the icon (the phone composer's Schedule pill).
-  final String? label;
-
-  /// The button's look where it is not a plain toolbar icon.
-  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
-    final word = label;
-    final glyph = outlineIcon ?? const Icon(Icons.schedule_send_outlined);
     return IconButton(
       tooltip: tooltip,
-      style: style,
       isSelected: scheduled,
-      icon: word == null
-          ? glyph
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                glyph,
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: IconTheme.of(context).color,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-      selectedIcon: outlineIcon == null && word == null
-          ? Icon(Icons.schedule_send, color: context.appColors.accentText)
-          : null,
+      icon: const Icon(Icons.schedule_outlined),
+      selectedIcon: Icon(
+        Icons.schedule_send,
+        color: context.appColors.accentText,
+      ),
       onPressed: enabled ? onPressed : null,
     );
   }

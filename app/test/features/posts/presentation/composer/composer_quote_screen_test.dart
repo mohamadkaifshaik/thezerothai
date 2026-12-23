@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/post/card/embedded_post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -25,7 +24,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
@@ -161,14 +159,13 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('on a phone it is the new post page: Dz icons, the quoted '
-      'post in the text column, no trending tags', (tester) async {
+  testWidgets('on a phone it is the new post page, the quoted post under '
+      'the words', (tester) async {
     features({'engagement', 'quotes'});
     await open(tester, quote: quoted, withPreview: preview);
 
-    expect(find.byIcon(Icons.close), findsNothing);
-    expect(findDz(DzIcons.back), findsOneWidget);
-    expect(find.text('TRENDING TAGS'), findsNothing);
+    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(find.text('Quote'), findsOneWidget);
     // The card lines up with the comment, past the avatar, under it.
     final field = tester.getRect(find.byType(TextField));
     final card = tester.getRect(find.byType(EmbeddedPostCard));

@@ -27,12 +27,6 @@ abstract final class AppTypeTokens {
   static const double bodySize = 15;
   static const double bodyLineHeight = 1.42;
 
-  /// The reply composer's text (ReplyComposer mocks): 19 sp full screen on a
-  /// phone, 20 sp in the tablet and desktop dialog, at 1.35 / 1.4.
-  static const double replyFieldSizePhone = 19;
-  static const double replyFieldLineHeightPhone = 1.35;
-  static const double replyFieldSizeDialog = 20;
-  static const double replyFieldLineHeightDialog = 1.4;
   static const FontWeight weightDisplay = FontWeight.w800;
   static const FontWeight weightUi = FontWeight.w700;
   static const FontWeight weightLabel = FontWeight.w600;

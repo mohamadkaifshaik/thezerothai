@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -32,6 +31,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/fake_recent_photos.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
@@ -40,61 +40,6 @@ class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
-
-/// A photo library of [count] photos tagged 'a', 'b', ...: the composer's
-/// fake processor reads the tag from the first byte. Thumbnails are null so
-/// the strip draws its placeholder (no image decoding in a widget test).
-class FakeRecentPhotos implements RecentPhotosSource {
-  FakeRecentPhotos({
-    this.state = RecentPhotosAccess.granted,
-    this.afterRequest = RecentPhotosAccess.granted,
-    int count = 5,
-  }) : photos = [
-         for (var i = 0; i < count; i++)
-           RecentPhoto(
-             id: 'p$i',
-             loadThumbnail: () async => null,
-             loadBytes: () async => imageBytes(String.fromCharCode(97 + i)),
-           ),
-       ];
-
-  RecentPhotosAccess state;
-  final RecentPhotosAccess afterRequest;
-  final List<RecentPhoto> photos;
-  int requests = 0;
-  int manages = 0;
-  int settings = 0;
-
-  @override
-  Future<RecentPhotosAccess> access() async => state;
-
-  @override
-  Future<RecentPhotosAccess> requestAccess() async {
-    requests++;
-    return state = afterRequest;
-  }
-
-  @override
-  Future<List<RecentPhoto>> recent({int count = 30}) async =>
-      photos.take(count).toList();
-
-  @override
-  Future<void> manageLimited() async => manages++;
-
-  @override
-  Future<void> openSettings() async => settings++;
-}
-
-class FakeCamera implements CameraPhotoService {
-  Uint8List? next;
-  int shots = 0;
-
-  @override
-  Future<Uint8List?> takePhoto() async {
-    shots++;
-    return next;
-  }
-}
 
 void main() {
   setUpAll(registerMediaFallbacks);
@@ -128,7 +73,6 @@ void main() {
     WidgetTester tester, {
     RecentPhotosSource? recent,
     CameraPhotoService? camera,
-    // Tall enough for the whole tray, the recent photos included.
     Size size = const Size(390, 960),
     double textScale = 1,
   }) async {
@@ -207,132 +151,79 @@ void main() {
   Finder recentPhoto(int n) =>
       find.bySemanticsLabel(RegExp('^Recent photo $n(,|\$)'));
 
-  // The open tray shows the strip's first photos on the reference phone.
   Future<void> tapRecent(WidgetTester tester, int n) async {
     await tester.tap(recentPhoto(n));
     await tester.pumpAndSettle();
   }
 
-  // The keyboard, as the phone reports it: a bottom inset.
-  Future<void> keyboard(WidgetTester tester, double height) async {
-    tester.view.viewInsets = FakeViewPadding(bottom: height);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pump(const Duration(milliseconds: 300));
+  Future<void> openPhotos(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Add photos'));
     await tester.pumpAndSettle();
   }
 
-  // The bar that rides on the keyboard or the tray: where its # chip is.
-  double barY(WidgetTester tester) =>
-      tester.getCenter(find.byTooltip('Add hashtag')).dy;
-
-  group('identity and header', () {
-    testWidgets('opens ready to type, with the handle and a back arrow', (
+  group('one row of tools', () {
+    testWidgets('opens ready to type, with every tool in one row', (
       tester,
     ) async {
       await open(tester);
-      expect(find.text('@kaif.dev'), findsOneWidget);
-      expect(find.byTooltip('Close'), findsOneWidget);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.focusNode?.hasFocus, isTrue);
-    });
-  });
-
-  group('keyboard and tray share one panel', () {
-    testWidgets('no keyboard: the tray rests in the panel, with named tiles', (
-      tester,
-    ) async {
-      await open(tester);
-      for (final label in ['Gallery', 'Video', 'GIF', 'Poll', 'Article']) {
-        expect(find.text(label), findsOneWidget, reason: label);
+      final row = [
+        for (final tip in [
+          'Add photos',
+          'Add video',
+          'Add a GIF',
+          'Add poll',
+          'Add emoji',
+          'Schedule post',
+          'Write an article',
+        ])
+          tester.getRect(find.byTooltip(tip)),
+      ];
+      expect(row.map((r) => r.center.dy.round()).toSet(), hasLength(1));
+      for (var i = 1; i < row.length; i++) {
+        expect(row[i].left, greaterThanOrEqualTo(row[i - 1].right));
       }
-      expect(find.byTooltip('Show keyboard'), findsOneWidget);
     });
 
-    testWidgets('the keyboard takes the tray\'s place; the bar sits on it', (
+    testWidgets('the keyboard lifts the tools, the words stay above them', (
       tester,
     ) async {
       await open(tester, size: const Size(390, 844));
-      await keyboard(tester, 300);
-      expect(find.text('Gallery'), findsNothing);
-      expect(find.byTooltip('Show attachments'), findsOneWidget);
-      // The bar rides on the keyboard, and the text stays above the bar.
-      final bar = tester.getRect(find.byTooltip('Add hashtag'));
-      expect(bar.bottom, lessThanOrEqualTo(844 - 300));
-      expect(bar.bottom, greaterThan(844 - 300 - 56));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final tool = tester.getRect(find.byTooltip('Add emoji'));
+      expect(tool.bottom, lessThanOrEqualTo(844 - 300));
+      expect(tool.bottom, greaterThan(844 - 300 - 56));
       expect(
         tester.getRect(find.byType(TextField)).bottom,
-        lessThanOrEqualTo(bar.top),
+        lessThanOrEqualTo(tool.top),
       );
     });
 
-    testWidgets('+ swaps the keyboard for the tray, and back, in place', (
-      tester,
-    ) async {
-      await open(tester, size: const Size(390, 844));
-      await keyboard(tester, 300);
-      final y = barY(tester);
-
-      // + : the tray comes in at the keyboard's height as it goes.
-      await tester.tap(find.byTooltip('Show attachments'));
-      await tester.pump();
-      expect(find.text('Gallery'), findsOneWidget);
-      expect(barY(tester), y);
-      await keyboard(tester, 0);
-      expect(barY(tester), y, reason: 'the tray keeps the keyboard height');
-      expect(find.text('Gallery'), findsOneWidget);
-      // The text keeps its focus (and cursor) while the tray is up.
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.focusNode?.hasFocus, isTrue);
-
-      // The keyboard button: the keyboard comes back over the same space.
-      await tester.tap(find.byTooltip('Show keyboard'));
-      await tester.pump();
-      expect(barY(tester), y);
-      await keyboard(tester, 300);
-      expect(barY(tester), y);
-      expect(find.text('Gallery'), findsNothing);
-      expect(find.byTooltip('Show attachments'), findsOneWidget);
-    });
-
-    testWidgets('tapping the text brings the keyboard over the tray', (
-      tester,
-    ) async {
-      await open(tester, size: const Size(390, 844));
-      await keyboard(tester, 300);
-      await tester.tap(find.byTooltip('Show attachments'));
-      await keyboard(tester, 0);
-      final y = barY(tester);
+    testWidgets('the photo tool opens the recent photos in place of the '
+        'keyboard; the words close them', (tester) async {
+      await open(tester, recent: FakeRecentPhotos());
+      expect(find.text('Recent'), findsNothing);
+      await openPhotos(tester);
+      expect(find.text('Recent'), findsOneWidget);
+      // As tall as the photos, no more: the rest is for the words.
+      expect(tester.getRect(find.text('Recent')).top, greaterThan(960 - 200));
+      final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+      expect(focus.hasFocus, isFalse, reason: 'no keyboard over the photos');
       await tester.tap(find.byType(TextField));
-      await keyboard(tester, 300);
-      expect(barY(tester), y);
-      expect(find.text('Gallery'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('Recent'), findsNothing);
+      expect(focus.hasFocus, isTrue);
     });
 
-    testWidgets('the handle closes the panel; + opens it again', (
-      tester,
-    ) async {
-      await open(tester);
-      await tester.tap(find.bySemanticsLabel('Hide attachments'));
-      await tester.pumpAndSettle();
-      expect(find.text('Gallery'), findsNothing);
-      // Closed, the bar rests at the bottom and the page reads in full.
-      expect(barY(tester), greaterThan(960 - 60));
-      await tester.tap(find.byTooltip('Show attachments'));
-      await tester.pumpAndSettle();
-      expect(find.text('Gallery'), findsOneWidget);
-    });
-
-    testWidgets('Back closes a tray opened with +, then asks to leave', (
-      tester,
-    ) async {
-      await open(tester, size: const Size(390, 844));
-      await keyboard(tester, 300);
-      await tester.tap(find.byTooltip('Show attachments'));
-      await keyboard(tester, 0);
-      expect(find.text('Gallery'), findsOneWidget);
+    testWidgets('Back closes the photos first, then leaves', (tester) async {
+      await open(tester, recent: FakeRecentPhotos());
+      await openPhotos(tester);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Gallery'), findsNothing);
+      expect(find.text('Recent'), findsNothing);
       expect(find.byType(ComposerScreen), findsOneWidget);
       // Nothing typed: the next Back leaves.
       await tester.binding.handlePopRoute();
@@ -340,18 +231,13 @@ void main() {
       expect(find.text('home page'), findsOneWidget);
     });
 
-    testWidgets('the post settings sit under the text, in the page', (
+    testWidgets('who can reply and the label sit above the words', (
       tester,
     ) async {
       await open(tester);
-      final reply = tester.getRect(find.text('Everyone can reply'));
       expect(
-        reply.top,
-        greaterThan(tester.getRect(find.byType(TextField)).bottom),
-      );
-      expect(
-        reply.bottom,
-        lessThan(tester.getRect(find.byTooltip('Add hashtag')).top),
+        tester.getRect(find.text('Everyone can reply')).bottom,
+        lessThan(tester.getRect(find.byType(TextField)).top),
       );
     });
   });
@@ -368,20 +254,23 @@ void main() {
     });
   });
 
-  group('recent photos strip', () {
-    testWidgets('absent without a photo library (web and desktop)', (
-      tester,
-    ) async {
+  group('recent photos', () {
+    testWidgets('without a photo library (web and desktop) the tool opens '
+        'the picker', (tester) async {
       await open(tester);
+      await openPhotos(tester);
+      expect(picker.calls, 1);
       expect(find.text('Recent'), findsNothing);
-      expect(find.text('See your recent photos here'), findsNothing);
     });
 
     testWidgets('asks for access, then shows the photos', (tester) async {
       final recent = FakeRecentPhotos(state: RecentPhotosAccess.denied);
       await open(tester, recent: recent);
+      await openPhotos(tester);
       expect(find.text('See your recent photos here'), findsOneWidget);
       expect(recentPhoto(1), findsNothing);
+      // The whole library is there without that access.
+      expect(find.text('All photos'), findsOneWidget);
 
       await tester.tap(find.text('Allow'));
       await tester.pumpAndSettle();
@@ -397,6 +286,7 @@ void main() {
         afterRequest: RecentPhotosAccess.denied,
       );
       await open(tester, recent: recent);
+      await openPhotos(tester);
       await tester.tap(find.text('Allow'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open settings'));
@@ -409,6 +299,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       await open(tester, recent: FakeRecentPhotos());
+      await openPhotos(tester);
 
       await tapRecent(tester, 1);
       await tapRecent(tester, 3);
@@ -440,6 +331,7 @@ void main() {
       tester,
     ) async {
       await open(tester, recent: FakeRecentPhotos());
+      await openPhotos(tester);
       await tapRecent(tester, 2);
       await tester.ensureVisible(find.byTooltip('Remove photo 1'));
       await tester.tap(find.byTooltip('Remove photo 1'));
@@ -455,18 +347,20 @@ void main() {
         count: 2,
       );
       await open(tester, recent: recent);
+      await openPhotos(tester);
       await tester.tap(find.bySemanticsLabel('Choose which photos to share'));
       await tester.pumpAndSettle();
       expect(recent.manages, 1);
     });
 
-    testWidgets('with a photo in, the Video tile says why it is off', (
+    testWidgets('with a photo in, the video tool says why it is off', (
       tester,
     ) async {
       await open(tester, recent: FakeRecentPhotos());
+      await openPhotos(tester);
       await tapRecent(tester, 1);
-      // Photos and a video cannot share a post: the Video tile says so.
-      await tester.tap(find.text('Video'));
+      // Photos and a video cannot share a post: the tool says so.
+      await tester.tap(find.byTooltip('Add video'));
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsOneWidget);
     });
@@ -476,8 +370,8 @@ void main() {
     testWidgets('the Camera tile adds the shot', (tester) async {
       final camera = FakeCamera()..next = imageBytes('z');
       await open(tester, camera: camera, recent: FakeRecentPhotos());
-      expect(find.text('Camera'), findsWidgets);
-      await tester.tap(find.byTooltip('Take a photo').first);
+      await openPhotos(tester);
+      await tester.tap(find.bySemanticsLabel('Take a photo'));
       await tester.pumpAndSettle();
       expect(camera.shots, 1);
       expect(find.byType(AttachmentTile), findsOneWidget);
@@ -485,8 +379,9 @@ void main() {
 
     testWidgets('a cancelled shot adds nothing', (tester) async {
       final camera = FakeCamera();
-      await open(tester, camera: camera);
-      await tester.tap(find.byTooltip('Take a photo').first);
+      await open(tester, camera: camera, recent: FakeRecentPhotos());
+      await openPhotos(tester);
+      await tester.tap(find.bySemanticsLabel('Take a photo'));
       await tester.pumpAndSettle();
       expect(camera.shots, 1);
       expect(find.byType(AttachmentTile), findsNothing);

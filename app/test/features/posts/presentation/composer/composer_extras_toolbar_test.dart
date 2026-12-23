@@ -209,39 +209,20 @@ void main() {
       expect(gif(), findsNothing);
     });
 
-    testWidgets('phone: settings, then chips, then the tool tray in order', (
-      tester,
-    ) async {
+    testWidgets('phone: the tools read in order, in one row', (tester) async {
       await open(tester);
-      // The settings sit in the page, above the typing shortcuts; the
-      // shortcuts sit on the tray.
-      final hashtag = tester.getCenter(find.byTooltip('Add hashtag'));
-      final mention = tester.getCenter(find.byTooltip('Mention someone'));
-      final schedule = tester.getCenter(find.byTooltip('Schedule post'));
-      expect(mention.dy, hashtag.dy);
-      expect(mention.dx, greaterThan(hashtag.dx));
-      expect(schedule.dy, lessThan(hashtag.dy));
-      // The tray reads like text: left to right, then the next row.
       final tools = [
         find.byTooltip('Add photos'),
         find.byTooltip('Add video'),
         gif(),
         poll(),
+        find.byTooltip('Add emoji'),
+        find.byTooltip('Schedule post'),
         find.byTooltip('Write an article'),
       ].map(tester.getCenter).toList();
-      for (final tool in tools) {
-        expect(tool.dy, greaterThan(hashtag.dy));
-      }
       for (var i = 1; i < tools.length; i++) {
-        final (a, b) = (tools[i - 1], tools[i]);
-        expect(
-          b.dy > a.dy || (b.dy == a.dy && b.dx > a.dx),
-          isTrue,
-          reason: 'tool $i follows tool ${i - 1}',
-        );
-      }
-      for (final label in ['Gallery', 'Video', 'GIF', 'Poll', 'Article']) {
-        expect(find.text(label), findsOneWidget);
+        expect(tools[i].dy, closeTo(tools.first.dy, 1));
+        expect(tools[i].dx, greaterThan(tools[i - 1].dx));
       }
     });
 
@@ -273,6 +254,7 @@ void main() {
   group('exclusion reasons', () {
     testWidgets('a schedule disables the poll with its reason', (tester) async {
       await open(tester);
+      await tester.ensureVisible(find.byTooltip('Schedule post'));
       await tester.tap(find.byTooltip('Schedule post'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));
@@ -722,14 +704,14 @@ void main() {
   });
 
   group('accessibility and layout', () {
-    testWidgets('labelled, 56dp tray targets', (tester) async {
+    testWidgets('labelled, 48dp targets', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
       expect(tester.getSemantics(inner(gif())).tooltip, 'Add a GIF');
       expect(tester.getSemantics(inner(poll())).tooltip, 'Add poll');
       for (final b in [gif(), poll()]) {
         final size = tester.getSize(inner(b));
-        expect(size, const Size.square(56));
+        expect(size, const Size.square(48));
       }
       handle.dispose();
     });

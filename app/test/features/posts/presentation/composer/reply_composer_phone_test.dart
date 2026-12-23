@@ -15,7 +15,9 @@ import 'package:dzeroth/features/posts/presentation/composer/reply_composer_scre
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,8 +111,6 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    final header = tester.getRect(find.byKey(const ValueKey('reply-header')));
-    expect(header.height, AppReplyPage.headerHeight);
     expect(find.byTooltip('Close'), findsOneWidget);
     expect(find.text('Reply'), findsNWidgets(2), reason: 'title and pill');
     expect(tester.widget<AppPillButton>(pill('Reply')).onPressed, isNull);
@@ -126,7 +126,7 @@ void main() {
     expect(tester.widget<AppPillButton>(pill('Reply')).onPressed, isNotNull);
   });
 
-  testWidgets('Reply reads Sending... while it goes', (tester) async {
+  testWidgets('Reply is busy while it goes', (tester) async {
     final done = Completer<pb.PostView>();
     when(
       () => posts.createPost(
@@ -142,14 +142,18 @@ void main() {
     await tester.pump();
     await tester.tap(pill('Reply'));
     await tester.pump();
-    expect(find.text('Sending…'), findsOneWidget);
-    expect(tester.widget<AppPillButton>(pill('Sending…')).onPressed, isNull);
+    final sending = tester.widget<AppPillButton>(find.byType(AppPillButton));
+    expect(sending.busy, isTrue);
+    expect(sending.onPressed, isNull);
     done.complete(postView(2, text: 'Hello'));
     await tester.pumpAndSettle();
     expect(find.text('Timeline'), findsOneWidget, reason: 'popped back');
   });
 
   testWidgets('the answered post: rail, who and "Replying to"', (tester) async {
+    final parent = postView(1, text: 'Ship it');
+    parent.post.author.displayName = 'Hana';
+    when(() => posts.getPost(any())).thenAnswer((_) async => parent);
     await open(tester);
     final target = find.byKey(const ValueKey('reply-target'));
     expect(
@@ -157,19 +161,24 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Replying to @hu1'), findsOneWidget);
-    final rail = tester.getRect(find.byKey(const ValueKey('reply-rail')));
+    final rail = tester.getRect(
+      find.byKey(const ValueKey('conversation-rail')),
+    );
     expect(rail.width, AppThread.railWidth);
-    // The rail runs down to the viewer's avatar row.
+    // The rail runs down to the viewer's photo, straight.
+    final photos = find.byType(AppAvatar);
+    expect(tester.getCenter(photos.first).dx, rail.center.dx);
+    expect(tester.getCenter(photos.last).dx, rail.center.dx);
     final field = tester.getRect(find.byType(TextField));
     expect(rail.bottom, lessThanOrEqualTo(field.top));
     expect(rail.height, greaterThan(AppThread.railGap));
-    final text = tester.widget<RichText>(
+    expect(
       find.descendant(
         of: target,
         matching: find.textContaining('Ship it', findRichText: true),
       ),
+      findsOneWidget,
     );
-    expect(text.maxLines, AppReplyPage.targetMaxLines);
   });
 
   // An article post carries its cover in `media` and its title as the text
@@ -198,20 +207,16 @@ void main() {
       Finder inTarget(Finder finder) =>
           find.descendant(of: target, matching: finder);
       expect(inTarget(find.text('what suroj')), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('reply-target-article')),
-        findsOneWidget,
-      );
       expect(inTarget(find.text('ARTICLE · 2 MIN READ')), findsOneWidget);
       expect(inTarget(find.text(title)), findsOneWidget);
       expect(
         inTarget(find.text('conglomerate Alphabet Inc. in 2015')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('reply-target-media')), findsNothing);
+      expect(find.byType(PostMedia), findsNothing);
 
       // The card does not open the article: the draft stays.
-      await tester.tap(inTarget(find.text(title)));
+      await tester.tap(inTarget(find.text(title)), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('reply-target')), findsOneWidget);
     });
@@ -284,55 +289,49 @@ void main() {
     });
   });
 
-  testWidgets('toolbar: photo, GIF badge, counter under a hairline', (
+  testWidgets('tools: photo, GIF, emoji and the counter in one row', (
     tester,
   ) async {
     await open(tester);
     expect(find.byTooltip('Add photos'), findsOneWidget);
     expect(find.byTooltip('Add a GIF'), findsOneWidget);
-    expect(find.text('GIF'), findsOneWidget);
-    final bar = tester.getRect(find.byKey(const ValueKey('reply-footer')));
-    expect(
-      tester.getSize(find.byTooltip('Add photos')).width,
-      greaterThanOrEqualTo(AppReplyPage.toolTarget),
-    );
-    expect(tester.getRect(find.text('280')).bottom, lessThan(bar.bottom));
+    final photo = tester.getRect(find.byTooltip('Add photos'));
+    for (final other in [
+      find.byTooltip('Add a GIF'),
+      find.byTooltip('Add emoji'),
+      find.text('280'),
+    ]) {
+      expect(tester.getCenter(other).dy, closeTo(photo.center.dy, 1));
+    }
   });
 
-  testWidgets('photo preview: 180 dp, remove and + ALT', (tester) async {
+  testWidgets('photo preview: a tile with remove and + ALT, under the words', (
+    tester,
+  ) async {
     await open(tester);
     await pickPhotos(tester, picker, ['a']);
     final remove = find.byTooltip('Remove photo 1');
     expect(remove, findsOneWidget);
     expect(find.text('+ ALT'), findsOneWidget);
     final tile = find.bySemanticsLabel('Photo 1 of 1');
-    expect(tester.getSize(tile).height, AppReplyPage.photoHeight);
+    expect(tester.getSize(tile), const Size(120, 150));
     final field = tester.getRect(find.byType(TextField));
-    expect(tester.getSize(tile).width, closeTo(field.width, 0.5));
+    expect(tester.getRect(tile).left, field.left);
+    expect(tester.getRect(tile).top, greaterThanOrEqualTo(field.bottom));
     await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(find.text('+ ALT'), findsNothing);
     expect(find.bySemanticsLabel('Photo 1 of 1'), findsNothing);
   });
 
-  group('discard sheet', () {
+  group('leaving', () {
     testWidgets('Keep editing keeps the text; Discard leaves', (tester) async {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'Keep this');
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('Discard reply?'), findsOneWidget);
-      expect(find.text('Your reply won’t be saved.'), findsOneWidget);
-      expect(
-        tester.getSize(find.widgetWithText(AppPillButton, 'Discard')).height,
-        AppReplyPage.actionHeight,
-      );
-      expect(
-        tester
-            .getSize(find.widgetWithText(AppPillButton, 'Keep editing'))
-            .height,
-        AppReplyPage.actionHeight,
-      );
+      expect(find.text('Your reply will be lost.'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();
       expect(find.text('Keep this'), findsOneWidget);
