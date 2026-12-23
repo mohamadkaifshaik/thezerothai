@@ -533,6 +533,12 @@
       "indexes": [{ "arrayConfig": "CONTAINS", "queryScope": "COLLECTION_GROUP" }]
     },
 
+    {
+      "collectionGroup": "settings",
+      "fieldPath": "digestMode",
+      "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }]
+    },
+
     { "collectionGroup": "postRemovals", "fieldPath": "state", "indexes": [] },
 
     {

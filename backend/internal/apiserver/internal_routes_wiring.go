@@ -70,20 +70,20 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 		trendsRefresher,
 		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		ciphertextStep,
-		notifications.DigestSweep{
+		reportedStep{op: "cron/daily-maintenance/digest", log: log, step: notifications.DigestSweep{
 			Lister:      d.notifRepo,
 			GloballyOff: func() bool { return featureFlags.GloballyOff(notifications.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,
 			Now:         time.Now,
-		},
-		beacons.RecurringSweep{
+		}},
+		reportedStep{op: "cron/daily-maintenance/recurring_beacons", log: log, step: beacons.RecurringSweep{
 			Store:       beacons.OccurrenceStore{Repo: d.beaconsRepo, Service: d.beaconsSvc, Flags: featureFlags},
 			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,
 			Now:         time.Now,
-		},
+		}},
 	}, log, cfg.ProjectID, time.Now))
 	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
