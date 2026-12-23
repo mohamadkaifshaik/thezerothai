@@ -101,6 +101,16 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.CreateChatMediaUploadRequest request);
   $async.Future<$5.GetChatMediaDownloadResponse> getChatMediaDownload(
       $pb.ServerContext ctx, $5.GetChatMediaDownloadRequest request);
+  $async.Future<$5.CreateArchiveUploadResponse> createArchiveUpload(
+      $pb.ServerContext ctx, $5.CreateArchiveUploadRequest request);
+  $async.Future<$5.OfferArchiveResponse> offerArchive(
+      $pb.ServerContext ctx, $5.OfferArchiveRequest request);
+  $async.Future<$5.ListArchivesResponse> listArchives(
+      $pb.ServerContext ctx, $5.ListArchivesRequest request);
+  $async.Future<$5.GetArchiveDownloadResponse> getArchiveDownload(
+      $pb.ServerContext ctx, $5.GetArchiveDownloadRequest request);
+  $async.Future<$5.DeleteArchiveResponse> deleteArchive(
+      $pb.ServerContext ctx, $5.DeleteArchiveRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -184,6 +194,16 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.CreateChatMediaUploadRequest();
       case 'GetChatMediaDownload':
         return $5.GetChatMediaDownloadRequest();
+      case 'CreateArchiveUpload':
+        return $5.CreateArchiveUploadRequest();
+      case 'OfferArchive':
+        return $5.OfferArchiveRequest();
+      case 'ListArchives':
+        return $5.ListArchivesRequest();
+      case 'GetArchiveDownload':
+        return $5.GetArchiveDownloadRequest();
+      case 'DeleteArchive':
+        return $5.DeleteArchiveRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -283,6 +303,17 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       case 'GetChatMediaDownload':
         return getChatMediaDownload(
             ctx, request as $5.GetChatMediaDownloadRequest);
+      case 'CreateArchiveUpload':
+        return createArchiveUpload(
+            ctx, request as $5.CreateArchiveUploadRequest);
+      case 'OfferArchive':
+        return offerArchive(ctx, request as $5.OfferArchiveRequest);
+      case 'ListArchives':
+        return listArchives(ctx, request as $5.ListArchivesRequest);
+      case 'GetArchiveDownload':
+        return getArchiveDownload(ctx, request as $5.GetArchiveDownloadRequest);
+      case 'DeleteArchive':
+        return deleteArchive(ctx, request as $5.DeleteArchiveRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

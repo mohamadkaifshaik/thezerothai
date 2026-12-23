@@ -32,6 +32,8 @@ type GroupPurger interface {
 	DeleteGroupTreePage(ctx context.Context, gid string) (int, error)
 	// DeleteGroupWelcomesPage deletes up to lifecyclePage of users/{uid}/groupWelcomes; full when more may follow.
 	DeleteGroupWelcomesPage(ctx context.Context, uid string) (deleted int, full bool, err error)
+	// DeleteArchivesPage is the same for users/{uid}/messageArchives.
+	DeleteArchivesPage(ctx context.Context, uid string) (deleted int, full bool, err error)
 }
 
 var _ GroupPurger = (*FirestoreRepo)(nil)
@@ -58,6 +60,12 @@ func (e *eraser) groupStep(ctx context.Context, uid string, cp Checkpoint) (Chec
 			if err != nil {
 				return cp, false, err
 			}
+			// With them the offers of message archives, which hold the keys of their files.
+			archives, more, err := gp.DeleteArchivesPage(ctx, uid)
+			if err != nil {
+				return cp, false, err
+			}
+			n, full = n+archives, full || more
 			cp.WelcomesDeleted += n
 			return cp, !full, nil
 		}
@@ -216,4 +224,9 @@ func (r *FirestoreRepo) LeaveGroupErased(ctx context.Context, uid, gid string) (
 // DeleteGroupWelcomesPage implements GroupPurger (as DeleteWelcomesPage, for users/{uid}/groupWelcomes).
 func (r *FirestoreRepo) DeleteGroupWelcomesPage(ctx context.Context, uid string) (int, bool, error) {
 	return r.deletePageOf(ctx, r.client.Collection(usersCollection).Doc(uid).Collection(groupWelcomesCollection), uid, "group welcomes")
+}
+
+// DeleteArchivesPage implements GroupPurger.
+func (r *FirestoreRepo) DeleteArchivesPage(ctx context.Context, uid string) (int, bool, error) {
+	return r.deletePageOf(ctx, r.archivesOf(uid), uid, "message archives")
 }

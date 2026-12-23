@@ -406,6 +406,21 @@ const (
 	// MessagingServiceGetChatMediaDownloadProcedure is the fully-qualified name of the
 	// MessagingService's GetChatMediaDownload RPC.
 	MessagingServiceGetChatMediaDownloadProcedure = "/dzeroth.messaging.v1.MessagingService/GetChatMediaDownload"
+	// MessagingServiceCreateArchiveUploadProcedure is the fully-qualified name of the
+	// MessagingService's CreateArchiveUpload RPC.
+	MessagingServiceCreateArchiveUploadProcedure = "/dzeroth.messaging.v1.MessagingService/CreateArchiveUpload"
+	// MessagingServiceOfferArchiveProcedure is the fully-qualified name of the MessagingService's
+	// OfferArchive RPC.
+	MessagingServiceOfferArchiveProcedure = "/dzeroth.messaging.v1.MessagingService/OfferArchive"
+	// MessagingServiceListArchivesProcedure is the fully-qualified name of the MessagingService's
+	// ListArchives RPC.
+	MessagingServiceListArchivesProcedure = "/dzeroth.messaging.v1.MessagingService/ListArchives"
+	// MessagingServiceGetArchiveDownloadProcedure is the fully-qualified name of the MessagingService's
+	// GetArchiveDownload RPC.
+	MessagingServiceGetArchiveDownloadProcedure = "/dzeroth.messaging.v1.MessagingService/GetArchiveDownload"
+	// MessagingServiceDeleteArchiveProcedure is the fully-qualified name of the MessagingService's
+	// DeleteArchive RPC.
+	MessagingServiceDeleteArchiveProcedure = "/dzeroth.messaging.v1.MessagingService/DeleteArchive"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -914,6 +929,22 @@ type MessagingServiceClient interface {
 	// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
 	// Rate limit: the messaging read bucket.
 	GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error)
+	// A one-time V4 signed PUT URL for file number `file` (0-63) of the caller's archive archive_id (32 lower-case hex the
+	// app chose at random). size_bytes 1-26215100, content_md5 and the headers as for CreateChatMediaUpload, whose daily
+	// 1000 MiB ("chat_files_daily") it draws on. The same archive and file answers the same object. Rate limit:
+	// "messages_mutation_daily".
+	CreateArchiveUpload(context.Context, *connect.Request[v1.CreateArchiveUploadRequest]) (*connect.Response[v1.CreateArchiveUploadResponse], error)
+	// Offers an uploaded archive to target_device_id. welcome 1-16384 bytes, header 1-8192 bytes, files 1-64. The same
+	// archive_id again replaces it. At most 5 are kept: the oldest goes. Rate limit: "messages_mutation_daily".
+	OfferArchive(context.Context, *connect.Request[v1.OfferArchiveRequest]) (*connect.Response[v1.OfferArchiveResponse], error)
+	// The archives offered to one of the caller's devices, newest first. Rate limit: the messaging read bucket.
+	ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error)
+	// A V4 signed GET URL (15 minutes) for one file of an archive offered to device_id. Unknown => NOT_FOUND. Rate limit:
+	// the messaging read bucket.
+	GetArchiveDownload(context.Context, *connect.Request[v1.GetArchiveDownloadRequest]) (*connect.Response[v1.GetArchiveDownloadResponse], error)
+	// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
+	// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
+	DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -1181,6 +1212,38 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		createArchiveUpload: connect.NewClient[v1.CreateArchiveUploadRequest, v1.CreateArchiveUploadResponse](
+			httpClient,
+			baseURL+MessagingServiceCreateArchiveUploadProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("CreateArchiveUpload")),
+			connect.WithClientOptions(opts...),
+		),
+		offerArchive: connect.NewClient[v1.OfferArchiveRequest, v1.OfferArchiveResponse](
+			httpClient,
+			baseURL+MessagingServiceOfferArchiveProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("OfferArchive")),
+			connect.WithClientOptions(opts...),
+		),
+		listArchives: connect.NewClient[v1.ListArchivesRequest, v1.ListArchivesResponse](
+			httpClient,
+			baseURL+MessagingServiceListArchivesProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListArchives")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getArchiveDownload: connect.NewClient[v1.GetArchiveDownloadRequest, v1.GetArchiveDownloadResponse](
+			httpClient,
+			baseURL+MessagingServiceGetArchiveDownloadProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("GetArchiveDownload")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		deleteArchive: connect.NewClient[v1.DeleteArchiveRequest, v1.DeleteArchiveResponse](
+			httpClient,
+			baseURL+MessagingServiceDeleteArchiveProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("DeleteArchive")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1226,6 +1289,11 @@ type messagingServiceClient struct {
 	updateGroupSettings     *connect.Client[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse]
 	createChatMediaUpload   *connect.Client[v1.CreateChatMediaUploadRequest, v1.CreateChatMediaUploadResponse]
 	getChatMediaDownload    *connect.Client[v1.GetChatMediaDownloadRequest, v1.GetChatMediaDownloadResponse]
+	createArchiveUpload     *connect.Client[v1.CreateArchiveUploadRequest, v1.CreateArchiveUploadResponse]
+	offerArchive            *connect.Client[v1.OfferArchiveRequest, v1.OfferArchiveResponse]
+	listArchives            *connect.Client[v1.ListArchivesRequest, v1.ListArchivesResponse]
+	getArchiveDownload      *connect.Client[v1.GetArchiveDownloadRequest, v1.GetArchiveDownloadResponse]
+	deleteArchive           *connect.Client[v1.DeleteArchiveRequest, v1.DeleteArchiveResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -1426,6 +1494,31 @@ func (c *messagingServiceClient) CreateChatMediaUpload(ctx context.Context, req 
 // GetChatMediaDownload calls dzeroth.messaging.v1.MessagingService.GetChatMediaDownload.
 func (c *messagingServiceClient) GetChatMediaDownload(ctx context.Context, req *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error) {
 	return c.getChatMediaDownload.CallUnary(ctx, req)
+}
+
+// CreateArchiveUpload calls dzeroth.messaging.v1.MessagingService.CreateArchiveUpload.
+func (c *messagingServiceClient) CreateArchiveUpload(ctx context.Context, req *connect.Request[v1.CreateArchiveUploadRequest]) (*connect.Response[v1.CreateArchiveUploadResponse], error) {
+	return c.createArchiveUpload.CallUnary(ctx, req)
+}
+
+// OfferArchive calls dzeroth.messaging.v1.MessagingService.OfferArchive.
+func (c *messagingServiceClient) OfferArchive(ctx context.Context, req *connect.Request[v1.OfferArchiveRequest]) (*connect.Response[v1.OfferArchiveResponse], error) {
+	return c.offerArchive.CallUnary(ctx, req)
+}
+
+// ListArchives calls dzeroth.messaging.v1.MessagingService.ListArchives.
+func (c *messagingServiceClient) ListArchives(ctx context.Context, req *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error) {
+	return c.listArchives.CallUnary(ctx, req)
+}
+
+// GetArchiveDownload calls dzeroth.messaging.v1.MessagingService.GetArchiveDownload.
+func (c *messagingServiceClient) GetArchiveDownload(ctx context.Context, req *connect.Request[v1.GetArchiveDownloadRequest]) (*connect.Response[v1.GetArchiveDownloadResponse], error) {
+	return c.getArchiveDownload.CallUnary(ctx, req)
+}
+
+// DeleteArchive calls dzeroth.messaging.v1.MessagingService.DeleteArchive.
+func (c *messagingServiceClient) DeleteArchive(ctx context.Context, req *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error) {
+	return c.deleteArchive.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1935,6 +2028,22 @@ type MessagingServiceHandler interface {
 	// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
 	// Rate limit: the messaging read bucket.
 	GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error)
+	// A one-time V4 signed PUT URL for file number `file` (0-63) of the caller's archive archive_id (32 lower-case hex the
+	// app chose at random). size_bytes 1-26215100, content_md5 and the headers as for CreateChatMediaUpload, whose daily
+	// 1000 MiB ("chat_files_daily") it draws on. The same archive and file answers the same object. Rate limit:
+	// "messages_mutation_daily".
+	CreateArchiveUpload(context.Context, *connect.Request[v1.CreateArchiveUploadRequest]) (*connect.Response[v1.CreateArchiveUploadResponse], error)
+	// Offers an uploaded archive to target_device_id. welcome 1-16384 bytes, header 1-8192 bytes, files 1-64. The same
+	// archive_id again replaces it. At most 5 are kept: the oldest goes. Rate limit: "messages_mutation_daily".
+	OfferArchive(context.Context, *connect.Request[v1.OfferArchiveRequest]) (*connect.Response[v1.OfferArchiveResponse], error)
+	// The archives offered to one of the caller's devices, newest first. Rate limit: the messaging read bucket.
+	ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error)
+	// A V4 signed GET URL (15 minutes) for one file of an archive offered to device_id. Unknown => NOT_FOUND. Rate limit:
+	// the messaging read bucket.
+	GetArchiveDownload(context.Context, *connect.Request[v1.GetArchiveDownloadRequest]) (*connect.Response[v1.GetArchiveDownloadResponse], error)
+	// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
+	// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
+	DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2198,6 +2307,38 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceCreateArchiveUploadHandler := connect.NewUnaryHandler(
+		MessagingServiceCreateArchiveUploadProcedure,
+		svc.CreateArchiveUpload,
+		connect.WithSchema(messagingServiceMethods.ByName("CreateArchiveUpload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceOfferArchiveHandler := connect.NewUnaryHandler(
+		MessagingServiceOfferArchiveProcedure,
+		svc.OfferArchive,
+		connect.WithSchema(messagingServiceMethods.ByName("OfferArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListArchivesHandler := connect.NewUnaryHandler(
+		MessagingServiceListArchivesProcedure,
+		svc.ListArchives,
+		connect.WithSchema(messagingServiceMethods.ByName("ListArchives")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceGetArchiveDownloadHandler := connect.NewUnaryHandler(
+		MessagingServiceGetArchiveDownloadProcedure,
+		svc.GetArchiveDownload,
+		connect.WithSchema(messagingServiceMethods.ByName("GetArchiveDownload")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceDeleteArchiveHandler := connect.NewUnaryHandler(
+		MessagingServiceDeleteArchiveProcedure,
+		svc.DeleteArchive,
+		connect.WithSchema(messagingServiceMethods.ByName("DeleteArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -2280,6 +2421,16 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceCreateChatMediaUploadHandler.ServeHTTP(w, r)
 		case MessagingServiceGetChatMediaDownloadProcedure:
 			messagingServiceGetChatMediaDownloadHandler.ServeHTTP(w, r)
+		case MessagingServiceCreateArchiveUploadProcedure:
+			messagingServiceCreateArchiveUploadHandler.ServeHTTP(w, r)
+		case MessagingServiceOfferArchiveProcedure:
+			messagingServiceOfferArchiveHandler.ServeHTTP(w, r)
+		case MessagingServiceListArchivesProcedure:
+			messagingServiceListArchivesHandler.ServeHTTP(w, r)
+		case MessagingServiceGetArchiveDownloadProcedure:
+			messagingServiceGetArchiveDownloadHandler.ServeHTTP(w, r)
+		case MessagingServiceDeleteArchiveProcedure:
+			messagingServiceDeleteArchiveHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2447,4 +2598,24 @@ func (UnimplementedMessagingServiceHandler) CreateChatMediaUpload(context.Contex
 
 func (UnimplementedMessagingServiceHandler) GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.GetChatMediaDownload is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) CreateArchiveUpload(context.Context, *connect.Request[v1.CreateArchiveUploadRequest]) (*connect.Response[v1.CreateArchiveUploadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CreateArchiveUpload is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) OfferArchive(context.Context, *connect.Request[v1.OfferArchiveRequest]) (*connect.Response[v1.OfferArchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.OfferArchive is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListArchives is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) GetArchiveDownload(context.Context, *connect.Request[v1.GetArchiveDownloadRequest]) (*connect.Response[v1.GetArchiveDownloadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.GetArchiveDownload is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) DeleteArchive(context.Context, *connect.Request[v1.DeleteArchiveRequest]) (*connect.Response[v1.DeleteArchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.DeleteArchive is not implemented"))
 }

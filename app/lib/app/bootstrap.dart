@@ -103,6 +103,7 @@ import '../features/messages/domain/e2ee/search/message_index.dart';
 import '../features/messages/domain/message_search.dart'
     show kFeatureMessageSearch;
 import 'chat_media_wiring.dart';
+import 'message_history_wiring.dart';
 import 'message_index_wiring.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
@@ -940,6 +941,18 @@ Future<Widget> bootstrap(
         )
       : null;
 
+  final messageHistory = e2eeVaultSupported
+      ? buildMessageHistory(
+          apiClient: apiClient,
+          onboardingBloc: onboardingBloc,
+          vaultSession: vaultSession,
+          keysRepository: keysRepository,
+          engine: engine,
+          onStored: () => e2eePipeline?.sweepExpiredSoon(),
+          onUnexpectedError: reportUnexpectedError,
+        )
+      : null;
+
   // `public_ids` appearing or disappearing for the signed-in account: the ids
   // cached so far are of the other kind (wiped once per transition, before the
   // GetMe answer that carries the flag is cached or shown).
@@ -1071,6 +1084,7 @@ Future<Widget> bootstrap(
     encryptedMessaging: encryptedMessaging,
     groupChats: groupChats,
     chatMedia: chatMedia,
+    messageHistory: messageHistory,
   );
   // Photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.

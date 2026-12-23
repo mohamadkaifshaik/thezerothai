@@ -267,7 +267,7 @@ func registerMessaging(routes *routeTable, cfg config.Config, log *slog.Logger, 
 		// The commit caps start fresh after a session cut (lane D PR 5): keyed by identity's cached cut, 0 extra reads.
 		SessionCuts: identitySvc,
 		// Encrypted chat images (FEATURE_CHAT_MEDIA): signed URLs only, lazy client.
-		ChatMedia: d.chatMedia,
+		ChatMedia: d.chatMedia, Archives: messagingRepo,
 	})
 	reporter, ok := messagingSvc.(messaging.MessageReporter)
 	if !ok {

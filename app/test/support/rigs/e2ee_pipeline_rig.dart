@@ -1516,6 +1516,9 @@ class _RigVault implements SecureVault {
   Future<List<StoredMediaSend>> mediaSends() => _inner.mediaSends();
 
   @override
+  Future<List<String>> messageConversations() => _inner.messageConversations();
+
+  @override
   Future<List<String>> conversationsToIndex() =>
       _inner.conversationsToIndex();
 

@@ -263,3 +263,28 @@ func (s *Server) CreateChatMediaUpload(ctx context.Context, req *connect.Request
 func (s *Server) GetChatMediaDownload(ctx context.Context, req *connect.Request[messagingv1.GetChatMediaDownloadRequest]) (*connect.Response[messagingv1.GetChatMediaDownloadResponse], error) {
 	return call(ctx, s.floor, req, s.svc.GetChatMediaDownload)
 }
+
+// CreateArchiveUpload implements the RPC; the rules are Service.CreateArchiveUpload (archives.go).
+func (s *Server) CreateArchiveUpload(ctx context.Context, req *connect.Request[messagingv1.CreateArchiveUploadRequest]) (*connect.Response[messagingv1.CreateArchiveUploadResponse], error) {
+	return call(ctx, s.floor, req, s.svc.CreateArchiveUpload)
+}
+
+// OfferArchive implements the RPC; the rules are Service.OfferArchive (archives.go).
+func (s *Server) OfferArchive(ctx context.Context, req *connect.Request[messagingv1.OfferArchiveRequest]) (*connect.Response[messagingv1.OfferArchiveResponse], error) {
+	return call(ctx, s.floor, req, s.svc.OfferArchive)
+}
+
+// ListArchives implements the RPC; the rules are Service.ListArchives (archives.go).
+func (s *Server) ListArchives(ctx context.Context, req *connect.Request[messagingv1.ListArchivesRequest]) (*connect.Response[messagingv1.ListArchivesResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListArchives)
+}
+
+// GetArchiveDownload implements the RPC; the rules are Service.GetArchiveDownload (archives.go).
+func (s *Server) GetArchiveDownload(ctx context.Context, req *connect.Request[messagingv1.GetArchiveDownloadRequest]) (*connect.Response[messagingv1.GetArchiveDownloadResponse], error) {
+	return call(ctx, s.floor, req, s.svc.GetArchiveDownload)
+}
+
+// DeleteArchive implements the RPC; the rules are Service.DeleteArchive (archives.go).
+func (s *Server) DeleteArchive(ctx context.Context, req *connect.Request[messagingv1.DeleteArchiveRequest]) (*connect.Response[messagingv1.DeleteArchiveResponse], error) {
+	return call(ctx, s.floor, req, s.svc.DeleteArchive)
+}

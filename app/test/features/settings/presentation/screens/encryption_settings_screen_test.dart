@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/messages/domain/history/message_history.dart';
+import 'package:dzeroth/features/messages/presentation/history/message_history_sheet.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/encryption_devices_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
@@ -145,6 +147,8 @@ void main() {
     bool settle = true,
     GoRouter? router,
     bool deviceSignOut = false,
+    MessageHistory? history,
+    bool historyOn = true,
     AuthRepository? authRepository,
     AppUser? user = _passwordUser,
     bool? passwordOnly,
@@ -170,6 +174,7 @@ void main() {
         enabledFeatures: {
           if (flagOn) kFeatureE2eeDm,
           if (deviceSignOut) kFeatureDeviceSignOut,
+          if (historyOn) kFeatureHistoryTransfer,
         },
       ),
     );
@@ -202,6 +207,8 @@ void main() {
             RepositoryProvider<EncryptedMessaging?>.value(
               value: withPort ? port : null,
             ),
+            if (history != null)
+              RepositoryProvider<MessageHistory>.value(value: history),
             RepositoryProvider<UnexpectedErrorReporter?>.value(
               value: (e, _) => reported.add(e),
             ),
@@ -1839,6 +1846,35 @@ void main() {
       },
     );
   }
+
+  testWidgets('message history: for the other devices, not for one that is '
+      'held, and only with the flag', (tester) async {
+    final history = _FakeHistory();
+    await pump(tester, history: history, historyOn: false);
+    expect(find.text(kHistoryTitle), findsNothing);
+    await pump(tester, history: history);
+    expect(find.text(kHistoryTitle), findsNWidgets(2));
+    port.setOwnDevices(
+      OwnDeviceList(
+        devices: [
+          _mine,
+          _older,
+          OwnDevice(
+            ref: 'held',
+            thisDevice: false,
+            addedAt: _now,
+            heldUntil: _now.add(const Duration(hours: 20)),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, history: history);
+    expect(find.text(kHistoryTitle), findsOneWidget);
+    await tester.tap(find.text(kHistoryTitle));
+    await tester.pumpAndSettle();
+    expect(history.asked, [_older.ref]);
+  });
 }
 
 extension on OwnDevice {
@@ -1851,4 +1887,18 @@ extension on OwnDevice {
     inDirectory: inDirectory ?? this.inDirectory,
     inConversations: inConversations,
   );
+}
+
+class _FakeHistory implements MessageHistory {
+  final asked = <String>[];
+
+  @override
+  Future<HistoryPeer> peer(String deviceId) async {
+    asked.add(deviceId);
+    throw const HistoryException(HistoryFailure.otherDevice);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
 }

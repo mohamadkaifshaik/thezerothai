@@ -335,6 +335,19 @@ class _DriftSecureVault implements SecureVault {
   ]);
 
   @override
+  Future<List<String>> messageConversations() async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT conversation_id FROM vault_messages '
+          'ORDER BY conversation_id',
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    return [for (final r in rows) r.read<String>('conversation_id')];
+  }
+
+  @override
   Future<List<String>> conversationsToIndex() async {
     _checkOpen();
     final rows = await _db

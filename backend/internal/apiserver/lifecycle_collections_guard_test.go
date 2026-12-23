@@ -207,6 +207,10 @@ var lifecycleCollections = []collectionRow{
 	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	{Name: "groupWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "pointers to opaque MLS Welcomes for the user's devices, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
+	// Message archives (archives.go): users/{uid}/messageArchives/{id} {sender, target, welcome, header}: an offer of one device
+	// of the user to another. The step deletes them after the group welcomes, and with them the keys of the files, whose
+	// ciphertext objects the chat-media bucket deletes after 30 days. The user cannot read them: not exported.
+	{Name: "messageArchives", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "encrypted offers between the user's own devices, expiring after 7 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); messages plan P3.1"},
 	// Lists/{listId} (ownerId, memberIds[] holding other users' uids). Deleting users/{uid} removes none of it. The
 	// `lists` step (lists.Eraser, BeforeIdentity after messaging) deletes the user's own lists and then removes the uid from every other
 	// list that names it (memberIds array-contains, ArrayRemove, LastUpdateTime precondition), so the sweep finds no ownerId or memberIds

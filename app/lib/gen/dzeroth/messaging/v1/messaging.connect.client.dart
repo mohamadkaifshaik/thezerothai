@@ -1147,4 +1147,100 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// A one-time V4 signed PUT URL for file number `file` (0-63) of the caller's archive archive_id (32 lower-case hex the
+  /// app chose at random). size_bytes 1-26215100, content_md5 and the headers as for CreateChatMediaUpload, whose daily
+  /// 1000 MiB ("chat_files_daily") it draws on. The same archive and file answers the same object. Rate limit:
+  /// "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.CreateArchiveUploadResponse> createArchiveUpload(
+    dzerothmessagingv1messaging.CreateArchiveUploadRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.createArchiveUpload,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Offers an uploaded archive to target_device_id. welcome 1-16384 bytes, header 1-8192 bytes, files 1-64. The same
+  /// archive_id again replaces it. At most 5 are kept: the oldest goes. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.OfferArchiveResponse> offerArchive(
+    dzerothmessagingv1messaging.OfferArchiveRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.offerArchive,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The archives offered to one of the caller's devices, newest first. Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.ListArchivesResponse> listArchives(
+    dzerothmessagingv1messaging.ListArchivesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listArchives,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// A V4 signed GET URL (15 minutes) for one file of an archive offered to device_id. Unknown => NOT_FOUND. Rate limit:
+  /// the messaging read bucket.
+  Future<dzerothmessagingv1messaging.GetArchiveDownloadResponse> getArchiveDownload(
+    dzerothmessagingv1messaging.GetArchiveDownloadRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.getArchiveDownload,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
+  /// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.DeleteArchiveResponse> deleteArchive(
+    dzerothmessagingv1messaging.DeleteArchiveRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.deleteArchive,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

@@ -1995,6 +1995,10 @@ void main() {
           'hands the session to the group state store',
       'lib/features/messages/groups/data/vault_group_state_store.dart':
           'the group state store (data) writes through the session',
+      'lib/app/message_history_wiring.dart':
+          'hands the session to the message history between devices',
+      'lib/features/messages/domain/history/message_history.dart':
+          'reads the messages to send and stores the ones it takes',
       'lib/app/message_index_wiring.dart':
           'tells the search blocks when the vault opens and closes',
       'lib/app/chat_media_wiring.dart':

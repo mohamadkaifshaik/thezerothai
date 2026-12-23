@@ -203,6 +203,12 @@ variable "ttl_fields" {
       collection = "groupWelcomes"
       field      = "expireAt"
     }
+    # Offers of message archives (messaging.ArchiveRetention, 7 days). The code does not hand out one past its time, so
+    # this only cleans up.
+    message_archives_expire_at = {
+      collection = "messageArchives"
+      field      = "expireAt"
+    }
   }
 }
 

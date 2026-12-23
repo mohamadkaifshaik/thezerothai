@@ -472,6 +472,10 @@ type Config struct {
 	// FeatureGroupsLarge is the flag (wire name `groups_large`) of group chats of up to 64 people: for whoever makes or grows
 	// one. FEATURE_GROUPS_LARGE[_ALLOWLIST|_PERCENT]; default off.
 	FeatureGroupsLarge flags.Spec
+	// FeatureHistoryTransfer is the flag (wire name `history_transfer`) of message archives between the devices of one person
+	// (CreateArchiveUpload, OfferArchive, ListArchives, GetArchiveDownload, DeleteArchive). It needs an outside security review
+	// before it is on for people. FEATURE_HISTORY_TRANSFER[_ALLOWLIST|_PERCENT]; default off.
+	FeatureHistoryTransfer flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1637,6 +1641,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureHistoryTransfer, err := flags.LoadSpec("HISTORY_TRANSFER", "history_transfer", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1857,6 +1865,7 @@ func Load() (Config, error) {
 		FeatureMessagePin:            featureMessagePin,
 		FeatureTimerChoices:          featureTimerChoices,
 		FeatureGroupsLarge:           featureGroupsLarge,
+		FeatureHistoryTransfer:       featureHistoryTransfer,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

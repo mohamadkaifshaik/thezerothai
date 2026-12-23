@@ -763,4 +763,52 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.GetChatMediaDownloadResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// A one-time V4 signed PUT URL for file number `file` (0-63) of the caller's archive archive_id (32 lower-case hex the
+  /// app chose at random). size_bytes 1-26215100, content_md5 and the headers as for CreateChatMediaUpload, whose daily
+  /// 1000 MiB ("chat_files_daily") it draws on. The same archive and file answers the same object. Rate limit:
+  /// "messages_mutation_daily".
+  static const createArchiveUpload = connect.Spec(
+    '/$name/CreateArchiveUpload',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.CreateArchiveUploadRequest.new,
+    dzerothmessagingv1messaging.CreateArchiveUploadResponse.new,
+  );
+
+  /// Offers an uploaded archive to target_device_id. welcome 1-16384 bytes, header 1-8192 bytes, files 1-64. The same
+  /// archive_id again replaces it. At most 5 are kept: the oldest goes. Rate limit: "messages_mutation_daily".
+  static const offerArchive = connect.Spec(
+    '/$name/OfferArchive',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.OfferArchiveRequest.new,
+    dzerothmessagingv1messaging.OfferArchiveResponse.new,
+  );
+
+  /// The archives offered to one of the caller's devices, newest first. Rate limit: the messaging read bucket.
+  static const listArchives = connect.Spec(
+    '/$name/ListArchives',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListArchivesRequest.new,
+    dzerothmessagingv1messaging.ListArchivesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// A V4 signed GET URL (15 minutes) for one file of an archive offered to device_id. Unknown => NOT_FOUND. Rate limit:
+  /// the messaging read bucket.
+  static const getArchiveDownload = connect.Spec(
+    '/$name/GetArchiveDownload',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.GetArchiveDownloadRequest.new,
+    dzerothmessagingv1messaging.GetArchiveDownloadResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
+  /// when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
+  static const deleteArchive = connect.Spec(
+    '/$name/DeleteArchive',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.DeleteArchiveRequest.new,
+    dzerothmessagingv1messaging.DeleteArchiveResponse.new,
+  );
 }
