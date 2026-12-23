@@ -36,7 +36,7 @@ const notificationEventOutboxKind = "notification_event"
 // notificationEventStageTimeout bounds the one commit that stages a failed event (the producer has already committed).
 const notificationEventStageTimeout = 3 * time.Second
 
-// notificationEventNotice is the outbox payload: who did what to whom, about which subject, and when. Ids only.
+// notificationEventNotice is the outbox payload: who did what to whom, about which subject, and when. Ids and times only.
 type notificationEventNotice struct {
 	Type          string   `json:"type"`
 	ActorUID      string   `json:"actorUid"`
@@ -44,7 +44,10 @@ type notificationEventNotice struct {
 	PostID        string   `json:"postId,omitempty"`
 	BeaconID      string   `json:"beaconId,omitempty"`
 	CommunityID   string   `json:"communityId,omitempty"`
-	AtMillis      int64    `json:"atMillis"`
+	// The start of a plan before and after an edit that moved it (Unix ms); absent on every other event.
+	PreviousStartMillis int64 `json:"previousStartMillis,omitempty"`
+	StartMillis         int64 `json:"startMillis,omitempty"`
+	AtMillis            int64 `json:"atMillis"`
 }
 
 func (w notificationEventNotice) validate() error {
@@ -70,10 +73,14 @@ func (w notificationEventNotice) validate() error {
 }
 
 func (w notificationEventNotice) event() notifications.Event {
-	return notifications.Event{
+	e := notifications.Event{
 		Type: notifications.Type(w.Type), ActorID: w.ActorUID, RecipientIDs: w.RecipientUIDs, PostID: w.PostID,
 		BeaconID: w.BeaconID, CommunityID: w.CommunityID, At: time.UnixMilli(w.AtMillis).UTC(),
 	}
+	if w.PreviousStartMillis != 0 && w.StartMillis != 0 {
+		e.PreviousStartAt, e.StartAt = time.UnixMilli(w.PreviousStartMillis).UTC(), time.UnixMilli(w.StartMillis).UTC()
+	}
+	return e
 }
 
 // notificationEventEntry builds the outbox entry of a failed event. The key is the type and a digest of the payload, so
@@ -87,6 +94,9 @@ func notificationEventEntry(e notifications.Event, now time.Time) (outbox.Entry,
 	w := notificationEventNotice{
 		Type: string(e.Type), ActorUID: e.ActorID, RecipientUIDs: e.RecipientIDs, PostID: e.PostID, BeaconID: e.BeaconID,
 		CommunityID: e.CommunityID, AtMillis: at.UnixMilli(),
+	}
+	if !e.PreviousStartAt.IsZero() && !e.StartAt.IsZero() {
+		w.PreviousStartMillis, w.StartMillis = e.PreviousStartAt.UnixMilli(), e.StartAt.UnixMilli()
 	}
 	if err := w.validate(); err != nil {
 		return outbox.Entry{}, err

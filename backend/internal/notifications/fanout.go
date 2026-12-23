@@ -42,11 +42,30 @@ type wireEvent struct {
 	BeaconID string `json:"beaconId,omitempty"`
 	// CommunityID is additive in the same way (the community types).
 	CommunityID string `json:"communityId,omitempty"`
-	AtMillis    int64  `json:"at"`
+	// PreviousStartAt and StartAt (Unix ms) are additive in the same way (a TypeBeaconUpdated that moved the start).
+	PreviousStartAt int64 `json:"previousStartAt,omitempty"`
+	StartAt         int64 `json:"startAt,omitempty"`
+	AtMillis        int64 `json:"at"`
+}
+
+// millisOrZero is t in Unix ms, 0 for the zero time (an absent wire field).
+func millisOrZero(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+// timeOrZero reverses millisOrZero.
+func timeOrZero(ms int64) time.Time {
+	if ms == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }
 
 func encodeEvent(e Event) ([]byte, error) {
-	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, AtMillis: e.At.UnixMilli()})
+	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, PreviousStartAt: millisOrZero(e.PreviousStartAt), StartAt: millisOrZero(e.StartAt), AtMillis: e.At.UnixMilli()})
 }
 
 // validateEvent reports why e can never become deliverable ("" when it is valid).
@@ -445,6 +464,7 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 		n := Notification{
 			ID: notificationID(e.Type, e.ActorID, e.subject(), bucketAt), Type: e.Type, Actor: actor,
 			ActorIDs: []string{e.ActorID}, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, CreatedAt: now,
+			PreviousStartAt: e.PreviousStartAt, StartAt: e.StartAt,
 		}
 		created, err := f.d.Repo.Create(ctx, r, n)
 		if err != nil {
@@ -696,7 +716,7 @@ func (f *Fanout) Handler() http.Handler {
 		started := f.d.Now()
 		// A push that reached no device asks for a redelivery only on the early attempts (MaxPushRetryAttempts). An
 		// unknown attempt (0: no dead-letter policy) is the first.
-		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
+		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,

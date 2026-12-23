@@ -409,6 +409,7 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		if d.Recurrence != nil && (widen || (p.StartAt != nil && !d.StartAt.Equal(*p.StartAt))) {
 			return apierr.Validation("recurrence", "cancel and create a new schedule to change time or audience")
 		}
+		was := d.StartAt
 		plan, err := r.planReschedule(ctx, tx, p, &d, widen)
 		if err != nil {
 			return err
@@ -435,6 +436,9 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		res = UpdateResult{Outcome: outcome, Beacon: d.beacon(p.BeaconID)}
 		if outcome == Written && plan.changed {
 			res.Rescheduled, res.Accepted = true, plan.accepted
+			if !was.Equal(d.StartAt) {
+				res.PreviousStartAt = was.UTC()
+			}
 		}
 		res.Widened = outcome == Written && plan.widened
 		return nil

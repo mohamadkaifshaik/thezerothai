@@ -683,7 +683,11 @@ func (s *service) notifyUpdated(ctx context.Context, res UpdateResult) {
 		return
 	}
 	b := res.Beacon
-	if err := s.d.Events.Updated(ctx, UpdateEvent{BeaconID: b.ID, OrganiserUID: b.OrganiserID, ParticipantUIDs: res.Accepted, At: b.UpdatedAt}); err != nil {
+	e := UpdateEvent{BeaconID: b.ID, OrganiserUID: b.OrganiserID, ParticipantUIDs: res.Accepted, At: b.UpdatedAt}
+	if !res.PreviousStartAt.IsZero() {
+		e.PreviousStartAt, e.StartAt = res.PreviousStartAt, b.StartAt
+	}
+	if err := s.d.Events.Updated(ctx, e); err != nil {
 		slog.WarnContext(ctx, "beacon_update_notices_failed", "beacon_hash", logger.HashUID(b.ID),
 			"err", logger.RedactErr(err, append([]string{b.ID, b.OrganiserID}, res.Accepted...)...).Error())
 	}

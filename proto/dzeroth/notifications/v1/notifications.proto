@@ -178,6 +178,10 @@ message Notification {
   // Subject community (the COMMUNITY_* types only; empty otherwise). Tapping opens the community
   // (CommunityService.GetCommunity).
   string community_id = 9;
+  // The beacon's start before and after the edit, both set when a BEACON_UPDATED edit moved it ("moved to 5:30 PM, it was
+  // 5:00 PM"). Unset for a change of duration or cost, for every other type, and on rows that predate the fields.
+  google.protobuf.Timestamp previous_start_at = 10;
+  google.protobuf.Timestamp start_at = 11;
 }
 
 message ListNotificationsRequest {

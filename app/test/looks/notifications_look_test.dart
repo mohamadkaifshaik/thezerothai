@@ -87,10 +87,16 @@ void main() {
       at(
         DateTime(2026, 9, 16, 11),
         notif(
-          'moved',
-          type: NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED,
-          beaconId: kBeaconIdB,
-        ),
+            'moved',
+            type: NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED,
+            beaconId: kBeaconIdB,
+          )
+          ..previousStartAt = ts.Timestamp.fromDateTime(
+            DateTime(2026, 9, 16, 17).toUtc(),
+          )
+          ..startAt = ts.Timestamp.fromDateTime(
+            DateTime(2026, 9, 16, 17, 30).toUtc(),
+          ),
       ),
       for (final (i, name) in [
         'Leela Thomas',

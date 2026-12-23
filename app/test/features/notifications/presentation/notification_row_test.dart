@@ -14,6 +14,9 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as ts;
+
 import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fixtures/notifications_fixtures.dart';
 
@@ -168,6 +171,56 @@ void main() {
         'Alice asked to join Sunrise walk, Happy to join., 5 minutes ago',
       );
       expect(find.text('Happy to join.'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a plan that moved says from when to when', (tester) async {
+      final handle = tester.ensureSemantics();
+      final now = DateTime(2026, 9, 16, 12);
+      Future<String> moved(DateTime from, DateTime to) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationRow(
+                notification:
+                    notif(
+                        'p',
+                        type: NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED,
+                      )
+                      ..clearCreatedAt()
+                      ..previousStartAt = ts.Timestamp.fromDateTime(
+                        from.toUtc(),
+                      )
+                      ..startAt = ts.Timestamp.fromDateTime(to.toUtc()),
+                unread: false,
+                now: now,
+                subject: NotificationSubject.plan(plan()),
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        return tester
+            .getSemantics(find.byType(NotificationRow))
+            .label
+            .replaceAll('\u202F', ' ');
+      }
+
+      expect(
+        await moved(DateTime(2026, 9, 16, 17), DateTime(2026, 9, 16, 17, 30)),
+        'Sunrise walk moved to 5:30 PM today, '
+        "It was 5:00 PM. You're going.",
+      );
+      expect(
+        await moved(DateTime(2026, 9, 16, 17), DateTime(2026, 9, 17, 9)),
+        'Sunrise walk moved to 9:00 AM tomorrow, '
+        "It was today, 5:00 PM. You're going.",
+      );
+      expect(
+        await moved(DateTime(2026, 9, 20, 17), DateTime(2026, 9, 27, 17)),
+        'Sunrise walk moved to Sun, Sep 27, 5:00 PM, '
+        "It was Sun, Sep 20, 5:00 PM. You're going.",
+      );
       handle.dispose();
     });
 

@@ -289,6 +289,9 @@ type Event struct {
 	BeaconID string
 	// CommunityID is the 19-digit community (the community types only; additive, wire v stays 1).
 	CommunityID string
+	// PreviousStartAt and StartAt say that a TypeBeaconUpdated moved the plan's start, and from when to when; both zero
+	// for a change of duration or cost and for every other type (additive, wire v stays 1). Never in a push.
+	PreviousStartAt, StartAt time.Time
 	// At is when the action committed (informational: createdAt is the handler's commit time).
 	At time.Time
 }
@@ -323,7 +326,10 @@ type Notification struct {
 	BeaconID string
 	// CommunityID is the subject community of a community-type row (empty otherwise).
 	CommunityID string
-	CreatedAt   time.Time
+	// PreviousStartAt and StartAt are the plan's start before and after the edit of a TypeBeaconUpdated row that moved it
+	// (both zero otherwise, and on rows written before the fields).
+	PreviousStartAt, StartAt time.Time
+	CreatedAt                time.Time
 	// Actors is read-time only (never stored): up to MaxShownActors visible actors of the row, newest first, hydrated
 	// live by List from the identity Directory. Empty on a row with no ActorIDs (a failed lookup fails the page).
 	Actors []LiveActor
