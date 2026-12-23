@@ -21,7 +21,6 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/inputs/character_counter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,12 +206,13 @@ void main() {
               expect(find.text('second reply'), findsOneWidget);
               expect(find.text('Post your reply'), findsOneWidget);
               expect(tester.takeException(), isNull);
-              // Phones: the bar's buttons (Reply comes with text); wider,
-              // Reply.
-              final control = size.width < 600
-                  ? find.byTooltip('Add emoji')
-                  : find.widgetWithText(AppPillButton, 'Reply');
-              expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
+              // Reply is there from the start on wide screens only.
+              final reply = find.widgetWithText(AppPillButton, 'Reply');
+              if (size.width < 600) {
+                expect(reply, findsNothing);
+              } else {
+                expect(tester.getSize(reply).height, greaterThanOrEqualTo(48));
+              }
             },
           );
         }
@@ -253,7 +253,7 @@ void main() {
 
     for (final width in const [360.0, 599.0]) {
       testWidgets(
-        'phones (${width.toInt()}) dock the reply row below the conversation',
+        'phones (${width.toInt()}) float the reply box over the end of the conversation',
         (tester) async {
           stubThread(
             () async => pb.GetThreadResponse(
@@ -280,43 +280,6 @@ void main() {
             ),
             findsNothing,
           );
-          // The photo viewer's bar: a rounded box with the 32 dp avatar,
-          // the field, then Photo, Emoji and Expand.
-          final bar = find.byKey(const ValueKey('thread-reply-bar'));
-          expect(
-            tester.getSize(bar).height,
-            greaterThanOrEqualTo(AppPhotoPanel.replyBarHeight),
-          );
-          final avatar = find.descendant(
-            of: bar,
-            matching: find.byType(AppAvatar),
-          );
-          expect(tester.getSize(avatar), const Size.square(32));
-          final field = tester.getRect(find.byType(TextField));
-          final photo = tester.getRect(find.byTooltip('Add photo'));
-          final emoji = tester.getRect(find.byTooltip('Add emoji'));
-          final expand = tester.getRect(find.byTooltip('Expand reply'));
-          expect(photo.left, greaterThanOrEqualTo(field.right));
-          expect(emoji.left, greaterThanOrEqualTo(photo.right));
-          expect(expand.left, greaterThanOrEqualTo(emoji.right));
-          expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
-
-          // Typing: they give way to the length ring and the compact Reply.
-          await tester.enterText(find.byType(TextField), 'hello');
-          await tester.pump();
-          expect(find.byTooltip('Expand reply'), findsNothing);
-          expect(replyButton(tester).compact, isTrue);
-          final ring = tester.getRect(find.byType(CharacterCounter));
-          final reply = tester.getRect(
-            find.widgetWithText(AppPillButton, 'Reply'),
-          );
-          expect(
-            ring.left,
-            greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).right),
-          );
-          expect(ring.right, lessThan(reply.left));
-          expect(ring.center.dy, closeTo(reply.center.dy, 0.01));
-          expect(tester.takeException(), isNull);
         },
       );
     }
@@ -607,57 +570,25 @@ void main() {
       ('Add emoji', 'emoji'),
       ('Expand reply', 'text'),
     ]) {
-      testWidgets("phones: the bar's $button opens the reply page ($start)", (
-        tester,
-      ) async {
-        await open(tester, features: const {'posts', 'replies', 'media'});
-        await tester.tap(find.byTooltip(button));
-        await tester.pumpAndSettle();
-        expect(find.text('reply page ${postId(1)} $start'), findsOneWidget);
-      });
+      testWidgets(
+        "phones: the open box's $button opens the reply page ($start)",
+        (tester) async {
+          await open(tester, features: const {'posts', 'replies', 'media'});
+          await tester.tap(find.byType(TextField));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip(button));
+          await tester.pumpAndSettle();
+          expect(find.text('reply page ${postId(1)} $start'), findsOneWidget);
+        },
+      );
     }
 
-    for (final brightness in Brightness.values) {
-      testWidgets('phones: the bar follows the ${brightness.name} theme, not '
-          "the viewer's black", (tester) async {
-        await open(tester, brightness: brightness);
-        final bar = find.byKey(const ValueKey('thread-reply-bar'));
-        final decoration =
-            tester.widget<DecoratedBox>(bar).decoration as BoxDecoration;
-        final scheme = Theme.of(tester.element(bar)).colorScheme;
-        expect(scheme.brightness, brightness);
-        expect(
-          decoration.color,
-          brightness == Brightness.light
-              ? AppPalette.white
-              : scheme.surfaceContainerHigh,
-        );
-        expect(decoration.color, isNot(AppPhotoPanel.replyBar));
-        expect(
-          (decoration.border! as Border).top.color,
-          brightness == Brightness.light
-              ? AppPostDetail.controlBorderLight
-              : scheme.outline,
-        );
-      });
-    }
-
-    testWidgets("phones: the empty bar is the viewer's 55 dp, its hint on one "
-        'line', (tester) async {
-      await open(tester, features: const {'posts', 'replies', 'media'});
-      final bar = find.byKey(const ValueKey('thread-reply-bar'));
-      expect(tester.getSize(bar).height, AppPhotoPanel.replyBarHeight);
-      final hint = tester.getSize(find.text('Post your reply')).height;
-      final line = tester.getSize(find.byType(EditableText)).height;
-      expect(hint, line);
-    });
-
-    testWidgets('phones: no Reply while empty (the bar offers Photo, Emoji '
-        'and Expand), an enabled one with text', (tester) async {
+    testWidgets('phones: no Reply at rest, an enabled one with text', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await open(tester);
       expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
-      expect(find.byTooltip('Expand reply'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'my reply');
       await tester.pump();
@@ -670,7 +601,7 @@ void main() {
       semantics.dispose();
     });
 
-    for (final (width, avatar) in const [(599.0, 32.0), (600.0, 48.0)]) {
+    for (final (width, avatar) in const [(599.0, 40.0), (600.0, 40.0)]) {
       testWidgets('at ${width.toInt()}dp the entry has a '
           '${avatar.toInt()} dp avatar column', (tester) async {
         await open(tester, size: Size(width, 844));
@@ -832,9 +763,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Sent: the field is empty, so the bar's buttons are back.
+      // Sent: the field is empty and the box is at rest again.
       expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
-      expect(find.byTooltip('Expand reply'), findsOneWidget);
+      expect(find.byTooltip('Expand reply'), findsNothing);
       handle.dispose();
     });
 

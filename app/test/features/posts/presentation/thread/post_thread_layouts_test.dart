@@ -115,13 +115,11 @@ void main() {
             tester.getTopLeft(_card(1)).dx,
         16,
       );
-      // Docked bottom reply bar sits outside the scroll view; empty, it
-      // offers Expand (Reply comes with text).
+      // The floating reply box sits outside the scroll view.
       expect(
         find.ancestor(of: extend, matching: find.byType(CustomScrollView)),
         findsNothing,
       );
-      expect(find.byTooltip('Expand reply'), findsOneWidget);
       for (final (label, x) in [('Bookmark', 248.5), ('Share', 326.0)]) {
         final action = find.descendant(
           of: _card(1),
