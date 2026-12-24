@@ -128,10 +128,14 @@ class MessageSearchPanel extends StatefulWidget {
     required this.onOpenHit,
     this.onOpenConversation,
     this.onOpenGroup,
+    this.initialQuery = '',
     this.debounce = const Duration(milliseconds: 250),
   });
 
   final String? conversationId;
+
+  /// Searched for at once.
+  final String initialQuery;
 
   /// Searches only this encrypted group ([conversationId] is null then).
   final String? groupId;
@@ -149,7 +153,9 @@ class MessageSearchPanel extends StatefulWidget {
 }
 
 class _MessageSearchPanelState extends State<MessageSearchPanel> {
-  final TextEditingController _text = TextEditingController();
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initialQuery,
+  );
   late final MessageSearchCubit _cubit;
 
   @override
@@ -166,6 +172,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
       groupId: widget.groupId,
       searchGroups: _groupSearch(context),
     );
+    if (widget.initialQuery.isNotEmpty) _cubit.setQuery(widget.initialQuery);
     // The vault leaving `ready` drops the decrypted hits at once.
     _device = context.read<EncryptionDevice?>();
     _device?.vaultStatus.addListener(_vaultChanged);
@@ -203,10 +210,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final gutter = phone
-        ? AppMessagesLayout.phoneGutter
-        : AppMessagesLayout.wideGutter;
+    const gutter = AppMessagesLayout.gutter;
     return BlocProvider<MessageSearchCubit>.value(
       value: _cubit,
       child: LayoutBuilder(

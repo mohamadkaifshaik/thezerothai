@@ -114,7 +114,7 @@ void main() {
   });
 
   testWidgets(
-    'shows bold name, relative time and snippet; the handle is spoken only',
+    'shows name, relative time and snippet; the handle is spoken only',
     (tester) async {
       await pumpRow(
         tester,
@@ -131,11 +131,11 @@ void main() {
       expect(find.byKey(ConversationRow.unreadDotKey), findsNothing);
       expect(find.byKey(ConversationRow.silentMarkerKey), findsNothing);
       final name = tester.widget<Text>(find.text('Peer a'));
-      expect(name.style?.fontWeight, FontWeight.w700);
+      expect(name.style?.fontWeight, FontWeight.w600);
     },
   );
 
-  testWidgets('the row is 74dp high with a 50dp avatar and no divider', (
+  testWidgets('the row is 72dp high with a 48dp avatar and no divider', (
     tester,
   ) async {
     await pumpRow(
@@ -146,13 +146,13 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byType(ConversationRow)).height, 74);
+    expect(tester.getSize(find.byType(ConversationRow)).height, 72);
     expect(find.byType(Divider), findsNothing);
-    expect(tester.getSize(find.byType(CircleAvatar).first), const Size(50, 50));
+    expect(tester.getSize(find.byType(CircleAvatar).first), const Size(48, 48));
   });
 
   testWidgets(
-    'unread: bold snippet, the count pill and "2 unread" when spoken',
+    'unread: bold name and snippet, the count pill and "2 unread" when spoken',
     (tester) async {
       final handle = tester.ensureSemantics();
       await pumpRow(
@@ -163,8 +163,10 @@ void main() {
         ),
       );
 
+      final name = tester.widget<Text>(find.text('Peer a'));
+      expect(name.style?.fontWeight, FontWeight.w800);
       final snippet = tester.widget<Text>(find.text('hello'));
-      expect(snippet.style?.fontWeight, FontWeight.w700);
+      expect(snippet.style?.fontWeight, FontWeight.w600);
       expect(find.byKey(ConversationRow.unreadDotKey), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(ConversationRow)),
@@ -228,7 +230,7 @@ void main() {
     );
 
     final snippet = tester.widget<Text>(find.text('hello'));
-    expect(snippet.style?.fontWeight, FontWeight.w500);
+    expect(snippet.style?.fontWeight, FontWeight.w400);
     expect(find.byKey(ConversationRow.unreadDotKey), findsNothing);
   });
 
@@ -340,59 +342,62 @@ void main() {
       });
     }
 
-    for (final phoneInbox in [false, true]) {
-      forEachThemeAndWidth('phoneInbox=$phoneInbox: a long name with the '
-          'tick gives way, the tick and time stay', (tester, env) async {
-        final long = ticked(subscriber: true);
-        long.peer.displayName =
-            'A very long display name that cannot possibly fit';
-        await pumpThemed(
-          tester,
-          ConversationRow(conversation: long, now: now, phoneInbox: phoneInbox),
-          brightness: env.brightness,
-          size: env.size,
-          textScale: env.textScale,
-        );
-        expect(tester.takeException(), isNull);
-        final tick = tester.getRect(find.byType(VerifiedBadge));
-        final name = tester.getRect(find.text(long.peer.displayName));
-        final time = tester.getRect(find.text(shortTime));
-        expect(tick.left, greaterThanOrEqualTo(name.right));
+    forEachThemeAndWidth('a long name wraps; the tick and time stay', (
+      tester,
+      env,
+    ) async {
+      final long = ticked(subscriber: true);
+      long.peer.displayName =
+          'A very long display name that cannot possibly fit';
+      await pumpThemed(
+        tester,
+        ConversationRow(conversation: long, now: now),
+        brightness: env.brightness,
+        size: env.size,
+        textScale: env.textScale,
+      );
+      expect(tester.takeException(), isNull);
+      final tick = tester.getRect(find.byType(VerifiedBadge));
+      final name = tester.getRect(find.text(long.peer.displayName));
+      final time = tester.getRect(find.text(shortTime));
+      expect(tick.left, greaterThanOrEqualTo(name.right));
+      // At large text the time stands under the name, which keeps its line.
+      if (env.textScale > 1.3) {
+        expect(time.top, greaterThanOrEqualTo(name.bottom));
+      } else {
         expect(tick.right, lessThanOrEqualTo(time.left));
-      }, textScales: kMatrixTextScalesLarge);
-    }
+      }
+    }, textScales: kMatrixTextScalesLarge);
 
-    testWidgets('the tick keeps the row at 74dp', (tester) async {
+    testWidgets('the tick keeps the row at 72dp', (tester) async {
       await pumpRow(
         tester,
         ConversationRow(conversation: ticked(brand: true), now: now),
       );
       expect(find.byType(VerifiedBadge), findsOneWidget);
-      expect(tester.getSize(find.byType(ConversationRow)).height, 74);
+      expect(tester.getSize(find.byType(ConversationRow)).height, 72);
     });
 
-    for (final phoneInbox in [false, true]) {
-      testWidgets('phoneInbox=$phoneInbox: the tick moves neither the name '
-          'nor the time', (tester) async {
-        Future<(Rect, Rect, double)> measure(pb.Conversation c) async {
-          await pumpRow(
-            tester,
-            ConversationRow(conversation: c, now: now, phoneInbox: phoneInbox),
-            width: 360,
-          );
-          return (
-            tester.getRect(find.text('Peer a')),
-            tester.getRect(find.text(shortTime)),
-            tester.getSize(find.byType(ConversationRow)).height,
-          );
-        }
+    testWidgets('the tick moves neither the name '
+        'nor the time', (tester) async {
+      Future<(Rect, Rect, double)> measure(pb.Conversation c) async {
+        await pumpRow(
+          tester,
+          ConversationRow(conversation: c, now: now),
+          width: 360,
+        );
+        return (
+          tester.getRect(find.text('Peer a')),
+          tester.getRect(find.text(shortTime)),
+          tester.getSize(find.byType(ConversationRow)).height,
+        );
+      }
 
-        final plain = await measure(ticked());
-        final withTick = await measure(ticked(subscriber: true));
-        expect(find.byType(VerifiedBadge), findsOneWidget);
-        expect(withTick, plain);
-      });
-    }
+      final plain = await measure(ticked());
+      final withTick = await measure(ticked(subscriber: true));
+      expect(find.byType(VerifiedBadge), findsOneWidget);
+      expect(withTick, plain);
+    });
 
     testWidgets('a tap on the tick opens its sheet; elsewhere the row still '
         'opens the conversation', (tester) async {

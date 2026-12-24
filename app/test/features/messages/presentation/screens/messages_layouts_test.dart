@@ -22,8 +22,7 @@ import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 // Messages from the dzeroth-mobile, tablet and desktop mocks: the inbox, the
 // first message and the conversation. One model and one set of actions; the
-// phone has the gradient New message button, the tablet and desktop the
-// raised one in the header; from 840 dp "Select a conversation" sits beside
+// header has the search and New message; from 840 dp "Pick a conversation" sits beside
 // the list.
 
 const _screenshots = bool.fromEnvironment('MESSAGES_SCREENSHOTS');
@@ -116,28 +115,17 @@ void main() {
         final avatar = tester.getRect(
           find.descendant(of: row, matching: find.byType(CircleAvatar)).first,
         );
-        expect(avatar.width, phone ? 52 : 50);
+        expect(avatar.width, 48);
         final time = tester.getRect(
           find.descendant(of: row, matching: find.byKey(InboxChatRow.timeKey)),
         );
         expect(time.right, greaterThan(tester.getRect(row).right - 24));
-        // New message: the gradient button on a phone, the header action on
-        // the wider layouts.
-        final newMessage = phone
-            ? find.byTooltip('New message')
-            : find.byUiTooltip('New message');
-        expect(newMessage, findsOneWidget);
-        expect(
-          find.ancestor(
-            of: newMessage,
-            matching: find.byType(FloatingActionButton),
-          ),
-          phone ? findsOneWidget : findsNothing,
-        );
-        // "Select a conversation": the detail beside the list from 840 dp
+        expect(find.byUiTooltip('New message'), findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        // "Pick a conversation": the detail beside the list from 840 dp
         // (tablet and desktop); the phone has none.
         expect(
-          find.text('Select a conversation'),
+          find.text('Pick a conversation'),
           size.width >= 840 ? findsOneWidget : findsNothing,
         );
         expect(tester.takeException(), isNull);
@@ -147,12 +135,7 @@ void main() {
         tester,
       ) async {
         final rig = await _open(tester, size, _Screen.inbox);
-        await tester.tap(
-          (phone
-                  ? find.byTooltip('New message')
-                  : find.byUiTooltip('New message'))
-              .first,
-        );
+        await tester.tap(find.byUiTooltip('New message'));
         await tester.pumpAndSettle();
         expect(rig.stack.last, AppRouter.messageNewPath);
         rig.appRouter.router.pop();

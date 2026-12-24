@@ -4,22 +4,23 @@ import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart'
     show kNewGroupTitle;
 import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_picture.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
-import 'package:dzeroth/features/messages/presentation/widgets/inbox_controls.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_filters.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fixtures/messages_tablet_fixtures.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../support/rigs/messaging_flow_rig.dart';
 import '../groups/fake_group_chats.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 
-/// Roadmap P1-6 (W3): the inbox has one control set at every width: the
-/// search field (people and groups by name, a button to search message text)
-/// and the All / Unread / Groups filter. Search and filter narrow the group
+/// The inbox at every width: a search in the header (people and groups by
+/// name, then the text of messages) and the filters. Search and filter narrow the group
 /// rows as they narrow the conversations.
 void main() {
   final trip = 'ab12' * 8;
@@ -36,7 +37,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     bool groups = true,
-    bool search = false,
+    bool messageSearch = false,
     bool directChats = true,
   }) async {
     final chats = FakeGroupChats()
@@ -49,7 +50,7 @@ void main() {
       flags: {
         ...kMessagesTabletFlags,
         if (groups) 'groups',
-        if (search) kFeatureMessageSearch,
+        if (messageSearch) kFeatureMessageSearch,
       },
     );
     await rig.pump(
@@ -64,9 +65,15 @@ void main() {
 
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
-  Finder controls() => find.byType(InboxControls);
-  Finder field() =>
-      find.descendant(of: controls(), matching: find.byType(TextField));
+  Finder controls() => find.byType(InboxFilters);
+  Finder field() => find.byType(TextField);
+  Future<void> search(WidgetTester tester, String text) async {
+    await tester.tap(find.byUiTooltip('Search people and groups'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field(), text);
+    await tester.pumpAndSettle();
+  }
+
   Finder chip(String label) => find.descendant(
     of: controls(),
     matching: find.widgetWithText(AppFilterPill, label),
@@ -81,10 +88,12 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
     group('$name (${size.width.toInt()} dp)', () {
-      testWidgets('the search field and all three filters', (tester) async {
+      testWidgets('the filters, with the search behind its button', (
+        tester,
+      ) async {
         await open(tester, size);
         expect(controls(), findsOneWidget);
-        expect(field(), findsOneWidget);
+        expect(field(), findsNothing);
         for (final label in ['All', 'Unread', 'Groups']) {
           expect(chip(label), findsOneWidget, reason: label);
         }
@@ -122,8 +131,7 @@ void main() {
 
       testWidgets('the search narrows groups by name', (tester) async {
         await open(tester, size);
-        await tester.enterText(field(), 'tri');
-        await tester.pumpAndSettle();
+        await search(tester, 'tri');
         expect(groupRow('Trip'), findsOneWidget);
         expect(groupRow('Team'), findsNothing);
         expect(peerRow(0), findsNothing);
@@ -133,21 +141,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(groupRow('Trip'), findsNothing);
         expect(find.text('No conversations found'), findsOneWidget);
+
+        // Closing it brings every chat back.
+        await tester.tap(find.byUiTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(field(), findsNothing);
+        expect(find.text('Messages'), findsWidgets);
+        expect(groupRow('Team'), findsOneWidget);
         await done(tester);
       });
 
-      testWidgets('with a query, the field offers message search', (
-        tester,
-      ) async {
-        await open(tester, size, search: true);
-        final searchMessages = find.descendant(
-          of: controls(),
-          matching: find.byTooltip(kMessageSearchHint),
-        );
-        expect(searchMessages, findsNothing);
-        await tester.enterText(field(), 'Peer');
+      testWidgets('from a name to the text of messages', (tester) async {
+        await open(tester, size, messageSearch: true);
+        final row = find.bySemanticsLabel('Search messages for “Peer”');
+        expect(row, findsNothing);
+        await search(tester, 'Peer');
+        await tester.tap(row);
         await tester.pumpAndSettle();
-        expect(searchMessages, findsOneWidget);
+        expect(find.byType(MessageSearchPanel), findsOneWidget);
+        expect(tester.widget<TextField>(field()).controller!.text, 'Peer');
         await done(tester);
       });
 
@@ -178,11 +190,25 @@ void main() {
         expect(group.height, greaterThanOrEqualTo(48));
         expect(group.width, peer.width);
         expect(group.left, peer.left);
-        Rect avatarOf(Finder row) => tester.getRect(
-          find.descendant(of: row, matching: find.byType(CircleAvatar)).first,
+        // The two faces of a group take the square of one photo.
+        expect(
+          tester
+              .getRect(
+                find.descendant(
+                  of: groupRow('Trip'),
+                  matching: find.byType(GroupPicture),
+                ),
+              )
+              .size,
+          tester
+              .getRect(
+                find.descendant(
+                  of: peerRow(0),
+                  matching: find.byType(CircleAvatar),
+                ),
+              )
+              .size,
         );
-        expect(avatarOf(groupRow('Trip')).size, avatarOf(peerRow(0)).size);
-        expect(avatarOf(groupRow('Trip')).left, avatarOf(peerRow(0)).left);
         final groupTime = find.descendant(
           of: groupRow('Trip'),
           matching: find.byKey(InboxChatRow.timeKey),

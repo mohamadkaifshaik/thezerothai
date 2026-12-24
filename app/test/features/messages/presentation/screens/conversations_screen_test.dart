@@ -27,6 +27,7 @@ import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
+
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {}
@@ -260,10 +261,9 @@ void main() {
       );
       await open(tester, size: const Size(390, 844));
       final search = find.byType(TextField);
-      expect(
-        tester.getSize(search),
-        const Size(358, AppSpacing.minTapTarget),
-      );
+      await tester.tap(find.byUiTooltip('Search people and groups'));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(search).height, AppSpacing.minTapTarget);
       await tester.tap(find.text('Unread'));
       await tester.pumpAndSettle();
       expect(find.text('first'), findsOneWidget);
@@ -432,39 +432,26 @@ void main() {
   });
 
   group('New message action', () {
-    ShellFabAction? offered(WidgetTester tester) =>
-        ShellFabScope.maybeOf(tester.element(find.byType(ConversationsScreen)))!
-            .actionAt('/');
-
-    testWidgets('the inbox offers no floating button until /messages/new '
-        'exists (W7-17)', (tester) async {
-      stub(cached: [conv('a', snippet: 'one')]);
-
-      await open(tester);
-
-      expect(offered(tester), isNull);
-    });
-
-    testWidgets("the inbox offers the shell's floating New message, which "
-        'calls the callback', (tester) async {
+    testWidgets('the phone has it in the header, once there is somewhere to '
+        'go', (tester) async {
       stub(cached: [conv('a', snippet: 'one')]);
       var taps = 0;
-
-      await open(tester, onNewMessage: () => taps++);
-
-      final action = offered(tester)!;
-      expect(action.tooltip, 'New message');
-      expect(action.icon, Icons.mail_outline);
-      action.onPressed();
+      await open(
+        tester,
+        size: const Size(390, 844),
+        onNewMessage: () => taps++,
+      );
+      await tester.tap(find.byUiTooltip('New message'));
       expect(taps, 1);
     });
 
     testWidgets('Requests offers none', (tester) async {
-      stub(cached: [conv('a', snippet: 'one')]);
-
+      stub(
+        folder: Folder.FOLDER_REQUESTS,
+        cached: [conv('a', snippet: 'one')],
+      );
       await open(tester, folder: Folder.FOLDER_REQUESTS, onNewMessage: () {});
-
-      expect(offered(tester), isNull);
+      expect(find.byUiTooltip('New message'), findsNothing);
     });
 
     testWidgets('wide + ui_shell: the shared round header action', (
@@ -489,7 +476,6 @@ void main() {
       await tester.tap(find.byUiTooltip('New message'));
       expect(taps, 1);
     });
-
   });
 
   group('states', () {

@@ -8,6 +8,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/messaging_feature_gate.dart';
+import '../inbox_items.dart' show InboxFilter;
 import 'conversations_cubit.dart';
 
 /// The inbox and the Requests folder, hoisted above every placement of the
@@ -64,6 +65,9 @@ class ConversationsSession {
   bool _disposed = false;
   final ValueNotifier<int> _revision = ValueNotifier(0);
 
+  /// The filter of the inbox, kept while the archive or a chat is open.
+  final ValueNotifier<InboxFilter> filter = ValueNotifier(InboxFilter.all);
+
   /// Ticks when the cubits were dropped: a placement listening to it reads
   /// [cubitFor] again.
   Listenable get changes => _revision;
@@ -109,6 +113,7 @@ class ConversationsSession {
   /// memory (the next account reads fresh, empty cubits).
   void reset() {
     if (_disposed) return;
+    filter.value = InboxFilter.all;
     if (_drop()) _notify();
   }
 
@@ -149,5 +154,6 @@ class ConversationsSession {
     _drop();
     _disposed = true;
     _revision.dispose();
+    filter.dispose();
   }
 }

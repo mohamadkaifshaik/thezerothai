@@ -56,18 +56,17 @@ class _RequestRowState extends State<RequestRow> {
       final accept = widget.onAccept;
       final delete = widget.onDelete;
       if (accept == null && delete == null) return row;
-      final gutter = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-          ? AppMessagesLayout.phoneGutter
-          : AppMessagesLayout.wideGutter;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           row,
           Padding(
-            padding: EdgeInsetsDirectional.only(
+            padding: const EdgeInsetsDirectional.only(
               start:
-                  gutter + AppMessagesLayout.avatar + AppMessagesLayout.rowGap,
-              end: gutter,
+                  AppMessagesLayout.gutter +
+                  AppMessagesLayout.avatar +
+                  AppMessagesLayout.rowGap,
+              end: AppMessagesLayout.gutter,
               bottom: AppSpacing.sm,
             ),
             child: Wrap(

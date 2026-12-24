@@ -278,15 +278,10 @@ abstract final class AppListsLayout {
 /// from [AppGradients].
 abstract final class AppMessagesLayout {
   // Inbox rows.
-  static const double phoneGutter = 20;
-  static const double wideGutter = 16;
-  static const double avatar = 50;
+  static const double gutter = 16;
+  static const double avatar = 48;
   static const double rowGap = 12;
-  static const double rowPaddingV = 12;
-
-  // The "Message requests" card: phone / tablet and desktop.
-
-  // The desktop side column's "Select a conversation" card.
+  static const double rowPaddingV = 10;
 
   // The thread header's avatar.
   static const double headerAvatar = 42;

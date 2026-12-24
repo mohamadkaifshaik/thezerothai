@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -17,7 +16,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
@@ -35,7 +33,6 @@ import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
-import '../../../shared/widgets/user/requests_entry_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -70,13 +67,14 @@ import 'widgets/request_row.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
-import 'widgets/inbox_controls.dart';
+import 'widgets/inbox_filters.dart';
 import '../../graph/presentation/bloc/common_ground_cubit.dart';
 import '../../graph/presentation/widgets/shared_with_line.dart';
 import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
-import '../../../core/widgets/shell/shell_fab.dart';
+import '../../../core/widgets/shell/shell_shortcuts.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 
 final _kAndroidPlayListingUri = Uri.parse(
   'https://play.google.com/store/apps/details?id=com.dzeroth.dzeroth',
@@ -217,7 +215,7 @@ class ConversationsScreen extends StatelessWidget {
 /// - [onOpenConversation] opens a row; null draws the rows without a tap.
 /// - [onOpenRequests] opens the Requests folder from the inbox's "Message
 ///   requests (N)" row; default `push('/messages/requests')`.
-/// - [onOpenArchive] opens the archive from the inbox's "Archived" row;
+/// - [onOpenArchive] opens the archive from the Archived filter;
 ///   default `push('/messages/archived')`.
 /// - [onBack] is the back of the Requests folder and the archive; default pop, or `go('/messages')`
 ///   with nothing to pop.
@@ -277,8 +275,16 @@ class _ConversationsViewState extends State<ConversationsList>
   /// The in-place message search (flag `message_search`) is open: it swaps
   /// the list for results. Never in the URL; the query dies with the panel.
   bool _searching = false;
+
+  /// The search by name is open: its field takes the header's place.
+  bool _finding = false;
   final _peopleSearch = TextEditingController();
-  InboxFilter _filter = InboxFilter.all;
+
+  /// The filter without the app's session (a screen test).
+  final _ownFilter = ValueNotifier(InboxFilter.all);
+  late final ValueNotifier<InboxFilter> _filters =
+      context.read<ConversationsSession?>()?.filter ?? _ownFilter;
+  InboxFilter get _filter => _isInbox ? _filters.value : InboxFilter.all;
 
   /// The groups of the inbox or the archive (flag `groups`), merged into the
   /// one list with the conversations. Null when groups are off.
@@ -304,6 +310,12 @@ class _ConversationsViewState extends State<ConversationsList>
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onScroll);
     if (_isRequests) _common = commonGroundOf(context);
+    // Another list of the inbox may choose it (the pane beside a chat).
+    _filters.addListener(_filterChanged);
+  }
+
+  void _filterChanged() {
+    if (_isInbox) setState(() {});
   }
 
   @override
@@ -378,7 +390,9 @@ class _ConversationsViewState extends State<ConversationsList>
 
   @override
   void dispose() {
+    _filters.removeListener(_filterChanged);
     _peopleSearch.dispose();
+    _ownFilter.dispose();
     final groups = _groups;
     if (groups != null) unawaited(groups.close());
     unawaited(_common?.close());
@@ -517,10 +531,32 @@ class _ConversationsViewState extends State<ConversationsList>
     }
   }
 
-  /// Whether the search action is offered: flag on, Inbox only. A missing
-  /// flag source (a screen test without onboarding) means off.
+  /// Whether the text of messages can be searched: flag on, not the requests.
+  /// A missing flag source (a screen test without onboarding) means off.
   bool _searchOn(BuildContext context) =>
-      _isInbox && _on(context, kFeatureMessageSearch);
+      !_isRequests && _on(context, kFeatureMessageSearch);
+
+  void _find(bool open) {
+    if (!open) _peopleSearch.clear();
+    setState(() => _finding = open);
+  }
+
+  /// The archive is a list of its own: its filter opens it, and every other
+  /// one leaves it.
+  void _choose(InboxFilter filter) {
+    if (filter == InboxFilter.archived) {
+      if (_isArchive) return;
+      final open = widget.onOpenArchive;
+      if (open != null) {
+        open();
+      } else {
+        unawaited(context.push<void>(AppRouter.messageArchivedPath));
+      }
+      return;
+    }
+    _filters.value = filter;
+    if (_isArchive) _back();
+  }
 
   void _openHit(MessageSearchHit hit) {
     final id = hit.conversation.id;
@@ -536,8 +572,7 @@ class _ConversationsViewState extends State<ConversationsList>
     final cubit = context.read<ConversationsCubit>();
     _syncGroups(context);
     final searchOn = _searchOn(context);
-    final phoneInbox =
-        _isInbox && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final query = _peopleSearch.text.trim();
     void openSearch() {
       FocusScope.of(context).unfocus();
       setState(() => _searching = true);
@@ -547,6 +582,7 @@ class _ConversationsViewState extends State<ConversationsList>
       return Scaffold(
         body: SafeArea(
           child: MessageSearchPanel(
+            initialQuery: _peopleSearch.text.trim(),
             onClose: () => setState(() => _searching = false),
             onOpenHit: _openHit,
             onOpenConversation: widget.onOpenConversation,
@@ -577,189 +613,144 @@ class _ConversationsViewState extends State<ConversationsList>
             listener: (context, _) => unawaited(_groups!.load()),
           ),
       ],
-      // The phone's floating button (the shell's) starts a new message.
-      child: ShellFab(
-        action: _isInbox && widget.canCompose && widget.onNewMessage != null
-            ? ShellFabAction(
-                tooltip: kNewMessageLabel,
-                icon: Icons.mail_outline,
-                dzIcon: DzIcons.mail,
-                onPressed: widget.onNewMessage!,
-              )
-            : null,
-        child: Scaffold(
-          backgroundColor:
-              phoneInbox && Theme.of(context).brightness == Brightness.light
-              ? AppPalette.pearl
-              : null,
-          body: LayoutBuilder(
-            builder: (context, constraints) {
-              final inset = ShellGeometry.readableInset(
-                context,
-                constraints.maxWidth,
-              );
-              return BlocBuilder<ConversationsCubit, ConversationsState>(
-                builder: (context, state) => _GroupsBuilder(
-                  cubit: _groups,
-                  builder: (context, groupState) {
-                    // Previews and the vault's word show only while access is
-                    // full or manage; with it lost, the cubit drops them too.
-                    return EncryptionAccessBuilder(
-                      builder: (context, access) {
-                        // Previews follow the vault: none unless it is ready.
-                        final showPreviews =
-                            (access == EncryptionAccess.full ||
-                                access == EncryptionAccess.manage) &&
-                            context
-                                    .read<EncryptionDevice?>()
-                                    ?.vaultStatus
-                                    .value ==
-                                VaultStatus.ready;
-                        if (!showPreviews &&
-                            (state.previews.isNotEmpty ||
-                                state.knownEncrypted.isNotEmpty)) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (!cubit.isClosed) cubit.accessChanged();
-                          });
-                        }
-                        return RefreshIndicator(
-                          onRefresh: () => _refresh(cubit),
-                          child: CustomScrollView(
-                            key: PageStorageKey<String>(
-                              'conversations-${widget.folder.value}',
-                            ),
-                            controller: _controller,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            slivers: [
-                              if (_isInbox)
-                                // The shared primary header at every width; the
-                                // phone composes from the floating button.
-                                AppTopBar.sliver(
-                                  style: AppTopBarStyle.primary,
-                                  title: 'Messages',
-                                  actions: [
-                                    if (widget.canCompose && !phoneInbox)
-                                      AppTopBarAction(
-                                        icon: Icons.mail_outline,
-                                        tooltip: kNewMessageLabel,
-                                        onPressed: widget.onNewMessage,
-                                      ),
-                                    const MessageSettingsAction(),
-                                  ],
-                                )
-                              else if (!_isInbox)
-                                _inset(
-                                  inset,
-                                  SliverToBoxAdapter(
-                                    child: AppBackHeader(
-                                      title: _isArchive
-                                          ? kArchivedChatsTitle
-                                          : 'Message requests',
-                                      onBack: _back,
-                                    ),
-                                  ),
-                                ),
-                              if (_isInbox)
-                                _inset(
-                                  inset,
-                                  SliverToBoxAdapter(
-                                    child: InboxControls(
-                                      controller: _peopleSearch,
-                                      filter: _filter,
-                                      onQueryChanged: (_) => setState(() {}),
-                                      onFilterChanged: (filter) =>
-                                          setState(() => _filter = filter),
-                                      onSearchMessages: searchOn
-                                          ? openSearch
-                                          : null,
-                                      groups: isFeatureEnabled(
-                                        context,
-                                        kFeatureGroups,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              if (state.notice != null)
-                                _inset(
-                                  inset,
-                                  SliverToBoxAdapter(
-                                    child: AppNoticeBanner(
-                                      message: conversationsNoticeMessage(
-                                        state.notice!,
-                                      ),
-                                      onRetry: noticeCanRetry(state.notice!)
-                                          ? cubit.refresh
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              // The encryption status line (INBOX only). Nothing is
-                              // added to the list without the encryption wiring.
-                              if (_isInbox &&
-                                  context.read<EncryptionStatusCubit?>() !=
-                                      null)
-                                _inset(
-                                  inset,
-                                  const SliverToBoxAdapter(
-                                    child: _InboxEncryptionBanner(),
-                                  ),
-                                ),
-                              if (_isInbox && (state.requestCount ?? 0) > 0)
-                                _inset(
-                                  inset,
-                                  SliverToBoxAdapter(
-                                    child: RequestsEntryRow(
-                                      icon: Icons.mark_email_unread_outlined,
-                                      title: 'Message requests',
-                                      count: formatCompactCount(
-                                        state.requestCount!,
-                                      ),
-                                      semanticsLabel:
-                                          'Message requests (${state.requestCount!})',
-                                      onTap:
-                                          widget.onOpenRequests ??
-                                          () => context.push(
-                                            AppRouter.messageRequestsPath,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              if (_isInbox &&
-                                  _on(context, kFeatureInboxOrganize))
-                                _inset(
-                                  inset,
-                                  SliverToBoxAdapter(
-                                    child: _ArchivedRow(
-                                      phoneInbox: phoneInbox,
-                                      count: _archivedCount(state, groupState),
-                                      onTap:
-                                          widget.onOpenArchive ??
-                                          () => context.push(
-                                            AppRouter.messageArchivedPath,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              ..._body(
-                                context,
-                                cubit,
-                                state,
-                                groupState,
-                                inset,
-                                showPreviews: showPreviews,
-                                phoneInbox: phoneInbox,
-                              ),
-                              const ShellBottomInsetSliver(),
-                            ],
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final inset = ShellGeometry.readableInset(
+              context,
+              constraints.maxWidth,
+            );
+            return BlocBuilder<ConversationsCubit, ConversationsState>(
+              builder: (context, state) => _GroupsBuilder(
+                cubit: _groups,
+                builder: (context, groupState) {
+                  // Previews and the vault's word show only while access is
+                  // full or manage; with it lost, the cubit drops them too.
+                  return EncryptionAccessBuilder(
+                    builder: (context, access) {
+                      // Previews follow the vault: none unless it is ready.
+                      final showPreviews =
+                          (access == EncryptionAccess.full ||
+                              access == EncryptionAccess.manage) &&
+                          context
+                                  .read<EncryptionDevice?>()
+                                  ?.vaultStatus
+                                  .value ==
+                              VaultStatus.ready;
+                      if (!showPreviews &&
+                          (state.previews.isNotEmpty ||
+                              state.knownEncrypted.isNotEmpty)) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!cubit.isClosed) cubit.accessChanged();
+                        });
+                      }
+                      return RefreshIndicator(
+                        onRefresh: () => _refresh(cubit),
+                        child: CustomScrollView(
+                          key: PageStorageKey<String>(
+                            'conversations-${widget.folder.value}',
                           ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              );
-            },
-          ),
+                          controller: _controller,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          slivers: [
+                            if (_isRequests)
+                              _inset(
+                                inset,
+                                SliverToBoxAdapter(
+                                  child: AppBackHeader(
+                                    title: 'Message requests',
+                                    onBack: _back,
+                                  ),
+                                ),
+                              )
+                            else ...[
+                              _header(),
+                              _inset(
+                                inset,
+                                SliverToBoxAdapter(
+                                  child: InboxFilters(
+                                    selected: _isArchive
+                                        ? InboxFilter.archived
+                                        : _filter,
+                                    onSelected: _choose,
+                                    groups: _groupsOn(context),
+                                    archived: _on(
+                                      context,
+                                      kFeatureInboxOrganize,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (searchOn && query.isNotEmpty)
+                                _inset(
+                                  inset,
+                                  SliverToBoxAdapter(
+                                    child: _SearchMessagesRow(
+                                      query: query,
+                                      onTap: openSearch,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            if (state.notice != null)
+                              _inset(
+                                inset,
+                                SliverToBoxAdapter(
+                                  child: AppNoticeBanner(
+                                    message: conversationsNoticeMessage(
+                                      state.notice!,
+                                    ),
+                                    onRetry: noticeCanRetry(state.notice!)
+                                        ? cubit.refresh
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            // The encryption status line (INBOX only). Nothing is
+                            // added to the list without the encryption wiring.
+                            if (_isInbox &&
+                                context.read<EncryptionStatusCubit?>() != null)
+                              _inset(
+                                inset,
+                                const SliverToBoxAdapter(
+                                  child: _InboxEncryptionBanner(),
+                                ),
+                              ),
+                            if (_isInbox &&
+                                !_finding &&
+                                _filter == InboxFilter.all &&
+                                (state.requestCount ?? 0) > 0)
+                              _inset(
+                                inset,
+                                SliverToBoxAdapter(
+                                  child: _RequestsRow(
+                                    count: state.requestCount!,
+                                    onTap:
+                                        widget.onOpenRequests ??
+                                        () => context.push(
+                                          AppRouter.messageRequestsPath,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ..._body(
+                              context,
+                              cubit,
+                              state,
+                              groupState,
+                              inset,
+                              showPreviews: showPreviews,
+                            ),
+                            const ShellBottomInsetSliver(),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            );
+          },
         ),
       ),
     );
@@ -773,6 +764,49 @@ class _ConversationsViewState extends State<ConversationsList>
         ? list
         : PageKeys(onKey: _onKey, child: list);
   }
+
+  /// Messages with its search and New message; while a name is searched, the
+  /// field.
+  Widget _header() => _finding
+      ? AppTopBar.sliver(
+          style: AppTopBarStyle.primary,
+          showAccountAvatar: false,
+          onBack: () => _find(false),
+          titleWidget: ShellSearchTarget(
+            child: AppSearchBox(
+              controller: _peopleSearch,
+              autofocus: true,
+              hint: 'Search people and groups',
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        )
+      : AppTopBar.sliver(
+          style: AppTopBarStyle.primary,
+          title: 'Messages',
+          actions: [
+            // The shell's `/` opens the search.
+            ShellSearchTarget(
+              onOpen: () => _find(true),
+              child: AppTopBarAction(
+                icon: Icons.search,
+                tooltip: 'Search people and groups',
+                onPressed: () => _find(true),
+              ),
+            ),
+            if (widget.canCompose)
+              AppTopBarAction(
+                icon: Icons.edit_outlined,
+                tooltip: kNewMessageLabel,
+                onPressed: widget.onNewMessage,
+              ),
+            // At large text on a phone the title needs its room; Settings
+            // has the same page.
+            if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
+                MediaQuery.textScalerOf(context).scale(1) <= 1.3)
+              const MessageSettingsAction(),
+          ],
+        );
 
   /// The rows as they were last drawn.
   List<InboxItem> _rows = const [];
@@ -813,20 +847,6 @@ class _ConversationsViewState extends State<ConversationsList>
     sliver: AppMainColumnBleed(bleed: inset, child: sliver),
   );
 
-  /// Archived chats and groups: the server's counts, never fewer than the ones
-  /// loaded.
-  int _archivedCount(ConversationsState state, GroupListState groups) =>
-      math.max(
-        state.archivedCount,
-        state.conversations.where((c) => c.settings.archived).length,
-      ) +
-      (_groups == null
-          ? 0
-          : math.max(
-              groups.archivedCount,
-              groups.groups.where((g) => g.settings.archived).length,
-            ));
-
   List<Widget> _body(
     BuildContext context,
     ConversationsCubit cubit,
@@ -834,15 +854,12 @@ class _ConversationsViewState extends State<ConversationsList>
     GroupListState groups,
     double inset, {
     required bool showPreviews,
-    required bool phoneInbox,
   }) {
     final query = _peopleSearch.text.trim().toLowerCase();
     final filtering =
-        _isInbox && (_filter != InboxFilter.all || query.isNotEmpty);
+        !_isRequests && (_filter != InboxFilter.all || query.isNotEmpty);
     final groupsOn = _groups != null;
-    final organized =
-        !_isRequests &&
-        _on(context, kFeatureInboxOrganize);
+    final organized = !_isRequests && _on(context, kFeatureInboxOrganize);
     // What is in the other list (the archive, or the inbox) is not here.
     bool here(pb.ChatSettings s) => !organized || s.archived == _isArchive;
     final hasChats = state.conversations.any((c) => here(c.settings));
@@ -914,9 +931,7 @@ class _ConversationsViewState extends State<ConversationsList>
         child = const AppEmptyView(
           icon: Icons.archive_outlined,
           title: 'No archived chats',
-          subtitle:
-              'Chats you archive wait here. A new message brings one back to '
-              'the inbox, unless you muted it.',
+          subtitle: 'Chats you archive wait here. $kArchivedChatsNote',
         );
       } else {
         child = const AppEmptyView(
@@ -973,7 +988,7 @@ class _ConversationsViewState extends State<ConversationsList>
     String? nameOf(String userId) =>
         chats?.knownName(userId) ?? peerNames[userId];
     return [
-      if (_isRequests)
+      if (_isRequests || _isArchive)
         _inset(
           inset,
           SliverToBoxAdapter(
@@ -985,7 +1000,7 @@ class _ConversationsViewState extends State<ConversationsList>
                 AppSpacing.xs,
               ),
               child: Text(
-                kRequestsUnseenText,
+                _isArchive ? kArchivedChatsNote : kRequestsUnseenText,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -1031,7 +1046,7 @@ class _ConversationsViewState extends State<ConversationsList>
           role: SemanticsRole.list,
           label: switch (widget.folder) {
             Folder.FOLDER_REQUESTS => 'Message requests',
-            Folder.FOLDER_ARCHIVED => kArchivedChatsTitle,
+            Folder.FOLDER_ARCHIVED => 'Archived conversations',
             _ => 'Conversations',
           },
           sliver: SliverList.builder(
@@ -1050,7 +1065,6 @@ class _ConversationsViewState extends State<ConversationsList>
               }) => ConversationRow(
                 conversation: conversation,
                 now: _now,
-                phoneInbox: phoneInbox,
                 selected: conversation.id == widget.selectedId,
                 preview: showPreviews ? state.previews[conversation.id] : null,
                 knownEncrypted:
@@ -1085,7 +1099,6 @@ class _ConversationsViewState extends State<ConversationsList>
                   // ready, access full or manage), as for chats.
                   local: showPreviews ? groups.previews[group.id] : null,
                   nameOf: nameOf,
-                  phoneInbox: phoneInbox,
                   selected: group.id == widget.selectedGroupId,
                   menu: menu,
                   onTap: () => openGroup(group.id),
@@ -1212,64 +1225,121 @@ class _InboxEncryptionBanner extends StatelessWidget {
   );
 }
 
-/// The archive's name, on its row in the inbox and as its title.
-const kArchivedChatsTitle = 'Archived';
+/// Over the archived chats: when one comes back.
+const kArchivedChatsNote =
+    'A new message brings a chat back to the inbox, unless you muted it.';
 
-/// The "Archived" row above the inbox: nothing while nothing is archived.
-class _ArchivedRow extends StatelessWidget {
-  const _ArchivedRow({
-    required this.count,
-    required this.onTap,
-    required this.phoneInbox,
-  });
+/// The way to the message requests: one quiet row over the chats.
+class _RequestsRow extends StatelessWidget {
+  const _RequestsRow({required this.count, required this.onTap});
 
   final int count;
   final VoidCallback onTap;
-  final bool phoneInbox;
+
+  @override
+  Widget build(BuildContext context) => _QuietRow(
+    icon: Icons.person_add_alt,
+    title: 'Message requests',
+    count: formatCompactCount(count),
+    semanticsLabel: 'Message requests ($count)',
+    onTap: onTap,
+  );
+}
+
+/// From a name to the messages: [query] searched in what was said.
+class _SearchMessagesRow extends StatelessWidget {
+  const _SearchMessagesRow({required this.query, required this.onTap});
+
+  final String query;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _QuietRow(
+    icon: Icons.manage_search,
+    title: 'Search messages for “$query”',
+    onTap: onTap,
+  );
+}
+
+class _QuietRow extends StatelessWidget {
+  const _QuietRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.count,
+    this.semanticsLabel,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? count;
+  final String? semanticsLabel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    if (count == 0) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final gutter = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-        ? AppMessagesLayout.phoneGutter
-        : AppMessagesLayout.wideGutter;
-    return Semantics(
-      button: true,
-      label: '$kArchivedChatsTitle ($count)',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
+    final accent = context.appColors.accentText;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppMessagesLayout.gutter,
+        0,
+        AppMessagesLayout.gutter,
+        6,
+      ),
+      child: Semantics(
+        button: true,
+        label: semanticsLabel ?? title,
+        excludeSemantics: true,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: phoneInbox ? 16 : gutter),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: phoneInbox ? 52 : AppMessagesLayout.avatar,
-                  child: Icon(
-                    Icons.archive_outlined,
-                    size: AppIconSize.md,
-                    color: colors.onSurfaceVariant,
-                  ),
+        child: Material(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTapTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: AppSpacing.sm,
                 ),
-                SizedBox(width: phoneInbox ? 14 : AppMessagesLayout.rowGap),
-                Expanded(
-                  child: Text(
-                    kArchivedChatsTitle,
-                    style: theme.textTheme.titleSmall,
-                  ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: AppIconSize.md, color: accent),
+                    const SizedBox(width: AppSpacing.smd),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (count case final count?) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        count,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: AppSpacing.sm),
+                    Icon(
+                      Icons.chevron_right,
+                      size: AppIconSize.action,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
                 ),
-                Text(
-                  '$count',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

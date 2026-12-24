@@ -94,11 +94,13 @@ bool shellKeyboardCanAnswer(BuildContext context) {
 }
 
 /// A search field that the shell's `/` focuses while it is on screen: the
-/// first text field inside [child] takes the focus.
+/// first text field inside [child] takes the focus. A page whose search opens
+/// from a button passes [onOpen], called while no field is there.
 class ShellSearchTarget extends StatefulWidget {
-  const ShellSearchTarget({super.key, required this.child});
+  const ShellSearchTarget({super.key, required this.child, this.onOpen});
 
   final Widget child;
+  final VoidCallback? onOpen;
 
   @override
   State<ShellSearchTarget> createState() => _ShellSearchTargetState();
@@ -127,6 +129,12 @@ class _ShellSearchTargetState extends State<ShellSearchTarget> {
     if (signal == null || signal.claimed || !mounted) return;
     if (!shellKeyboardCanAnswer(context)) return;
     final field = _firstField(context);
+    final open = widget.onOpen;
+    if (field == null && open != null) {
+      signal.claim();
+      open();
+      return;
+    }
     if (field == null || !field.focusNode.canRequestFocus) return;
     signal.claim();
     field.focusNode.requestFocus();
@@ -301,13 +309,12 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ShellKeyboardScope(
-        search: _search,
-        feed: _feed,
-        top: _top,
-        child: widget.child,
-      );
+  Widget build(BuildContext context) => ShellKeyboardScope(
+    search: _search,
+    feed: _feed,
+    top: _top,
+    child: widget.child,
+  );
 }
 
 /// The `?` list of the shell's shortcuts.
@@ -340,7 +347,11 @@ Future<void> showKeyboardShortcutsHelp(
         children: [for (final (keys, what) in rows) _HelpRow(keys, what)],
       ),
       actions: [
-        AppPillButton(label: 'Close', variant: AppButtonVariant.text, onPressed: () => Navigator.of(dialogContext).pop(),),
+        AppPillButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(dialogContext).pop(),
+        ),
       ],
     ),
   );
