@@ -372,6 +372,33 @@ extension type GraphServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
+  /// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
+  /// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
+  /// not open (missing, not active, a block either way), so the answer never tells the two apart.
+  /// Only what the caller could already see: a plan needs both to be in it, a protected account the caller does not
+  /// follow gives no followed_by. A source that fails, or whose feature is off, leaves its part empty.
+  /// Reads, whatever the number of people: the caller's graph (cached), next 5 plans and newest 5 communities, one query
+  /// of each among the people (30 at a time, billed as its matches, minimum 1), at most 20 followed_by queries of 3 (one
+  /// of 30 for a single person) and, for hosting, one query of up to 50 plans per 15 people.
+  /// Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+  Future<dzerothgraphv1graph.ListCommonGroundResponse> listCommonGround(
+    dzerothgraphv1graph.ListCommonGroundRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.GraphService.listCommonGround,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
   /// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
   /// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,

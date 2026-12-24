@@ -551,6 +551,9 @@ type Repo interface {
 	// ListHosted runs HostedQuery (reads = docs returned, minimum 1), upcoming by end, past newest first; community and
 	// hidden beacons are returned.
 	ListHosted(ctx context.Context, q HostedQuery) ([]Beacon, error)
+	// ListHostedAmong and ParticipantStates are the two queries of ListCommonGround (repo_common.go).
+	ListHostedAmong(ctx context.Context, uids []string, now time.Time, limit int) ([]Beacon, error)
+	ParticipantStates(ctx context.Context, beaconID string, uids []string) (map[string]string, error)
 	// HostedCount is how many counted beacons uid has, live ones included (1 read).
 	HostedCount(ctx context.Context, uid string) (int64, error)
 	// Saved is uid's saved plans: the end of each by its beacon id (1 read).

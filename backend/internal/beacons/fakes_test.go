@@ -3,6 +3,7 @@ package beacons
 import (
 	"context"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -84,6 +85,9 @@ type fakeHosted struct {
 	hostedN  int64
 	hqueries []HostedQuery
 	hreads   int
+	// ListCommonGround's queries.
+	among      [][]string
+	stateReads []string
 }
 
 // Saved plans: saved is the list of whoever asks, saves the writes.
@@ -115,6 +119,33 @@ func (f *fakeRepo) ListHosted(_ context.Context, q HostedQuery) ([]Beacon, error
 	defer f.mu.Unlock()
 	f.hqueries = append(f.hqueries, q)
 	return append([]Beacon(nil), f.hosted...), f.err
+}
+
+// ListHostedAmong answers from hosted, ParticipantStates from participants, as Firestore would.
+func (f *fakeRepo) ListHostedAmong(_ context.Context, uids []string, now time.Time, limit int) ([]Beacon, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.among = append(f.among, slices.Clone(uids))
+	var out []Beacon
+	for _, b := range f.hosted {
+		if slices.Contains(uids, b.OrganiserID) && b.EndAt.After(now) && len(out) < limit {
+			out = append(out, b)
+		}
+	}
+	return out, f.err
+}
+
+func (f *fakeRepo) ParticipantStates(_ context.Context, beaconID string, uids []string) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stateReads = append(f.stateReads, beaconID)
+	out := map[string]string{}
+	for _, uid := range uids {
+		if p, ok := f.participants[f.pkey(beaconID, uid)]; ok {
+			out[uid] = p.State
+		}
+	}
+	return out, f.err
 }
 
 func (f *fakeRepo) HostedCount(context.Context, string) (int64, error) {

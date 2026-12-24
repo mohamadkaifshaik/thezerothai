@@ -156,9 +156,9 @@ func (r *FirestoreRepo) FollowEdgeExists(ctx context.Context, followerUID, follo
 	return false, fmt.Errorf("graph: get follow edge: %w", err)
 }
 
-// ListEdgesToAmong implements Repo: the follows edges into followeeUID made by any of followerUIDs (1 to 30, the
+// ListEdgesToAmong implements Repo: at most limit follows edges into followeeUID made by any of followerUIDs (1 to 30, the
 // Firestore `in` limit). One query (followeeId == followee AND followerId in [...]); billed as its matches, minimum 1.
-func (r *FirestoreRepo) ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string) ([]Edge, error) {
+func (r *FirestoreRepo) ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string, limit int) ([]Edge, error) {
 	if len(followerUIDs) == 0 {
 		return nil, nil
 	}
@@ -168,6 +168,6 @@ func (r *FirestoreRepo) ListEdgesToAmong(ctx context.Context, followeeUID string
 	query := r.client.Collection(followsCollection).
 		Where("followeeId", "==", followeeUID).
 		Where("followerId", "in", followerUIDs).
-		Limit(len(followerUIDs))
+		Limit(min(max(limit, 1), len(followerUIDs)))
 	return runEdgeQuery(ctx, query, "list edges among")
 }

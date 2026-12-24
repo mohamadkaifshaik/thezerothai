@@ -25,6 +25,9 @@ func TestProfileGraphBuckets_AreSeparateAndUnexempt(t *testing.T) {
 	if sug == likes || sug == rel || likes == rel {
 		t.Error("the three W3 RPCs must each have their own limiter instance")
 	}
+	if rl.PerProcedure[graphv1connect.GraphServiceListCommonGroundProcedure] != rel {
+		t.Error("ListCommonGround must share GetProfileRelationship's limiter")
+	}
 	for _, p := range []string{w3SuggestionsProc, w3LikesListProc, w3RelationProc} {
 		if rl.PerProcedure[p] == rl.Default {
 			t.Errorf("%s must not share the default bucket", p)

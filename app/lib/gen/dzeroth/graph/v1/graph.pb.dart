@@ -2440,6 +2440,424 @@ class ListMutedUsersResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class ListCommonGroundRequest extends $pb.GeneratedMessage {
+  factory ListCommonGroundRequest({
+    $core.Iterable<$core.String>? userIds,
+    $core.bool? includeHosting,
+  }) {
+    final result = ListCommonGroundRequest._();
+    if (userIds != null) result.userIds.addAll(userIds);
+    if (includeHosting != null) result.includeHosting = includeHosting;
+    return result;
+  }
+
+  ListCommonGroundRequest._();
+
+  factory ListCommonGroundRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommonGroundRequest()..mergeFromBuffer(data, registry);
+  factory ListCommonGroundRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommonGroundRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCommonGroundRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListCommonGroundRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'userIds')
+    ..aOB(2, _omitFieldNames ? '' : 'includeHosting')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommonGroundRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommonGroundRequest copyWith(
+          void Function(ListCommonGroundRequest) updates) =>
+      super.copyWith((message) => updates(message as ListCommonGroundRequest))
+          as ListCommonGroundRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCommonGroundRequest() / ListCommonGroundRequest.new instead')
+  static ListCommonGroundRequest create() => ListCommonGroundRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListCommonGroundRequest._();
+  @$core.override
+  ListCommonGroundRequest createEmptyInstance() => ListCommonGroundRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCommonGroundRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCommonGroundRequest>(
+          ListCommonGroundRequest.$_createMessage);
+  static ListCommonGroundRequest? _defaultInstance;
+
+  /// 1-50 user ids. The caller's own is ignored.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get userIds => $_getList(0);
+
+  /// Also say which plan each of them hosts next (public ones, within 7 days).
+  @$pb.TagNumber(2)
+  $core.bool get includeHosting => $_getBF(1);
+  @$pb.TagNumber(2)
+  set includeHosting($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIncludeHosting() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIncludeHosting() => $_clearField(2);
+}
+
+class ListCommonGroundResponse extends $pb.GeneratedMessage {
+  factory ListCommonGroundResponse({
+    $core.Iterable<CommonGround>? people,
+  }) {
+    final result = ListCommonGroundResponse._();
+    if (people != null) result.people.addAll(people);
+    return result;
+  }
+
+  ListCommonGroundResponse._();
+
+  factory ListCommonGroundResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommonGroundResponse()..mergeFromBuffer(data, registry);
+  factory ListCommonGroundResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCommonGroundResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCommonGroundResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListCommonGroundResponse.$_createMessage)
+    ..pPM<CommonGround>(1, _omitFieldNames ? '' : 'people',
+        subBuilder: CommonGround.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommonGroundResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCommonGroundResponse copyWith(
+          void Function(ListCommonGroundResponse) updates) =>
+      super.copyWith((message) => updates(message as ListCommonGroundResponse))
+          as ListCommonGroundResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCommonGroundResponse() / ListCommonGroundResponse.new instead')
+  static ListCommonGroundResponse create() => ListCommonGroundResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListCommonGroundResponse._();
+  @$core.override
+  ListCommonGroundResponse createEmptyInstance() =>
+      ListCommonGroundResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCommonGroundResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCommonGroundResponse>(
+          ListCommonGroundResponse.$_createMessage);
+  static ListCommonGroundResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<CommonGround> get people => $_getList(0);
+}
+
+class CommonGround extends $pb.GeneratedMessage {
+  factory CommonGround({
+    $core.String? userId,
+    CommonPlan? plan,
+    CommonCommunity? community,
+    $core.Iterable<$0.AuthorSnapshot>? followedBy,
+    $core.int? followedByCount,
+    CommonPlan? hosting,
+  }) {
+    final result = CommonGround._();
+    if (userId != null) result.userId = userId;
+    if (plan != null) result.plan = plan;
+    if (community != null) result.community = community;
+    if (followedBy != null) result.followedBy.addAll(followedBy);
+    if (followedByCount != null) result.followedByCount = followedByCount;
+    if (hosting != null) result.hosting = hosting;
+    return result;
+  }
+
+  CommonGround._();
+
+  factory CommonGround.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonGround()..mergeFromBuffer(data, registry);
+  factory CommonGround.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonGround()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommonGround',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: CommonGround.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userId')
+    ..aOM<CommonPlan>(2, _omitFieldNames ? '' : 'plan',
+        subBuilder: CommonPlan.$_createMessage)
+    ..aOM<CommonCommunity>(3, _omitFieldNames ? '' : 'community',
+        subBuilder: CommonCommunity.$_createMessage)
+    ..pPM<$0.AuthorSnapshot>(4, _omitFieldNames ? '' : 'followedBy',
+        subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aI(5, _omitFieldNames ? '' : 'followedByCount')
+    ..aOM<CommonPlan>(6, _omitFieldNames ? '' : 'hosting',
+        subBuilder: CommonPlan.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonGround clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonGround copyWith(void Function(CommonGround) updates) =>
+      super.copyWith((message) => updates(message as CommonGround))
+          as CommonGround;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommonGround() / CommonGround.new instead')
+  static CommonGround create() => CommonGround._();
+  static $pb.GeneratedMessage $_createMessage() => CommonGround._();
+  @$core.override
+  CommonGround createEmptyInstance() => CommonGround._();
+  @$core.pragma('dart2js:noInline')
+  static CommonGround getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommonGround>(
+          CommonGround.$_createMessage);
+  static CommonGround? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get userId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  /// The next plan both are in, or one of the caller's own that they asked to join.
+  @$pb.TagNumber(2)
+  CommonPlan get plan => $_getN(1);
+  @$pb.TagNumber(2)
+  set plan(CommonPlan value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPlan() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPlan() => $_clearField(2);
+  @$pb.TagNumber(2)
+  CommonPlan ensurePlan() => $_ensure(1);
+
+  /// The newest of the caller's communities they are in too.
+  @$pb.TagNumber(3)
+  CommonCommunity get community => $_getN(2);
+  @$pb.TagNumber(3)
+  set community(CommonCommunity value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCommunity() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCommunity() => $_clearField(3);
+  @$pb.TagNumber(3)
+  CommonCommunity ensureCommunity() => $_ensure(2);
+
+  /// People the caller follows who follow them, the caller's newest follows first; at most 3.
+  @$pb.TagNumber(4)
+  $pb.PbList<$0.AuthorSnapshot> get followedBy => $_getList(3);
+
+  /// How many of those there are, at least: it looks at the caller's newest 30 follows, and stops at 3 when several
+  /// people are asked about. For those the caller shares a plan or a community with it is then left out.
+  @$pb.TagNumber(5)
+  $core.int get followedByCount => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set followedByCount($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFollowedByCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFollowedByCount() => $_clearField(5);
+
+  /// The public plan they host next. Only with include_hosting.
+  @$pb.TagNumber(6)
+  CommonPlan get hosting => $_getN(5);
+  @$pb.TagNumber(6)
+  set hosting(CommonPlan value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHosting() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHosting() => $_clearField(6);
+  @$pb.TagNumber(6)
+  CommonPlan ensureHosting() => $_ensure(5);
+}
+
+class CommonPlan extends $pb.GeneratedMessage {
+  factory CommonPlan({
+    $core.String? beaconId,
+    $core.String? title,
+    $1.Timestamp? startAt,
+    $core.bool? asked,
+  }) {
+    final result = CommonPlan._();
+    if (beaconId != null) result.beaconId = beaconId;
+    if (title != null) result.title = title;
+    if (startAt != null) result.startAt = startAt;
+    if (asked != null) result.asked = asked;
+    return result;
+  }
+
+  CommonPlan._();
+
+  factory CommonPlan.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonPlan()..mergeFromBuffer(data, registry);
+  factory CommonPlan.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonPlan()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommonPlan',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: CommonPlan.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'beaconId')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'startAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'asked')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonPlan clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonPlan copyWith(void Function(CommonPlan) updates) =>
+      super.copyWith((message) => updates(message as CommonPlan)) as CommonPlan;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommonPlan() / CommonPlan.new instead')
+  static CommonPlan create() => CommonPlan._();
+  static $pb.GeneratedMessage $_createMessage() => CommonPlan._();
+  @$core.override
+  CommonPlan createEmptyInstance() => CommonPlan._();
+  @$core.pragma('dart2js:noInline')
+  static CommonPlan getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CommonPlan>(CommonPlan.$_createMessage);
+  static CommonPlan? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get beaconId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set beaconId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBeaconId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBeaconId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $1.Timestamp get startAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set startAt($1.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStartAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStartAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $1.Timestamp ensureStartAt() => $_ensure(2);
+
+  /// They asked to join it and the caller, its organiser, has not answered.
+  @$pb.TagNumber(4)
+  $core.bool get asked => $_getBF(3);
+  @$pb.TagNumber(4)
+  set asked($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAsked() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAsked() => $_clearField(4);
+}
+
+class CommonCommunity extends $pb.GeneratedMessage {
+  factory CommonCommunity({
+    $core.String? communityId,
+    $core.String? name,
+  }) {
+    final result = CommonCommunity._();
+    if (communityId != null) result.communityId = communityId;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  CommonCommunity._();
+
+  factory CommonCommunity.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonCommunity()..mergeFromBuffer(data, registry);
+  factory CommonCommunity.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommonCommunity()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommonCommunity',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: CommonCommunity.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'communityId')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonCommunity clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommonCommunity copyWith(void Function(CommonCommunity) updates) =>
+      super.copyWith((message) => updates(message as CommonCommunity))
+          as CommonCommunity;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommonCommunity() / CommonCommunity.new instead')
+  static CommonCommunity create() => CommonCommunity._();
+  static $pb.GeneratedMessage $_createMessage() => CommonCommunity._();
+  @$core.override
+  CommonCommunity createEmptyInstance() => CommonCommunity._();
+  @$core.pragma('dart2js:noInline')
+  static CommonCommunity getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommonCommunity>(
+          CommonCommunity.$_createMessage);
+  static CommonCommunity? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get communityId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set communityId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunityId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunityId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+}
+
 class GraphServiceApi {
   final $pb.RpcClient _client;
 
@@ -2640,6 +3058,21 @@ class GraphServiceApi {
           $pb.ClientContext? ctx, ListMutualsRequest request) =>
       _client.invoke<ListMutualsResponse>(
           ctx, 'GraphService', 'ListMutuals', request, ListMutualsResponse());
+
+  /// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
+  /// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
+  /// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
+  /// not open (missing, not active, a block either way), so the answer never tells the two apart.
+  /// Only what the caller could already see: a plan needs both to be in it, a protected account the caller does not
+  /// follow gives no followed_by. A source that fails, or whose feature is off, leaves its part empty.
+  /// Reads, whatever the number of people: the caller's graph (cached), next 5 plans and newest 5 communities, one query
+  /// of each among the people (30 at a time, billed as its matches, minimum 1), at most 20 followed_by queries of 3 (one
+  /// of 30 for a single person) and, for hosting, one query of up to 50 plans per 15 people.
+  /// Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+  $async.Future<ListCommonGroundResponse> listCommonGround(
+          $pb.ClientContext? ctx, ListCommonGroundRequest request) =>
+      _client.invoke<ListCommonGroundResponse>(ctx, 'GraphService',
+          'ListCommonGround', request, ListCommonGroundResponse());
 
   /// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
   /// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row

@@ -266,6 +266,42 @@ func (s *Server) RespondToFollowRequest(ctx context.Context, req *connect.Reques
 	})
 }
 
+// ListCommonGround is behind FEATURE_GRAPH; the logic is in common_ground.go.
+func (s *Server) ListCommonGround(ctx context.Context, req *connect.Request[graphv1.ListCommonGroundRequest]) (*connect.Response[graphv1.ListCommonGroundResponse], error) {
+	return respond(ctx, func(uid string) (*graphv1.ListCommonGroundResponse, error) {
+		rows, err := s.svc.ListCommonGround(ctx, uid, req.Msg.GetUserIds(), req.Msg.GetIncludeHosting())
+		if err != nil {
+			return nil, err
+		}
+		out := &graphv1.ListCommonGroundResponse{People: make([]*graphv1.CommonGround, len(rows))}
+		for i, r := range rows {
+			out.People[i] = toProtoCommonGround(r)
+		}
+		return out, nil
+	})
+}
+
+func toProtoCommonGround(r CommonGround) *graphv1.CommonGround {
+	out := &graphv1.CommonGround{
+		UserId: r.UserID, Plan: toProtoCommonPlan(r.Plan), Hosting: toProtoCommonPlan(r.Hosting),
+		FollowedByCount: int32(r.FollowedByCount), //nolint:gosec // at most 30
+	}
+	if c := r.Community; c != nil {
+		out.Community = &graphv1.CommonCommunity{CommunityId: c.ID, Name: c.Name}
+	}
+	for _, p := range r.FollowedBy {
+		out.FollowedBy = append(out.FollowedBy, toProtoAuthorSnapshot(p))
+	}
+	return out
+}
+
+func toProtoCommonPlan(p *CommonPlan) *graphv1.CommonPlan {
+	if p == nil {
+		return nil
+	}
+	return &graphv1.CommonPlan{BeaconId: p.BeaconID, Title: p.Title, StartAt: timestamppb.New(p.StartAt), Asked: p.Asked}
+}
+
 // GetProfileRelationship is behind FEATURE_GRAPH like every GraphService RPC; the logic is in
 // relationship.go.
 // It reads the caller graph and the edge doc (plus the Directory profile if cold and the target graph on

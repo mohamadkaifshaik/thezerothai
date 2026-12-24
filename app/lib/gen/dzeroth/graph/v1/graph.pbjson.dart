@@ -682,6 +682,130 @@ final $typed_data.Uint8List listMutedUsersResponseDescriptor = $convert.base64De
     '52MS5Vc2VyTGlzdEl0ZW1SBXVzZXJzEiYKD25leHRfcGFnZV90b2tlbhgCIAEoCVINbmV4dFBh'
     'Z2VUb2tlbg==');
 
+@$core.Deprecated('Use listCommonGroundRequestDescriptor instead')
+const ListCommonGroundRequest$json = {
+  '1': 'ListCommonGroundRequest',
+  '2': [
+    {'1': 'user_ids', '3': 1, '4': 3, '5': 9, '8': {}, '10': 'userIds'},
+    {'1': 'include_hosting', '3': 2, '4': 1, '5': 8, '10': 'includeHosting'},
+  ],
+};
+
+/// Descriptor for `ListCommonGroundRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCommonGroundRequestDescriptor =
+    $convert.base64Decode(
+        'ChdMaXN0Q29tbW9uR3JvdW5kUmVxdWVzdBIfCgh1c2VyX2lkcxgBIAMoCUIE6OAYAVIHdXNlck'
+        'lkcxInCg9pbmNsdWRlX2hvc3RpbmcYAiABKAhSDmluY2x1ZGVIb3N0aW5n');
+
+@$core.Deprecated('Use listCommonGroundResponseDescriptor instead')
+const ListCommonGroundResponse$json = {
+  '1': 'ListCommonGroundResponse',
+  '2': [
+    {
+      '1': 'people',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.CommonGround',
+      '10': 'people'
+    },
+  ],
+};
+
+/// Descriptor for `ListCommonGroundResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCommonGroundResponseDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0Q29tbW9uR3JvdW5kUmVzcG9uc2USNgoGcGVvcGxlGAEgAygLMh4uZHplcm90aC5ncm'
+        'FwaC52MS5Db21tb25Hcm91bmRSBnBlb3BsZQ==');
+
+@$core.Deprecated('Use commonGroundDescriptor instead')
+const CommonGround$json = {
+  '1': 'CommonGround',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {
+      '1': 'plan',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.CommonPlan',
+      '10': 'plan'
+    },
+    {
+      '1': 'community',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.CommonCommunity',
+      '10': 'community'
+    },
+    {
+      '1': 'followed_by',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'followedBy'
+    },
+    {'1': 'followed_by_count', '3': 5, '4': 1, '5': 5, '10': 'followedByCount'},
+    {
+      '1': 'hosting',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.CommonPlan',
+      '10': 'hosting'
+    },
+  ],
+};
+
+/// Descriptor for `CommonGround`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commonGroundDescriptor = $convert.base64Decode(
+    'CgxDb21tb25Hcm91bmQSHQoHdXNlcl9pZBgBIAEoCUIE6OAYAVIGdXNlcklkEjAKBHBsYW4YAi'
+    'ABKAsyHC5kemVyb3RoLmdyYXBoLnYxLkNvbW1vblBsYW5SBHBsYW4SPwoJY29tbXVuaXR5GAMg'
+    'ASgLMiEuZHplcm90aC5ncmFwaC52MS5Db21tb25Db21tdW5pdHlSCWNvbW11bml0eRJCCgtmb2'
+    'xsb3dlZF9ieRgEIAMoCzIhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvclNuYXBzaG90Ugpmb2xs'
+    'b3dlZEJ5EioKEWZvbGxvd2VkX2J5X2NvdW50GAUgASgFUg9mb2xsb3dlZEJ5Q291bnQSNgoHaG'
+    '9zdGluZxgGIAEoCzIcLmR6ZXJvdGguZ3JhcGgudjEuQ29tbW9uUGxhblIHaG9zdGluZw==');
+
+@$core.Deprecated('Use commonPlanDescriptor instead')
+const CommonPlan$json = {
+  '1': 'CommonPlan',
+  '2': [
+    {'1': 'beacon_id', '3': 1, '4': 1, '5': 9, '10': 'beaconId'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {
+      '1': 'start_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'startAt'
+    },
+    {'1': 'asked', '3': 4, '4': 1, '5': 8, '10': 'asked'},
+  ],
+};
+
+/// Descriptor for `CommonPlan`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commonPlanDescriptor = $convert.base64Decode(
+    'CgpDb21tb25QbGFuEhsKCWJlYWNvbl9pZBgBIAEoCVIIYmVhY29uSWQSFAoFdGl0bGUYAiABKA'
+    'lSBXRpdGxlEjUKCHN0YXJ0X2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIH'
+    'c3RhcnRBdBIUCgVhc2tlZBgEIAEoCFIFYXNrZWQ=');
+
+@$core.Deprecated('Use commonCommunityDescriptor instead')
+const CommonCommunity$json = {
+  '1': 'CommonCommunity',
+  '2': [
+    {'1': 'community_id', '3': 1, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+  ],
+};
+
+/// Descriptor for `CommonCommunity`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commonCommunityDescriptor = $convert.base64Decode(
+    'Cg9Db21tb25Db21tdW5pdHkSIQoMY29tbXVuaXR5X2lkGAEgASgJUgtjb21tdW5pdHlJZBISCg'
+    'RuYW1lGAIgASgJUgRuYW1l');
+
 const $core.Map<$core.String, $core.dynamic> GraphServiceBase$json = {
   '1': 'GraphService',
   '2': [
@@ -763,6 +887,12 @@ const $core.Map<$core.String, $core.dynamic> GraphServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'ListCommonGround',
+      '2': '.dzeroth.graph.v1.ListCommonGroundRequest',
+      '3': '.dzeroth.graph.v1.ListCommonGroundResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'ListBlockedUsers',
       '2': '.dzeroth.graph.v1.ListBlockedUsersRequest',
       '3': '.dzeroth.graph.v1.ListBlockedUsersResponse',
@@ -818,6 +948,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.graph.v1.ListFollowingResponse': ListFollowingResponse$json,
   '.dzeroth.graph.v1.ListMutualsRequest': ListMutualsRequest$json,
   '.dzeroth.graph.v1.ListMutualsResponse': ListMutualsResponse$json,
+  '.dzeroth.graph.v1.ListCommonGroundRequest': ListCommonGroundRequest$json,
+  '.dzeroth.graph.v1.ListCommonGroundResponse': ListCommonGroundResponse$json,
+  '.dzeroth.graph.v1.CommonGround': CommonGround$json,
+  '.dzeroth.graph.v1.CommonPlan': CommonPlan$json,
+  '.dzeroth.graph.v1.CommonCommunity': CommonCommunity$json,
   '.dzeroth.graph.v1.ListBlockedUsersRequest': ListBlockedUsersRequest$json,
   '.dzeroth.graph.v1.ListBlockedUsersResponse': ListBlockedUsersResponse$json,
   '.dzeroth.graph.v1.ListMutedUsersRequest': ListMutedUsersRequest$json,
@@ -851,7 +986,9 @@ final $typed_data.Uint8List graphServiceDescriptor = $convert.base64Decode(
     'aXN0Rm9sbG93aW5nUmVxdWVzdBonLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEZvbGxvd2luZ1Jlc3'
     'BvbnNlIgOQAgESXwoLTGlzdE11dHVhbHMSJC5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXR1YWxz'
     'UmVxdWVzdBolLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dHVhbHNSZXNwb25zZSIDkAIBEm4KEE'
-    'xpc3RCbG9ja2VkVXNlcnMSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RCbG9ja2VkVXNlcnNSZXF1'
-    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0QmxvY2tlZFVzZXJzUmVzcG9uc2UiA5ACARJoCg'
-    '5MaXN0TXV0ZWRVc2VycxInLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dGVkVXNlcnNSZXF1ZXN0'
-    'GiguZHplcm90aC5ncmFwaC52MS5MaXN0TXV0ZWRVc2Vyc1Jlc3BvbnNlIgOQAgE=');
+    'xpc3RDb21tb25Hcm91bmQSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RDb21tb25Hcm91bmRSZXF1'
+    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0Q29tbW9uR3JvdW5kUmVzcG9uc2UiA5ACARJuCh'
+    'BMaXN0QmxvY2tlZFVzZXJzEikuZHplcm90aC5ncmFwaC52MS5MaXN0QmxvY2tlZFVzZXJzUmVx'
+    'dWVzdBoqLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEJsb2NrZWRVc2Vyc1Jlc3BvbnNlIgOQAgESaA'
+    'oOTGlzdE11dGVkVXNlcnMSJy5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXRlZFVzZXJzUmVxdWVz'
+    'dBooLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dGVkVXNlcnNSZXNwb25zZSIDkAIB');

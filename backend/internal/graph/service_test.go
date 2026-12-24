@@ -260,7 +260,7 @@ func (f *fakeRepo) WithdrawRequest(_ context.Context, _, _ string, _ time.Time) 
 }
 
 // ListEdgesToAmong serves ListMutuals from f.edges: edges into followee whose follower is in followers.
-func (f *fakeRepo) ListEdgesToAmong(_ context.Context, followee string, followers []string) ([]Edge, error) {
+func (f *fakeRepo) ListEdgesToAmong(_ context.Context, followee string, followers []string, limit int) ([]Edge, error) {
 	f.amongMu.Lock()
 	f.amongCalls++
 	f.amongMu.Unlock()
@@ -270,7 +270,7 @@ func (f *fakeRepo) ListEdgesToAmong(_ context.Context, followee string, follower
 	}
 	var out []Edge
 	for _, e := range f.edges {
-		if e.FolloweeID == followee && in[e.FollowerID] {
+		if e.FolloweeID == followee && in[e.FollowerID] && len(out) < limit {
 			out = append(out, e)
 		}
 	}
