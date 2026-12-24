@@ -44,6 +44,9 @@ const Map<String, String> _allowlist = {
   'support/rigs/not_found_rig.dart':
       'the plans start in 2099, so they are ahead of the real clock; the '
       'cards only print the date',
+  'looks/entry_look_test.dart':
+      'a suspension until 2099, so it is in force on any day; only the date '
+      'is printed',
   'looks/group_look_test.dart':
       'the chat is given its own clock; its plan starts in 2099 and only its '
       'day and time are printed',

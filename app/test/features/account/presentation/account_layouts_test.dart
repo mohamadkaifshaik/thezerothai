@@ -143,8 +143,8 @@ void main() {
           builder: (_, _) => const AccountDeletedScreen(),
         ),
         GoRoute(
-          path: AppRouter.signInPath,
-          builder: (_, _) => const Scaffold(body: Text('sign in stub')),
+          path: AppRouter.welcomePath,
+          builder: (_, _) => const Scaffold(body: Text('welcome stub')),
         ),
         GoRoute(
           path: AppRouter.exportDataPath,
@@ -366,40 +366,30 @@ void main() {
   group('Account deleted', () {
     const screen = AccountDeletedScreen();
 
-    testWidgets('phone: the status page with Back to log in at the bottom', (
-      tester,
-    ) async {
+    testWidgets('says what happens next, with the way back at the bottom on '
+        'a phone', (tester) async {
       await pump(tester, screen, size: phone);
-      expect(find.text('A fresh start.'), findsOneWidget);
-      expect(tester.getRect(pill('Back to log in')).bottom, greaterThan(700));
+      expect(find.text('Your account is being deleted'), findsOneWidget);
+      expect(tester.getRect(pill('Back to the start')).bottom, greaterThan(700));
     });
 
-    testWidgets('tablet: the centred column between the wordmark and footer', (
-      tester,
-    ) async {
-      await pump(tester, screen, size: tablet);
-      final column = tester.getRect(pill('Back to log in'));
-      expect(column.width, AppAuthLayout.tabletFormWidth);
-      expect(column.center.dx, moreOrLessEquals(tablet.width / 2));
-      expect(find.textContaining('Privacy Policy'), findsOneWidget);
+    testWidgets('one centred column on wider windows', (tester) async {
+      for (final size in [tablet, desktop]) {
+        await pump(tester, screen, size: size);
+        expect(
+          tester.getRect(pill('Back to the start')).center.dx,
+          moreOrLessEquals(size.width / 2),
+        );
+      }
     });
 
-    testWidgets('desktop: the panel beside the form', (tester) async {
-      await pump(tester, screen, size: desktop);
-      expect(find.textContaining('company'), findsOneWidget);
-      expect(
-        tester.getRect(pill('Back to log in')).left,
-        greaterThan(desktop.width * .5),
-      );
-    });
-
-    testWidgets('the same action at every width: signs out and goes to log '
-        'in', (tester) async {
+    testWidgets('the same action at every width: signs out and goes to '
+        'the start', (tester) async {
       for (final size in [phone, tablet, desktop]) {
         await pump(tester, screen, size: size);
-        await tester.tap(pill('Back to log in'));
+        await tester.tap(pill('Back to the start'));
         await tester.pumpAndSettle();
-        expect(find.text('sign in stub'), findsOneWidget);
+        expect(find.text('welcome stub'), findsOneWidget);
       }
     });
 

@@ -3,20 +3,31 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
+import 'package:dzeroth/features/account/presentation/account_deleted_screen.dart';
+import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/auth_screen.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/signing_out_overlay.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
+import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/session_error_screen.dart';
+import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
@@ -27,6 +38,8 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockModeration extends Mock implements ModerationRepository {}
 
 class _NoThemeStore implements ThemeModeStore {
   @override
@@ -173,4 +186,90 @@ void main() {
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
   }, looks: const [kPhoneLight, kPhoneDark, kDesktopDark]);
+
+  Future<void> openGate(
+    WidgetTester tester,
+    ScreenLook look,
+    Widget page, {
+    bool still = false,
+    bool signingOut = false,
+  }) async {
+    final auth = _MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => auth.verificationDelivery).thenReturn(delivery);
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: AuthState(
+        status: AuthStatus.authenticated,
+        isSigningOut: signingOut,
+        user: const AppUser(
+          uid: 'u',
+          email: 'ira@example.com',
+          emailVerified: false,
+          isPasswordProvider: true,
+        ),
+      ),
+    );
+    final repository = _MockAuthRepository();
+    when(repository.sessionSignInProvider)
+        .thenAnswer((_) async => 'google.com');
+    final moderation = _MockModeration();
+    when(moderation.myEnforcements).thenAnswer(
+      (_) async => [
+        pb.Enforcement(
+          enforcementId: '1',
+          kind: pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+          ruleCode: 'HARASSMENT',
+          active: true,
+          expiresAt: Timestamp.fromDateTime(DateTime(2099, 1, 6, 9).toUtc()),
+        ),
+      ],
+    );
+    final appearance = ThemeModeCubit(_NoThemeStore());
+    addTearDown(appearance.close);
+    await open(
+      tester,
+      look,
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<AuthRepository>.value(value: repository),
+          RepositoryProvider<ModerationRepository>.value(value: moderation),
+        ],
+        child: page,
+      ),
+      still: still,
+      providers: [
+        BlocProvider<AuthBloc>.value(value: auth),
+        BlocProvider<ThemeModeCubit>.value(value: appearance),
+      ],
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final (name, page) in [
+    ('verify_email', const VerifyEmailView()),
+    ('method_unconfirmed', const SignInMethodUnconfirmedView()),
+    ('account_restricted', const AccountRestrictedView()),
+    ('account_deleted', const AccountDeletedScreen()),
+  ]) {
+    pictureScreen(
+      name,
+      (tester, look) => openGate(tester, look, page),
+      looks: const [...kScreenLooks, kPhoneLargeText],
+    );
+  }
+
+  pictureScreen(
+    'signing_out',
+    (tester, look) => openGate(
+      tester,
+      look,
+      const SigningOutOverlay(child: AccountDeletedScreen()),
+      still: true,
+      signingOut: true,
+    ),
+    looks: kOverlayLooks,
+  );
 }

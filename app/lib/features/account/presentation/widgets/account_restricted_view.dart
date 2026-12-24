@@ -1,100 +1,158 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../auth/presentation/request_sign_out.dart';
+import '../../../auth/presentation/widgets/entry_gate.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/domain/enforcement_copy.dart';
 import '../../../moderation/presentation/account_status_screen.dart';
+import '../../../moderation/presentation/bloc/account_status_cubit.dart';
 
-/// Full-screen state for the signed-in account being suspended (or pending
-/// deletion, which the note under the title explains): every RPC but DeleteAccount and the caller's own moderation
-/// decisions (GetMyEnforcements, SubmitAppeal) answers ACCOUNT_RESTRICTED, so
-/// the app has nothing else to show. Offers Account status (the account's own
-/// decisions and their appeal, opened over this view: its route would show
-/// this view again) and sign-out. It never names a reporter or a moderator,
-/// and other people's suspended or hidden content keeps the ordinary "not
-/// available" wording elsewhere.
 /// Shown under the restriction: someone who just deleted their account and
 /// signed in again sees this view until the erasure finishes.
 const kAccountDeletionInProgressNote =
     'If you asked to delete this account, its data is being erased now. '
     "That can take a little while, and there's nothing more you need to do.";
 
-class AccountRestrictedView extends StatelessWidget {
+/// Full-screen state for the signed-in account being suspended (or pending
+/// deletion): every RPC but DeleteAccount and the caller's own moderation
+/// decisions (GetMyEnforcements, SubmitAppeal) answers ACCOUNT_RESTRICTED, so
+/// the app has nothing else to show.
+///
+/// It names the decision in force, read once, and leads to it and its appeal
+/// (Account status, opened over this view: its route would show this view
+/// again). The server does not say that a deletion is why, so the note about
+/// one stays for as long as no decision is known. It never names a reporter or
+/// a moderator, and other people's suspended or hidden content keeps the
+/// ordinary "not available" wording elsewhere.
+class AccountRestrictedView extends StatefulWidget {
   const AccountRestrictedView({super.key});
+
+  @override
+  State<AccountRestrictedView> createState() => _AccountRestrictedViewState();
+}
+
+class _AccountRestrictedViewState extends State<AccountRestrictedView> {
+  AccountStatusCubit? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    final repository = context.read<ModerationRepository?>();
+    if (repository != null) {
+      _status = AccountStatusCubit(repository: repository);
+      unawaited(_status!.load());
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_status?.close());
+    super.dispose();
+  }
+
+  Future<void> _openDecision() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AccountStatusScreen()),
+    );
+    if (mounted) unawaited(_status?.load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    if (status == null) return _page(context, null);
+    return BlocBuilder<AccountStatusCubit, AccountStatusState>(
+      bloc: status,
+      builder: (context, state) =>
+          _page(context, state.enforcements.where(_closesAccount).firstOrNull),
+    );
+  }
+
+  /// Not a lesser one, such as a pause on posting: that is not why this page
+  /// shows.
+  static bool _closesAccount(pb.Enforcement e) =>
+      e.active &&
+      (e.kind == pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY ||
+          e.kind == pb.EnforcementKind.ENFORCEMENT_KIND_BAN);
+
+  Widget _page(BuildContext context, pb.Enforcement? decision) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return EntryGate(
+      tint: colors.warning.withValues(alpha: .16),
+      icon: Icon(Icons.warning_amber_rounded, size: 32, color: colors.warning),
+      title: 'This account is restricted',
+      message: "You can't use Dzeroth with this account right now.",
+      actions: [
+        AppPillButton(
+          key: const ValueKey('restricted-account-status'),
+          label: 'See the decision and appeal',
+          size: AppButtonSize.large,
+          onPressed: () => unawaited(_openDecision()),
+        ),
+        AppPillButton(
+          label: 'Sign out',
+          variant: AppButtonVariant.text,
+          onPressed: () => unawaited(requestSignOut(context)),
+        ),
+      ],
+      children: [
+        if (decision == null)
+          Text(
+            kAccountDeletionInProgressNote,
+            key: const ValueKey('restricted-deletion-note'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          _Decision(decision),
+      ],
+    );
+  }
+}
+
+/// The decision in force: what it is, why and until when.
+class _Decision extends StatelessWidget {
+  const _Decision(this.decision);
+
+  final pb.Enforcement decision;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Semantics(
-                liveRegion: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.block_outlined,
-                      size: AppIconSize.xl,
-                      color: theme.colorScheme.error,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'This account is restricted',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: AppTypeTokens.weightDisplay,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      "You can't use Dzeroth with this account right now.",
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    // A deletion in progress answers ACCOUNT_RESTRICTED too
-                    // (the server sends no status), so the copy covers it.
-                    Text(
-                      kAccountDeletionInProgressNote,
-                      key: const ValueKey('restricted-deletion-note'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    // States-Account.dc.html: the teal pill.
-                    AppPillButton(
-                      label: 'Sign out',
-                      onPressed: () => unawaited(requestSignOut(context)),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppPillButton(
-                      key: const ValueKey('restricted-account-status'),
-                      label: kAccountStatusTitle,
-                      variant: AppButtonVariant.outline,
-                      onPressed: () => unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AccountStatusScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    final end = enforcementEnd(decision);
+    return SizedBox(
+      width: double.infinity,
+      child: AppSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(
+              enforcementTitle(decision.kind),
+              style: theme.textTheme.titleSmall,
+            ),
+            Text(
+              [
+                if (decision.ruleCode.isNotEmpty)
+                  'Rule: ${ruleCodeLabel(decision.ruleCode)}.',
+                if (end != null) 'Active until ${formatScheduledTime(end)}',
+                if (end == null) 'Active until it is lifted',
+              ].join(' '),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -193,8 +193,8 @@ void main() {
           builder: (_, _) => const Scaffold(body: Text('export stub')),
         ),
         GoRoute(
-          path: AppRouter.signInPath,
-          builder: (_, _) => const Scaffold(body: Text('sign in stub')),
+          path: AppRouter.welcomePath,
+          builder: (_, _) => const Scaffold(body: Text('welcome stub')),
         ),
       ],
     );
@@ -319,11 +319,11 @@ void main() {
         ),
       ),
     ).called(1);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
 
-    await tester.tap(find.text('Back to log in'));
+    await tester.tap(find.text('Back to the start'));
     await tester.pumpAndSettle();
-    expect(find.text('sign in stub'), findsOneWidget);
+    expect(find.text('welcome stub'), findsOneWidget);
     // The confirmation page got the deleted uid from the flow: its own
     // sign-out (still authenticated in this rig) is the deletion's again.
     verify(
@@ -369,7 +369,7 @@ void main() {
 
     expect(optIn.forgotten, ['uid-1']);
     expect(optIn.records.keys, ['uid-2']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('success forgets the device telemetry of the deleted uid before '
@@ -414,7 +414,7 @@ void main() {
     expect(await database.readSetting('telemetry_consent:usage:uid-1'), isNull);
     expect(await database.readSetting('telemetry_consent:crash:uid-2'), 'on');
     expect(log.calls, containsAll(['crash.deleteUnsent', 'usage.reset']));
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('a failed delete leaves the device telemetry alone', (
@@ -489,7 +489,7 @@ void main() {
 
     expect(reported, hasLength(1));
     expect(optIn.forgotten, ['uid-1']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
     verify(
       () => authBloc.add(
         const AuthSignOutRequested(
@@ -511,7 +511,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(reported, hasLength(1));
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
     verify(
       () => authBloc.add(
         const AuthSignOutRequested(
@@ -554,7 +554,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, ['uid-1']);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('cancelled re-auth sends nothing and says so', (tester) async {
@@ -742,7 +742,7 @@ void main() {
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
       ).called(1);
       verifyDeletes(1);
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
   });
 
@@ -767,7 +767,7 @@ void main() {
       expect(passwordSeen, 's3cret');
       verifyDeletes(1);
       verifyNever(() => auth.canSkipDeleteReauth);
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
 
     testWidgets('a wrong password shows the error under the field and '
@@ -800,7 +800,7 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
       expect(keys, hasLength(1));
-      expect(find.text('A fresh start.'), findsOneWidget);
+      expect(find.text('Your account is being deleted'), findsOneWidget);
     });
   });
 
@@ -910,12 +910,12 @@ void main() {
     );
   });
 
-  testWidgets('Back to log in signs out again while still authenticated', (
+  testWidgets('Back to the start signs out again while still authenticated', (
     tester,
   ) async {
     await pump(tester, initial: AppRouter.accountDeletedPath);
 
-    await tester.tap(find.text('Back to log in'));
+    await tester.tap(find.text('Back to the start'));
     await tester.pumpAndSettle();
 
     // N3: reached without the deleted uid (a reload or a typed URL): the
@@ -930,11 +930,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('sign in stub'), findsOneWidget);
+    expect(find.text('welcome stub'), findsOneWidget);
   });
 
   testWidgets(
-    'Back to log in does not sign out again when already unauthenticated',
+    'Back to the start does not sign out again when already unauthenticated',
     (tester) async {
       whenListen(
         authBloc,
@@ -943,11 +943,11 @@ void main() {
       );
       await pump(tester, initial: AppRouter.accountDeletedPath);
 
-      await tester.tap(find.text('Back to log in'));
+      await tester.tap(find.text('Back to the start'));
       await tester.pumpAndSettle();
 
       verifyNever(() => authBloc.add(any()));
-      expect(find.text('sign in stub'), findsOneWidget);
+      expect(find.text('welcome stub'), findsOneWidget);
     },
   );
 
@@ -977,7 +977,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => auth.deleteCurrentUser()).called(1);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   test('confirmWordMatches ignores case and spaces', () {
@@ -1179,18 +1179,17 @@ void main() {
     });
 
     testWidgets(
-      'AccountDeleted.dc.html: eyebrow, headline, Back to log in pill',
+      'then the deleted page: what happens next and Back to the start',
       (tester) async {
         await pump(tester);
         await typeHandle(tester, 'kaif');
         await tester.tap(button());
         await tester.pumpAndSettle();
-        expect(find.text('ACCOUNT STATUS'), findsOneWidget);
-        expect(find.text('A fresh start.'), findsOneWidget);
+        expect(find.text('Your account is being deleted'), findsOneWidget);
         expect(
           tester
               .widget<AppPillButton>(
-                find.widgetWithText(AppPillButton, 'Back to log in'),
+                find.widgetWithText(AppPillButton, 'Back to the start'),
               )
               .variant,
           AppButtonVariant.primary,

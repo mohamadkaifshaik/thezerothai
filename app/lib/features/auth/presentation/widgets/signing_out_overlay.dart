@@ -2,11 +2,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../../shared/widgets/primitives/display/app_seats.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_state.dart';
 
-/// Covers the app with a non-dismissible loader the instant a sign-out starts
+/// Covers the app with a small card that cannot be closed, the instant a sign-out starts
 /// (`AuthState.isSigningOut`), so the user gets immediate feedback while
 /// pre-sign-out hooks and Firebase sign-out finish. The app underneath stays
 /// mounted in case sign-out fails.
@@ -85,29 +85,34 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                 label: 'Signing out',
                 excludeSemantics: true,
                 child: Material(
-                  color: colors.surfaceContainerHigh,
-                  elevation: 4,
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xl,
-                      vertical: AppSpacing.lg,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppSpinner(
-                          size: AppIconSize.lg,
-                          color: context.appColors.accentText,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'Signing out…',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: colors.onSurface,
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  child: SizedBox(
+                    width: 280,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: 28,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const _EmptyingSeats(),
+                          const SizedBox(height: 18),
+                          Text(
+                            'Signing out',
+                            style: theme.textTheme.titleMedium,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            'Removing your account from this device',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -117,5 +122,52 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
         ],
       );
     },
+  );
+}
+
+/// Three seats left one after the other, over and over; still, with one left,
+/// under reduced motion.
+class _EmptyingSeats extends StatefulWidget {
+  const _EmptyingSeats();
+
+  @override
+  State<_EmptyingSeats> createState() => _EmptyingSeatsState();
+}
+
+class _EmptyingSeatsState extends State<_EmptyingSeats>
+    with SingleTickerProviderStateMixin {
+  static const _seats = 3;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) => AppSeats(
+      total: _seats,
+      taken: MediaQuery.disableAnimationsOf(context)
+          ? 1
+          : _seats - (_controller.value * (_seats + 1)).floor(),
+      size: 32,
+    ),
   );
 }

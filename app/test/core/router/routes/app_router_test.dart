@@ -262,7 +262,7 @@ void main() {
     );
 
     expect(path, AppRouter.accountDeletedPath);
-    expect(find.text('A fresh start.'), findsOneWidget);
+    expect(find.text('Your account is being deleted'), findsOneWidget);
   });
 
   testWidgets('/settings/export also redirects with the flag off', (
