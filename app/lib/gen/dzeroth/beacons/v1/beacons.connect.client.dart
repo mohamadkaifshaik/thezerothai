@@ -414,4 +414,46 @@ extension type BeaconServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Saves a beacon for later, or takes it off (saved = false). Private to the caller: nobody else can list, count or
+  /// learn of it, and the organiser is not told. Saving needs the caller to see the beacon (GetBeacon's rules, NOT_FOUND
+  /// / FORBIDDEN "not_member") and works on their own plans too; taking off works for a beacon that is gone or no longer
+  /// theirs to see. Saving a saved beacon, or taking off one that is not, succeeds and changes nothing. At most 100
+  /// saved beacons => FAILED_PRECONDITION + LIMIT_REACHED metadata["limit"] = "saved_beacons"; those that ended more than
+  /// 30 days ago make room by themselves. Shares the RATE_LIMIT_BEACONS_ACTION_PER_MIN bucket.
+  Future<dzerothbeaconsv1beacons.SetBeaconSavedResponse> setBeaconSaved(
+    dzerothbeaconsv1beacons.SetBeaconSavedRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BeaconService.setBeaconSaved,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The caller's saved beacons that have not ended (OPEN or FULL), soonest first, at most 100. One the caller may no
+  /// longer see (hidden, a block, a community they left) and one that was cancelled or deleted is left out.
+  Future<dzerothbeaconsv1beacons.ListSavedBeaconsResponse> listSavedBeacons(
+    dzerothbeaconsv1beacons.ListSavedBeaconsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BeaconService.listSavedBeacons,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

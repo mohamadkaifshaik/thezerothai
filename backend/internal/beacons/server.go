@@ -363,6 +363,34 @@ func (s *Server) ListHostedBeacons(ctx context.Context, req *connect.Request[bea
 	}), nil
 }
 
+// SetBeaconSaved saves a beacon for the caller or takes it off.
+func (s *Server) SetBeaconSaved(ctx context.Context, req *connect.Request[beaconsv1.SetBeaconSavedRequest]) (*connect.Response[beaconsv1.SetBeaconSavedResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "SetBeaconSaved", true)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	m := req.Msg
+	if err := s.svc.SetSaved(ctx, uid, m.GetIdempotencyKey(), m.GetBeaconId(), m.GetSaved()); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&beaconsv1.SetBeaconSavedResponse{Saved: m.GetSaved()}), nil
+}
+
+// ListSavedBeacons is read class (FEATURE_BEACONS not globally off).
+func (s *Server) ListSavedBeacons(ctx context.Context, _ *connect.Request[beaconsv1.ListSavedBeaconsRequest]) (*connect.Response[beaconsv1.ListSavedBeaconsResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "ListSavedBeacons", false)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	views, err := s.svc.ListSaved(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&beaconsv1.ListSavedBeaconsResponse{Views: renderViews(views)}), nil
+}
+
 // CheckInBeacon verifies an accepted participant's attendance during the plan window.
 func (s *Server) CheckInBeacon(ctx context.Context, req *connect.Request[beaconsv1.CheckInBeaconRequest]) (*connect.Response[beaconsv1.CheckInBeaconResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "CheckInBeacon", true)

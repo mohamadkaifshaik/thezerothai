@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -66,6 +68,8 @@ type ExportSource interface {
 	ExportMembershipsPage(ctx context.Context, uid, after string, limit int) ([]ExportedMembership, error)
 	// HostedCount is the user's stored hosted number.
 	HostedCount(ctx context.Context, uid string) (int64, error)
+	// Saved is the user's saved plans by beacon id.
+	Saved(ctx context.Context, uid string) (map[string]time.Time, error)
 }
 
 var _ ExportSource = (*FirestoreRepo)(nil)
@@ -174,7 +178,7 @@ type Exporter struct {
 // NewExporter builds the section on an ExportSource (FirestoreRepo in production).
 func NewExporter(src ExportSource) *Exporter { return &Exporter{src: src} }
 
-// ExportUser streams {"beacons":[...],"memberships":[...],"hostedCount":n} to w, each list in id order, in pages of
+// ExportUser streams {"beacons":[...],"memberships":[...],"hostedCount":n,"savedPlans":[...]} to w, each list in id order, in pages of
 // exportPage.
 func (x *Exporter) ExportUser(ctx context.Context, uid string, w io.Writer) error {
 	if _, err := io.WriteString(w, `{"beacons":[`); err != nil {
@@ -207,7 +211,15 @@ func (x *Exporter) ExportUser(ctx context.Context, uid string, w io.Writer) erro
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "],\"hostedCount\":%d}\n", hosted); err != nil {
+	saved, err := x.src.Saved(ctx, uid)
+	if err != nil {
+		return err
+	}
+	ids, err := json.Marshal(append([]string{}, slices.Sorted(maps.Keys(saved))...))
+	if err != nil {
+		return fmt.Errorf("beacons: encode export: %w", err)
+	}
+	if _, err := fmt.Fprintf(w, "],\"hostedCount\":%d,\"savedPlans\":%s}\n", hosted, ids); err != nil {
 		return fmt.Errorf("beacons: write export: %w", err)
 	}
 	return nil

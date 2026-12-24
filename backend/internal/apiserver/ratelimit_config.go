@@ -231,9 +231,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlListTimeline := ratelimit.NewLimiter(cfg.RateLimit.ListTimelinePerUserPerMinute, idleBucketTTL)
 
 	// Beacons: CreateBeacon, UpdateBeacon and CancelBeacon share one per-user bucket (RATE_LIMIT_BEACONS_WRITE_PER_MIN,
-	// 10/min per instance); the five participation RPCs share another (RATE_LIMIT_BEACONS_ACTION_PER_MIN, 20/min); the
-	// eight reads (Get, ListBeacons, ListMyBeacons, ListParticipants, ListSharedBeacons, ListNearbyBeacons,
-	// ListAreaPlanCounts, ListHostedBeacons) a third (RATE_LIMIT_BEACONS_READ_PER_MIN, 30/min). CreateBeacon carries the in-memory daily cap
+	// 10/min per instance); the participation RPCs, CheckInBeacon and SetBeaconSaved share another (RATE_LIMIT_BEACONS_ACTION_PER_MIN, 20/min); the
+	// nine reads (Get, ListBeacons, ListMyBeacons, ListParticipants, ListSharedBeacons, ListNearbyBeacons,
+	// ListAreaPlanCounts, ListHostedBeacons, ListSavedBeacons) a third (RATE_LIMIT_BEACONS_READ_PER_MIN, 30/min). CreateBeacon carries the in-memory daily cap
 	// BEACONS_CREATED_PER_DAY (limit_name "beacons_created_daily") and CancelBeacon its own, BEACONS_CANCELLED_PER_DAY
 	// (limit_name "beacons_cancelled_daily", R24: the cancellation notices are exempt from the notification recipient
 	// cap, so this bounds them). All of them are mapped now so PR 3 touches no rate limits.
@@ -423,6 +423,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			beaconsv1connect.BeaconServiceRespondToJoinRequestProcedure:             rlBeaconsAction,
 			beaconsv1connect.BeaconServiceLeaveBeaconProcedure:                      rlBeaconsAction,
 			beaconsv1connect.BeaconServiceCheckInBeaconProcedure:                    rlBeaconsAction,
+			beaconsv1connect.BeaconServiceSetBeaconSavedProcedure:                   rlBeaconsAction,
 			beaconsv1connect.BeaconServiceRemoveParticipantProcedure:                rlBeaconsAction,
 			beaconsv1connect.BeaconServiceGetBeaconProcedure:                        rlBeaconsRead,
 			beaconsv1connect.BeaconServiceListBeaconsProcedure:                      rlBeaconsRead,
@@ -432,6 +433,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			beaconsv1connect.BeaconServiceListNearbyBeaconsProcedure:                rlBeaconsRead,
 			beaconsv1connect.BeaconServiceListAreaPlanCountsProcedure:               rlBeaconsRead,
 			beaconsv1connect.BeaconServiceListHostedBeaconsProcedure:                rlBeaconsRead,
+			beaconsv1connect.BeaconServiceListSavedBeaconsProcedure:                 rlBeaconsRead,
 			locationv1connect.LocationServiceGetLocationSettingsProcedure:           rlLocationRead,
 			locationv1connect.LocationServiceListCountriesProcedure:                 rlLocationRead,
 			locationv1connect.LocationServiceListRegionsProcedure:                   rlLocationRead,

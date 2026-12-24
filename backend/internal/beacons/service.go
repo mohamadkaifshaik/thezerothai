@@ -37,6 +37,7 @@ const (
 
 	// LIMIT_REACHED metadata["limit"] values (beacons.proto header).
 	limitOpen         = "beacons_open"
+	limitSaved        = "saved_beacons"
 	limitParticipants = "beacon_participants"
 	limitPending      = "beacon_requests_pending"
 	limitEditRows     = "beacon_edit_rows"
@@ -361,6 +362,10 @@ func mapErr(ctx context.Context, op, uid, beaconID string, err error) error {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", limitOpen)
 		return limitReached(limitOpen, "open beacon limit reached")
+	case errors.Is(err, ErrSavedLimit):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", limitSaved)
+		return limitReached(limitSaved, "saved beacon limit reached")
 	case errors.Is(err, ErrSpotsLimit):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", limitParticipants)

@@ -189,6 +189,19 @@ Everyone who can see the profile can see it. Community plans are never in it, no
 - The plan page asks for it once, after the plan itself. Without an answer the page only leaves the number out. A join
   from a card or a post does not ask.
 
+## Saved plans
+
+`SetBeaconSaved` saves a plan for later or takes it off, `ListSavedBeacons` lists the ones that have not ended, and
+`GetBeacon` says whether the caller saved the plan (`ViewerState.saved`). A list is private: no one else can read it and
+the organiser is not told.
+
+- **One document per user,** `users/{uid}/beaconStats/saved` `{plans: {beaconId: endAt}}`, so a plan page costs one read
+  more and the list one read and its plans. No copy of a plan, no index.
+- **At most 100.** Plans that ended more than 30 days ago are deleted, so the next change of the list drops them.
+- **A plan out of reach** (hidden, a block, a community left, cancelled, deleted) is left out of the list, and can always
+  be taken off.
+- It is erased by the `beacons` step and exported in the `beacons` section (`savedPlans`, the ids).
+
 ## Add to calendar
 
 The plan page builds an iCalendar file on the device (`app/lib/features/beacons/domain/plan_calendar.dart`) and hands it

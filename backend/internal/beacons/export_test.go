@@ -18,6 +18,8 @@ type fakeSource struct {
 
 func (s fakeSource) HostedCount(context.Context, string) (int64, error) { return s.hosted, nil }
 
+func (s fakeSource) Saved(context.Context, string) (map[string]time.Time, error) { return nil, nil }
+
 func (s fakeSource) ExportBeaconsPage(_ context.Context, _ string, after string, limit int) ([]ExportedBeacon, error) {
 	start := 0
 	if after != "" {
@@ -153,7 +155,7 @@ func TestExporter_EmptyUser(t *testing.T) {
 	if err := NewExporter(fakeSource{}).ExportUser(context.Background(), "u", &buf); err != nil {
 		t.Fatal(err)
 	}
-	if got := buf.String(); got != "{\"beacons\":[],\"memberships\":[],\"hostedCount\":0}\n" {
+	if got := buf.String(); got != "{\"beacons\":[],\"memberships\":[],\"hostedCount\":0,\"savedPlans\":[]}\n" {
 		t.Fatalf("export = %q", got)
 	}
 }

@@ -55,6 +55,10 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.ListHostedBeaconsRequest request);
   $async.Future<$3.CheckInBeaconResponse> checkInBeacon(
       $pb.ServerContext ctx, $3.CheckInBeaconRequest request);
+  $async.Future<$3.SetBeaconSavedResponse> setBeaconSaved(
+      $pb.ServerContext ctx, $3.SetBeaconSavedRequest request);
+  $async.Future<$3.ListSavedBeaconsResponse> listSavedBeacons(
+      $pb.ServerContext ctx, $3.ListSavedBeaconsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -92,6 +96,10 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
         return $3.ListHostedBeaconsRequest();
       case 'CheckInBeacon':
         return $3.CheckInBeaconRequest();
+      case 'SetBeaconSaved':
+        return $3.SetBeaconSavedRequest();
+      case 'ListSavedBeacons':
+        return $3.ListSavedBeaconsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -136,6 +144,10 @@ abstract class BeaconServiceBase extends $pb.GeneratedService {
         return listHostedBeacons(ctx, request as $3.ListHostedBeaconsRequest);
       case 'CheckInBeacon':
         return checkInBeacon(ctx, request as $3.CheckInBeaconRequest);
+      case 'SetBeaconSaved':
+        return setBeaconSaved(ctx, request as $3.SetBeaconSavedRequest);
+      case 'ListSavedBeacons':
+        return listSavedBeacons(ctx, request as $3.ListSavedBeaconsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

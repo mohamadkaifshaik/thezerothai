@@ -160,6 +160,12 @@ const (
 	// BeaconServiceCheckInBeaconProcedure is the fully-qualified name of the BeaconService's
 	// CheckInBeacon RPC.
 	BeaconServiceCheckInBeaconProcedure = "/dzeroth.beacons.v1.BeaconService/CheckInBeacon"
+	// BeaconServiceSetBeaconSavedProcedure is the fully-qualified name of the BeaconService's
+	// SetBeaconSaved RPC.
+	BeaconServiceSetBeaconSavedProcedure = "/dzeroth.beacons.v1.BeaconService/SetBeaconSaved"
+	// BeaconServiceListSavedBeaconsProcedure is the fully-qualified name of the BeaconService's
+	// ListSavedBeacons RPC.
+	BeaconServiceListSavedBeaconsProcedure = "/dzeroth.beacons.v1.BeaconService/ListSavedBeacons"
 )
 
 // BeaconServiceClient is a client for the dzeroth.beacons.v1.BeaconService service.
@@ -300,6 +306,16 @@ type BeaconServiceClient interface {
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
+	// Saves a beacon for later, or takes it off (saved = false). Private to the caller: nobody else can list, count or
+	// learn of it, and the organiser is not told. Saving needs the caller to see the beacon (GetBeacon's rules, NOT_FOUND
+	// / FORBIDDEN "not_member") and works on their own plans too; taking off works for a beacon that is gone or no longer
+	// theirs to see. Saving a saved beacon, or taking off one that is not, succeeds and changes nothing. At most 100
+	// saved beacons => FAILED_PRECONDITION + LIMIT_REACHED metadata["limit"] = "saved_beacons"; those that ended more than
+	// 30 days ago make room by themselves. Shares the RATE_LIMIT_BEACONS_ACTION_PER_MIN bucket.
+	SetBeaconSaved(context.Context, *connect.Request[v1.SetBeaconSavedRequest]) (*connect.Response[v1.SetBeaconSavedResponse], error)
+	// The caller's saved beacons that have not ended (OPEN or FULL), soonest first, at most 100. One the caller may no
+	// longer see (hidden, a block, a community they left) and one that was cancelled or deleted is left out.
+	ListSavedBeacons(context.Context, *connect.Request[v1.ListSavedBeaconsRequest]) (*connect.Response[v1.ListSavedBeaconsResponse], error)
 }
 
 // NewBeaconServiceClient constructs a client for the dzeroth.beacons.v1.BeaconService service. By
@@ -423,6 +439,19 @@ func NewBeaconServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(beaconServiceMethods.ByName("CheckInBeacon")),
 			connect.WithClientOptions(opts...),
 		),
+		setBeaconSaved: connect.NewClient[v1.SetBeaconSavedRequest, v1.SetBeaconSavedResponse](
+			httpClient,
+			baseURL+BeaconServiceSetBeaconSavedProcedure,
+			connect.WithSchema(beaconServiceMethods.ByName("SetBeaconSaved")),
+			connect.WithClientOptions(opts...),
+		),
+		listSavedBeacons: connect.NewClient[v1.ListSavedBeaconsRequest, v1.ListSavedBeaconsResponse](
+			httpClient,
+			baseURL+BeaconServiceListSavedBeaconsProcedure,
+			connect.WithSchema(beaconServiceMethods.ByName("ListSavedBeacons")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -445,6 +474,8 @@ type beaconServiceClient struct {
 	listAreaPlanCounts   *connect.Client[v1.ListAreaPlanCountsRequest, v1.ListAreaPlanCountsResponse]
 	listHostedBeacons    *connect.Client[v1.ListHostedBeaconsRequest, v1.ListHostedBeaconsResponse]
 	checkInBeacon        *connect.Client[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse]
+	setBeaconSaved       *connect.Client[v1.SetBeaconSavedRequest, v1.SetBeaconSavedResponse]
+	listSavedBeacons     *connect.Client[v1.ListSavedBeaconsRequest, v1.ListSavedBeaconsResponse]
 }
 
 // CreateBeacon calls dzeroth.beacons.v1.BeaconService.CreateBeacon.
@@ -530,6 +561,16 @@ func (c *beaconServiceClient) ListHostedBeacons(ctx context.Context, req *connec
 // CheckInBeacon calls dzeroth.beacons.v1.BeaconService.CheckInBeacon.
 func (c *beaconServiceClient) CheckInBeacon(ctx context.Context, req *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {
 	return c.checkInBeacon.CallUnary(ctx, req)
+}
+
+// SetBeaconSaved calls dzeroth.beacons.v1.BeaconService.SetBeaconSaved.
+func (c *beaconServiceClient) SetBeaconSaved(ctx context.Context, req *connect.Request[v1.SetBeaconSavedRequest]) (*connect.Response[v1.SetBeaconSavedResponse], error) {
+	return c.setBeaconSaved.CallUnary(ctx, req)
+}
+
+// ListSavedBeacons calls dzeroth.beacons.v1.BeaconService.ListSavedBeacons.
+func (c *beaconServiceClient) ListSavedBeacons(ctx context.Context, req *connect.Request[v1.ListSavedBeaconsRequest]) (*connect.Response[v1.ListSavedBeaconsResponse], error) {
+	return c.listSavedBeacons.CallUnary(ctx, req)
 }
 
 // BeaconServiceHandler is an implementation of the dzeroth.beacons.v1.BeaconService service.
@@ -670,6 +711,16 @@ type BeaconServiceHandler interface {
 	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
 	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
 	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
+	// Saves a beacon for later, or takes it off (saved = false). Private to the caller: nobody else can list, count or
+	// learn of it, and the organiser is not told. Saving needs the caller to see the beacon (GetBeacon's rules, NOT_FOUND
+	// / FORBIDDEN "not_member") and works on their own plans too; taking off works for a beacon that is gone or no longer
+	// theirs to see. Saving a saved beacon, or taking off one that is not, succeeds and changes nothing. At most 100
+	// saved beacons => FAILED_PRECONDITION + LIMIT_REACHED metadata["limit"] = "saved_beacons"; those that ended more than
+	// 30 days ago make room by themselves. Shares the RATE_LIMIT_BEACONS_ACTION_PER_MIN bucket.
+	SetBeaconSaved(context.Context, *connect.Request[v1.SetBeaconSavedRequest]) (*connect.Response[v1.SetBeaconSavedResponse], error)
+	// The caller's saved beacons that have not ended (OPEN or FULL), soonest first, at most 100. One the caller may no
+	// longer see (hidden, a block, a community they left) and one that was cancelled or deleted is left out.
+	ListSavedBeacons(context.Context, *connect.Request[v1.ListSavedBeaconsRequest]) (*connect.Response[v1.ListSavedBeaconsResponse], error)
 }
 
 // NewBeaconServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -789,6 +840,19 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(beaconServiceMethods.ByName("CheckInBeacon")),
 		connect.WithHandlerOptions(opts...),
 	)
+	beaconServiceSetBeaconSavedHandler := connect.NewUnaryHandler(
+		BeaconServiceSetBeaconSavedProcedure,
+		svc.SetBeaconSaved,
+		connect.WithSchema(beaconServiceMethods.ByName("SetBeaconSaved")),
+		connect.WithHandlerOptions(opts...),
+	)
+	beaconServiceListSavedBeaconsHandler := connect.NewUnaryHandler(
+		BeaconServiceListSavedBeaconsProcedure,
+		svc.ListSavedBeacons,
+		connect.WithSchema(beaconServiceMethods.ByName("ListSavedBeacons")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.beacons.v1.BeaconService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BeaconServiceCreateBeaconProcedure:
@@ -825,6 +889,10 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 			beaconServiceListHostedBeaconsHandler.ServeHTTP(w, r)
 		case BeaconServiceCheckInBeaconProcedure:
 			beaconServiceCheckInBeaconHandler.ServeHTTP(w, r)
+		case BeaconServiceSetBeaconSavedProcedure:
+			beaconServiceSetBeaconSavedHandler.ServeHTTP(w, r)
+		case BeaconServiceListSavedBeaconsProcedure:
+			beaconServiceListSavedBeaconsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -900,4 +968,12 @@ func (UnimplementedBeaconServiceHandler) ListHostedBeacons(context.Context, *con
 
 func (UnimplementedBeaconServiceHandler) CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.CheckInBeacon is not implemented"))
+}
+
+func (UnimplementedBeaconServiceHandler) SetBeaconSaved(context.Context, *connect.Request[v1.SetBeaconSavedRequest]) (*connect.Response[v1.SetBeaconSavedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.SetBeaconSaved is not implemented"))
+}
+
+func (UnimplementedBeaconServiceHandler) ListSavedBeacons(context.Context, *connect.Request[v1.ListSavedBeaconsRequest]) (*connect.Response[v1.ListSavedBeaconsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListSavedBeacons is not implemented"))
 }

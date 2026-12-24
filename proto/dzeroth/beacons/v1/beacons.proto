@@ -238,6 +238,18 @@ service BeaconService {
   // Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
   // Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
   rpc CheckInBeacon(CheckInBeaconRequest) returns (CheckInBeaconResponse);
+  // Saves a beacon for later, or takes it off (saved = false). Private to the caller: nobody else can list, count or
+  // learn of it, and the organiser is not told. Saving needs the caller to see the beacon (GetBeacon's rules, NOT_FOUND
+  // / FORBIDDEN "not_member") and works on their own plans too; taking off works for a beacon that is gone or no longer
+  // theirs to see. Saving a saved beacon, or taking off one that is not, succeeds and changes nothing. At most 100
+  // saved beacons => FAILED_PRECONDITION + LIMIT_REACHED metadata["limit"] = "saved_beacons"; those that ended more than
+  // 30 days ago make room by themselves. Shares the RATE_LIMIT_BEACONS_ACTION_PER_MIN bucket.
+  rpc SetBeaconSaved(SetBeaconSavedRequest) returns (SetBeaconSavedResponse);
+  // The caller's saved beacons that have not ended (OPEN or FULL), soonest first, at most 100. One the caller may no
+  // longer see (hidden, a block, a community they left) and one that was cancelled or deleted is left out.
+  rpc ListSavedBeacons(ListSavedBeaconsRequest) returns (ListSavedBeaconsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 enum BeaconActivity {
@@ -422,6 +434,8 @@ message ViewerState {
   // (dzeroth.posts.v1.BeaconPreview) carry no viewer state. Advisory and up to 60 s stale: RequestToJoin re-checks the
   // same edge when it writes, so a one-tap send can still answer FAILED_PRECONDITION "note_required" (show the note).
   bool quick_join_allowed = 7;
+  // The caller saved the beacon (SetBeaconSaved). Set by GetBeacon (1 read) and ListSavedBeacons only; false elsewhere.
+  bool saved = 8;
 }
 
 message BeaconView {
@@ -705,4 +719,20 @@ message CheckInBeaconRequest {
 message CheckInBeaconResponse {
   bool checked_in = 1;
   google.protobuf.Timestamp checked_in_at = 2;
+}
+
+message SetBeaconSavedRequest {
+  string beacon_id = 1;
+  bool saved = 2;
+  string idempotency_key = 3;
+}
+
+message SetBeaconSavedResponse {
+  bool saved = 1;
+}
+
+message ListSavedBeaconsRequest {}
+
+message ListSavedBeaconsResponse {
+  repeated BeaconView views = 1;
 }
