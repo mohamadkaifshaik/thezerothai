@@ -18,6 +18,9 @@ enum SignInMethodActionOutcome {
   notAttempted,
 }
 
+/// The [SignInMethodsState.busyMethodRef] of "Sign out everywhere else".
+const kOtherSessionsRef = 'other-sessions';
+
 /// Result of a confirm or remove action in [SignInMethodsCubit].
 typedef SignInMethodActionResult = ({
   SignInMethodActionOutcome outcome,
@@ -39,8 +42,9 @@ class SignInMethodsState {
   final SignInMethodsStatus status;
   final List<identity.SignInMethod> methods;
 
-  /// The `methodRef` currently being confirmed or removed; disables row
-  /// actions while non-null.
+  /// The `methodRef` currently being confirmed or removed
+  /// ([kOtherSessionsRef] while the other sessions are being ended); disables
+  /// row actions while non-null.
   final String? busyMethodRef;
 
   /// Load failure when [status] is [SignInMethodsStatus.failed].
@@ -64,6 +68,7 @@ class SignInMethodsState {
 class SignInMethodsCubit extends Cubit<SignInMethodsState> {
   SignInMethodsCubit({
     required IdentityRepository identityRepository,
+    this.endOtherSessions,
     this.onNeedReviewChanged,
     this.onUnexpectedError,
     Uuid? uuid,
@@ -72,6 +77,10 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
        super(const SignInMethodsState());
 
   final IdentityRepository _identityRepository;
+
+  /// Ends every session of the account but this one; null where that is not
+  /// offered.
+  final Future<void> Function()? endOtherSessions;
   final void Function(bool needReview)? onNeedReviewChanged;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
   final Uuid _uuid;
@@ -276,6 +285,66 @@ class SignInMethodsCubit extends Cubit<SignInMethodsState> {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Signs the account out on every other device ([endOtherSessions]), asking
+  /// [reauth] when the server wants a recent sign-in.
+  Future<SignInMethodActionResult> signOutElsewhere({
+    required Future<bool> Function({bool again}) reauth,
+  }) async {
+    final end = endOtherSessions;
+    if (end == null ||
+        isClosed ||
+        _busy ||
+        state.status != SignInMethodsStatus.ready) {
+      return (
+        outcome: SignInMethodActionOutcome.notAttempted,
+        error: null,
+        otherSessionsEnded: false,
+      );
+    }
+    _busy = true;
+    emit(
+      SignInMethodsState(
+        status: state.status,
+        methods: state.methods,
+        busyMethodRef: kOtherSessionsRef,
+      ),
+    );
+    var outcome = SignInMethodActionOutcome.failed;
+    AppException? error;
+    try {
+      final done = await _runWithReauth(
+        call: () async {
+          await end();
+          return true;
+        },
+        reauth: reauth,
+      );
+      outcome = done == null
+          ? SignInMethodActionOutcome.cancelled
+          : SignInMethodActionOutcome.succeeded;
+    } on ReauthRequiredException catch (e) {
+      outcome = SignInMethodActionOutcome.needsReauth;
+      error = e;
+    } on SignInMethodUnconfirmedException catch (e) {
+      outcome = SignInMethodActionOutcome.unconfirmedSession;
+      error = e;
+    } catch (e, stack) {
+      if (e is AppException) {
+        error = e;
+      } else {
+        _report('endOtherSessions', stack);
+      }
+    } finally {
+      _busy = false;
+      _clearBusy();
+    }
+    return (
+      outcome: outcome,
+      error: error,
+      otherSessionsEnded: outcome == SignInMethodActionOutcome.succeeded,
+    );
   }
 
   /// Runs [call]. On `REAUTH_REQUIRED`, asks [reauth] and retries once with

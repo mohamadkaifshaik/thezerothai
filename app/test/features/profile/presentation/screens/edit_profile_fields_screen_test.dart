@@ -2,6 +2,8 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/presentation/profile_edit_error_messages.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -41,7 +43,7 @@ void main() {
     final rig = EditProfileRig(profile: editableProfile());
     await openEditProfile(tester, rig);
     await type(tester, 'Status', 'a' * 31);
-    expect(find.text('31/30'), findsOneWidget);
+    expect(find.text('31 / 30'), findsOneWidget);
     expect(find.text('At most 30 characters.'), findsOneWidget);
     expect(saveEnabled(tester), isFalse);
 
@@ -60,30 +62,6 @@ void main() {
     await tester.tap(save());
     await tester.pumpAndSettle();
     expect(reopened.repo.calls.single.profileStatus, '');
-  });
-
-  testWidgets('changing the handle from Edit profile keeps the draft', (
-    tester,
-  ) async {
-    final rig = EditProfileRig(profile: editableProfile());
-    await openEditProfile(tester, rig);
-    await type(tester, 'Status', 'On a walk');
-    await reveal(tester, find.text('Handle'));
-    await tester.tap(find.text('Handle'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), 'kaif_new');
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    await tester.tap(save());
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('@kaif_new'), findsOneWidget);
-    expect(find.text('On a walk'), findsOneWidget);
-    expect(rig.repo.calls, isEmpty);
-    expect(saveEnabled(tester), isTrue);
   });
 
   for (final width in kMatrixWidths) {
@@ -118,66 +96,40 @@ void main() {
         semantics.dispose();
       });
 
-      Future<void> editWebsiteViaLinks(
-        WidgetTester tester,
-        String value, {
-        bool saveModal = true,
-      }) async {
-        final linksRow = find.byKey(const ValueKey('edit-links-row'));
-        await tester.ensureVisible(linksRow);
-        await tester.pumpAndSettle();
-        await tester.tap(linksRow);
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('edit-links-website')),
-          value,
-        );
-        await tester.pump();
-        if (saveModal) {
-          await tester.tap(find.byKey(const ValueKey('edit-links-save')));
+      /// Opens the website's field where it stands and types [value].
+      Future<void> typeWebsite(WidgetTester tester, String value) async {
+        final add = find.byKey(const ValueKey('edit-links-add'));
+        await reveal(tester, add);
+        final there = find.widgetWithText(SettingsRow, 'Website');
+        if (there.evaluate().isNotEmpty) {
+          await tester.tap(there);
+        } else {
+          await tester.tap(add);
           await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(AppFilterPill, 'Website'));
         }
+        await tester.pumpAndSettle();
+        await tester.enterText(field('Website'), value);
+        await tester.pump();
       }
 
-      testWidgets('website: invalid shows inline in Links modal, valid saves', (
-        tester,
-      ) async {
+      testWidgets('website: an invalid one says so in its field and keeps '
+          'Save off', (tester) async {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-        await editWebsiteViaLinks(tester, 'example', saveModal: false);
+        await typeWebsite(tester, 'example');
         expect(
           find.text(
             'Enter a web address that starts with https:// or http://.',
           ),
           findsOneWidget,
         );
-        expect(
-          tester
-              .widget<AppPillButton>(
-                find.byKey(const ValueKey('edit-links-save')),
-              )
-              .onPressed,
-          isNull,
-        );
+        expect(saveEnabled(tester), isFalse);
 
-        await tester.enterText(
-          find.byKey(const ValueKey('edit-links-website')),
-          'https://Example.com/about',
-        );
+        await tester.enterText(field('Website'), 'https://Example.com/about');
         await tester.pump();
-        expect(
-          tester
-              .widget<AppPillButton>(
-                find.byKey(const ValueKey('edit-links-save')),
-              )
-              .onPressed,
-          isNotNull,
-        );
-        await tester.tap(find.byKey(const ValueKey('edit-links-save')));
-        await tester.pumpAndSettle();
         expect(saveEnabled(tester), isTrue);
-        expect(find.text('example.com'), findsOneWidget);
       });
 
       testWidgets(
@@ -188,7 +140,7 @@ void main() {
           );
           await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-          await editWebsiteViaLinks(tester, '  example.com  ');
+          await typeWebsite(tester, '  example.com  ');
           await tester.tap(save());
           await tester.pumpAndSettle();
 
@@ -206,10 +158,13 @@ void main() {
         );
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
         expect(field('Location'), findsOneWidget);
-        expect(find.text('Pune'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(field('Location')).controller!.text,
+          'Pune',
+        );
 
         await type(tester, 'Location', '');
-        await editWebsiteViaLinks(tester, '');
+        await typeWebsite(tester, '');
         await tester.tap(save());
         await tester.pumpAndSettle();
 
@@ -290,7 +245,7 @@ void main() {
           const ValidationException('bad', field: 'website'),
         );
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
-        await editWebsiteViaLinks(tester, 'https://example.com');
+        await typeWebsite(tester, 'https://example.com');
 
         await tester.tap(save());
         await tester.pumpAndSettle();

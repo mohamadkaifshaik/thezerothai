@@ -1,10 +1,14 @@
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
+import 'package:dzeroth/features/account/data/account_repository.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/settings/data/device_storage_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/undo_send_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/fakes/fake_location_repository.dart';
 import '../support/fakes/fake_network_type_service.dart';
@@ -13,6 +17,8 @@ import '../support/helpers/screen_looks.dart';
 import '../support/rigs/settings_tablet_rig.dart';
 
 // How the Settings pages look.
+
+class _Accounts extends Mock implements AccountRepository {}
 
 class _Store implements DataUsageStore {
   @override
@@ -88,10 +94,48 @@ void main() {
     'settings_blocked',
     (tester, look) => open(tester, look, location: '/settings/blocked'),
   );
-  pictureScreen(
-    'settings_handle',
-    (tester, look) => open(tester, look, location: '/settings/handle'),
-  );
+  pictureScreen('settings_handle', (tester, look) async {
+    await open(tester, look, location: '/settings/handle');
+    await tester.enterText(
+      find.byKey(const ValueKey('field-New handle')),
+      'alicesketches',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(find.text('Change to @alicesketches'), findsOneWidget);
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen('settings_sign_in_methods', (tester, look) async {
+    final rig = SettingsTabletRig();
+    when(rig.identityRepository.listSignInMethods).thenAnswer(
+      (_) async => [
+        for (final (provider, confirmed, current) in [
+          ('google.com', true, true),
+          ('password', true, false),
+          ('apple.com', false, false),
+        ])
+          identity.SignInMethod(
+            providerId: provider,
+            email: 'ira@example.com',
+            methodRef: provider,
+            current: current,
+            state: confirmed
+                ? identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED
+                : identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+          ),
+      ],
+    );
+    await rig.pump(
+      tester,
+      location: '/settings/sign-in-methods',
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      flags: {...kSettingsTabletFlags, 'sign_in_methods', 'device_sign_out'},
+      accounts: _Accounts(),
+    );
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
   pictureScreen(
     'settings_data_usage',
     (tester, look) => open(tester, look, location: '/settings/data-usage'),

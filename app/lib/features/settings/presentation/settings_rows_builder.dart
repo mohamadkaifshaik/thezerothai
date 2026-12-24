@@ -345,10 +345,7 @@ _SettingsRows _rowsFor(
   final linked = signInMethodsEnabled
       ? context.read<AuthRepository?>()?.linkedSignInProviders.length ?? 0
       : 0;
-  // Null while the plan is not known for certain: then nothing is claimed.
-  final tier = context.select<SubscriptionCubit?, SubscriptionTier?>(
-    (cubit) => cubit?.state.access?.effectiveTier(DateTime.now()),
-  );
+  final plan = _planName(context);
   // Undo send: device level, no flag; absent without the cubit.
   final undoSendOn = context.select<UndoSendCubit?, bool?>(
     (cubit) => cubit?.state,
@@ -448,12 +445,7 @@ _SettingsRows _rowsFor(
             icon: Icons.workspace_premium_outlined,
             title: kSubscriptionRowTitle,
             subtitle: kSubscriptionRowSubtitle,
-            value: switch (tier) {
-              SubscriptionTier.free => const Text('Free'),
-              SubscriptionTier.plus => const Text('Plus'),
-              SubscriptionTier.premium => const Text('Premium'),
-              SubscriptionTier.unknown || null => null,
-            },
+            value: plan == null ? null : Text(plan),
             onTap: () => context.push(
               AppRouter.premiumPath,
               extra: kUpsellPushExtra,
@@ -631,3 +623,15 @@ String _maskedEmail(String email) {
 
 /// The font size the Text size row checks the device scale at (body text).
 const double _capProbe = 14;
+
+/// "Free" or "Plus"; null while the plan is not known for certain, so nothing
+/// is claimed.
+String? _planName(BuildContext context) => switch (context
+    .select<SubscriptionCubit?, SubscriptionTier?>(
+      (cubit) => cubit?.state.access?.effectiveTier(DateTime.now()),
+    )) {
+  SubscriptionTier.free => 'Free',
+  SubscriptionTier.plus => 'Plus',
+  SubscriptionTier.premium => 'Premium',
+  SubscriptionTier.unknown || null => null,
+};

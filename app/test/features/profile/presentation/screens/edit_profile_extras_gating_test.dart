@@ -35,7 +35,7 @@ void main() {
           size: Size(width, 900),
         );
 
-        expect(find.text('Location'), findsNothing);
+        expect(find.text('City or area'), findsNothing);
         expect(find.text('Website'), findsNothing);
         expect(find.text('Display name'), findsOneWidget);
 
@@ -70,8 +70,8 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      await reveal(tester, find.text('Location'));
-      expect(find.text('Location'), findsOneWidget);
+      await reveal(tester, find.text('City or area'));
+      expect(find.text('City or area'), findsOneWidget);
       await reveal(tester, find.text('Links'));
       expect(find.text('Links'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -101,7 +101,7 @@ void main() {
       final rig = EditProfileRig(profile: editableProfile());
       await openEditProfile(tester, rig, flags: noMedia);
 
-      expect(find.text('Location'), findsOneWidget);
+      expect(find.text('City or area'), findsOneWidget);
       expect(find.text('Links'), findsOneWidget);
     });
 

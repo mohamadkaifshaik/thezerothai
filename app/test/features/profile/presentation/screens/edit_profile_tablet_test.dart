@@ -67,7 +67,9 @@ void main() {
           expect(find.byType(EditProfileScreen), findsOneWidget);
           expect(
             _previewAction(),
-            w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+            w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop
+                ? findsOneWidget
+                : findsNothing,
           );
           // Close and Save are there in every mode.
           expect(_close(), findsOneWidget);
@@ -143,6 +145,29 @@ void main() {
       // An empty optional field draws nothing.
       expect(_inPreview(find.text('Bio of Alice A.')), findsNothing);
       expect(_inPreview(find.textContaining('Pune')), findsOneWidget);
+    });
+
+    testWidgets('desktop: the profile stands under the form and follows it', (
+      tester,
+    ) async {
+      final rig = ProfileTabletRig();
+      await rig.pump(
+        tester,
+        width: 1440,
+        height: 1600,
+        location: AppRouter.editProfilePath,
+      );
+      expect(_previewAction(), findsNothing);
+      expect(find.text(kEditProfilePreviewTitle), findsOneWidget);
+      await tester.enterText(_field('Display name'), 'Alice B');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ProfileHeader>(_inPreview(find.byType(ProfileHeader)))
+            .profile
+            .displayName,
+        'Alice B',
+      );
     });
 
     testWidgets('an empty name cannot be saved: others keep the saved one', (
@@ -357,7 +382,7 @@ void main() {
 
   group('Edit profile: state across resizes', () {
     testWidgets('the same field and text across 839/840/1199/1200/599/600/'
-        '1024; Preview is available on wider screens', (tester) async {
+        '1024; Preview from the header on a tablet', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 839, location: AppRouter.editProfilePath);
       await tester.enterText(_field('Display name'), 'Alice B');
@@ -376,7 +401,9 @@ void main() {
         expect(field().textEditingValue.text, 'Alice B', reason: '$w');
         expect(
           _previewAction(),
-          w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+          w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop
+                ? findsOneWidget
+                : findsNothing,
           reason: '$w',
         );
       }

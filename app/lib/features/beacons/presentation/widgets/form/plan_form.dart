@@ -133,7 +133,7 @@ class PlanForm extends StatelessWidget {
               controller: title,
               enabled: enabled,
               textInputAction: TextInputAction.next,
-              inlineCounterLimit: kBeaconTitleMaxLength,
+              limit: kBeaconTitleMaxLength,
               remaining: _left(title, kBeaconTitleMaxLength),
               error: beaconFieldError(
                 beaconTitleIssue(title.text),
@@ -183,7 +183,7 @@ class PlanForm extends StatelessWidget {
               textInputAction: TextInputAction.done,
               prefixIcon: Icons.place_outlined,
               hint: 'A public, named place',
-              inlineCounterLimit: kBeaconVenueMaxLength,
+              limit: kBeaconVenueMaxLength,
               remaining: _left(venue, kBeaconVenueMaxLength),
               helper: kMeetingPointNote,
               error: beaconFieldError(
@@ -228,7 +228,7 @@ class PlanForm extends StatelessWidget {
               enabled: enabled,
               minLines: 2,
               maxLines: 4,
-              inlineCounterLimit: kBeaconDetailsMaxLength,
+              limit: kBeaconDetailsMaxLength,
               remaining: _left(details, kBeaconDetailsMaxLength),
               error: beaconFieldError(
                 beaconDetailsIssue(details.text),

@@ -446,11 +446,8 @@ RouteBase shellRoute({
         ),
         GoRoute(
           path: AppRouter.changeHandlePath,
-          builder: (context, state) => AuthGate(
-            child: ChangeHandleScreen(
-              returnToEditProfile: state.extra == AppRouter.editProfilePath,
-            ),
-          ),
+          builder: (context, state) =>
+              const AuthGate(child: ChangeHandleScreen()),
         ),
         GoRoute(
           path: AppRouter.signInMethodsPath,

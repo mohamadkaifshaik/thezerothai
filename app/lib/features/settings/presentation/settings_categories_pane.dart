@@ -261,6 +261,10 @@ class _Me extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
+    final line = switch (_planName(context)) {
+      final plan? => '@${profile.handle}, $plan plan',
+      null => '@${profile.handle}',
+    };
     final name = profile.displayName.isEmpty
         ? '@${profile.handle}'
         : profile.displayName;
@@ -269,7 +273,7 @@ class _Me extends StatelessWidget {
       child: Semantics(
         container: true,
         button: true,
-        label: '$name, @${profile.handle}. Your profile',
+        label: '$name, $line. Your profile',
         excludeSemantics: true,
         onTap: () => _open(context, profile.handle),
         child: InkWell(
@@ -289,7 +293,7 @@ class _Me extends StatelessWidget {
                     children: [
                       Text(name, style: theme.textTheme.titleMedium),
                       Text(
-                        '@${profile.handle}',
+                        line,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

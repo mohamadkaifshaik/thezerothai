@@ -160,7 +160,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             controller: _displayNameController,
             enabled: editable,
             hint: 'Your name',
-            inlineCounterLimit: kMaxDisplayNameLength,
+            limit: kMaxDisplayNameLength,
             remaining:
                 kMaxDisplayNameLength - state.displayName.runes.length,
             textInputAction: TextInputAction.next,
@@ -189,7 +189,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             controller: _bioController,
             enabled: editable,
             helper: 'Optional',
-            inlineCounterLimit: kMaxBioLength,
+            limit: kMaxBioLength,
             remaining: kMaxBioLength - state.bio.runes.length,
             minLines: 3,
             maxLines: 5,
@@ -218,7 +218,6 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
       label: 'Handle',
       controller: _handleController,
       enabled: editable,
-      inlineCounterLimit: 0,
       prefixText: '@',
       // A handle is not prose (as on Change handle).
       plainText: true,

@@ -396,15 +396,6 @@ abstract final class AppExplorePeopleLayout {
   static const int mediaTabletColumns = 4;
   static const double mediaTileAspect = 0.75;
   static const double mediaGap = 6;
-
-  /// Edit profile: the flat band behind the avatar from 600 dp, how far the avatar hangs over its
-  /// bottom edge, the surface-coloured ring round it, and the form's side
-  /// padding on a phone and from 600 dp.
-  static const double editBandWide = 150;
-  static const double editAvatarOverlap = 48;
-  static const double editAvatarRing = 4;
-  static const double editAvatarGap = 14;
-  static const double editPaddingWide = 16;
 }
 
 /// Splash, sign-in and sign-up geometry (dp).

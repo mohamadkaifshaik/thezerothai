@@ -5,6 +5,8 @@ import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
+import 'package:dzeroth/features/account/data/account_repository.dart';
+import 'package:dzeroth/features/settings/presentation/sign_in_methods_screen.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -173,6 +175,7 @@ class SettingsTabletRig {
     NotificationsRepository? notifications,
     PostsRepository? posts,
     LocationRepository? locationRepo,
+    AccountRepository? accounts,
     Widget? draftsPage,
 
     /// Encrypted messages (Task 11): all absent by default, which is the app
@@ -303,6 +306,10 @@ class SettingsTabletRig {
             ),
             for (final path in kStubLeaves)
               GoRoute(path: path, builder: (context, state) => stubLeaf(path)),
+            GoRoute(
+              path: AppRouter.signInMethodsPath,
+              builder: (context, state) => const SignInMethodsScreen(),
+            ),
             // R4: the real leaves.
             GoRoute(
               path: AppRouter.notificationSettingsPath,
@@ -395,6 +402,8 @@ class SettingsTabletRig {
             RepositoryProvider<PostsRepository>.value(value: posts),
           if (locationRepo != null)
             RepositoryProvider<LocationRepository>.value(value: locationRepo),
+          if (accounts != null)
+            RepositoryProvider<AccountRepository>.value(value: accounts),
         ],
         child: MaterialApp.router(
           theme: buildAppTheme(brightness: brightness),
