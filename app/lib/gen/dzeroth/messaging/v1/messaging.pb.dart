@@ -350,7 +350,8 @@ class Conversation extends $pb.GeneratedMessage {
   /// entry; a since or older page and every ListConversations row leave it unset, so polls stay free): re-open or
   /// refresh the thread to update it. Unset when FEATURE_READ_RECEIPTS is off for the caller, when either side has the
   /// setting off (reciprocal: your own off hides it at once on the serving instance, the peer's within the 60 s profile
-  /// cache), when the peer never read with receipts on, when either side blocks the other, and when the peer is gone.
+  /// cache), when the peer never read with receipts on, when either side blocks the other, when the peer is gone, and
+  /// while the conversation is a request the peer has not accepted.
   @$pb.TagNumber(11)
   $0.Timestamp get peerReadAt => $_getN(10);
   @$pb.TagNumber(11)

@@ -372,6 +372,37 @@ class ConversationsCubit extends Cubit<ConversationsState> {
     }
   }
 
+  /// The key of each answer being tried: a retry after a failure repeats it.
+  final _answerKeys = <String, String>{};
+
+  /// Accepts or deletes the request [conversationId]; the list follows the
+  /// cache. Answers what went wrong, or null.
+  Future<AppException?> answerRequest(
+    String conversationId, {
+    required bool accept,
+  }) async {
+    final answer = '$accept $conversationId';
+    final key = _answerKeys[answer] ??= const Uuid().v4();
+    try {
+      await (accept
+          ? _repository.acceptMessageRequest(
+              idempotencyKey: key,
+              conversationId: conversationId,
+            )
+          : _repository.deleteConversation(
+              idempotencyKey: key,
+              conversationId: conversationId,
+            ));
+      _answerKeys.remove(answer);
+      return null;
+    } on AppException catch (error, stack) {
+      if (error is UnknownApiException) {
+        onUnexpectedError?.call(StateError('answerRequest'), stack);
+      }
+      return error;
+    }
+  }
+
   /// Pins, archives or mutes [conversationId] (`inbox_organize`). The list
   /// follows the cache, which changes at once and back on a refusal; answers
   /// what went wrong, or null.

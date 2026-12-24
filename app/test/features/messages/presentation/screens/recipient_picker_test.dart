@@ -34,13 +34,14 @@ import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/helpers/verified_ticks.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 class _MockIdentity extends Mock implements IdentityRepository {}
 
-class _MockGraph extends Mock implements GraphRepository {}
+class _MockGraph extends MockGraph {}
 
 const _me = 'u-me';
 
@@ -332,7 +333,7 @@ void main() {
 
       verify(() => rig.identityRepo.getProfile(handle: 'zed_9')).called(1);
       expect(find.byType(DraftThreadScreen), findsOneWidget);
-      expect(find.text('Say hello.'), findsOneWidget);
+      expect(find.textContaining('Say hello to '), findsOneWidget);
       // The picker was replaced, not stacked.
       expect(find.byType(RecipientPicker), findsNothing);
     });
@@ -512,7 +513,7 @@ void main() {
       await tester.tap(find.text('User 3'));
       await tester.pumpAndSettle();
       expect(find.byType(DraftThreadScreen), findsOneWidget);
-      expect(find.text('Write your first message below.'), findsOneWidget);
+      expect(find.text('Say hello to User 3'), findsOneWidget);
       // Nothing was sent or read to open it.
       expect(rig.repo.sendKeys, isEmpty);
 

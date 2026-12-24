@@ -329,18 +329,9 @@ abstract final class AppMessagesLayout {
   ];
   static const double composerWide = 50;
 
-  // The first-message hero: the rings behind the dot.
-  static const double heroOrbit = 120;
-  static const double heroOrbitInner = 22;
-  static const double heroDot = 14;
-  static const double heroRingOuterAlpha = 0.25;
-  static const double heroRingInnerAlpha = 0.45;
-  static const double heroRingInnerWidth = 1.5;
-  static const double heroDotHaloAlpha = 0.35;
-  static const double heroDotHalo = 4;
-  static const double heroDotGlowAlpha = 0.45;
-  static const double heroDotGlowBlur = 22;
-  static const double heroDotGlowSpread = 6;
+  /// The words of the first-message page.
+  static const double heroWidth = 320;
+  static const double heroAvatar = 84;
 
   // Encrypted thread rows: the lock before a system line, the widest the
   // own-device alert grows on desktop, and the dimmed bubble of a row on its way.

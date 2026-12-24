@@ -46,13 +46,14 @@ import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {
   @override
   final MessageOutbox outbox = MessageOutbox();
 }
 
-class MockGraphRepository extends Mock implements GraphRepository {}
+class MockGraphRepository extends MockGraph {}
 
 class MockModerationRepository extends Mock implements ModerationRepository {}
 

@@ -100,6 +100,9 @@ class FakeMessagingServer {
   final List<pb.SendMessageRequest> sends = [];
   final List<pb.UpdateChatSettingsRequest> settingChanges = [];
   final List<graph.BlockRequest> blocks = [];
+
+  /// What the caller shares with people.
+  final List<graph.CommonGround> commonGround = [];
   final List<moderation.ReportContentRequest> reports = [];
 
   /// The person a first message to a user id opens a conversation with.
@@ -259,6 +262,12 @@ class FakeMessagingServer {
             ),
           ),
         ],
+      );
+    }
+    if (procedure == '/${GraphService.name}/ListCommonGround') {
+      final ids = (input as graph.ListCommonGroundRequest).userIds;
+      return graph.ListCommonGroundResponse(
+        people: commonGround.where((c) => ids.contains(c.userId)),
       );
     }
     if (procedure == '/${GraphService.name}/Block') {

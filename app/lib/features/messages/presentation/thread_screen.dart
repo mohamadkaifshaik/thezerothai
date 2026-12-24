@@ -134,15 +134,6 @@ const kMessagingReadOnlyText = "You can't send messages right now.";
 /// conversation alike.
 const kThreadUnavailableText = "This conversation isn't available";
 
-/// The toast after a request was deleted, as the "Conversation
-/// deleted". Accept has none: the composer appearing is the answer.
-const kRequestDeletedText = 'Request deleted';
-
-/// What the "Delete this request?" dialog says (founder-approved wording): the
-/// sender is not told, and a sender who can still send may message again.
-const kDeleteRequestDetail =
-    "They won't be told. If they still can, they may message you again.";
-
 /// Builds the poller of a conversation. [pull] is the cubit's poll; the
 /// default is a [TimerThreadPoller] on the repository's read hold.
 typedef ThreadPollerBuilder = ThreadPoller Function(
@@ -919,16 +910,17 @@ class _ThreadViewState extends State<_ThreadView>
 
   Future<void> _delete(ThreadCubit cubit, {bool request = false}) async {
     if (cubit.state.accepting || cubit.state.deleting || _blocking) return;
-    final confirmed = await showAppAlertConfirm(
-      context,
-      title: request ? 'Delete this request?' : 'Delete this conversation?',
-      message: request
-          ? kDeleteRequestDetail
-          : 'It only removes the conversation for you. The other person '
+    final confirmed = request
+        ? await confirmDeleteRequest(context)
+        : await showAppAlertConfirm(
+            context,
+            title: 'Delete this conversation?',
+            message:
+                'It only removes the conversation for you. The other person '
                 'keeps their copy.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
+            confirmLabel: 'Delete',
+            destructive: true,
+          );
     if (!confirmed || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final error = await cubit.deleteConversation();

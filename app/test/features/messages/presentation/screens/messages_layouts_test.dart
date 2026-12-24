@@ -177,15 +177,14 @@ void main() {
       ) async {
         final rig = await _open(tester, size, _Screen.draft);
         expect(find.byType(DraftThreadScreen), findsOneWidget);
-        expect(find.text('Say hello.'), findsOneWidget);
-        expect(find.text('Write your first message below.'), findsOneWidget);
-        // The phone's orbit becomes the person's avatar on the wider layouts.
+        expect(find.text('Say hello to Sam Rivera'), findsOneWidget);
+        // The person's picture stands over it, besides the header's.
         expect(
           find.descendant(
             of: find.byType(DraftThreadScreen),
             matching: find.text('SR'),
           ),
-          phone ? findsOneWidget : findsNWidgets(2),
+          findsNWidgets(2),
         );
         await tester.enterText(find.byKey(MessageComposer.fieldKey), 'hi Sam');
         await tester.pump();

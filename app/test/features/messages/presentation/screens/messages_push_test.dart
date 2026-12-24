@@ -28,13 +28,14 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
 class _MockMessagingRepository extends Mock implements MessagingRepository {
   @override
   final MessageOutbox outbox = MessageOutbox();
 }
 
-class _MockGraphRepository extends Mock implements GraphRepository {}
+class _MockGraphRepository extends MockGraph {}
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

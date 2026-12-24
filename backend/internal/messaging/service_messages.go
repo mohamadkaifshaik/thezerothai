@@ -537,10 +537,12 @@ func (s *service) receiptsOn(ctx context.Context, uid string) bool {
 }
 
 // peerReadAt is the peer's receipt for a first ListMessages page: set only when the flag is on for both, both settings are on
-// (callerOn and peerOn come from the profiles the page already loaded) and neither side blocks the other, then ONE read of the
-// peer's own entry. Zero otherwise, including a missing entry and a failed read (WARN, never fails the page).
+// (callerOn and peerOn come from the profiles the page already loaded), neither side blocks the other and the peer has no request
+// of the caller's still to accept, then ONE read of the peer's own entry. Zero otherwise, including a missing entry and a failed
+// read (WARN, never fails the page).
 func (s *service) peerReadAt(ctx context.Context, conv ConvDoc, convID, peer string, callerOn, peerOn bool, snap graph.Snapshot) *timestamppb.Timestamp {
-	if !callerOn || !peerOn || snap.Blocked[peer] || peerBlockedCaller(snap, peer) {
+	if !callerOn || !peerOn || snap.Blocked[peer] || peerBlockedCaller(snap, peer) ||
+		(conv.State == stateRequest && conv.RequestTo == peer) {
 		return nil
 	}
 	entry, found, err := s.d.Repo.GetEntry(ctx, peer, convID, entryFolder(conv, peer))

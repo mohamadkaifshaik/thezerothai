@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
+import '../../../graph/presentation/widgets/shared_with_line.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -10,6 +12,25 @@ import '../e2ee/widgets/conversation_encryption_note.dart';
 /// (`MESSAGES_REQUEST_MAX_UNANSWERED`). Copy only: the server
 /// enforces the cap (`LIMIT_REACHED request_unanswered`).
 const kMessageRequestMaxUnanswered = 3;
+
+/// The toast after a request was deleted, as the "Conversation
+/// deleted". Accept has none in the thread: the composer appearing is the
+/// answer.
+const kRequestDeletedText = 'Request deleted';
+
+/// What the "Delete this request?" dialog says (founder-approved wording): the
+/// sender is not told, and a sender who can still send may message again.
+const kDeleteRequestDetail =
+    "They won't be told. If they still can, they may message you again.";
+
+/// Asks before a request is deleted.
+Future<bool> confirmDeleteRequest(BuildContext context) => showAppAlertConfirm(
+  context,
+  title: 'Delete this request?',
+  message: kDeleteRequestDetail,
+  confirmLabel: 'Delete',
+  destructive: true,
+);
 
 /// The sender's line on a request nobody has accepted yet.
 const kSentRequestText =
@@ -97,6 +118,7 @@ Widget? buildRequestBanner(
         conversation.peer.displayName,
         conversation.peer.handle,
       ),
+      peerUserId: conversation.peer.userId,
       actions: actions,
       note: actions.note,
     );
@@ -123,11 +145,15 @@ class RequestBanner extends StatelessWidget {
   const RequestBanner({
     super.key,
     required this.peerName,
+    this.peerUserId = '',
     required this.actions,
     this.note = RequestNote.notEncrypted,
   });
 
   final String peerName;
+
+  /// Whose line on what the two share stands under the title.
+  final String peerUserId;
   final ThreadRequestActions actions;
   final RequestNote note;
 
@@ -160,6 +186,7 @@ class RequestBanner extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            SharedWithLine(userId: peerUserId),
             if (note != RequestNote.none) ...[
               const SizedBox(height: AppSpacing.xs),
               ConversationEncryptionNote(

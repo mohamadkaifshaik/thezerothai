@@ -108,7 +108,13 @@ class ConversationRow extends StatelessWidget {
     this.preview,
     this.knownEncrypted = false,
     this.menu,
+    this.lines = 1,
+    this.note,
   });
+
+  /// See [InboxChatRow.lines] and [InboxChatRow.note].
+  final int lines;
+  final String? note;
 
   /// With `inbox_organize`: what the person set for this chat, and its menu.
   final ChatRowMenu? menu;
@@ -166,6 +172,8 @@ class ConversationRow extends StatelessWidget {
         preview: preview,
         knownEncrypted: knownEncrypted,
       ),
+      lines: lines,
+      note: note,
       unreadCount: conversation.unreadCount.toInt(),
       muted: conversation.silent || (menu?.muted ?? false),
       pinned: menu?.settings.pinned ?? false,

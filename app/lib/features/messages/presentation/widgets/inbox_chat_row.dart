@@ -39,6 +39,8 @@ class InboxChatRow extends StatelessWidget {
     required this.now,
     this.time,
     this.subtitle = '',
+    this.lines = 1,
+    this.note,
     this.unreadCount = 0,
     this.muted = false,
     this.pinned = false,
@@ -62,6 +64,14 @@ class InboxChatRow extends StatelessWidget {
   /// The last activity; null draws no time.
   final DateTime? time;
   final String subtitle;
+
+  /// How many lines [title] and [subtitle] may take; with more than one the
+  /// avatar stands at the top.
+  final int lines;
+
+  /// A line under the subtitle: how you know a person who writes for the
+  /// first time.
+  final String? note;
   final int unreadCount;
   final bool muted;
   final bool pinned;
@@ -127,6 +137,7 @@ class InboxChatRow extends StatelessWidget {
       ?verified?.label,
       ...spokenParts,
       if (subtitle.isNotEmpty) subtitle,
+      ?note,
       if (spokenTime.isNotEmpty) spokenTime,
       if (unread) '$unreadCount unread',
       if (muted) 'muted',
@@ -165,6 +176,9 @@ class InboxChatRow extends StatelessWidget {
             vertical: phoneInbox ? 10 : AppMessagesLayout.rowPaddingV,
           ),
           child: Row(
+            crossAxisAlignment: lines > 1
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               AppAvatar(
                 url: avatarUrl,
@@ -190,7 +204,7 @@ class InboxChatRow extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   title,
-                                  maxLines: 1,
+                                  maxLines: lines,
                                   overflow: TextOverflow.ellipsis,
                                   style: nameStyle,
                                 ),
@@ -223,7 +237,7 @@ class InboxChatRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             subtitle,
-                            maxLines: 1,
+                            maxLines: lines,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: unread ? ink : secondary,
@@ -270,6 +284,15 @@ class InboxChatRow extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (note case final note?) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        note,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: secondary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +19,9 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/person_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../graph/presentation/bloc/common_ground_cubit.dart';
+import '../../graph/presentation/widgets/common_ground_line.dart';
+import '../../graph/presentation/widgets/shared_with_line.dart';
 import '../data/communities_repository.dart';
 import 'bloc/community_requests_cubit.dart';
 import 'communities_error_messages.dart';
@@ -50,10 +55,12 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
     communities: context.read<CommunitiesRepository>(),
   )..load();
   final _scroll = ScrollController();
+  CommonGroundCubit? _common;
 
   @override
   void initState() {
     super.initState();
+    _common = commonGroundOf(context);
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
@@ -68,6 +75,7 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
   void dispose() {
     _scroll.dispose();
     _requests.close();
+    unawaited(_common?.close());
     super.dispose();
   }
 
@@ -141,6 +149,9 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
         ),
       );
     }
+    unawaited(
+      _common?.look([for (final r in state.requests) r.user.user.userId]),
+    );
     final now = widget.now ?? DateTime.now();
     final footer =
         state.status == CommunityRequestsStatus.loadingMore ||
@@ -172,14 +183,19 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
           }
           final request = state.requests[i];
           final user = request.user.user;
-          return JoinRequestRow(
+          return CommonGroundLine(
             key: ValueKey('request-${user.userId}'),
-            request: request,
-            now: now,
-            busy: state.busy.contains(user.userId),
-            onOpen: () => context.push(AppRouter.profilePath(user.handle)),
-            onApprove: () => _answer(request, ok: true),
-            onDecline: () => _answer(request, ok: false),
+            cubit: _common,
+            userId: user.userId,
+            builder: (context, line) => JoinRequestRow(
+              request: request,
+              line: line,
+              now: now,
+              busy: state.busy.contains(user.userId),
+              onOpen: () => context.push(AppRouter.profilePath(user.handle)),
+              onApprove: () => _answer(request, ok: true),
+              onDecline: () => _answer(request, ok: false),
+            ),
           );
         },
       ),
@@ -210,13 +226,14 @@ class _CommunityRequestsScreenState extends State<CommunityRequestsScreen> {
   }
 }
 
-/// One join request: the person (avatar, name, @handle, when they asked)
-/// and the two answers, Approve (strong) and Decline (outlined), each a
+/// One join request: the person (avatar, name, @handle, when they asked, what
+/// you share) and the two answers, Approve (strong) and Decline (outlined), each a
 /// 48 dp pill. On a narrow width the answers wrap under the person.
 class JoinRequestRow extends StatelessWidget {
   const JoinRequestRow({
     super.key,
     required this.request,
+    this.line,
     required this.now,
     required this.busy,
     required this.onOpen,
@@ -225,6 +242,9 @@ class JoinRequestRow extends StatelessWidget {
   });
 
   final pb.CommunityMember request;
+
+  /// What you share with the person.
+  final String? line;
   final DateTime now;
   final bool busy;
   final VoidCallback onOpen;
@@ -244,12 +264,17 @@ class JoinRequestRow extends StatelessWidget {
       name: name,
       avatarUrl: user.avatarUrl,
       detail: ['@${user.handle}', if (asked.isNotEmpty) asked].join(' · '),
+      below: [
+        if (line case final line?)
+          Text(line, style: PersonRow.detailStyle(Theme.of(context))),
+      ],
       padding: EdgeInsets.zero,
       onTap: onOpen,
       semanticsLabel: [
         name,
         '@${user.handle}',
         if (spokenAsked.isNotEmpty) spokenAsked,
+        ?line,
       ].join(', '),
     );
     final answers = Row(
