@@ -47,6 +47,22 @@ const (
 	nativeScheduleHorizon = 60*24*time.Hour - time.Hour
 )
 
+// localValidationError marks an error detected locally by Seed Studio before contacting the upstream API,
+// so HTTP handlers can distinguish deterministic 400 validation rejections from 502/504 upstream failures.
+type localValidationError struct {
+	err error
+}
+
+func (e localValidationError) Error() string { return e.err.Error() }
+func (e localValidationError) Unwrap() error { return e.err }
+
+func wrapValidationError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return localValidationError{err: err}
+}
+
 var errPreUploadedTooFar = fmt.Errorf("media uploaded in the dashboard can only be scheduled up to 6 days ahead (unattached media expires after 7 days); schedule it from Excel with media_files instead")
 
 func (r *Runner) pace(prof EnvProfile) {
@@ -553,7 +569,7 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 	if p.ScheduledAt != "" && p.Mode != "now" {
 		due, err := parseScheduleTime(p.ScheduledAt)
 		if err != nil {
-			return "", "", err
+			return "", "", wrapValidationError(err)
 		}
 		canNativeSchedule := p.Mode != "local_drip" &&
 			p.CommunityKey == "" &&
@@ -678,7 +694,7 @@ func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow
 			cid = r.vault.GetCommunityID(prof.Name, p.CommunityKey)
 		}
 		if cid == "" {
-			return "", fmt.Errorf("community %q not found in vault (sync Communities first)", p.CommunityKey)
+			return "", wrapValidationError(fmt.Errorf("community %q not found in vault (sync Communities first)", p.CommunityKey))
 		}
 		req.CommunityId = cid
 	}
@@ -698,7 +714,7 @@ func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow
 			pid = r.vault.GetPostID(prof.Name, p.ParentRowID)
 		}
 		if pid == "" {
-			return "", fmt.Errorf("parent post %q not found in vault", p.ParentRowID)
+			return "", wrapValidationError(fmt.Errorf("parent post %q not found in vault", p.ParentRowID))
 		}
 		req.ReplyToPostId = pid
 	}
@@ -708,7 +724,7 @@ func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow
 			pid = r.vault.GetPostID(prof.Name, p.ParentRowID)
 		}
 		if pid == "" {
-			return "", fmt.Errorf("quoted post %q not found in vault", p.ParentRowID)
+			return "", wrapValidationError(fmt.Errorf("quoted post %q not found in vault", p.ParentRowID))
 		}
 		req.QuoteOfPostId = pid
 	}
@@ -752,7 +768,7 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 	if a.ScheduledAt != "" {
 		due, err := parseScheduleTime(a.ScheduledAt)
 		if err != nil {
-			return "", "", err
+			return "", "", wrapValidationError(err)
 		}
 		if due.After(time.Now()) {
 			if a.CoverMediaID != "" && due.After(time.Now().Add(maxPreUploadedQueueDelay)) {

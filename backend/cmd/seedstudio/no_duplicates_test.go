@@ -34,6 +34,8 @@ type fakeContentAPI struct {
 
 	mu              sync.Mutex
 	savedArticleIDs []string
+	createPostErr   error
+	saveArticleErr  error
 	// gate, when non-nil, pauses the first CreatePost/PublishArticle call until closed so concurrent
 	// requests overlap in flight.
 	onFirstCall chan struct{}
@@ -68,6 +70,12 @@ func (f *fakeContentAPI) waitGate() {
 
 func (f *fakeContentAPI) CreatePost(_ context.Context, _ *connect.Request[postsv1.CreatePostRequest]) (*connect.Response[postsv1.CreatePostResponse], error) {
 	f.waitGate()
+	f.mu.Lock()
+	injectedErr := f.createPostErr
+	f.mu.Unlock()
+	if injectedErr != nil {
+		return nil, injectedErr
+	}
 	n := f.createPostCalls.Add(1)
 	id := "100000000000000000" + string(rune('0'+n%10))
 	return connect.NewResponse(&postsv1.CreatePostResponse{
@@ -88,6 +96,12 @@ var reValidArticleID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 
 func (f *fakeContentAPI) SaveArticle(_ context.Context, req *connect.Request[articlesv1.SaveArticleRequest]) (*connect.Response[articlesv1.SaveArticleResponse], error) {
 	f.saveArticleCalls.Add(1)
+	f.mu.Lock()
+	injectedErr := f.saveArticleErr
+	f.mu.Unlock()
+	if injectedErr != nil {
+		return nil, injectedErr
+	}
 	art := req.Msg.GetArticle()
 	if art == nil || !reValidArticleID.MatchString(art.GetArticleId()) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errTestInvalidArticleID)
@@ -548,10 +562,108 @@ func TestQuickComposerUIRotatesClientIDOnEditOrClientError(t *testing.T) {
 		"rotatePostClientIdIfAttempted",
 		"rotateArticleClientIdIfAttempted",
 		"err.httpStatus = res.status",
-		"e.httpStatus >= 400 && e.httpStatus < 500",
+		"err.validationError = Boolean(json.validationError)",
+		"e.validationError === true",
 	} {
 		if !strings.Contains(js, marker) {
 			t.Errorf("web/app.js missing %q", marker)
 		}
+	}
+}
+
+func TestQuickComposerHTTPStatusDistinguishesValidationFromUpstreamErrors(t *testing.T) {
+	_, _, v, _, api, h := newContentTestEnv(t)
+
+	parseErrResp := func(t *testing.T, rec *httptest.ResponseRecorder) (int, bool) {
+		t.Helper()
+		var body struct {
+			Error           string `json:"error"`
+			ValidationError bool   `json:"validationError"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode error JSON %q: %v", rec.Body.String(), err)
+		}
+		if body.Error == "" {
+			t.Fatalf("expected non-empty error field in %s", rec.Body.String())
+		}
+		return rec.Code, body.ValidationError
+	}
+
+	// 1. Upstream 5xx / unavailable / internal errors -> 502 Bad Gateway, validationError=false (UI keeps clientId!).
+	api.mu.Lock()
+	api.createPostErr = connect.NewError(connect.CodeUnavailable, context.Canceled)
+	api.saveArticleErr = connect.NewError(connect.CodeInternal, context.Canceled)
+	api.mu.Unlock()
+
+	code, valErr := parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-up-1","accountKey":"acc01","text":"hi"}`))
+	if code != http.StatusBadGateway || valErr {
+		t.Fatalf("upstream Unavailable CreatePost = (%d, validationError=%v), want (502, false)", code, valErr)
+	}
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/article", `{"clientId":"cid-art-up-1","accountKey":"acc01","title":"T","bodyMarkdown":"body"}`))
+	if code != http.StatusBadGateway || valErr {
+		t.Fatalf("upstream Internal SaveArticle = (%d, validationError=%v), want (502, false)", code, valErr)
+	}
+
+	// 2. Upstream timeout -> 504 Gateway Timeout, validationError=false.
+	api.mu.Lock()
+	api.createPostErr = connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+	api.mu.Unlock()
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-to-1","accountKey":"acc01","text":"hi"}`))
+	if code != http.StatusGatewayTimeout || valErr {
+		t.Fatalf("upstream DeadlineExceeded CreatePost = (%d, validationError=%v), want (504, false)", code, valErr)
+	}
+
+	// 3. Explicit upstream validation rejection -> 400 Bad Request, validationError=true.
+	api.mu.Lock()
+	api.createPostErr = connect.NewError(connect.CodeInvalidArgument, errTestInvalidArticleID)
+	api.mu.Unlock()
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-val-1","accountKey":"acc01","text":"too long"}`))
+	if code != http.StatusBadRequest || !valErr {
+		t.Fatalf("upstream InvalidArgument CreatePost = (%d, validationError=%v), want (400, true)", code, valErr)
+	}
+
+	// 4. Upstream Unauthenticated -> 400 Bad Request, validationError=false (retry after fixing auth reuses clientId).
+	api.mu.Lock()
+	api.createPostErr = connect.NewError(connect.CodeUnauthenticated, context.Canceled)
+	api.mu.Unlock()
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-auth-1","accountKey":"acc01","text":"hi"}`))
+	if code != http.StatusBadRequest || valErr {
+		t.Fatalf("upstream Unauthenticated CreatePost = (%d, validationError=%v), want (400, false)", code, valErr)
+	}
+
+	// 5. Seed Studio local validation errors -> 400 Bad Request, validationError=true.
+	api.mu.Lock()
+	api.createPostErr = nil
+	api.saveArticleErr = nil
+	api.mu.Unlock()
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-bad-time","accountKey":"acc01","text":"hi","scheduledAt":"not-a-date"}`))
+	if code != http.StatusBadRequest || !valErr {
+		t.Fatalf("invalid scheduledAt = (%d, validationError=%v), want (400, true)", code, valErr)
+	}
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-bad-comm","accountKey":"acc01","communityKey":"no_such_comm","text":"hi"}`))
+	if code != http.StatusBadRequest || !valErr {
+		t.Fatalf("unknown community = (%d, validationError=%v), want (400, true)", code, valErr)
+	}
+
+	// 6. Dropped TCP connection after server accepted request -> 502 Bad Gateway, validationError=false!
+	dropSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if hj, ok := w.(http.Hijacker); ok {
+			if conn, _, err := hj.Hijack(); err == nil {
+				_ = conn.Close()
+				return
+			}
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer dropSrv.Close()
+	_, profiles, _ := v.Profiles()
+	emu := profiles[EnvEmulator]
+	emu.APIURL = dropSrv.URL
+	if err := v.SetEnv(EnvEmulator, &emu, ""); err != nil {
+		t.Fatal(err)
+	}
+	code, valErr = parseErrResp(t, postJSON(t, h, "/api/compose/post", `{"clientId":"cid-drop-1","accountKey":"acc01","text":"reply dropped"}`))
+	if code != http.StatusBadGateway || valErr {
+		t.Fatalf("dropped upstream reply CreatePost = (%d, validationError=%v), want (502, false)", code, valErr)
 	}
 }

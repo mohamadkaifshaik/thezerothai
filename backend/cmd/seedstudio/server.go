@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"connectrpc.com/connect"
 
 	mediav1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1"
 )
@@ -453,6 +457,47 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// composeErrorStatus maps an error from Quick Composer to an HTTP status code and reports whether
+// the client may safely rotate its idempotency clientId. Upstream transport drops, timeouts, and 5xx
+// responses return 502/504 with validationError=false so manual retries keep the same clientId and
+// cannot create duplicate posts after a lost reply.
+func composeErrorStatus(err error) (status int, validationError bool) {
+	var localErr localValidationError
+	if errors.Is(err, errPreUploadedTooFar) || errors.As(err, &localErr) {
+		return http.StatusBadRequest, true
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return http.StatusGatewayTimeout, false
+	}
+	var cerr *connect.Error
+	if errors.As(err, &cerr) {
+		switch cerr.Code() {
+		case connect.CodeInvalidArgument,
+			connect.CodeFailedPrecondition,
+			connect.CodeOutOfRange:
+			return http.StatusBadRequest, true
+		case connect.CodePermissionDenied,
+			connect.CodeNotFound,
+			connect.CodeUnauthenticated:
+			return http.StatusBadRequest, false
+		case connect.CodeDeadlineExceeded:
+			return http.StatusGatewayTimeout, false
+		default:
+			return http.StatusBadGateway, false
+		}
+	}
+	return http.StatusBadGateway, false
+}
+
+func writeComposeError(w http.ResponseWriter, err error) {
+	status, validationErr := composeErrorStatus(err)
+	body := map[string]any{"error": err.Error()}
+	if validationErr {
+		body["validationError"] = true
+	}
+	writeJSON(w, status, body)
+}
+
 func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 	prof, ok := s.requireWriteUnlocked(w)
 	if !ok {
@@ -473,7 +518,7 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		Mode             string   `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "validationError": true})
 		return
 	}
 	clientID := strings.TrimSpace(body.ClientID)
@@ -507,7 +552,7 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 	if body.ScheduledAt != "" && body.Mode != "now" {
 		status, msg, err := s.runner.syncPost(r.Context(), prof, &row, "")
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			writeComposeError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "postId": row.PostID, "scheduledId": row.ScheduledID})
@@ -533,7 +578,7 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 
 	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", nil)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeComposeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "postId": postID})
@@ -554,7 +599,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		ScheduledAt  string `json:"scheduledAt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "validationError": true})
 		return
 	}
 	clientID := strings.TrimSpace(body.ClientID)
@@ -577,7 +622,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 	if body.ScheduledAt != "" {
 		status, msg, err := s.runner.syncArticle(r.Context(), prof, &row, "")
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			writeComposeError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "articleId": row.ArticleID, "postId": row.PostID})
@@ -596,7 +641,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 
 	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", "")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		writeComposeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "articleId": artID, "postId": postID})

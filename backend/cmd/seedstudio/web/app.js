@@ -57,6 +57,7 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error(json.error || `HTTP ${res.status}`);
     err.httpStatus = res.status;
+    err.validationError = Boolean(json.validationError);
     throw err;
   }
   return json;
@@ -600,8 +601,9 @@ $("btnPublishPost").addEventListener("click", async () => {
     await refreshState();
     showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
   } catch (e) {
-    // Non-network 4xx rejection: rotate clientId so an edited or corrected retry gets a fresh idempotency key.
-    if (e && e.httpStatus >= 400 && e.httpStatus < 500) {
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply errors
+    // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    if (e && e.validationError === true) {
       state.postClientId = newClientId();
       state.postClientIdAttempted = false;
     }
@@ -696,8 +698,9 @@ $("btnPublishArticle").addEventListener("click", async () => {
     await refreshState();
     showToast(`Article ${res.status}: ${res.articleId || res.message}`);
   } catch (e) {
-    // Non-network 4xx rejection: rotate clientId so an edited or corrected retry gets a fresh idempotency key.
-    if (e && e.httpStatus >= 400 && e.httpStatus < 500) {
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply errors
+    // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    if (e && e.validationError === true) {
       state.articleClientId = newClientId();
       state.articleClientIdAttempted = false;
     }
