@@ -46,6 +46,7 @@ void main() {
     DateTime Function()? clock,
     Set<String>? features,
     MatrixEnv? env,
+    String? communityId,
   }) => pumpPlansRouter(
     tester,
     beacons: server,
@@ -59,6 +60,7 @@ void main() {
         path: '/plans/new',
         builder: (_, _) => CreateBeaconScreen(
           now: clock ?? () => now,
+          communityId: communityId,
           pickDate: (
             context, {
             required initial,
@@ -212,32 +214,43 @@ void main() {
     );
   });
 
-  testWidgets('a community audience sends its id', (tester) async {
-    final communities = _MockCommunities();
-    when(() => communities.enabled).thenReturn(true);
-    when(() => communities.myCommunities(refresh: any(named: 'refresh')))
-        .thenAnswer(
-          (_) async => MyCommunities(
-            communities: [
-              cpb.Community(
-                communityId: 'c1',
-                name: 'Gardeners',
-                viewerRole: cpb.CommunityRole.COMMUNITY_ROLE_MEMBER,
-              ),
-            ],
-            canCreate: false,
-          ),
-        );
-    await open(tester, communities: communities);
-    await fillValid(tester);
+  for (final fromCommunity in [false, true]) {
+    testWidgets('a community audience sends its id'
+        '${fromCommunity ? ', chosen already when opened from it' : ''}', (
+      tester,
+    ) async {
+      final communities = _MockCommunities();
+      when(() => communities.enabled).thenReturn(true);
+      when(() => communities.myCommunities(refresh: any(named: 'refresh')))
+          .thenAnswer(
+            (_) async => MyCommunities(
+              communities: [
+                cpb.Community(
+                  communityId: 'c1',
+                  name: 'Gardeners',
+                  viewerRole: cpb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+                ),
+              ],
+              canCreate: false,
+            ),
+          );
+      await open(
+        tester,
+        communities: communities,
+        communityId: fromCommunity ? 'c1' : null,
+      );
+      await fillValid(tester);
 
-    await choosePlan(tester, 'Who can see it', 'Gardeners');
-    await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
-    await tester.pumpAndSettle();
+      if (!fromCommunity) {
+        await choosePlan(tester, 'Who can see it', 'Gardeners');
+      }
+      await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
+      await tester.pumpAndSettle();
 
-    expect(server.lastCreate!.communityId, 'c1');
-    expect(server.lastCreate!.hasPublic(), isFalse);
-  });
+      expect(server.lastCreate!.communityId, 'c1');
+      expect(server.lastCreate!.hasPublic(), isFalse);
+    });
+  }
 
   testWidgets('the open-plans limit keeps the form with its copy', (
     tester,

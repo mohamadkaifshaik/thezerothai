@@ -10,6 +10,7 @@ import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
@@ -398,6 +399,9 @@ class CommunitiesTabletRig {
   ]);
   final timeline = MockTimelineRepository();
   final posts = MockPostsRepository();
+
+  /// The community's plans; null: no repository of them.
+  BeaconsRepository? beacons;
   late GoRouter router;
 
   /// `refresh` calls of the community feed (the Posts tab's one open).
@@ -517,6 +521,10 @@ class CommunitiesTabletRig {
               ),
             ),
             GoRoute(
+              path: AppRouter.planNewPath,
+              builder: (context, state) => stub('New plan stub'),
+            ),
+            GoRoute(
               path: AppRouter.plansMinePath,
               builder: (context, state) => stub('My plans stub'),
             ),
@@ -546,6 +554,8 @@ class CommunitiesTabletRig {
             value: FakeRecentSearchesStore(),
           ),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+          if (beacons case final beacons?)
+            RepositoryProvider<BeaconsRepository>.value(value: beacons),
         ],
         child: MultiBlocProvider(
           providers: [
