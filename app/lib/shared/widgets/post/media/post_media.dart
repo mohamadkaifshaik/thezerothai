@@ -63,9 +63,9 @@ part 'gif_tile.dart';
 /// high-density column, or a frame wider than the 1080 px thumb): then the
 /// full `url` loads. Most tiles show the thumbnail while waiting. Thin strips
 /// request it only if the original fails, to avoid competing downloads. The detail view
-/// passes [useFullImage] to show `url` instead. Data saver, or High-quality
-/// images set to Never (or Wi-Fi only on mobile data), turns that exception
-/// off in the feed: the thumbnail only (Settings > Data usage); the detail
+/// passes [useFullImage] to show `url` instead. High-quality photos set to
+/// Never, or to On Wi-Fi (as Data saver does) on mobile data, turn that
+/// exception off in the feed: the thumbnail only (Settings > Data usage); the detail
 /// view and the photo viewer still load the full image.
 ///
 /// A GIF (`MediaRef.content_type == image/gif`) fills the same frame: its
@@ -978,7 +978,7 @@ Widget _feedImage(
         _aspectOf(media),
         dpr,
       );
-      // Settings > Data usage: Data saver, "Never", or "Wi-Fi only" on mobile
+      // Settings > Data usage: "Never", or "On Wi-Fi" (Data saver too) on mobile
       // data keep the feed on the thumbnail (true without the cubit).
       final allowFull = context.select<DataUsageCubit?, bool>(
         (cubit) => cubit?.state.feedMayLoadFull ?? true,

@@ -47,6 +47,7 @@ class AppFormPage extends StatelessWidget {
     this.primary,
     this.phoneSecondary,
     this.wideSecondary,
+    this.evenChoice = false,
   });
 
   final String title;
@@ -58,6 +59,11 @@ class AppFormPage extends StatelessWidget {
   final AppFormAction? primary;
   final AppFormAction? phoneSecondary;
   final AppFormAction? wideSecondary;
+
+  /// A phone gives both actions the same room, side by side, the [primary] one
+  /// last: neither answer is the expected one (a consent). At large text they
+  /// stand under each other.
+  final bool evenChoice;
 
   static const double maxWidth = 640;
 
@@ -79,14 +85,34 @@ class AppFormPage extends StatelessWidget {
       if (secondary != null)
         _pill(
           secondary,
-          variant: phone ? AppButtonVariant.text : AppButtonVariant.outline,
+          variant: phone && !evenChoice
+              ? AppButtonVariant.text
+              : AppButtonVariant.outline,
+          size: phone && evenChoice
+              ? AppButtonSize.large
+              : AppButtonSize.regular,
         ),
     ];
-    final column = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.xs,
-      children: actions,
-    );
+    final beside =
+        phone &&
+        evenChoice &&
+        actions.length == 2 &&
+        media.textScaler.scale(1) < 1.3;
+    final column = beside
+        ? IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                for (final action in actions.reversed) Expanded(child: action),
+              ],
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: evenChoice ? AppSpacing.sm : AppSpacing.xs,
+            children: actions,
+          );
     return Scaffold(
       appBar: AppPageBar(title: title, busy: busy, onBack: onBack),
       body: Column(

@@ -185,7 +185,10 @@ void main() {
 
     for (final (name, saved) in [
       ('Autoplay set to Never', {'autoplay_media': 'never'}),
-      ('Data saver on', {'data_saver': 'true'}),
+      (
+        'Data saver and Autoplay set to Never',
+        {'data_saver': 'true', 'autoplay_media': 'never'},
+      ),
     ]) {
       tileTest('when $name keeps the clip from starting', (tester) async {
         await pumpFeed(tester, [_video('a')], saved: saved);

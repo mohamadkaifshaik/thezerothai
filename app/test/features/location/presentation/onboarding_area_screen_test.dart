@@ -224,11 +224,11 @@ void main() {
     expect(find.byType(LocationRationaleScreen), findsOneWidget);
 
     final adult = find.text(kLocationAdultTick);
-    await tester.scrollUntilVisible(adult, 200);
+    await tester.ensureVisible(adult);
     await tester.tap(adult);
     await tester.pumpAndSettle();
     final continueButton = find.text(kLocationContinue);
-    await tester.scrollUntilVisible(continueButton, 100);
+    await tester.ensureVisible(continueButton);
     await tester.tap(continueButton);
     await tester.pumpAndSettle();
     expect(repo.settings.area, fakeAreaTwo);

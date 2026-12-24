@@ -16,10 +16,22 @@ enum AppNoteTone {
 
 /// A short note in a tinted box, its icon before it.
 class AppNote extends StatelessWidget {
-  const AppNote(this.text, {super.key, this.tone = AppNoteTone.info});
+  const AppNote(
+    this.text, {
+    super.key,
+    this.tone = AppNoteTone.info,
+    this.icon,
+    this.action,
+  });
 
   final String text;
   final AppNoteTone tone;
+
+  /// In place of the picture of its [tone].
+  final IconData? icon;
+
+  /// A small button at the end that does something about it.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +57,8 @@ class AppNote extends StatelessWidget {
         Icons.warning_amber,
       ),
     };
+    // At large text the words need the whole width.
+    final below = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
@@ -52,12 +66,22 @@ class AppNote extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.smd,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: AppSpacing.sm,
           children: [
-            Icon(icon, size: AppIconSize.md, color: ink),
-            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+            Row(
+              crossAxisAlignment: action == null || below
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              spacing: AppSpacing.smd,
+              children: [
+                Icon(this.icon ?? icon, size: AppIconSize.md, color: ink),
+                Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+                if (!below) ?action,
+              ],
+            ),
+            if (below) ?action,
           ],
         ),
       ),

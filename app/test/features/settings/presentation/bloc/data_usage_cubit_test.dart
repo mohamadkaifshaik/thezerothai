@@ -31,8 +31,8 @@ void main() {
     addTearDown(cubit.close);
     await cubit.load();
     expect(cubit.state.dataSaver, isFalse);
-    expect(cubit.state.images, HighQualityImages.mobileAndWifi);
-    expect(cubit.state.uploads, HighQualityUploads.mobileAndWifi);
+    expect(cubit.state.images, DataUse.always);
+    expect(cubit.state.uploads, DataUse.always);
     expect(cubit.state.loaded, isTrue);
   });
 
@@ -40,8 +40,8 @@ void main() {
     final store = _Store();
     final first = DataUsageCubit(store, FakeNetworkTypeService());
     await first.setDataSaver(true);
-    await first.setImages(HighQualityImages.wifiOnly);
-    await first.setUploads(HighQualityUploads.wifiOnly);
+    await first.setImages(DataUse.onWifi);
+    await first.setUploads(DataUse.onWifi);
     await first.close();
     expect(store.values, {
       'data_saver': 'true',
@@ -53,8 +53,8 @@ void main() {
     addTearDown(second.close);
     await second.load();
     expect(second.state.dataSaver, isTrue);
-    expect(second.state.images, HighQualityImages.wifiOnly);
-    expect(second.state.uploads, HighQualityUploads.wifiOnly);
+    expect(second.state.images, DataUse.onWifi);
+    expect(second.state.uploads, DataUse.onWifi);
   });
 
   test('an unknown saved value falls back to the default', () async {
@@ -64,7 +64,7 @@ void main() {
     );
     addTearDown(cubit.close);
     await cubit.load();
-    expect(cubit.state.images, HighQualityImages.mobileAndWifi);
+    expect(cubit.state.images, DataUse.always);
   });
 
   test('a broken disk never breaks the choice for the session', () async {
@@ -89,39 +89,16 @@ void main() {
   });
 
   group('upload plan selection', () {
-    test('Mobile data & Wi-Fi is always high', () {
-      for (final metered in [false, true]) {
-        expect(
-          uploadQualityFor(
-            uploads: HighQualityUploads.mobileAndWifi,
-            metered: metered,
-          ),
-          ImageQuality.high,
-        );
-      }
-    });
-
-    test('Wi-Fi only is standard on mobile data, high otherwise', () {
-      expect(
-        uploadQualityFor(uploads: HighQualityUploads.wifiOnly, metered: true),
-        ImageQuality.standard,
-      );
-      expect(
-        uploadQualityFor(uploads: HighQualityUploads.wifiOnly, metered: false),
-        ImageQuality.high,
-      );
-    });
-
     test('the cubit state answers at processing time', () async {
       final network = FakeNetworkTypeService();
       final cubit = DataUsageCubit(_Store(), network);
       addTearDown(cubit.close);
-      await cubit.setUploads(HighQualityUploads.wifiOnly);
+      await cubit.setUploads(DataUse.onWifi);
       expect(cubit.state.uploadQuality, ImageQuality.high);
       network.setMetered(true);
       expect(cubit.state.uploadQuality, ImageQuality.standard);
 
-      await cubit.setUploads(HighQualityUploads.smaller);
+      await cubit.setUploads(DataUse.never);
       network.setMetered(false);
       expect(cubit.state.uploadQuality, ImageQuality.standard);
     });
@@ -132,35 +109,73 @@ void main() {
       final store = _Store();
       final first = DataUsageCubit(store, FakeNetworkTypeService());
       await first.load();
-      expect(first.state.autoplay, AutoplayMedia.mobileAndWifi);
+      expect(first.state.autoplay, DataUse.always);
       expect(first.state.mayAutoplay, isTrue);
-      await first.setAutoplay(AutoplayMedia.never);
+      await first.setAutoplay(DataUse.never);
       await first.close();
       expect(store.values['autoplay_media'], 'never');
 
       final second = DataUsageCubit(store, FakeNetworkTypeService());
       addTearDown(second.close);
       await second.load();
-      expect(second.state.autoplay, AutoplayMedia.never);
+      expect(second.state.autoplay, DataUse.never);
       expect(second.state.mayAutoplay, isFalse);
     });
 
-    test('Wi-Fi only stops on mobile data; Data saver always stops', () {
-      bool allowed(
-        AutoplayMedia autoplay, {
-        bool metered = false,
-        bool saver = false,
-      }) => feedMayAutoplay(
-        dataSaver: saver,
-        autoplay: autoplay,
-        metered: metered,
+    test('an unknown stored value is Always; the old "smaller" is Never', () {
+      expect(DataUse.fromId('bogus'), DataUse.always);
+      expect(DataUse.fromId(null), DataUse.always);
+      expect(DataUse.fromId('smaller'), DataUse.never);
+      for (final v in DataUse.values) {
+        expect(DataUse.fromId(v.id), v);
+      }
+    });
+  });
+
+  group('when each choice holds', () {
+    for (final (choice, wifi, mobile) in const [
+      (DataUse.always, true, true),
+      (DataUse.onWifi, true, false),
+      (DataUse.never, false, false),
+    ]) {
+      for (final saver in [false, true]) {
+        test('${choice.label}, data saver ${saver ? 'on' : 'off'}', () async {
+          final network = FakeNetworkTypeService();
+          final cubit = DataUsageCubit(_Store(), network);
+          addTearDown(cubit.close);
+          await cubit.setDataSaver(saver);
+          await cubit.setImages(choice);
+          await cubit.setUploads(choice);
+          await cubit.setAutoplay(choice);
+          void expectAll(bool allowed) {
+            expect(cubit.state.feedMayLoadFull, allowed);
+            expect(cubit.state.mayAutoplay, allowed);
+            expect(
+              cubit.state.uploadQuality,
+              allowed ? ImageQuality.high : ImageQuality.standard,
+            );
+          }
+
+          expectAll(wifi);
+          network.setMetered(true);
+          // Data saver turns Always into On Wi-Fi.
+          expectAll(mobile && !saver);
+        });
+      }
+    }
+
+    test('where the connection is not known, Data saver counts it as mobile '
+        'data', () async {
+      final cubit = DataUsageCubit(
+        _Store(),
+        FakeNetworkTypeService(canDistinguish: false),
       );
-      expect(allowed(AutoplayMedia.mobileAndWifi, metered: true), isTrue);
-      expect(allowed(AutoplayMedia.wifiOnly), isTrue);
-      expect(allowed(AutoplayMedia.wifiOnly, metered: true), isFalse);
-      expect(allowed(AutoplayMedia.never), isFalse);
-      expect(allowed(AutoplayMedia.mobileAndWifi, saver: true), isFalse);
-      expect(AutoplayMedia.fromId('bogus'), AutoplayMedia.mobileAndWifi);
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(cubit.state.feedMayLoadFull, isTrue);
+      await cubit.setDataSaver(true);
+      expect(cubit.state.feedMayLoadFull, isFalse);
+      expect(cubit.state.mayAutoplay, isFalse);
     });
   });
 }

@@ -4,21 +4,27 @@ import '../../../shared/format/error_message_mapper.dart';
 /// The page title (`/settings/notifications`) and the Notifications gear.
 const kNotificationSettingsTitle = 'Notification settings';
 
-/// The group header above the switches and the line under it.
-const kPushNotificationsHeader = 'Push notifications';
-const kPushNotificationsNote =
-    'Choose what sends a push notification to your devices. Your '
-    'notifications list still shows everything.';
+/// The three groups.
+const kScheduleHeader = 'Quiet time';
+const kPushNotificationsHeader = 'Tell me about';
+const kLockScreenHeader = 'On your lock screen';
+
+/// The device blocks notifications.
+const kPushBlocked = 'Notifications are off in your device settings.';
+const kPushBlockedAction = 'Turn on';
 
 /// Pause and quiet hours.
-const kScheduleHeader = 'Schedule';
-const kPauseNotificationsTitle = 'Pause notifications';
-const kPauseNotificationsOff = 'Off';
+const kPauseNotificationsTitle = 'Pause all';
 const kResumeNotifications = 'Resume now';
+const kNotificationsOff = 'Off';
 const kQuietHoursTitle = 'Quiet hours';
-const kQuietHoursSubtitle =
-    'No push during these hours each day. Your notifications list still '
-    'fills in.';
+const kQuietHoursSubtitle = 'Alerts still collect in the app';
+
+/// Names on banners.
+const kActivityPreviewsTitle = 'Show activity previews';
+const kActivityPreviewsSubtitle =
+    'Names and actions. Encrypted messages always stay private.';
+
 const kQuietHoursStarts = 'Starts';
 const kQuietHoursEnds = 'Ends';
 const kQuietHoursStartsPicker = 'Quiet hours start';

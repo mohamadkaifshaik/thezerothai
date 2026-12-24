@@ -5,7 +5,7 @@ const kFeatureNotificationPrefs = 'notification_prefs';
 
 /// One push group of `NotificationPrefs`, in the order Settings lists them.
 enum NotificationPrefsGroup {
-  plans('Plans', 'Join requests, accepted requests and cancelled plans'),
+  plans('Plans', 'Requests, answers, and changes to time or place'),
   mentionsReplies('Mentions and replies', 'Mentions, replies and quotes'),
   likesReposts('Likes and reposts', 'Likes and reposts of your posts'),
   followers('Followers', 'New followers and follow requests'),
@@ -13,7 +13,7 @@ enum NotificationPrefsGroup {
     'Communities',
     'Join requests you can approve, and decisions on your requests and posts',
   ),
-  messages('Messages', 'New direct messages');
+  messages('Messages', 'New messages in your chats');
 
   const NotificationPrefsGroup(this.label, this.description);
 

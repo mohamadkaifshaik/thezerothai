@@ -60,6 +60,10 @@ const _privacyFlags = {
   kFeatureDmPolicy,
 };
 
+/// What the first row of that title says is set now.
+String? _valueOf(WidgetTester tester, String title) =>
+    (tester.widget<SettingsRow>(_row(title).first).value as Text?)?.data;
+
 const _server = NotificationPushPrefs(
   plans: true,
   mentionsReplies: true,
@@ -196,14 +200,14 @@ void main() {
           row.title: row.toggled,
       };
       expect(switches, {
+        // The schedule (P1-9): each opens a sheet.
+        'Pause all': null,
+        'Quiet hours': null,
         'Plans': true,
         'Mentions and replies': true,
         'Likes and reposts': false,
         'Followers': true,
         'Messages': true,
-        // The schedule (P1-9): pause opens a sheet, quiet hours is a switch.
-        'Pause notifications': null,
-        'Quiet hours': false,
       });
       verify(() => notifications.getPushPrefs()).called(1);
     });
@@ -224,7 +228,7 @@ void main() {
           await _tap(tester, category);
           expect(rig.uri.toString(), '/settings?c=notifications');
           // Plans needs beacons, Messages needs messaging: hidden here.
-          // The schedule rows follow the groups.
+          // The schedule rows come first.
           expect(
             [
               for (final row in tester.widgetList<SettingsRow>(
@@ -236,11 +240,11 @@ void main() {
                 row.title,
             ],
             [
+              'Pause all',
+              'Quiet hours',
               'Mentions and replies',
               'Likes and reposts',
               'Followers',
-              'Pause notifications',
-              'Quiet hours',
             ],
           );
         },
@@ -268,8 +272,7 @@ void main() {
       expect(find.byType(SettingsSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
-      // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsNWidgets(3));
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -290,8 +293,7 @@ void main() {
       );
       expect(find.byType(SettingsSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
-      // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsNWidgets(3));
     });
 
     testWidgets('a switch shows the server value while saving and after a '
@@ -369,12 +371,16 @@ void main() {
           );
 
       for (final width in [360.0, 1024.0]) {
-        testWidgets('${width.toInt()}: quiet hours on shows 22:00 to 07:00 in '
-            'the device offset, with start and end rows', (tester) async {
+        testWidgets('${width.toInt()}: quiet hours open a sheet; on is 22:00 '
+            'to 07:00 in the device offset, with start and end rows', (
+          tester,
+        ) async {
           echo();
           await open(tester, width);
-          expect(_row('Starts'), findsNothing);
+          expect(_valueOf(tester, 'Quiet hours'), 'Off');
           await _tap(tester, _row('Quiet hours'));
+          expect(_row('Starts'), findsNothing);
+          await _tap(tester, _row('Quiet hours').last);
           final quiet = sent().quietHours!;
           expect(quiet.startMinute, 22 * 60);
           expect(quiet.endMinute, 7 * 60);
@@ -382,26 +388,29 @@ void main() {
             quiet.timeZone,
             fixedOffsetZone(DateTime.now().timeZoneOffset),
           );
-          expect(tester.widget<SettingsRow>(_row('Quiet hours')).toggled, true);
-          expect(_row('Starts'), findsOneWidget);
-          expect(_row('Ends'), findsOneWidget);
+          expect(
+            tester.widget<SettingsRow>(_row('Quiet hours').last).toggled,
+            true,
+          );
+          expect(_valueOf(tester, 'Starts'), '10 PM');
+          expect(_valueOf(tester, 'Ends'), '7 AM');
+          // The row behind says it too.
+          expect(find.text('10 PM to 7 AM'), findsOneWidget);
 
           // Off again: the rows go, an explicit "off" is saved.
-          await _tap(tester, _row('Quiet hours'));
+          await _tap(tester, _row('Quiet hours').last);
           expect(sent().quietHours, isNull);
           expect(_row('Starts'), findsNothing);
+          expect(find.text('10 PM to 7 AM'), findsNothing);
         });
 
         testWidgets('${width.toInt()}: Pause opens the lengths, one pauses, '
             'Resume clears it', (tester) async {
           echo();
           await open(tester, width);
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            'Off',
-          );
+          expect(_valueOf(tester, 'Pause all'), 'Off');
           final before = DateTime.now();
-          await _tap(tester, _row('Pause notifications'));
+          await _tap(tester, _row('Pause all'));
           expect(find.text('For 1 hour'), findsOneWidget);
           expect(find.text('For 1 week'), findsOneWidget);
           expect(find.text('Resume now'), findsNothing);
@@ -411,18 +420,12 @@ void main() {
             until.difference(before).inMinutes,
             inInclusiveRange(8 * 60 - 1, 8 * 60 + 1),
           );
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            startsWith('Paused until'),
-          );
+          expect(_valueOf(tester, 'Pause all'), startsWith('Until '));
 
-          await _tap(tester, _row('Pause notifications'));
+          await _tap(tester, _row('Pause all'));
           await _tap(tester, find.text('Resume now'));
           expect(sent().pausedUntil, isNull);
-          expect(
-            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
-            'Off',
-          );
+          expect(_valueOf(tester, 'Pause all'), 'Off');
         });
       }
 
@@ -974,12 +977,12 @@ void main() {
           ],
           // Messages shows with the messaging flag (_privacyFlags).
           [
+            'Pause all',
+            'Quiet hours',
             'Mentions and replies',
             'Likes and reposts',
             'Followers',
             'Messages',
-            'Pause notifications',
-            'Quiet hours',
           ],
         );
 

@@ -6,7 +6,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
-import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../shared/widgets/primitives/display/app_fact.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/widgets/claim_headline.dart';
@@ -71,7 +71,11 @@ class EncryptionAboutScreen extends StatelessWidget {
                         for (final (i, line) in encryptionHelpLines(
                           web: web,
                         ).indexed)
-                          _Fact(Icons.info_outline, body: line, first: i == 0),
+                          AppFact(
+                            Icons.info_outline,
+                            body: line,
+                            first: i == 0,
+                          ),
                       ],
               ),
             ),
@@ -103,7 +107,7 @@ class EncryptionAboutScreen extends StatelessWidget {
       ),
       const SizedBox(height: AppSpacing.sm),
       for (final item in kClaimCoversItems)
-        _Fact(
+        AppFact(
           Icons.lock_outline,
           title: kClaimCoversHeader,
           body: item,
@@ -111,7 +115,7 @@ class EncryptionAboutScreen extends StatelessWidget {
         ),
       section(kClaimNotCoveredHeader),
       for (final (i, item) in kClaimNotCoveredItems.indexed)
-        _Fact(
+        AppFact(
           _icons[item.title] ?? Icons.info_outline,
           title: item.title,
           body: item.body,
@@ -120,18 +124,18 @@ class EncryptionAboutScreen extends StatelessWidget {
       // With device_sign_out off no stolen-device wording at all (§5.2,
       // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
       if (signOut)
-        const _Fact(
+        const AppFact(
           Icons.phonelink_erase_outlined,
           title: kClaimLostDeviceItemTitle,
           body: kClaimLostDeviceItemBody,
         )
       else
-        const _Fact(
+        const AppFact(
           Icons.phonelink_erase_outlined,
           body: '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote',
         ),
       for (final item in kClaimNotCoveredItemsAfter)
-        _Fact(
+        AppFact(
           _icons[item.title] ?? Icons.info_outline,
           title: item.title,
           body: item.body,
@@ -143,7 +147,7 @@ class EncryptionAboutScreen extends StatelessWidget {
       ],
       if (web)
         for (final line in const [kEncryptionHelpWeb, kWebStorageNote])
-          _Fact(Icons.language, body: line),
+          AppFact(Icons.language, body: line),
     ];
   }
 
@@ -171,59 +175,4 @@ class _Title extends StatelessWidget {
     header: true,
     child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
   );
-}
-
-/// One fact: its picture, a [title] and what it means; a line over every one
-/// but the [first].
-class _Fact extends StatelessWidget {
-  const _Fact(this.icon, {this.title, required this.body, this.first = false});
-
-  final IconData icon;
-  final String? title;
-  final String body;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: first
-            ? null
-            : Border(top: BorderSide(color: context.appColors.hairline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 14,
-          children: [
-            AppTileIcon(icon: icon, size: 40),
-            Expanded(
-              child: MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title case final title?)
-                      Text(
-                        title,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    Text(
-                      body,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

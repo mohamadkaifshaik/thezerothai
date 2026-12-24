@@ -184,6 +184,7 @@ class SettingsTabletRig {
     /// what they read.
     Map<String, Widget> leaves = const {},
     List<RepositoryProvider<Object?>> providers = const [],
+    List<BlocProvider> blocs = const [],
     identity.Profile? profile,
     List<graph.UserListItem> blocked = const [],
     List<graph.UserListItem> muted = const [],
@@ -406,6 +407,7 @@ class SettingsTabletRig {
           BlocProvider<DataUsageCubit>.value(value: dataUsage),
         if (undoSend != null)
           BlocProvider<UndoSendCubit>.value(value: undoSend),
+        ...blocs,
       ],
       child: MultiRepositoryProvider(
         providers: [
