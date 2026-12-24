@@ -78,6 +78,7 @@ Rotate tokens on a regular cadence (for example, quarterly) or immediately if a 
 
 1. Open **Firebase Console** -> **App Check** -> **Apps** -> **Manage debug tokens**.
 2. Delete the compromised machine's debug token immediately. Existing short-lived App Check JWTs expire at the end of their TTL (default 1 hour), and no new tokens can be minted from that debug token.
+3. On your workstation, open Seed Studio **Settings**, tick **Clear stored App Check debug token from OS keychain**, and click **Save Settings** to delete the revoked token from the keychain and clear any cached App Check JWT.
 
 ## 5. Checklist Before Enabling Prod Enforcement
 
