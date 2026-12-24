@@ -61,11 +61,7 @@ LeaderboardEntry _entry(int rank, String uid) => LeaderboardEntry(
   handle: uid,
   displayName: uid,
   avatarUrl: '',
-  verified: false,
-  subscriptionVerified: false,
-  primaryStrength: '',
   totalPoints: 10,
-  breakdown: const ScoreBreakdown(),
 );
 
 /// Block and mute from any screen reach the screens that do not reload on
@@ -257,11 +253,9 @@ void main() {
       final cubit = RankingsCubit(repository: repo);
       addTearDown(cubit.close);
       await cubit.load();
-      cubit.selectCreator('x');
 
       cubit.hideUser('x');
       expect(cubit.state.data!.entries.map((e) => e.userId), ['a', 'b']);
-      expect(cubit.state.selectedEntry?.userId, isNot('x'));
 
       // The in-memory cache answers this load: still hidden.
       await cubit.load();

@@ -12,7 +12,6 @@ class RankingsState {
     this.window = RankingWindow.week,
     this.category = RankingCategory.all,
     this.data,
-    this.selectedCreatorId,
     this.errorMessage,
     this.submittingRegion = false,
     this.featureOff = false,
@@ -26,7 +25,6 @@ class RankingsState {
   final RankingWindow window;
   final RankingCategory category;
   final LeaderboardData? data;
-  final String? selectedCreatorId;
   final String? errorMessage;
   final bool submittingRegion;
 
@@ -46,26 +44,12 @@ class RankingsState {
   /// A cached board is on screen and a fresh copy is being fetched.
   final bool refreshing;
 
-  bool get browsingOther => browseGeoCode.isNotEmpty;
-
-  LeaderboardEntry? get selectedEntry {
-    final entries = data?.entries;
-    if (entries == null || entries.isEmpty) return null;
-    if (selectedCreatorId != null) {
-      for (final e in entries) {
-        if (e.userId == selectedCreatorId) return e;
-      }
-    }
-    return entries.first;
-  }
-
   RankingsState copyWith({
     RankingsStatus? status,
     RankingScope? scope,
     RankingWindow? window,
     RankingCategory? category,
     LeaderboardData? data,
-    String? selectedCreatorId,
     String? errorMessage,
     bool clearError = false,
     bool? submittingRegion,
@@ -80,7 +64,6 @@ class RankingsState {
     window: window ?? this.window,
     category: category ?? this.category,
     data: clearData ? data : (data ?? this.data),
-    selectedCreatorId: selectedCreatorId ?? this.selectedCreatorId,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     submittingRegion: submittingRegion ?? this.submittingRegion,
     featureOff: featureOff ?? (clearError ? false : this.featureOff),

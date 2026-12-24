@@ -116,6 +116,12 @@ const Map<String, String> _allowlist = {
   'features/beacons/domain/plan_quick_start_test.dart':
       'quickStartFor is a pure function that takes now as an argument; every '
       'comparison is between fixed values',
+  'features/rankings/creator_rank_screen_test.dart':
+      'the Mondays of the past weeks are only written under the line, never '
+      'compared with the clock',
+  'looks/rankings_look_test.dart':
+      'the Mondays of the past weeks and the day of a plan far ahead are only '
+      'written, never compared with the clock',
   'features/rankings/region_lifecycle_copy_test.dart':
       'rankingsRegionErrorMessage and ViewerRank.canChangeCity take now as an '
       'argument; every comparison is between fixed values',
