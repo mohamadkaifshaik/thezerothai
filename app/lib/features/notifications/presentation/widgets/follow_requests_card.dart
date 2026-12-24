@@ -12,7 +12,6 @@ import '../../../../core/widgets/shell/app_drawer.dart'
     show followRequestBadgeSpoken, followRequestBadgeText;
 import '../../../../core/widgets/shell/context_pane.dart' show ContextPaneCard;
 import '../../../../core/widgets/shell/context_pane_slots.dart';
-import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -62,17 +61,8 @@ bool followRequestsCardAllowed(BuildContext context) {
 /// [context] (the page asks; then its inline row steps aside): inside the
 /// shell, where the window has room for its side column, whenever
 /// [followRequestsCardAllowed] holds.
-///
-/// Never outside a shell ([ContextPaneSlots] marks one): nothing would draw it.
 bool followRequestsCardBeside(BuildContext context) =>
-    ContextPaneSlots.maybeOf(context) != null &&
-    (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop ||
-        switch (ShellGeometry.maybeOf(context)) {
-          final tablet? =>
-            ShellGeometry.tabletFeedWidthFor(tablet.content.width) != null,
-          null => false,
-        }) &&
-    followRequestsCardAllowed(context);
+    shellSideColumnBeside(context) && followRequestsCardAllowed(context);
 
 /// The card while its requests load: the same title, count, skeleton rows
 /// (as many as will show) and link, so the column does not jump when the

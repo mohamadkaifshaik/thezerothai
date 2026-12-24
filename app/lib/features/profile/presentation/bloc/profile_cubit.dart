@@ -150,7 +150,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         ),
       );
       if (known?.relationship?.blocking != true) {
-        unawaited(_loadHosted(profile.userId));
+        unawaited(loadHosted());
       }
     } on NotFoundException {
       if (!isClosed) emit(const ProfileState(status: ProfileStatus.notFound));
@@ -200,17 +200,19 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
-  /// The plans [userId] hosts. The profile is whole without them, so a
-  /// failure says nothing.
-  Future<void> _loadHosted(String userId) async {
+  /// The plans they host. The profile is whole without them, so a failure
+  /// puts no notice over it.
+  Future<void> loadHosted() async {
     final repository = _beaconsRepository;
-    if (repository == null) return;
+    final userId = state.profile?.userId;
+    if (repository == null || userId == null) return;
     try {
       final hosted = await repository.listHosted(userId);
       if (isClosed || state.profile?.userId != userId) return;
-      emit(state.copyWith(hosted: hosted));
-    } on AppException {
-      // Left out.
+      emit(state.copyWith(hosted: hosted, hostedError: null));
+    } on AppException catch (error) {
+      if (isClosed || state.profile?.userId != userId) return;
+      emit(state.copyWith(hostedError: error));
     }
   }
 

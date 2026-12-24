@@ -72,6 +72,7 @@ class ProfileHeader extends StatelessWidget {
     this.nameKey,
     this.followedBy = false,
     this.plansHosted,
+    this.onPlansHosted,
     this.onOpenWebsite,
     this.onMessage,
     this.listsEnabled = false,
@@ -120,6 +121,9 @@ class ProfileHeader extends StatelessWidget {
   /// How many public plans they have hosted to the end. Null (not known) and
   /// 0 are left out.
   final int? plansHosted;
+
+  /// Opens those plans, from their count.
+  final VoidCallback? onPlansHosted;
 
   /// Opens the profile's website. Defaults to [openExternalLink] (external
   /// browser, a new tab on web) plus a "Couldn't open link." snackbar.
@@ -499,6 +503,7 @@ class _ProfileHeaderBody extends StatelessWidget {
           _ProfileCounts(
             profile: profile,
             plansHosted: header.plansHosted ?? 0,
+            onPlansHosted: header.onPlansHosted,
             interactive: header.interactive,
           ),
       ],

@@ -1,6 +1,9 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../theme/app_theme.dart';
+import 'shell_geometry.dart';
+
 /// Page to side column: how the desktop Profile's media strip is built over
 /// the page's own state (#836).
 ///
@@ -222,3 +225,15 @@ class _ContextPaneSlotState extends State<ContextPaneSlot> {
     return builder == null ? widget.placeholder : builder(context);
   }
 }
+
+/// Whether the shell draws a side column beside a page that has one at
+/// [context]: the page's own copy of what the column shows then steps aside.
+/// Never outside a shell ([ContextPaneSlots] marks one).
+bool shellSideColumnBeside(BuildContext context) =>
+    ContextPaneSlots.maybeOf(context) != null &&
+    (MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop ||
+        switch (ShellGeometry.maybeOf(context)) {
+          final tablet? =>
+            ShellGeometry.tabletFeedWidthFor(tablet.content.width) != null,
+          null => false,
+        });

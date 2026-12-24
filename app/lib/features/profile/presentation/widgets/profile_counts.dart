@@ -1,16 +1,18 @@
 part of 'profile_header.dart';
 
-/// Followers and following, which open their lists, and the plans hosted,
-/// once there is one.
+/// Followers, following and, once there is one, the plans hosted. Each opens
+/// its list.
 class _ProfileCounts extends StatelessWidget {
   const _ProfileCounts({
     required this.profile,
     required this.plansHosted,
+    required this.onPlansHosted,
     required this.interactive,
   });
 
   final identity.Profile profile;
   final int plansHosted;
+  final VoidCallback? onPlansHosted;
   final bool interactive;
 
   @override
@@ -47,6 +49,7 @@ class _ProfileCounts extends StatelessWidget {
             key: const ValueKey('profile-stat-hosted'),
             count: plansHosted,
             label: plansHosted == 1 ? 'plan hosted' : 'plans hosted',
+            onTap: interactive ? onPlansHosted : null,
           ),
       ],
     );

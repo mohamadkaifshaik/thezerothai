@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/features/profile/presentation/profile_screen.dart';
@@ -30,18 +31,18 @@ bool _tabletFlags(Set<String> flags) => true;
 
 const _allTabs = ['Posts', 'Reposts', 'Media', 'Articles'];
 
-/// The tablet layout has no side column, so the profile's media strip (a
-/// context-pane section with no inline copy) is not drawn at any width: the
-/// page's own Media tab is where the images are.
+/// The narrowest window with room for the side column.
+const _besideMin = 1024.0;
+
 void main() {
   group('Profile: widths', () {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
-        // Desktop with the new shell: the side column carries the Media grid
-        // (the desktop Profile mock), lent by the page. Tablet has no pane.
-        final sideMedia = true && w >= AppBreakpoints.desktop;
+        // Where it fits, the side column carries the Media grid, lent by the
+        // page.
+        final sideMedia = w >= _besideMin;
         testWidgets(
-          '$mode at $w: tabs in the page, no pane, '
+          '$mode at $w: tabs in the page, '
           '${sideMedia ? 'Media strip in the side column' : 'no Media strip'}',
           (tester) async {
             final rig = ProfileTabletRig();
@@ -64,7 +65,7 @@ void main() {
             expect(rig.count('profile:'), 1);
             expect(
               find.byType(AppSideColumn),
-              w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
+              sideMedia ? findsOneWidget : findsNothing,
             );
           },
         );
@@ -73,17 +74,16 @@ void main() {
   });
 
   group('Profile: pushed and the Media tab', () {
-    testWidgets('pushed over Home at 1024: no pane, no strip, no Media call; '
-        'the same after pop', (tester) async {
+    testWidgets('pushed over Home at 1024: the strip beside it, gone '
+        'after pop', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, location: AppRouter.homePath);
 
       unawaited(rig.router.push(AppRouter.profileByIdPath(kRigOtherId)));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
-      expect(find.byType(ProfileMediaStrip), findsNothing);
-      expect(find.byType(ProfileMediaStripPlaceholder), findsNothing);
-      expect(rig.count('feed:$kRigOtherId:media'), 0);
+      expect(find.byType(ProfileMediaStrip), findsOneWidget);
+      expect(rig.count('feed:$kRigOtherId:media'), 1);
 
       rig.router.pop();
       await tester.pumpAndSettle();
@@ -91,17 +91,20 @@ void main() {
     });
 
     for (final w in <double>[744, 1024]) {
-      testWidgets('at $w: the Media tab is the only ask for the Media feed', (
+      testWidgets('at $w: the Media feed is asked for once', (
         tester,
       ) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w);
-        expect(rig.count('feed:$kRigOwnId:media'), 0);
-        await tester.tap(inProfilePage(find.text('Media')));
+        expect(rig.count('feed:$kRigOwnId:media'), w >= _besideMin ? 1 : 0);
+        await tester.tap(inProfilePage(find.text('Media')).first);
         await tester.pumpAndSettle();
         expect(_tabs(tester).$2, 'Media');
         expect(rig.count('feed:$kRigOwnId:media'), 1);
-        expect(find.byType(ProfileMediaStrip), findsNothing);
+        expect(
+          find.byType(ProfileMediaStrip),
+          w >= _besideMin ? findsOneWidget : findsNothing,
+        );
       });
     }
   });
@@ -120,10 +123,10 @@ void main() {
         await rig.resize(tester, w);
         expect(tester.takeException(), isNull, reason: '$w');
         expect(_tabs(tester).$2, 'Reposts', reason: '$w');
-        // Desktop's side column carries the Media grid; tablet has no pane.
+        // The side column carries the Media grid where it fits.
         expect(
           find.byType(ProfileMediaStrip),
-          w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
+          w >= _besideMin ? findsOneWidget : findsNothing,
           reason: '$w',
         );
       }
@@ -134,7 +137,7 @@ void main() {
       expect(rig.count('profile:'), 1);
       expect(rig.count('feed:$kRigOwnId:posts'), 1);
       expect(rig.count('feed:$kRigOwnId:reposts'), 1);
-      // One Media call, the first time the desktop side column showed it.
+      // One Media call, for the side column.
       expect(rig.count('feed:$kRigOwnId:media'), 1);
     });
   });
@@ -153,8 +156,14 @@ void main() {
           brightness: env.brightness,
         );
         expect(tester.takeException(), isNull);
-        // No side column on the tablet layout: the page takes the content.
-        expectTabletPanes(tester, find.byType(ProfileScreen), width);
+        // The page takes the content the side column leaves.
+        final page = tester.getRect(find.byType(ProfileScreen));
+        final content = width - AppSize.railCompact;
+        expect(page.left, AppSize.railCompact);
+        expect(
+          page.width,
+          ShellGeometry.tabletFeedWidthFor(content) ?? content,
+        );
       },
       widths: kTabletMatrixWidths,
       textScales: kTabletTextScales,
@@ -215,8 +224,8 @@ void main() {
       }
     }
 
-    testWidgets('band B: back on the profile there is still no pane and no '
-        'Media call', (tester) async {
+    testWidgets('band B: back on the profile the Media feed is not asked for '
+        'again', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester);
       await tester.tap(inProfilePage(find.bySemanticsLabel('34 following')));
@@ -225,7 +234,7 @@ void main() {
       rig.router.pop();
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
-      expect(rig.count('feed:$kRigOwnId:media'), 0);
+      expect(rig.count('feed:$kRigOwnId:media'), 1);
     });
 
     testWidgets('a typed /profile/:h/followers at 1024: no pane, no search '

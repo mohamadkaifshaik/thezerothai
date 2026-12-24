@@ -66,8 +66,8 @@ const Map<String, String> _allowlist = {
       'the post and its replies are from 2020 (pictured), so they are always '
       'old enough to print the full date',
   'looks/profile_look_test.dart':
-      'the created time is only formatted into "Joined March 2026"; nothing '
-      'compares it with the real clock',
+      'the created time is only formatted into "Joined Mar 2026"; the plans '
+      'are in 2099 and 2019, so each reads its full date on any day',
   'features/messages/presentation/history/message_backup_sheet_test.dart':
       'the date of a backup, only shown (also in the goldens); the sheet has '
       'no clock',

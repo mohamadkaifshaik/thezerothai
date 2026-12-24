@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ProfileState {
 
- ProfileStatus get status; identity.Profile? get profile; graph.Relationship? get relationship; bool get isOwnProfile; bool get followedBy; bool get graphEnabled; HostedPlans? get hosted; bool get stale; bool get refreshing; ProfileNotice? get notice; AppException? get error;
+ ProfileStatus get status; identity.Profile? get profile; graph.Relationship? get relationship; bool get isOwnProfile; bool get followedBy; bool get graphEnabled; HostedPlans? get hosted; AppException? get hostedError; bool get stale; bool get refreshing; ProfileNotice? get notice; AppException? get error;
 /// Create a copy of ProfileState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $ProfileStateCopyWith<ProfileState> get copyWith => _$ProfileStateCopyWithImpl<P
 @override
 bool operator ==(Object other) {
   final _this = this as ProfileState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProfileState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.profile, _this.profile) || other.profile == _this.profile)&&(identical(other.relationship, _this.relationship) || other.relationship == _this.relationship)&&(identical(other.isOwnProfile, _this.isOwnProfile) || other.isOwnProfile == _this.isOwnProfile)&&(identical(other.followedBy, _this.followedBy) || other.followedBy == _this.followedBy)&&(identical(other.graphEnabled, _this.graphEnabled) || other.graphEnabled == _this.graphEnabled)&&(identical(other.hosted, _this.hosted) || other.hosted == _this.hosted)&&(identical(other.stale, _this.stale) || other.stale == _this.stale)&&(identical(other.refreshing, _this.refreshing) || other.refreshing == _this.refreshing)&&(identical(other.notice, _this.notice) || other.notice == _this.notice)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProfileState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.profile, _this.profile) || other.profile == _this.profile)&&(identical(other.relationship, _this.relationship) || other.relationship == _this.relationship)&&(identical(other.isOwnProfile, _this.isOwnProfile) || other.isOwnProfile == _this.isOwnProfile)&&(identical(other.followedBy, _this.followedBy) || other.followedBy == _this.followedBy)&&(identical(other.graphEnabled, _this.graphEnabled) || other.graphEnabled == _this.graphEnabled)&&(identical(other.hosted, _this.hosted) || other.hosted == _this.hosted)&&(identical(other.hostedError, _this.hostedError) || other.hostedError == _this.hostedError)&&(identical(other.stale, _this.stale) || other.stale == _this.stale)&&(identical(other.refreshing, _this.refreshing) || other.refreshing == _this.refreshing)&&(identical(other.notice, _this.notice) || other.notice == _this.notice)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ProfileState;
-  return Object.hash(runtimeType,_this.status,_this.profile,_this.relationship,_this.isOwnProfile,_this.followedBy,_this.graphEnabled,_this.hosted,_this.stale,_this.refreshing,_this.notice,_this.error);
+  return Object.hash(runtimeType,_this.status,_this.profile,_this.relationship,_this.isOwnProfile,_this.followedBy,_this.graphEnabled,_this.hosted,_this.hostedError,_this.stale,_this.refreshing,_this.notice,_this.error);
 }
 
 @override
 String toString() {
   final _this = this as ProfileState;
-  return 'ProfileState(status: ${_this.status}, profile: ${_this.profile}, relationship: ${_this.relationship}, isOwnProfile: ${_this.isOwnProfile}, followedBy: ${_this.followedBy}, graphEnabled: ${_this.graphEnabled}, hosted: ${_this.hosted}, stale: ${_this.stale}, refreshing: ${_this.refreshing}, notice: ${_this.notice}, error: ${_this.error})';
+  return 'ProfileState(status: ${_this.status}, profile: ${_this.profile}, relationship: ${_this.relationship}, isOwnProfile: ${_this.isOwnProfile}, followedBy: ${_this.followedBy}, graphEnabled: ${_this.graphEnabled}, hosted: ${_this.hosted}, hostedError: ${_this.hostedError}, stale: ${_this.stale}, refreshing: ${_this.refreshing}, notice: ${_this.notice}, error: ${_this.error})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $ProfileStateCopyWith<$Res>  {
   factory $ProfileStateCopyWith(ProfileState value, $Res Function(ProfileState) _then) = _$ProfileStateCopyWithImpl;
 @useResult
 $Res call({
- ProfileStatus status, identity.Profile? profile, graph.Relationship? relationship, bool isOwnProfile, bool followedBy, bool graphEnabled, HostedPlans? hosted, bool stale, bool refreshing, ProfileNotice? notice, AppException? error
+ ProfileStatus status, identity.Profile? profile, graph.Relationship? relationship, bool isOwnProfile, bool followedBy, bool graphEnabled, HostedPlans? hosted, AppException? hostedError, bool stale, bool refreshing, ProfileNotice? notice, AppException? error
 });
 
 
@@ -68,7 +68,7 @@ class _$ProfileStateCopyWithImpl<$Res>
 
 /// Create a copy of ProfileState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? profile = freezed,Object? relationship = freezed,Object? isOwnProfile = null,Object? followedBy = null,Object? graphEnabled = null,Object? hosted = freezed,Object? stale = null,Object? refreshing = null,Object? notice = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? profile = freezed,Object? relationship = freezed,Object? isOwnProfile = null,Object? followedBy = null,Object? graphEnabled = null,Object? hosted = freezed,Object? hostedError = freezed,Object? stale = null,Object? refreshing = null,Object? notice = freezed,Object? error = freezed,}) {
   return _then(ProfileState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ProfileStatus,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
@@ -77,7 +77,8 @@ as graph.Relationship?,isOwnProfile: null == isOwnProfile ? _self.isOwnProfile :
 as bool,followedBy: null == followedBy ? _self.followedBy : followedBy // ignore: cast_nullable_to_non_nullable
 as bool,graphEnabled: null == graphEnabled ? _self.graphEnabled : graphEnabled // ignore: cast_nullable_to_non_nullable
 as bool,hosted: freezed == hosted ? _self.hosted : hosted // ignore: cast_nullable_to_non_nullable
-as HostedPlans?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
+as HostedPlans?,hostedError: freezed == hostedError ? _self.hostedError : hostedError // ignore: cast_nullable_to_non_nullable
+as AppException?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
 as bool,refreshing: null == refreshing ? _self.refreshing : refreshing // ignore: cast_nullable_to_non_nullable
 as bool,notice: freezed == notice ? _self.notice : notice // ignore: cast_nullable_to_non_nullable
 as ProfileNotice?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -166,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  AppException? hostedError,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ProfileState() when $default != null:
-return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
+return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.hostedError,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
   return orElse();
 
 }
@@ -187,10 +188,10 @@ return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  AppException? hostedError,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)  $default,) {final _that = this;
 switch (_that) {
 case _ProfileState():
-return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
+return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.hostedError,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +208,10 @@ return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ProfileStatus status,  identity.Profile? profile,  graph.Relationship? relationship,  bool isOwnProfile,  bool followedBy,  bool graphEnabled,  HostedPlans? hosted,  AppException? hostedError,  bool stale,  bool refreshing,  ProfileNotice? notice,  AppException? error)?  $default,) {final _that = this;
 switch (_that) {
 case _ProfileState() when $default != null:
-return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
+return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile,_that.followedBy,_that.graphEnabled,_that.hosted,_that.hostedError,_that.stale,_that.refreshing,_that.notice,_that.error);case _:
   return null;
 
 }
@@ -222,7 +223,7 @@ return $default(_that.status,_that.profile,_that.relationship,_that.isOwnProfile
 
 
 class _ProfileState implements ProfileState {
-  const _ProfileState({this.status = ProfileStatus.loading, this.profile, this.relationship, this.isOwnProfile = false, this.followedBy = false, this.graphEnabled = false, this.hosted, this.stale = false, this.refreshing = false, this.notice, this.error});
+  const _ProfileState({this.status = ProfileStatus.loading, this.profile, this.relationship, this.isOwnProfile = false, this.followedBy = false, this.graphEnabled = false, this.hosted, this.hostedError, this.stale = false, this.refreshing = false, this.notice, this.error});
   
 
 @override@JsonKey() final  ProfileStatus status;
@@ -232,6 +233,7 @@ class _ProfileState implements ProfileState {
 @override@JsonKey() final  bool followedBy;
 @override@JsonKey() final  bool graphEnabled;
 @override final  HostedPlans? hosted;
+@override final  AppException? hostedError;
 @override@JsonKey() final  bool stale;
 @override@JsonKey() final  bool refreshing;
 @override final  ProfileNotice? notice;
@@ -247,18 +249,18 @@ _$ProfileStateCopyWith<_ProfileState> get copyWith => __$ProfileStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProfileState&&(identical(other.status, status) || other.status == status)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.relationship, relationship) || other.relationship == relationship)&&(identical(other.isOwnProfile, isOwnProfile) || other.isOwnProfile == isOwnProfile)&&(identical(other.followedBy, followedBy) || other.followedBy == followedBy)&&(identical(other.graphEnabled, graphEnabled) || other.graphEnabled == graphEnabled)&&(identical(other.hosted, hosted) || other.hosted == hosted)&&(identical(other.stale, stale) || other.stale == stale)&&(identical(other.refreshing, refreshing) || other.refreshing == refreshing)&&(identical(other.notice, notice) || other.notice == notice)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProfileState&&(identical(other.status, status) || other.status == status)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.relationship, relationship) || other.relationship == relationship)&&(identical(other.isOwnProfile, isOwnProfile) || other.isOwnProfile == isOwnProfile)&&(identical(other.followedBy, followedBy) || other.followedBy == followedBy)&&(identical(other.graphEnabled, graphEnabled) || other.graphEnabled == graphEnabled)&&(identical(other.hosted, hosted) || other.hosted == hosted)&&(identical(other.hostedError, hostedError) || other.hostedError == hostedError)&&(identical(other.stale, stale) || other.stale == stale)&&(identical(other.refreshing, refreshing) || other.refreshing == refreshing)&&(identical(other.notice, notice) || other.notice == notice)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,profile,relationship,isOwnProfile,followedBy,graphEnabled,hosted,stale,refreshing,notice,error);
+    return Object.hash(runtimeType,status,profile,relationship,isOwnProfile,followedBy,graphEnabled,hosted,hostedError,stale,refreshing,notice,error);
 }
 
 @override
 String toString() {
-    return 'ProfileState(status: $status, profile: $profile, relationship: $relationship, isOwnProfile: $isOwnProfile, followedBy: $followedBy, graphEnabled: $graphEnabled, hosted: $hosted, stale: $stale, refreshing: $refreshing, notice: $notice, error: $error)';
+    return 'ProfileState(status: $status, profile: $profile, relationship: $relationship, isOwnProfile: $isOwnProfile, followedBy: $followedBy, graphEnabled: $graphEnabled, hosted: $hosted, hostedError: $hostedError, stale: $stale, refreshing: $refreshing, notice: $notice, error: $error)';
 }
 
 
@@ -269,7 +271,7 @@ abstract mixin class _$ProfileStateCopyWith<$Res> implements $ProfileStateCopyWi
   factory _$ProfileStateCopyWith(_ProfileState value, $Res Function(_ProfileState) _then) = __$ProfileStateCopyWithImpl;
 @override @useResult
 $Res call({
- ProfileStatus status, identity.Profile? profile, graph.Relationship? relationship, bool isOwnProfile, bool followedBy, bool graphEnabled, HostedPlans? hosted, bool stale, bool refreshing, ProfileNotice? notice, AppException? error
+ ProfileStatus status, identity.Profile? profile, graph.Relationship? relationship, bool isOwnProfile, bool followedBy, bool graphEnabled, HostedPlans? hosted, AppException? hostedError, bool stale, bool refreshing, ProfileNotice? notice, AppException? error
 });
 
 
@@ -286,7 +288,7 @@ class __$ProfileStateCopyWithImpl<$Res>
 
 /// Create a copy of ProfileState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? profile = freezed,Object? relationship = freezed,Object? isOwnProfile = null,Object? followedBy = null,Object? graphEnabled = null,Object? hosted = freezed,Object? stale = null,Object? refreshing = null,Object? notice = freezed,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? profile = freezed,Object? relationship = freezed,Object? isOwnProfile = null,Object? followedBy = null,Object? graphEnabled = null,Object? hosted = freezed,Object? hostedError = freezed,Object? stale = null,Object? refreshing = null,Object? notice = freezed,Object? error = freezed,}) {
   return _then(_ProfileState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ProfileStatus,profile: freezed == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
@@ -295,7 +297,8 @@ as graph.Relationship?,isOwnProfile: null == isOwnProfile ? _self.isOwnProfile :
 as bool,followedBy: null == followedBy ? _self.followedBy : followedBy // ignore: cast_nullable_to_non_nullable
 as bool,graphEnabled: null == graphEnabled ? _self.graphEnabled : graphEnabled // ignore: cast_nullable_to_non_nullable
 as bool,hosted: freezed == hosted ? _self.hosted : hosted // ignore: cast_nullable_to_non_nullable
-as HostedPlans?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
+as HostedPlans?,hostedError: freezed == hostedError ? _self.hostedError : hostedError // ignore: cast_nullable_to_non_nullable
+as AppException?,stale: null == stale ? _self.stale : stale // ignore: cast_nullable_to_non_nullable
 as bool,refreshing: null == refreshing ? _self.refreshing : refreshing // ignore: cast_nullable_to_non_nullable
 as bool,notice: freezed == notice ? _self.notice : notice // ignore: cast_nullable_to_non_nullable
 as ProfileNotice?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
