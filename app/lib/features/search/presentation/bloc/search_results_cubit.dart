@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/search_repository.dart';
+import '../../domain/search_filters.dart';
 import '../../domain/search_query.dart';
 import '../../domain/search_results_tab.dart';
 import 'search_results_state.dart';
@@ -54,12 +55,14 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     required this.query,
     this.pageSize = 20,
     this.peopleLimit = 10,
-    bool fromFollowing = false,
+    SearchFilters filters = const SearchFilters(),
+    DateTime Function() now = DateTime.now,
     Stream<String>? removedPosts,
     Stream<RelationshipChange>? relationshipChanges,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _repository = repository,
-       _fromFollowing = fromFollowing,
+       _filters = filters,
+       _now = now,
        _onUnexpectedError = onUnexpectedError,
        super(const SearchResultsState()) {
     _removedSub = removedPosts?.listen((postId) {
@@ -90,25 +93,34 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
   final Set<String> _removedPosts = {};
   final Set<String> _hiddenAuthors = {};
 
-  bool _fromFollowing;
-
-  /// Whether the post requests carry `from_following` (the "People you
-  /// follow" filter).
-  bool get fromFollowing => _fromFollowing;
+  SearchFilters _filters;
+  final DateTime Function() _now;
 
   /// Whether this tab requests posts through SearchPosts.
-  bool get usesFollowingFilter =>
+  bool get _usesFilters =>
       tab == SearchResultsTab.top ||
       tab == SearchResultsTab.latest ||
       tab == SearchResultsTab.media;
 
-  /// Turns the filter on or off: another set of rows, so paging starts again
-  /// from page 1 with the skeleton ([load]). Nothing when it is unchanged or
-  /// this tab does not use it.
-  Future<void> setFromFollowing(bool value) async {
-    if (value == _fromFollowing || !usesFollowingFilter) return;
-    _fromFollowing = value;
+  /// Narrows the posts: another set of rows, so paging starts again from
+  /// page 1 with the skeleton ([load]). Nothing when it is unchanged or this
+  /// tab does not use filters.
+  Future<void> setFilters(SearchFilters value) async {
+    if (value == _filters || !_usesFilters) return;
+    _filters = value;
     await load();
+  }
+
+  /// The next page's token, or null where no later page can have a post the
+  /// date filter keeps: both paged tabs are newest first.
+  String? _tokenAfter(SearchPostsPage page) {
+    final since = _filters.when.since(_now());
+    if (since == null || page.posts.isEmpty) return page.nextPageToken;
+    final last = page.posts.last.post;
+    return last.hasCreatedAt() &&
+            last.createdAt.toDateTime().toLocal().isBefore(since)
+        ? null
+        : page.nextPageToken;
   }
 
   int _round = 0;
@@ -200,7 +212,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
           query.postsRequest!,
           tab: _wireTab,
           pageSize: pageSize,
-          fromFollowing: _fromFollowing && usesFollowingFilter,
+          fromFollowing: _filters.fromFollowing && _usesFilters,
         );
         if (isClosed || round != _round) return;
         emit(
@@ -210,7 +222,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
             // Top is one page with no token.
             nextPageToken: tab == SearchResultsTab.top
                 ? null
-                : page.nextPageToken,
+                : _tokenAfter(page),
             note: page.unsupportedQuery
                 ? SearchResultsNote.unsupported
                 : SearchResultsNote.none,
@@ -246,7 +258,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
         tab: _wireTab,
         pageToken: token,
         pageSize: pageSize,
-        fromFollowing: _fromFollowing && usesFollowingFilter,
+        fromFollowing: _filters.fromFollowing && _usesFilters,
       );
       if (isClosed || round != _round) return;
       final known = {for (final v in state.posts) v.post.postId};
@@ -255,7 +267,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
           if (known.add(v.post.postId)) v,
       ];
       _emptyPages = added.isEmpty ? _emptyPages + 1 : 0;
-      final nextToken = page.nextPageToken;
+      final nextToken = _tokenAfter(page);
       emit(
         SearchResultsState(
           status: SearchResultsStatus.ready,
@@ -306,10 +318,15 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
   }
 
   List<PostView> _filterPosts(List<PostView> posts) {
-    if (_removedPosts.isEmpty && _hiddenAuthors.isEmpty) return posts;
+    final since = _filters.when.since(_now());
+    if (_removedPosts.isEmpty && _hiddenAuthors.isEmpty && since == null) {
+      return posts;
+    }
     return [
       for (final v in posts)
-        if (!_removedPosts.contains(v.post.postId) &&
+        if ((since == null ||
+                !v.post.createdAt.toDateTime().toLocal().isBefore(since)) &&
+            !_removedPosts.contains(v.post.postId) &&
             !_hiddenAuthors.contains(v.post.author.userId) &&
             (!v.post.hasEmbedded() ||
                 !_hiddenAuthors.contains(v.post.embedded.author.userId)))

@@ -19,8 +19,6 @@ abstract final class AppPalette {
   static const avatarMagenta = Color(0xFFAA356B);
   static const avatarTeal = Color(0xFF007A70);
 
-  static const searchFilterOutline = Color(0xFF7A8392);
-
   /// Group feed sender names on the light theme: each at least 5.7:1 on the
   /// white incoming bubble (teal ink, sky, violet, amber, rose, green, blue,
   /// magenta).
@@ -129,6 +127,12 @@ abstract final class AppPalette {
   static const Color areaMapLand = Color(0xFFE8F0E3);
   static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
+  static const Color areaMapPark = Color(0xFFDCE6D6);
+  static const Color areaMapLake = Color(0xFFA9CFD6);
+  static const Color areaMapLandDark = Color(0xFF16223B);
+  static const Color areaMapParkDark = Color(0xFF1B2C45);
+  static const Color areaMapLakeDark = Color(0xFF1D4A5C);
+  static const Color areaMapRoadDark = Color(0xFF2C3E5E);
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
   static const Color amberTileLight = Color(0xFFFAF7EA);
   static const Color segmentedTrackLight = lightContainerHigh;

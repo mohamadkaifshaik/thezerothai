@@ -12,9 +12,10 @@ import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/post/card/post_card.dart' show PostHighlight;
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -31,10 +32,14 @@ import '../../graph/data/graph_repository.dart';
 import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../graph/presentation/widgets/user_list_row.dart';
+import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
+import '../../beacons/presentation/bloc/beacons_cubit.dart';
+import '../../beacons/presentation/bloc/beacons_state.dart';
 import 'widgets/search/plan_search_results.dart';
 import '../data/search_repository.dart';
 import '../domain/search_feature_flags.dart';
+import '../domain/search_filters.dart';
 import '../domain/search_query.dart';
 import '../domain/search_results_tab.dart';
 import '../domain/search_routes.dart';
@@ -42,7 +47,9 @@ import 'bloc/search_results_cubit.dart';
 import 'bloc/search_results_state.dart';
 import 'widgets/search/app_search_field.dart';
 import 'widgets/search/search_directory_tabs.dart';
-import 'widgets/search/search_results_phone.dart';
+import 'widgets/search/search_filter_views.dart';
+import 'widgets/search/search_top_plans.dart';
+import 'widgets/explore/explore_phone_type.dart';
 import 'widgets/search/search_status_views.dart';
 
 export 'widgets/search/search_status_views.dart'
@@ -60,27 +67,27 @@ const kSearchPeopleTooShortBody = 'People are found by the start of a handle.';
 const kSearchInvalidTitle = "That search isn't valid";
 const kSearchInvalidBody = 'Try a handle like @name or a hashtag like #name.';
 
-/// The note under the Top rows: a way to the newest posts.
-const kSeeLatestLabel = 'See latest';
-
 /// Rows of Top's people preview (the mocks show two or three).
 const kSearchPeoplePreviewRows = 3;
 
-/// `/search?q=<query>&tab=top|latest|people|media`: the
-/// results of one query in four tabs. Display only: every tab owns a
-/// [SearchResultsCubit].
+/// `/search?q=<query>&tab=<SearchResultsTab>`: the results of one query.
+/// Display only: every tab owns a [SearchResultsCubit].
 ///
-/// - **Tabs.** Top · Latest · People · Media in an [AppTabBar]; the default is
-///   Top, or People for an `@handle` query (`SearchResultsTab.fromQuery`).
-///   A tab asks the server the first time it is selected and then keeps its
-///   rows and scroll position while another is in front (session memory,
-///   nothing persisted).
-/// - **Posts** use [HistoryPostList] for refresh, errors and paging. Phones
-///   show compact text rows on Top and Latest and keep full cards on Media.
+/// - **Tabs.** Top, Plans, People, Posts, Communities and Lists in an
+///   [AppTabBar]; the default is Top, or People for an `@handle` query
+///   (`SearchResultsTab.fromQuery`). A tab asks the server the first time it
+///   is selected and then keeps its rows and scroll position while another is
+///   in front (session memory, nothing persisted).
+/// - **Top** has the best few plans and people with a way to them all, then
+///   posts. Each section is left out while it has nothing.
+/// - **Posts** use [HistoryPostList] for refresh, errors and paging, newest
+///   first, with what matched marked. "Photos and videos" narrows them to
+///   media (a request of its own); the other filters stand beside the page
+///   where the shell has a side column.
 /// - **People** are [UserListRow]s (Follow with the `graph` flag), one page.
 /// - **Words instead of a call** for a query that cannot be searched: "Search
-///   posts by #hashtag" on the post tabs, "Type at least 2 characters" on
-///   People for a one-letter query.
+///   posts by #hashtag" for posts, "Type at least 2 characters" on People for
+///   a one-letter query.
 /// - **Errors.** FEATURE_DISABLED is "not available" (no Retry), a
 ///   rate limit says so and offers Retry unless the limit is daily, anything
 ///   else gets the shared error view with Retry.
@@ -106,9 +113,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
   TabController? _tabController;
   List<SearchResultsTab> _tabs = const [];
 
-  /// The "People you follow" filter of the post tabs (`search_filters`):
-  /// one choice for the screen, kept while tabs change.
-  bool _fromFollowing = false;
+  /// What the posts are narrowed to: one choice for the screen, kept while
+  /// tabs change. The side column reads it too.
+  final ValueNotifier<SearchFilters> _filters = ValueNotifier(
+    const SearchFilters(),
+  );
+
+  /// Whether [_filters] apply to the tab in front, so the card shows.
+  final ValueNotifier<bool> _filtersApply = ValueNotifier(false);
+  final ContextPaneLease _filterLease = ContextPaneLease();
+
+  /// What is marked in the posts.
+  late RegExp _match = _matchOf(_query);
+
+  /// The public plans, shared by the Plans tab and Top.
+  BeaconsCubit? _plans;
 
   /// Tabs the user has looked at: only those exist (and have asked anything).
   final Set<SearchResultsTab> _opened = {};
@@ -122,12 +141,42 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
   /// tab row of the same account (a follow in one shows in the other).
   final Map<String, RelationshipCubit> _follows = {};
 
+  /// The word itself, as text and as a tag; nothing for what is no search.
+  static RegExp _matchOf(SearchQuery query) => RegExp(
+    query.isValid && query.body.isNotEmpty
+        ? '#?${RegExp.escape(query.body)}'
+        : '(?!)',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final following = featureEnabledSnapshot(context, kFeatureSearchFilters);
+    _filterLease.attach(
+      context,
+      AppRouter.searchRoute,
+      (_) => ListenableBuilder(
+        listenable: Listenable.merge([_filters, _filtersApply]),
+        builder: (context, _) => _filtersApply.value
+            ? SearchFiltersCard(
+                filters: _filters.value,
+                followingEnabled: following,
+                onChanged: _setFilters,
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+
   @override
   void didUpdateWidget(SearchResultsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query != widget.query) {
       // Another query: every tab starts again.
       _query = SearchQuery.parse(widget.query);
+      _match = _matchOf(_query);
       _opened.clear();
       _selected = widget.initialTab;
       _closeShared();
@@ -176,7 +225,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     final idx = controller.index;
     if (idx < 0 || idx >= _tabs.length) return;
     final next = _tabs[idx];
-    if (next != _selected) {
+    if (next != _selected.onBar) {
       _select(next);
     }
   }
@@ -187,6 +236,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
       ?..removeListener(_onTabControllerChanged)
       ..dispose();
     _closeShared();
+    unawaited(_plans?.close());
+    _filterLease.dispose();
+    _filters.dispose();
+    _filtersApply.dispose();
     super.dispose();
   }
 
@@ -205,6 +258,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     query: _query,
     onUnexpectedError: context.read<UnexpectedErrorReporter>(),
   )..load();
+
+  BeaconsCubit _plansCubit() {
+    final existing = _plans;
+    if (existing != null) return existing;
+    final graph = context.read<GraphRepository?>();
+    return _plans = BeaconsCubit(
+      repository: context.read<BeaconsRepository>(),
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
+    )..load();
+  }
 
   /// The Follow control of [item]'s rows, over the shared follow state.
   Widget _follow(graph.UserListItem item) {
@@ -236,7 +299,29 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
 
   void _select(SearchResultsTab tab) => setState(() => _selected = tab);
 
-  void _setFromFollowing(bool value) => setState(() => _fromFollowing = value);
+  void _setFilters(SearchFilters value) =>
+      setState(() => _filters.value = value);
+
+  /// All posts and those with media, each kept once it was looked at.
+  Widget _posts(
+    SearchResultsTab selected,
+    Widget Function(SearchResultsTab tab) resultsOf,
+  ) {
+    const kinds = [SearchResultsTab.latest, SearchResultsTab.media];
+    if (!kinds.any(_opened.contains)) return const PostListSkeleton(rows: 4);
+    final shown = selected.onBar == SearchResultsTab.latest
+        ? selected
+        : kinds.lastWhere(_opened.contains);
+    return IndexedStack(
+      index: kinds.indexOf(shown),
+      children: [
+        for (final kind in kinds)
+          _opened.contains(kind)
+              ? TickerMode(enabled: kind == shown, child: resultsOf(kind))
+              : const SizedBox.shrink(),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -251,6 +336,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     final tabs = [
       for (final tab in SearchResultsTab.values)
         if (switch (tab) {
+          SearchResultsTab.media => false,
           SearchResultsTab.plans => plansOn,
           SearchResultsTab.lists => listsOn,
           SearchResultsTab.communities => communitiesOn,
@@ -258,11 +344,28 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         })
           tab,
     ];
-    final selected = tabs.contains(_selected)
+    final selected = tabs.contains(_selected.onBar)
         ? _selected
         : SearchResultsTab.top;
-    _syncTabController(tabs, selected);
+    _syncTabController(tabs, selected.onBar);
     _opened.add(selected);
+    final plans =
+        plansOn &&
+            (selected == SearchResultsTab.plans ||
+                (selected == SearchResultsTab.top &&
+                    _query.isValid &&
+                    _query.kind != SearchQueryKind.handle))
+        ? _plansCubit()
+        : _plans;
+    // The side column has the filters where there is one; Top has none
+    // elsewhere.
+    final filtersBeside = shellSideColumnBeside(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _filtersApply.value =
+          selected == SearchResultsTab.top ||
+          selected.onBar == SearchResultsTab.latest;
+    });
     // Top previews people only for a query People can search (never a
     // #tag): no SearchPeople is spent otherwise.
     final previewPeople =
@@ -272,6 +375,32 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         : null;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final theme = Theme.of(context);
+    Widget resultsOf(SearchResultsTab tab) => _ResultsTab(
+      key: ValueKey('${widget.query}|${tab.name}'),
+      tab: tab,
+      query: _query,
+      people: people,
+      previewPeople: previewPeople,
+      plans: plans,
+      follow: _follow,
+      followsEnabled: followsOn,
+      filters: tab == SearchResultsTab.top && !filtersBeside
+          ? const SearchFilters()
+          : _filters.value,
+      filterRow: tab.onBar != SearchResultsTab.latest
+          ? null
+          : SearchFilterRow(
+              media: tab == SearchResultsTab.media,
+              onMedia: (media) => _select(
+                media ? SearchResultsTab.media : SearchResultsTab.latest,
+              ),
+              filters: filtersBeside ? null : _filters.value,
+              followingEnabled: filtersOn,
+              onChanged: _setFilters,
+            ),
+      visible: tab == selected,
+      onSeeAll: _select,
+    );
     final searchField = AppSearchField(
       key: ValueKey(widget.query),
       initialText: widget.query,
@@ -283,86 +412,72 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
         bottom: false,
         child: AppMainColumn(
           showVerticalBorders: !phone,
-          child: Column(
-            children: [
-              if (phone)
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 0),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: Row(
-                      children: [
-                        AppBackButton(
-                          onPressed: _back,
-                          icon: DzIcon(
-                            DzIcons.back,
-                            size: 22,
-                            strokeWidth: 2,
-                            color: theme.colorScheme.onSurface,
+          child: PostHighlight(
+            pattern: _match,
+            child: Column(
+              children: [
+                if (phone)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Row(
+                        children: [
+                          AppBackButton(
+                            onPressed: _back,
+                            icon: DzIcon(
+                              DzIcons.back,
+                              size: 22,
+                              strokeWidth: 2,
+                              color: theme.colorScheme.onSurface,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(child: searchField),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                AppBackHeader(
-                  title: 'Search',
-                  onBack: _back,
-                  titleContent: searchField,
-                ),
-              AppTabBar(
-                style: AppTabBarStyle.zSearch,
-                controller: _tabController,
-                semanticLabel: 'Search results',
-                selectedIndex: tabs.indexOf(selected),
-                onChanged: (index) {
-                  _tabController?.animateTo(
-                    index,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : null,
-                  );
-                  _select(tabs[index]);
-                },
-                tabs: [for (final tab in tabs) AppTab(label: tab.label)],
-              ),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    for (final tab in tabs)
-                      AppKeepAliveTabPage(
-                        key: ValueKey('search-page-${tab.name}'),
-                        child: _opened.contains(tab)
-                            ? _ResultsTab(
-                                key: ValueKey('${widget.query}|${tab.name}'),
-                                tab: tab,
-                                query: _query,
-                                people: people,
-                                previewPeople: previewPeople,
-                                follow: _follow,
-                                followsEnabled: followsOn,
-                                fromFollowing:
-                                    filtersOn &&
-                                    _fromFollowing &&
-                                    (phone || tab != SearchResultsTab.top),
-                                showFilter: filtersOn,
-                                onFilter: _setFromFollowing,
-                                visible: tab == selected,
-                                onSeeLatest: () =>
-                                    _select(SearchResultsTab.latest),
-                                onViewAllPeople: () =>
-                                    _select(SearchResultsTab.people),
-                              )
-                            : const PostListSkeleton(rows: 4),
+                          const SizedBox(width: 6),
+                          Expanded(child: searchField),
+                        ],
                       ),
-                  ],
+                    ),
+                  )
+                else
+                  AppBackHeader(
+                    title: 'Search',
+                    onBack: _back,
+                    titleContent: searchField,
+                  ),
+                AppTabBar(
+                  style: AppTabBarStyle.zSearch,
+                  controller: _tabController,
+                  semanticLabel: 'Search results',
+                  selectedIndex: tabs.indexOf(selected.onBar),
+                  onChanged: (index) {
+                    _tabController?.animateTo(
+                      index,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : null,
+                    );
+                    if (tabs[index] != selected.onBar) _select(tabs[index]);
+                  },
+                  tabs: [for (final tab in tabs) AppTab(label: tab.label)],
                 ),
-              ),
-            ],
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      for (final tab in tabs)
+                        AppKeepAliveTabPage(
+                          key: ValueKey('search-page-${tab.name}'),
+                          child: tab == SearchResultsTab.latest
+                              ? _posts(selected, resultsOf)
+                              : _opened.contains(tab)
+                              ? resultsOf(tab)
+                              : const PostListSkeleton(rows: 4),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -377,14 +492,13 @@ class _ResultsTab extends StatefulWidget {
     required this.query,
     required this.people,
     required this.previewPeople,
+    required this.plans,
     required this.follow,
     required this.followsEnabled,
-    required this.fromFollowing,
-    required this.showFilter,
-    required this.onFilter,
+    required this.filters,
+    required this.filterRow,
     required this.visible,
-    required this.onSeeLatest,
-    required this.onViewAllPeople,
+    required this.onSeeAll,
   });
 
   final SearchResultsTab tab;
@@ -394,22 +508,22 @@ class _ResultsTab extends StatefulWidget {
   /// shown.
   final SearchResultsCubit? people;
   final bool previewPeople;
+
+  /// The shared public plans, where plans are on and asked for.
+  final BeaconsCubit? plans;
   final Widget Function(graph.UserListItem item) follow;
 
   /// `list_follows`: the Lists tab's Follow buttons.
   final bool followsEnabled;
 
-  /// The screen's "People you follow" choice (already false with
-  /// `search_filters` off) and whether to draw the filter row.
-  final bool fromFollowing;
-  final bool showFilter;
-  final ValueChanged<bool> onFilter;
+  /// What narrows the posts, and the row to change it (null: elsewhere).
+  final SearchFilters filters;
+  final Widget? filterRow;
 
   /// This tab is the one in front: a changed filter is applied then, so a tab
   /// out of sight asks nothing.
   final bool visible;
-  final VoidCallback onSeeLatest;
-  final VoidCallback onViewAllPeople;
+  final ValueChanged<SearchResultsTab> onSeeAll;
 
   @override
   State<_ResultsTab> createState() => _ResultsTabState();
@@ -450,7 +564,7 @@ class _ResultsTabState extends State<_ResultsTab> {
         repository: context.read<SearchRepository>(),
         tab: widget.tab,
         query: widget.query,
-        fromFollowing: widget.fromFollowing,
+        filters: widget.filters,
         removedPosts: removedPosts,
         relationshipChanges: graph == null
             ? null
@@ -465,7 +579,7 @@ class _ResultsTabState extends State<_ResultsTab> {
     super.didUpdateWidget(oldWidget);
     final posts = _posts;
     if (posts != null && widget.visible) {
-      unawaited(posts.setFromFollowing(widget.fromFollowing));
+      unawaited(posts.setFilters(widget.filters));
     }
   }
 
@@ -480,7 +594,7 @@ class _ResultsTabState extends State<_ResultsTab> {
     final people = widget.people;
     final tab = widget.tab;
     if (tab == SearchResultsTab.plans) {
-      return PlanSearchResults(query: widget.query.body);
+      return PlanSearchResults(query: widget.query.body, plans: widget.plans!);
     }
     if (tab == SearchResultsTab.lists) {
       return SearchListsBody(
@@ -497,110 +611,68 @@ class _ResultsTabState extends State<_ResultsTab> {
         child: _PeopleBody(follow: widget.follow),
       );
     }
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final filter = phone
-        ? SearchResultsPhoneFilters(
-            followingEnabled: widget.showFilter,
-            fromFollowing: widget.fromFollowing,
-            onChanged: widget.onFilter,
-          )
-        : widget.showFilter &&
-              (tab == SearchResultsTab.latest || tab == SearchResultsTab.media)
-        ? SearchFollowingFilter(
-            fromFollowing: widget.fromFollowing,
-            onChanged: widget.onFilter,
-          )
-        : null;
-    final preview =
-        tab == SearchResultsTab.top && widget.previewPeople && people != null
-        ? _PeoplePreview(
-            people: people,
-            follow: widget.follow,
-            onViewAll: widget.onViewAllPeople,
-          )
-        : null;
+    final top = tab == SearchResultsTab.top;
+    final previews = [
+      if (widget.plans case final plans? when top)
+        SearchTopPlans(
+          plans: plans,
+          query: widget.query.body,
+          onSeeAll: () => widget.onSeeAll(SearchResultsTab.plans),
+        ),
+      if (people != null && top && widget.previewPeople)
+        _PeoplePreview(
+          people: people,
+          follow: widget.follow,
+          onSeeAll: () => widget.onSeeAll(SearchResultsTab.people),
+        ),
+      ?widget.filterRow,
+    ];
     return BlocProvider<SearchResultsCubit>.value(
       value: _posts!,
       child: _PostsBody(
         tab: tab,
         query: widget.query,
-        onSeeLatest: widget.onSeeLatest,
-        peoplePreview: tab == SearchResultsTab.top && widget.previewPeople
-            ? people
-            : null,
-        header: filter == null
-            ? preview
+        onSeeLatest: () => widget.onSeeAll(SearchResultsTab.latest),
+        people: top && widget.previewPeople ? people : null,
+        plans: top ? widget.plans : null,
+        header: previews.isEmpty
+            ? null
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [filter, ?preview],
+                children: previews,
               ),
       ),
     );
   }
 }
 
-/// Top's "People" section (SearchResults mocks): the first
-/// [kSearchPeoplePreviewRows] of the shared people results and "View all",
-/// which opens People. Nothing while they load, when there are none or when
+/// Top's "People": the first [kSearchPeoplePreviewRows] of the shared people
+/// results and "See all", which opens People. Nothing while they load, when there are none or when
 /// the call failed: the posts are never held up, and People shows the state.
 class _PeoplePreview extends StatelessWidget {
   const _PeoplePreview({
     required this.people,
     required this.follow,
-    required this.onViewAll,
+    required this.onSeeAll,
   });
 
   final SearchResultsCubit people;
   final Widget Function(graph.UserListItem item) follow;
-  final VoidCallback onViewAll;
+  final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context) {
     final graphOn = isFeatureEnabled(context, kFeatureGraph);
-    final theme = Theme.of(context);
     return BlocBuilder<SearchResultsCubit, SearchResultsState>(
       bloc: people,
       builder: (context, state) {
         if (state.status != SearchResultsStatus.ready || state.people.isEmpty) {
           return const SizedBox.shrink();
         }
-        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
-          return SearchResultsPhonePeople(
-            people: state.people.take(kSearchPeoplePreviewRows),
-          );
-        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppSpacing.md,
-                AppSpacing.smd,
-                AppSpacing.xs,
-                0,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text('People', style: theme.textTheme.titleLarge),
-                    ),
-                  ),
-                  Semantics(
-                    label: 'View all people',
-                    button: true,
-                    excludeSemantics: true,
-                    onTap: onViewAll,
-                    child: AppPillButton(
-                      label: 'View all',
-                      variant: AppButtonVariant.text,
-                      onPressed: onViewAll,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ExplorePhoneHeading('People', onSeeAll: onSeeAll),
             for (final item in state.people.take(kSearchPeoplePreviewRows))
               UserListRow(
                 key: ValueKey('search-preview-${item.user.userId}'),
@@ -609,8 +681,6 @@ class _PeoplePreview extends StatelessWidget {
                 showDivider: false,
                 trailing: graphOn ? follow(item) : const SizedBox.shrink(),
               ),
-            const SizedBox(height: AppSpacing.sm),
-            const Divider(height: 1),
           ],
         );
       },
@@ -657,16 +727,48 @@ class _PostsBody extends StatelessWidget {
     required this.query,
     required this.onSeeLatest,
     this.header,
-    this.peoplePreview,
+    this.people,
+    this.plans,
   });
 
   final SearchResultsTab tab;
   final SearchQuery query;
   final VoidCallback onSeeLatest;
 
-  /// Top's people preview, above the posts (and above their empty state).
+  /// Above the posts and above their empty state: Top's plans and people, or
+  /// the filters.
   final Widget? header;
-  final SearchResultsCubit? peoplePreview;
+
+  /// Whose rows [header] shows on Top: with any, no posts is no empty page.
+  final SearchResultsCubit? people;
+  final BeaconsCubit? plans;
+
+  /// [empty], or nothing where Top has plans or people to show.
+  Widget _emptyUnlessOthers(SearchResultsNote note, Widget empty) {
+    final people = this.people;
+    final plans = this.plans;
+    if (note != SearchResultsNote.none) return empty;
+    var child = empty;
+    if (people != null) {
+      final inner = child;
+      child = BlocBuilder<SearchResultsCubit, SearchResultsState>(
+        bloc: people,
+        builder: (context, state) =>
+            state.people.isEmpty ? inner : const SizedBox.shrink(),
+      );
+    }
+    if (plans != null) {
+      final inner = child;
+      child = BlocBuilder<BeaconsCubit, BeaconsState>(
+        bloc: plans,
+        builder: (context, state) =>
+            matchingPlans(state.views, query.body).isEmpty
+            ? inner
+            : const SizedBox.shrink(),
+      );
+    }
+    return child;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -694,17 +796,10 @@ class _PostsBody extends StatelessWidget {
         // rows (People's own refresh asks SearchPeople again).
         final emptyTitle = 'No results for "${query.canonical}"';
         final isTop = tab == SearchResultsTab.top;
-        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-        final compact = phone && tab != SearchResultsTab.media;
-        final match = RegExp(
-          query.isValid && query.body.isNotEmpty
-              ? RegExp.escape(query.canonical)
-              : r'(?!)',
-          caseSensitive: false,
-          unicode: true,
+        final empty = _emptyUnlessOthers(
+          state.note,
+          _noteView(state.note, emptyTitle: emptyTitle),
         );
-        final empty = _noteView(state.note, emptyTitle: emptyTitle);
-        final preview = peoplePreview;
         return HistoryPostList(
           rows: state.posts,
           loading:
@@ -720,26 +815,21 @@ class _PostsBody extends StatelessWidget {
           withheldAction: WithheldAction.unlike,
           loadingLabel: 'Loading results',
           noticeMessage: _noticeMessage,
-          empty: preview == null || state.note != SearchResultsNote.none
-              ? empty
-              : BlocBuilder<SearchResultsCubit, SearchResultsState>(
-                  bloc: preview,
-                  builder: (context, peopleState) => peopleState.people.isEmpty
-                      ? empty
-                      : const SizedBox.shrink(),
-                ),
+          empty: empty,
           unavailable: searchUnavailableView,
-          header: header,
-          resultRow: compact
-              ? (view, onOpen) => SearchResultsPhonePost(
-                  view: view,
-                  onOpen: onOpen,
-                  match: match,
+          header: isTop && state.posts.isNotEmpty
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?header,
+                    ExplorePhoneHeading(
+                      'Posts',
+                      onSeeAll: onSeeLatest,
+                      seeAllLabel: 'See latest',
+                    ),
+                  ],
                 )
-              : null,
-          endNote: isTop && !phone && state.posts.isNotEmpty
-              ? _SeeLatest(onPressed: onSeeLatest)
-              : null,
+              : header,
           onRefresh: cubit.refresh,
           onLoadMore: () => unawaited(cubit.loadMore()),
           onShowMore: state.pagingPaused
@@ -749,27 +839,6 @@ class _PostsBody extends StatelessWidget {
           onRetryNotice: cubit.retry,
         );
       },
-    );
-  }
-}
-
-/// The footer of Top: a text button to the Latest tab (48dp target).
-class _SeeLatest extends StatelessWidget {
-  const _SeeLatest({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Center(
-        child: AppPillButton(
-          label: kSeeLatestLabel,
-          variant: AppButtonVariant.text,
-          onPressed: onPressed,
-        ),
-      ),
     );
   }
 }

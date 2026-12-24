@@ -37,6 +37,8 @@ const Map<String, String> _allowlist = {
       'the card is given its own now, so the age of the post is fixed too',
   'looks/explore_look_test.dart':
       'the page names the whole date, years from any real day',
+  'looks/search_look_test.dart':
+      'a plan far ahead, so its card names the whole date',
   'looks/messages_look_test.dart':
       'the rows show the whole date, years from any real day',
   'looks/notifications_look_test.dart':

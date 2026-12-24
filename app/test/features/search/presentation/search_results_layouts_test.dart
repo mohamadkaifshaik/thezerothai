@@ -9,10 +9,11 @@ import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search/search_directory_tabs.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_filter_views.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,14 +22,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/fakes/fake_beacons_server.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 import '../../../support/rigs/search_directory_rig.dart'
     show MockListsRepository, searchCommunity, searchList;
-import '../../../support/rigs/search_field_rig.dart' show searchPerson, searchTrend;
+import '../../../support/rigs/search_field_rig.dart'
+    show searchPerson, searchTrend;
 
 class _MockGraph extends Mock implements GraphRepository {}
 
@@ -80,7 +83,7 @@ Finder _preview(String handle) =>
 Finder _peopleRow(String handle) =>
     find.byKey(ValueKey('search-person-u-$handle'));
 
-Finder get _viewAll => find.widgetWithText(AppPillButton, 'View all');
+Finder get _viewAll => find.byKey(const ValueKey('explore-see-all-people'));
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(
@@ -110,6 +113,7 @@ void main() {
     FakeSearchRepository? search,
     GraphRepository? graphRepository,
     ListsRepository? listsRepository,
+    FakeBeaconsServer? beacons,
   }) async {
     final repo = search ?? _results();
     final rig = ContextPaneRig(search: repo);
@@ -127,6 +131,9 @@ void main() {
           ),
           if (graphRepository != null)
             RepositoryProvider<GraphRepository>.value(value: graphRepository),
+          RepositoryProvider<BeaconsRepository>.value(
+            value: beacons ?? FakeBeaconsServer(),
+          ),
           if (listsRepository != null)
             RepositoryProvider<ListsRepository>.value(value: listsRepository),
         ],
@@ -145,8 +152,6 @@ void main() {
         Size(1024, 768),
         Size(1440, 900),
       ]) {
-        final phone = size.width < 600;
-        final desktop = size.width >= 1200;
         testWidgets(
           '${brightness.name} ${size.width.toInt()}: header, tabs, preview and posts',
           (tester) async {
@@ -157,7 +162,7 @@ void main() {
             );
             expect(tester.takeException(), isNull);
             // The same tabs, preview rows and posts at every width.
-            for (final label in ['Top', 'Latest', 'People', 'Media']) {
+            for (final label in ['Top', 'People', 'Posts']) {
               expect(
                 find.descendant(
                   of: find.byType(AppTabBar),
@@ -166,21 +171,14 @@ void main() {
                 findsOneWidget,
               );
             }
-            expect(find.text('People'), findsNWidgets(phone ? 1 : 2));
-            expect(find.text('PEOPLE'), phone ? findsOneWidget : findsNothing);
-            expect(_viewAll, phone ? findsNothing : findsOneWidget);
+            expect(find.text('People'), findsNWidgets(2));
+            expect(_viewAll, findsOneWidget);
             for (final handle in _people.take(kSearchPeoplePreviewRows)) {
               expect(_preview(handle), findsOneWidget);
             }
             expect(_preview(_people.last), findsNothing);
-            expect(
-              find.byType(phone ? SearchResultsPhonePost : PostCard),
-              findsNWidgets(2),
-            );
-            expect(
-              find.text(kSeeLatestLabel),
-              phone ? findsNothing : findsOneWidget,
-            );
+            expect(find.byType(PostCard), findsNWidgets(2));
+            expect(find.text('See latest'), findsOneWidget);
             expect(_peopleCalls(search), 1);
             // No second pill in the desktop side column (the page has its
             // own).
@@ -188,9 +186,12 @@ void main() {
                 .widgetList<AppSearchField>(find.byType(AppSearchField))
                 .toList();
             expect(fields, hasLength(1));
-            if (desktop) {
-              expect(find.text("Talked about today"), findsOneWidget);
-            }
+            // Beside the results: what narrows them, on a wide window.
+            expect(
+              find.text('Narrow it down'),
+              size.width >= 1024 ? findsOneWidget : findsNothing,
+            );
+            expect(find.text('Talked about today'), findsNothing);
             await _capture(
               tester,
               'top_${brightness.name}_${size.width.toInt()}',
@@ -278,27 +279,77 @@ void main() {
     );
     // The test runner's debug banner is outside the screen's presentation.
     await _capture(tester, 'screen19-app');
-    final rows = find.byType(SearchResultsPhonePost);
-    expect(rows, findsNWidgets(3));
-    for (final row in tester.widgetList<SearchResultsPhonePost>(rows)) {
-      expect(row.match.hasMatch('COFFEE'), isTrue);
-      expect(row.match.hasMatch('tea'), isFalse);
-    }
+    expect(find.byType(PostCard), findsWidgets);
+    final marked = tester.widget<PostHighlight>(find.byType(PostHighlight));
+    expect((marked.pattern as RegExp).hasMatch('COFFEE'), isTrue);
+    expect((marked.pattern as RegExp).hasMatch('tea'), isFalse);
     expect(find.text('Plans'), findsOneWidget);
-    expect(find.text('PEOPLE'), findsOneWidget);
-    // No area filter on posts: the search has none to offer.
-    expect(find.text('In your area'), findsNothing);
-    expect(find.text('Follow'), findsNothing);
-    expect(find.byType(PostCard), findsNothing);
-    expect(_viewAll, findsNothing);
+    expect(find.text('People'), findsNWidgets(2));
 
-    await tester.tap(find.text(kSearchFromAnyoneLabel));
+    await _tapTab(tester, 'Posts');
+    expect(search.postsFromFollowing, [false, false]);
+    // At the end of a row that scrolls sideways.
+    await tester.ensureVisible(find.text(kSearchFromFollowingLabel));
     await tester.pumpAndSettle();
     await tester.tap(find.text(kSearchFromFollowingLabel));
     await tester.pumpAndSettle();
-    expect(search.postsFromFollowing, [false, true]);
-    await _tapTab(tester, 'Latest');
     expect(search.postsFromFollowing.last, isTrue);
+    // Top has no filters here, so none are applied to it.
+    await _tapTab(tester, 'Top');
+    expect(search.postsFromFollowing, [false, false, true]);
+  });
+
+  testWidgets('beside the results the filters apply to Top too', (
+    tester,
+  ) async {
+    final search = await open(
+      tester,
+      size: const Size(1440, 900),
+      flags: {...kContextPaneFlags, 'search_filters'},
+    );
+    await tester.tap(find.text(kSearchFromFollowingLabel));
+    await tester.pumpAndSettle();
+    expect(search.postsFromFollowing, [false, true]);
+    // People have nothing to narrow.
+    await _tapTab(tester, 'People');
+    expect(find.text('Narrow it down'), findsNothing);
+  });
+
+  testWidgets('Top starts with plans that match, See all opens Plans', (
+    tester,
+  ) async {
+    final start = DateTime.now().add(const Duration(days: 3));
+    final beacons = FakeBeaconsServer()
+      ..public.addAll([
+        beaconView(startAt: start, id: '1', title: 'Doubles, all levels'),
+        beaconView(startAt: start, id: '2', title: 'Filter COFFEE, sketching'),
+        beaconView(
+          startAt: start,
+          id: '3',
+          venue: 'Coffee Board',
+          title: 'Read',
+        ),
+        beaconView(
+          startAt: start,
+          id: '4',
+          details: 'coffee after',
+          title: 'Run',
+        ),
+      ]);
+    await open(
+      tester,
+      flags: {...kContextPaneFlags, 'beacons'},
+      beacons: beacons,
+    );
+    expect(find.text('Filter COFFEE, sketching'), findsOneWidget);
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+    expect(find.text('Doubles, all levels'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('See all plans'));
+    await tester.pumpAndSettle();
+    // All three, from the same answer.
+    expect(find.byType(BeaconRow), findsNWidgets(3));
+    expect(beacons.calls, ['list:']);
   });
 
   // The Lists and Communities tabs and the "People you follow" filter inside
@@ -350,12 +401,7 @@ void main() {
                 listsRepository: MockListsRepository(),
               );
               if (tab == SearchResultsTab.latest) {
-                expect(
-                  find.text(
-                    size.width < 600 ? 'From anyone' : 'People you follow',
-                  ),
-                  findsOneWidget,
-                );
+                expect(find.text(kSearchFromFollowingLabel), findsOneWidget);
               } else {
                 expect(
                   find.text(
@@ -395,7 +441,7 @@ void main() {
       final search = await open(tester, query: '#coffee');
       expect(_peopleCalls(search), 0);
       expect(_viewAll, findsNothing);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
+      expect(find.byType(PostCard), findsNWidgets(2));
       await _tapTab(tester, 'People');
       expect(_peopleCalls(search), 0);
     });
@@ -418,7 +464,7 @@ void main() {
       final search = await open(tester);
       final posts = search.calls.where((c) => c.startsWith('posts:')).length;
       await tester.fling(
-        find.byType(SearchResultsPhonePost).first,
+        find.byType(PostCard).first,
         const Offset(0, 400),
         1000,
       );
@@ -438,7 +484,7 @@ void main() {
       await open(tester, search: failing);
       expect(tester.takeException(), isNull);
       expect(_viewAll, findsNothing);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
+      expect(find.byType(PostCard), findsNWidgets(2));
       // People shows the failure and its Retry.
       await _tapTab(tester, 'People');
       expect(find.text('Retry'), findsOneWidget);
@@ -451,7 +497,7 @@ void main() {
       final search = _results()..peopleResult = const SearchPeopleResult();
       await open(tester, search: search);
       expect(_viewAll, findsNothing);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
+      expect(find.byType(PostCard), findsNWidgets(2));
     });
   });
 
@@ -543,11 +589,11 @@ void main() {
     }
   });
 
-  testWidgets('View all is announced as one button', (tester) async {
+  testWidgets('See all is announced as one button', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester, size: const Size(768, 1024));
     expect(
-      tester.getSemantics(find.bySemanticsLabel('View all people')),
+      tester.getSemantics(find.bySemanticsLabel('See all people')),
       isSemantics(isButton: true, hasTapAction: true),
     );
     handle.dispose();

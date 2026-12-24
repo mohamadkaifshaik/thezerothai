@@ -16,8 +16,8 @@ import '../../../support/rigs/theme_harness.dart';
 const _page = '/bookmarks';
 
 /// On the tablet layout a page keeps the whole content beside the rail,
-/// except those that share a wide tablet with the side column (Home and
-/// Notifications: `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
+/// except those that share a wide tablet with the side column (Home, Explore,
+/// Search and Notifications: `main_shell_tablet_side_column_test.dart`). Band B (840-1199 dp) draws
 /// exactly what band A (600-839 dp) draws, in the real `MainShell`.
 /// List-detail pages keep their list pane in band B; desktop (>= 1200 dp)
 /// has its side column everywhere.
@@ -201,7 +201,6 @@ void main() {
     for (final location in [
       '/bookmarks',
       '/plans/b1/edit',
-      '/search',
       '/follow-requests',
       '/profile/someone/followers',
       '/messages',

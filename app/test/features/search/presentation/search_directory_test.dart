@@ -6,7 +6,7 @@ import 'package:dzeroth/features/lists/presentation/widgets/list_follow_button.d
 import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search/search_directory_tabs.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_filter_views.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
@@ -42,7 +42,7 @@ void main() {
       await rig.pump(tester, flags: const {'search', 'posts'});
       expect(_tabLabel('Lists'), findsNothing);
       expect(_tabLabel('Communities'), findsNothing);
-      await rig.tapTab(tester, 'Latest');
+      await rig.tapTab(tester, 'Posts');
       expect(_pill(kSearchFromFollowingLabel), findsNothing);
       expect(rig.search.postsFromFollowing, everyElement(isFalse));
     });
@@ -257,25 +257,29 @@ void main() {
       final afterToggle = rig.search.calls.length;
 
       // Media was never opened: it asks once, already filtered.
-      await rig.tapTab(tester, 'Media');
+      await tester.tap(_pill(kSearchMediaLabel));
+      await tester.pumpAndSettle();
       expect(rig.search.calls.length, afterToggle + 1);
       expect(rig.search.calls.last, 'posts:#coffee:SEARCH_TAB_MEDIA');
       expect(rig.search.postsFromFollowing.last, isTrue);
 
-      // Back on Latest: nothing re-asked, the choice is still on.
-      await rig.tapTab(tester, 'Latest');
+      // Back on all posts: nothing re-asked, the choice is still on.
+      await tester.tap(_pill(kSearchMediaLabel));
+      await tester.pumpAndSettle();
       expect(rig.search.calls.length, afterToggle + 1);
       expect(
         tester.widget<AppFilterPill>(_pill(kSearchFromFollowingLabel)).selected,
         isTrue,
       );
 
-      // Off on Media re-asks Media; Latest follows when it returns.
-      await rig.tapTab(tester, 'Media');
-      await tester.tap(_pill(kSearchFromAnyoneLabel));
+      // Off on Media re-asks Media; the others follow when they return.
+      await tester.tap(_pill(kSearchMediaLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(_pill(kSearchFromFollowingLabel));
       await tester.pumpAndSettle();
       expect(rig.search.postsFromFollowing.last, isFalse);
-      await rig.tapTab(tester, 'Latest');
+      await tester.tap(_pill(kSearchMediaLabel));
+      await tester.pumpAndSettle();
       expect(rig.search.postsFromFollowing.last, isFalse);
     });
 
@@ -298,7 +302,7 @@ void main() {
         expect(find.byType(PostCard), findsNothing);
         expect(_pill(kSearchFromFollowingLabel), findsOneWidget);
         rig.search.error = null;
-        await tester.tap(_pill(kSearchFromAnyoneLabel));
+        await tester.tap(_pill(kSearchFromFollowingLabel));
         await tester.pumpAndSettle();
         expect(find.byType(PostCard), findsOneWidget);
         expect(rig.search.postsFromFollowing.last, isFalse);
@@ -318,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PostCard), findsNothing);
       expect(find.textContaining('No results'), findsOneWidget);
-      expect(_pill(kSearchFromAnyoneLabel), findsOneWidget);
+      expect(_pill(kSearchFromFollowingLabel), findsOneWidget);
     });
 
     testWidgets('Tablet Top has no filter', (tester) async {

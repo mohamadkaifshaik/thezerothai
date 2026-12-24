@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/search_filters.dart';
 import 'package:dzeroth/features/search/domain/search_query.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/search_communities_cubit.dart';
@@ -74,7 +75,7 @@ void main() {
         expect(c.state.posts, hasLength(2));
         expect(repo.postsFromFollowing, [false, false]);
 
-        await c.setFromFollowing(true);
+        await c.setFilters(const SearchFilters(fromFollowing: true));
         expect(repo.postsPageTokens.last, isNull);
         expect(c.state.posts, hasLength(1));
         expect(c.state.nextPageToken, 'next');
@@ -87,12 +88,11 @@ void main() {
     test('unchanged value and tabs that ignore it ask nothing', () async {
       final latest = cubit(SearchResultsTab.latest);
       await latest.load();
-      await latest.setFromFollowing(false);
+      await latest.setFilters(const SearchFilters());
       final people = cubit(SearchResultsTab.people);
       await people.load();
-      await people.setFromFollowing(true);
+      await people.setFilters(const SearchFilters(fromFollowing: true));
       expect(repo.calls, hasLength(1));
-      expect(people.fromFollowing, isFalse);
       await latest.close();
       await people.close();
     });
@@ -101,7 +101,7 @@ void main() {
       final c = cubit(SearchResultsTab.media);
       await c.load();
       repo.error = const NetworkException('offline');
-      await c.setFromFollowing(true);
+      await c.setFilters(const SearchFilters(fromFollowing: true));
       expect(c.state.status, SearchResultsStatus.error);
       repo.error = null;
       await c.load();

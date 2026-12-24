@@ -1,8 +1,10 @@
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/search_filters.dart';
 import 'package:dzeroth/features/search/domain/search_query.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/search_results_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../../support/fakes/fake_search_repository.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
@@ -19,13 +21,12 @@ void main() {
     nextPageToken: token,
   );
 
-  SearchResultsCubit cubit({
-    SearchResultsTab tab = SearchResultsTab.media,
-  }) => SearchResultsCubit(
-    repository: repo,
-    tab: tab,
-    query: SearchQuery.parse('#go'),
-  );
+  SearchResultsCubit cubit({SearchResultsTab tab = SearchResultsTab.media}) =>
+      SearchResultsCubit(
+        repository: repo,
+        tab: tab,
+        query: SearchQuery.parse('#go'),
+      );
 
   setUp(() {
     pages = {};
@@ -159,5 +160,52 @@ void main() {
     await c.load();
     expect(c.state.pagingPaused, isFalse);
     await c.close();
+  });
+
+  group('the date filter', () {
+    final now = DateTime.now();
+    SearchPostsPage aged(List<int> days, {String? token}) => SearchPostsPage(
+      posts: [
+        for (final d in days)
+          postView(d + 1)
+            ..post.createdAt = Timestamp.fromDateTime(
+              DateTime(now.year, now.month, now.day - d, 0, 0, 1),
+            ),
+      ],
+      nextPageToken: token,
+    );
+
+    SearchResultsCubit filtered(SearchWhen when) => SearchResultsCubit(
+      repository: repo,
+      tab: SearchResultsTab.latest,
+      query: SearchQuery.parse('#go'),
+      filters: SearchFilters(when: when),
+    );
+
+    test(
+      'keeps today, or seven days, and stops at the first older page',
+      () async {
+        pages
+          ..[null] = aged([0, 3], token: 'p1')
+          ..['p1'] = aged([6, 7], token: 'p2');
+        final today = filtered(SearchWhen.today);
+        await today.load();
+        expect([for (final v in today.state.posts) int.parse(v.post.postId)], [1]);
+        // The page ended before today: no later one has a post of today.
+        expect(today.state.hasMore, isFalse);
+
+        final week = filtered(SearchWhen.week);
+        await week.load();
+        expect(week.state.hasMore, isTrue);
+        await week.loadMore();
+        expect(
+          [for (final v in week.state.posts) int.parse(v.post.postId)],
+          [1, 4, 7],
+        );
+        expect(week.state.hasMore, isFalse);
+        await today.close();
+        await week.close();
+      },
+    );
   });
 }

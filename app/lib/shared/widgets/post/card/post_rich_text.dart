@@ -1,5 +1,29 @@
 part of 'post_card.dart';
 
+/// Marks what matches [pattern] in the text of the posts below it (the search
+/// results).
+class PostHighlight extends InheritedWidget {
+  const PostHighlight({super.key, required this.pattern, required super.child});
+
+  final Pattern pattern;
+
+  static ({Pattern pattern, Color fill, Color ink})? _of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<PostHighlight>();
+    if (scope == null) return null;
+    final theme = Theme.of(context);
+    return (
+      pattern: scope.pattern,
+      fill: context.appColors.tealTint,
+      ink: theme.brightness == Brightness.light
+          ? AppPalette.tealText
+          : theme.colorScheme.onPrimaryContainer,
+    );
+  }
+
+  @override
+  bool updateShouldNotify(PostHighlight old) => pattern != old.pattern;
+}
+
 /// The post body: [parsePostText] spans as tappable `TextSpan`s. Owns the
 /// gesture recognizers (disposed with the widget) and re-parses only when
 /// the text or mentions change.
@@ -16,7 +40,6 @@ class PostRichText extends StatefulWidget {
     this.maxLines,
     this.inlineShowMore = false,
     this.homeReferenceStyle = false,
-    this.highlight,
   });
 
   /// Clamp the text to this many lines with a "Show more" control when it is
@@ -28,9 +51,6 @@ class PostRichText extends StatefulWidget {
   /// with media, where the text stays at two lines and the picture follows.
   final bool inlineShowMore;
   final bool homeReferenceStyle;
-
-  /// In search results, style the portions that match the submitted query.
-  final ({Pattern pattern, Color fill, Color ink})? highlight;
 
   final String text;
   final List<pb.Mention> mentions;
@@ -169,7 +189,7 @@ class _PostRichTextState extends State<PostRichText> {
           ),
         },
     ];
-    final highlight = widget.highlight;
+    final highlight = PostHighlight._of(context);
     final children = highlight == null
         ? parts
         : [
@@ -304,7 +324,11 @@ class _PostRichTextState extends State<PostRichText> {
       yield part;
       return;
     }
-    final marked = TextStyle(color: ink, fontWeight: FontWeight.w700);
+    final marked = TextStyle(
+      color: ink,
+      backgroundColor: fill,
+      fontWeight: FontWeight.w700,
+    );
     TextSpan slice(int start, int end, {TextStyle? style}) => TextSpan(
       text: text.substring(start, end),
       style: part.style?.merge(style) ?? style,
@@ -316,31 +340,7 @@ class _PostRichTextState extends State<PostRichText> {
     var start = 0;
     for (final hit in matches) {
       if (hit.start > start) yield slice(start, hit.start);
-      if (part.recognizer != null) {
-        yield slice(
-          hit.start,
-          hit.end,
-          style: marked.copyWith(backgroundColor: fill),
-        );
-      } else {
-        yield WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              hit.group(0)!,
-              textScaler: TextScaler.noScaling,
-              style:
-                  widget.style?.merge(marked).copyWith(height: 1.2) ?? marked,
-            ),
-          ),
-        );
-      }
+      yield slice(hit.start, hit.end, style: marked);
       start = hit.end;
     }
     if (start < text.length) yield slice(start, text.length);
