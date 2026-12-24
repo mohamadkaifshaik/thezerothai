@@ -257,7 +257,8 @@
   },
   "rankings": {
     "dailyScores": [],
-    "profile": null
+    "profile": null,
+    "weekPlaces": []
   },
   "reports": {
     "reports": [

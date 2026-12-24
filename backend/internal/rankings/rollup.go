@@ -231,6 +231,9 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		board *BoardSnapshot
 		rank  int32
 		toTop int64
+		// toNext points reach place next.
+		toNext int64
+		next   int32
 	}
 	placements := make(map[string][]placement, len(profByUID))
 	published := make(map[string]bool)
@@ -332,7 +335,11 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 					if len(snap.Entries) > 0 {
 						published[boardKey] = true
 					}
+					above := 0 // the last candidate with more points than the current one
 					for i, c := range cands {
+						if i > 0 && cands[i-1].score > c.score {
+							above = i - 1
+						}
 						// On a board that is not shown a creator gets their points and no rank (rank 0).
 						rank, toTop := int32(0), int64(0)
 						if publish {
@@ -341,7 +348,11 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 								toTop = snap.CutoffScore - c.score + 1
 							}
 						}
-						placements[c.uid] = append(placements[c.uid], placement{board: &snap, rank: rank, toTop: toTop})
+						place := placement{board: &snap, rank: rank, toTop: toTop}
+						if rank > 1 {
+							place.toNext, place.next = cands[above].score-c.score, ranks[above]
+						}
+						placements[c.uid] = append(placements[c.uid], place)
 						res.UserRanksWritten++
 					}
 				}
@@ -400,6 +411,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 					RegionEpoch: profByUID[uid].RegionEpoch, UID: uid, BoardKey: board.BoardKey, Scope: board.Scope,
 					GeoCode: board.GeoCode, Window: board.Window, Category: board.Category, Rank: place.rank,
 					TotalPoints: score.CategoryScore(board.Category), PointsToTop: place.toTop, Breakdown: score,
+					PointsToNext: place.toNext, NextRank: place.next,
 					UpdatedAt: now, ExpireAt: now.Add(UserRankTTL),
 				})
 			}
@@ -412,6 +424,22 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		}
 	}
 
+	// The first run of a week notes everyone's place in their city on the week's board.
+	week := weekOf(now)
+	if meta.Week != week {
+		places := make(map[string]WeekPlace, len(ids))
+		for uid, ps := range placements {
+			for _, p := range ps {
+				if p.board.Scope == ScopeCity && p.board.Window == WindowWeek && p.board.Category == CategoryAll && p.rank > 0 {
+					places[uid] = WeekPlace{Week: week, RegionEpoch: profByUID[uid].RegionEpoch, CityCode: p.board.GeoCode, Rank: p.rank}
+				}
+			}
+		}
+		if err := s.repo.NoteWeek(ctx, places, now); err != nil {
+			return res, err
+		}
+	}
+
 	keys := make([]string, 0, len(published))
 	for k := range published {
 		keys = append(keys, k)
@@ -419,7 +447,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	sort.Strings(keys)
 	if err := s.repo.PutRollupMeta(ctx, RollupMeta{
 		Boards: keys, LastSuccessAt: now, Creators: res.OptedInCreators,
-		BoardsWritten: res.BoardsWritten, BoardsSkipped: res.BoardsSkipped,
+		BoardsWritten: res.BoardsWritten, BoardsSkipped: res.BoardsSkipped, Week: week,
 	}); err != nil {
 		return res, err
 	}

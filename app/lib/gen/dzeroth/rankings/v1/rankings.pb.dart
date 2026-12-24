@@ -32,6 +32,10 @@ class ScoreBreakdown extends $pb.GeneratedMessage {
     $fixnum.Int64? articlesPoints,
     $fixnum.Int64? postsPoints,
     $fixnum.Int64? totalPoints,
+    $fixnum.Int64? plansCount,
+    $fixnum.Int64? videosCount,
+    $fixnum.Int64? articlesCount,
+    $fixnum.Int64? postsCount,
   }) {
     final result = ScoreBreakdown._();
     if (plansPoints != null) result.plansPoints = plansPoints;
@@ -39,6 +43,10 @@ class ScoreBreakdown extends $pb.GeneratedMessage {
     if (articlesPoints != null) result.articlesPoints = articlesPoints;
     if (postsPoints != null) result.postsPoints = postsPoints;
     if (totalPoints != null) result.totalPoints = totalPoints;
+    if (plansCount != null) result.plansCount = plansCount;
+    if (videosCount != null) result.videosCount = videosCount;
+    if (articlesCount != null) result.articlesCount = articlesCount;
+    if (postsCount != null) result.postsCount = postsCount;
     return result;
   }
 
@@ -61,6 +69,10 @@ class ScoreBreakdown extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'articlesPoints')
     ..aInt64(4, _omitFieldNames ? '' : 'postsPoints')
     ..aInt64(5, _omitFieldNames ? '' : 'totalPoints')
+    ..aInt64(6, _omitFieldNames ? '' : 'plansCount')
+    ..aInt64(7, _omitFieldNames ? '' : 'videosCount')
+    ..aInt64(8, _omitFieldNames ? '' : 'articlesCount')
+    ..aInt64(9, _omitFieldNames ? '' : 'postsCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -129,6 +141,44 @@ class ScoreBreakdown extends $pb.GeneratedMessage {
   $core.bool hasTotalPoints() => $_has(4);
   @$pb.TagNumber(5)
   void clearTotalPoints() => $_clearField(5);
+
+  /// What earned the points: check-ins for plans, and for the rest the people's likes, comments, saves, shares, watches and
+  /// reads that scored. 0 with points means it is not known: some were earned before this was counted.
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get plansCount => $_getI64(5);
+  @$pb.TagNumber(6)
+  set plansCount($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPlansCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPlansCount() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get videosCount => $_getI64(6);
+  @$pb.TagNumber(7)
+  set videosCount($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasVideosCount() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearVideosCount() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get articlesCount => $_getI64(7);
+  @$pb.TagNumber(8)
+  set articlesCount($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasArticlesCount() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearArticlesCount() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get postsCount => $_getI64(8);
+  @$pb.TagNumber(9)
+  set postsCount($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPostsCount() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPostsCount() => $_clearField(9);
 }
 
 class ActivePlanPreview extends $pb.GeneratedMessage {
@@ -385,6 +435,8 @@ class ViewerRank extends $pb.GeneratedMessage {
     $0.Timestamp? geoCooldownUntil,
     ScoreBreakdown? breakdown,
     $0.Timestamp? graceUntil,
+    $fixnum.Int64? pointsToNext,
+    $core.int? nextRank,
   }) {
     final result = ViewerRank._();
     if (optedIn != null) result.optedIn = optedIn;
@@ -398,6 +450,8 @@ class ViewerRank extends $pb.GeneratedMessage {
     if (geoCooldownUntil != null) result.geoCooldownUntil = geoCooldownUntil;
     if (breakdown != null) result.breakdown = breakdown;
     if (graceUntil != null) result.graceUntil = graceUntil;
+    if (pointsToNext != null) result.pointsToNext = pointsToNext;
+    if (nextRank != null) result.nextRank = nextRank;
     return result;
   }
 
@@ -430,6 +484,8 @@ class ViewerRank extends $pb.GeneratedMessage {
         subBuilder: ScoreBreakdown.$_createMessage)
     ..aOM<$0.Timestamp>(11, _omitFieldNames ? '' : 'graceUntil',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aInt64(12, _omitFieldNames ? '' : 'pointsToNext')
+    ..aI(13, _omitFieldNames ? '' : 'nextRank')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -561,6 +617,25 @@ class ViewerRank extends $pb.GeneratedMessage {
   void clearGraceUntil() => $_clearField(11);
   @$pb.TagNumber(11)
   $0.Timestamp ensureGraceUntil() => $_ensure(10);
+
+  /// Points that reach next_rank, the place above on this board (shared when it is a tie). Both 0 at the top and without a rank.
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get pointsToNext => $_getI64(11);
+  @$pb.TagNumber(12)
+  set pointsToNext($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasPointsToNext() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearPointsToNext() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.int get nextRank => $_getIZ(12);
+  @$pb.TagNumber(13)
+  set nextRank($core.int value) => $_setSignedInt32(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasNextRank() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearNextRank() => $_clearField(13);
 }
 
 class GetLeaderboardRequest extends $pb.GeneratedMessage {
@@ -988,6 +1063,8 @@ class GetCreatorBreakdownResponse extends $pb.GeneratedMessage {
     ScoreBreakdown? breakdown,
     ActivePlanPreview? activePlan,
     $core.String? regionLabel,
+    $core.int? rank,
+    $core.Iterable<WeekPlace>? weeks,
   }) {
     final result = GetCreatorBreakdownResponse._();
     if (user != null) result.user = user;
@@ -995,6 +1072,8 @@ class GetCreatorBreakdownResponse extends $pb.GeneratedMessage {
     if (breakdown != null) result.breakdown = breakdown;
     if (activePlan != null) result.activePlan = activePlan;
     if (regionLabel != null) result.regionLabel = regionLabel;
+    if (rank != null) result.rank = rank;
+    if (weeks != null) result.weeks.addAll(weeks);
     return result;
   }
 
@@ -1020,6 +1099,9 @@ class GetCreatorBreakdownResponse extends $pb.GeneratedMessage {
     ..aOM<ActivePlanPreview>(4, _omitFieldNames ? '' : 'activePlan',
         subBuilder: ActivePlanPreview.$_createMessage)
     ..aOS(5, _omitFieldNames ? '' : 'regionLabel')
+    ..aI(6, _omitFieldNames ? '' : 'rank')
+    ..pPM<WeekPlace>(7, _omitFieldNames ? '' : 'weeks',
+        subBuilder: WeekPlace.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1100,6 +1182,90 @@ class GetCreatorBreakdownResponse extends $pb.GeneratedMessage {
   $core.bool hasRegionLabel() => $_has(4);
   @$pb.TagNumber(5)
   void clearRegionLabel() => $_clearField(5);
+
+  /// The place in the creator's city on this window's board, 0 without one.
+  @$pb.TagNumber(6)
+  $core.int get rank => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set rank($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRank() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRank() => $_clearField(6);
+
+  /// The place in that city in each of the last 6 weeks it had one, oldest first. Only for the month window; noted once a week
+  /// since this field exists, and started again after a move.
+  @$pb.TagNumber(7)
+  $pb.PbList<WeekPlace> get weeks => $_getList(6);
+}
+
+class WeekPlace extends $pb.GeneratedMessage {
+  factory WeekPlace({
+    $core.String? week,
+    $core.int? rank,
+  }) {
+    final result = WeekPlace._();
+    if (week != null) result.week = week;
+    if (rank != null) result.rank = rank;
+    return result;
+  }
+
+  WeekPlace._();
+
+  factory WeekPlace.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WeekPlace()..mergeFromBuffer(data, registry);
+  factory WeekPlace.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WeekPlace()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WeekPlace',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.rankings.v1'),
+      createEmptyInstance: WeekPlace.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'week')
+    ..aI(2, _omitFieldNames ? '' : 'rank')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WeekPlace clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WeekPlace copyWith(void Function(WeekPlace) updates) =>
+      super.copyWith((message) => updates(message as WeekPlace)) as WeekPlace;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WeekPlace() / WeekPlace.new instead')
+  static WeekPlace create() => WeekPlace._();
+  static $pb.GeneratedMessage $_createMessage() => WeekPlace._();
+  @$core.override
+  WeekPlace createEmptyInstance() => WeekPlace._();
+  @$core.pragma('dart2js:noInline')
+  static WeekPlace getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WeekPlace>(WeekPlace.$_createMessage);
+  static WeekPlace? _defaultInstance;
+
+  /// The Monday the place was noted, yyyymmdd in India: the place of the 7 days before it.
+  @$pb.TagNumber(1)
+  $core.String get week => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set week($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWeek() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWeek() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get rank => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set rank($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRank() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRank() => $_clearField(2);
 }
 
 class SetRankingRegionRequest extends $pb.GeneratedMessage {

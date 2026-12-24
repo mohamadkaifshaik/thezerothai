@@ -259,8 +259,14 @@ type ScoreBreakdown struct {
 	ArticlesPoints int64                  `protobuf:"varint,3,opt,name=articles_points,json=articlesPoints,proto3" json:"articles_points,omitempty"`
 	PostsPoints    int64                  `protobuf:"varint,4,opt,name=posts_points,json=postsPoints,proto3" json:"posts_points,omitempty"`
 	TotalPoints    int64                  `protobuf:"varint,5,opt,name=total_points,json=totalPoints,proto3" json:"total_points,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What earned the points: check-ins for plans, and for the rest the people's likes, comments, saves, shares, watches and
+	// reads that scored. 0 with points means it is not known: some were earned before this was counted.
+	PlansCount    int64 `protobuf:"varint,6,opt,name=plans_count,json=plansCount,proto3" json:"plans_count,omitempty"`
+	VideosCount   int64 `protobuf:"varint,7,opt,name=videos_count,json=videosCount,proto3" json:"videos_count,omitempty"`
+	ArticlesCount int64 `protobuf:"varint,8,opt,name=articles_count,json=articlesCount,proto3" json:"articles_count,omitempty"`
+	PostsCount    int64 `protobuf:"varint,9,opt,name=posts_count,json=postsCount,proto3" json:"posts_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScoreBreakdown) Reset() {
@@ -324,6 +330,34 @@ func (x *ScoreBreakdown) GetPostsPoints() int64 {
 func (x *ScoreBreakdown) GetTotalPoints() int64 {
 	if x != nil {
 		return x.TotalPoints
+	}
+	return 0
+}
+
+func (x *ScoreBreakdown) GetPlansCount() int64 {
+	if x != nil {
+		return x.PlansCount
+	}
+	return 0
+}
+
+func (x *ScoreBreakdown) GetVideosCount() int64 {
+	if x != nil {
+		return x.VideosCount
+	}
+	return 0
+}
+
+func (x *ScoreBreakdown) GetArticlesCount() int64 {
+	if x != nil {
+		return x.ArticlesCount
+	}
+	return 0
+}
+
+func (x *ScoreBreakdown) GetPostsCount() int64 {
+	if x != nil {
+		return x.PostsCount
 	}
 	return 0
 }
@@ -510,7 +544,10 @@ type ViewerRank struct {
 	GeoCooldownUntil *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=geo_cooldown_until,json=geoCooldownUntil,proto3" json:"geo_cooldown_until,omitempty"`
 	Breakdown        *ScoreBreakdown        `protobuf:"bytes,10,opt,name=breakdown,proto3" json:"breakdown,omitempty"`
 	// Non-null while the one free city correction after a change is still available (24 hours).
-	GraceUntil    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=grace_until,json=graceUntil,proto3" json:"grace_until,omitempty"`
+	GraceUntil *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=grace_until,json=graceUntil,proto3" json:"grace_until,omitempty"`
+	// Points that reach next_rank, the place above on this board (shared when it is a tie). Both 0 at the top and without a rank.
+	PointsToNext  int64 `protobuf:"varint,12,opt,name=points_to_next,json=pointsToNext,proto3" json:"points_to_next,omitempty"`
+	NextRank      int32 `protobuf:"varint,13,opt,name=next_rank,json=nextRank,proto3" json:"next_rank,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -620,6 +657,20 @@ func (x *ViewerRank) GetGraceUntil() *timestamppb.Timestamp {
 		return x.GraceUntil
 	}
 	return nil
+}
+
+func (x *ViewerRank) GetPointsToNext() int64 {
+	if x != nil {
+		return x.PointsToNext
+	}
+	return 0
+}
+
+func (x *ViewerRank) GetNextRank() int32 {
+	if x != nil {
+		return x.NextRank
+	}
+	return 0
 }
 
 type GetLeaderboardRequest struct {
@@ -909,8 +960,13 @@ type GetCreatorBreakdownResponse struct {
 	Breakdown       *ScoreBreakdown        `protobuf:"bytes,3,opt,name=breakdown,proto3" json:"breakdown,omitempty"`
 	ActivePlan      *ActivePlanPreview     `protobuf:"bytes,4,opt,name=active_plan,json=activePlan,proto3" json:"active_plan,omitempty"`
 	RegionLabel     string                 `protobuf:"bytes,5,opt,name=region_label,json=regionLabel,proto3" json:"region_label,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The place in the creator's city on this window's board, 0 without one.
+	Rank int32 `protobuf:"varint,6,opt,name=rank,proto3" json:"rank,omitempty"`
+	// The place in that city in each of the last 6 weeks it had one, oldest first. Only for the month window; noted once a week
+	// since this field exists, and started again after a move.
+	Weeks         []*WeekPlace `protobuf:"bytes,7,rep,name=weeks,proto3" json:"weeks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetCreatorBreakdownResponse) Reset() {
@@ -978,6 +1034,73 @@ func (x *GetCreatorBreakdownResponse) GetRegionLabel() string {
 	return ""
 }
 
+func (x *GetCreatorBreakdownResponse) GetRank() int32 {
+	if x != nil {
+		return x.Rank
+	}
+	return 0
+}
+
+func (x *GetCreatorBreakdownResponse) GetWeeks() []*WeekPlace {
+	if x != nil {
+		return x.Weeks
+	}
+	return nil
+}
+
+type WeekPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Monday the place was noted, yyyymmdd in India: the place of the 7 days before it.
+	Week          string `protobuf:"bytes,1,opt,name=week,proto3" json:"week,omitempty"`
+	Rank          int32  `protobuf:"varint,2,opt,name=rank,proto3" json:"rank,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeekPlace) Reset() {
+	*x = WeekPlace{}
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeekPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeekPlace) ProtoMessage() {}
+
+func (x *WeekPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeekPlace.ProtoReflect.Descriptor instead.
+func (*WeekPlace) Descriptor() ([]byte, []int) {
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *WeekPlace) GetWeek() string {
+	if x != nil {
+		return x.Week
+	}
+	return ""
+}
+
+func (x *WeekPlace) GetRank() int32 {
+	if x != nil {
+		return x.Rank
+	}
+	return 0
+}
+
 type SetRankingRegionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to city/state/country.
@@ -989,7 +1112,7 @@ type SetRankingRegionRequest struct {
 
 func (x *SetRankingRegionRequest) Reset() {
 	*x = SetRankingRegionRequest{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[8]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1001,7 +1124,7 @@ func (x *SetRankingRegionRequest) String() string {
 func (*SetRankingRegionRequest) ProtoMessage() {}
 
 func (x *SetRankingRegionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[8]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1014,7 +1137,7 @@ func (x *SetRankingRegionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRankingRegionRequest.ProtoReflect.Descriptor instead.
 func (*SetRankingRegionRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetRankingRegionRequest) GetAreaId() string {
@@ -1040,7 +1163,7 @@ type SetRankingRegionResponse struct {
 
 func (x *SetRankingRegionResponse) Reset() {
 	*x = SetRankingRegionResponse{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[9]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1052,7 +1175,7 @@ func (x *SetRankingRegionResponse) String() string {
 func (*SetRankingRegionResponse) ProtoMessage() {}
 
 func (x *SetRankingRegionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[9]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1065,7 +1188,7 @@ func (x *SetRankingRegionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRankingRegionResponse.ProtoReflect.Descriptor instead.
 func (*SetRankingRegionResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetRankingRegionResponse) GetViewerRank() *ViewerRank {
@@ -1084,7 +1207,7 @@ type ClearRankingRegionRequest struct {
 
 func (x *ClearRankingRegionRequest) Reset() {
 	*x = ClearRankingRegionRequest{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[10]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1219,7 @@ func (x *ClearRankingRegionRequest) String() string {
 func (*ClearRankingRegionRequest) ProtoMessage() {}
 
 func (x *ClearRankingRegionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[10]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1232,7 @@ func (x *ClearRankingRegionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRankingRegionRequest.ProtoReflect.Descriptor instead.
 func (*ClearRankingRegionRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ClearRankingRegionRequest) GetIdempotencyKey() string {
@@ -1128,7 +1251,7 @@ type ClearRankingRegionResponse struct {
 
 func (x *ClearRankingRegionResponse) Reset() {
 	*x = ClearRankingRegionResponse{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[11]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1263,7 @@ func (x *ClearRankingRegionResponse) String() string {
 func (*ClearRankingRegionResponse) ProtoMessage() {}
 
 func (x *ClearRankingRegionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[11]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1276,7 @@ func (x *ClearRankingRegionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRankingRegionResponse.ProtoReflect.Descriptor instead.
 func (*ClearRankingRegionResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ClearRankingRegionResponse) GetViewerRank() *ViewerRank {
@@ -1175,7 +1298,7 @@ type RecordContentSignalRequest struct {
 
 func (x *RecordContentSignalRequest) Reset() {
 	*x = RecordContentSignalRequest{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[12]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1310,7 @@ func (x *RecordContentSignalRequest) String() string {
 func (*RecordContentSignalRequest) ProtoMessage() {}
 
 func (x *RecordContentSignalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[12]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1323,7 @@ func (x *RecordContentSignalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordContentSignalRequest.ProtoReflect.Descriptor instead.
 func (*RecordContentSignalRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RecordContentSignalRequest) GetPostId() string {
@@ -1233,7 +1356,7 @@ type RecordContentSignalResponse struct {
 
 func (x *RecordContentSignalResponse) Reset() {
 	*x = RecordContentSignalResponse{}
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[13]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1368,7 @@ func (x *RecordContentSignalResponse) String() string {
 func (*RecordContentSignalResponse) ProtoMessage() {}
 
 func (x *RecordContentSignalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[13]
+	mi := &file_dzeroth_rankings_v1_rankings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1381,7 @@ func (x *RecordContentSignalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordContentSignalResponse.ProtoReflect.Descriptor instead.
 func (*RecordContentSignalResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecordContentSignalResponse) GetRecorded() bool {
@@ -1272,13 +1395,19 @@ var File_dzeroth_rankings_v1_rankings_proto protoreflect.FileDescriptor
 
 const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/rankings/v1/rankings.proto\x12\x13dzeroth.rankings.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc7\x01\n" +
+	"\"dzeroth/rankings/v1/rankings.proto\x12\x13dzeroth.rankings.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd3\x02\n" +
 	"\x0eScoreBreakdown\x12!\n" +
 	"\fplans_points\x18\x01 \x01(\x03R\vplansPoints\x12#\n" +
 	"\rvideos_points\x18\x02 \x01(\x03R\fvideosPoints\x12'\n" +
 	"\x0farticles_points\x18\x03 \x01(\x03R\x0earticlesPoints\x12!\n" +
 	"\fposts_points\x18\x04 \x01(\x03R\vpostsPoints\x12!\n" +
-	"\ftotal_points\x18\x05 \x01(\x03R\vtotalPoints\"\x93\x01\n" +
+	"\ftotal_points\x18\x05 \x01(\x03R\vtotalPoints\x12\x1f\n" +
+	"\vplans_count\x18\x06 \x01(\x03R\n" +
+	"plansCount\x12!\n" +
+	"\fvideos_count\x18\a \x01(\x03R\vvideosCount\x12%\n" +
+	"\x0earticles_count\x18\b \x01(\x03R\rarticlesCount\x12\x1f\n" +
+	"\vposts_count\x18\t \x01(\x03R\n" +
+	"postsCount\"\x93\x01\n" +
 	"\x11ActivePlanPreview\x12\x1b\n" +
 	"\tbeacon_id\x18\x01 \x01(\tR\bbeaconId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -1292,7 +1421,7 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\ftotal_points\x18\x05 \x01(\x03R\vtotalPoints\x12A\n" +
 	"\tbreakdown\x18\x06 \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\x12G\n" +
 	"\vactive_plan\x18\a \x01(\v2&.dzeroth.rankings.v1.ActivePlanPreviewR\n" +
-	"activePlan\"\xeb\x03\n" +
+	"activePlan\"\xae\x04\n" +
 	"\n" +
 	"ViewerRank\x12\x19\n" +
 	"\bopted_in\x18\x01 \x01(\bR\aoptedIn\x12\x12\n" +
@@ -1307,7 +1436,9 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\tbreakdown\x18\n" +
 	" \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\x12;\n" +
 	"\vgrace_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"graceUntil\"\xe9\x01\n" +
+	"graceUntil\x12$\n" +
+	"\x0epoints_to_next\x18\f \x01(\x03R\fpointsToNext\x12\x1b\n" +
+	"\tnext_rank\x18\r \x01(\x05R\bnextRank\"\xe9\x01\n" +
 	"\x15GetLeaderboardRequest\x127\n" +
 	"\x05scope\x18\x01 \x01(\x0e2!.dzeroth.rankings.v1.RankingScopeR\x05scope\x12\x19\n" +
 	"\bgeo_code\x18\x02 \x01(\tR\ageoCode\x12:\n" +
@@ -1336,14 +1467,19 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\bis_stale\x18\x0f \x01(\bR\aisStale\"\x86\x01\n" +
 	"\x1aGetCreatorBreakdownRequest\x12,\n" +
 	"\x0fcreator_user_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\rcreatorUserId\x12:\n" +
-	"\x06window\x18\x02 \x01(\x0e2\".dzeroth.rankings.v1.RankingWindowR\x06window\"\xae\x02\n" +
+	"\x06window\x18\x02 \x01(\x0e2\".dzeroth.rankings.v1.RankingWindowR\x06window\"\xf8\x02\n" +
 	"\x1bGetCreatorBreakdownResponse\x125\n" +
 	"\x04user\x18\x01 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x04user\x12)\n" +
 	"\x10primary_strength\x18\x02 \x01(\tR\x0fprimaryStrength\x12A\n" +
 	"\tbreakdown\x18\x03 \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\x12G\n" +
 	"\vactive_plan\x18\x04 \x01(\v2&.dzeroth.rankings.v1.ActivePlanPreviewR\n" +
 	"activePlan\x12!\n" +
-	"\fregion_label\x18\x05 \x01(\tR\vregionLabel\"[\n" +
+	"\fregion_label\x18\x05 \x01(\tR\vregionLabel\x12\x12\n" +
+	"\x04rank\x18\x06 \x01(\x05R\x04rank\x124\n" +
+	"\x05weeks\x18\a \x03(\v2\x1e.dzeroth.rankings.v1.WeekPlaceR\x05weeks\"3\n" +
+	"\tWeekPlace\x12\x12\n" +
+	"\x04week\x18\x01 \x01(\tR\x04week\x12\x12\n" +
+	"\x04rank\x18\x02 \x01(\x05R\x04rank\"[\n" +
 	"\x17SetRankingRegionRequest\x12\x17\n" +
 	"\aarea_id\x18\x01 \x01(\tR\x06areaId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\\\n" +
@@ -1403,7 +1539,7 @@ func file_dzeroth_rankings_v1_rankings_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_rankings_v1_rankings_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_dzeroth_rankings_v1_rankings_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_dzeroth_rankings_v1_rankings_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_dzeroth_rankings_v1_rankings_proto_goTypes = []any{
 	(RankingScope)(0),                   // 0: dzeroth.rankings.v1.RankingScope
 	(RankingWindow)(0),                  // 1: dzeroth.rankings.v1.RankingWindow
@@ -1417,23 +1553,24 @@ var file_dzeroth_rankings_v1_rankings_proto_goTypes = []any{
 	(*GetLeaderboardResponse)(nil),      // 9: dzeroth.rankings.v1.GetLeaderboardResponse
 	(*GetCreatorBreakdownRequest)(nil),  // 10: dzeroth.rankings.v1.GetCreatorBreakdownRequest
 	(*GetCreatorBreakdownResponse)(nil), // 11: dzeroth.rankings.v1.GetCreatorBreakdownResponse
-	(*SetRankingRegionRequest)(nil),     // 12: dzeroth.rankings.v1.SetRankingRegionRequest
-	(*SetRankingRegionResponse)(nil),    // 13: dzeroth.rankings.v1.SetRankingRegionResponse
-	(*ClearRankingRegionRequest)(nil),   // 14: dzeroth.rankings.v1.ClearRankingRegionRequest
-	(*ClearRankingRegionResponse)(nil),  // 15: dzeroth.rankings.v1.ClearRankingRegionResponse
-	(*RecordContentSignalRequest)(nil),  // 16: dzeroth.rankings.v1.RecordContentSignalRequest
-	(*RecordContentSignalResponse)(nil), // 17: dzeroth.rankings.v1.RecordContentSignalResponse
-	(*timestamppb.Timestamp)(nil),       // 18: google.protobuf.Timestamp
-	(*v1.AuthorSnapshot)(nil),           // 19: dzeroth.common.v1.AuthorSnapshot
+	(*WeekPlace)(nil),                   // 12: dzeroth.rankings.v1.WeekPlace
+	(*SetRankingRegionRequest)(nil),     // 13: dzeroth.rankings.v1.SetRankingRegionRequest
+	(*SetRankingRegionResponse)(nil),    // 14: dzeroth.rankings.v1.SetRankingRegionResponse
+	(*ClearRankingRegionRequest)(nil),   // 15: dzeroth.rankings.v1.ClearRankingRegionRequest
+	(*ClearRankingRegionResponse)(nil),  // 16: dzeroth.rankings.v1.ClearRankingRegionResponse
+	(*RecordContentSignalRequest)(nil),  // 17: dzeroth.rankings.v1.RecordContentSignalRequest
+	(*RecordContentSignalResponse)(nil), // 18: dzeroth.rankings.v1.RecordContentSignalResponse
+	(*timestamppb.Timestamp)(nil),       // 19: google.protobuf.Timestamp
+	(*v1.AuthorSnapshot)(nil),           // 20: dzeroth.common.v1.AuthorSnapshot
 }
 var file_dzeroth_rankings_v1_rankings_proto_depIdxs = []int32{
-	18, // 0: dzeroth.rankings.v1.ActivePlanPreview.start_at:type_name -> google.protobuf.Timestamp
-	19, // 1: dzeroth.rankings.v1.LeaderboardEntry.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	19, // 0: dzeroth.rankings.v1.ActivePlanPreview.start_at:type_name -> google.protobuf.Timestamp
+	20, // 1: dzeroth.rankings.v1.LeaderboardEntry.user:type_name -> dzeroth.common.v1.AuthorSnapshot
 	4,  // 2: dzeroth.rankings.v1.LeaderboardEntry.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
 	5,  // 3: dzeroth.rankings.v1.LeaderboardEntry.active_plan:type_name -> dzeroth.rankings.v1.ActivePlanPreview
-	18, // 4: dzeroth.rankings.v1.ViewerRank.geo_cooldown_until:type_name -> google.protobuf.Timestamp
+	19, // 4: dzeroth.rankings.v1.ViewerRank.geo_cooldown_until:type_name -> google.protobuf.Timestamp
 	4,  // 5: dzeroth.rankings.v1.ViewerRank.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
-	18, // 6: dzeroth.rankings.v1.ViewerRank.grace_until:type_name -> google.protobuf.Timestamp
+	19, // 6: dzeroth.rankings.v1.ViewerRank.grace_until:type_name -> google.protobuf.Timestamp
 	0,  // 7: dzeroth.rankings.v1.GetLeaderboardRequest.scope:type_name -> dzeroth.rankings.v1.RankingScope
 	1,  // 8: dzeroth.rankings.v1.GetLeaderboardRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
 	2,  // 9: dzeroth.rankings.v1.GetLeaderboardRequest.category:type_name -> dzeroth.rankings.v1.RankingCategory
@@ -1442,31 +1579,32 @@ var file_dzeroth_rankings_v1_rankings_proto_depIdxs = []int32{
 	2,  // 12: dzeroth.rankings.v1.GetLeaderboardResponse.category:type_name -> dzeroth.rankings.v1.RankingCategory
 	6,  // 13: dzeroth.rankings.v1.GetLeaderboardResponse.entries:type_name -> dzeroth.rankings.v1.LeaderboardEntry
 	7,  // 14: dzeroth.rankings.v1.GetLeaderboardResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	18, // 15: dzeroth.rankings.v1.GetLeaderboardResponse.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 16: dzeroth.rankings.v1.GetLeaderboardResponse.next_refresh_at:type_name -> google.protobuf.Timestamp
-	18, // 17: dzeroth.rankings.v1.GetLeaderboardResponse.computed_at:type_name -> google.protobuf.Timestamp
+	19, // 15: dzeroth.rankings.v1.GetLeaderboardResponse.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 16: dzeroth.rankings.v1.GetLeaderboardResponse.next_refresh_at:type_name -> google.protobuf.Timestamp
+	19, // 17: dzeroth.rankings.v1.GetLeaderboardResponse.computed_at:type_name -> google.protobuf.Timestamp
 	1,  // 18: dzeroth.rankings.v1.GetCreatorBreakdownRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
-	19, // 19: dzeroth.rankings.v1.GetCreatorBreakdownResponse.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	20, // 19: dzeroth.rankings.v1.GetCreatorBreakdownResponse.user:type_name -> dzeroth.common.v1.AuthorSnapshot
 	4,  // 20: dzeroth.rankings.v1.GetCreatorBreakdownResponse.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
 	5,  // 21: dzeroth.rankings.v1.GetCreatorBreakdownResponse.active_plan:type_name -> dzeroth.rankings.v1.ActivePlanPreview
-	7,  // 22: dzeroth.rankings.v1.SetRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	7,  // 23: dzeroth.rankings.v1.ClearRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	3,  // 24: dzeroth.rankings.v1.RecordContentSignalRequest.kind:type_name -> dzeroth.rankings.v1.ContentSignalKind
-	8,  // 25: dzeroth.rankings.v1.RankingService.GetLeaderboard:input_type -> dzeroth.rankings.v1.GetLeaderboardRequest
-	10, // 26: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:input_type -> dzeroth.rankings.v1.GetCreatorBreakdownRequest
-	12, // 27: dzeroth.rankings.v1.RankingService.SetRankingRegion:input_type -> dzeroth.rankings.v1.SetRankingRegionRequest
-	14, // 28: dzeroth.rankings.v1.RankingService.ClearRankingRegion:input_type -> dzeroth.rankings.v1.ClearRankingRegionRequest
-	16, // 29: dzeroth.rankings.v1.RankingService.RecordContentSignal:input_type -> dzeroth.rankings.v1.RecordContentSignalRequest
-	9,  // 30: dzeroth.rankings.v1.RankingService.GetLeaderboard:output_type -> dzeroth.rankings.v1.GetLeaderboardResponse
-	11, // 31: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:output_type -> dzeroth.rankings.v1.GetCreatorBreakdownResponse
-	13, // 32: dzeroth.rankings.v1.RankingService.SetRankingRegion:output_type -> dzeroth.rankings.v1.SetRankingRegionResponse
-	15, // 33: dzeroth.rankings.v1.RankingService.ClearRankingRegion:output_type -> dzeroth.rankings.v1.ClearRankingRegionResponse
-	17, // 34: dzeroth.rankings.v1.RankingService.RecordContentSignal:output_type -> dzeroth.rankings.v1.RecordContentSignalResponse
-	30, // [30:35] is the sub-list for method output_type
-	25, // [25:30] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	12, // 22: dzeroth.rankings.v1.GetCreatorBreakdownResponse.weeks:type_name -> dzeroth.rankings.v1.WeekPlace
+	7,  // 23: dzeroth.rankings.v1.SetRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
+	7,  // 24: dzeroth.rankings.v1.ClearRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
+	3,  // 25: dzeroth.rankings.v1.RecordContentSignalRequest.kind:type_name -> dzeroth.rankings.v1.ContentSignalKind
+	8,  // 26: dzeroth.rankings.v1.RankingService.GetLeaderboard:input_type -> dzeroth.rankings.v1.GetLeaderboardRequest
+	10, // 27: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:input_type -> dzeroth.rankings.v1.GetCreatorBreakdownRequest
+	13, // 28: dzeroth.rankings.v1.RankingService.SetRankingRegion:input_type -> dzeroth.rankings.v1.SetRankingRegionRequest
+	15, // 29: dzeroth.rankings.v1.RankingService.ClearRankingRegion:input_type -> dzeroth.rankings.v1.ClearRankingRegionRequest
+	17, // 30: dzeroth.rankings.v1.RankingService.RecordContentSignal:input_type -> dzeroth.rankings.v1.RecordContentSignalRequest
+	9,  // 31: dzeroth.rankings.v1.RankingService.GetLeaderboard:output_type -> dzeroth.rankings.v1.GetLeaderboardResponse
+	11, // 32: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:output_type -> dzeroth.rankings.v1.GetCreatorBreakdownResponse
+	14, // 33: dzeroth.rankings.v1.RankingService.SetRankingRegion:output_type -> dzeroth.rankings.v1.SetRankingRegionResponse
+	16, // 34: dzeroth.rankings.v1.RankingService.ClearRankingRegion:output_type -> dzeroth.rankings.v1.ClearRankingRegionResponse
+	18, // 35: dzeroth.rankings.v1.RankingService.RecordContentSignal:output_type -> dzeroth.rankings.v1.RecordContentSignalResponse
+	31, // [31:36] is the sub-list for method output_type
+	26, // [26:31] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_rankings_v1_rankings_proto_init() }
@@ -1480,7 +1618,7 @@ func file_dzeroth_rankings_v1_rankings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_rankings_v1_rankings_proto_rawDesc), len(file_dzeroth_rankings_v1_rankings_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
