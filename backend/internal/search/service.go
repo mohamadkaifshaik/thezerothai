@@ -24,6 +24,8 @@ type service struct {
 	trendsDeny []string     // TRENDS_DENYLIST (WithTrendsDenylist), folded into trendsCache.deny by New
 	// trendsLatest is the latest-hashtag rule (WithTrendsLatest), handed to trendsCache by New.
 	trendsLatest *latestRule
+	// trendsPeople is the people beside each trend (WithTrendsPeople), handed to trendsCache by New.
+	trendsPeople TrendsPeopleDeps
 	dir          DirectoryDeps // SearchLists and SearchCommunities (WithDirectory); a nil seam is Unimplemented
 	// feed is the Explore feed wiring (WithExploreFeed), handed to pr by New so the option order does not matter.
 	feed ExploreFeedDeps
@@ -70,6 +72,7 @@ func New(fc FlagChecker, opts ...Option) Service {
 	if s.trends != nil {
 		s.trends.deny = trendKeySet(s.trendsDeny)
 		s.trends.latest = s.trendsLatest
+		s.trends.people = s.trendsPeople
 	}
 	if s.pr != nil && s.feed.Hidden != nil {
 		s.pr.hidden, s.pr.signals = s.feed.Hidden, s.feed.Signals

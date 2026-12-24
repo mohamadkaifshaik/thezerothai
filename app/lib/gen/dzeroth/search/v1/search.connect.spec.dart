@@ -84,7 +84,9 @@ abstract final class SearchService {
   /// Staleness: the list is cached per instance for 10 min; a tag can be up to one sweep interval plus 10 min old. A tag
   /// hidden by an operator leaves every server within 10 min (the client copy lives 5 more).
   /// Flag: "trends". Rate limit: the 60/min/uid default bucket per instance (360/min at 6 instances); no daily cap.
-  /// The list is loaded at most once per instance per 10 min, whatever the number of callers. Writes nothing.
+  /// The list is loaded at most once per instance per 10 min, whatever the number of callers. The people beside the
+  /// trends come from the newest posts of the first 10 tags (at most 100 posts per instance and hour) and the caller's graph
+  /// (cached 60 s); when they cannot be read, the trends come without them. Writes nothing.
   static const getTrends = connect.Spec(
     '/$name/GetTrends',
     connect.StreamType.unary,

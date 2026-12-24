@@ -174,7 +174,9 @@ type SearchServiceClient interface {
 	// Staleness: the list is cached per instance for 10 min; a tag can be up to one sweep interval plus 10 min old. A tag
 	// hidden by an operator leaves every server within 10 min (the client copy lives 5 more).
 	// Flag: "trends". Rate limit: the 60/min/uid default bucket per instance (360/min at 6 instances); no daily cap.
-	// The list is loaded at most once per instance per 10 min, whatever the number of callers. Writes nothing.
+	// The list is loaded at most once per instance per 10 min, whatever the number of callers. The people beside the
+	// trends come from the newest posts of the first 10 tags (at most 100 posts per instance and hour) and the caller's graph
+	// (cached 60 s); when they cannot be read, the trends come without them. Writes nothing.
 	GetTrends(context.Context, *connect.Request[v1.GetTrendsRequest]) (*connect.Response[v1.GetTrendsResponse], error)
 	// Public lists whose folded name starts with the folded query (F20), in folded-name order, then list id.
 	// query: NFC, trimmed, lower-cased; 1 to 30 code points after that, no control or bidi formatting character, else
@@ -465,7 +467,9 @@ type SearchServiceHandler interface {
 	// Staleness: the list is cached per instance for 10 min; a tag can be up to one sweep interval plus 10 min old. A tag
 	// hidden by an operator leaves every server within 10 min (the client copy lives 5 more).
 	// Flag: "trends". Rate limit: the 60/min/uid default bucket per instance (360/min at 6 instances); no daily cap.
-	// The list is loaded at most once per instance per 10 min, whatever the number of callers. Writes nothing.
+	// The list is loaded at most once per instance per 10 min, whatever the number of callers. The people beside the
+	// trends come from the newest posts of the first 10 tags (at most 100 posts per instance and hour) and the caller's graph
+	// (cached 60 s); when they cannot be read, the trends come without them. Writes nothing.
 	GetTrends(context.Context, *connect.Request[v1.GetTrendsRequest]) (*connect.Response[v1.GetTrendsResponse], error)
 	// Public lists whose folded name starts with the folded query (F20), in folded-name order, then list id.
 	// query: NFC, trimmed, lower-cased; 1 to 30 code points after that, no control or bidi formatting character, else

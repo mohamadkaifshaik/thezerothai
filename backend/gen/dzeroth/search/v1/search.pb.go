@@ -55,9 +55,10 @@
 package searchv1
 
 import (
-	v13 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
+	v12 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	v14 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
 	v1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
-	v12 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
+	v13 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
 	v11 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -978,7 +979,13 @@ type Trend struct {
 	PostCount int64 `protobuf:"varint,2,opt,name=post_count,json=postCount,proto3" json:"post_count,omitempty"`
 	// 1-based rank in the whole served list (denylisted and hidden tags are already removed, so a removal leaves no gap);
 	// with a prefix the ranks keep their gaps.
-	Rank          int32 `protobuf:"varint,3,opt,name=rank,proto3" json:"rank,omitempty"`
+	Rank int32 `protobuf:"varint,3,opt,name=rank,proto3" json:"rank,omitempty"`
+	// The rank in the list before this one (yesterday's, with the daily sweep), 0 when the tag was not on it: new today.
+	// Unset when there is no whole list of the last two days to compare with, and on the latest row.
+	PreviousRank *int32 `protobuf:"varint,4,opt,name=previous_rank,json=previousRank,proto3,oneof" json:"previous_rank,omitempty"`
+	// Up to 3 people who used the tag lately, newest first, for the first 10 trends of an answer without a prefix. Only
+	// ACTIVE accounts that are not protected; never anyone the caller blocks, mutes or is blocked by.
+	People        []*v12.AuthorSnapshot `protobuf:"bytes,5,rep,name=people,proto3" json:"people,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1032,6 +1039,20 @@ func (x *Trend) GetRank() int32 {
 		return x.Rank
 	}
 	return 0
+}
+
+func (x *Trend) GetPreviousRank() int32 {
+	if x != nil && x.PreviousRank != nil {
+		return *x.PreviousRank
+	}
+	return 0
+}
+
+func (x *Trend) GetPeople() []*v12.AuthorSnapshot {
+	if x != nil {
+		return x.People
+	}
+	return nil
 }
 
 type GetTrendsResponse struct {
@@ -1165,7 +1186,7 @@ func (x *SearchListsRequest) GetPageToken() string {
 type SearchListsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Folded-name order; at most page_size; may be short while next_page_token is set.
-	Lists []*v12.ListInfo `protobuf:"bytes,1,rep,name=lists,proto3" json:"lists,omitempty"`
+	Lists []*v13.ListInfo `protobuf:"bytes,1,rep,name=lists,proto3" json:"lists,omitempty"`
 	// "" => no more.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1202,7 +1223,7 @@ func (*SearchListsResponse) Descriptor() ([]byte, []int) {
 	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *SearchListsResponse) GetLists() []*v12.ListInfo {
+func (x *SearchListsResponse) GetLists() []*v13.ListInfo {
 	if x != nil {
 		return x.Lists
 	}
@@ -1282,7 +1303,7 @@ func (x *SearchCommunitiesRequest) GetPageToken() string {
 type SearchCommunitiesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Folded-name order; at most page_size. Each row is the light header with the caller's viewer_role.
-	Communities []*v13.Community `protobuf:"bytes,1,rep,name=communities,proto3" json:"communities,omitempty"`
+	Communities []*v14.Community `protobuf:"bytes,1,rep,name=communities,proto3" json:"communities,omitempty"`
 	// "" => no more.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1319,7 +1340,7 @@ func (*SearchCommunitiesResponse) Descriptor() ([]byte, []int) {
 	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *SearchCommunitiesResponse) GetCommunities() []*v13.Community {
+func (x *SearchCommunitiesResponse) GetCommunities() []*v14.Community {
 	if x != nil {
 		return x.Communities
 	}
@@ -1337,7 +1358,7 @@ var File_dzeroth_search_v1_search_proto protoreflect.FileDescriptor
 
 const file_dzeroth_search_v1_search_proto_rawDesc = "" +
 	"\n" +
-	"\x1edzeroth/search/v1/search.proto\x12\x11dzeroth.search.v1\x1a(dzeroth/communities/v1/communities.proto\x1a\x1cdzeroth/graph/v1/graph.proto\x1a\x1cdzeroth/lists/v1/lists.proto\x1a\x1cdzeroth/posts/v1/posts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"A\n" +
+	"\x1edzeroth/search/v1/search.proto\x12\x11dzeroth.search.v1\x1a\x1edzeroth/common/v1/common.proto\x1a(dzeroth/communities/v1/communities.proto\x1a\x1cdzeroth/graph/v1/graph.proto\x1a\x1cdzeroth/lists/v1/lists.proto\x1a\x1cdzeroth/posts/v1/posts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"A\n" +
 	"\x13SearchPeopleRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"y\n" +
@@ -1385,12 +1406,15 @@ const file_dzeroth_search_v1_search_proto_rawDesc = "" +
 	"\x19MarkNotInterestedResponse\"@\n" +
 	"\x10GetTrendsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
-	"\x06prefix\x18\x02 \x01(\tR\x06prefix\"L\n" +
+	"\x06prefix\x18\x02 \x01(\tR\x06prefix\"\xc3\x01\n" +
 	"\x05Trend\x12\x10\n" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x1d\n" +
 	"\n" +
 	"post_count\x18\x02 \x01(\x03R\tpostCount\x12\x12\n" +
-	"\x04rank\x18\x03 \x01(\x05R\x04rank\"\xb4\x01\n" +
+	"\x04rank\x18\x03 \x01(\x05R\x04rank\x12(\n" +
+	"\rprevious_rank\x18\x04 \x01(\x05H\x00R\fpreviousRank\x88\x01\x01\x129\n" +
+	"\x06people\x18\x05 \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06peopleB\x10\n" +
+	"\x0e_previous_rank\"\xb4\x01\n" +
 	"\x11GetTrendsResponse\x120\n" +
 	"\x06trends\x18\x01 \x03(\v2\x18.dzeroth.search.v1.TrendR\x06trends\x12;\n" +
 	"\vcomputed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1472,9 +1496,10 @@ var file_dzeroth_search_v1_search_proto_goTypes = []any{
 	(*SearchCommunitiesResponse)(nil), // 21: dzeroth.search.v1.SearchCommunitiesResponse
 	(*v1.UserListItem)(nil),           // 22: dzeroth.graph.v1.UserListItem
 	(*v11.PostView)(nil),              // 23: dzeroth.posts.v1.PostView
-	(*timestamppb.Timestamp)(nil),     // 24: google.protobuf.Timestamp
-	(*v12.ListInfo)(nil),              // 25: dzeroth.lists.v1.ListInfo
-	(*v13.Community)(nil),             // 26: dzeroth.communities.v1.Community
+	(*v12.AuthorSnapshot)(nil),        // 24: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),     // 25: google.protobuf.Timestamp
+	(*v13.ListInfo)(nil),              // 26: dzeroth.lists.v1.ListInfo
+	(*v14.Community)(nil),             // 27: dzeroth.communities.v1.Community
 }
 var file_dzeroth_search_v1_search_proto_depIdxs = []int32{
 	22, // 0: dzeroth.search.v1.SearchPeopleResponse.users:type_name -> dzeroth.graph.v1.UserListItem
@@ -1485,34 +1510,35 @@ var file_dzeroth_search_v1_search_proto_depIdxs = []int32{
 	23, // 5: dzeroth.search.v1.ExploreFeedItem.post:type_name -> dzeroth.posts.v1.PostView
 	1,  // 6: dzeroth.search.v1.ExploreFeedItem.source:type_name -> dzeroth.search.v1.ExploreFeedSource
 	11, // 7: dzeroth.search.v1.ExploreFeedResponse.items:type_name -> dzeroth.search.v1.ExploreFeedItem
-	16, // 8: dzeroth.search.v1.GetTrendsResponse.trends:type_name -> dzeroth.search.v1.Trend
-	24, // 9: dzeroth.search.v1.GetTrendsResponse.computed_at:type_name -> google.protobuf.Timestamp
-	16, // 10: dzeroth.search.v1.GetTrendsResponse.latest:type_name -> dzeroth.search.v1.Trend
-	25, // 11: dzeroth.search.v1.SearchListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
-	26, // 12: dzeroth.search.v1.SearchCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	2,  // 13: dzeroth.search.v1.SearchService.SearchPeople:input_type -> dzeroth.search.v1.SearchPeopleRequest
-	4,  // 14: dzeroth.search.v1.SearchService.SearchPosts:input_type -> dzeroth.search.v1.SearchPostsRequest
-	15, // 15: dzeroth.search.v1.SearchService.GetTrends:input_type -> dzeroth.search.v1.GetTrendsRequest
-	18, // 16: dzeroth.search.v1.SearchService.SearchLists:input_type -> dzeroth.search.v1.SearchListsRequest
-	20, // 17: dzeroth.search.v1.SearchService.SearchCommunities:input_type -> dzeroth.search.v1.SearchCommunitiesRequest
-	6,  // 18: dzeroth.search.v1.SearchService.ExploreMedia:input_type -> dzeroth.search.v1.ExploreMediaRequest
-	8,  // 19: dzeroth.search.v1.SearchService.ExplorePosts:input_type -> dzeroth.search.v1.ExplorePostsRequest
-	10, // 20: dzeroth.search.v1.SearchService.ExploreFeed:input_type -> dzeroth.search.v1.ExploreFeedRequest
-	13, // 21: dzeroth.search.v1.SearchService.MarkNotInterested:input_type -> dzeroth.search.v1.MarkNotInterestedRequest
-	3,  // 22: dzeroth.search.v1.SearchService.SearchPeople:output_type -> dzeroth.search.v1.SearchPeopleResponse
-	5,  // 23: dzeroth.search.v1.SearchService.SearchPosts:output_type -> dzeroth.search.v1.SearchPostsResponse
-	17, // 24: dzeroth.search.v1.SearchService.GetTrends:output_type -> dzeroth.search.v1.GetTrendsResponse
-	19, // 25: dzeroth.search.v1.SearchService.SearchLists:output_type -> dzeroth.search.v1.SearchListsResponse
-	21, // 26: dzeroth.search.v1.SearchService.SearchCommunities:output_type -> dzeroth.search.v1.SearchCommunitiesResponse
-	7,  // 27: dzeroth.search.v1.SearchService.ExploreMedia:output_type -> dzeroth.search.v1.ExploreMediaResponse
-	9,  // 28: dzeroth.search.v1.SearchService.ExplorePosts:output_type -> dzeroth.search.v1.ExplorePostsResponse
-	12, // 29: dzeroth.search.v1.SearchService.ExploreFeed:output_type -> dzeroth.search.v1.ExploreFeedResponse
-	14, // 30: dzeroth.search.v1.SearchService.MarkNotInterested:output_type -> dzeroth.search.v1.MarkNotInterestedResponse
-	22, // [22:31] is the sub-list for method output_type
-	13, // [13:22] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	24, // 8: dzeroth.search.v1.Trend.people:type_name -> dzeroth.common.v1.AuthorSnapshot
+	16, // 9: dzeroth.search.v1.GetTrendsResponse.trends:type_name -> dzeroth.search.v1.Trend
+	25, // 10: dzeroth.search.v1.GetTrendsResponse.computed_at:type_name -> google.protobuf.Timestamp
+	16, // 11: dzeroth.search.v1.GetTrendsResponse.latest:type_name -> dzeroth.search.v1.Trend
+	26, // 12: dzeroth.search.v1.SearchListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
+	27, // 13: dzeroth.search.v1.SearchCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
+	2,  // 14: dzeroth.search.v1.SearchService.SearchPeople:input_type -> dzeroth.search.v1.SearchPeopleRequest
+	4,  // 15: dzeroth.search.v1.SearchService.SearchPosts:input_type -> dzeroth.search.v1.SearchPostsRequest
+	15, // 16: dzeroth.search.v1.SearchService.GetTrends:input_type -> dzeroth.search.v1.GetTrendsRequest
+	18, // 17: dzeroth.search.v1.SearchService.SearchLists:input_type -> dzeroth.search.v1.SearchListsRequest
+	20, // 18: dzeroth.search.v1.SearchService.SearchCommunities:input_type -> dzeroth.search.v1.SearchCommunitiesRequest
+	6,  // 19: dzeroth.search.v1.SearchService.ExploreMedia:input_type -> dzeroth.search.v1.ExploreMediaRequest
+	8,  // 20: dzeroth.search.v1.SearchService.ExplorePosts:input_type -> dzeroth.search.v1.ExplorePostsRequest
+	10, // 21: dzeroth.search.v1.SearchService.ExploreFeed:input_type -> dzeroth.search.v1.ExploreFeedRequest
+	13, // 22: dzeroth.search.v1.SearchService.MarkNotInterested:input_type -> dzeroth.search.v1.MarkNotInterestedRequest
+	3,  // 23: dzeroth.search.v1.SearchService.SearchPeople:output_type -> dzeroth.search.v1.SearchPeopleResponse
+	5,  // 24: dzeroth.search.v1.SearchService.SearchPosts:output_type -> dzeroth.search.v1.SearchPostsResponse
+	17, // 25: dzeroth.search.v1.SearchService.GetTrends:output_type -> dzeroth.search.v1.GetTrendsResponse
+	19, // 26: dzeroth.search.v1.SearchService.SearchLists:output_type -> dzeroth.search.v1.SearchListsResponse
+	21, // 27: dzeroth.search.v1.SearchService.SearchCommunities:output_type -> dzeroth.search.v1.SearchCommunitiesResponse
+	7,  // 28: dzeroth.search.v1.SearchService.ExploreMedia:output_type -> dzeroth.search.v1.ExploreMediaResponse
+	9,  // 29: dzeroth.search.v1.SearchService.ExplorePosts:output_type -> dzeroth.search.v1.ExplorePostsResponse
+	12, // 30: dzeroth.search.v1.SearchService.ExploreFeed:output_type -> dzeroth.search.v1.ExploreFeedResponse
+	14, // 31: dzeroth.search.v1.SearchService.MarkNotInterested:output_type -> dzeroth.search.v1.MarkNotInterestedResponse
+	23, // [23:32] is the sub-list for method output_type
+	14, // [14:23] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_search_v1_search_proto_init() }
@@ -1520,6 +1546,7 @@ func file_dzeroth_search_v1_search_proto_init() {
 	if File_dzeroth_search_v1_search_proto != nil {
 		return
 	}
+	file_dzeroth_search_v1_search_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -16,11 +16,12 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
-    as $2;
+    as $3;
 
-import '../../communities/v1/communities.pb.dart' as $4;
+import '../../common/v1/common.pb.dart' as $2;
+import '../../communities/v1/communities.pb.dart' as $5;
 import '../../graph/v1/graph.pb.dart' as $0;
-import '../../lists/v1/lists.pb.dart' as $3;
+import '../../lists/v1/lists.pb.dart' as $4;
 import '../../posts/v1/posts.pb.dart' as $1;
 import 'search.pbenum.dart';
 
@@ -1065,11 +1066,15 @@ class Trend extends $pb.GeneratedMessage {
     $core.String? tag,
     $fixnum.Int64? postCount,
     $core.int? rank,
+    $core.int? previousRank,
+    $core.Iterable<$2.AuthorSnapshot>? people,
   }) {
     final result = Trend._();
     if (tag != null) result.tag = tag;
     if (postCount != null) result.postCount = postCount;
     if (rank != null) result.rank = rank;
+    if (previousRank != null) result.previousRank = previousRank;
+    if (people != null) result.people.addAll(people);
     return result;
   }
 
@@ -1090,6 +1095,9 @@ class Trend extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'tag')
     ..aInt64(2, _omitFieldNames ? '' : 'postCount')
     ..aI(3, _omitFieldNames ? '' : 'rank')
+    ..aI(4, _omitFieldNames ? '' : 'previousRank')
+    ..pPM<$2.AuthorSnapshot>(5, _omitFieldNames ? '' : 'people',
+        subBuilder: $2.AuthorSnapshot.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1142,12 +1150,28 @@ class Trend extends $pb.GeneratedMessage {
   $core.bool hasRank() => $_has(2);
   @$pb.TagNumber(3)
   void clearRank() => $_clearField(3);
+
+  /// The rank in the list before this one (yesterday's, with the daily sweep), 0 when the tag was not on it: new today.
+  /// Unset when there is no whole list of the last two days to compare with, and on the latest row.
+  @$pb.TagNumber(4)
+  $core.int get previousRank => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set previousRank($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPreviousRank() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPreviousRank() => $_clearField(4);
+
+  /// Up to 3 people who used the tag lately, newest first, for the first 10 trends of an answer without a prefix. Only
+  /// ACTIVE accounts that are not protected; never anyone the caller blocks, mutes or is blocked by.
+  @$pb.TagNumber(5)
+  $pb.PbList<$2.AuthorSnapshot> get people => $_getList(4);
 }
 
 class GetTrendsResponse extends $pb.GeneratedMessage {
   factory GetTrendsResponse({
     $core.Iterable<Trend>? trends,
-    $2.Timestamp? computedAt,
+    $3.Timestamp? computedAt,
     Trend? latest,
   }) {
     final result = GetTrendsResponse._();
@@ -1173,8 +1197,8 @@ class GetTrendsResponse extends $pb.GeneratedMessage {
       createEmptyInstance: GetTrendsResponse.$_createMessage)
     ..pPM<Trend>(1, _omitFieldNames ? '' : 'trends',
         subBuilder: Trend.$_createMessage)
-    ..aOM<$2.Timestamp>(2, _omitFieldNames ? '' : 'computedAt',
-        subBuilder: $2.Timestamp.$_createMessage)
+    ..aOM<$3.Timestamp>(2, _omitFieldNames ? '' : 'computedAt',
+        subBuilder: $3.Timestamp.$_createMessage)
     ..aOM<Trend>(3, _omitFieldNames ? '' : 'latest',
         subBuilder: Trend.$_createMessage)
     ..hasRequiredFields = false;
@@ -1207,15 +1231,15 @@ class GetTrendsResponse extends $pb.GeneratedMessage {
 
   /// When the list was computed. Unset when there is no list yet.
   @$pb.TagNumber(2)
-  $2.Timestamp get computedAt => $_getN(1);
+  $3.Timestamp get computedAt => $_getN(1);
   @$pb.TagNumber(2)
-  set computedAt($2.Timestamp value) => $_setField(2, value);
+  set computedAt($3.Timestamp value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasComputedAt() => $_has(1);
   @$pb.TagNumber(2)
   void clearComputedAt() => $_clearField(2);
   @$pb.TagNumber(2)
-  $2.Timestamp ensureComputedAt() => $_ensure(1);
+  $3.Timestamp ensureComputedAt() => $_ensure(1);
 
   /// The newest hashtag, read when the answer is loaded (a tag used by an ACTIVE account's newest visible post, not denied
   /// or hidden; no minimum author count, no account-age rule). Unset when there is none, and unset for a prefix answer.
@@ -1319,7 +1343,7 @@ class SearchListsRequest extends $pb.GeneratedMessage {
 
 class SearchListsResponse extends $pb.GeneratedMessage {
   factory SearchListsResponse({
-    $core.Iterable<$3.ListInfo>? lists,
+    $core.Iterable<$4.ListInfo>? lists,
     $core.String? nextPageToken,
   }) {
     final result = SearchListsResponse._();
@@ -1342,8 +1366,8 @@ class SearchListsResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
       createEmptyInstance: SearchListsResponse.$_createMessage)
-    ..pPM<$3.ListInfo>(1, _omitFieldNames ? '' : 'lists',
-        subBuilder: $3.ListInfo.$_createMessage)
+    ..pPM<$4.ListInfo>(1, _omitFieldNames ? '' : 'lists',
+        subBuilder: $4.ListInfo.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
     ..hasRequiredFields = false;
 
@@ -1372,7 +1396,7 @@ class SearchListsResponse extends $pb.GeneratedMessage {
 
   /// Folded-name order; at most page_size; may be short while next_page_token is set.
   @$pb.TagNumber(1)
-  $pb.PbList<$3.ListInfo> get lists => $_getList(0);
+  $pb.PbList<$4.ListInfo> get lists => $_getList(0);
 
   /// "" => no more.
   @$pb.TagNumber(2)
@@ -1475,7 +1499,7 @@ class SearchCommunitiesRequest extends $pb.GeneratedMessage {
 
 class SearchCommunitiesResponse extends $pb.GeneratedMessage {
   factory SearchCommunitiesResponse({
-    $core.Iterable<$4.Community>? communities,
+    $core.Iterable<$5.Community>? communities,
     $core.String? nextPageToken,
   }) {
     final result = SearchCommunitiesResponse._();
@@ -1498,8 +1522,8 @@ class SearchCommunitiesResponse extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
       createEmptyInstance: SearchCommunitiesResponse.$_createMessage)
-    ..pPM<$4.Community>(1, _omitFieldNames ? '' : 'communities',
-        subBuilder: $4.Community.$_createMessage)
+    ..pPM<$5.Community>(1, _omitFieldNames ? '' : 'communities',
+        subBuilder: $5.Community.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
     ..hasRequiredFields = false;
 
@@ -1531,7 +1555,7 @@ class SearchCommunitiesResponse extends $pb.GeneratedMessage {
 
   /// Folded-name order; at most page_size. Each row is the light header with the caller's viewer_role.
   @$pb.TagNumber(1)
-  $pb.PbList<$4.Community> get communities => $_getList(0);
+  $pb.PbList<$5.Community> get communities => $_getList(0);
 
   /// "" => no more.
   @$pb.TagNumber(2)
@@ -1617,7 +1641,9 @@ class SearchServiceApi {
   /// Staleness: the list is cached per instance for 10 min; a tag can be up to one sweep interval plus 10 min old. A tag
   /// hidden by an operator leaves every server within 10 min (the client copy lives 5 more).
   /// Flag: "trends". Rate limit: the 60/min/uid default bucket per instance (360/min at 6 instances); no daily cap.
-  /// The list is loaded at most once per instance per 10 min, whatever the number of callers. Writes nothing.
+  /// The list is loaded at most once per instance per 10 min, whatever the number of callers. The people beside the
+  /// trends come from the newest posts of the first 10 tags (at most 100 posts per instance and hour) and the caller's graph
+  /// (cached 60 s); when they cannot be read, the trends come without them. Writes nothing.
   $async.Future<GetTrendsResponse> getTrends(
           $pb.ClientContext? ctx, GetTrendsRequest request) =>
       _client.invoke<GetTrendsResponse>(

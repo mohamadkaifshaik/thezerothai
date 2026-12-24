@@ -262,7 +262,7 @@ func (r *Refresher) run(ctx context.Context, now time.Time) (RunResult, error) {
 			res.PostsScanned++
 			read = true
 			wm = Watermark{At: p.CreatedAt, ID: p.ID}
-			if !p.Visible() || (p.IsReply && p.CommunityHidden) || p.PrivateCommunityID != "" || p.HeldByCommunity() || p.Kind == posts.KindRepost || protected.Has(p.AuthorID) {
+			if !countsForTrends(p) || protected.Has(p.AuthorID) {
 				continue
 			}
 			for _, t := range p.Hashtags {
@@ -295,14 +295,36 @@ func (r *Refresher) run(ctx context.Context, now time.Time) (RunResult, error) {
 	items := rank(cands, r.establishedAuthors(ctx, now, cands, &res), r.cfg.MinAuthors)
 	res.TagsCounted = len(tags)
 	res.TagsKept = len(items)
+	hasBefore := r.placeBefore(items, prev, hide, now)
 	doc := &TrendsDoc{
-		Items: items, WindowStart: windowStart, Watermark: wm, ComputedAt: now,
+		HasBefore: hasBefore,
+		Items:     items, WindowStart: windowStart, Watermark: wm, ComputedAt: now,
 		PostsScanned: res.PostsScanned, Backlog: res.Backlog,
 	}
 	if err := r.store.Put(ctx, doc); err != nil {
 		return res, err
 	}
 	return res, nil
+}
+
+// placeBefore notes in items where each tag stood in prev, counted without the tags that are denied or hidden today, as a
+// reader saw them. False, with nothing noted, when prev is missing, was cut short or is older than two days.
+func (r *Refresher) placeBefore(items []TrendItem, prev *TrendsDoc, hide map[string]struct{}, now time.Time) bool {
+	if prev == nil || prev.Backlog || now.Sub(prev.ComputedAt) > staleWatermark {
+		return false
+	}
+	place := make(map[string]int32, len(prev.Items))
+	n := int32(0)
+	for _, it := range prev.Items {
+		if !matchesKey(it.Tag, r.deny, hide) {
+			n++
+			place[it.Tag] = n
+		}
+	}
+	for i := range items {
+		items[i].Before = place[items[i].Tag]
+	}
+	return true
 }
 
 func laterOf(a, b time.Time) time.Time {

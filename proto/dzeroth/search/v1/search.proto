@@ -49,6 +49,7 @@ syntax = "proto3";
 // as every list does. Retry later.
 package dzeroth.search.v1;
 
+import "dzeroth/common/v1/common.proto";
 import "dzeroth/communities/v1/communities.proto";
 import "dzeroth/graph/v1/graph.proto";
 import "dzeroth/lists/v1/lists.proto";
@@ -124,7 +125,9 @@ service SearchService {
   // Staleness: the list is cached per instance for 10 min; a tag can be up to one sweep interval plus 10 min old. A tag
   // hidden by an operator leaves every server within 10 min (the client copy lives 5 more).
   // Flag: "trends". Rate limit: the 60/min/uid default bucket per instance (360/min at 6 instances); no daily cap.
-  // The list is loaded at most once per instance per 10 min, whatever the number of callers. Writes nothing.
+  // The list is loaded at most once per instance per 10 min, whatever the number of callers. The people beside the
+  // trends come from the newest posts of the first 10 tags (at most 100 posts per instance and hour) and the caller's graph
+  // (cached 60 s); when they cannot be read, the trends come without them. Writes nothing.
   rpc GetTrends(GetTrendsRequest) returns (GetTrendsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -378,6 +381,12 @@ message Trend {
   // 1-based rank in the whole served list (denylisted and hidden tags are already removed, so a removal leaves no gap);
   // with a prefix the ranks keep their gaps.
   int32 rank = 3;
+  // The rank in the list before this one (yesterday's, with the daily sweep), 0 when the tag was not on it: new today.
+  // Unset when there is no whole list of the last two days to compare with, and on the latest row.
+  optional int32 previous_rank = 4;
+  // Up to 3 people who used the tag lately, newest first, for the first 10 trends of an answer without a prefix. Only
+  // ACTIVE accounts that are not protected; never anyone the caller blocks, mutes or is blocked by.
+  repeated dzeroth.common.v1.AuthorSnapshot people = 5;
 }
 
 message GetTrendsResponse {
