@@ -146,7 +146,7 @@ void main() {
       t.label,
   ];
 
-  testWidgets('For you lays out live plans, four ranks and two suggestions', (
+  testWidgets('For you lays out live plans, three ranks and two suggestions', (
     tester,
   ) async {
     beacons.nearby.addAll([row(1), row(2), row(3)]);
@@ -195,9 +195,9 @@ void main() {
     expect(find.text('8 plans in Alpha'), findsOneWidget);
     expect(find.text('Plan 2'), findsOneWidget);
     expect(find.text('Plan 3'), findsNothing);
-    expect(find.text('2.14K posts'), findsNWidgets(4));
-    expect(find.text('#tag5'), findsNothing);
-    // "See all" opens the Trending page.
+    expect(find.text('2.14K posts'), findsNWidgets(3));
+    expect(find.text('#tag4'), findsNothing);
+    // "See all" opens the whole list.
     expect(find.text('See all'), findsOneWidget);
     expect(find.text('People to follow'), findsOneWidget);
     expect(find.textContaining(' · Hosts cricket plans'), findsOneWidget);

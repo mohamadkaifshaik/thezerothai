@@ -1,127 +1,122 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/format/ordinal.dart';
 import '../../../../../shared/format/view_count.dart';
+import '../../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../data/search_repository.dart' show Trend;
 
-/// One trending hashtag: the plain rank number in front, the bold `#tag` over
-/// "1.8M posts", a hairline under the row (not drawn under the last one,
-/// [last]). The whole row is one button (>= 48dp) that calls [onTap] (it opens
-/// the tag's results). Grows with the text scale; the tag wraps to two lines
-/// before it is cut.
+/// One trend: its place (the first three in the accent colour), the tag and
+/// how many posts use it. The whole row opens the tag's results.
+///
+/// [detailed] adds what changed since yesterday ("up from 9th", "new today")
+/// and the faces of people who use it; a side card has no room for them. A
+/// trend without a rank is the newest hashtag: it has no place or count yet,
+/// and says "Just posted".
 class TrendRow extends StatelessWidget {
   const TrendRow({
     super.key,
     required this.trend,
     required this.onTap,
-    this.last = false,
-    this.kicker,
+    this.detailed = false,
   });
 
   final Trend trend;
   final VoidCallback onTap;
+  final bool detailed;
 
-  /// The last row of a list, or a row of a card: no hairline under it.
-  final bool last;
+  /// The last place that stands out.
+  static const _podium = 3;
 
-  /// The Latest row's small label above the tag ("Latest", "Just posted"). With it the row has no rank
-  /// and no post count (a newest hashtag has no count yet).
-  final String? kicker;
-
-  /// "1.2K posts", "1 post".
-  static String postsLabel(int count) => postsCountText(count);
+  String get _line {
+    if (trend.rank == 0) return 'Just posted';
+    final posts = postsCountText(trend.postCount.toInt());
+    final before = trend.previousRank;
+    if (!detailed || !trend.hasPreviousRank() || before == trend.rank) {
+      return posts;
+    }
+    return switch (before) {
+      0 => '$posts, new today',
+      _ when before > trend.rank => '$posts, up from ${formatOrdinal(before)}',
+      _ => '$posts, down from ${formatOrdinal(before)}',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final count = trend.postCount.toInt();
-    final kicked = kicker;
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (kicked != null)
-          Text(
-            kicked,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-          ),
-        Text(
-          '#${trend.tag}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (kicked == null)
-          Text(
-            postsLabel(count),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-          ),
-      ],
-    );
-    final side = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-        ? AppExplorePeopleLayout.trendPaddingPhone
-        : AppExplorePeopleLayout.trendPaddingWide;
+    final ranked = trend.rank > 0;
+    final line = _line;
     return Semantics(
       button: true,
-      label: kicked != null
-          ? '$kicked, #${trend.tag}'
-          : 'Trending number ${trend.rank}, #${trend.tag}, ${postsLabel(count)}',
+      label: [
+        if (ranked) 'Number ${trend.rank}',
+        '#${trend.tag}',
+        line,
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: !last
-                  ? Border(
-                      bottom: BorderSide(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    )
-                  : null,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
             ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: side,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (kicked != null)
-                      Expanded(child: texts)
-                    else ...[
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: AppExplorePeopleLayout.trendRankWidth,
-                        ),
-                        child: Text(
-                          trend.rank.toString(),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+            child: Row(
+              children: [
+                if (ranked) ...[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: AppExplorePeopleLayout.trendRankWidth,
+                    ),
+                    child: Text(
+                      '${trend.rank}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: trend.rank <= _podium
+                            ? context.appColors.accentText
+                            : muted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppExplorePeopleLayout.trendRankGap),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '#${trend.tag}',
+                        style: AppTextStyles.dzRowTitle(theme),
+                      ),
+                      Text(
+                        line,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: muted,
                         ),
                       ),
-                      const SizedBox(
-                        width: AppExplorePeopleLayout.trendRankGap,
-                      ),
-                      Expanded(child: texts),
                     ],
-                  ],
+                  ),
                 ),
-              ),
+                if (detailed && trend.people.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  AppFacepile(
+                    items: [
+                      for (final person in trend.people)
+                        AppFacepileItem(
+                          url: person.avatarUrl,
+                          name: person.displayName.isEmpty
+                              ? person.handle
+                              : person.displayName,
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),

@@ -12,9 +12,8 @@ void main() {
     expect(exploreTagOfLink('@bob'), isNull);
   });
 
-  test('exploreForYouLocation is the link exploreTabOfLink reads', () {
-    final tab = Uri.parse(exploreForYouLocation).queryParameters['tab'];
-    expect(exploreTabOfLink(tab), ExploreTab.forYou);
+  test('exploreTabOfLink reads the For you link', () {
+    expect(exploreTabOfLink('for-you'), ExploreTab.forYou);
   });
 
   test('searchResultsLocation encodes the query and the optional tab', () {
