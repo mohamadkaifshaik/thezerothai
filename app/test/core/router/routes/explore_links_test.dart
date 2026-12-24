@@ -104,20 +104,18 @@ void main() {
     final uri = await openAt(tester, '/explore');
     expect(uri.path, AppRouter.explorePath);
     expect(screen(tester).initialTab, isNull);
-    expect(screen(tester).openNearby, isFalse);
   });
 
   testWidgets('?tab=for-you opens For you', (tester) async {
     final uri = await openAt(tester, '/explore?tab=for-you');
     expect(uri.path, AppRouter.explorePath);
     expect(screen(tester).initialTab, ExploreTab.forYou);
-    expect(screen(tester).openNearby, isFalse);
   });
 
-  testWidgets('?tab=nearby opens the full Nearby list', (tester) async {
+  testWidgets('?tab=nearby opens the Nearby tab', (tester) async {
     final uri = await openAt(tester, '/explore?tab=nearby');
     expect(uri.path, AppRouter.explorePath);
-    expect(screen(tester).openNearby, isTrue);
+    expect(screen(tester).initialTab, ExploreTab.nearby);
   });
 
   testWidgets('?tag=go lands on the search results for #go', (tester) async {

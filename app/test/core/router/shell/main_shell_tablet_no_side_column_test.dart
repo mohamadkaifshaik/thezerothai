@@ -201,7 +201,6 @@ void main() {
     for (final location in [
       '/bookmarks',
       '/plans/b1/edit',
-      '/explore',
       '/search',
       '/follow-requests',
       '/profile/someone/followers',
@@ -245,7 +244,7 @@ void main() {
       await rig.pump(tester, location: _page);
       expectNoPane(tester, rig);
 
-      rig.router.go('/explore');
+      rig.router.go('/plans');
       await tester.pumpAndSettle();
       expectNoPane(tester, rig);
       expect(primaryRect(tester).width, 1024 - 80);

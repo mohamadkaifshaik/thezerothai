@@ -16,6 +16,8 @@ import 'package:dzeroth/features/search/presentation/widgets/explore/explore_fee
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_tile.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_nearby_section.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_people_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_photos_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_plans_section.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
@@ -134,11 +136,11 @@ void main() {
   ];
 
   for (final width in [360.0, 1000.0]) {
-    testWidgets('at ${width.toInt()} dp the tabs are For you and Explore', (
+    testWidgets('at ${width.toInt()} dp the tabs are For you, Nearby and Photos', (
       tester,
     ) async {
       await open(tester, size: Size(width, 800));
-      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(tabLabels(tester), ['For you', 'Nearby', 'Photos']);
       for (final gone in ['Trending', 'Latest', 'Media', 'Communities']) {
         expect(
           find.descendant(
@@ -152,19 +154,17 @@ void main() {
     });
   }
 
-  testWidgets('opens on For you by default without starting the Explore feed', (
-    tester,
-  ) async {
+  testWidgets('opens on For you, whose photos start the feed', (tester) async {
     await open(tester);
     expect(tabBar(tester).selectedIndex, 0);
     expect(find.byType(ExploreTrendsSection), findsOneWidget);
-    expect(feed.calls, 0);
+    expect(feed.calls, 1);
   });
 
   testWidgets('pulling down on Explore refreshes the feed', (tester) async {
     await open(
       tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      screen: const ExploreScreen(initialTab: ExploreTab.photos),
     );
     await tester.pumpAndSettle();
     expect(feed.calls, 1);
@@ -179,7 +179,7 @@ void main() {
   ) async {
     await open(
       tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      screen: const ExploreScreen(initialTab: ExploreTab.photos),
     );
     await tester.pumpAndSettle();
     expect(feed.calls, 1);
@@ -220,7 +220,7 @@ void main() {
       await open(
         tester,
         screen: ExploreScreen(
-          initialTab: ExploreTab.explore,
+          initialTab: ExploreTab.photos,
           newAutoplaySeed: next,
         ),
       );
@@ -250,7 +250,7 @@ void main() {
       );
       await tester.tap(tab('For you'));
       await tester.pumpAndSettle();
-      await tester.tap(tab('Explore'));
+      await tester.tap(tab('Photos'));
       await tester.pumpAndSettle();
       expect(seed(), 1000);
       expect(drawn, 1);
@@ -259,7 +259,7 @@ void main() {
       await open(
         tester,
         screen: ExploreScreen(
-          initialTab: ExploreTab.explore,
+          initialTab: ExploreTab.photos,
           newAutoplaySeed: next,
         ),
       );
@@ -274,7 +274,7 @@ void main() {
     feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
     await open(
       tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      screen: const ExploreScreen(initialTab: ExploreTab.photos),
     );
     await tester.pumpAndSettle();
     await tester.drag(
@@ -293,7 +293,7 @@ void main() {
         find.descendant(of: find.byType(AppTabBar), matching: find.text(label));
     await tester.tap(tab('For you'));
     await tester.pumpAndSettle();
-    await tester.tap(tab('Explore'));
+    await tester.tap(tab('Photos'));
     await tester.pumpAndSettle();
 
     expect(positions(tester).inner.pixels, offset);
@@ -309,7 +309,7 @@ void main() {
     ) async {
       await open(
         tester,
-        screen: const ExploreScreen(initialTab: ExploreTab.explore),
+        screen: const ExploreScreen(initialTab: ExploreTab.photos),
       );
       await tester.pumpAndSettle();
       await tester.drag(
@@ -335,7 +335,7 @@ void main() {
     ) async {
       await open(
         tester,
-        screen: const ExploreScreen(initialTab: ExploreTab.explore),
+        screen: const ExploreScreen(initialTab: ExploreTab.photos),
       );
       await tester.pumpAndSettle();
       await tester.drag(
@@ -363,7 +363,7 @@ void main() {
   ) async {
     await open(
       tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      screen: const ExploreScreen(initialTab: ExploreTab.photos),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('For you'));
@@ -374,23 +374,11 @@ void main() {
     expect(feed.calls, 1);
   });
 
-  testWidgets('initialTab For you opens For you and fetches no feed', (
-    tester,
-  ) async {
-    await open(
-      tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.forYou),
-    );
-    expect(tabBar(tester).selectedIndex, 0);
-    expect(find.byType(ExploreTrendsSection), findsOneWidget);
-    expect(feed.calls, 0);
-  });
-
-  testWidgets('For you is offered with beacons and location off', (
+  testWidgets('without beacons and location there is no Nearby tab', (
     tester,
   ) async {
     await open(tester, features: _allFlags.difference({'beacons', 'location'}));
-    expect(tabLabels(tester), ['For you', 'Explore']);
+    expect(tabLabels(tester), ['For you', 'Photos']);
     expect(beacons.calls, isEmpty);
   });
 
@@ -403,46 +391,66 @@ void main() {
     expect(tabBar(tester).selectedIndex, 0);
     expect(find.byType(ExploreTrendsSection), findsOneWidget);
     expect(find.byType(ExplorePeopleSection), findsOneWidget);
-    expect(
-      tester
-          .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
-          .preview,
-      isTrue,
-    );
+    expect(find.byType(ExplorePlansSection), findsOneWidget);
   });
 
-  testWidgets('openNearby shows the full Nearby list without tabs', (
-    tester,
-  ) async {
-    await open(tester, screen: const ExploreScreen(openNearby: true));
-    expect(find.byType(AppTabBar), findsNothing);
-    expect(
-      tester
-          .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
-          .preview,
-      isFalse,
+  testWidgets('the Nearby tab lists the plans, asked for once', (tester) async {
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.nearby),
     );
+    expect(tabBar(tester).selectedIndex, 1);
+    expect(find.byType(ExploreNearbySection), findsOneWidget);
     expect(beacons.calls, ['nearby']);
   });
 
-  testWidgets('without a feed repository the Explore tab is empty', (
+  testWidgets('photos on For you: whole rows, and See all opens the tab', (
+    tester,
+  ) async {
+    feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(8));
+    await open(tester, size: const Size(390, 3000));
+    await tester.pumpAndSettle();
+    // Eight photos fill two rows of the mosaic, not two and a bit.
+    expect(find.text(kExplorePhotosTitle), findsOneWidget);
+    expect(find.byType(ExploreFeedTile), findsNWidgets(6));
+    final big = tester.getSize(find.byType(ExploreFeedTile).first);
+    final small = tester.getSize(find.byType(ExploreFeedTile).at(1));
+    expect(big.width, closeTo(small.width * 2 + 4, 0.1));
+    expect(big.height, closeTo(small.height * 2 + 4, 0.1));
+    await tester.tap(
+      find.bySemanticsLabel('See all photos people posted'),
+    );
+    await tester.pumpAndSettle();
+    expect(tabBar(tester).selectedIndex, 2);
+    expect(feed.calls, 1);
+  });
+
+  testWidgets('no photos: For you leaves the section out', (tester) async {
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(kExplorePhotosTitle), findsNothing);
+  });
+
+  testWidgets('without a feed repository the Photos tab is empty', (
     tester,
   ) async {
     await open(
       tester,
-      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      screen: const ExploreScreen(initialTab: ExploreTab.photos),
       withFeed: false,
     );
     expect(tester.takeException(), isNull);
-    expect(tabBar(tester).selectedIndex, 1);
+    expect(tabBar(tester).selectedIndex, 2);
     expect(feedBody, findsNothing);
   });
 
   group('exploreTabOfLink', () {
     test('maps the link values', () {
       expect(exploreTabOfLink('for-you'), ExploreTab.forYou);
-      expect(exploreTabOfLink('explore'), ExploreTab.explore);
-      expect(exploreTabOfLink('nearby'), isNull);
+      expect(exploreTabOfLink('nearby'), ExploreTab.nearby);
+      expect(exploreTabOfLink('photos'), ExploreTab.photos);
+      // The photos' name until they had a tab of their own.
+      expect(exploreTabOfLink('explore'), ExploreTab.photos);
       expect(exploreTabOfLink('trending'), isNull);
       expect(exploreTabOfLink(null), isNull);
     });
@@ -453,8 +461,8 @@ void main() {
         ExploreTab.forYou,
       );
       expect(
-        resolveExploreTab(ExploreTab.explore, ExploreTab.values),
-        ExploreTab.explore,
+        resolveExploreTab(ExploreTab.photos, ExploreTab.values),
+        ExploreTab.photos,
       );
     });
   });

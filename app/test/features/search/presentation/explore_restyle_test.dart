@@ -140,7 +140,7 @@ Future<ContextPaneRig> _open(
     ),
     page: (path) => switch (path) {
       '/explore' => ExploreScreen(
-        initialTab: forYou ? ExploreTab.forYou : ExploreTab.explore,
+        initialTab: forYou ? ExploreTab.forYou : ExploreTab.photos,
       ),
       '/explore/trending' => const ExploreTrendingScreen(),
       _ => Text('$path body'),
@@ -187,12 +187,13 @@ void main() {
         for (final i in [1, 2, 3]) {
           expect(find.text('#tag$i'), findsOneWidget);
         }
-        expect(find.text('#tag4'), findsNothing);
+        // The page has the first three, the side column has five.
+        final beside = size.width >= 1024;
+        expect(find.text('#tag4'), beside ? findsOneWidget : findsNothing);
         expect(find.text('6K posts'), findsOneWidget);
         expect(find.text('Media'), findsNothing);
-        expect(find.byType(ExploreFeedTile), findsNothing);
-        // For you never asks for photos: the trends list is its one call, and
-        // a rebuild or a refreshed list adds none for media.
+        // The photos come from the feed, never from a search: the trends are
+        // the one call here, however often the page is built again.
         expect(_postCalls(repo), 0);
         expect(rig.trendCalls, 1);
         await rig.trends.ensureLoaded(force: true);
@@ -231,11 +232,12 @@ void main() {
         expect(find.text('#tag2'), findsOneWidget);
       });
 
-      testWidgets('side column: no What\'s happening beside Explore', (
+      testWidgets('the trends stand once: beside Explore, or on it', (
         tester,
       ) async {
         await _open(tester, size, forYou: true);
         final side = find.byType(AppSideColumn);
+        expect(find.text('Talked about today'), findsOneWidget);
         if (desktop) {
           expect(side, findsOneWidget);
           expect(
@@ -243,14 +245,23 @@ void main() {
               of: side,
               matching: find.text("Talked about today"),
             ),
-            findsNothing,
+            findsOneWidget,
           );
           expect(
             find.descendant(of: side, matching: find.text('You might like')),
             findsOneWidget,
           );
         } else {
-          expect(find.text('People to follow'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('People to follow'),
+            200,
+            scrollable: find
+                .descendant(
+                  of: find.byKey(const PageStorageKey('explore-for-you')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
         }
       });
 

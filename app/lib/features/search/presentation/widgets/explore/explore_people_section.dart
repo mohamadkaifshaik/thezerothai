@@ -16,17 +16,17 @@ import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../../../core/session/user_ids.dart';
 import 'explore_phone_type.dart';
 
-/// The People tab of Explore, as a sliver: the shared "Who to follow" list
-/// ([SuggestionsCubit], at most 5, no cursor: `ListSuggestedUsers` has no
-/// pages) as [UserListRow]s with follow buttons. It asks the cubit once per
-/// mount (a warm call reads memory) and shows [UserListSkeleton] until that
-/// answers; the cubit cannot tell "failed" from "nothing to suggest", so both
-/// read as the empty state. Mount it only with `graph` and
-/// `follow_suggestions` on.
-class ExplorePeopleSection extends StatefulWidget {
-  const ExplorePeopleSection({super.key, this.forYou = false});
+/// Rows of the section.
+const _kRows = 2;
 
-  final bool forYou;
+/// "People to follow" on For you, as a sliver: the first rows of the shared
+/// suggestions ([SuggestionsCubit]) with follow buttons. It asks the cubit
+/// once per mount (a warm call reads memory) and shows [UserListSkeleton]
+/// until that answers; the cubit cannot tell "failed" from "nothing to
+/// suggest", so both read as the empty state. Mount it only with `graph` and
+/// `follow_suggestions` on, and where no side column has the same list.
+class ExplorePeopleSection extends StatefulWidget {
+  const ExplorePeopleSection({super.key});
 
   /// Loads the list for the signed-in viewer (a warm call reads memory); also
   /// the screen's pull to refresh.
@@ -63,14 +63,12 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
     final cubit = context.read<SuggestionsCubit>();
     return BlocBuilder<SuggestionsCubit, SuggestionsState>(
       builder: (context, state) {
-        final rows = _rows(context, cubit, state);
-        if (!widget.forYou) return rows;
         return SliverMainAxisGroup(
           slivers: [
             const SliverToBoxAdapter(
               child: ExplorePhoneHeading('People to follow'),
             ),
-            rows,
+            _rows(context, cubit, state),
           ],
         );
       },
@@ -82,8 +80,7 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
     SuggestionsCubit cubit,
     SuggestionsState state,
   ) {
-    final forYou = widget.forYou;
-    final items = forYou ? state.items.take(2).toList() : state.items;
+    final items = state.items.take(_kRows).toList();
     if (items.isEmpty) {
       return SliverToBoxAdapter(
         child: _loaded
@@ -95,7 +92,7 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
                   subtitle: 'Check back later for people to follow.',
                 ),
               )
-            : UserListSkeleton(rows: forYou ? 2 : 5),
+            : const UserListSkeleton(rows: _kRows),
       );
     }
     return SliverList.builder(
@@ -110,11 +107,10 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
           onProfileTap: item.user.userId.isEmpty
               ? null
               : () => context.push(AppRouter.profileByIdPath(item.user.userId)),
-          showDivider: !forYou && i < items.length - 1,
-          exploreSuggestion: forYou,
+          showDivider: false,
+          exploreSuggestion: true,
           onFollowed: () => unawaited(cubit.followed(item.user.userId)),
           onGone: () => cubit.drop(item.user.userId),
-          onDismiss: forYou ? null : () => cubit.hide(item.user.userId),
         );
       },
     );

@@ -460,8 +460,9 @@ extension on _SliverTopBar {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
+      // Null would fall back to the theme's hairline.
       shape: border == 0
-          ? null
+          ? const Border()
           : Border(bottom: BorderSide(color: _primaryDividerColor(context))),
       title: _AmbientTextScale(
         textScaler: MediaQuery.textScalerOf(context),

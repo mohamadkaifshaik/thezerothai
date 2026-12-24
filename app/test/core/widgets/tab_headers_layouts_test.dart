@@ -316,9 +316,10 @@ void main() {
             hasLength(tab == _Tab.explore ? 0 : 1),
             reason: '${tab.name} header nodes',
           );
-          // Alerts starts with its title at the edge; the menu is one tap
-          // away, on Home.
-          final hasAvatar = phone && tab != _Tab.notifications;
+          // Alerts starts with its title at the edge and Explore with its
+          // search; the menu is one tap away, on Home.
+          final hasAvatar =
+              phone && tab != _Tab.notifications && tab != _Tab.explore;
           if (!hasAvatar) {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
@@ -389,10 +390,13 @@ void main() {
             );
           }
           // Home has no bell (Alerts is in the bar and on the rail); wide
-          // Home has "Manage pinned tabs".
+          // Home has "Manage pinned tabs". Explore's settings are inside its
+          // search bar.
           expect(
             actions,
-            tab == _Tab.home && phone || plans && !phone
+            tab == _Tab.home && phone ||
+                    plans && !phone ||
+                    tab == _Tab.explore
                 ? findsNothing
                 : findsWidgets,
             reason: '${tab.name} actions',
@@ -426,6 +430,13 @@ void main() {
           } else if (tab == _Tab.explore) {
             expect(
               find.descendant(of: bar(), matching: find.byType(TextField)),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: find.byType(TextField),
+                matching: find.byTooltip('Explore settings'),
+              ),
               findsOneWidget,
             );
           } else {

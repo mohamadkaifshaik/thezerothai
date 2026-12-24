@@ -57,8 +57,7 @@ class _MemoryThemeStore implements ThemeModeStore {
 /// The Explore destination of `MainShell` (second after Home, needs
 /// `search`), the screen at the responsive widths and text scales,
 /// and the desktop side column's search pill (hidden on Explore itself).
-/// Explore opens on its Explore tab (the feed grid); the trends live under
-/// For you, which the trends group opens with [pump]'s `forYou`.
+/// Explore opens on For you, where the trends are.
 /// How tall the phone Explore header draws its search pill (the Dzeroth
 /// header's own rule).
 double phonePillHeight(TextScaler scaler) =>
@@ -356,12 +355,11 @@ void main() {
               textScale: scale,
             );
             expect(tester.takeException(), isNull);
-            // Two tabs, For you and Explore; the old Trending tab is gone.
             expect(find.text('For you'), findsOneWidget);
             expect(
               find.descendant(
                 of: find.byType(AppTabBar),
-                matching: find.text('Explore'),
+                matching: find.text('Photos'),
               ),
               findsOneWidget,
             );
@@ -381,7 +379,8 @@ void main() {
             expect(
               pill.height,
               lessThanOrEqualTo(
-                searchFieldHeightFor(TextScaler.linear(scale)) + AppSpacing.sm,
+                math.max(48, phonePillHeight(TextScaler.linear(scale))) +
+                    AppSpacing.sm,
               ),
             );
           });
