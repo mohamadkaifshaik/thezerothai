@@ -116,6 +116,22 @@ class _BeaconScreenState extends State<BeaconScreen> {
     }
   }
 
+  Future<void> _setSaved(bool saved) async {
+    if (!await _cubit.setSaved(saved) || !mounted) return;
+    ScaffoldMessenger.of(context).showAppSnack(
+      saved ? 'Plan saved' : 'Removed from Saved',
+      persist: false,
+      action: saved
+          ? SnackBarAction(
+              label: 'See saved',
+              onPressed: () => unawaited(
+                context.push('${AppRouter.bookmarksPath}?tab=plans'),
+              ),
+            )
+          : null,
+    );
+  }
+
   /// Gives the plan to the device as a calendar file.
   Future<void> _addToCalendar(pb.Beacon plan, Rect anchor) async {
     final file = planCalendarFile(
@@ -289,6 +305,13 @@ class _BeaconScreenState extends State<BeaconScreen> {
           onPressed: _back,
         ),
         const Spacer(),
+        // Not on the caller's own plan: it is in My plans.
+        if (view != null && (!view.viewer.canManage || view.viewer.saved))
+          AppRoundAction.material(
+            icon: view.viewer.saved ? Icons.bookmark : Icons.bookmark_border,
+            tooltip: view.viewer.saved ? 'Remove from Saved' : 'Save plan',
+            onPressed: () => unawaited(_setSaved(!view.viewer.saved)),
+          ),
         if (view != null && planShareOptions(context, view) != null)
           Builder(
             builder: (context) => AppRoundAction(

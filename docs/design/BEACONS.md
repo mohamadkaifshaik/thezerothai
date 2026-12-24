@@ -201,6 +201,8 @@ the organiser is not told.
 - **A plan out of reach** (hidden, a block, a community left, cancelled, deleted) is left out of the list, and can always
   be taken off.
 - It is erased by the `beacons` step and exported in the `beacons` section (`savedPlans`, the ids).
+- In the app, Save is on the plan page, except on the caller's own plan. The Saved page has the next saved plan on All and
+  every saved plan under Plans, above the saved posts about plans.
 
 ## Add to calendar
 

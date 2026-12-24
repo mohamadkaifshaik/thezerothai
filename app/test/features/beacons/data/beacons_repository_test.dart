@@ -366,6 +366,21 @@ void main() {
     },
   );
 
+  test('setSaved sends the key, the plan and which way; listSaved reads them '
+      'all', () async {
+    answer = (p) => p.endsWith('SetBeaconSaved')
+        ? pb.SetBeaconSavedResponse(saved: true)
+        : pb.ListSavedBeaconsResponse(views: [_view()]);
+    await repo.setSaved(idempotencyKey: _key, beaconId: _bid, saved: true);
+    final sent = requests.single as pb.SetBeaconSavedRequest;
+    expect(
+      (sent.idempotencyKey, sent.beaconId, sent.saved),
+      (_key, _bid, true),
+    );
+    expect((await repo.listSaved()).single.beacon.beaconId, _bid);
+    expect(lastProcedure(), 'ListSavedBeacons');
+  });
+
   test('listMyBeacons sends the role, window and limit', () async {
     answer = (_) => pb.ListMyBeaconsResponse(views: [_view()]);
 

@@ -34,7 +34,11 @@ import 'bloc/engagement_state.dart' show EngagementAction;
 import 'engagement_error_messages.dart';
 import 'likes_tab.dart';
 import 'widgets/history_post_list.dart';
-import 'widgets/saved_next_plan.dart';
+import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
+import '../../beacons/presentation/bloc/saved_plans_cubit.dart';
+import 'widgets/saved_plans.dart';
 import 'widgets/saved_rows.dart';
 import 'opened_posts_tab.dart';
 import 'saved_copy.dart';
@@ -42,7 +46,7 @@ import 'saved_copy.dart';
 /// Empty list: a heading and one line of guidance (our own wording).
 const kBookmarksEmptyTitle = 'Save posts for later';
 const kBookmarksEmptyBody =
-    'Tap the bookmark on a post to keep it here. You can save up to 1,000.';
+    'Tap the bookmark on a post or a plan to keep it here.';
 
 /// Shown instead of the list when the server answers FEATURE_DISABLED
 /// (bookmarks are switched off for everyone): no Retry, pull down to check
@@ -61,7 +65,7 @@ const kBookmarksUnavailableBody = 'Please check back later.';
 ///   offers them; each asks for its rows when it is first chosen and keeps
 ///   them. If Likes becomes unavailable, All opens.
 /// - **Search** narrows the rows of the chosen chip on the device.
-/// - "Saved, starting soon" ([SavedNextPlan]) stands on top of All and Plans.
+/// - The saved plans ([SavedPlans]) stand on top of All and Plans.
 /// - Every open asks the server for page 1 (no cache, no `since`); a scroll
 ///   past `kPrefetchFraction` asks for the next page. Pages can be short or
 ///   empty while a token exists, so the list also asks again whenever the
@@ -253,6 +257,8 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                             view: likes || history ? SavedView.all : current,
                             query: query.text,
                             now: widget.now,
+                            onSeePlans: () =>
+                                setState(() => _selected = SavedView.plans),
                           )
                         else
                           const SizedBox.shrink(),
@@ -340,6 +346,7 @@ class _SavedTab extends StatelessWidget {
     required this.view,
     required this.query,
     required this.now,
+    required this.onSeePlans,
   });
 
   /// Whether this list is the one the user is looking at. Out of sight it
@@ -349,6 +356,7 @@ class _SavedTab extends StatelessWidget {
   final SavedView view;
   final String query;
   final DateTime Function() now;
+  final VoidCallback onSeePlans;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +389,13 @@ class _SavedTab extends StatelessWidget {
           onUnexpectedError: context.read<UnexpectedErrorReporter>(),
         )..load();
       },
-      child: _SavedTabView(active: active, view: view, query: query, now: now),
+      child: _SavedTabView(
+        active: active,
+        view: view,
+        query: query,
+        now: now,
+        onSeePlans: onSeePlans,
+      ),
     );
   }
 }
@@ -392,12 +406,14 @@ class _SavedTabView extends StatefulWidget {
     required this.view,
     required this.query,
     required this.now,
+    required this.onSeePlans,
   });
 
   final bool active;
   final SavedView view;
   final String query;
   final DateTime Function() now;
+  final VoidCallback onSeePlans;
 
   @override
   State<_SavedTabView> createState() => _SavedTabViewState();
@@ -409,10 +425,19 @@ class _SavedTabViewState extends State<_SavedTabView> {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _removalBar;
   ScaffoldMessengerState? _messenger;
 
+  /// The saved plans; null where there are none to ask for (plans off).
+  SavedPlansCubit? _plans;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _messenger = ScaffoldMessenger.maybeOf(context);
+    if (_plans == null && featureEnabledSnapshot(context, kFeatureBeacons)) {
+      if (context.read<BeaconsRepository?>() case final repository?) {
+        _plans = SavedPlansCubit(repository);
+        unawaited(_plans!.load());
+      }
+    }
   }
 
   @override
@@ -430,6 +455,7 @@ class _SavedTabViewState extends State<_SavedTabView> {
 
   @override
   void dispose() {
+    unawaited(_plans?.close());
     final bar = _removalBar;
     final messenger = _messenger;
     if (bar != null && messenger != null) {
@@ -486,7 +512,6 @@ class _SavedTabViewState extends State<_SavedTabView> {
     final cubit = context.read<BookmarksListCubit>();
     final view = widget.view;
     final query = widget.query.trim();
-    final narrowed = view != SavedView.all || query.isNotEmpty;
     return MultiBlocListener(
       listeners: [
         BlocListener<BookmarksListCubit, BookmarksListState>(
@@ -507,52 +532,86 @@ class _SavedTabViewState extends State<_SavedTabView> {
               : cubit.failureShown(),
         ),
       ],
-      child: BlocBuilder<BookmarksListCubit, BookmarksListState>(
-        builder: (context, state) => HistoryPostList(
-          rows: state.visibleItems,
-          where: narrowed
-              ? (post) => view.holds(post) && savedMatches(post, query)
-              : null,
-          whereKey: (view, query),
-          noMatch: query.isNotEmpty
+      child: switch (_plans) {
+        final plans? => BlocBuilder<SavedPlansCubit, List<beacons.BeaconView>>(
+          bloc: plans,
+          builder: (context, plans) => _list(cubit, view, query, [
+            if (view == SavedView.all || view == SavedView.plans)
+              for (final plan in plans)
+                if (query.isEmpty || savedPlanMatches(plan, query)) plan,
+          ]),
+        ),
+        null => _list(cubit, view, query, const []),
+      },
+    );
+  }
+
+  /// The saved posts of [view] that match [query], under [plans].
+  Widget _list(
+    BookmarksListCubit cubit,
+    SavedView view,
+    String query,
+    List<beacons.BeaconView> plans,
+  ) {
+    final narrowed = view != SavedView.all || query.isNotEmpty;
+    // With a plan on top the list is not empty.
+    Widget unlessPlans(Widget empty) =>
+        plans.isEmpty ? empty : const SizedBox.shrink();
+    return BlocBuilder<BookmarksListCubit, BookmarksListState>(
+      builder: (context, state) => HistoryPostList(
+        rows: state.visibleItems,
+        where: narrowed
+            ? (post) => view.holds(post) && savedMatches(post, query)
+            : null,
+        whereKey: (view, query),
+        noMatch: unlessPlans(
+          query.isNotEmpty
               ? const SavedNoMatches()
               : AppEmptyView(
                   icon: Icons.bookmark_border,
                   title: 'No saved ${view.kind}',
                   subtitle: kBookmarksEmptyBody,
                 ),
-          header:
-              query.isEmpty &&
-                  (view == SavedView.all || view == SavedView.plans)
-              ? SavedNextPlan(saved: state.visibleItems, now: widget.now)
-              : null,
-          loading: state.status == BookmarksListStatus.loading,
-          loadingMore: state.status == BookmarksListStatus.loadingMore,
-          hasMore: state.hasMore,
-          error: state.status == BookmarksListStatus.error ? state.error : null,
-          notice: state.notice,
-          noticeFromPaging: cubit.noticeFromPaging,
-          rowKeyPrefix: 'bookmark',
-          withheldAction: WithheldAction.removeBookmark,
-          loadingLabel: 'Loading saved posts',
-          noticeMessage: bookmarksListNoticeMessage,
-          empty: const AppEmptyView(
+        ),
+        header: view == SavedView.all || view == SavedView.plans
+            ? SavedPlans(
+                plans: plans,
+                saved: state.visibleItems,
+                all: view == SavedView.plans,
+                onSeeAll: widget.onSeePlans,
+                onChanged: () => unawaited(_plans?.load()),
+                query: query,
+                now: widget.now,
+              )
+            : null,
+        loading: state.status == BookmarksListStatus.loading,
+        loadingMore: state.status == BookmarksListStatus.loadingMore,
+        hasMore: state.hasMore,
+        error: state.status == BookmarksListStatus.error ? state.error : null,
+        notice: state.notice,
+        noticeFromPaging: cubit.noticeFromPaging,
+        rowKeyPrefix: 'bookmark',
+        withheldAction: WithheldAction.removeBookmark,
+        loadingLabel: 'Loading saved posts',
+        noticeMessage: bookmarksListNoticeMessage,
+        empty: unlessPlans(
+          const AppEmptyView(
             icon: Icons.bookmark_border,
             title: kBookmarksEmptyTitle,
             subtitle: kBookmarksEmptyBody,
           ),
-          unavailable: const AppEmptyView(
-            icon: Icons.bookmark_border,
-            title: kBookmarksUnavailableTitle,
-            subtitle: kBookmarksUnavailableBody,
-          ),
-          // Remove works while the flag is not globally off.
-          bookmarkEnabled: true,
-          onRefresh: cubit.refresh,
-          onLoadMore: () => unawaited(cubit.loadMore()),
-          onReload: cubit.load,
-          onRetryNotice: cubit.retry,
         ),
+        unavailable: const AppEmptyView(
+          icon: Icons.bookmark_border,
+          title: kBookmarksUnavailableTitle,
+          subtitle: kBookmarksUnavailableBody,
+        ),
+        // Remove works while the flag is not globally off.
+        bookmarkEnabled: true,
+        onRefresh: () => Future.wait([cubit.refresh(), ?_plans?.load()]),
+        onLoadMore: () => unawaited(cubit.loadMore()),
+        onReload: cubit.load,
+        onRetryNotice: cubit.retry,
       ),
     );
   }

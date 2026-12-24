@@ -212,6 +212,29 @@ class BeaconsRepository {
     );
   }
 
+  /// Saves a plan for the caller alone, or takes it off their list.
+  Future<void> setSaved({
+    required String idempotencyKey,
+    required String beaconId,
+    required bool saved,
+  }) => _call(
+    () => _apiClient.beacons.setBeaconSaved(
+      pb.SetBeaconSavedRequest(
+        idempotencyKey: idempotencyKey,
+        beaconId: beaconId,
+        saved: saved,
+      ),
+    ),
+  );
+
+  /// The caller's saved plans that have not ended, soonest first.
+  Future<List<pb.BeaconView>> listSaved() async {
+    final r = await _call(
+      () => _apiClient.beacons.listSavedBeacons(pb.ListSavedBeaconsRequest()),
+    );
+    return r.views.toList();
+  }
+
   /// The public plans [userId] hosts, to come or [past], and (to come only)
   /// how many they have hosted to the end.
   Future<HostedPlans> listHosted(String userId, {bool past = false}) async {

@@ -93,6 +93,7 @@ void main() {
     overlay = BookmarksCubit(repository: repo, viewRoute: '/bookmarks');
     engagement = EngagementCubit(repository: _MockEngagement());
     plans = _MockBeacons();
+    when(() => plans.listSaved()).thenAnswer((_) async => const []);
   });
 
   tearDown(() async {
@@ -323,6 +324,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AppSearchBox), findsNothing);
       expect(find.byType(BookmarksScreen), findsOneWidget);
+    });
+  });
+
+  group('saved plans', () {
+    beacons.BeaconView saved(int n, String title, int days) => beaconView(
+      id: postId(800 + n),
+      title: title,
+      startAt: DateTime.now().add(Duration(days: days)),
+    );
+    Finder card(String title) => find.widgetWithText(PlanCard, title);
+
+    setUp(() {
+      mixed();
+      when(() => plans.listSaved()).thenAnswer(
+        (_) async => [
+          saved(1, 'Sunrise walk', 2),
+          saved(2, 'Dosa trail', 9),
+          saved(3, 'Quiet study', 12),
+        ],
+      );
+    });
+
+    testWidgets('All has the next one and the way to the others; Plans has '
+        'them all above the posts', (tester) async {
+      await open(tester, size: const Size(390, 2400));
+      expect(find.text('Saved, starting soon'), findsOneWidget);
+      expect(card('Sunrise walk'), findsOneWidget);
+      expect(card('Dosa trail'), findsNothing);
+      verifyNever(() => plans.getBeacon(any()));
+      await tester.tap(find.text('See 2 more saved plans'));
+      await tester.pumpAndSettle();
+      expect(selected(tester, 'Plans'), isTrue);
+      expect(find.byType(PlanCard), findsNWidgets(3));
+      expect(
+        tester.getRect(card('Quiet study')).bottom,
+        lessThan(tester.getRect(find.byType(PostCard)).top),
+      );
+      await choose(tester, 'Posts');
+      expect(find.byType(PlanCard), findsNothing);
+    });
+
+    testWidgets('with no saved post the page is not empty', (tester) async {
+      server.pages[''] = () => bookmarksPageOf([]);
+      await open(tester);
+      expect(card('Sunrise walk'), findsOneWidget);
+      expect(find.text(kBookmarksEmptyTitle), findsNothing);
+      await choose(tester, 'Articles');
+      expect(find.byType(PlanCard), findsNothing);
+      expect(find.text(kBookmarksEmptyTitle), findsOneWidget);
+    });
+
+    testWidgets('a search finds them by title', (tester) async {
+      await open(tester);
+      await tester.tap(searchAction());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'dosa');
+      await tester.pumpAndSettle();
+      expect(card('Dosa trail'), findsOneWidget);
+      expect(find.byType(PlanCard), findsOneWidget);
+      expect(find.byType(PostCard), findsNothing);
+      expect(find.text('Saved, starting soon'), findsNothing);
+    });
+
+    testWidgets('one taken off on its page is gone on the way back', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(card('Sunrise walk'));
+      await tester.pumpAndSettle();
+      when(() => plans.listSaved())
+          .thenAnswer((_) async => [saved(2, 'Dosa trail', 9)]);
+      GoRouter.of(tester.element(find.text('plan ${postId(801)}'))).pop();
+      await tester.pumpAndSettle();
+      expect(card('Sunrise walk'), findsNothing);
+      expect(find.text('See 1 saved plan'), findsOneWidget);
+    });
+
+    testWidgets('a server that cannot say leaves the posts alone', (
+      tester,
+    ) async {
+      when(() => plans.listSaved())
+          .thenAnswer((_) async => throw const NotFoundException('no'));
+      await open(tester);
+      expect(find.byType(PostCard), findsNWidgets(4));
     });
   });
 

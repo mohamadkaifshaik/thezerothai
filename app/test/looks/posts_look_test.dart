@@ -246,6 +246,21 @@ Future<void> _openSaved(
       accepted: 2,
     ),
   );
+  when(() => plans.listSaved()).thenAnswer(
+    (_) async => [
+      for (final (i, (title, activity)) in const [
+        ('Sunrise walk', beacons.BeaconActivity.BEACON_ACTIVITY_WALK),
+        ('Quiet study hour', beacons.BeaconActivity.BEACON_ACTIVITY_STUDY),
+      ].indexed)
+        beaconView(
+          id: '9$i',
+          startAt: day.add(Duration(days: 9 + i)),
+          title: title,
+          venue: 'Cubbon Park, main gate',
+          activity: activity,
+        ),
+    ],
+  );
   final repo = BookmarksRepository(
     apiClient: ApiClient.withTransport(FakeTransport(server.handle)),
     gate: ServiceFeatureGate(isEnabled: () => true),
@@ -471,6 +486,11 @@ void main() {
   }, looks: kOverlayLooks);
   pictureScreen('reply_composer', _openReplyComposer);
   pictureScreen('saved', _openSaved, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen(
+    'saved_plans',
+    (tester, look) => _openSaved(tester, look, view: SavedView.plans),
+    looks: kOverlayLooks,
+  );
   pictureScreen(
     'saved_history',
     (tester, look) => _openSaved(tester, look, view: SavedView.history),
