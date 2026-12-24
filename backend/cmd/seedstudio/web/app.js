@@ -35,6 +35,7 @@ const state = {
   articleMayHaveCommitted: false,
   postInFlight: false,
   articleInFlight: false,
+  pendingProdSync: null, // {opts, planToken}
 };
 
 function setComposeWarning(elId, msg) {
@@ -70,6 +71,8 @@ function rotateArticleClientIdIfAttempted() {
     }
   }
 }
+
+const DEFAULT_MAX_WRITES = 50;
 
 const $ = (id) => document.getElementById(id);
 
@@ -160,11 +163,19 @@ async function refreshState() {
     badge.className = "badge " + (s.activeEnv === "prod" ? "badge-prod" : s.activeEnv === "dev" ? "badge-dev" : "badge-emu");
 
     const prodBanner = $("prodBanner");
+    const prodUnlockedBanner = $("prodUnlockedBanner");
+    const prodId = s.profiles.prod?.projectId || "dzeroth-prod";
     if (s.activeEnv === "prod" && !s.prodUnlocked) {
-      $("prodExpectedId").textContent = s.profiles.prod?.projectId || "dzeroth-prod";
+      $("prodExpectedId").textContent = prodId;
       prodBanner.classList.remove("hidden");
     } else {
       prodBanner.classList.add("hidden");
+    }
+    if (s.prodUnlocked) {
+      $("prodUnlockedId").textContent = prodId;
+      prodUnlockedBanner.classList.remove("hidden");
+    } else {
+      prodUnlockedBanner.classList.add("hidden");
     }
 
     $("statAccounts").textContent = s.stats.accounts || 0;
@@ -376,6 +387,22 @@ $("chkClearAppCheckDebug").addEventListener("change", () => {
   if (clearing) $("cfgAppCheckDebug").value = "";
 });
 
+$("btnLockProd").addEventListener("click", async () => {
+  try {
+    await api("/api/prod/lock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    state.pendingProdSync = null;
+    if ($("prodSyncDialog").open) $("prodSyncDialog").close();
+    await refreshState();
+    showToast("Production writes locked");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
 $("btnEnvSettings").addEventListener("click", () => {
   const env = state.data.activeEnv;
   const p = state.data.profiles[env];
@@ -512,33 +539,116 @@ async function followSync(dryRun) {
   }
 }
 
-async function runSync(dryRun) {
+function updateCapConfirmVisibility() {
+  const val = parseInt($("syncMaxWrites").value, 10);
+  const row = $("syncCapConfirmRow");
+  if (!Number.isNaN(val) && val > DEFAULT_MAX_WRITES) {
+    $("syncCapConfirmTarget").textContent = String(val);
+    row.classList.remove("hidden");
+  } else {
+    row.classList.add("hidden");
+    $("syncMaxWritesConfirm").value = "";
+  }
+}
+
+$("syncMaxWrites").addEventListener("input", updateCapConfirmVisibility);
+
+function collectSyncOptions(dryRun) {
+  const maxWrites = parseInt($("syncMaxWrites").value, 10) || DEFAULT_MAX_WRITES;
+  return {
+    accounts: $("chkAccounts").checked,
+    communities: $("chkCommunities").checked,
+    lists: $("chkLists").checked,
+    posts: $("chkPosts").checked,
+    articles: $("chkArticles").checked,
+    interactions: $("chkInteractions").checked,
+    overwriteProfiles: $("chkOverwriteProfiles").checked,
+    mediaRootDir: $("excelMediaRoot").value.trim(),
+    dryRun,
+    maxWrites,
+    maxWritesConfirm: $("syncMaxWritesConfirm").value.trim(),
+  };
+}
+
+async function executeSync(payload) {
   const log = $("syncLog");
   log.classList.remove("hidden");
-  log.textContent = dryRun ? "Running dry-run preview...\n" : "Syncing selected tabs...\n";
+  log.textContent = payload.dryRun ? "Running dry-run preview...\n" : "Syncing selected tabs...\n";
   try {
     await api("/api/excel/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        accounts: $("chkAccounts").checked,
-        communities: $("chkCommunities").checked,
-        lists: $("chkLists").checked,
-        posts: $("chkPosts").checked,
-        articles: $("chkArticles").checked,
-        interactions: $("chkInteractions").checked,
-        overwriteProfiles: $("chkOverwriteProfiles").checked,
-        mediaRootDir: $("excelMediaRoot").value.trim(),
-        dryRun,
-      }),
+      body: JSON.stringify(payload),
     });
   } catch (e) {
     log.textContent += "\nERROR: " + e.message;
     showToast(e.message, true);
     return;
   }
-  await followSync(dryRun);
+  await followSync(payload.dryRun);
 }
+
+function showProdSyncDialog(plan, opts) {
+  const c = plan.counts || {};
+  $("prodSyncProjectId").textContent = plan.projectId || "dzeroth-prod";
+  const rows = [
+    ["Accounts", c.accounts || 0],
+    ["Communities", c.communities || 0],
+    ["Lists", c.lists || 0],
+    ["Posts", c.posts || 0],
+    ["Articles", c.articles || 0],
+    ["Interactions", c.interactions || 0],
+    ["Skipped (already synced / disabled)", c.skipped || 0],
+    ["Total writes planned", c.totalWrites || 0],
+  ];
+  $("prodSyncSummary").innerHTML = rows
+    .map(([label, val]) => `<div class="plan-cell"><span>${esc(label)}</span><strong>${esc(val)}</strong></div>`)
+    .join("");
+  const note = $("prodSyncCapNote");
+  if (plan.willHitCap) {
+    note.textContent = `Per-run write cap (${plan.maxWrites}) will stop cleanly after ${plan.plannedWrites} of ${c.totalWrites} writes. Re-run or raise the cap for the remaining rows.`;
+    note.classList.remove("hidden");
+  } else {
+    note.classList.add("hidden");
+  }
+  state.pendingProdSync = { opts, planToken: plan.token };
+  $("prodSyncDialog").showModal();
+}
+
+async function runSync(dryRun) {
+  const opts = collectSyncOptions(dryRun);
+  if (!dryRun && state.data?.activeEnv === "prod") {
+    try {
+      const plan = await api("/api/excel/sync/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(opts),
+      });
+      showProdSyncDialog(plan, opts);
+    } catch (e) {
+      showToast(e.message, true);
+    }
+    return;
+  }
+  await executeSync(opts);
+}
+
+$("btnConfirmProdSync").addEventListener("click", async () => {
+  const pending = state.pendingProdSync;
+  state.pendingProdSync = null;
+  if ($("prodSyncDialog").open) $("prodSyncDialog").close();
+  if (!pending) return;
+  await executeSync({ ...pending.opts, planToken: pending.planToken });
+});
+
+$("btnCancelProdSync").addEventListener("click", () => {
+  state.pendingProdSync = null;
+  if ($("prodSyncDialog").open) $("prodSyncDialog").close();
+});
+
+$("prodSyncDialog").addEventListener("cancel", () => {
+  state.pendingProdSync = null;
+});
 
 $("btnSyncCancel").addEventListener("click", async () => {
   try {

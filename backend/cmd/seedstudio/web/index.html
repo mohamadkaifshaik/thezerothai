@@ -31,6 +31,14 @@
     <button id="btnConfirmProd" class="btn btn-danger">Unlock Prod Writes</button>
   </div>
 
+  <div id="prodUnlockedBanner" class="prod-unlocked-banner hidden" role="alert">
+    <div class="prod-unlocked-text">
+      <strong>PRODUCTION UNLOCKED — LIVE WRITES ENABLED:</strong>
+      Actions in every tab write directly to <code id="prodUnlockedId"></code>.
+    </div>
+    <button id="btnLockProd" type="button" class="btn btn-lock-prod">Lock Prod</button>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <nav class="tabs">
@@ -105,6 +113,16 @@
           <label><input type="checkbox" id="chkArticles" checked /> Articles</label>
           <label><input type="checkbox" id="chkInteractions" checked /> Interactions</label>
           <label title="Off: accounts that already exist keep the bio, location, website and avatar set in the app."><input type="checkbox" id="chkOverwriteProfiles" /> Overwrite profiles of existing accounts</label>
+        </div>
+        <div class="cap-row">
+          <div class="cap-field">
+            <label for="syncMaxWrites">Per-run write cap (default 50; skipped rows do not count):</label>
+            <input id="syncMaxWrites" type="number" min="1" value="50" />
+          </div>
+          <div id="syncCapConfirmRow" class="cap-field hidden">
+            <label for="syncMaxWritesConfirm">Type <strong id="syncCapConfirmTarget">50</strong> to confirm raising the cap:</label>
+            <input id="syncMaxWritesConfirm" type="text" autocomplete="off" placeholder="Type new cap number" />
+          </div>
         </div>
         <div class="btn-group" style="margin-top: 14px;">
           <button id="btnDryRun" class="btn btn-secondary">Dry Run Preview</button>
@@ -334,6 +352,17 @@
         <button id="btnPasswordCancel" class="btn btn-ghost" type="button">Cancel</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="prodSyncDialog" class="signin-dialog prod-sync-dialog">
+    <h3>Confirm Production Sync (<code id="prodSyncProjectId"></code>)</h3>
+    <p>Dry-run summary of writes that will run against live production:</p>
+    <div id="prodSyncSummary" class="plan-grid"></div>
+    <p id="prodSyncCapNote" class="plan-note hidden"></p>
+    <div class="btn-group" style="margin-top: 14px;">
+      <button id="btnConfirmProdSync" class="btn btn-danger" type="button">Confirm &amp; Write to Production</button>
+      <button id="btnCancelProdSync" class="btn btn-ghost" type="button">Cancel</button>
+    </div>
   </dialog>
 
   <script src="/app.js"></script>

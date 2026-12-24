@@ -225,6 +225,10 @@ type QueueItem struct {
 	InteractData *InteractionRow `json:"interactData,omitempty"`
 }
 
+// DefaultMaxWrites caps how many non-skipped writes a single SyncWorkbook run may perform unless
+// the operator explicitly raises the cap and types the new number as confirmation.
+const DefaultMaxWrites = 50
+
 // SyncOptions selects which Excel tabs to sync in a run.
 type SyncOptions struct {
 	Accounts     bool `json:"accounts"`
@@ -238,6 +242,36 @@ type SyncOptions struct {
 	OverwriteProfiles bool   `json:"overwriteProfiles,omitempty"`
 	MediaRootDir      string `json:"mediaRootDir,omitempty"`
 	DryRun            bool   `json:"dryRun,omitempty"`
+	// MaxWrites caps non-skipped writes in one run (defaults to DefaultMaxWrites = 50).
+	// Raising it above DefaultMaxWrites requires typing the new cap in MaxWritesConfirm.
+	MaxWrites        int    `json:"maxWrites,omitempty"`
+	MaxWritesConfirm string `json:"maxWritesConfirm,omitempty"`
+	// PlanToken is the single-use confirmation token issued by POST /api/excel/sync/plan and required for real prod syncs.
+	PlanToken string `json:"planToken,omitempty"`
+}
+
+// SyncPlanCounts summarizes how many writes each tab would perform on the next sync run.
+type SyncPlanCounts struct {
+	Accounts     int `json:"accounts"`
+	Communities  int `json:"communities"`
+	Lists        int `json:"lists"`
+	Posts        int `json:"posts"`
+	Articles     int `json:"articles"`
+	Interactions int `json:"interactions"`
+	Skipped      int `json:"skipped"`
+	TotalWrites  int `json:"totalWrites"`
+}
+
+// SyncPlan is the dry-run summary returned by POST /api/excel/sync/plan before confirming a real prod sync.
+type SyncPlan struct {
+	Token            string         `json:"token"`
+	Env              EnvName        `json:"env"`
+	ProjectID        string         `json:"projectId"`
+	Counts           SyncPlanCounts `json:"counts"`
+	MaxWrites        int            `json:"maxWrites"`
+	DefaultMaxWrites int            `json:"defaultMaxWrites"`
+	WillHitCap       bool           `json:"willHitCap"`
+	PlannedWrites    int            `json:"plannedWrites"`
 }
 
 // SyncEvent is streamed to the dashboard during a sync run.

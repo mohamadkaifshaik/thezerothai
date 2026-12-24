@@ -85,6 +85,101 @@ func (r *Runner) pace(prof EnvProfile) {
 	}
 }
 
+func (r *Runner) postRowSkipReason(env EnvName, p *PostRow) string {
+	if p.Status == "published" || p.Status == "already published" || p.Status == "scheduled" || p.Status == "already scheduled" || p.Status == "queued" {
+		return "already " + strings.TrimPrefix(p.Status, "already ")
+	}
+	if p.RowID != "" {
+		if existingID := r.vault.GetPostID(env, p.RowID); existingID != "" {
+			return fmt.Sprintf("already published (post %s)", existingID)
+		}
+		if existingSchedID := r.vault.GetScheduledPostID(env, p.RowID); existingSchedID != "" {
+			return fmt.Sprintf("already scheduled (scheduled %s)", existingSchedID)
+		}
+	}
+	return ""
+}
+
+func (r *Runner) articleRowSkipReason(env EnvName, a *ArticleRow) string {
+	if a.Status == "published" || a.Status == "already published" || a.Status == "queued" {
+		return "already " + strings.TrimPrefix(a.Status, "already ")
+	}
+	if a.RowID != "" {
+		if existingArtID := r.vault.GetArticleID(env, a.RowID); existingArtID != "" {
+			return fmt.Sprintf("already published (article %s)", existingArtID)
+		}
+	}
+	return ""
+}
+
+// PlanSync computes a dry-run summary of what SyncWorkbook would create or write in prof for wb + opts.
+// It uses the same skip rules as SyncWorkbook so the prod confirmation modal reflects the exact work queued.
+func (r *Runner) PlanSync(prof EnvProfile, wb *Workbook, opts SyncOptions) SyncPlan {
+	maxWrites := opts.MaxWrites
+	if maxWrites <= 0 {
+		maxWrites = DefaultMaxWrites
+	}
+	var c SyncPlanCounts
+	if opts.Accounts {
+		for i := range wb.Accounts {
+			if !wb.Accounts[i].Enabled {
+				c.Skipped++
+				continue
+			}
+			c.Accounts++
+		}
+	}
+	if opts.Communities {
+		c.Communities = len(wb.Communities)
+	}
+	if opts.Lists {
+		c.Lists = len(wb.Lists)
+	}
+	if opts.Posts {
+		for i := range wb.Posts {
+			if r.postRowSkipReason(prof.Name, &wb.Posts[i]) != "" {
+				c.Skipped++
+				continue
+			}
+			c.Posts++
+		}
+	}
+	if opts.Articles {
+		for i := range wb.Articles {
+			if r.articleRowSkipReason(prof.Name, &wb.Articles[i]) != "" {
+				c.Skipped++
+				continue
+			}
+			c.Articles++
+		}
+	}
+	if opts.Interactions {
+		for i := range wb.Interactions {
+			if wb.Interactions[i].Status == "done" || wb.Interactions[i].Status == "queued" {
+				c.Skipped++
+				continue
+			}
+			c.Interactions++
+		}
+	}
+	c.TotalWrites = c.Accounts + c.Communities + c.Lists + c.Posts + c.Articles + c.Interactions
+	planned := c.TotalWrites
+	willHitCap := false
+	if planned > maxWrites {
+		planned = maxWrites
+		willHitCap = true
+	}
+	return SyncPlan{
+		Env:              prof.Name,
+		ProjectID:        prof.ProjectID,
+		Counts:           c,
+		MaxWrites:        maxWrites,
+		DefaultMaxWrites: DefaultMaxWrites,
+		WillHitCap:       willHitCap,
+		PlannedWrites:    planned,
+	}
+}
+
 // SyncWorkbook runs the selected tabs of a parsed Workbook against prof: the profile the caller checked the prod lock
 // on, so switching environments while it runs never moves it.
 func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook, opts SyncOptions, emit func(SyncEvent)) {
@@ -105,6 +200,19 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 		_, _, mediaRoot = r.vault.Profiles()
 	}
 
+	maxWrites := opts.MaxWrites
+	if maxWrites <= 0 {
+		maxWrites = DefaultMaxWrites
+	}
+	writes := 0
+	hitCap := func(sheet, key string) bool {
+		if opts.DryRun || writes < maxWrites {
+			return false
+		}
+		logEvt(sheet, key, "info", fmt.Sprintf("reached per-run write cap (%d writes); stopping cleanly — re-run or raise the cap to continue remaining rows", maxWrites))
+		return true
+	}
+
 	// 1. Accounts
 	if opts.Accounts {
 		for i := range wb.Accounts {
@@ -118,6 +226,13 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetAccounts, a.AccountKey, "info", fmt.Sprintf("would provision @%s (%s)", a.Handle, a.Email))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetAccounts, a.AccountKey) {
+				return
+			}
+			writes++
 			if kept, err := r.syncAccount(ctx, prof, a, mediaRoot, opts.OverwriteProfiles); err != nil {
 				a.Status = "error"
 				a.LastError = err.Error()
@@ -143,6 +258,13 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetCommunities, c.CommunityKey, "info", fmt.Sprintf("would sync community %q (owner=%s)", c.Name, c.OwnerKey))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetCommunities, c.CommunityKey) {
+				return
+			}
+			writes++
 			if err := r.syncCommunity(ctx, prof, c, mediaRoot); err != nil {
 				c.Status = "error"
 				c.LastError = err.Error()
@@ -164,6 +286,13 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetLists, l.ListKey, "info", fmt.Sprintf("would sync list %q (%d members)", l.Name, len(l.MemberKeys)))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetLists, l.ListKey) {
+				return
+			}
+			writes++
 			if err := r.syncList(ctx, prof, l); err != nil {
 				l.Status = "error"
 				l.LastError = err.Error()
@@ -209,8 +338,15 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetPosts, p.RowID, "info", fmt.Sprintf("would process %s post by %s (mode=%s)", p.PostType, p.AccountKey, p.Mode))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetPosts, p.RowID) {
+				return
+			}
 			status, msg, err := r.syncPost(ctx, prof, p, mediaRoot)
 			if err != nil {
+				writes++
 				p.Status = "error"
 				p.LastError = err.Error()
 				logEvt(sheetPosts, p.RowID, "error", err.Error())
@@ -220,6 +356,8 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				evtStatus := status
 				if status == "already published" || status == "already scheduled" {
 					evtStatus = "skipped"
+				} else {
+					writes++
 				}
 				logEvt(sheetPosts, p.RowID, evtStatus, msg)
 			}
@@ -253,8 +391,15 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetArticles, a.RowID, "info", fmt.Sprintf("would publish article %q by %s", a.Title, a.AccountKey))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetArticles, a.RowID) {
+				return
+			}
 			status, msg, err := r.syncArticle(ctx, prof, a, mediaRoot)
 			if err != nil {
+				writes++
 				a.Status = "error"
 				a.LastError = err.Error()
 				logEvt(sheetArticles, a.RowID, "error", err.Error())
@@ -264,6 +409,8 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				evtStatus := status
 				if status == "already published" {
 					evtStatus = "skipped"
+				} else {
+					writes++
 				}
 				logEvt(sheetArticles, a.RowID, evtStatus, msg)
 			}
@@ -283,6 +430,13 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetInteractions, in.RowID, "info", fmt.Sprintf("would run %s by %s -> %s", in.Action, in.ActorKey, in.TargetKeyOrID))
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
+			if hitCap(sheetInteractions, in.RowID) {
+				return
+			}
+			writes++
 			if in.DelayMins > 0 {
 				due := time.Now().UTC().Add(time.Duration(in.DelayMins) * time.Minute)
 				cp := *in
