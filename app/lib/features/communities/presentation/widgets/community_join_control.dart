@@ -68,6 +68,7 @@ class CommunityJoinControl extends StatelessWidget {
           // dz.css `.btn.navy.sm` (R10).
           child: AppPillButton(
             label: request ? 'Request' : 'Join',
+            icon: request ? Icons.lock_outline : null,
             compact: true,
             variant: AppButtonVariant.navy,
             onPressed: enabled ? onJoin : null,

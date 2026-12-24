@@ -239,6 +239,10 @@ class TimelineRepository {
     return _store.read(feed);
   }
 
+  /// The newest post this device has shown of each community, by community id.
+  Future<Map<String, String>> newestCommunityPosts() =>
+      _store.newestCommunityPosts();
+
   /// The session whose stale feeds were evicted, and the feeds trimmed in a
   /// session (see [cached]).
   int? _evictedIn;

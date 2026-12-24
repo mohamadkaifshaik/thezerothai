@@ -267,7 +267,7 @@ void main() {
         expect(find.text('Everyone'), findsNWidgets(2), reason: 'pill + row');
         expect(find.text('My Communities'), findsOneWidget);
         expect(find.text('Nets Twitter'), findsOneWidget);
-        expect(find.text('6500 members'), findsOneWidget);
+        expect(find.text('6.5K members'), findsOneWidget);
         expect(find.text('1 member'), findsOneWidget);
       },
     );
@@ -411,7 +411,7 @@ void main() {
       expect(find.text('Choose audience'), findsOneWidget);
       for (final label in [
         'Everyone',
-        'Nets Twitter, 6500 members',
+        'Nets Twitter, 6.5K members',
         'Gardeners, 1 member',
       ]) {
         final node = tester.getSemantics(find.bySemanticsLabel(label).last);

@@ -4,7 +4,6 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -17,7 +16,7 @@ import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart'
-    show showExploreTab;
+    show showDirectory;
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
@@ -101,23 +100,10 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Communities'), findsOneWidget);
-      final phone = env.size.width < AppBreakpoints.mobile;
-      expect(
-        find.text(phone ? 'MY COMMUNITIES' : 'My communities'),
-        findsOneWidget,
-      );
-      expect(find.text(phone ? 'EXPLORE' : 'Explore'), findsOneWidget);
+      expect(find.text('Yours'), findsOneWidget);
       expect(find.text('1 member'), findsOneWidget);
-      if (!phone) {
-        expect(find.text('Owner'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel(
-            RegExp(r'^Mine, 1 member, Owner\nJoined Mine$'),
-          ),
-          findsOneWidget,
-        );
-      }
-      await showExploreTab(tester);
+      expect(find.bySemanticsLabel('Mine, 1 member'), findsOneWidget);
+      await showDirectory(tester);
       expectNoOverflow(tester);
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Banned'), findsOneWidget);
@@ -152,7 +138,7 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('phone category asks the server; search filters the loaded '
+  testWidgets('a topic asks the server; search filters the loaded '
       'communities', (tester) async {
     stubMine([_community(1, name: 'Chess club')]);
     stubDirectory([
@@ -179,7 +165,6 @@ void main() {
     expect(find.text('Bengaluru Runners'), findsOneWidget);
     expect(find.text('Flutter India'), findsOneWidget);
 
-    // The sort pills come first in the row: scroll it to the topic.
     await tester.ensureVisible(find.text('Tech'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tech'));
@@ -192,19 +177,18 @@ void main() {
     await tester.pumpAndSettle();
     final search = find.byType(TextField);
     expect(tester.testTextInput.isVisible, isTrue);
-    await tester.enterText(search, 'runners');
+    await tester.enterText(search, 'chess');
     await tester.pumpAndSettle();
     expect(find.text('Flutter India'), findsNothing);
-
+    expect(find.text('Chess club'), findsOneWidget);
+    await tester.tap(find.byUiTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
     await tester.ensureVisible(find.text('For you'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('For you'));
     await tester.pumpAndSettle();
-    expect(find.text('Chess club'), findsNothing);
     expect(find.text('Bengaluru Runners'), findsOneWidget);
-    await tester.tap(find.byUiTooltip('Close search'));
-    await tester.pumpAndSettle();
-    expect(search, findsNothing);
     expect(find.text('Chess club'), findsOneWidget);
     expect(find.text('Flutter India'), findsOneWidget);
 
@@ -221,25 +205,22 @@ void main() {
     stubMine([]);
     stubDirectory([]);
     await open(tester);
-    expect(find.byType(CreateCommunityCard), findsNothing);
+    expect(find.text('Create'), findsNothing);
   });
 
   testWidgets('can_create true: the Create entry shows', (tester) async {
     stubMine([], canCreate: true);
     stubDirectory([]);
     await open(tester);
-    expect(find.byType(CreateCommunityCard), findsOneWidget);
+    expect(find.text('Create'), findsOneWidget);
   });
 
   testWidgets('empty sections show a sentence each', (tester) async {
     stubMine([]);
     stubDirectory([]);
     await open(tester);
-    expect(
-      find.textContaining("haven't joined any Communities"),
-      findsOneWidget,
-    );
-    await showExploreTab(tester);
+    expect(find.text(kNoCommunitiesJoined), findsOneWidget);
+    await showDirectory(tester);
     expect(find.text('No Communities to explore yet.'), findsOneWidget);
   });
 
@@ -270,10 +251,6 @@ void main() {
     );
     await tester.pump();
     expect(find.bySemanticsLabel('Loading your Communities'), findsOneWidget);
-    // The default test view is wide, so switch tabs without settling the
-    // skeleton animations.
-    await tester.tap(find.text('Explore'));
-    await tester.pump();
     expect(
       find.bySemanticsLabel('Loading Communities to explore'),
       findsOneWidget,
@@ -301,7 +278,7 @@ void main() {
     await open(tester);
 
     expect(find.text('Mine'), findsOneWidget);
-    await showExploreTab(tester);
+    await showDirectory(tester);
     expect(find.text('Found'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
@@ -321,7 +298,7 @@ void main() {
       ),
     ).thenAnswer((_) => answer.future);
     await open(tester);
-    await showExploreTab(tester);
+    await showDirectory(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pump();
@@ -347,7 +324,7 @@ void main() {
       (_) async => _community(2, role: pb.CommunityRole.COMMUNITY_ROLE_MEMBER),
     );
     await open(tester);
-    await showExploreTab(tester);
+    await showDirectory(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();
@@ -365,7 +342,7 @@ void main() {
       ),
     ).thenThrow(CommunityForbiddenException(CommunityForbiddenReason.banned));
     await open(tester);
-    await showExploreTab(tester);
+    await showDirectory(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();
@@ -414,22 +391,15 @@ void main() {
       useScaffold: false,
     );
 
-    Future<void> type(
-      WidgetTester tester,
-      String text, {
-      bool phone = true,
-    }) async {
-      if (phone) {
-        await tester.tap(find.byUiTooltip('Search communities'));
-        await tester.pumpAndSettle();
-      }
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.tap(find.byUiTooltip('Search communities'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), text);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
     }
 
     for (final size in const [Size(360, 800), Size(1200, 900)]) {
-      final phone = size.width < AppBreakpoints.mobile;
       testWidgets(
         'finds a community outside the loaded rows (${size.width} dp)',
         (tester) async {
@@ -440,12 +410,10 @@ void main() {
             _community(7, name: 'Chess masters'),
           ]);
           await openWith(tester, features: {'search_lists'}, size: size);
-          if (!phone) await showExploreTab(tester);
-          await type(tester, 'ches', phone: phone);
+          await type(tester, 'ches');
 
           expect(find.text('Chess club'), findsOneWidget);
           expect(find.text('Chess masters'), findsOneWidget);
-          expect(find.text('MORE COMMUNITIES'), findsOneWidget);
           expect(find.text('2 Communities match "ches"'), findsOneWidget);
           expectNoOverflow(tester);
         },
@@ -507,7 +475,7 @@ void main() {
     });
   });
 
-  testWidgets('Top and New switch the directory order', (tester) async {
+  testWidgets('the sort menu switches the directory order', (tester) async {
     stubMine(const []);
     stubDirectory([_community(1, name: 'Biggest')]);
     when(
@@ -522,11 +490,15 @@ void main() {
     );
     await open(tester);
     expect(find.text('Biggest'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('sort-newest')));
+    await tester.tap(find.byTooltip('Sort Communities'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Newest first'));
     await tester.pumpAndSettle();
     expect(find.text('Newest'), findsOneWidget);
     expect(find.text('Biggest'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('sort-top')));
+    await tester.tap(find.byTooltip('Sort Communities'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Most members first'));
     await tester.pumpAndSettle();
     expect(find.text('Biggest'), findsOneWidget);
   });
@@ -557,7 +529,7 @@ void main() {
           CommunitiesPage(communities: [_community(2, name: 'Second page')]),
     );
     await open(tester, env: env);
-    await showExploreTab(tester);
+    await showDirectory(tester);
     final more = find.byKey(const ValueKey('communities-show-more'));
     await tester.scrollUntilVisible(
       more,

@@ -2,18 +2,14 @@ import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_header.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -61,7 +57,7 @@ void main() {
         final rig = CommunitiesTabletRig();
         rig.server.directory = _directoryOf(50);
         await rig.pump(tester, width: w);
-        await showExploreTab(tester);
+        await showDirectory(tester);
         await openCommunitiesSearch(tester);
         await tester.enterText(_field(_communitiesHint), 'zzz');
         await tester.pumpAndSettle();
@@ -77,7 +73,7 @@ void main() {
       final rig = CommunitiesTabletRig();
       rig.server.directory = _directoryOf(49);
       await rig.pump(tester, width: 360);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'zzz');
       await tester.pumpAndSettle();
@@ -248,7 +244,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 360);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'club');
       await tester.pumpAndSettle();
@@ -260,56 +256,6 @@ void main() {
       expect(find.text('1 Community matches "book"'), findsOneWidget);
       handle.dispose();
     });
-  });
-
-  group('9. a match in the other tab', () {
-    testWidgets('744: none in My communities, one in Explore: "See 1 in '
-        'Explore" (48 dp) switches tabs', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 744);
-      await tester.enterText(_field(_communitiesHint), 'book');
-      await tester.pumpAndSettle();
-      final see = find.text('See 1 in Explore');
-      expect(see, findsOneWidget);
-      expect(
-        tester
-            .getSize(
-              find.ancestor(of: see, matching: find.byType(AppPillButton)),
-            )
-            .height,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
-      await tester.tap(see);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('explore-78')), findsOneWidget);
-    });
-
-    testWidgets('no button when the other tab has none either', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 744);
-      await tester.enterText(_field(_communitiesHint), 'zzz');
-      await tester.pumpAndSettle();
-      expect(find.textContaining('See '), findsNothing);
-    });
-  });
-
-  group('10. one empty-My-communities sentence in every layout', () {
-    for (final w in <double>[360, 744, 1024, 1200]) {
-      testWidgets('$w', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.directory = _directoryOf(2);
-        await rig.pump(tester, width: w);
-        expect(
-          inCommunitiesPage(
-            find.text(
-              "You haven't joined any Communities yet. Join one from "
-              'Explore to see its posts.',
-            ),
-          ),
-          findsOneWidget,
-        );
-      });
-    }
   });
 
   group('11. the description in the Community header', () {
@@ -396,38 +342,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_field(_membersHint), findsNothing);
       expect(inCommunitiesPage(find.text('Member 1')), findsOneWidget);
-    });
-
-    testWidgets('14. at 320 x1.0 a row whose name would get under 140 dp '
-        'stacks its pill under the name', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 320);
-      await showExploreTab(tester);
-      final row = find.byKey(const ValueKey('explore-78'));
-      final name = tester.getRect(
-        find.descendant(of: row, matching: find.text('Book club')),
-      );
-      final join = tester.getRect(
-        find.descendant(of: row, matching: find.text('Join')),
-      );
-      expect(join.top, greaterThanOrEqualTo(name.bottom));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('14. at 744 x1.0 the pill stays beside a wide name', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 744);
-      await showExploreTab(tester);
-      final row = find.byKey(const ValueKey('explore-78'));
-      final name = tester.getRect(
-        find.descendant(of: row, matching: find.text('Book club')),
-      );
-      final join = tester.getRect(
-        find.descendant(of: row, matching: find.byType(CommunityJoinControl)),
-      );
-      expect(join.left, greaterThan(name.right));
     });
   });
 }

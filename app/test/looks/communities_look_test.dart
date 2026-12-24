@@ -1,5 +1,6 @@
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
-import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pbenum.dart';
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes/fake_beacons_server.dart';
@@ -12,6 +13,36 @@ import '../support/rigs/communities_tablet_rig.dart';
 
 const _community = '/communities/$kRigCommunityId';
 
+/// Three the viewer is in, with news, then some to join.
+List<Community> _directory() => [
+  for (final (id, name, members, posts, plans, category, joined, private)
+      in const [
+        (kRigCommunityId, 'Chess club', 3100, 6, 2, 'LEARNING', true, false),
+        ('81', 'Sunday Shuttlers', 412, 0, 4, 'SPORTS', true, false),
+        ('82', 'Bengaluru Film Photographers', 1900, 0, 0, 'ART', true, false),
+        ('83', 'Filter Coffee Society', 3100, 0, 4, 'FOOD', false, false),
+        ('84', 'Turf Football South', 860, 0, 1, 'SPORTS', false, false),
+        ('85', 'Flat 12 Board Games', 85, 0, 0, 'GAMING', false, true),
+        ('86', 'Lakeside Readers', 240, 0, 0, 'LEARNING', false, false),
+      ])
+    Community(
+      communityId: id,
+      name: name,
+      memberCount: Int64(members),
+      newPostCount: posts,
+      plansThisWeek: plans,
+      category: CommunityCategory.values.firstWhere(
+        (c) => c.name.endsWith('_$category'),
+      ),
+      viewerRole: joined
+          ? CommunityRole.COMMUNITY_ROLE_MEMBER
+          : CommunityRole.COMMUNITY_ROLE_NONE,
+      visibility: private
+          ? CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE
+          : CommunityVisibility.COMMUNITY_VISIBILITY_PUBLIC,
+    ),
+];
+
 void main() {
   setUpAll(loadScreenFonts);
 
@@ -21,8 +52,10 @@ void main() {
     String location = '/communities',
     CommunityRole role = CommunityRole.COMMUNITY_ROLE_MEMBER,
     bool plans = false,
+    List<Community>? directory,
   }) async {
     final rig = CommunitiesTabletRig()..server.viewerRole = role;
+    if (directory != null) rig.server.directory = directory;
     if (plans) {
       rig.beacons = FakeBeaconsServer()
         ..byCommunity[kRigCommunityId] = [
@@ -54,7 +87,11 @@ void main() {
     );
   }
 
-  pictureScreen('communities', open, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen(
+    'communities',
+    (tester, look) => open(tester, look, plans: true, directory: _directory()),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
   pictureScreen(
     'community',
     (tester, look) => open(tester, look, location: _community, plans: true),

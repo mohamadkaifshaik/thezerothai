@@ -10,12 +10,12 @@ import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_list_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
+import '../../../communities/domain/community_look.dart';
 import '../../../communities/presentation/widgets/community_avatar.dart';
 import '../../data/home_tabs_repository.dart';
 import '../../data/lists_repository.dart';
@@ -175,15 +175,13 @@ class _PinToHomeSheetState extends State<_PinToHomeSheet> {
             key: ValueKey(community.communityId),
             leading: CommunityAvatar(
               url: community.avatarThumbUrl,
+              scene: communityScene(community),
               size: AppListsLayout.tileSize,
               maxDecodePx: 96,
             ),
             title: community.name,
             titleMaxLines: 2,
-            subtitle:
-                'Community, '
-                '${formatCompactCount(community.memberCount.toInt())} '
-                '${community.memberCount.toInt() == 1 ? 'member' : 'members'}',
+            subtitle: 'Community, ${communityMembersText(community)}',
             onTap: () => _choose(
               HomeTabKind.community,
               community.communityId,

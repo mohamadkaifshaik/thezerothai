@@ -777,6 +777,9 @@ class MainShell extends StatelessWidget {
                     if (context.read<PlansSession?>() case final session?)
                       UpcomingPlansCard(session: session),
                 ],
+                // Beside Communities the plans of the viewer's own.
+                if (sidePaneLocation == AppRouter.communitiesPath)
+                  const ContextPaneSlot(location: AppRouter.communitiesPath),
                 if (postPage && !tabletLayout)
                   ContextPaneSlot(location: sidePaneLocation),
                 // The desktop "Happening nearby" hero, on top of the column on
@@ -831,6 +834,7 @@ class MainShell extends StatelessWidget {
                     !otherProfile &&
                     sidePaneLocation != AppRouter.searchRoute &&
                     sidePaneLocation != AppRouter.listsPath &&
+                    sidePaneLocation != AppRouter.communitiesPath &&
                     !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard.beside(),
@@ -918,6 +922,7 @@ bool _tabletSideColumn(String location) =>
     location == AppRouter.searchRoute ||
     location == AppRouter.listsPath ||
     _isListPage(location) ||
+    location == AppRouter.communitiesPath ||
     location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);

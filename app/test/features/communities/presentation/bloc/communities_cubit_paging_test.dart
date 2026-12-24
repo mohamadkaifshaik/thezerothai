@@ -71,6 +71,35 @@ void main() {
     ).called(1);
   });
 
+  test(
+    'the viewer\'s own are not listed again; one joined here stays',
+    () async {
+      stubPage(
+        rows: [
+          _c(1)..viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
+          _c(2),
+        ],
+        next: 't1',
+      );
+      when(
+        () => repo.joinCommunity(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          communityId: 'c2',
+        ),
+      ).thenAnswer(
+        (_) async => _c(2)..viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+      );
+      final cubit = CommunitiesCubit(repository: repo);
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(cubit.state.directory.map((c) => c.communityId), ['c2']);
+
+      await cubit.join(cubit.state.directory.single);
+      expect(cubit.state.directory.map((c) => c.communityId), ['c2']);
+      expect(cubit.state.mine.map((c) => c.communityId), ['c2']);
+    },
+  );
+
   test('a failed Show more keeps the list and its token', () async {
     stubPage(rows: [_c(1)], next: 't1');
     when(

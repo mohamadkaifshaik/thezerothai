@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/router/app_router.dart';
-import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
@@ -293,7 +292,6 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
   Widget build(BuildContext context) {
     final cubit = _cubit;
     if (cubit == null) return _noQuery('Communities');
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     return BlocBuilder<SearchCommunitiesCubit, SearchCommunitiesState>(
       bloc: cubit,
       builder: (context, state) {
@@ -349,8 +347,6 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
                             'search-community-${community.communityId}',
                           ),
                           community: community,
-                          card: true,
-                          wide: wide,
                           onTap: () => context.push(
                             AppRouter.communityPath(community.communityId),
                           ),
