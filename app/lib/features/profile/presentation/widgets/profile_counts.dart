@@ -1,115 +1,76 @@
 part of 'profile_header.dart';
 
-class _CountsRow extends StatelessWidget {
-  const _CountsRow({
+/// Followers and following, which open their lists, and the plans hosted,
+/// once there is one.
+class _ProfileCounts extends StatelessWidget {
+  const _ProfileCounts({
     required this.profile,
-    required this.showPostsCount,
-    this.interactive = true,
+    required this.plansHosted,
+    required this.interactive,
   });
 
   final identity.Profile profile;
-  final bool showPostsCount;
-
-  /// False: the counts read the same but open nothing (a preview).
+  final int plansHosted;
   final bool interactive;
 
   @override
   Widget build(BuildContext context) {
+    VoidCallback? open(String path) => interactive
+        ? () => context.push(
+            path,
+            extra: GraphListExtra(
+              userId: profile.userId,
+              displayName: profile.displayName,
+              verified: profile.verified,
+              subscriptionVerified: profile.subscriptionVerified,
+            ),
+          )
+        : null;
+    final followers = profile.followersCount.toInt();
     return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.lg,
+      spacing: AppProfileLayout.countsGap,
       children: [
-        if (showPostsCount) _PostsCount(count: profile.postsCount),
-        _CountLink(
+        _Count(
+          key: const ValueKey('profile-stat-followers'),
+          count: followers,
+          label: followers == 1 ? 'follower' : 'followers',
+          onTap: open(AppRouter.followersPath(profile.handle)),
+        ),
+        _Count(
+          key: const ValueKey('profile-stat-following'),
           count: profile.followingCount.toInt(),
-          label: 'Following',
-          onTap: interactive
-              ? () => context.push(
-                  AppRouter.followingPath(profile.handle),
-                  extra: GraphListExtra(
-                    userId: profile.userId,
-                    displayName: profile.displayName,
-                    verified: profile.verified,
-                    subscriptionVerified: profile.subscriptionVerified,
-                  ),
-                )
-              : null,
+          label: 'following',
+          onTap: open(AppRouter.followingPath(profile.handle)),
         ),
-        _CountLink(
-          count: profile.followersCount.toInt(),
-          label: 'Followers',
-          onTap: interactive
-              ? () => context.push(
-                  AppRouter.followersPath(profile.handle),
-                  extra: GraphListExtra(
-                    userId: profile.userId,
-                    displayName: profile.displayName,
-                    verified: profile.verified,
-                    subscriptionVerified: profile.subscriptionVerified,
-                  ),
-                )
-              : null,
-        ),
+        if (plansHosted > 0)
+          _Count(
+            key: const ValueKey('profile-stat-hosted'),
+            count: plansHosted,
+            label: plansHosted == 1 ? 'plan hosted' : 'plans hosted',
+          ),
       ],
     );
   }
 }
 
-/// "12 Posts" (display only: the Posts tab below is the way in).
-class _PostsCount extends StatelessWidget {
-  const _PostsCount({required this.count});
-
-  final Int64 count;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = count == Int64.ONE ? 'Post' : 'Posts';
-    return Semantics(
-      label: '$count $label',
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          widthFactor: 1,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '$count ',
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                TextSpan(text: label, style: _mutedLabel(context)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Count labels ("Posts", "Followers") read secondary to the bold number.
-TextStyle? _mutedLabel(BuildContext context) =>
-    Theme.of(context).textTheme.bodyLarge
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-
-class _CountLink extends StatelessWidget {
-  const _CountLink({
+/// A bold number and its muted label on one line, read once as "5 followers";
+/// a button when [onTap] is given.
+class _Count extends StatelessWidget {
+  const _Count({
+    super.key,
     required this.count,
     required this.label,
-    required this.onTap,
+    this.onTap,
   });
 
   final int count;
   final String label;
-
-  /// Null: the same look, but not a button (a preview).
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Semantics(
       button: onTap != null,
       label: '$count $label',
@@ -126,16 +87,24 @@ class _CountLink extends StatelessWidget {
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             widthFactor: 1,
+            heightFactor: 1,
             child: Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
-                    text: '$count ',
-                    style: Theme.of(context).textTheme.bodyLarge
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    // Short (1.2M); the spoken label has the whole number.
+                    text: formatCompactCount(count),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: colors.onSurface,
+                    ),
                   ),
-                  TextSpan(text: label, style: _mutedLabel(context)),
+                  TextSpan(text: ' $label'),
                 ],
+              ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: AppProfileLayout.countsSize,
+                color: colors.onSurfaceVariant,
               ),
             ),
           ),

@@ -19,9 +19,6 @@ enum AppTintTone {
 
   /// Amber label on a 14 % amber tint (something needs a look, not lost).
   warning,
-
-  /// Pearl label on a pearl tint, for a photo or the navy hero.
-  onDark,
 }
 
 /// A small full-round tinted label (dz.css `.badge`): 12 sp w700, tokens only.
@@ -77,7 +74,6 @@ class AppTintBadge extends StatelessWidget {
         colors.warning.withValues(alpha: _tintAlpha),
         colors.warning,
       ),
-      AppTintTone.onDark => (AppProfileLayout.onDarkFill, AppPalette.pearl),
       AppTintTone.neutral => (
         theme.colorScheme.surfaceContainerHigh,
         colors.secondaryOnRaised,

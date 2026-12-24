@@ -31,8 +31,8 @@ class ProfileSkeleton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const AppSkeletonBlock(
-                    width: AppSize.avatarProfileNarrow,
-                    height: AppSize.avatarProfileNarrow,
+                    width: AppProfileLayout.avatarPhone,
+                    height: AppProfileLayout.avatarPhone,
                     circle: true,
                   ),
                   const SizedBox(height: AppSpacing.md),

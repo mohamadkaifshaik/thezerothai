@@ -10,9 +10,10 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/profile/presentation/profile_screen.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/avatar_editor.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/edit_profile_preview.dart';
-import 'package:dzeroth/features/profile/presentation/widgets/profile_cover_band.dart';
+import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_media_strip.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
@@ -30,10 +31,10 @@ import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/profile_edit_fixtures.dart';
 import '../../../../support/helpers/profile_hero_finders.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
 
-/// The three looks of Profile (the navy hero of the dzeroth-mobile, tablet and
-/// desktop Profile mocks) over one set of data, actions and gates. The flag
+/// Profile on phone, tablet and desktop over one set of data, actions and gates. The flag
 /// modes and the pane rows live in `profile_tablet_test.dart`.
 
 const _phone = 390.0;
@@ -65,20 +66,15 @@ Future<void> _capture(WidgetTester tester, String name) async {
 /// The profile surfaces' flags plus the ones the other person's actions need.
 final _fullFlags = {...kProfileTabletFlags, 'messaging', 'lists', 'reports'};
 
-/// The navy hero (dz.css `.hero`).
-Finder get _hero => find.byKey(const ValueKey('profile-hero-background'));
+Finder get _header => find.byType(ProfileHeader);
 
-/// The hero's avatar: the first one on the page.
+/// The header's avatar: the first one on the page.
 double _avatarSize(WidgetTester tester) =>
     tester.getSize(inProfilePage(find.byType(AppAvatar)).first).width;
 
-/// [finder] inside the hero (the desktop side column has Follow buttons too).
-Finder _inHero(Finder finder) => find.descendant(of: _hero, matching: finder);
-
-Finder _statLabel(String label) => find.descendant(
-  of: _hero,
-  matching: find.bySemanticsLabel(RegExp('^\\d+ $label\$')),
-);
+/// [finder] inside the header (the desktop side column has Follow buttons too).
+Finder _inHeader(Finder finder) =>
+    find.descendant(of: _header, matching: finder);
 
 class _FakeShare implements NativeShare {
   @override
@@ -115,10 +111,9 @@ void main() {
   for (final MapEntry(key: look, value: width) in _looks.entries) {
     for (final brightness in Brightness.values) {
       group('$look (${width.toInt()}dp), ${brightness.name}: own profile', () {
-        testWidgets('the navy hero carries the mock rows in order', (
+        testWidgets('the header reads name, handle, bio, meta, counts', (
           tester,
         ) async {
-          final handle = tester.ensureSemantics();
           final rig = ProfileTabletRig();
           await rig.pump(
             tester,
@@ -127,132 +122,65 @@ void main() {
             brightness: brightness,
           );
 
-          expect(_hero, findsOneWidget);
-          // The phone band (design screen 6) puts the location in the meta
-          // line under the bio; the wide hero puts it under the handle.
-          final phone = width < 600;
           final tops = [
             for (final text in [
-              'DZEROTH',
               'Alice A',
               '@alice',
-              if (phone) 'Bio of Alice A.',
+              'Bio of Alice A.',
               'Mumbai, India',
-              if (!phone) 'Bio of Alice A.',
             ])
-              tester
-                  .getTopLeft(
-                    find.descendant(of: _hero, matching: find.text(text)),
-                  )
-                  .dy,
+              tester.getTopLeft(_inHeader(find.text(text))).dy,
+            tester.getTopLeft(heroStat('followers')).dy,
           ];
-          expect(tops.first, lessThan(tops[1]), reason: 'wordmark first');
-          expect(tops[1], lessThan(tops[2]), reason: 'name before handle');
-          expect(tops[2], lessThan(tops[3]), reason: 'handle before the rest');
-          if (phone) {
-            expect(tops[3], lessThan(tops[4]), reason: 'bio before location');
-          } else {
-            expect(tops[4], greaterThan(tops[1]), reason: 'bio under the name');
-          }
-
-          // Posts | Followers | Following, left to right.
-          // (The phone's counts wrap in the wide test font: row, then column.)
-          final order = [
-            for (final l in ['posts', 'followers', 'following'])
-              tester.getTopLeft(heroStat(l)),
-          ];
-          final reading = [...order]
-            ..sort((a, b) {
-              final rows = a.dy.compareTo(b.dy);
-              return rows != 0 ? rows : a.dx.compareTo(b.dx);
-            });
-          expect(reading, order);
-          expect(_statLabel('Posts'), findsOneWidget);
-
-          expect(
-            find.descendant(
-              of: _hero,
-              matching: find.widgetWithText(
-                phone ? AppPillButton : FilledButton,
-                'Edit profile',
-              ),
-            ),
-            findsOneWidget,
+          expect(tops, [...tops]..sort());
+          // Beside it, or under it in the tests' wide font on a phone.
+          final (followers, following) = (
+            tester.getTopLeft(heroStat('followers')),
+            tester.getTopLeft(heroStat('following')),
           );
           expect(
-            find.descendant(of: _hero, matching: find.byTooltip('Settings')),
+            following.dy > followers.dy || following.dx > followers.dx,
+            isTrue,
+          );
+          expect(
+            _inHeader(find.widgetWithText(AppPillButton, 'Edit profile')),
             findsOneWidget,
           );
-          handle.dispose();
-        });
-
-        testWidgets('the avatar image is ${width < 600 ? 56 : 88}dp', (
-          tester,
-        ) async {
-          final rig = ProfileTabletRig();
-          await rig.pump(
-            tester,
-            width: width,
-            flags: _fullFlags,
-            brightness: brightness,
-          );
-
+          expect(_inHeader(find.byUiTooltip('Settings')), findsOneWidget);
           expect(
             _avatarSize(tester),
-            width < 600 ? AppProfilePhone.avatar : AppProfileLayout.wideAvatar,
+            width < 600
+                ? AppProfileLayout.avatarPhone
+                : AppProfileLayout.avatarWide,
           );
         });
 
-        testWidgets('the hero is navy in both brightness modes (phone: the '
-            'page surface band)', (tester) async {
-          final rig = ProfileTabletRig();
-          await rig.pump(
-            tester,
-            width: width,
-            flags: _fullFlags,
-            brightness: brightness,
-          );
+        testWidgets(
+          'tabs follow the header, Posts selected, with a Pinned-free '
+          'feed',
+          (tester) async {
+            final rig = ProfileTabletRig();
+            await rig.pump(
+              tester,
+              width: width,
+              flags: _fullFlags,
+              brightness: brightness,
+            );
 
-          final name = tester.widget<Text>(
-            find.descendant(of: _hero, matching: find.text('Alice A')),
-          );
-          if (width < 600) {
-            final scheme = Theme.of(tester.element(_hero)).colorScheme;
-            expect(name.style?.color, scheme.onSurface);
-            expect(name.style?.fontSize, AppProfilePhone.nameSize);
-            expect(name.style?.fontWeight, FontWeight.w700);
-            final band =
-                tester.widget<DecoratedBox>(_hero).decoration as BoxDecoration;
-            expect(band.color, scheme.surface);
-            return;
-          }
-          expect(name.style?.color, AppPalette.pearl);
-          expect(name.style?.fontSize, AppProfileLayout.wideNameSize);
-        });
-
-        testWidgets('tabs follow the hero, Posts selected, with a Pinned-free '
-            'feed', (tester) async {
-          final rig = ProfileTabletRig();
-          await rig.pump(
-            tester,
-            width: width,
-            flags: _fullFlags,
-            brightness: brightness,
-          );
-
-          final bar = tester.widget<AppTabBar>(
-            inProfilePage(find.byType(AppTabBar)),
-          );
-          expect(
-            [for (final t in bar.tabs) t.label],
-            ['Posts', 'Reposts', 'Media', 'Articles'],
-          );
-          expect(bar.selectedIndex, 0);
-          expect(
-            tester.getTopLeft(find.byType(AppTabBar)).dy,
-            greaterThan(tester.getBottomLeft(_hero).dy - 1),
-          );
-        });
+            final bar = tester.widget<AppTabBar>(
+              inProfilePage(find.byType(AppTabBar)),
+            );
+            expect(
+              [for (final t in bar.tabs) t.label],
+              ['Posts', 'Reposts', 'Media', 'Articles'],
+            );
+            expect(bar.selectedIndex, 0);
+            expect(
+              tester.getTopLeft(find.byType(AppTabBar)).dy,
+              greaterThan(tester.getBottomLeft(_header).dy - 1),
+            );
+          },
+        );
       });
 
       group('$look (${width.toInt()}dp), ${brightness.name}: another '
@@ -273,76 +201,32 @@ void main() {
           return rig;
         }
 
-        testWidgets('Follow and Message in the button row, the menu up top, '
-            'no Edit profile and no Settings', (tester) async {
+        testWidgets('Message then Follow beside the photo, the menu on the '
+            'drawing, no Edit profile and no Settings', (tester) async {
           await pumpOther(tester);
 
+          expect(_inHeader(find.text('Edit profile')), findsNothing);
+          expect(find.byUiTooltip('Settings'), findsNothing);
           expect(
-            find.descendant(of: _hero, matching: find.byType(IconButton)),
-            findsWidgets,
-          );
-          expect(
-            find.descendant(
-              of: _hero,
-              matching: find.byTooltip('Message @$kRigOtherHandle'),
-            ),
+            _inHeader(find.bySemanticsLabel('More options')),
             findsOneWidget,
           );
+          final message = _inHeader(
+            find.byTooltip('Message @$kRigOtherHandle'),
+          );
+          expect(message, findsOneWidget);
+          expectMinTarget(tester, message, reason: 'Message');
+          final follow = _inHeader(find.widgetWithText(FollowPill, 'Follow'));
+          expect(tester.getSize(follow).height, 48);
+          expect(tester.widget<FollowPill>(follow).primary, isTrue);
           expect(
-            find.descendant(of: _hero, matching: find.text('Follow')),
-            findsOneWidget,
+            tester.getCenter(message).dx,
+            lessThan(tester.getCenter(follow).dx),
           );
-          expect(
-            find.descendant(of: _hero, matching: find.text('Edit profile')),
-            findsNothing,
-          );
-          expect(find.byTooltip('Settings'), findsNothing);
-          expect(
-            find.descendant(
-              of: _hero,
-              matching: find.bySemanticsLabel('More options'),
-            ),
-            findsOneWidget,
-          );
-          // Follow, then Message: two equal pills sharing the row (the pair
-          // of the own profile), the same height, each a 48dp target.
-          final message = _inHero(find.byTooltip('Message @$kRigOtherHandle'));
-          final messageButton = find.descendant(
-            of: message,
-            matching: find.byType(
-              width < AppBreakpoints.mobile ? AppPillButton : OutlinedButton,
-            ),
-          );
-          expect(messageButton, findsOneWidget);
-          expect(
-            find.descendant(of: message, matching: find.text('Message')),
-            findsOneWidget,
-          );
-          final messagePill = find.descendant(
-            of: messageButton,
-            matching: find.byType(Material),
-          );
-          final pill = find.descendant(
-            of: _inHero(find.byType(FollowPill)),
-            matching: find.byType(DecoratedBox),
-          );
-          expect(
-            tester.getSize(pill.first).height,
-            closeTo(tester.getSize(messagePill.first).height, 0.5),
-          );
-          expect(
-            tester.getSize(pill.first).width,
-            closeTo(tester.getSize(messagePill.first).width, 0.5),
-          );
-          expect(
-            tester.getCenter(_inHero(find.text('Follow'))).dx,
-            lessThan(tester.getCenter(message).dx),
-          );
-          expectMinTarget(tester, messageButton, reason: 'Message');
         });
 
-        testWidgets('the overflow menu opens in the light or dark theme of '
-            'the app, not the hero\'s', (tester) async {
+        testWidgets('the overflow menu holds Block, Mute, Lists and '
+            'Report', (tester) async {
           await pumpOther(tester);
 
           await tester.tap(find.bySemanticsLabel('More options'));
@@ -352,81 +236,76 @@ void main() {
           expect(find.text('Mute'), findsOneWidget);
           expect(find.text('Add or remove from Lists'), findsOneWidget);
           expect(find.text('Report @$kRigOtherHandle'), findsOneWidget);
-          // The menu opens in the app's theme, not the navy hero's.
-          expect(
-            Theme.of(tester.element(find.text('Block'))).brightness,
-            brightness,
-          );
         });
 
         testWidgets('Message off: Follow stays right-aligned', (tester) async {
           await pumpOther(tester, flags: {..._fullFlags}..remove('messaging'));
 
           expect(
-            _inHero(find.byTooltip('Message @$kRigOtherHandle')),
+            _inHeader(find.byTooltip('Message @$kRigOtherHandle')),
             findsNothing,
           );
-          final follow = _inHero(find.widgetWithText(FollowPill, 'Follow'));
+          final follow = _inHeader(find.widgetWithText(FollowPill, 'Follow'));
           expect(
             tester.getRect(follow).right,
-            greaterThanOrEqualTo(tester.getRect(_hero).right - 24),
+            greaterThanOrEqualTo(tester.getRect(_header).right - 24),
           );
         });
 
-        testWidgets('graph off: no Follow, the Message pill and the menu '
+        testWidgets('graph off: no Follow, Message and the menu '
             'stay', (tester) async {
           await pumpOther(tester, flags: {..._fullFlags}..remove('graph'));
 
-          expect(_inHero(find.text('Follow')), findsNothing);
+          expect(_inHeader(find.text('Follow')), findsNothing);
           expect(
-            _inHero(find.byTooltip('Message @$kRigOtherHandle')),
+            _inHeader(find.byTooltip('Message @$kRigOtherHandle')),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: _hero,
+              of: _header,
               matching: find.bySemanticsLabel('More options'),
             ),
             findsOneWidget,
           );
         });
 
-        testWidgets('blocked: the banner replaces the stats, the menu stays, '
+        testWidgets('blocked: the banner replaces the counts, the menu stays, '
             'Follow and Message go', (tester) async {
           final rig = ProfileTabletRig()..blocking = true;
           await pumpOther(tester, rig: rig);
 
           expect(
             find.descendant(
-              of: _hero,
+              of: _header,
               matching: find.text('You blocked @$kRigOtherHandle'),
             ),
             findsOneWidget,
           );
           expect(find.text('Unblock'), findsOneWidget);
-          expect(_statLabel('Followers'), findsNothing);
-          expect(_inHero(find.text('Follow')), findsNothing);
+          expect(heroStat('followers'), findsNothing);
+          expect(_inHeader(find.text('Follow')), findsNothing);
           expect(
-            _inHero(find.byTooltip('Message @$kRigOtherHandle')),
+            _inHeader(find.byTooltip('Message @$kRigOtherHandle')),
             findsNothing,
           );
           expect(
             find.descendant(
-              of: _hero,
+              of: _header,
               matching: find.bySemanticsLabel('More options'),
             ),
             findsOneWidget,
           );
         });
 
-        testWidgets('protected: the hero stays, the posts give way to the '
+        testWidgets('protected: the header stays, the posts give way to the '
             'protected view', (tester) async {
           final rig = ProfileTabletRig()..otherProtected = true;
           await pumpOther(tester, rig: rig);
 
-          expect(_hero, findsOneWidget);
+          expect(_header, findsOneWidget);
           expect(
-            find.descendant(of: _hero, matching: find.text('Kaif Shaik')),
+            find.descendant(of: _header, matching: find.text('Kaif Shaik')),
             findsOneWidget,
           );
           expect(find.textContaining('protected'), findsWidgets);
@@ -435,24 +314,22 @@ void main() {
     }
   }
 
-  group('flag modes keep the hero (phone, tablet and desktop)', () {
+  group('flag modes keep the header (phone, tablet and desktop)', () {
     for (final MapEntry(key: look, value: width) in _looks.entries) {
       for (final MapEntry(key: mode, value: flags)
           in kProfileFlagModes.entries) {
-        testWidgets('$look, $mode: hero, stats and tabs', (tester) async {
+        testWidgets('$look, $mode: header, counts and tabs', (tester) async {
           final rig = ProfileTabletRig();
           await rig.pump(tester, width: width, flags: flags);
 
-          expect(_hero, findsOneWidget);
-          expect(_statLabel('Followers'), findsOneWidget);
-          expect(_statLabel('Following'), findsOneWidget);
+          expect(_header, findsOneWidget);
+          expect(heroStat('followers'), findsOneWidget);
+          expect(heroStat('following'), findsOneWidget);
           expect(inProfilePage(find.byType(AppTabBar)), findsOneWidget);
         });
       }
 
-      testWidgets('$look: posts off: no Posts stat, the coming-soon body', (
-        tester,
-      ) async {
+      testWidgets('$look: posts off: the coming-soon body', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(
           tester,
@@ -460,9 +337,8 @@ void main() {
           flags: {...kProfileTabletFlags}..remove('posts'),
         );
 
-        expect(_hero, findsOneWidget);
-        expect(_statLabel('Posts'), findsNothing);
-        expect(_statLabel('Followers'), findsOneWidget);
+        expect(_header, findsOneWidget);
+        expect(heroStat('followers'), findsOneWidget);
         expect(find.text("This profile's posts are coming soon."), findsOne);
       });
 
@@ -493,7 +369,7 @@ void main() {
         );
 
         expect(find.text('Edit profile'), findsNothing);
-        expect(_hero, findsOneWidget);
+        expect(_header, findsOneWidget);
       });
     }
   });
@@ -505,14 +381,11 @@ void main() {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _phone, flags: _fullFlags);
 
-      expect(find.byTooltip('Share profile'), findsNothing);
-      expect(find.text('Share profile'), findsNothing);
+      expect(find.byUiTooltip('Share profile'), findsNothing);
     });
 
     for (final MapEntry(key: look, value: width) in _looks.entries) {
-      testWidgets('$look: the icon and the pill share the handle link', (
-        tester,
-      ) async {
+      testWidgets('$look: Share offers the handle link', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(
           tester,
@@ -524,16 +397,7 @@ void main() {
           ),
         );
 
-        expect(find.byTooltip('Share profile'), findsOneWidget);
-        if (width < 600) {
-          // On phone, Share lives in the toolbar so Edit profile stays
-          // prominent.
-          expect(find.text('Share profile'), findsNothing);
-          await tester.tap(find.byTooltip('Share profile'));
-        } else {
-          expect(find.text('Share profile'), findsOneWidget);
-          await tester.tap(find.text('Share profile'));
-        }
+        await tester.tap(find.byUiTooltip('Share profile'));
         await tester.pumpAndSettle();
         expect(find.text('Copy link'), findsOneWidget);
 
@@ -553,9 +417,7 @@ void main() {
       });
     }
 
-    testWidgets("another person's profile has the icon, not the pill", (
-      tester,
-    ) async {
+    testWidgets("another person's profile has Share too", (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(
         tester,
@@ -565,13 +427,12 @@ void main() {
         shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
       );
 
-      expect(find.byTooltip('Share profile'), findsOneWidget);
-      expect(find.text('Share profile'), findsNothing);
+      expect(find.byUiTooltip('Share profile'), findsOneWidget);
     });
   });
 
   group('desktop: the side column carries the Media grid', () {
-    testWidgets('Media then You might like, beside the hero', (tester) async {
+    testWidgets('Media then You might like, beside the header', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _desktop, flags: _fullFlags);
 
@@ -583,7 +444,7 @@ void main() {
       );
       expect(
         tester.getTopLeft(find.byType(ProfileMediaStrip)).dx,
-        greaterThan(tester.getTopRight(_hero).dx),
+        greaterThan(tester.getTopRight(_header).dx),
       );
     });
 
@@ -614,18 +475,18 @@ void main() {
     });
   });
 
-  group('the hero starts at the top of the screen', () {
+  group('the header starts at the top of the screen', () {
     for (final MapEntry(key: look, value: width) in _looks.entries) {
-      testWidgets('$look: hero top is the body top, the tabs follow it, '
+      testWidgets('$look: its top is the body top, the tabs follow it, '
           'then pin under the app bar', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: width, flags: _fullFlags);
 
-        expect(tester.getTopLeft(_hero).dy, 0);
+        expect(tester.getTopLeft(_header).dy, 0);
         expect(
           tester.getTopLeft(find.byType(AppTabBar)).dy,
-          closeTo(tester.getBottomLeft(_hero).dy, 0.5),
-          reason: 'the tabs sit right under the hero',
+          closeTo(tester.getBottomLeft(_header).dy, 0.5),
+          reason: 'the tabs sit right under the header',
         );
 
         await tester.drag(
@@ -641,12 +502,11 @@ void main() {
       });
     }
 
-    testWidgets('phone: the status bar inset is the hero\'s own padding', (
-      tester,
-    ) async {
+    testWidgets('phone: the drawing runs under the status bar, its '
+        'buttons below it', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _phone, flags: _fullFlags);
-      final before = tester.getTopLeft(find.text('DZEROTH')).dy;
+      final before = tester.getTopLeft(find.byUiTooltip('Settings')).dy;
 
       tester.view.padding = const FakeViewPadding(top: 40);
       tester.view.viewPadding = const FakeViewPadding(top: 40);
@@ -654,13 +514,11 @@ void main() {
       addTearDown(tester.view.resetViewPadding);
       await tester.pumpAndSettle();
 
-      expect(tester.getTopLeft(_hero).dy, 0);
-      expect(tester.getTopLeft(find.text('DZEROTH')).dy, before + 40);
+      expect(tester.getTopLeft(_header).dy, 0);
+      expect(tester.getTopLeft(find.byUiTooltip('Settings')).dy, before + 40);
     });
 
-    testWidgets('a pushed profile has Back first in the hero\'s top row', (
-      tester,
-    ) async {
+    testWidgets('a pushed profile has Back on the drawing', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(
         tester,
@@ -671,16 +529,8 @@ void main() {
       unawaited(rig.router.push('/profile/$kRigOtherHandle'));
       await tester.pumpAndSettle();
 
-      final back = _inHero(
-        find.byType(BackButton).evaluate().isEmpty
-            ? find.byTooltip('Back')
-            : find.byType(BackButton),
-      );
+      final back = _inHeader(find.byUiTooltip('Back'));
       expect(back, findsOneWidget);
-      expect(
-        tester.getTopLeft(back).dx,
-        lessThan(tester.getTopLeft(find.text('DZEROTH')).dx),
-      );
       await tester.tap(back);
       await tester.pumpAndSettle();
       expect(rig.router.state.uri.path, '/home');
@@ -692,79 +542,7 @@ void main() {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: _tablet, flags: _fullFlags);
 
-      expect(find.byTooltip('Back'), findsNothing);
-    });
-  });
-
-  group('ink and contrast in the hero', () {
-    testWidgets('the stats and the website link have a Material over the '
-        'gradient, with pearl ink', (tester) async {
-      // The navy hero: tablet and desktop (the phone band is light).
-      final rig = ProfileTabletRig();
-      await rig.pump(tester, width: _tablet, flags: _fullFlags);
-
-      final material = tester.widget<Material>(
-        find
-            .ancestor(
-              of: heroStat('followers'),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(material.type, MaterialType.transparency);
-      final ink = tester.widget<InkWell>(
-        find.descendant(
-          of: heroStat('followers'),
-          matching: find.byType(InkWell),
-        ),
-      );
-      expect(ink.splashColor, AppProfileLayout.onDarkInk);
-      expect(ink.focusColor, AppProfileLayout.onDarkInk);
-      expect(ink.hoverColor, AppProfileLayout.onDarkInk);
-    });
-
-    testWidgets('the pair of pills is one height, and the Follow spinner '
-        'is drawn in the pill\'s ink', (tester) async {
-      final rig = ProfileTabletRig();
-      await rig.pump(
-        tester,
-        location: '/profile/$kRigOtherHandle',
-        width: _phone,
-        flags: _fullFlags,
-        shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
-      );
-      expect(
-        tester.getSize(find.widgetWithText(AppPillButton, 'Message')).height,
-        greaterThanOrEqualTo(AppProfilePhone.buttonHeight),
-      );
-
-      await rig.pump(
-        tester,
-        location: '/profile/$kRigOtherHandle',
-        width: _tablet,
-        flags: _fullFlags,
-      );
-      // Follow is 36dp and pearl on the navy hero.
-      final follow = find.widgetWithText(FollowPill, 'Follow');
-      expect(tester.getSize(_inHero(follow)).height, 48);
-      final fill =
-          (tester
-                      .widget<DecoratedBox>(
-                        find
-                            .descendant(
-                              of: _inHero(follow),
-                              matching: find.byType(DecoratedBox),
-                            )
-                            .first,
-                      )
-                      .decoration
-                  as BoxDecoration)
-              .color;
-      expect(fill, AppPalette.pearl);
-      // A busy hero Follow draws its spinner in the pill's own ink.
-      final pill = tester.widget<FollowPill>(follow);
-      expect(pill.onDark, isTrue);
-      expect(pill.large, isTrue);
+      expect(find.byUiTooltip('Back'), findsNothing);
     });
   });
 
@@ -785,37 +563,24 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        final phone = width < 600;
-        for (final label in ['Posts', 'Followers', 'Following']) {
-          // The phone band draws "number label" as one line of rich text.
-          final text = phone
-              ? find.descendant(
-                  of: heroStat(label.toLowerCase()),
-                  matching: find.byType(RichText),
-                )
-              : find.descendant(of: _hero, matching: find.text(label));
-          expect(text, findsOneWidget, reason: label);
+        for (final stat in ['followers', 'following']) {
+          final text = find.descendant(
+            of: heroStat(stat),
+            matching: find.byType(RichText),
+          );
           expect(
             tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
             isFalse,
-            reason: '$label is not cut',
+            reason: '$stat is not cut',
           );
           expectInsideHorizontally(tester, text, width);
         }
-        expect(
-          phone
-              ? find.descendant(
-                  of: heroStat('followers'),
-                  matching: find.textContaining('1.23M', findRichText: true),
-                )
-              : find.descendant(of: _hero, matching: find.text('1.23M')),
-          findsOneWidget,
-        );
-        expect(find.bySemanticsLabel('1234567 Followers'), findsOneWidget);
+        expect(find.text('1.23M followers'), findsOneWidget);
+        expect(find.bySemanticsLabel('1234567 followers'), findsOneWidget);
         expectInsideHorizontally(
           tester,
           find.descendant(
-            of: _hero,
+            of: _header,
             matching: find.textContaining('Bartholomew'),
           ),
           width,
@@ -824,27 +589,6 @@ void main() {
       });
     }
 
-    testWidgets('1.0: a 50-character name wraps beside the avatar, counts are '
-        'compact', (tester) async {
-      final rig = ProfileTabletRig()..ownFollowers = 1234567;
-      await rig.pump(tester, width: _phone, flags: _fullFlags);
-
-      expect(
-        find.descendant(
-          of: heroStat('followers'),
-          matching: find.textContaining('1.23M', findRichText: true),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: heroStat('following'),
-          matching: find.textContaining('34', findRichText: true),
-        ),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('the display name is a heading', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = ProfileTabletRig();
@@ -852,7 +596,7 @@ void main() {
 
       expect(
         tester.getSemantics(
-          find.descendant(of: _hero, matching: find.text('Alice A')),
+          find.descendant(of: _header, matching: find.text('Alice A')),
         ),
         matchesSemantics(label: 'Alice A', isHeader: true),
       );
@@ -860,7 +604,7 @@ void main() {
     });
   });
 
-  testWidgets('the app bar keeps its back-and-name fade over the hero', (
+  testWidgets('the app bar keeps its back-and-name fade over the header', (
     tester,
   ) async {
     final rig = ProfileTabletRig();
@@ -910,7 +654,7 @@ void main() {
           final band = tester.getRect(
             phone
                 ? find.byKey(const ValueKey('edit-profile-phone-cover'))
-                : find.byType(ProfileCoverBand),
+                : find.byType(AppScene),
           );
           final avatar = tester.getRect(find.byType(AvatarEditor));
           expect(

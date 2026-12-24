@@ -675,89 +675,32 @@ abstract final class AppAuthLayout {
   static const double splashPillGap = 10;
 }
 
-/// Profile hero geometry per screen size (dp), from the dzeroth-mobile
-/// Profile mock (phone) and the tablet / desktop Profile mocks (they share one
-/// hero, so one "wide" set serves both). The hero is navy in both brightness
-/// modes, so its on-dark colours are tokens here; the rest comes from the
-/// theme, [AppGradients] and [AppShadows].
+/// The profile header, on phones and wide windows: the account's drawing, the
+/// photo over its lower edge and one row of counts.
 abstract final class AppProfileLayout {
-  /// Bottom corners of the hero.
-  static const double heroRadius = 32;
+  static const double gutterWide = 20;
+  static const double coverPhone = 120;
+  static const double coverWide = 150;
+  static const double avatarPhone = 88;
+  static const double avatarWide = 104;
 
-  // Phone (< 600).
-  static const double phonePaddingH = 20;
-  static const double phonePaddingTop = 14;
-  static const double phonePaddingBottom = 22;
-  static const double phoneGap = 14;
-  static const double phoneChipGap = 6;
-  static const double phoneAvatar = 72;
-  static const double phoneAvatarGap = 16;
-  static const double phoneNameSize = 26;
-  static const double phoneHandleSize = 15;
-  static const double phoneBioSize = 15;
-  static const double phoneStatValueSize = 20;
-  static const double phoneStatLabelSize = 13;
-  static const double phoneStatsPaddingV = 10;
-  static const double phoneButtonHeight = 48;
-  static const double phoneButtonGap = 10;
-  static const double phoneIconButton = 44;
+  /// How much of the photo lies over the drawing, and the page's own colour
+  /// around it.
+  static const double overPhone = 36;
+  static const double overWide = 44;
+  static const double ring = 4;
 
-  // Tablet and desktop (>= 600).
-  static const double widePaddingH = 24;
-  static const double widePaddingTop = 14;
-  static const double widePaddingBottom = 18;
-  static const double wideGap = 12;
-  static const double wideChipGap = 8;
-  static const double wideAvatar = 88;
-  static const double wideAvatarRing = 4;
-  static const double wideAvatarGap = 18;
-  static const double wideNameSize = 30;
-  static const double wideHandleSize = 14;
-  static const double wideBioSize = 15;
-  static const double wideStatValueSize = 20;
-  static const double wideStatLabelSize = 13;
-  static const double wideStatsPaddingV = 10;
-  static const double wideButtonHeight = 40;
-  static const double wideButtonGap = 10;
-  static const double wideIconButton = 40;
+  /// The round buttons on the drawing, from its edges.
+  static const double buttonInset = 10;
+  static const double namePhone = 24;
+  static const double nameWide = 26;
+  static const double handleSize = 15;
+  static const double countsSize = 15;
+  static const double countsGap = 20;
 
-  /// Corner of the stats pill.
-  static const double statsRadius = 20;
-
-  /// A disabled action pill.
-  static const double disabledOpacity = .5;
-
-  static const double phoneAvatarRing = 3;
-
-  // Teal rings behind the hero (diameter, alpha), centred this far from the
-  // top-end corner.
-  static const List<(double, double)> phoneRings = [
-    (120, .35),
-    (200, .22),
-    (290, .12),
-  ];
-  static const Offset phoneRingsFromTopEnd = Offset(60, 90);
-  static const List<(double, double)> wideRings = [(280, .14), (480, .14)];
-  static const Offset wideRingsFromTopEnd = Offset(80, 40);
-
-  /// The glow under the filled action pill (elevation, in dp).
-  static const double pillGlowElevation = 8;
-  static const Color pillGlow = AppShadows.primaryGlowColor;
-
-  /// Letter spacing of the stat numbers (em).
-  static const double statValueTracking = -0.02;
-
-  /// Above this text scale the stats are rows and the avatar sits above the
-  /// name.
-  static const double largeTextScale = 1.3;
-
-  // On-dark tokens (pearl and teal over the navy hero).
-  static const Color onDarkFill = Color(0x14FAFAFA);
-  static const Color onDarkBorder = Color(0x24FAFAFA);
-
-  /// Focus, hover and pressed ink over the navy hero.
-  static const Color onDarkInk = Color(0x1FFAFAFA);
-  static const Color onDarkOutline = Color(0x47FAFAFA);
+  /// Media tab grid: three columns, 2 dp apart and around, on a phone.
+  static const int mediaColumns = 3;
+  static const double mediaGap = 2;
 }
 
 /// The phone Plus page (design screen 27): a full navy page with teal rings
@@ -822,44 +765,6 @@ abstract final class AppPremiumPhone {
   // Brand light tone on navy (premium audit P3): pearl, not pure white.
   static const Color ink = AppPalette.pearl;
   static const Color onAccent = AppPalette.navy;
-}
-
-/// The phone Profile header (design screen 6): a white band with the wordmark
-/// and round icon buttons, the 56 dp avatar beside the name, bio, counts and
-/// two 36 dp pills. Colours come from the theme except the two the design
-/// fixes (the status ink and the outline pill's border).
-abstract final class AppProfilePhone {
-  static const double padH = 16;
-  static const double padTop = 10;
-  static const double padBottom = 12;
-  static const double iconButton = 36;
-  static const double iconGap = 6;
-  static const double wordmarkSize = 13;
-  static const double wordmarkTracking = 3;
-  static const double identityTop = 8;
-  static const double avatar = 60;
-  static const double avatarGap = 12;
-  static const double nameSize = 22;
-  static const double statusTop = 8;
-  static const double statusSize = 13;
-  static const double handleSize = 14;
-  static const double bioTop = 10;
-  static const double bioSize = 15;
-  static const double bioHeight = 1.4;
-  static const double metaTop = 8;
-  static const double metaSize = 13;
-  static const double metaGap = 12;
-  static const double countsTop = 4;
-  static const double countsSize = 13;
-  static const double countsGap = 16;
-  static const double actionsTop = 6;
-  static const double buttonHeight = 36;
-  static const double buttonGap = 8;
-  static const double buttonSize = 14;
-
-  /// Media tab grid: three columns, 2 dp apart and around.
-  static const int mediaColumns = 3;
-  static const double mediaGap = 2;
 }
 
 /// The drawing of an area ([AreaPicture]): ground, green, water and streets.

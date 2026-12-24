@@ -53,14 +53,16 @@ void main() {
                 ),
               ),
         home: Scaffold(
-          body: ProfileHeader(
-            profile: profile,
-            isOwnProfile: isOwnProfile,
-            graphEnabled: graphEnabled,
-            reportsEnabled: reportsEnabled,
-            relationship: graphEnabled && !isOwnProfile
-                ? graph.Relationship(userId: 'u-alice')
-                : null,
+          body: SingleChildScrollView(
+            child: ProfileHeader(
+              profile: profile,
+              isOwnProfile: isOwnProfile,
+              graphEnabled: graphEnabled,
+              reportsEnabled: reportsEnabled,
+              relationship: graphEnabled && !isOwnProfile
+                  ? graph.Relationship(userId: 'u-alice')
+                  : null,
+            ),
           ),
         ),
       ),
@@ -81,18 +83,18 @@ void main() {
         rtl: true,
       ),
     );
-    final following = find.bySemanticsLabel('0 Following');
-    final followers = find.bySemanticsLabel('0 Followers');
+    final following = find.bySemanticsLabel('0 following');
+    final followers = find.bySemanticsLabel('0 followers');
     expect(tester.getSize(following).height, greaterThanOrEqualTo(48));
     expect(
       tester.getCenter(following).dx,
-      greaterThan(tester.getCenter(followers).dx),
+      lessThan(tester.getCenter(followers).dx),
     );
     expect(tester.takeException(), isNull);
   });
 
   Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
   }
 
@@ -138,7 +140,7 @@ void main() {
       wrap(isOwnProfile: false, graphEnabled: false, reportsEnabled: false),
     );
 
-    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
   });
 
   testWidgets('own profile never offers Report', (tester) async {
@@ -146,7 +148,7 @@ void main() {
       wrap(isOwnProfile: true, graphEnabled: true, reportsEnabled: true),
     );
 
-    expect(find.byIcon(Icons.more_horiz), findsNothing);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
     expect(find.textContaining('Report'), findsNothing);
   });
 

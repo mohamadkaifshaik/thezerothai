@@ -24,7 +24,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/helpers/profile_hero_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 
@@ -182,7 +181,7 @@ void main() {
       find.descendant(of: find.byType(AppTabBar), matching: find.text('Posts')),
       findsOneWidget,
     ); // the tab; the hero's stat is "2" over "Posts"
-    expect(heroStatText('posts', 2), findsOneWidget);
+    expect(find.text('2 posts'), findsOneWidget);
     expect(find.text('post 2'), findsOneWidget);
     expect(find.text('post 1'), findsOneWidget);
     // Someone else's profile never shows the viewer's pending posts.
@@ -319,7 +318,7 @@ void main() {
     ).thenAnswer((_) async {});
 
     await open(tester);
-    expect(heroStatText('posts', 2), findsOneWidget);
+    expect(find.text('2 posts'), findsOneWidget);
 
     await tester.tap(find.byTooltip('More options').first);
     await tester.pumpAndSettle();
@@ -330,7 +329,7 @@ void main() {
 
     expect(find.text('post 2'), findsNothing);
     expect(find.text('post 1'), findsOneWidget);
-    expect(heroStatText('posts', 1), findsOneWidget);
+    expect(find.text('1 post'), findsOneWidget);
   });
 
   testWidgets('blocked by the viewer: banner first, posts only after "Show '
@@ -394,7 +393,7 @@ void main() {
     await open(tester);
 
     expect(find.text("This profile's posts are coming soon."), findsOneWidget);
-    expect(heroStat('posts'), findsNothing);
+    expect(find.text('2 posts'), findsNothing);
     verifyNever(() => timeline.cached(any()));
     verifyNever(() => timeline.refresh(any()));
   });
@@ -490,9 +489,7 @@ void main() {
           postAuthorId: 'viewer-uid',
         );
 
-        await tester.tap(
-          find.bySemanticsLabel('Open profile of @hviewer-uid'),
-        );
+        await tester.tap(find.bySemanticsLabel('Open profile of @hviewer-uid'));
         await tester.pumpAndSettle();
         expect(pushed, isEmpty);
 
@@ -511,9 +508,7 @@ void main() {
           postAuthorId: 'target-uid',
         );
 
-        await tester.tap(
-          find.bySemanticsLabel('Open profile of @htarget-uid'),
-        );
+        await tester.tap(find.bySemanticsLabel('Open profile of @htarget-uid'));
         await tester.pumpAndSettle();
         expect(pushed, isEmpty);
 
@@ -532,9 +527,7 @@ void main() {
           postAuthorId: 'other-uid',
         );
 
-        await tester.tap(
-          find.bySemanticsLabel('Open profile of @hother-uid'),
-        );
+        await tester.tap(find.bySemanticsLabel('Open profile of @hother-uid'));
         await tester.pumpAndSettle();
         expect(pushed, ['/u/other-uid']);
       },

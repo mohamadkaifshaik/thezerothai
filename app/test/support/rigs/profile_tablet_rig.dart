@@ -11,6 +11,7 @@ import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
@@ -61,6 +62,8 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
 class _MockGraph extends Mock implements GraphRepository {}
 
 class _MockIdentity extends Mock implements IdentityRepository {}
+
+class _MockBeacons extends Mock implements BeaconsRepository {}
 
 class _MemoryThemeStore implements ThemeModeStore {
   @override
@@ -153,6 +156,10 @@ class ProfileTabletRig {
 
   final identityRepository = _MockIdentity();
   final graphRepository = _MockGraph();
+  final beaconsRepository = _MockBeacons();
+
+  /// Plans each person has hosted (asked for with `beacons` on).
+  int plansHosted = 0;
   final timeline = MockTimelineRepository();
   final posts = MockPostsRepository();
   final search = FakeSearchRepository()
@@ -291,6 +298,9 @@ class ProfileTabletRig {
         );
       });
     }
+    when(() => beaconsRepository.listHosted(any())).thenAnswer(
+      (_) async => HostedPlans(views: const [], hosted: plansHosted),
+    );
     when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());
     when(() => timeline.rateLimitedFor()).thenReturn(null);
     when(() => timeline.sinceRefresh(any())).thenReturn(null);
@@ -474,6 +484,9 @@ class ProfileTabletRig {
             value: identityRepository,
           ),
           RepositoryProvider<GraphRepository>.value(value: graphRepository),
+          RepositoryProvider<BeaconsRepository>.value(
+            value: beaconsRepository,
+          ),
           RepositoryProvider<TimelineRepository>.value(value: timeline),
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<SearchRepository>.value(value: search),

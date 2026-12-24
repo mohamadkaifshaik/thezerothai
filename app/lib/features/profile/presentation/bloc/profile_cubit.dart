@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import '../../../beacons/data/beacons_repository.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import 'profile_state.dart';
@@ -24,6 +25,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   ProfileCubit({
     required IdentityRepository identityRepository,
     required GraphRepository graphRepository,
+    BeaconsRepository? beaconsRepository,
     String? handle,
     String? userId,
     required bool graphEnabled,
@@ -31,6 +33,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     void Function(identity.Profile)? onProfileLoaded,
   }) : _identityRepository = identityRepository,
        _graphRepository = graphRepository,
+       _beaconsRepository = beaconsRepository,
        _handle = handle,
        _userId = userId,
        _graphEnabled = graphEnabled,
@@ -47,6 +50,9 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   final IdentityRepository _identityRepository;
   final GraphRepository _graphRepository;
+
+  /// Null with plans off.
+  final BeaconsRepository? _beaconsRepository;
   StreamSubscription<RelationshipChange>? _relationshipSub;
   final String? _handle;
   final String? _userId;
@@ -136,12 +142,16 @@ class ProfileCubit extends Cubit<ProfileState> {
           isOwnProfile: isOwnProfile,
           followedBy: known?.followedBy ?? false,
           graphEnabled: _graphEnabled,
+          hosted: sameProfile ? state.hosted : null,
           notice: known?.error != null
               ? ProfileNotice.relationshipUnavailable
               : null,
           error: known?.error,
         ),
       );
+      if (known?.relationship?.blocking != true) {
+        unawaited(_loadHosted(profile.userId));
+      }
     } on NotFoundException {
       if (!isClosed) emit(const ProfileState(status: ProfileStatus.notFound));
     } on ValidationException {
@@ -187,6 +197,20 @@ class ProfileCubit extends Cubit<ProfileState> {
       if (identical(read, _duringRead)) _duringRead = null;
       // An unawaited early relationship must never surface as an error.
       unawaited(early?.then((_) {}, onError: (Object _) {}));
+    }
+  }
+
+  /// The plans [userId] hosts. The profile is whole without them, so a
+  /// failure says nothing.
+  Future<void> _loadHosted(String userId) async {
+    final repository = _beaconsRepository;
+    if (repository == null) return;
+    try {
+      final hosted = await repository.listHosted(userId);
+      if (isClosed || state.profile?.userId != userId) return;
+      emit(state.copyWith(hosted: hosted));
+    } on AppException {
+      // Left out.
     }
   }
 

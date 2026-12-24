@@ -25,7 +25,6 @@ import '../../media/domain/media_feature_flag.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
-import '../../posts/domain/posts_feature_flag.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/profile_edit_feature_flag.dart';
 import '../domain/profile_extras_rules.dart';
@@ -33,9 +32,10 @@ import '../domain/social_links.dart';
 import 'bloc/edit_profile_cubit.dart';
 import 'edit_links_screen.dart';
 import 'profile_edit_error_messages.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
+import '../domain/profile_scene.dart';
 import 'widgets/avatar_editor.dart';
 import 'widgets/edit_profile_preview.dart';
-import 'widgets/profile_cover_band.dart';
 import 'widgets/profile_edit_unavailable.dart';
 
 part 'widgets/edit_profile_phone.dart';
@@ -141,7 +141,14 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 
   Future<bool> _confirmDiscard(BuildContext context) async {
-    final discard = await showAppAlertConfirm(context, title: 'Discard changes?', message: 'Your edits to your profile are not saved yet.', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true, );
+    final discard = await showAppAlertConfirm(
+      context,
+      title: 'Discard changes?',
+      message: 'Your edits to your profile are not saved yet.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    );
     return discard;
   }
 
@@ -186,7 +193,6 @@ class _EditProfileViewState extends State<_EditProfileView> {
     context,
     cubit: context.read<EditProfileCubit>(),
     saved: _handleUpdate ?? widget.saved,
-    showPostsCount: featureEnabledSnapshot(context, kFeaturePosts),
   );
 
   Future<void> _openHandle(BuildContext context) async {
@@ -243,9 +249,13 @@ class _EditProfileViewState extends State<_EditProfileView> {
                         backIcon: Icons.close,
                         onBack: state.isSaving ? null : () => _close(context),
                         actions: [
-                          AppIconButton(icon: Icons.visibility_outlined, tooltip: kEditProfilePreviewTitle, onPressed: state.isSaving
+                          AppIconButton(
+                            icon: Icons.visibility_outlined,
+                            tooltip: kEditProfilePreviewTitle,
+                            onPressed: state.isSaving
                                 ? null
-                                : () => _openPreview(context),),
+                                : () => _openPreview(context),
+                          ),
                           AppPillButton(
                             label: 'Save',
                             singleLine: true,
@@ -275,6 +285,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                         children: [
                           if (wide)
                             _PhotoBand(
+                              userId: widget.saved.userId,
                               avatar: avatar,
                               onChange: cubit.canChangeAvatar
                                   ? cubit.pickAvatar
@@ -282,7 +293,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                               busy: photoBusy,
                             )
                           else
-                            _editProfilePhoneCover(avatar),
+                            _editProfilePhoneCover(widget.saved.userId, avatar),
                           Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: wide
@@ -389,9 +400,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
                 children: [
                   Text(
                     'Links',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -399,9 +409,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: hasError
-                          ? colors.error
-                          : colors.onSurfaceVariant,
+                      color: hasError ? colors.error : colors.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -410,9 +418,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
             const SizedBox(width: 8),
             Text(
               trailingLabel,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(width: 4),
             Icon(
@@ -441,7 +448,10 @@ class _EditProfileViewState extends State<_EditProfileView> {
             enabled: !state.isSaving,
             hint: wide ? null : 'City or area',
             suffixIcon: featureEnabledSnapshot(context, kFeatureLocation)
-                ? AppIconButton(icon: Icons.location_city_outlined, tooltip: 'Choose a public city', onPressed: state.isSaving
+                ? AppIconButton(
+                    icon: Icons.location_city_outlined,
+                    tooltip: 'Choose a public city',
+                    onPressed: state.isSaving
                         ? null
                         : () async {
                             final place = await context.push<AreaRef>(
@@ -451,7 +461,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
                               return;
                             }
                             cubit.citySelected(place);
-                          },)
+                          },
+                  )
                 : null,
             textInputAction: wide ? TextInputAction.next : TextInputAction.done,
             textCapitalization: TextCapitalization.words,
@@ -568,7 +579,11 @@ class _EditProfileViewState extends State<_EditProfileView> {
       helperMaxLines: 3,
       suffixIcon: removed || !canRemove
           ? null
-          : AppIconButton(icon: Icons.close, tooltip: 'Remove $noun', onPressed: state.isSaving ? null : onRemove,),
+          : AppIconButton(
+              icon: Icons.close,
+              tooltip: 'Remove $noun',
+              onPressed: state.isSaving ? null : onRemove,
+            ),
     );
   }
 }
@@ -576,11 +591,14 @@ class _EditProfileViewState extends State<_EditProfileView> {
 /// The full-width cover and overlapping avatar for wider layouts.
 class _PhotoBand extends StatelessWidget {
   const _PhotoBand({
+    required this.userId,
     required this.avatar,
     required this.onChange,
     required this.busy,
   });
 
+  /// Whose drawing it is, the one on their profile.
+  final String userId;
   final Widget avatar;
 
   /// Opens the photo picker; null when the photo cannot be changed (media is
@@ -604,7 +622,7 @@ class _PhotoBand extends StatelessWidget {
           SizedBox(
             height: bandHeight,
             width: double.infinity,
-            child: const ProfileCoverBand(),
+            child: AppScene(profileScene(userId)),
           ),
           PositionedDirectional(
             top: bandHeight - overlap,
@@ -624,7 +642,11 @@ class _PhotoBand extends StatelessWidget {
             PositionedDirectional(
               start: inset + disc + AppExplorePeopleLayout.editAvatarGap,
               bottom: AppSpacing.sm,
-              child: AppPillButton(label: 'Change photo', variant: AppButtonVariant.outline, onPressed: busy ? null : onChange,),
+              child: AppPillButton(
+                label: 'Change photo',
+                variant: AppButtonVariant.outline,
+                onPressed: busy ? null : onChange,
+              ),
             ),
         ],
       ),

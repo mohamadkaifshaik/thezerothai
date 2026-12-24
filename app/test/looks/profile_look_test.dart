@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,10 +26,21 @@ void main() {
     String location = '/profile/$kRigOwnHandle',
   }) {
     // Only formatted, as "Joined March 2026".
-    final rig = ProfileTabletRig()..joinedAt = DateTime.utc(2026, 3, 14);
+    final rig = ProfileTabletRig()
+      ..joinedAt = DateTime.utc(2026, 3, 14)
+      ..followedBy = true
+      ..plansHosted = 14;
     return rig.pump(
       tester,
       location: location,
+      flags: const {
+        ...kProfileTabletFlags,
+        'beacons',
+        'messaging',
+        'lists',
+        'reports',
+      },
+      shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
       width: look.width,
       height: look.height,
       brightness: look.brightness,

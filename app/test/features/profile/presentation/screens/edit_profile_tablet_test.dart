@@ -162,7 +162,7 @@ void main() {
       );
     });
 
-    testWidgets('the real header: the navy hero with the name w800 and '
+    testWidgets('the real header: the name w800 and '
         'the phone-size avatar', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 1024, location: AppRouter.editProfilePath);
@@ -178,13 +178,13 @@ void main() {
       );
       final style = name.text.style!;
       expect(style.fontWeight, FontWeight.w800);
-      // The preview is narrower than 600: the hero's phone look.
-      expect(style.fontSize, AppProfileLayout.phoneNameSize);
+      // The preview is narrower than 600: the phone look.
+      expect(style.fontSize, AppProfileLayout.namePhone);
       expect(style.fontFamily, theme.textTheme.titleLarge!.fontFamily);
 
       final avatar = tester.getRect(_inPreview(find.byType(AppAvatar)));
-      // The narrow preview uses the phone hero's avatar.
-      expect(avatar.width, AppProfileLayout.phoneAvatar);
+      // The narrow preview uses the phone's avatar.
+      expect(avatar.width, AppProfileLayout.avatarPhone);
       // It sits inside the preview's frame.
       final frame = tester.getRect(find.byType(EditProfilePreview));
       expect(avatar.top, greaterThan(frame.top));
@@ -198,7 +198,7 @@ void main() {
       await rig.pump(tester, width: 1024, location: AppRouter.editProfilePath);
       await _openPreview(tester);
 
-      final followers = _inPreview(find.bySemanticsLabel('12 Followers'));
+      final followers = _inPreview(find.bySemanticsLabel('12 followers'));
       expect(followers, findsOneWidget);
       final node = tester.getSemantics(followers);
       expect(node.flagsCollection.isButton, isFalse);
@@ -325,7 +325,7 @@ void main() {
     ) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 1024);
-      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(SettingsCategoriesPane), findsNothing);
@@ -343,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Edit profile'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Edit profile'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfileScreen), findsOneWidget);
       expect(find.byType(AppSearchField), findsNothing);

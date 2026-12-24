@@ -65,18 +65,15 @@ Widget _editProfilePhoneHeader(
   );
 }
 
-Widget _editProfilePhoneCover(Widget avatar) => SizedBox(
+Widget _editProfilePhoneCover(String userId, Widget avatar) => SizedBox(
   height: 164,
   child: Stack(
     children: [
-      const SizedBox(
-        key: ValueKey('edit-profile-phone-cover'),
+      SizedBox(
+        key: const ValueKey('edit-profile-phone-cover'),
         height: 120,
         width: double.infinity,
-        child: ColoredBox(
-          color: AppPalette.navy,
-          child: CustomPaint(painter: _EditProfileCoverRings()),
-        ),
+        child: AppScene(profileScene(userId)),
       ),
       PositionedDirectional(start: 16, top: 76, child: avatar),
     ],
@@ -156,28 +153,4 @@ Widget _editProfileNotice(BuildContext context) {
       ),
     ),
   );
-}
-
-class _EditProfileCoverRings extends CustomPainter {
-  const _EditProfileCoverRings();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.clipRect(Offset.zero & size);
-    final origin = Offset(size.width - 70, 40);
-    final paint = Paint()..style = PaintingStyle.stroke;
-    canvas.drawCircle(
-      origin,
-      70,
-      paint..color = AppPalette.tealElectric.withValues(alpha: 0.3),
-    );
-    canvas.drawCircle(
-      origin,
-      120,
-      paint..color = AppPalette.tealElectric.withValues(alpha: 0.15),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_EditProfileCoverRings oldDelegate) => false;
 }

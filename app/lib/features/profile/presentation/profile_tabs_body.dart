@@ -383,12 +383,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     final state = widget.state;
     final profile = state.profile!;
     final viewerUserId = context.read<OnboardingBloc>().state.myUserId;
-    final header = _header(
-      context,
-      state,
-      showPostsCount: true,
-      nameKey: widget.nameKey,
-    );
+    final header = _header(context, state, nameKey: widget.nameKey);
     final blocked = state.relationship?.blocking ?? false;
     final specs = _profileTabSpecs(
       showProfileTabs:

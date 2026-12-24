@@ -41,6 +41,7 @@ class FollowPill extends StatefulWidget {
     this.exploreSuggestion = false,
     this.postDetail = false,
     this.articleReader = false,
+    this.primary = false,
     this.expanded = false,
     this.height,
   });
@@ -64,6 +65,9 @@ class FollowPill extends StatefulWidget {
   /// [AppColors.onPhotoBackground] text; the other styles are drawn as
   /// [onDark].
   final bool photoViewer;
+
+  /// A filled pill in the brand teal, for the one main action of a page.
+  final bool primary;
 
   /// Expands horizontally to fill its parent (paired action rows on Profile).
   final bool expanded;
@@ -107,7 +111,9 @@ class _FollowPillState extends State<FollowPill> {
     Color? border;
     switch (widget.style) {
       case FollowPillStyle.filled:
-        fill = widget.photoViewer
+        fill = widget.primary
+            ? AppPalette.tealElectric
+            : widget.photoViewer
             ? AppPhotoPanel.pill
             : dark
             ? AppFollowButton.darkFill
@@ -116,7 +122,9 @@ class _FollowPillState extends State<FollowPill> {
             : widget.homeSuggestion || widget.exploreSuggestion
             ? AppPalette.navy
             : AppFollowButton.lightFill;
-        ink = widget.photoViewer
+        ink = widget.primary
+            ? AppPalette.navy
+            : widget.photoViewer
             ? AppColors.onPhotoBackground
             : dark
             ? AppFollowButton.darkFillText
@@ -143,7 +151,7 @@ class _FollowPillState extends State<FollowPill> {
               ? AppPostDetail.inkLight
               : theme.colorScheme.onSurface;
           border = widget.expanded && onDark
-              ? AppProfileLayout.onDarkOutline
+              ? AppFollowButton.darkOutline
               : dark
               ? AppFollowButton.darkBorder
               : widget.articleReader

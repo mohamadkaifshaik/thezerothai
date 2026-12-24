@@ -23,7 +23,7 @@ void main() {
   });
 
   test('joinedText: "Joined" + the month of the created time', () {
-    expect(joinedText(pb.Timestamp.fromDateTime(march)), 'Joined March 2026');
+    expect(joinedText(pb.Timestamp.fromDateTime(march)), 'Joined Mar 2026');
   });
 
   test('joinedText: an unset or zero timestamp gives no text', () {

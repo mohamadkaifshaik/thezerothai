@@ -20,7 +20,11 @@ import '../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
+import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
+import '../domain/profile_scene.dart';
 import '../../../shared/format/error_message_mapper.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../core/router/compose_gate.dart';
@@ -102,6 +106,9 @@ class ProfileScreen extends StatelessWidget {
         return ProfileCubit(
           identityRepository: context.read<IdentityRepository>(),
           graphRepository: context.read<GraphRepository>(),
+          beaconsRepository: featureEnabledSnapshot(context, kFeatureBeacons)
+              ? context.read<BeaconsRepository>()
+              : null,
           handle: handle,
           userId: userId,
           graphEnabled: graphEnabledSnapshot(context),
@@ -239,16 +246,11 @@ class _ProfileViewState extends State<_ProfileView> {
   PreferredSizeWidget _appBar(BuildContext context) {
     return PreferredSize(
       preferredSize: const Size.fromHeight(kToolbarHeight),
-      child: _appBarContent(
-        context,
-        // The phone header is a light band (design screen 6): dark ink and
-        // status-bar icons over it, not the navy hero's pearl.
-        phone: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
-      ),
+      child: _appBarContent(context),
     );
   }
 
-  Widget _appBarContent(BuildContext context, {required bool phone}) {
+  Widget _appBarContent(BuildContext context) {
     return BlocBuilder<ProfileCubit, ProfileState>(
       buildWhen: (a, b) =>
           a.status != b.status ||
@@ -341,17 +343,19 @@ class _ProfileViewState extends State<_ProfileView> {
               backgroundColor: heroShown
                   ? scheme.surface.withValues(alpha: value)
                   : Colors.transparent,
-              foregroundColor: heroShown && !phone
-                  ? Color.lerp(AppPalette.pearl, scheme.onSurface, value)
-                  : scheme.onSurface,
+              foregroundColor: scheme.onSurface,
               elevation: 0,
+              // Its edge line comes with its surface, not over the drawing.
+              shape: heroShown && value < 1 ? const Border() : null,
               scrolledUnderElevation: 0,
               surfaceTintColor: Colors.transparent,
-              // Light status-bar icons over the navy hero.
-              systemOverlayStyle: heroShown && !phone && value < 0.5
-                  ? SystemUiOverlayStyle.light
+              // The status-bar icons stand on the drawing while it shows.
+              systemOverlayStyle: heroShown && value < 0.5
+                  ? sceneIsDark(profileScene(profile!.userId))
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark
                   : null,
-              // Back lives in the hero's top row while the hero shows.
+              // So does Back.
               automaticallyImplyLeading: !heroShown || value > 0,
               title: named,
             );
@@ -507,7 +511,7 @@ class _ReadyProfile extends StatelessWidget {
     return _ScrollColumn(
       controller: outer,
       children: [
-        _header(context, state, showPostsCount: false, nameKey: nameKey),
+        _header(context, state, nameKey: nameKey),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Text(
@@ -535,15 +539,9 @@ Future<void> _editProfile(BuildContext context) async {
 Widget _header(
   BuildContext context,
   ProfileState state, {
-  required bool showPostsCount,
   required Key nameKey,
 }) {
-  final header = _profileHeader(
-    context,
-    state,
-    showPostsCount: showPostsCount,
-    nameKey: nameKey,
-  );
+  final header = _profileHeader(context, state, nameKey: nameKey);
   final notice = state.notice;
   final error = state.error;
   if (notice == null || error == null) return header;
@@ -581,7 +579,6 @@ String profileNoticeMessage(ProfileNotice notice, AppException error) =>
 ProfileHeader _profileHeader(
   BuildContext context,
   ProfileState state, {
-  required bool showPostsCount,
   required Key nameKey,
 }) {
   return ProfileHeader(
@@ -590,13 +587,10 @@ ProfileHeader _profileHeader(
     graphEnabled: state.graphEnabled,
     relationship: state.relationship,
     followedBy: state.followedBy,
-    showPostsCount: showPostsCount,
+    plansHosted: state.hosted?.hosted,
     nameKey: nameKey,
-    // The navy hero of the Profile mocks, at every width, from the top of
-    // the screen (under the status bar and the clear app bar).
-    style: ProfileHeaderStyle.hero,
+    // From the top of the screen, under the status bar and the clear bar.
     topInset: _ProfileChrome.of(context).topInset,
-    // A pushed profile has Back in the hero's top row.
     onBack: _backAction(context),
     reportsEnabled: isFeatureEnabled(context, kFeatureReports),
     // The Lists rows of the overflow menu.

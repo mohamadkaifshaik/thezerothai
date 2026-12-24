@@ -52,7 +52,6 @@ Future<void> showEditProfilePreview(
   BuildContext context, {
   required EditProfileCubit cubit,
   required identity.Profile saved,
-  required bool showPostsCount,
 }) => showAppDialog<void>(
   context: context,
   maxWidth: AppSize.dialogMax,
@@ -71,7 +70,6 @@ Future<void> showEditProfilePreview(
           EditProfilePreview(
             profile: editProfilePreviewProfile(saved, state),
             avatarBytes: state.avatarPreview,
-            showPostsCount: showPostsCount,
           ),
         ],
       ),
@@ -87,20 +85,17 @@ Future<void> showEditProfilePreview(
 );
 
 /// The profile header as another person sees it, framed like a page: the
-/// same [ProfileHeader] the profile draws (the navy hero: avatar, name,
-/// handle, location, bio, meta row and stats), with no
-/// controls (no Edit profile, Follow or menu) and nothing to tap. The hero
-/// takes its phone or wide look from the width the preview is given.
+/// same [ProfileHeader] the profile draws, with no controls (no Edit profile,
+/// Follow or menu) and nothing to tap. It takes its phone or wide look from
+/// the width the preview is given.
 class EditProfilePreview extends StatelessWidget {
   const EditProfilePreview({
     super.key,
     required this.profile,
-    required this.showPostsCount,
     this.avatarBytes,
   });
 
   final identity.Profile profile;
-  final bool showPostsCount;
 
   /// An unsaved photo (the editor's on-device preview), over the saved one.
   final Uint8List? avatarBytes;
@@ -125,9 +120,7 @@ class EditProfilePreview extends StatelessWidget {
             profile: profile,
             isOwnProfile: true,
             graphEnabled: false,
-            showPostsCount: showPostsCount,
             interactive: false,
-            style: ProfileHeaderStyle.hero,
             avatarBytes: avatarBytes,
           ),
         ),

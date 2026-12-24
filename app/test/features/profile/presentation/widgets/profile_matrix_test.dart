@@ -2,6 +2,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_menu.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
@@ -33,11 +34,7 @@ import '../../../../support/rigs/profile_rig.dart';
 /// At 2.0 the header is taller than the screen, so the tab bar sliver is not
 /// built until a user scrolls to it; `W3ProfileRig.pinTabBar` scrolls as a
 /// user does (it never raises the view height to hide that).
-/// The phone's pill, or the cover's own button on the wide hero.
-Finder _editProfile(double width) => find.widgetWithText(
-  width < AppBreakpoints.mobile ? AppPillButton : FilledButton,
-  'Edit profile',
-);
+Finder _editProfile() => find.widgetWithText(AppPillButton, 'Edit profile');
 
 void main() {
   late W3ProfileRig rig;
@@ -87,9 +84,7 @@ void main() {
       // The header's data, each one inside the screen.
       // Phones show the short month, wider layouts the long one.
       final createdAt = w3Profile(W3ProfileRig.target).createdAt;
-      final joined = env.size.width < 600
-          ? shortJoinedText(createdAt)!
-          : joinedText(createdAt)!;
+      final joined = joinedText(createdAt)!;
       for (final text in [
         'Mumbai, India',
         'Follows you',
@@ -116,9 +111,10 @@ void main() {
         find.bySemanticsLabel('Website · example.com'),
         reason: 'website link',
       );
-      expectMinTarget(
-        tester,
-        find.byType(PopupMenuButton<String>),
+      // Drawn at 44, its target is 48.
+      expect(
+        tester.getSemantics(find.byType(AppRoundMenu)).rect.size,
+        const Size.square(AppSpacing.minTapTarget),
         reason: 'profile menu',
       );
       // The actions never cover the name (the one cell where they do is D-1,
@@ -376,7 +372,10 @@ void main() {
           expect(find.text('Follow back'), findsNothing);
           expect(find.widgetWithText(FollowPill, 'Follow'), findsOneWidget);
           expect(find.text('Mumbai, India'), findsOneWidget);
-          expect(find.bySemanticsLabel('Website · example.com'), findsOneWidget);
+          expect(
+            find.bySemanticsLabel('Website · example.com'),
+            findsOneWidget,
+          );
         },
         widths: const [360, 1200],
         textScales: const [1.0, 2.0],
@@ -454,14 +453,7 @@ void main() {
       expect(find.byIcon(Icons.location_on_outlined), findsNothing);
       expect(find.bySemanticsLabel('Website · example.com'), findsNothing);
       final createdAt = w3Profile(W3ProfileRig.target).createdAt;
-      expect(
-        find.text(
-          env.size.width < 600
-              ? shortJoinedText(createdAt)!
-              : joinedText(createdAt)!,
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(joinedText(createdAt)!), findsOneWidget);
       await rig.pinTabBar(tester);
       expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
     }, textScales: kMatrixTextScalesLarge);
@@ -480,23 +472,23 @@ void main() {
       await openCell(tester, env);
 
       expect(tester.takeException(), isNull);
-      expect(_editProfile(env.size.width), findsOneWidget);
+      expect(_editProfile(), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       expect(find.widgetWithText(FollowPill, 'Follow'), findsNothing);
       expectMinTarget(
         tester,
-        _editProfile(env.size.width),
+        _editProfile(),
         reason: 'Edit profile',
       );
       expectInsideHorizontally(
         tester,
-        _editProfile(env.size.width),
+        _editProfile(),
         env.size.width,
       );
       if (!isD1Cell(env)) {
         expect(
           tester
-              .getRect(_editProfile(env.size.width))
+              .getRect(_editProfile())
               .overlaps(tester.getRect(headerName())),
           isFalse,
           reason: 'Edit profile over the display name',
@@ -667,7 +659,7 @@ void main() {
             );
             final action = tester.getRect(
               own
-                  ? _editProfile(360)
+                  ? _editProfile()
                   : find.widgetWithText(FollowPill, 'Follow back'),
             );
             expect(

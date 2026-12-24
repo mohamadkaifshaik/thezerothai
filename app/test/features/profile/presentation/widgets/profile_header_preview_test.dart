@@ -37,7 +37,7 @@ void main() {
       ProfileHeader(profile: profile, isOwnProfile: true, graphEnabled: false),
     );
     final followers = tester.getSemantics(
-      find.bySemanticsLabel('12 Followers'),
+      find.bySemanticsLabel('12 followers'),
     );
     expect(followers.flagsCollection.isButton, isTrue);
     expect(followers.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
@@ -58,7 +58,7 @@ void main() {
     final linkSize = tester.getSize(
       find.bySemanticsLabel('Website · example.com'),
     );
-    final countSize = tester.getSize(find.bySemanticsLabel('12 Followers'));
+    final countSize = tester.getSize(find.bySemanticsLabel('12 followers'));
 
     await _pump(
       tester,
@@ -70,7 +70,7 @@ void main() {
       ),
     );
     final followers = tester.getSemantics(
-      find.bySemanticsLabel('12 Followers'),
+      find.bySemanticsLabel('12 followers'),
     );
     expect(followers.flagsCollection.isButton, isFalse);
     expect(
@@ -86,7 +86,7 @@ void main() {
       tester.getSize(find.bySemanticsLabel('Website · example.com')),
       linkSize,
     );
-    expect(tester.getSize(find.bySemanticsLabel('12 Followers')), countSize);
+    expect(tester.getSize(find.bySemanticsLabel('12 followers')), countSize);
     semantics.dispose();
   });
 
