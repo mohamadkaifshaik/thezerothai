@@ -224,6 +224,9 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     if (id != null && widget.update && !context.canPop()) {
       // Opened from a link: Back from editing is the article.
       context.go(AppRouter.articlePath(id));
+    } else if (id != null && _readingFocus) {
+      // Focus mode is a view of the article: leaving it is the article.
+      context.replace(AppRouter.articlePath(id));
     } else if (id != null &&
         (widget.preview || (widget.focus && !widget.reader))) {
       // Preview and focus are views of the editor: Back is the editor.

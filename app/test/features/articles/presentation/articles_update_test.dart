@@ -184,7 +184,7 @@ void main() {
       '/articles/a1',
     );
     expect(find.text('Harbour notes, revised'), findsWidgets);
-    expect(find.textContaining('Updated '), findsOneWidget);
+    expect(find.textContaining('updated '), findsOneWidget);
   });
 
   testWidgets('the cover stays as published: no cover controls', (
