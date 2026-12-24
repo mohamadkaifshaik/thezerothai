@@ -13,6 +13,8 @@ class GraphListExtra {
     required this.displayName,
     this.verified = false,
     this.subscriptionVerified = false,
+    this.followersCount,
+    this.followingCount,
   });
 
   final String userId;
@@ -22,4 +24,8 @@ class GraphListExtra {
   /// (a Plus subscriber).
   final bool verified;
   final bool subscriptionVerified;
+
+  /// The sizes of the two lists, for their tabs.
+  final int? followersCount;
+  final int? followingCount;
 }

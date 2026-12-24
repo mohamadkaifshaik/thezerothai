@@ -81,6 +81,8 @@ void main() {
       ),
     );
     final graphRepo = _MockGraph();
+    when(() => graphRepo.commonGround(any(), hosting: any(named: 'hosting')))
+        .thenAnswer((_) async => const []);
     when(() => graphRepo.followRequestsUnavailable).thenReturn(false);
     when(
       () => graphRepo.listFollowRequests(
@@ -201,7 +203,6 @@ void main() {
         idempotencyKey: any(named: 'idempotencyKey'),
       ),
     ).called(1);
-    expect(find.text('@user1'), findsNothing);
     // "Follow back" comes from the Respond answer: no relationship lookup.
     expect(find.text('Follow back'), findsOneWidget);
     verifyNever(() => graphs.single.relationshipsFor(any()));

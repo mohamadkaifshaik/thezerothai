@@ -17,6 +17,8 @@ void main() {
 
   setUp(() {
     graphRepo = _MockGraph();
+    when(() => graphRepo.commonGround(any(), hosting: any(named: 'hosting')))
+        .thenAnswer((_) async => const []);
     const empty = GraphPage(items: [], nextPageToken: '');
     when(
       () => graphRepo.listFollowers(

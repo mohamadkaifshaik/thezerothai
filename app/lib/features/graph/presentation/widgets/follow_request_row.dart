@@ -62,10 +62,10 @@ class _PrivacyNotice extends StatelessWidget {
   }
 }
 
-class _PhoneRequestRow extends StatelessWidget {
-  const _PhoneRequestRow({
-    super.key,
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({
     required this.item,
+    required this.line,
     required this.answer,
     required this.onAccept,
     required this.onDecline,
@@ -73,6 +73,9 @@ class _PhoneRequestRow extends StatelessWidget {
   });
 
   final graph.UserListItem item;
+
+  /// What the viewer shares with them, in place of the bio.
+  final String? line;
   final _Answer? answer;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
@@ -96,15 +99,27 @@ class _PhoneRequestRow extends StatelessWidget {
             brand: user.verified,
             subscriber: user.subscriptionVerified,
           );
-    final bio = item.bio.trim();
-    final subtitle = bio.isEmpty ? '@${user.handle}' : '@${user.handle} · $bio';
+    final about = line ?? item.bio.trim();
     return PersonRow(
       name: name,
       avatarUrl: user.avatarUrl,
-      detail: gone ? null : subtitle,
+      detail: gone ? null : '@${user.handle}',
+      below: [
+        if (!gone && about.isNotEmpty)
+          Text(
+            about,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+      onTap: gone
+          ? null
+          : () => context.push(AppRouter.profileByIdPath(user.userId)),
       verified: verified,
       isPrivate: user.isPrivate && !gone,
-      divider: true,
       trailing: gone ? null : _actions(context),
     );
   }

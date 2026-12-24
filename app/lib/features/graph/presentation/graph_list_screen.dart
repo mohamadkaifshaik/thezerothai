@@ -16,6 +16,8 @@ import '../../onboarding/data/identity_repository.dart';
 import '../data/graph_repository.dart';
 import '../domain/graph_list_extra.dart';
 import 'bloc/user_list_cubit.dart';
+import 'bloc/common_ground_cubit.dart';
+import '../../../shared/format/view_count.dart';
 import 'widgets/paged_user_list.dart';
 
 enum GraphListTab { followers, following, mutuals }
@@ -36,6 +38,8 @@ class GraphListScreen extends StatefulWidget {
     this.viewerUserId,
     this.verified = false,
     this.subscriptionVerified = false,
+    this.followersCount,
+    this.followingCount,
   });
 
   /// The screen for a route's [extra]: a [GraphListExtra] gives the uid,
@@ -57,6 +61,8 @@ class GraphListScreen extends StatefulWidget {
       displayName: known?.displayName,
       verified: known?.verified ?? false,
       subscriptionVerified: known?.subscriptionVerified ?? false,
+      followersCount: known?.followersCount,
+      followingCount: known?.followingCount,
       initialTab: initialTab,
       viewerUserId: viewerUserId,
     );
@@ -74,6 +80,10 @@ class GraphListScreen extends StatefulWidget {
   /// Both false (a deep link) shows none.
   final bool verified;
   final bool subscriptionVerified;
+  /// The sizes of the lists, on their tabs; unknown until resolved on a deep
+  /// link.
+  final int? followersCount;
+  final int? followingCount;
   final GraphListTab initialTab;
 
   /// The signed-in user: on their own list everyone in Followers follows
@@ -86,6 +96,8 @@ class GraphListScreen extends StatefulWidget {
 
 class _GraphListScreenState extends State<GraphListScreen> {
   String? _resolvedUserId;
+  late int? _followers = widget.followersCount;
+  late int? _following = widget.followingCount;
   AppException? _resolveError;
   bool _resolving = true;
 
@@ -112,6 +124,8 @@ class _GraphListScreenState extends State<GraphListScreen> {
       if (!mounted) return;
       setState(() {
         _resolvedUserId = profile.userId;
+        _followers = profile.followersCount.toInt();
+        _following = profile.followingCount.toInt();
         _resolving = false;
       });
     } on AppException catch (e) {
@@ -202,6 +216,7 @@ class _GraphListScreenState extends State<GraphListScreen> {
       ),
       _GraphTab(
         key: ValueKey('following-$userId'),
+        hosting: ownList,
         emptyMessage: 'Not following anyone yet.',
         protectedMessage:
             'Only approved followers can see who @${widget.handle} follows.',
@@ -235,7 +250,12 @@ class _GraphListScreenState extends State<GraphListScreen> {
       length: tabs.length,
       initialIndex: initialIndex,
       child: _frame(
-        tabs: _GraphTabBar(showMutuals: showMutuals),
+        tabs: _GraphTabBar(
+          showMutuals: showMutuals,
+          // With a third tab the numbers would not fit beside the names.
+          followers: showMutuals ? null : _followers,
+          following: showMutuals ? null : _following,
+        ),
         body: TabBarView(children: tabs),
       ),
     );
@@ -245,9 +265,19 @@ class _GraphListScreenState extends State<GraphListScreen> {
 /// The Followers / Following switch, using the unified [AppTabBar] teal
 /// sliding indicator driven by the enclosing [DefaultTabController].
 class _GraphTabBar extends StatelessWidget {
-  const _GraphTabBar({this.showMutuals = false});
+  const _GraphTabBar({
+    required this.showMutuals,
+    required this.followers,
+    required this.following,
+  });
 
   final bool showMutuals;
+  final int? followers;
+  final int? following;
+
+  static AppTab _tab(String name, int? count) => AppTab(
+    label: count == null ? name : '$name, ${formatCompactCount(count)}',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -266,8 +296,8 @@ class _GraphTabBar extends StatelessWidget {
             : null,
       ),
       tabs: [
-        const AppTab(label: 'Followers'),
-        const AppTab(label: 'Following'),
+        _tab('Followers', followers),
+        _tab('Following', following),
         if (showMutuals) const AppTab(label: 'Followers you know'),
       ],
     );
@@ -284,7 +314,11 @@ class _GraphTab extends StatefulWidget {
     required this.emptyMessage,
     required this.protectedMessage,
     this.followsViewer = false,
+    this.hosting = false,
   });
+
+  /// The viewer's own Following: a row says what the person hosts next.
+  final bool hosting;
 
   final FetchGraphPage fetchPage;
 
@@ -304,6 +338,10 @@ class _GraphTabState extends State<_GraphTab>
     with AutomaticKeepAliveClientMixin {
   late final UserListCubit _cubit = UserListCubit(fetchPage: widget.fetchPage)
     ..loadFirstPage();
+  late final CommonGroundCubit _common = CommonGroundCubit(
+    context.read<GraphRepository>(),
+    hosting: widget.hosting,
+  );
 
   @override
   bool get wantKeepAlive => true;
@@ -311,6 +349,7 @@ class _GraphTabState extends State<_GraphTab>
   @override
   void dispose() {
     _cubit.close();
+    _common.close();
     super.dispose();
   }
 
@@ -322,6 +361,7 @@ class _GraphTabState extends State<_GraphTab>
       emptyMessage: widget.emptyMessage,
       protectedMessage: widget.protectedMessage,
       followsViewer: widget.followsViewer,
+      commonGround: _common,
     );
   }
 }
