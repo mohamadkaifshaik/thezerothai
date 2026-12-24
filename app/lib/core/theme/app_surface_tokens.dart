@@ -489,19 +489,6 @@ abstract final class AppAuthLayout {
     (600, .08),
     (820, .05),
   ];
-  static const List<(double, double)> splashPhoneRings = [
-    (140, .4),
-    (260, .24),
-    (400, .12),
-    (560, .06),
-  ];
-  static const List<(double, double)> splashWideRings = [
-    (220, .4),
-    (380, .24),
-    (560, .12),
-    (760, .08),
-    (980, .05),
-  ];
 
   /// Phone ring centre, from the top-right corner.
   static const Offset phoneRingsFromTopEnd = Offset(60, 120);
@@ -573,17 +560,18 @@ abstract final class AppAuthLayout {
 
   /// Gap from the mark's bottom edge to the wordmark.
   static const double splashGap = 28;
-  static const double splashLoaderBottom = 64;
 
-  /// The wash, rings and words fade in over this; the mark is there from the
+  /// The wordmark fades in over this; the mark is there from the
   /// first frame.
   static const Duration splashReveal = Duration(milliseconds: 520);
 
   /// The loader shows only on a slow start (a session restore that takes
   /// longer than this); fast starts never flash it.
   static const Duration splashLoaderDelay = Duration(milliseconds: 900);
-  static const Size splashPill = Size(22, 8);
-  static const double splashPillGap = 10;
+
+  /// One of the three seats that fill meanwhile, and the gap above them.
+  static const double splashSeat = 26;
+  static const double splashSeatsGap = 22;
 }
 
 /// The profile header, on phones and wide windows: the account's drawing, the

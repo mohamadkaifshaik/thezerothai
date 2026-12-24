@@ -88,7 +88,10 @@ class AppSeats extends StatelessWidget {
       }
       return CustomPaint(
         key: ValueKey('app-seat-open-$i'),
-        painter: _OpenSeat(color: colors.uiBorder),
+        painter: DashedRingPainter(
+          color: colors.uiBorder,
+          stroke: size > 30 ? 2.5 : 2,
+        ),
       );
     }
 
@@ -122,18 +125,24 @@ class AppSeats extends StatelessWidget {
   }
 }
 
-/// A dashed ring whose dashes close evenly at every size.
-class _OpenSeat extends CustomPainter {
-  const _OpenSeat({required this.color});
+/// A dashed ring whose dashes close evenly at every size: a place still open.
+class DashedRingPainter extends CustomPainter {
+  const DashedRingPainter({
+    required this.color,
+    required this.stroke,
+    this.dash = 7,
+  });
 
   final Color color;
+  final double stroke;
+
+  /// About the length of a dash and its gap; the ring holds whole dashes.
+  final double dash;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = size.shortestSide > 30 ? 2.5 : 2.0;
     final ring = (Offset.zero & size).deflate(stroke / 2);
-    // About 7 dp for a dash and its gap, in whole dashes.
-    final dashes = math.max(6, (math.pi * ring.width / 7).round());
+    final dashes = math.max(6, (math.pi * ring.width / dash).round());
     final step = 2 * math.pi / dashes;
     final paint = Paint()
       ..color = color
@@ -145,5 +154,6 @@ class _OpenSeat extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_OpenSeat old) => old.color != color;
+  bool shouldRepaint(DashedRingPainter old) =>
+      old.color != color || old.stroke != stroke || old.dash != dash;
 }

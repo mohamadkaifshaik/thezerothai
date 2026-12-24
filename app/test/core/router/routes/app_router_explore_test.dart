@@ -9,9 +9,14 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/features/search/data/recent_searches_store.dart';
+import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -65,6 +70,12 @@ void main() {
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
+          RepositoryProvider<SearchRepository>.value(
+            value: FakeSearchRepository(),
+          ),
+          RepositoryProvider<RecentSearchesStore>.value(
+            value: FakeRecentSearchesStore(),
+          ),
           BlocProvider<AuthBloc>.value(value: auth),
           BlocProvider<OnboardingBloc>.value(value: onboarding),
           BlocProvider<ThemeModeCubit>(
