@@ -80,6 +80,7 @@ class CreateBeaconScreen extends StatefulWidget {
     this.pickDate = _platformPickDate,
     this.pickTime = _platformPickTime,
     this.memory,
+    this.communityId,
   });
 
   final DateTime Function()? now;
@@ -88,6 +89,10 @@ class CreateBeaconScreen extends StatefulWidget {
 
   /// The last plan's optional choices (defaults to this session's).
   final PlanFormMemory? memory;
+
+  /// The community the plan is for to begin with, when it is one of the
+  /// caller's; null: the last plan's.
+  final String? communityId;
 
   @override
   State<CreateBeaconScreen> createState() => _CreateBeaconScreenState();
@@ -239,9 +244,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           for (final c in mine.communities)
             BeaconsAudience.community(c.communityId, c.name),
         ];
-        // The last plan's audience, when it is still one of mine.
+        // The one asked for, else the last plan's, when it is one of mine.
+        final wanted = widget.communityId ?? _memory.communityId;
         for (final a in _audiences) {
-          if (!a.isPublic && a.id == _memory.communityId) {
+          if (!a.isPublic && a.id == wanted) {
             _audience = _initialAudience = a;
           }
         }

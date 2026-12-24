@@ -263,6 +263,10 @@ class AppRouter {
   // before `/plans/:id`.
   static const plansPath = '/plans';
   static const planNewPath = '/plans/new';
+
+  /// New plan with a community of the caller's already chosen.
+  static String communityPlanNewPath(String communityId) =>
+      '$planNewPath?community=${Uri.encodeQueryComponent(communityId)}';
   static String planPath(String beaconId) =>
       '/plans/${Uri.encodeComponent(beaconId)}';
   // `/plans/mine` is matched before `/plans/:id` too.
