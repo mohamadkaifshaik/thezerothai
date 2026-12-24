@@ -41,6 +41,13 @@ class SceneShape {
 /// The shapes of [kind], back to front.
 List<SceneShape> sceneShapes(AppSceneKind kind) => _scenes[kind]!;
 
+/// Whether [kind]'s sky is dark: light status-bar icons belong over it.
+bool sceneIsDark(AppSceneKind kind) =>
+    ThemeData.estimateBrightnessForColor(
+      Color(sceneShapes(kind).first.fill!),
+    ) ==
+    Brightness.dark;
+
 const Size _grid = Size(400, 300);
 
 /// Where the whole grid is drawn so that it covers [size], centred.

@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../beacons/data/beacons_repository.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
@@ -39,6 +40,9 @@ abstract class ProfileState with _$ProfileState {
     // viewer's own profile, and after the viewer blocks them.
     @Default(false) bool followedBy,
     @Default(false) bool graphEnabled,
+    // The public plans they host, read after the profile. Null until then,
+    // when that fails, or with plans off.
+    HostedPlans? hosted,
     // The profile on screen is the saved copy from an earlier visit (the
     // network failed): shown with [ProfileNotice.showingSaved].
     @Default(false) bool stale,

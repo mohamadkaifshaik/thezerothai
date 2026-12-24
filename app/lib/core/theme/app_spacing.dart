@@ -233,6 +233,9 @@ abstract final class AppFollowButton {
 
   /// Following / Requested outline.
   static const Color darkBorder = AppPalette.uiBorderOnDark;
+
+  /// A full-width outlined pill on a navy surface.
+  static const Color darkOutline = Color(0x47FAFAFA);
   static const Color lightBorder = AppPalette.uiBorderOnLight;
 
   /// Unfollow / Cancel on hover or press, and the Unblock fill.
@@ -360,8 +363,6 @@ abstract final class AppSize {
   /// Avatars.
   static const double avatarSm = 32;
   static const double avatarMd = 40;
-  static const double avatarProfileWide = 133;
-  static const double avatarProfileNarrow = 88;
 
   /// Visual heights of compact pills (the 48dp tap target stays around them).
   static const double pillCompact = 36;

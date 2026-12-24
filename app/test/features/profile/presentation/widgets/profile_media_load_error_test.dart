@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/profile/presentation/widgets/profile_cover_band.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
@@ -65,7 +65,7 @@ void main() {
           ),
         )
         .dy,
-    band: tester.getSize(find.byType(ProfileCoverBand)),
+    band: tester.getSize(find.byType(AppScene)),
     avatar: tester.getRect(find.byType(AppAvatar)),
     handle: tester.getTopLeft(find.text('@kaif')).dy,
   );
@@ -112,52 +112,30 @@ void main() {
 
             expect(settled, first, reason: 'after the 404');
             expect(none, first, reason: 'with no avatar');
-            // 3:1 of the header's own width, reserved from the first frame.
-            expect(first.band.width / first.band.height, closeTo(3, 0.02));
+            // Reserved from the first frame.
+            expect(
+              first.band,
+              Size(
+                width,
+                width < AppBreakpoints.mobile
+                    ? AppProfileLayout.coverPhone
+                    : AppProfileLayout.coverWide,
+              ),
+            );
           });
         }
       }
     }
 
-    testWidgets('the band is the flat placeholder surface and the avatar is '
-        'the person icon', (tester) async {
+    testWidgets("the avatar is the person's initials", (tester) async {
       await size(tester, 360);
       useFailingImageCache();
 
       await tester.pumpWidget(screen(profile(), brightness: Brightness.dark));
       await tester.pumpAndSettle();
 
-      final context = tester.element(find.byType(ProfileCoverBand));
-      final surface = Theme.of(context).colorScheme.surfaceContainerHigh;
       expect(
-        find.descendant(
-          of: find.byType(ProfileCoverBand),
-          matching: find.byWidgetPredicate(
-            (w) => w is ColoredBox && w.color == surface,
-          ),
-        ),
-        findsOneWidget,
-      );
-      // No error icon or text of its own on the band.
-      expect(
-        find.descendant(
-          of: find.byType(ProfileCoverBand),
-          matching: find.byType(Icon),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(ProfileCoverBand),
-          matching: find.byType(Text),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(AppAvatar),
-          matching: find.byIcon(Icons.person_outline),
-        ),
+        find.descendant(of: find.byType(AppAvatar), matching: find.text('KS')),
         findsOneWidget,
       );
     });

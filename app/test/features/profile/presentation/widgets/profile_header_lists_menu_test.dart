@@ -136,7 +136,7 @@ void main() {
   }
 
   Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Show menu'));
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
   }
 
@@ -161,7 +161,7 @@ void main() {
 
       testWidgets('own profile: no menu rows', (tester) async {
         await header(tester, own: true, graphEnabled: graphEnabled);
-        expect(find.byTooltip('Show menu'), findsNothing);
+        expect(find.byTooltip('More options'), findsNothing);
       });
 
       testWidgets('View Lists opens /u/:id/lists with the handle', (

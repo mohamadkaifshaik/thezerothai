@@ -97,15 +97,6 @@ void main() {
 
   Finder button() => find.byType(MessageButton);
 
-  /// The Message pill of the profile hero, next to Follow: an outlined
-  /// button under its "Message @handle" tooltip.
-  Finder heroMessage() => find.descendant(
-    of: find.byWidgetPredicate(
-      (w) => w is Tooltip && (w.message ?? '').startsWith('Message @'),
-    ),
-    matching: find.byType(OutlinedButton),
-  );
-
   group('ProfileHeader Message button', () {
     testWidgets('sits left of Follow, is a 48dp target and calls back', (
       tester,
@@ -263,9 +254,9 @@ void main() {
       tester,
     ) async {
       await openScreen(tester, features: const {'graph', 'messaging'});
-      expect(heroMessage(), findsOneWidget);
+      expect(button(), findsOneWidget);
 
-      await tester.tap(heroMessage());
+      await tester.tap(button());
       await tester.pumpAndSettle();
 
       expect(find.text('draft target-uid'), findsOneWidget);
@@ -287,7 +278,7 @@ void main() {
         drafted = null;
         await openScreen(tester, features: const {'graph', 'messaging'});
 
-        await tester.tap(heroMessage());
+        await tester.tap(button());
         await tester.pumpAndSettle();
 
         expect(find.text('draft target-uid'), findsOneWidget);
@@ -301,7 +292,7 @@ void main() {
       messaging.cachedByPeer['target-uid'] = threadConv(id: kThreadId);
       await openScreen(tester, features: const {'graph', 'messaging'});
 
-      await tester.tap(heroMessage());
+      await tester.tap(button());
       await tester.pumpAndSettle();
 
       expect(find.text('thread $kThreadId'), findsOneWidget);
@@ -309,7 +300,7 @@ void main() {
 
     testWidgets('messaging off: no button', (tester) async {
       await openScreen(tester, features: const {'graph'});
-      expect(heroMessage(), findsNothing);
+      expect(button(), findsNothing);
       expect(find.text('Follow'), findsOneWidget);
     });
 
@@ -319,7 +310,7 @@ void main() {
         features: const {'graph', 'messaging'},
         blocking: true,
       );
-      expect(heroMessage(), findsNothing);
+      expect(button(), findsNothing);
     });
   });
 }

@@ -32,14 +32,15 @@ ProfileSocialPlatform classifySocialLink(Uri uri) {
 }
 
 /// Human-readable label for a [ProfileSocialPlatform].
-String socialPlatformLabel(ProfileSocialPlatform platform) => switch (platform) {
-  ProfileSocialPlatform.personal => 'Website',
-  ProfileSocialPlatform.x => 'X',
-  ProfileSocialPlatform.instagram => 'Instagram',
-  ProfileSocialPlatform.facebook => 'Facebook',
-  ProfileSocialPlatform.youtube => 'YouTube',
-  ProfileSocialPlatform.linkedin => 'LinkedIn',
-};
+String socialPlatformLabel(ProfileSocialPlatform platform) =>
+    switch (platform) {
+      ProfileSocialPlatform.personal => 'Website',
+      ProfileSocialPlatform.x => 'X',
+      ProfileSocialPlatform.instagram => 'Instagram',
+      ProfileSocialPlatform.facebook => 'Facebook',
+      ProfileSocialPlatform.youtube => 'YouTube',
+      ProfileSocialPlatform.linkedin => 'LinkedIn',
+    };
 
 /// Maps a protobuf [identity.SocialPlatform] to [ProfileSocialPlatform].
 ProfileSocialPlatform socialPlatformFromProto(
@@ -57,22 +58,14 @@ ProfileSocialPlatform socialPlatformFromProto(
   _ => ProfileSocialPlatform.personal,
 };
 
-/// Horizontal single-row strip for a profile's website and social links.
-///
-/// When [websiteUri] is provided, renders it as a tappable link-icon chip
-/// whose tooltip and semantics label carry [websiteLabel] (or its host).
-/// Followed by compact circular brand-icon buttons for each entry in
-/// [socialLinks]. When [socialLinks] is empty, falls
-/// back to [uris] (e.g. legacy bio links) so existing profiles keep clickable
-/// links.
+/// A profile's social links in one row: a round brand-icon button for each of
+/// [socialLinks]. Without any, the links in the bio ([uris]) stand in, so
+/// older profiles keep theirs.
 class ProfileSocialLinksRow extends StatelessWidget {
   const ProfileSocialLinksRow({
     super.key,
     this.uris = const [],
-    this.websiteUri,
-    this.websiteLabel,
     this.socialLinks = const [],
-    this.onDark = false,
     this.interactive = true,
     this.onOpen,
   });
@@ -80,16 +73,9 @@ class ProfileSocialLinksRow extends StatelessWidget {
   /// Legacy / bio fallback URLs (used when [socialLinks] is empty).
   final List<Uri> uris;
 
-  /// Optional personal website rendered as a leading pill chip.
-  final Uri? websiteUri;
-
-  /// Display label for [websiteUri] (defaults to host).
-  final String? websiteLabel;
-
   /// Structured social links rendered as circular brand-icon buttons.
   final List<identity.SocialLink> socialLinks;
 
-  final bool onDark;
   final bool interactive;
   final void Function(Uri uri)? onOpen;
 
@@ -97,20 +83,6 @@ class ProfileSocialLinksRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final seen = <Uri>{};
     final items = <Widget>[];
-
-    if (websiteUri case final site? when seen.add(site)) {
-      final host = (websiteLabel != null && websiteLabel!.isNotEmpty)
-          ? websiteLabel!
-          : (site.host.isEmpty ? site.toString() : site.host);
-      items.add(
-        _WebsitePillChip(
-          uri: site,
-          label: host,
-          onDark: onDark,
-          onTap: interactive && onOpen != null ? () => onOpen!(site) : null,
-        ),
-      );
-    }
 
     if (socialLinks.isNotEmpty) {
       for (final link in socialLinks) {
@@ -120,7 +92,6 @@ class ProfileSocialLinksRow extends StatelessWidget {
           _SocialIconButton(
             uri: uri,
             platform: socialPlatformFromProto(link.platform),
-            onDark: onDark,
             onTap: interactive && onOpen != null ? () => onOpen!(uri) : null,
           ),
         );
@@ -132,7 +103,6 @@ class ProfileSocialLinksRow extends StatelessWidget {
           _SocialIconButton(
             uri: uri,
             platform: classifySocialLink(uri),
-            onDark: onDark,
             onTap: interactive && onOpen != null ? () => onOpen!(uri) : null,
           ),
         );
@@ -157,86 +127,15 @@ class ProfileSocialLinksRow extends StatelessWidget {
   }
 }
 
-class _WebsitePillChip extends StatelessWidget {
-  const _WebsitePillChip({
-    required this.uri,
-    required this.label,
-    required this.onDark,
-    this.onTap,
-  });
-
-  final Uri uri;
-  final String label;
-  final bool onDark;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final fgColor = onDark
-        ? AppPalette.tealElectric
-        : context.appColors.accentText;
-    final bgColor = onDark
-        ? AppProfileLayout.onDarkFill
-        : colors.surfaceContainerHigh;
-    final borderColor = onDark
-        ? AppPalette.white.withValues(alpha: 0.16)
-        : colors.outlineVariant;
-
-    return Semantics(
-      link: onTap != null,
-      label: 'Website · $label',
-      excludeSemantics: true,
-      child: Tooltip(
-        message: uri.toString(),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: ConstrainedBox(
-              // 48 x 48 like the social icon buttons beside it.
-              constraints: const BoxConstraints(
-                minWidth: AppSpacing.minTapTarget,
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    // Icon only: a long URL must never take over the row.
-                    // The host stays in the tooltip and semantics label.
-                    child: Icon(Icons.link_rounded, size: 18, color: fgColor),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SocialIconButton extends StatelessWidget {
   const _SocialIconButton({
     required this.uri,
     required this.platform,
-    required this.onDark,
     this.onTap,
   });
 
   final Uri uri;
   final ProfileSocialPlatform platform;
-  final bool onDark;
   final VoidCallback? onTap;
 
   @override
@@ -245,19 +144,15 @@ class _SocialIconButton extends StatelessWidget {
     final colors = theme.colorScheme;
     final label = socialPlatformLabel(platform);
     final tooltip = uri.host.isEmpty ? label : '$label · ${uri.host}';
-    final iconColor = onDark ? AppPalette.pearl : colors.onSurface;
-    final bgColor = onDark
-        ? AppProfileLayout.onDarkFill
-        : colors.surfaceContainerHigh;
-    final borderColor = onDark
-        ? AppPalette.white.withValues(alpha: 0.16)
-        : colors.outlineVariant;
+    final iconColor = colors.onSurface;
+    final bgColor = colors.surfaceContainerHigh;
+    final borderColor = colors.outlineVariant;
 
     final glyph = switch (platform) {
       ProfileSocialPlatform.personal => Icon(
         Icons.link_rounded,
         size: 18,
-        color: onDark ? AppPalette.tealElectric : context.appColors.accentText,
+        color: context.appColors.accentText,
       ),
       ProfileSocialPlatform.x => CustomPaint(
         size: const Size.square(16),
@@ -372,11 +267,7 @@ class _InstagramIconPainter extends CustomPainter {
       stroke,
     );
     canvas.drawCircle(const Offset(12, 12), 4.2, stroke);
-    canvas.drawCircle(
-      const Offset(17.4, 6.6),
-      1.25,
-      Paint()..color = color,
-    );
+    canvas.drawCircle(const Offset(17.4, 6.6), 1.25, Paint()..color = color);
   }
 
   @override

@@ -108,13 +108,6 @@ abstract final class DzIcons {
     DzCircleShape(19, 12, 1.8, filled: true, stroked: false),
   ]);
 
-  /// Three dots drawn as zero-length round strokes.
-  static const moreStroke = DzIconData(
-    [DzPathShape('M5 12h.01M12 12h.01M19 12h.01')],
-    strokeWidth: 3.6,
-    cap: StrokeCap.round,
-  );
-
   static const close = DzIconData([
     DzPathShape('M6 6l12 12M18 6L6 18'),
   ], cap: StrokeCap.round);
@@ -309,7 +302,6 @@ abstract final class DzIcons {
     'chevronUp': chevronUp,
     'arrowRight': arrowRight,
     'more': more,
-    'moreStroke': moreStroke,
     'close': close,
     'plus': plus,
     'check': check,

@@ -27,18 +27,18 @@ class ProfileMediaGridSliver extends StatelessWidget {
     final tiles = profileMediaTiles(entries, max: 1 << 30);
     final columns = ResponsiveGrid.mediaColumns(
       MediaQuery.sizeOf(context).width,
-      mobile: AppProfilePhone.mediaColumns,
+      mobile: AppProfileLayout.mediaColumns,
       tabletMedium: 4,
       tabletExpanded: 4,
       desktop: 4,
     );
     return SliverPadding(
-      padding: const EdgeInsets.all(AppProfilePhone.mediaGap),
+      padding: const EdgeInsets.all(AppProfileLayout.mediaGap),
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          mainAxisSpacing: AppProfilePhone.mediaGap,
-          crossAxisSpacing: AppProfilePhone.mediaGap,
+          mainAxisSpacing: AppProfileLayout.mediaGap,
+          crossAxisSpacing: AppProfileLayout.mediaGap,
         ),
         itemCount: tiles.length,
         itemBuilder: (context, i) {

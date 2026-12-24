@@ -45,14 +45,12 @@ class FollowButton extends StatelessWidget {
     this.onGone,
     this.source = FollowSource.other,
     this.large = false,
-    this.onDark = false,
     this.photoViewer = false,
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
     this.postDetail = false,
     this.articleReader = false,
-    this.expanded = false,
-    this.height,
+    this.primary = false,
   });
 
   /// The 36dp pill of the profile header (32dp otherwise).
@@ -61,11 +59,9 @@ class FollowButton extends StatelessWidget {
   final bool exploreSuggestion;
   final bool postDetail;
   final bool articleReader;
-  final bool expanded;
-  final double? height;
 
-  /// Drawn as on the dark theme whatever the theme is (the navy hero).
-  final bool onDark;
+  /// Follow in the brand teal: the one main action of its page (a profile).
+  final bool primary;
 
   /// X's photo viewer: Follow is the grey pill; see [FollowPill.photoViewer].
   final bool photoViewer;
@@ -155,9 +151,7 @@ class FollowButton extends StatelessWidget {
             exploreSuggestion: exploreSuggestion,
             postDetail: postDetail,
             articleReader: articleReader,
-            expanded: expanded,
-            height: height,
-            onDark: onDark,
+            primary: primary,
             photoViewer: photoViewer,
             busy: state.isUpdating,
             onPressed: onPressed == null

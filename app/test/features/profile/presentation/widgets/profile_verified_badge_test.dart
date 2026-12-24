@@ -29,17 +29,13 @@ void main() {
     when(() => graphRepository.cached(any())).thenReturn(null);
   });
 
-  // The classic header, the wide hero, and the phone header (the hero
-  // style in a phone-sized window).
-  const looks = <String, (ProfileHeaderStyle, Size)>{
-    'header': (ProfileHeaderStyle.classic, Size(800, 1200)),
-    'hero': (ProfileHeaderStyle.hero, Size(1000, 1200)),
-    'phone header': (ProfileHeaderStyle.hero, Size(390, 1200)),
+  const looks = <String, Size>{
+    'phone': Size(390, 1200),
+    'wide': Size(1000, 1200),
   };
 
   Future<void> pump(
     WidgetTester tester, {
-    required ProfileHeaderStyle style,
     required Size size,
     bool brand = false,
     bool subscriber = false,
@@ -72,7 +68,6 @@ void main() {
                 isOwnProfile: false,
                 graphEnabled: true,
                 relationship: graph.Relationship(userId: 'u-acme'),
-                style: style,
               ),
             ),
           ),
@@ -89,55 +84,36 @@ void main() {
     return count == 0 ? null : tester.widget<VerifiedBadge>(badges).kind;
   }
 
-  for (final MapEntry(key: name, value: (style, size)) in looks.entries) {
+  for (final MapEntry(key: name, value: size) in looks.entries) {
     group(name, () {
       testWidgets('brand for verified', (tester) async {
-        await pump(tester, style: style, size: size, brand: true);
+        await pump(tester, size: size, brand: true);
         expect(shownKind(tester), VerifiedKind.brand);
       });
 
       testWidgets('person for subscriptionVerified', (tester) async {
-        await pump(tester, style: style, size: size, subscriber: true);
+        await pump(tester, size: size, subscriber: true);
         expect(shownKind(tester), VerifiedKind.person);
       });
 
       testWidgets('brand when both arrive', (tester) async {
-        await pump(
-          tester,
-          style: style,
-          size: size,
-          brand: true,
-          subscriber: true,
-        );
+        await pump(tester, size: size, brand: true, subscriber: true);
         expect(shownKind(tester), VerifiedKind.brand);
       });
 
       testWidgets('none otherwise', (tester) async {
-        await pump(tester, style: style, size: size);
+        await pump(tester, size: size);
         expect(shownKind(tester), isNull);
         expect(find.byIcon(Icons.verified), findsNothing);
       });
     });
   }
 
-  testWidgets('the wide hero draws the brand tick in the bright teal on its '
-      'navy band, in the light theme too', (tester) async {
-    final (style, size) = looks['hero']!;
-    await pump(tester, style: style, size: size, brand: true);
-    expect(
-      tester.widget<VerifiedBadge>(find.byType(VerifiedBadge)).onDark,
-      isTrue,
-    );
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.verified)).color,
-      AppPalette.tealElectric,
-    );
-  });
-
-  testWidgets('the white headers use the bright brand teal too', (tester) async {
-    for (final look in ['header', 'phone header']) {
-      final (style, size) = looks[look]!;
-      await pump(tester, style: style, size: size, brand: true);
+  testWidgets('the brand tick is the bright brand teal at every size', (
+    tester,
+  ) async {
+    for (final MapEntry(key: look, value: size) in looks.entries) {
+      await pump(tester, size: size, brand: true);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.verified)).color,
         AppPalette.tealElectric,

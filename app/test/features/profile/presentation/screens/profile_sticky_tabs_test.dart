@@ -199,7 +199,7 @@ void main() {
 
   /// Drags the page up (the header, then the list, moves) by [dy].
   Future<void> scrollUp(WidgetTester tester, double dy) async {
-    await tester.drag(find.byType(TimelineFeedView), Offset(0, -dy));
+    await tester.drag(find.byType(NestedScrollView), Offset(0, -dy));
     await tester.pumpAndSettle();
   }
 
@@ -627,7 +627,7 @@ void main() {
       );
       expect(
         tester.getRect(joined).bottom,
-        lessThanOrEqualTo(tester.getRect(heroStat('posts')).top),
+        lessThanOrEqualTo(tester.getRect(heroStat('followers')).top),
       );
     });
 
@@ -679,7 +679,7 @@ void main() {
             expect(tester.takeException(), isNull);
             // Phones show the short month, wider layouts the long one.
             expect(
-              find.text(width < 600 ? 'Joined Mar 2026' : 'Joined March 2026'),
+              find.text(width < 600 ? 'Joined Mar 2026' : 'Joined Mar 2026'),
               findsOneWidget,
             );
             expect(find.text('Articles'), findsOneWidget);

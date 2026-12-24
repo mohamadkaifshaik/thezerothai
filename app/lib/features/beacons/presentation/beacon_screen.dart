@@ -5,18 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show targetRectOf;
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -337,38 +336,30 @@ class _BeaconScreenState extends State<BeaconScreen> {
         view.viewer.canLeave &&
         (_flag(kFeatureMessaging) || _checkInOpen(view));
     if (!report && !leave) return null;
-    return _RoundMenu(
-      child: PopupMenuButton<String>(
-        tooltip: 'Plan options',
-        enabled: state.busy == null,
-        padding: EdgeInsets.zero,
-        icon: const DzIcon(
-          DzIcons.moreStroke,
-          size: AppHeaderTokens.actionIcon,
-          strokeWidth: 2,
-        ),
-        onSelected: (action) =>
-            unawaited(action == 'report' ? _report(view.beacon) : _leave()),
-        itemBuilder: (context) => [
-          if (leave)
-            const PopupMenuItem(
-              value: 'leave',
-              child: AppMenuItemRow(
-                icon: Icons.exit_to_app,
-                label: 'Leave plan',
-                destructive: true,
-              ),
+    return AppRoundMenu(
+      tooltip: 'Plan options',
+      enabled: state.busy == null,
+      onSelected: (action) =>
+          unawaited(action == 'report' ? _report(view.beacon) : _leave()),
+      itemBuilder: (context) => [
+        if (leave)
+          const PopupMenuItem(
+            value: 'leave',
+            child: AppMenuItemRow(
+              icon: Icons.exit_to_app,
+              label: 'Leave plan',
+              destructive: true,
             ),
-          if (report)
-            const PopupMenuItem(
-              value: 'report',
-              child: AppMenuItemRow(
-                icon: Icons.flag_outlined,
-                label: 'Report plan',
-              ),
+          ),
+        if (report)
+          const PopupMenuItem(
+            value: 'report',
+            child: AppMenuItemRow(
+              icon: Icons.flag_outlined,
+              label: 'Report plan',
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
@@ -735,29 +726,5 @@ class _BeaconScreenState extends State<BeaconScreen> {
     if (await _cubit.checkIn() && mounted) {
       showAppSnack(context, 'Checked in');
     }
-  }
-}
-
-/// A menu button drawn as an [AppRoundAction].
-class _RoundMenu extends StatelessWidget {
-  const _RoundMenu({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final light = Theme.of(context).brightness == Brightness.light;
-    return AppTapArea(
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: const CircleBorder(),
-          color: light
-              ? AppPalette.white
-              : Theme.of(context).colorScheme.surfaceContainerHigh,
-          shadows: light ? AppShadows.softRaised : null,
-        ),
-        child: SizedBox.square(dimension: AppHeaderTokens.action, child: child),
-      ),
-    );
   }
 }

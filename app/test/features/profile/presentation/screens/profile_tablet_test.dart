@@ -19,8 +19,7 @@ import '../../../../support/rigs/theme_harness.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
-bool _tabletFlags(Set<String> flags) =>
-    true;
+bool _tabletFlags(Set<String> flags) => true;
 
 /// The labels of the page's tab bar, and the selected one.
 (List<String>, String) _tabs(WidgetTester tester) {
@@ -40,8 +39,7 @@ void main() {
       for (final w in _widths) {
         // Desktop with the new shell: the side column carries the Media grid
         // (the desktop Profile mock), lent by the page. Tablet has no pane.
-        final sideMedia =
-            true && w >= AppBreakpoints.desktop;
+        final sideMedia = true && w >= AppBreakpoints.desktop;
         testWidgets(
           '$mode at $w: tabs in the page, no pane, '
           '${sideMedia ? 'Media strip in the side column' : 'no Media strip'}',
@@ -201,7 +199,7 @@ void main() {
           final rig = ProfileTabletRig();
           await rig.pump(tester, width: w, flags: flags);
           await tester.tap(
-            inProfilePage(find.bySemanticsLabel('12 Followers')),
+            inProfilePage(find.bySemanticsLabel('12 followers')),
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
@@ -221,7 +219,7 @@ void main() {
         'Media call', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester);
-      await tester.tap(inProfilePage(find.bySemanticsLabel('34 Following')));
+      await tester.tap(inProfilePage(find.bySemanticsLabel('34 following')));
       await tester.pumpAndSettle();
       expect(find.byType(GraphListScreen), findsOneWidget);
       rig.router.pop();

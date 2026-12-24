@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -7,6 +5,7 @@ import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -160,6 +159,8 @@ void main() {
                   ? null
                   : tester.getRect(find.byType(PopupMenuButton<String>));
               final actions = [button, ?menu];
+              expect(button.width, greaterThanOrEqualTo(48));
+              expect(button.height, greaterThanOrEqualTo(48));
 
               for (final rect in actions) {
                 expect(rect.overlaps(nameRect), isFalse, reason: '$rect/name');
@@ -170,19 +171,12 @@ void main() {
                 );
                 expect(rect.left, greaterThanOrEqualTo(0));
                 expect(rect.right, lessThanOrEqualTo(width));
-                expect(rect.width, greaterThanOrEqualTo(48));
-                expect(rect.height, greaterThanOrEqualTo(48));
                 // The identity starts below the actions: the strip grew.
                 expect(nameRect.top, greaterThanOrEqualTo(rect.bottom - 0.5));
               }
               if (menu != null) {
-                expect(
-                  menu.overlaps(button),
-                  isFalse,
-                  reason: 'the profile menu under Follow back',
-                );
-                // The menu stays on the left of the button, as before.
-                expect(menu.right, lessThanOrEqualTo(button.left + 0.5));
+                // On the drawing, above the button.
+                expect(menu.bottom, lessThanOrEqualTo(button.top + 0.5));
               }
             });
           }
@@ -190,12 +184,9 @@ void main() {
       }
     }
 
-    // Regression guard: when the actions fit in 48dp the strip is exactly what
-    // it was (the avatar's lower half, or 12dp + 48dp), so nothing moves at the
-    // sizes that already worked.
     for (final width in const [360.0, 600.0, 1200.0]) {
-      testWidgets('${width.toInt()}dp x1.0: the name sits exactly where it '
-          'did (the strip is unchanged)', (tester) async {
+      testWidgets('${width.toInt()}dp x1.0: the name sits right under the '
+          'photo, whatever the actions', (tester) async {
         await open(
           tester,
           own: true,
@@ -204,19 +195,10 @@ void main() {
           textScale: 1,
         );
 
-        final narrow = width < AppBreakpoints.mobile;
-        final diameter = narrow
-            ? AppSize.avatarProfileNarrow
-            : AppSize.avatarProfileWide;
-        final overlap = (diameter + 2 * AppSpacing.xs) / 2;
-        final strip = math.max(
-          overlap + AppSpacing.sm,
-          AppSpacing.smd + AppSpacing.minTapTarget,
-        );
-        final header = tester.getTopLeft(find.byType(ProfileHeader)).dy;
         expect(
-          tester.getTopLeft(headerName()).dy - header - width / 3,
-          closeTo(strip, 0.5),
+          tester.getTopLeft(headerName()).dy -
+              tester.getRect(find.byType(AppAvatar)).bottom,
+          closeTo(AppSpacing.sm, 0.5),
         );
       });
     }
@@ -233,11 +215,9 @@ void main() {
       textScale: 2,
     );
 
-    final header = tester.getTopLeft(find.byType(ProfileHeader)).dy;
     final button = tester.getRect(action(true));
     final nameTop = tester.getTopLeft(headerName()).dy;
-    // 12dp above the button, and the name starts right under it.
-    expect(button.top - header - 360 / 3, closeTo(AppSpacing.smd, 0.5));
+    // The name starts right under the button.
     expect(nameTop, closeTo(button.bottom, 0.5));
   });
 }

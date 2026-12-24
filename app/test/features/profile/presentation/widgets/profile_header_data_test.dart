@@ -1,9 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
-import 'package:dzeroth/features/profile/presentation/widgets/profile_cover_band.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -102,17 +100,6 @@ void main() {
     return opened;
   }
 
-  testWidgets('the band is flat, 3:1 of the header width, and draws no image', (
-    tester,
-  ) async {
-    await open(tester);
-
-    expect(find.byType(CachedNetworkImage), findsNothing);
-    final band = tester.getSize(find.byType(ProfileCoverBand));
-    expect(band.width, 390);
-    expect(band.height, closeTo(130, 0.01));
-  });
-
   group('meta row', () {
     testWidgets('location: a pin and the text, spoken with its name', (
       tester,
@@ -126,16 +113,18 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('website: icon button in horizontal row, opens on tap', (
-      tester,
-    ) async {
+    testWidgets('website: its host as a link, opens on tap', (tester) async {
       final handle = tester.ensureSemantics();
       final opened = await open(
         tester,
         profile: profileOf(website: 'https://www.example.com/me?ref=x#top'),
       );
 
-      expect(find.bySemanticsLabel('Website · www.example.com'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Website · www.example.com'),
+        findsOneWidget,
+      );
+      expect(find.text('www.example.com'), findsOneWidget);
       expect(find.textContaining('/me'), findsNothing);
       expect(find.byIcon(Icons.link_rounded), findsOneWidget);
 
@@ -210,7 +199,7 @@ void main() {
       expect(find.byIcon(Icons.calendar_month_outlined), findsNothing);
     });
 
-    testWidgets('website row sits above location and Joined', (
+    testWidgets('location, website and Joined share one row where they fit', (
       tester,
     ) async {
       await open(
@@ -223,12 +212,24 @@ void main() {
         size: const Size(800, 844),
       );
 
-      final website = tester.getRect(find.byIcon(Icons.link_rounded));
       final location = tester.getRect(find.text('Pune'));
-      final joined = tester.getRect(find.text('Joined March 2026'));
-      expect(website.bottom, lessThanOrEqualTo(location.top));
-      expect(location.right, lessThan(joined.left));
+      final website = tester.getRect(find.text('example.com'));
+      final joined = tester.getRect(find.text('Joined Mar 2026'));
+      expect(location.right, lessThan(website.left));
+      expect(website.right, lessThan(joined.left));
+      expect(location.center.dy, closeTo(website.center.dy, 0.5));
       expect(location.center.dy, closeTo(joined.center.dy, 0.5));
+    });
+
+    testWidgets('a link of the bio that is the website is not shown twice', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        profile: profileOf(website: 'https://example.com')
+          ..bio = 'All of it: https://example.com',
+      );
+      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
     });
 
     testWidgets('it sits between the bio and the counts', (tester) async {
@@ -239,10 +240,10 @@ void main() {
         greaterThan(tester.getRect(find.text('Designer.')).bottom),
       );
       expect(
-        tester.getRect(find.text('Joined March 2026')).bottom,
+        tester.getRect(find.text('Joined Mar 2026')).bottom,
         lessThan(
           tester
-                  .getRect(find.textContaining('Following', findRichText: true))
+                  .getRect(find.textContaining('following', findRichText: true))
                   .top +
               1,
         ),
@@ -268,7 +269,7 @@ void main() {
         for (final rect in [
           tester.getRect(find.textContaining('A very long place')),
           tester.getRect(find.byIcon(Icons.link_rounded)),
-          tester.getRect(find.text('Joined March 2026')),
+          tester.getRect(find.text('Joined Mar 2026')),
         ]) {
           expect(rect.right, lessThanOrEqualTo(320.5));
           expect(rect.left, greaterThanOrEqualTo(0));
