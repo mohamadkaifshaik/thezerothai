@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
@@ -37,8 +38,9 @@ type PagePurger interface {
 	// membership row. It reports how many beacons were deleted and whether more work remains (a full page of beacons, or
 	// a beacon whose participant docs did not fit one batch and which stays for the next call). Deleted documents leave
 	// the next page, so repeating the call is self-resuming. Other users' membership rows pointing at the beacon are
-	// left to dangle (they hold no uid, R3).
-	PurgeOrganisedPage(ctx context.Context, uid string) (deleted int, more bool, err error)
+	// left to dangle (they hold no uid, R3). tell, when not nil, is called for every beacon still to come before any of
+	// its documents is deleted; its error stops the page, so nobody loses a plan unheard.
+	PurgeOrganisedPage(ctx context.Context, uid string, tell func(ctx context.Context, beaconID string) error) (deleted int, more bool, err error)
 	// PurgeMembershipPage deletes up to purgeMembershipPage of users/{uid}/beaconMemberships rows and, for each row whose
 	// role is not organiser, the beacons/{beaconId}/beaconParticipants/{uid} doc it names, in one batch, and reports how
 	// many rows. Deleted rows leave the next page.
@@ -48,13 +50,24 @@ type PagePurger interface {
 var _ PagePurger = (*FirestoreRepo)(nil)
 
 // PurgeOrganisedPage implements PagePurger.
-func (r *FirestoreRepo) PurgeOrganisedPage(ctx context.Context, uid string) (int, bool, error) {
-	docs, err := r.col().Where("organiserId", "==", uid).Select().Limit(purgeOrganisedPage).Documents(ctx).GetAll()
+func (r *FirestoreRepo) PurgeOrganisedPage(ctx context.Context, uid string, tell func(ctx context.Context, beaconID string) error) (int, bool, error) {
+	docs, err := r.col().Where("organiserId", "==", uid).Select("status", "endAt").Limit(purgeOrganisedPage).Documents(ctx).GetAll()
 	if err != nil {
 		return 0, false, logger.RedactErr(fmt.Errorf("beacons: purge organised %s: query: %w", logger.HashUID(uid), err), uid)
 	}
 	deleted, partial := 0, false
 	for _, d := range docs {
+		if tell != nil {
+			coming, err := stillToCome(d, r.now())
+			if err != nil {
+				return deleted, true, logger.RedactErr(fmt.Errorf("beacons: purge organised %s: decode: %w", logger.HashUID(uid), err), uid, d.Ref.ID)
+			}
+			if coming {
+				if err := tell(ctx, d.Ref.ID); err != nil {
+					return deleted, true, logger.RedactErr(fmt.Errorf("beacons: purge organised %s: notices: %w", logger.HashUID(uid), err), uid, d.Ref.ID)
+				}
+			}
+		}
 		parts, err := d.Ref.Collection(participantsSubcollection).Select().Limit(participantsPage).Documents(ctx).GetAll()
 		if err != nil {
 			return deleted, true, logger.RedactErr(fmt.Errorf("beacons: purge organised %s: participants: %w", logger.HashUID(uid), err), uid, d.Ref.ID)
@@ -78,6 +91,18 @@ func (r *FirestoreRepo) PurgeOrganisedPage(ctx context.Context, uid string) (int
 		deleted++
 	}
 	return deleted, partial || len(docs) == purgeOrganisedPage, nil
+}
+
+// stillToCome reports whether people may still be going to the beacon of d: not cancelled and not over at now.
+func stillToCome(d *firestore.DocumentSnapshot, now time.Time) (bool, error) {
+	var b struct {
+		Status string    `firestore:"status"`
+		EndAt  time.Time `firestore:"endAt"`
+	}
+	if err := d.DataTo(&b); err != nil {
+		return false, err
+	}
+	return b.Status != string(StatusCancelled) && b.EndAt.After(now), nil
 }
 
 // PurgeMembershipPage implements PagePurger. Every participant row is released in its own transaction (R12): the
@@ -183,17 +208,33 @@ type Checkpoint struct {
 // 2 the membership rows with the participant docs they name. One page per call; never flag-gated.
 type Eraser struct {
 	repo PagePurger
+	tell func(ctx context.Context, uid, beaconID string) error
 }
 
 // NewEraser builds the step on a PagePurger (FirestoreRepo in production).
 func NewEraser(repo PagePurger) *Eraser { return &Eraser{repo: repo} }
+
+// WithNotices makes the step tell the people accepted into a plan that is still to come that it is cancelled, before the
+// plan is deleted with its organiser's account. A failed hand-off fails the call, which the deletion job repeats; the
+// notice's id is the beacon's, so nobody is told twice. It returns e.
+func (e *Eraser) WithNotices(people ParticipantLister, events Events, maxOpenSpots int, now func() time.Time) *Eraser {
+	e.tell = func(ctx context.Context, uid, beaconID string) error {
+		return DeliverCancelNotices(ctx, people, events, maxOpenSpots,
+			CancelWork{BeaconID: beaconID, OrganiserUID: uid, AtMillis: now().UnixMilli(), HostGone: true})
+	}
+	return e
+}
 
 // PurgeUser runs one page and reports whether the step is finished. An account with no beacons takes two calls (an empty
 // page per phase, no writes); a rerun from a zero checkpoint after completion is the same two empty pages, and a rerun
 // from the persisted memberships checkpoint is one.
 func (e *Eraser) PurgeUser(ctx context.Context, uid string, cp Checkpoint) (Checkpoint, bool, error) {
 	if cp.Phase == phaseOrganised {
-		n, more, err := e.repo.PurgeOrganisedPage(ctx, uid)
+		var tell func(ctx context.Context, beaconID string) error
+		if e.tell != nil {
+			tell = func(ctx context.Context, beaconID string) error { return e.tell(ctx, uid, beaconID) }
+		}
+		n, more, err := e.repo.PurgeOrganisedPage(ctx, uid, tell)
 		if err != nil {
 			return cp, false, err
 		}

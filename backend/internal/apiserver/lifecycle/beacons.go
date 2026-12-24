@@ -8,6 +8,7 @@ package lifecycle
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -28,9 +29,11 @@ func (s beaconsSection) WriteSection(ctx context.Context, uid string, w io.Write
 }
 
 // RegisterBeaconsLifecycle registers the beacons step and export section on l. Call it after
-// RegisterCommunitiesLifecycle (Lifecycle always runs the identity step last).
-func RegisterBeaconsLifecycle(l *identity.Lifecycle, repo *beacons.FirestoreRepo) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, BeaconsEraserStep(beacons.NewEraser(repo))); err != nil {
+// RegisterCommunitiesLifecycle (Lifecycle always runs the identity step last). events tells the people going to the
+// account's plans that are still to come (nil tells nobody).
+func RegisterBeaconsLifecycle(l *identity.Lifecycle, repo *beacons.FirestoreRepo, events beacons.Events, maxOpenSpots int) error {
+	eraser := beacons.NewEraser(repo).WithNotices(repo, events, maxOpenSpots, time.Now)
+	if err := l.RegisterEraser(identity.BeforeIdentity, BeaconsEraserStep(eraser)); err != nil {
 		return err
 	}
 	return l.RegisterExportSection(beaconsSection{beacons.NewExporter(repo)})

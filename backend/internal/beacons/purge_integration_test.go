@@ -21,7 +21,11 @@ import (
 func (e *repoEnv) seedParticipant(t *testing.T, beaconID, uid, state string, b Beacon) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := e.client.Collection(beaconsCollection).Doc(beaconID).Collection(participantsSubcollection).Doc(uid).Set(ctx, map[string]any{"uid": uid, "state": state, "requestedAt": e.now}); err != nil {
+	doc := map[string]any{"uid": uid, "state": state, "requestedAt": e.now}
+	if state != PStateRequested {
+		doc["respondedAt"] = e.now
+	}
+	if _, err := e.client.Collection(beaconsCollection).Doc(beaconID).Collection(participantsSubcollection).Doc(uid).Set(ctx, doc); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.repo.membershipRef(uid, beaconID).Set(ctx, membershipDoc{BeaconID: beaconID, Role: RoleParticipant, State: state, CommunityID: b.CommunityID, StartAt: b.StartAt, EndAt: b.EndAt}); err != nil {
@@ -209,7 +213,7 @@ func TestPurge_ManyParticipantsStayUnderTheBatchLimit(t *testing.T) {
 		}
 		return len(docs)
 	}
-	deleted, more, err := e.repo.PurgeOrganisedPage(ctx, org)
+	deleted, more, err := e.repo.PurgeOrganisedPage(ctx, org, nil)
 	if err != nil || deleted != 0 || !more {
 		t.Fatalf("call 1 = %d, %v, %v; want 0 beacons, more, nil", deleted, more, err)
 	}
@@ -219,7 +223,7 @@ func TestPurge_ManyParticipantsStayUnderTheBatchLimit(t *testing.T) {
 	if n := count(); n != total-participantsPage {
 		t.Fatalf("participant docs after call 1 = %d, want %d", n, total-participantsPage)
 	}
-	deleted, more, err = e.repo.PurgeOrganisedPage(ctx, org)
+	deleted, more, err = e.repo.PurgeOrganisedPage(ctx, org, nil)
 	if err != nil || deleted != 1 || more {
 		t.Fatalf("call 2 = %d, %v, %v; want 1 beacon, no more, nil", deleted, more, err)
 	}
@@ -405,5 +409,56 @@ func TestAttendanceAndSeatReplay(t *testing.T) {
 	p.IdemKey = "stale"
 	if _, err = e.repo.Update(ctx, p); !errors.Is(err, errStaleRevision) {
 		t.Fatalf("stale edit %v", err)
+	}
+}
+
+// The people accepted into a plan that is still to come are told before it goes with its organiser's account; a plan
+// that was cancelled or is over says nothing, someone only asking to join is not told, and while the notices cannot be
+// handed off nothing is deleted.
+func TestPurge_TellsThePeopleGoing(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx := context.Background()
+	const doomed = "doomed"
+	coming := e.create(t, doomed, "integration-key-tell1", e.beaconAt(doomed, "", e.now.Add(time.Hour))).Beacon
+	cancelled := e.create(t, doomed, "integration-key-tell2", e.beaconAt(doomed, "", e.now.Add(2*time.Hour))).Beacon
+	over := e.create(t, doomed, "integration-key-tell3", e.beaconAt(doomed, "", e.now.Add(3*time.Hour))).Beacon
+	for _, b := range []Beacon{coming, cancelled, over} {
+		e.seedParticipant(t, b.ID, "going", "accepted", b)
+	}
+	e.seedParticipant(t, coming.ID, "asking", "requested", coming)
+	col := e.client.Collection(beaconsCollection)
+	if _, err := col.Doc(cancelled.ID).Update(ctx, []firestore.Update{{Path: "status", Value: string(StatusCancelled)}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := col.Doc(over.ID).Update(ctx, []firestore.Update{{Path: "startAt", Value: e.now.Add(-2 * time.Hour)}, {Path: "endAt", Value: e.now.Add(-time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	ev := &fakeEvents{cancelErr: errors.New("publish failed"), cancelFails: 1}
+	er := NewEraser(e.repo).WithNotices(e.repo, ev, 20, func() time.Time { return e.now })
+	if _, _, err := er.PurgeUser(ctx, doomed, Checkpoint{}); !errors.Is(err, ErrCancelNoticesDeferred) {
+		t.Fatalf("a failed hand-off = %v", err)
+	}
+	if _, err := col.Doc(coming.ID).Get(ctx); err != nil {
+		t.Fatalf("the plan went before its people were told: %v", err)
+	}
+	var cp Checkpoint
+	for i, done := 0, false; !done; i++ {
+		var err error
+		if cp, done, err = er.PurgeUser(ctx, doomed, cp); err != nil || i > 10 {
+			t.Fatalf("PurgeUser %d: %v", i, err)
+		}
+	}
+	if len(ev.cancelled) != 2 { // the failed hand-off and its repeat
+		t.Fatalf("cancelled = %+v", ev.cancelled)
+	}
+	got := ev.cancelled[1]
+	if got.BeaconID != coming.ID || got.OrganiserUID != doomed || !got.HostGone || len(got.ParticipantUIDs) != 1 || got.ParticipantUIDs[0] != "going" {
+		t.Fatalf("notice = %+v", got)
+	}
+	for _, b := range []Beacon{coming, cancelled, over} {
+		if _, err := col.Doc(b.ID).Get(ctx); err == nil {
+			t.Errorf("%s survived", b.ID)
+		}
 	}
 }

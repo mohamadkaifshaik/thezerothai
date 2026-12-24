@@ -788,6 +788,14 @@ const GetCaseResponse$json = {
       '6': '.dzeroth.moderation.v1.AuditTrailEntry',
       '10': 'audit'
     },
+    {
+      '1': 'account_history',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.AccountHistoryEntry',
+      '10': 'accountHistory'
+    },
   ],
 };
 
@@ -797,7 +805,61 @@ final $typed_data.Uint8List getCaseResponseDescriptor = $convert.base64Decode(
     '5Nb2RlcmF0aW9uQ2FzZVIEY2FzZRI7CgdyZXBvcnRzGAIgAygLMiEuZHplcm90aC5tb2RlcmF0'
     'aW9uLnYxLkNhc2VSZXBvcnRSB3JlcG9ydHMSPwoIZXZpZGVuY2UYAyABKAsyIy5kemVyb3RoLm'
     '1vZGVyYXRpb24udjEuQ2FzZUV2aWRlbmNlUghldmlkZW5jZRI8CgVhdWRpdBgEIAMoCzImLmR6'
-    'ZXJvdGgubW9kZXJhdGlvbi52MS5BdWRpdFRyYWlsRW50cnlSBWF1ZGl0');
+    'ZXJvdGgubW9kZXJhdGlvbi52MS5BdWRpdFRyYWlsRW50cnlSBWF1ZGl0ElMKD2FjY291bnRfaG'
+    'lzdG9yeRgFIAMoCzIqLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5BY2NvdW50SGlzdG9yeUVudHJ5'
+    'Ug5hY2NvdW50SGlzdG9yeQ==');
+
+@$core.Deprecated('Use accountHistoryEntryDescriptor instead')
+const AccountHistoryEntry$json = {
+  '1': 'AccountHistoryEntry',
+  '2': [
+    {
+      '1': 'enforcement_kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.EnforcementKind',
+      '10': 'enforcementKind'
+    },
+    {'1': 'rule_code', '3': 2, '4': 1, '5': 9, '10': 'ruleCode'},
+    {
+      '1': 'decided_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'decidedAt'
+    },
+    {'1': 'decided_by_you', '3': 4, '4': 1, '5': 8, '10': 'decidedByYou'},
+    {
+      '1': 'appeal_state',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.AppealState',
+      '10': 'appealState'
+    },
+    {
+      '1': 'expires_at',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+    {'1': 'case_id', '3': 7, '4': 1, '5': 9, '10': 'caseId'},
+  ],
+};
+
+/// Descriptor for `AccountHistoryEntry`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountHistoryEntryDescriptor = $convert.base64Decode(
+    'ChNBY2NvdW50SGlzdG9yeUVudHJ5ElEKEGVuZm9yY2VtZW50X2tpbmQYASABKA4yJi5kemVyb3'
+    'RoLm1vZGVyYXRpb24udjEuRW5mb3JjZW1lbnRLaW5kUg9lbmZvcmNlbWVudEtpbmQSGwoJcnVs'
+    'ZV9jb2RlGAIgASgJUghydWxlQ29kZRI5CgpkZWNpZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3'
+    'RvYnVmLlRpbWVzdGFtcFIJZGVjaWRlZEF0EiQKDmRlY2lkZWRfYnlfeW91GAQgASgIUgxkZWNp'
+    'ZGVkQnlZb3USRQoMYXBwZWFsX3N0YXRlGAUgASgOMiIuZHplcm90aC5tb2RlcmF0aW9uLnYxLk'
+    'FwcGVhbFN0YXRlUgthcHBlYWxTdGF0ZRI5CgpleHBpcmVzX2F0GAYgASgLMhouZ29vZ2xlLnBy'
+    'b3RvYnVmLlRpbWVzdGFtcFIJZXhwaXJlc0F0EhcKB2Nhc2VfaWQYByABKAlSBmNhc2VJZA==');
 
 @$core.Deprecated('Use claimCaseRequestDescriptor instead')
 const ClaimCaseRequest$json = {
@@ -973,6 +1035,7 @@ const Enforcement$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'appealDecidedAt'
     },
+    {'1': 'message', '3': 11, '4': 1, '5': 9, '10': 'message'},
   ],
 };
 
@@ -987,7 +1050,8 @@ final $typed_data.Uint8List enforcementDescriptor = $convert.base64Decode(
     'ZWFsU3RhdGVSC2FwcGVhbFN0YXRlEkgKC3RhcmdldF90eXBlGAggASgOMicuZHplcm90aC5tb2'
     'RlcmF0aW9uLnYxLlJlcG9ydFRhcmdldFR5cGVSCnRhcmdldFR5cGUSHQoKY29udGVudF9pZBgJ'
     'IAEoCVIJY29udGVudElkEkYKEWFwcGVhbF9kZWNpZGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3'
-    'RvYnVmLlRpbWVzdGFtcFIPYXBwZWFsRGVjaWRlZEF0');
+    'RvYnVmLlRpbWVzdGFtcFIPYXBwZWFsRGVjaWRlZEF0EhgKB21lc3NhZ2UYCyABKAlSB21lc3Nh'
+    'Z2U=');
 
 @$core.Deprecated('Use staffEnforcementDescriptor instead')
 const StaffEnforcement$json = {
@@ -1109,6 +1173,7 @@ const EnforceAccountRequest$json = {
     {'1': 'rule_code', '3': 4, '4': 1, '5': 9, '10': 'ruleCode'},
     {'1': 'note', '3': 5, '4': 1, '5': 9, '10': 'note'},
     {'1': 'idempotency_key', '3': 6, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'message_to_author', '3': 7, '4': 1, '5': 9, '10': 'messageToAuthor'},
   ],
 };
 
@@ -1118,7 +1183,8 @@ final $typed_data.Uint8List enforceAccountRequestDescriptor = $convert.base64Dec
     'QYAiABKA4yJi5kemVyb3RoLm1vZGVyYXRpb24udjEuRW5mb3JjZW1lbnRLaW5kUgRraW5kEiMK'
     'DWR1cmF0aW9uX2RheXMYAyABKAVSDGR1cmF0aW9uRGF5cxIbCglydWxlX2NvZGUYBCABKAlSCH'
     'J1bGVDb2RlEhIKBG5vdGUYBSABKAlSBG5vdGUSJwoPaWRlbXBvdGVuY3lfa2V5GAYgASgJUg5p'
-    'ZGVtcG90ZW5jeUtleQ==');
+    'ZGVtcG90ZW5jeUtleRIqChFtZXNzYWdlX3RvX2F1dGhvchgHIAEoCVIPbWVzc2FnZVRvQXV0aG'
+    '9y');
 
 @$core.Deprecated('Use enforceAccountResponseDescriptor instead')
 const EnforceAccountResponse$json = {
@@ -1387,6 +1453,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.moderation.v1.EvidenceField': EvidenceField$json,
   '.dzeroth.moderation.v1.CaseMessageEdit': CaseMessageEdit$json,
   '.dzeroth.moderation.v1.AuditTrailEntry': AuditTrailEntry$json,
+  '.dzeroth.moderation.v1.AccountHistoryEntry': AccountHistoryEntry$json,
   '.dzeroth.moderation.v1.ClaimCaseRequest': ClaimCaseRequest$json,
   '.dzeroth.moderation.v1.ClaimCaseResponse': ClaimCaseResponse$json,
   '.dzeroth.moderation.v1.ReleaseCaseRequest': ReleaseCaseRequest$json,

@@ -131,6 +131,13 @@ Design decision (security review): a SUSPENDED or temporarily suspended account 
 and `SubmitAppeal` besides `DeleteAccount`, so it can see why and appeal. Both read or write only the caller's own
 enforcement records, are bounded and idempotent.
 
+Two texts, never mixed: `note` is the moderators' own (audit log and staff view), `message_to_author` is optional and is
+what the account reads with the decision (`Enforcement.message`). Neither is ever filled from the other, and the message
+is not written to the audit log.
+
+`GetCase` also says what was decided about the account before (`account_history`, at most 20, newest first): its
+enforcements and its other dismissed cases. Another moderator is not named there, only whether it was the caller.
+
 Appeals: `ListAppeals` (oldest first) and `ResolveAppeal` (UPHOLD or OVERTURN). The moderator who issued an
 enforcement cannot decide its appeal unless they are an ADMIN. OVERTURN lifts the enforcement and its restriction at
 once. A BAN is overturned only with `opsctl unsuspend-user`, which lifts the record and closes a pending appeal. While

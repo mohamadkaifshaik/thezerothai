@@ -176,6 +176,19 @@ const (
 	HoldManual      = "MANUAL"
 )
 
+// subject is the account behind c: the reported account, or the author of the reported content. "" when there is none
+// or it is gone.
+func (c Case) subject() string {
+	uid := c.TargetOwnerID
+	if c.TargetType == TargetAccount {
+		uid = c.TargetID
+	}
+	if uid == deletedAccount {
+		return ""
+	}
+	return uid
+}
+
 // ClaimLive reports whether the case is IN_REVIEW under a lease that has not run out at now.
 func (c Case) ClaimLive(now time.Time) bool {
 	return c.State == CaseStateInReview && c.ClaimedBy != "" && now.Before(c.ClaimExpiresAt)

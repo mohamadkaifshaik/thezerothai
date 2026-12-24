@@ -270,7 +270,7 @@ void main() {
     for (final goes in [
       '@Kaif',
       'With their photos and replies',
-      'Gone for everyone who joined',
+      'People going will be told',
       'The messages you sent',
     ]) {
       expect(find.text(goes), findsOneWidget, reason: goes);

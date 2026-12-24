@@ -42,6 +42,8 @@ type CancelWork struct {
 	BeaconID     string `json:"beaconId"`
 	OrganiserUID string `json:"organiserUid"`
 	AtMillis     int64  `json:"atMillis"`
+	// HostGone is set by the eraser only, which delivers at once and never stages it.
+	HostGone bool `json:"-"`
 }
 
 func (w CancelWork) validate() error {
@@ -116,7 +118,8 @@ func DeliverCancelNotices(ctx context.Context, repo ParticipantLister, events Ev
 	for _, p := range rows {
 		uids = append(uids, p.UID)
 	}
-	if err := events.Cancelled(ctx, CancelEvent{BeaconID: w.BeaconID, OrganiserUID: w.OrganiserUID, ParticipantUIDs: uids, At: time.UnixMilli(w.AtMillis).UTC()}); err != nil {
+	if err := events.Cancelled(ctx, CancelEvent{BeaconID: w.BeaconID, OrganiserUID: w.OrganiserUID, ParticipantUIDs: uids,
+		At: time.UnixMilli(w.AtMillis).UTC(), HostGone: w.HostGone}); err != nil {
 		return fmt.Errorf("%w: hand-off: %w", ErrCancelNoticesDeferred, logger.RedactErr(err, append([]string{w.BeaconID, w.OrganiserUID}, uids...)...))
 	}
 	return nil

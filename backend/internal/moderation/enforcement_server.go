@@ -163,6 +163,10 @@ func (s *AdminServer) EnforceAccount(ctx context.Context, req *connect.Request[m
 	if err != nil {
 		return nil, err
 	}
+	message, err := normalizeText("message_to_author", m.GetMessageToAuthor())
+	if err != nil {
+		return nil, err
+	}
 	if s.d.Enforcements == nil {
 		return nil, apierr.New(connect.CodeInternal, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "internal error")
 	}
@@ -170,7 +174,7 @@ func (s *AdminServer) EnforceAccount(ctx context.Context, req *connect.Request[m
 	defer cancel()
 	now := s.d.Now()
 	e, replay, err := s.d.Enforcements.EnforceAccount(ctx, a, EnforceParams{CaseID: m.GetCaseId(), Kind: kind, Days: days, RuleCode: m.GetRuleCode(),
-		Note: note, IdempotencyKey: m.GetIdempotencyKey(), Now: now})
+		Note: note, Message: message, IdempotencyKey: m.GetIdempotencyKey(), Now: now})
 	if err != nil {
 		return nil, mapEnforcementErr(err, a.UID)
 	}
@@ -260,6 +264,20 @@ func mapEnforcementErr(err error, uid string) error {
 
 // --- conversions ---
 
+// historyToProto is the account's earlier decisions as caller sees them: other moderators are not named.
+func historyToProto(hs []HistoryEntry, caller string) []*moderationv1.AccountHistoryEntry {
+	out := make([]*moderationv1.AccountHistoryEntry, 0, len(hs))
+	for _, h := range hs {
+		p := &moderationv1.AccountHistoryEntry{RuleCode: h.RuleCode, DecidedAt: ts(h.DecidedAt), DecidedByYou: h.DecidedBy == caller,
+			ExpiresAt: ts(h.ExpiresAt), CaseId: h.CaseID}
+		if h.Kind != "" {
+			p.EnforcementKind, p.AppealState = enforcementKindToProto(h.Kind), appealStateToProto(h.Appeal)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
 var enforcementKinds = map[moderationv1.EnforcementKind]EnforcementKind{
 	moderationv1.EnforcementKind_ENFORCEMENT_KIND_WARN:                   EnforceWarn,
 	moderationv1.EnforcementKind_ENFORCEMENT_KIND_RESTRICT_POSTING:       EnforceRestrictPosting,
@@ -296,11 +314,11 @@ func appealStateToProto(a AppealState) moderationv1.AppealState {
 	return moderationv1.AppealState_APPEAL_STATE_UNSPECIFIED
 }
 
-// enforcementToProto is the subject's view: no note, no moderator, no case.
+// enforcementToProto is the subject's view: the message written to them, but no note, no moderator, no case.
 func enforcementToProto(e Enforcement, now time.Time) *moderationv1.Enforcement {
 	out := &moderationv1.Enforcement{EnforcementId: e.ID, Kind: enforcementKindToProto(e.Kind), RuleCode: e.RuleCode,
 		CreatedAt: ts(e.CreatedAt), ExpiresAt: ts(e.ExpiresAt), Active: e.Active(now), AppealState: appealStateToProto(e.Appeal),
-		AppealDecidedAt: ts(e.DecidedAt)}
+		AppealDecidedAt: ts(e.DecidedAt), Message: e.Message}
 	if e.TargetType != "" {
 		out.TargetType, out.ContentId = targetTypeToProto(e.TargetType), e.TargetID
 	}
