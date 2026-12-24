@@ -35,7 +35,7 @@ import 'shell_entries.dart';
 import '../feature_flags/shells_feature_flag.dart';
 import '../../features/settings/data/own_privacy_store.dart';
 import '../../features/settings/domain/message_privacy.dart';
-import '../widgets/states/not_found_screen.dart';
+import '../../features/home/presentation/not_found_screen.dart';
 import 'go_router_refresh_stream.dart';
 import 'routes/article_routes.dart';
 import 'routes/auth_routes.dart';

@@ -12,6 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/session_error_screen.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,13 +252,11 @@ void main() {
 
       expect(path(), AppRouter.sessionErrorPath);
       expect(find.byType(SessionErrorScreen), findsOneWidget);
-      expect(
-        find.text('No connection. Check your network and try again.'),
-        findsOneWidget,
-      );
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text(kSessionErrorTitle), findsOneWidget);
+      expect(find.text(kSessionErrorMessage), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
 
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       verify(() => onboarding.add(any(that: isA<OnboardingRefreshRequested>())))
           .called(1);
@@ -278,7 +277,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(SessionErrorScreen), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
     });
 
@@ -297,12 +296,11 @@ void main() {
 
       expect(find.text(kProfileSettingUpMessage), findsOneWidget);
       expect(find.text('RAW server text'), findsNothing);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
     });
 
-    testWidgets('a retry in flight shows a spinner, not the error', (
-      tester,
-    ) async {
+    testWidgets('a retry in flight keeps the words and shows its progress '
+        'in the button', (tester) async {
       await pumpApp(tester);
       emit(signedIn, failed);
       await tester.pump();
@@ -313,8 +311,13 @@ void main() {
       await tester.pump();
 
       expect(find.byType(SessionErrorScreen), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text(kSessionErrorTitle), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+      final button = find.byKey(const Key('session-error-retry'));
+      expect(tester.widget<AppPillButton>(button).busy, isTrue);
+      clearInteractions(onboarding);
+      await tester.tap(button, warnIfMissed: false);
+      verifyNever(() => onboarding.add(any()));
     });
   });
 }

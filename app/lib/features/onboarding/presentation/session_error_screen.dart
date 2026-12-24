@@ -5,13 +5,41 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
+import '../../../shared/widgets/primitives/layout/app_notice_page.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
 import 'bloc/onboarding_state.dart';
+
+/// The copy for a PROFILE_REQUIRED right after this session's CreateProfile.
+const kProfileSettingUpMessage =
+    'Your profile is still being set up. Try again in a moment.';
+
+const kSessionErrorTitle = 'We couldn’t load your profile';
+const kSessionErrorMessage =
+    'Your account is safe. This is usually a weak connection, so try again '
+    'in a moment.';
+const kSessionExpiredMessage =
+    'Your session expired. Sign out, then sign in again.';
+
+/// What the page says about [error]. Never the raw server text.
+String sessionErrorMessage(AppException error) => switch (error) {
+  // Only reached right after this session's CreateProfile: the server has not
+  // caught up yet.
+  ProfileRequiredException() => kProfileSettingUpMessage,
+  _ => commonActionErrorMessage(
+    error,
+    fallback: kSessionErrorMessage,
+    networkMessage: kSessionErrorMessage,
+    emailNotVerifiedMessage: 'Please verify your email address to continue.',
+    accountRestrictedMessage: 'This account is restricted.',
+    unauthenticatedMessage: kSessionExpiredMessage,
+  ),
+};
 
 /// Full-screen state for a session whose `GetMe` failed with nothing usable to
 /// show ([OnboardingStatus.error]): no cached profile, or right after this
@@ -20,12 +48,21 @@ import 'bloc/onboarding_state.dart';
 /// user here instead. (With a cached profile the app stays usable and the
 /// shell shows a non-blocking Retry banner instead.)
 ///
-/// Retry always shows (whatever the error) and dispatches
-/// [OnboardingRefreshRequested]; while that `GetMe` runs a spinner replaces
-/// the error, and the router leaves this page as soon as onboarding settles.
-/// Sign out is the way out when retrying cannot help (an expired session).
-class SessionErrorScreen extends StatelessWidget {
+/// "Try again" always shows (whatever the error) and dispatches
+/// [OnboardingRefreshRequested]; while that `GetMe` runs the words stay and
+/// the button shows its progress, and the router leaves this page as soon as
+/// onboarding settles. Sign out is the way out when retrying cannot help (an
+/// expired session).
+class SessionErrorScreen extends StatefulWidget {
   const SessionErrorScreen({super.key});
+
+  @override
+  State<SessionErrorScreen> createState() => _SessionErrorScreenState();
+}
+
+class _SessionErrorScreenState extends State<SessionErrorScreen> {
+  /// The last failure, kept on screen while another try runs.
+  AppException? _last;
 
   @override
   Widget build(BuildContext context) {
@@ -33,80 +70,36 @@ class SessionErrorScreen extends StatelessWidget {
       (bloc) =>
           bloc.state.status == OnboardingStatus.error ? bloc.state.error : null,
     );
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
-            child: error == null
-                ? const AppSpinner(size: AppIconSize.xl)
-                : _ErrorBody(error: error),
+    if (error != null) _last = error;
+    final shown = _last;
+    if (shown == null) {
+      return const Scaffold(
+        body: Center(child: AppSpinner(size: AppIconSize.xl)),
+      );
+    }
+    return AppNoticePage(
+      art: const ExcludeSemantics(
+        child: AppSeats(total: 3, taken: 1, size: 44),
+      ),
+      title: kSessionErrorTitle,
+      message: sessionErrorMessage(shown),
+      actions: [
+        AppPillButton(
+          key: const Key('session-error-retry'),
+          label: 'Try again',
+          size: AppButtonSize.large,
+          busy: error == null,
+          busySemanticsLabel: 'Trying again',
+          onPressed: () => context.read<OnboardingBloc>().add(
+            const OnboardingRefreshRequested(),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The copy for a PROFILE_REQUIRED right after this session's CreateProfile.
-const kProfileSettingUpMessage =
-    'Your profile is still being set up. Try again in a moment.';
-
-class _Message extends StatelessWidget {
-  const _Message(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge,
+        AppPillButton(
+          label: 'Sign out',
+          variant: AppButtonVariant.text,
+          onPressed: () => unawaited(requestSignOut(context)),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({required this.error});
-
-  final AppException error;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // No onRetry: the one Retry below shows for every error type.
-          if (error is ProfileRequiredException)
-            // Only reached right after this session's CreateProfile: the
-            // server has not caught up yet. Never the raw server text.
-            const _Message(kProfileSettingUpMessage)
-          else
-            AppErrorView(error: error),
-          AppPillButton(
-            key: const Key('session-error-retry'),
-            label: 'Retry',
-            onPressed: () => context.read<OnboardingBloc>().add(
-              const OnboardingRefreshRequested(),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppPillButton(
-            label: 'Sign out',
-            variant: AppButtonVariant.text,
-            onPressed: () => unawaited(requestSignOut(context)),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

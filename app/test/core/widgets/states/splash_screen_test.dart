@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -49,7 +50,7 @@ void main() {
         home: RepaintBoundary(key: captureKey, child: const SplashScreen()),
       ),
     );
-    // The pill loader deliberately never settles. It shows after a delay
+    // The seats deliberately never settle. It shows after a delay
     // (a slow start); most tests want it on screen.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -114,18 +115,10 @@ void main() {
       await open(tester, reducedMotion: true);
       expect(find.bySemanticsLabel('Loading DZEROTH'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      final before = tester
-          .widgetList<Container>(find.byType(Container))
-          .map((c) => c.decoration)
-          .toList();
-      await tester.pump(const Duration(seconds: 1));
-      expect(
-        tester
-            .widgetList<Container>(find.byType(Container))
-            .map((c) => c.decoration)
-            .toList(),
-        before,
-      );
+      for (var i = 0; i < 4; i++) {
+        expect(tester.widget<AppSeats>(find.byType(AppSeats)).taken, 2);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
       await tester.pumpAndSettle();
       expect(tester.binding.hasScheduledFrame, isFalse);
       semantics.dispose();
@@ -173,7 +166,16 @@ void main() {
       await tester.pump(AppAuthLayout.splashLoaderDelay);
       await tester.pump(const Duration(milliseconds: 300));
       final loader = tester.getRect(find.bySemanticsLabel('Loading DZEROTH'));
-      expect(loader.top, greaterThan(size.height - 160));
+      expect(loader.top, greaterThan(wordmark.bottom));
+      expect(loader.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
+      // They fill one after the other: none, one, two, three.
+      int taken() => tester.widget<AppSeats>(find.byType(AppSeats)).taken;
+      final seen = <int>{};
+      for (var i = 0; i < 8; i++) {
+        seen.add(taken());
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(seen, {0, 1, 2, 3});
     });
   }
 }
