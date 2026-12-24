@@ -63,7 +63,7 @@ func (s *Server) handleSignInDetails(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("account %q not found in %s", body.AccountKey, prof.Name)})
 		return
 	}
-	if acc.Password == "" && acc.PasswordStored {
+	if acc.Password == "" && (acc.PasswordStored || acc.UID != "") {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error": fmt.Sprintf("password for %q is missing from this machine's OS keychain; restore keychain access or use Set password", body.AccountKey),
 		})

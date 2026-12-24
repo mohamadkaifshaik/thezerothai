@@ -109,6 +109,18 @@ func OpenVaultWithSecrets(dir string, secrets SecretStore) (*Vault, error) {
 		return nil, fmt.Errorf("parse vault: %w", err)
 	}
 	v.ensureMapsLocked()
+	// Any account already provisioned in Firebase (non-empty UID) must never have its password
+	// silently regenerated if its OS keychain entry is missing — even in vaults migrated before
+	// PasswordStored existed.
+	for env, accs := range v.data.Accounts {
+		for key, acc := range accs {
+			if acc.UID != "" && !acc.PasswordStored {
+				acc.PasswordStored = true
+				accs[key] = acc
+			}
+		}
+		v.data.Accounts[env] = accs
+	}
 
 	var legacy legacyVaultFile
 	if err := json.Unmarshal(raw, &legacy); err != nil {
@@ -368,7 +380,10 @@ func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
 func (v *Vault) UpsertAccount(env EnvName, acc VaultAccount) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if existing, ok := v.data.Accounts[env][acc.AccountKey]; ok && existing.PasswordStored {
+	if existing, ok := v.data.Accounts[env][acc.AccountKey]; ok && (existing.PasswordStored || existing.UID != "") {
+		acc.PasswordStored = true
+	}
+	if acc.UID != "" {
 		acc.PasswordStored = true
 	}
 	if acc.Password != "" {

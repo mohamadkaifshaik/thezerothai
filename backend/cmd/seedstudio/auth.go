@@ -113,13 +113,13 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 	if secErr != nil {
 		return VaultAccount{}, fmt.Errorf("cannot sync %s: %w (unlock your OS keychain before syncing; refusing to generate a replacement password)", row.AccountKey, secErr)
 	}
-	if exists && acc.Password == "" && acc.PasswordStored {
-		return VaultAccount{}, fmt.Errorf("cannot sync %s (%s): password was previously stored in the OS keychain but is missing on this machine; restore keychain access or use Set password in the Accounts tab (refusing to reset the account password automatically)", row.AccountKey, acc.Email)
+	if exists && acc.Password == "" && (acc.PasswordStored || acc.UID != "") {
+		return VaultAccount{}, fmt.Errorf("cannot sync %s (%s): password is missing from this machine's OS keychain for an already-provisioned account; restore keychain access or use Set password in the Accounts tab (refusing to reset the account password automatically)", row.AccountKey, acc.Email)
 	}
-	// The accounts are the founder's real accounts, used daily in the app: an existing account's password is never
-	// pushed again (one changed in the app stays; Set password changes both). Only a password generated here for an
-	// account that has never had one stored is pushed.
-	pushPassword := !exists || acc.Password == ""
+	// The accounts are the founder's real accounts, used daily in the app: an existing provisioned account's
+	// password is never pushed again (one changed in the app stays; Set password changes both). Only a password
+	// generated here for an account that has never been provisioned (no UID and no stored password) is pushed.
+	pushPassword := !exists || (acc.Password == "" && acc.UID == "" && !acc.PasswordStored)
 	if !exists {
 		pw, err := generateRandomPassword()
 		if err != nil {
@@ -231,7 +231,7 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 	if acc.IDToken != "" && time.Now().Add(2*time.Minute).Before(acc.TokenExpiry) {
 		return acc.IDToken, acc, nil
 	}
-	if acc.Password == "" && acc.PasswordStored {
+	if acc.Password == "" && (acc.PasswordStored || acc.UID != "") {
 		return "", VaultAccount{}, fmt.Errorf("password for %q (%s) is missing from this machine's OS keychain; unlock/restore keychain access or use Set password in the Accounts tab", accountKey, acc.Email)
 	}
 	if acc.Email == "" || acc.Password == "" {

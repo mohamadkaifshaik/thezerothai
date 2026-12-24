@@ -623,3 +623,69 @@ func TestClearAppCheckDebugTokenRemovesFromKeychain(t *testing.T) {
 		t.Fatalf("after clear, state flags = %+v, want hasWebApiKey=true, hasAppCheckDebugToken=false", parsed.Profiles["dev"])
 	}
 }
+
+func TestProvisionedAccountWithoutPasswordStoredFlagRefusesAutoReset(t *testing.T) {
+	f := newFakeFirebase(t)
+	f.addUser("u-migrated", "migrated@example.com", "real-firebase-password")
+
+	dir := t.TempDir()
+	// Simulate a vault migrated before PasswordStored existed (UID present, no passwordStored field).
+	vaultJSON := `{
+  "activeEnv": "emulator",
+  "profiles": {
+    "emulator": {
+      "name": "emulator",
+      "apiUrl": "http://127.0.0.1:8081",
+      "projectId": "dzeroth-dev",
+      "webApiKey": "fake-emulator-api-key",
+      "authEmulatorUrl": "` + f.URL() + `",
+      "clientHeader": "web/1",
+      "paceMillis": 0
+    }
+  },
+  "accounts": {
+    "emulator": {
+      "acc01": {
+        "accountKey": "acc01",
+        "email": "migrated@example.com",
+        "uid": "u-migrated",
+        "handle": "migrated_acc"
+      }
+    }
+  }
+}`
+	if err := os.WriteFile(filepath.Join(dir, "vault.json"), []byte(vaultJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Open against an empty keychain (missing entry): OpenVaultWithSecrets marks PasswordStored=true
+	// and EnsureFirebaseUser/GetIDToken/signin all refuse instead of resetting Firebase's password.
+	v, err := OpenVaultWithSecrets(dir, NewMemorySecretStore())
+	if err != nil {
+		t.Fatal(err)
+	}
+	acc, ok := v.GetAccount(EnvEmulator, "acc01")
+	if !ok || !acc.PasswordStored {
+		t.Fatalf("loaded UID account = %+v (ok=%v), want PasswordStored=true", acc, ok)
+	}
+	auth := NewAuthManager(v)
+	if _, err := auth.EnsureFirebaseUser(context.Background(), v.ActiveProfile(), AccountRow{
+		AccountKey:  "acc01",
+		Email:       "migrated@example.com",
+		Handle:      "migrated_acc",
+		DisplayName: "Migrated",
+	}); err == nil || !strings.Contains(err.Error(), "refusing to reset") {
+		t.Fatalf("EnsureFirebaseUser err = %v, want refusing-to-reset error", err)
+	}
+	if len(f.updates) != 0 {
+		t.Fatalf("EnsureFirebaseUser pushed %d Firebase updates for UID account missing keychain secret: %v", len(f.updates), f.updates)
+	}
+	if _, _, err := auth.GetIDToken(context.Background(), v.ActiveProfile(), "acc01"); err == nil || !strings.Contains(err.Error(), "missing from this machine's OS keychain") {
+		t.Fatalf("GetIDToken err = %v, want missing keychain secret error", err)
+	}
+	_, h := newServerWithVault(t, v)
+	rec := postJSON(t, h, "/api/accounts/signin", `{"accountKey":"acc01"}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Set password") {
+		t.Fatalf("signin for UID account missing keychain secret = %d %s, want 409", rec.Code, rec.Body.String())
+	}
+}
