@@ -1,3 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
@@ -8,8 +14,12 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fakes/failing_image_cache.dart';
+import '../support/fakes/fake_beacons_server.dart';
 import '../support/fakes/fake_explore_feed_repository.dart';
 import '../support/fakes/fake_search_repository.dart';
+import '../support/fixtures/beacons_fixtures.dart';
+import '../support/fixtures/explore_feed_fixtures.dart';
 import '../support/fixtures/posts_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
@@ -28,8 +38,37 @@ Trend _trend(int rank, String tag, int posts, {int? before}) => Trend(
   ],
 );
 
+/// Plans near Indiranagar, on days that are always ahead.
+FakeBeaconsServer _plans() => FakeBeaconsServer()
+  ..nearbyArea = const AreaRef(
+    id: 'in.blr.indiranagar',
+    name: 'Indiranagar',
+    type: AreaType.area,
+    cityId: 'in.blr',
+    cityName: 'Bengaluru',
+  )
+  ..nearby.addAll([
+    for (final (i, (title, activity)) in const [
+      ('Filter coffee and sketching', pb.BeaconActivity.BEACON_ACTIVITY_COFFEE),
+      ('Doubles, all levels', pb.BeaconActivity.BEACON_ACTIVITY_SPORTS),
+      ('Sunrise walk', pb.BeaconActivity.BEACON_ACTIVITY_WALK),
+      ('Dosa trail', pb.BeaconActivity.BEACON_ACTIVITY_MEAL),
+    ].indexed)
+      pb.NearbyBeacon(
+        view: beaconView(
+          startAt: DateTime(2099, 6, 5 + i, 9),
+          id: '$i',
+          title: title,
+          activity: activity,
+        ),
+      ),
+  ]);
+
 void main() {
-  setUpAll(loadScreenFonts);
+  setUpAll(() async {
+    await loadScreenFonts();
+    CachedNetworkImageProvider.defaultCacheManager = FailingImageCacheManager();
+  });
 
   Future<void> open(
     WidgetTester tester,
@@ -68,9 +107,15 @@ void main() {
           ? const ExploreScreen(initialTab: ExploreTab.forYou)
           : const ExploreTrendingScreen(),
       wrap: (app) => RepositoryProvider<ExploreFeedRepository>.value(
-        value: FakeExploreFeedRepository(),
-        child: app,
+        value: FakeExploreFeedRepository(
+          pages: {null: ExploreFeedPage(items: exploreFeedItems(9))},
+        ),
+        child: RepositoryProvider<BeaconsRepository>.value(
+          value: _plans(),
+          child: app,
+        ),
       ),
+      flags: const {...kContextPaneFlags, kFeatureBeacons, kFeatureLocation},
     );
     await tester.pumpAndSettle();
   }

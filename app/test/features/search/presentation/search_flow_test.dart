@@ -362,10 +362,8 @@ void main() {
                 find.text('Talked about today'),
                 t ? findsOneWidget : findsNothing,
               );
-              expect(
-                find.byType(ExploreTrendsSection),
-                t ? findsOneWidget : findsNothing,
-              );
+              // The side column has them; the page does not repeat them.
+              expect(find.byType(ExploreTrendsSection), findsNothing);
               // At desktop width the side column's "You might like" is the
               // card; Explore does not repeat it inline.
               expect(find.text('People to follow'), findsNothing);

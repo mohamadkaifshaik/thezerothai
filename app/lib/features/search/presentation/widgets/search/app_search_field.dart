@@ -71,6 +71,7 @@ class AppSearchField extends StatefulWidget {
     this.debounce = kSuggestionsDebounce,
     this.focusNode,
     this.onFocusChanged,
+    this.trailing,
   });
 
   final SearchSubmitted? onSubmitted;
@@ -85,6 +86,9 @@ class AppSearchField extends StatefulWidget {
 
   final FocusNode? focusNode;
   final ValueChanged<bool>? onFocusChanged;
+
+  /// At the end of the field while it is empty.
+  final Widget? trailing;
 
   @override
   State<AppSearchField> createState() => _AppSearchFieldState();
@@ -315,7 +319,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
                         suffix: ValueListenableBuilder<TextEditingValue>(
                           valueListenable: _text,
                           builder: (context, value, _) => value.text.isEmpty
-                              ? const SizedBox.shrink()
+                              ? widget.trailing ?? const SizedBox.shrink()
                               : AppSearchClear(
                                   onPressed: () {
                                     _text.clear();

@@ -83,6 +83,17 @@ void main() {
     });
   }
 
+  testWidgets('beside Explore: five trends, no plans of your own', (
+    tester,
+  ) async {
+    final rig = await pump(tester, location: '/explore');
+    expect(page(tester).width, 600);
+    expect(inColumn(find.text('#tag5')), findsOneWidget);
+    expect(inColumn(find.text('Your next plans')), findsNothing);
+    expect(rig.trendCalls, 1);
+    expectNoOverflow(tester);
+  });
+
   for (final width in const [744.0, 840.0, 1023.0]) {
     testWidgets('${width.toInt()} dp: one column, nothing asked', (
       tester,

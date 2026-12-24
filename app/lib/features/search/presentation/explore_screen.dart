@@ -6,14 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../core/widgets/shell/explore_retap_signal.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
@@ -34,6 +35,8 @@ import 'explore_feed_viewer_screen.dart';
 import 'widgets/explore/explore_feed_grid.dart';
 import 'widgets/explore/explore_people_section.dart';
 import 'widgets/explore/explore_nearby_section.dart';
+import 'widgets/explore/explore_photos_section.dart';
+import 'widgets/explore/explore_plans_section.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../domain/search_feature_flags.dart';
 import 'bloc/trends_cubit.dart';
@@ -41,32 +44,15 @@ import 'widgets/explore/explore_trends_section.dart';
 import 'widgets/search/app_search_field.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
-/// The height reserved for the search field in Explore's header at text scale
-/// [scaler]: the 48dp target, or the text line plus the field's padding when the
-/// text is scaled up. A pinned sliver header needs its extent up front.
-double searchFieldHeightFor(TextScaler scaler) {
-  final padded =
-      scaler.scale(AppSpacing.lg + AppSpacing.xs) + 2 * AppSpacing.smd;
-  return padded < AppSpacing.minTapTarget ? AppSpacing.minTapTarget : padded;
-}
-
-/// The Explore root: two tabs at every width, For you (Nearby preview,
-/// trends, people) and Explore (the composed feed's grid), opening on
-/// Explore. A link selects the tab or opens the full Nearby list.
+/// Explore: a search bar with Explore's settings in it, then For you (plans
+/// near the viewer, trends, photos, people), Nearby (every plan around them)
+/// and Photos (the whole feed). Opens on For you; a link picks a tab.
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({
-    super.key,
-    this.initialTab,
-    this.openNearby = false,
-    this.newAutoplaySeed,
-  });
+  const ExploreScreen({super.key, this.initialTab, this.newAutoplaySeed});
 
-  /// The tab to open on (a link's `?tab=`); null keeps the open tab, or
-  /// Explore on first open.
+  /// The tab to open on (a link's `?tab=`); null keeps the open tab, or For
+  /// you on first open.
   final ExploreTab? initialTab;
-
-  /// Opens the full nearby list from a direct link.
-  final bool openNearby;
 
   /// Draws the seed of this visit to Explore, which picks the grid clips
   /// that autoplay (a random one by default; tests pass their own).
@@ -78,13 +64,13 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen>
     with TickerProviderStateMixin {
-  /// Shared by the For you preview and the dedicated Nearby link.
+  /// Shared by For you and the Nearby tab.
   NearbyPlansCubit? _nearby;
   StreamSubscription<NearbyPlansState>? _nearbySub;
   bool _nearbyOff = false;
 
-  /// The Explore tab's feed: made once, the first time the tab is shown, and
-  /// kept across tab switches (null without an [ExploreFeedRepository]).
+  /// The photos of For you and the Photos tab: one feed, kept across tab
+  /// switches (null without an [ExploreFeedRepository]).
   ExploreFeedCubit? _feed;
   bool _feedMade = false;
   bool _feedStarted = false;
@@ -247,28 +233,20 @@ class _ExploreScreenState extends State<ExploreScreen>
         !_nearbyOff &&
         isFeatureEnabled(context, kFeatureLocation) &&
         isFeatureEnabled(context, kFeatureBeacons);
-    final nearbyLink = widget.openNearby && nearbyAvailable;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    const tabs = ExploreTab.values;
+    final tabs = [
+      for (final t in ExploreTab.values)
+        if (t != ExploreTab.nearby || nearbyAvailable) t,
+    ];
     final tab = resolveExploreTab(_tab, tabs);
     final nearby = nearbyAvailable ? _nearby ??= _makeNearby() : null;
-    // Made and started the first time the Explore tab is shown.
-    final feed = !nearbyLink && (tab == ExploreTab.explore || _feedMade)
-        ? _ensureFeed()
-        : null;
-    if (feed != null && tab == ExploreTab.explore) _startFeed(feed);
+    final feed = _ensureFeed();
+    // Nearby alone needs no photos.
+    if (feed != null && tab != ExploreTab.nearby) _startFeed(feed);
     final locationOn = isFeatureEnabled(context, kFeatureLocation);
     void openSettings() => context.push(
       locationOn ? AppRouter.exploreSettingsPath : AppRouter.settingsPath,
     );
-    final actions = [
-      AppRoundAction(
-        key: const ValueKey('explore-settings-action'),
-        icon: DzIcons.sliders,
-        tooltip: 'Explore settings',
-        onPressed: openSettings,
-      ),
-    ];
     // The Search variant of the primary header: the 44 dp pill, drawn in a
     // box of at least 48 dp (its touch target and semantic bounds).
     final searchHeight = math.max(
@@ -279,7 +257,16 @@ class _ExploreScreenState extends State<ExploreScreen>
     final searchField = SizedBox(
       height: searchTarget,
       child: AppSearchField(
-        hintText: 'Search Dzeroth',
+        hintText: isFeatureEnabled(context, kFeatureBeacons)
+            ? 'Search people, plans and posts'
+            : 'Search people and posts',
+        trailing: IconButton(
+          key: const ValueKey('explore-settings-action'),
+          tooltip: 'Explore settings',
+          color: context.appColors.accentText,
+          icon: const DzIcon(DzIcons.sliders),
+          onPressed: openSettings,
+        ),
         focusNode: _searchFocusNode,
         onFocusChanged: (focused) {
           if (_searchFocused != focused && mounted) {
@@ -299,52 +286,25 @@ class _ExploreScreenState extends State<ExploreScreen>
               onPressed: _searchFocusNode.unfocus,
             ),
           ]
-        : actions;
-    final topBar = AppTopBar.sliver(
-      style: AppTopBarStyle.primary,
-      titleWidget: searchField,
-      titleWidgetHeight: searchHeight,
-      showAccountAvatar: !collapseChrome,
-      actions: headerActions,
-    );
+        : const <Widget>[];
     final cacheExtent = scrollCacheExtentFor(context);
-    if (nearbyLink && nearby != null) {
-      return Scaffold(
-        body: _ClosesSuggestionsOnScroll(
-          child: RefreshIndicator(
-            onRefresh: nearby.load,
-            child: ScrollPrefetchListener(
-              enabled: nearby.state.hasMore && !nearby.state.loadingMore,
-              onPrefetch: () => unawaited(nearby.loadMore()),
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                scrollCacheExtent: cacheExtent,
-                slivers: [
-                  topBar,
-                  ExploreNearbySection(cubit: nearby),
-                  const ShellBottomInsetSliver(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     _syncTabController(tabs, tab);
     final tabController = _tabController!;
+    void openTab(ExploreTab next) {
+      tabController.animateTo(
+        tabs.indexOf(next),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+      setState(() => _tab = next);
+    }
+
     final tabBar = AppTabBar(
       tabs: [for (final t in tabs) AppTab(label: t.label)],
       selectedIndex: tabs.indexOf(tab),
       controller: tabController,
-      onChanged: (i) {
-        tabController.animateTo(
-          i,
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : null,
-        );
-        setState(() => _tab = tabs[i]);
-      },
+      onChanged: (i) => openTab(tabs[i]),
       style: AppTabBarStyle.primary,
       semanticLabel: 'Explore',
     );
@@ -355,7 +315,7 @@ class _ExploreScreenState extends State<ExploreScreen>
           style: AppTopBarStyle.primary,
           titleWidget: searchField,
           titleWidgetHeight: searchHeight,
-          showAccountAvatar: !collapseChrome,
+          showAccountAvatar: false,
           actions: headerActions,
           bottom: tabBar,
           bottomHeight: AppTabBar.heightFor(
@@ -368,24 +328,33 @@ class _ExploreScreenState extends State<ExploreScreen>
           style: AppTopBarStyle.primary,
           titleWidget: searchField,
           titleWidgetHeight: searchHeight,
-          showAccountAvatar: !collapseChrome,
+          showAccountAvatar: false,
           actions: headerActions,
           divider: false,
         ),
         AppPinnedTabBarSliver(style: AppTabBarStyle.primary, child: tabBar),
       ],
     ];
-    // Pulling down refreshes the page on screen: For you's Nearby plans,
-    // trends and people to follow, or the Explore feed.
+    // Pulling down refreshes the page on screen.
     final peopleOn = isFollowSuggestionsEnabled(context);
-    // Inline below desktop; from 1200 dp the shell's side column carries the
-    // same suggestions ("You might like"), so one list, one place, one call.
+    // Where the shell has a side column the trends stand there, and on a
+    // desktop the people to follow.
+    final trendsBeside = shellSideColumnBeside(context);
     final peopleInline =
         peopleOn && MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
+    void openEntry(ExploreFeedCubit feed, int index) => unawaited(
+      // The viewer shares this feed: back finds the page as it was, and the
+      // viewer never closes it.
+      context.push(
+        AppRouter.exploreViewerPath,
+        extra: ExploreFeedViewerArgs(cubit: feed, initialIndex: index),
+      ),
+    );
     Future<void> refreshForYou() => Future.wait([
       if (nearby != null) nearby.load(),
       if (trends) context.read<TrendsCubit>().ensureLoaded(force: true),
       if (peopleOn) ExplorePeopleSection.reload(context),
+      if (feed != null) feed.refresh(),
     ]);
     Widget buildPageFor(ExploreTab pageTab) {
       switch (pageTab) {
@@ -397,16 +366,44 @@ class _ExploreScreenState extends State<ExploreScreen>
               key: const PageStorageKey('explore-for-you'),
               scrollCacheExtent: cacheExtent,
               slivers: [
-                if (nearby != null)
-                  ExploreNearbySection(cubit: nearby, preview: true),
-                if (trends) const ExploreTrendsSection(),
-                if (peopleInline) const ExplorePeopleSection(forYou: true),
+                if (nearby != null) ExplorePlansSection(cubit: nearby),
+                if (trends && !trendsBeside) const ExploreTrendsSection(),
+                if (feed != null)
+                  ExplorePhotosSection(
+                    cubit: feed,
+                    autoplaySeed: _autoplaySeed,
+                    onOpenEntry: (i) => openEntry(feed, i),
+                    onSeeAll: () => openTab(ExploreTab.photos),
+                  ),
+                if (peopleInline) const ExplorePeopleSection(),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 const ShellBottomInsetSliver(),
               ],
             ),
           );
-        case ExploreTab.explore:
+        case ExploreTab.nearby:
+          return NestedRefreshTarget(
+            active: pageTab == tab,
+            onRefresh: () => nearby?.load() ?? Future<void>.value(),
+            child: BlocBuilder<NearbyPlansCubit, NearbyPlansState>(
+              bloc: nearby,
+              buildWhen: (a, b) =>
+                  a.hasMore != b.hasMore || a.loadingMore != b.loadingMore,
+              builder: (context, state) => ScrollPrefetchListener(
+                enabled: state.hasMore && !state.loadingMore,
+                onPrefetch: () => unawaited(nearby.loadMore()),
+                child: CustomScrollView(
+                  key: const PageStorageKey('explore-nearby'),
+                  scrollCacheExtent: cacheExtent,
+                  slivers: [
+                    ExploreNearbySection(cubit: nearby!),
+                    const ShellBottomInsetSliver(),
+                  ],
+                ),
+              ),
+            ),
+          );
+        case ExploreTab.photos:
           return NestedRefreshTarget(
             active: pageTab == tab,
             onRefresh: () => feed?.refresh() ?? Future<void>.value(),
@@ -423,17 +420,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                     ExploreFeedBody(
                       cubit: feed,
                       autoplaySeed: _autoplaySeed,
-                      // The viewer shares this feed: back finds the grid as it
-                      // was, and the viewer never closes it.
-                      onOpenEntry: (i) => unawaited(
-                        context.push(
-                          AppRouter.exploreViewerPath,
-                          extra: ExploreFeedViewerArgs(
-                            cubit: feed,
-                            initialIndex: i,
-                          ),
-                        ),
-                      ),
+                      onOpenEntry: (i) => openEntry(feed, i),
                       active: pageTab == tab,
                       retapSignal: context.read<ExploreRetapSignal?>(),
                       outerController: _headerScroll,

@@ -660,7 +660,7 @@ void main() {
           expect(
             band.height,
             phone
-                ? AppExplorePeopleLayout.editBandPhone
+                ? 120
                 : AppExplorePeopleLayout.editBandWide,
           );
           // Half the avatar over the band's bottom edge, the rest below it.

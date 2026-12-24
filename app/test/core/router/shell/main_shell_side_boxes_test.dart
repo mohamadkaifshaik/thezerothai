@@ -188,7 +188,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     group('1440 dp, ${brightness.name}', () {
-      for (final location in ['/explore', '/post/p1']) {
+      for (final location in ['/post/p1']) {
         testWidgets('$location: Upcoming plans shows with beacons', (
           tester,
         ) async {
@@ -220,8 +220,11 @@ void main() {
         });
       }
 
-      testWidgets('Home and Lists have no Upcoming plans', (tester) async {
-        for (final location in ['/home', '/lists']) {
+      // Explore has the plans near the viewer on the page itself.
+      testWidgets('Home, Explore and Lists have no Upcoming plans', (
+        tester,
+      ) async {
+        for (final location in ['/home', '/explore', '/lists']) {
           await pump(
             tester,
             location: location,

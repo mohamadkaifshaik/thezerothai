@@ -602,18 +602,10 @@ class MainShell extends StatelessWidget {
     // stand beside them.
     final ownPeople =
         _isPeopleOfProfile(sidePaneLocation) &&
-        _isOwnProfileLocation(
-          sidePaneLocation,
-          ownHandle,
-          ownIdentity.userId,
-        );
+        _isOwnProfileLocation(sidePaneLocation, ownHandle, ownIdentity.userId);
     final otherProfile =
         _isProfileHomeLocation(sidePaneLocation) &&
-        !_isOwnProfileLocation(
-          sidePaneLocation,
-          ownHandle,
-          ownIdentity.userId,
-        );
+        !_isOwnProfileLocation(sidePaneLocation, ownHandle, ownIdentity.userId);
     // The search pill: `search` on, except on Explore and
     // the search results, where the pill is in the centre header (desktop
     // SearchResults has none in the side column).
@@ -725,8 +717,7 @@ class MainShell extends StatelessWidget {
               !refreshFailed,
           drawer: const AppDrawer(),
           accountChipBuilder: (extended) => AppAccountChip(extended: extended),
-          sideColumnOnTablet:
-              _tabletSideColumn(sidePaneLocation) || ownPeople,
+          sideColumnOnTablet: _tabletSideColumn(sidePaneLocation) || ownPeople,
           sideColumn: ShellSideColumnView(
             location: sidePaneLocation,
             links: sideLinks,
@@ -779,16 +770,17 @@ class MainShell extends StatelessWidget {
                   const HappeningNearbyCard(),
                 // "Talked about today": the top 5 trends; draws nothing unless
                 // `search` + `trends` are on and the shared list has rows.
-                // Not beside Explore and its See all pages: they list the
-                // trends themselves. Not beside a post, a profile or
+                // Not beside the page that lists them all. Not beside a post, a profile or
                 // the viewer's own people either.
                 if (exploreEntry &&
                     !postPage &&
                     !ownPeople &&
                     !_isProfileHomeLocation(sidePaneLocation) &&
-                    !sidePaneLocation.startsWith(AppRouter.explorePath))
+                    sidePaneLocation != AppRouter.exploreTrendingPath)
                   WhatsHappeningCard(
-                    rows: tabletLayout
+                    rows:
+                        tabletLayout &&
+                            sidePaneLocation != AppRouter.explorePath
                         ? kWhatsHappeningTabletRows
                         : kWhatsHappeningRows,
                   ),
@@ -811,12 +803,6 @@ class MainShell extends StatelessWidget {
                     !otherProfile &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard.beside(),
-                // The desktop mocks' "Plans near you" (Explore): the public plans of the hoisted `/plans` list,
-                // with `beacons` on.
-                if (isFeatureEnabled(context, kFeatureBeacons) &&
-                    _showsUpcomingPlans(sidePaneLocation))
-                  if (context.read<PlansSession?>() case final session?)
-                    UpcomingPlansCard(session: session),
                 // The desktop Lists mock's "Discover new Lists", with `lists`
                 // and `list_follows` on (the shell checks both).
                 if (isFeatureEnabled(context, kFeatureLists) &&
@@ -895,19 +881,13 @@ String? _shellTopLocation(BuildContext context) {
 /// the whole width.
 bool _tabletSideColumn(String location) =>
     _showsNextPlans(location) ||
+    location == AppRouter.explorePath ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>
     location == AppRouter.homePath || location == AppRouter.notificationsPath;
-
-/// Where the desktop side column draws the "Upcoming plans" card at its end:
-/// Explore and My plans. Beside a post it comes first.
-bool _showsUpcomingPlans(String location) => switch (_segments(location)) {
-  ['explore'] => true,
-  _ => false,
-};
 
 /// A post's page (not its photo).
 bool _isPostPage(String location) => switch (_segments(location)) {

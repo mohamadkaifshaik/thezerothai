@@ -18,6 +18,31 @@ String? planViewerBadge(pb.ViewerState v) {
   };
 }
 
+/// What a card of [view] says to a screen reader; [scope] and [proximity] as in
+/// [BeaconRow].
+String planSpoken(
+  BuildContext context,
+  pb.BeaconView view, {
+  String? scope,
+  pb.AreaProximity? proximity,
+}) {
+  final b = view.beacon;
+  return [
+    activityLabel(b.activity),
+    b.title,
+    scope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
+    beaconWhenText(b),
+    b.venue,
+    if (b.hasArea() && showsAreaLabel(context, b.area))
+      areaLabelText(b.area, proximity),
+    // A plan that is not open says its state instead of its spots.
+    b.status == pb.BeaconStatus.BEACON_STATUS_OPEN
+        ? planSpotsText(b)
+        : statusLabel(b.status),
+    ?planViewerBadge(view.viewer),
+  ].join(', ');
+}
+
 /// One plan in a list: the [PlanCard], the same at every width.
 ///
 /// The whole card is the tap target (>= 48 dp) and speaks title, when,
@@ -54,31 +79,16 @@ class BeaconRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final b = view.beacon;
-    final badge = planViewerBadge(view.viewer);
     return PlanCard(
       margin: margin,
       view: view,
-      badge: badge,
+      badge: planViewerBadge(view.viewer),
       proximity: proximity,
       onOpen: onTap,
       onJoined: onJoined,
       coverHeight: coverHeight,
       action: action,
-      spoken: [
-        activityLabel(b.activity),
-        b.title,
-        scope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
-        beaconWhenText(b),
-        b.venue,
-        if (b.hasArea() && showsAreaLabel(context, b.area))
-          areaLabelText(b.area, proximity),
-        // A plan that is not open says its state instead of its spots.
-        b.status == pb.BeaconStatus.BEACON_STATUS_OPEN
-            ? planSpotsText(b)
-            : statusLabel(b.status),
-        ?badge,
-      ].join(', '),
+      spoken: planSpoken(context, view, scope: scope, proximity: proximity),
     );
   }
 }

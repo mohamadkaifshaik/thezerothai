@@ -17,7 +17,7 @@ TextStyle explorePhoneText(
   color: color,
 );
 
-/// A section heading of the phone Explore page. With [onSeeAll] it carries a
+/// A section heading of For you. With [onSeeAll] it carries a
 /// "See all" link on the right (a 48 dp target, spoken as "See all" plus the
 /// lower-cased title); the title stays where it is without one.
 class ExplorePhoneHeading extends StatelessWidget {
@@ -64,7 +64,6 @@ class ExplorePhoneHeading extends StatelessWidget {
               key: ValueKey('explore-see-all-${title.toLowerCase()}'),
               label: 'See all',
               variant: AppButtonVariant.text,
-              trailingIcon: Icons.chevron_right,
               onPressed: seeAll,
             ),
           ),

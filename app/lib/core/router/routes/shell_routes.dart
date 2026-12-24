@@ -106,10 +106,8 @@ RouteBase shellRoute({
           },
           builder: (context, state) => AuthGate(
             child: ExploreScreen(
-              // `?tab=for-you` or `?tab=explore` picks the tab.
+              // `?tab=nearby` (or for-you, photos) picks the tab.
               initialTab: exploreTabOfLink(state.uri.queryParameters['tab']),
-              // `?tab=nearby` (the side column's "Happening nearby" card).
-              openNearby: state.uri.queryParameters['tab'] == 'nearby',
             ),
           ),
         ),

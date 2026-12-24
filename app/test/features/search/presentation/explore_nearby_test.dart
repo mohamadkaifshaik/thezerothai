@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/small_plan_card.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
@@ -15,6 +16,7 @@ import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_nearby_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_plans_section.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as loc;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart'
@@ -96,7 +98,6 @@ void main() {
     Set<String> features = const {'search', 'trends', 'beacons', 'location'},
     Size size = const Size(360, 800),
     double textScale = 1,
-    bool openNearby = false,
     ExploreTab? tab = ExploreTab.forYou,
     FakeSearchRepository? search,
   }) async {
@@ -129,7 +130,7 @@ void main() {
               create: (_) => TrendsCubit(repository: repository),
             ),
           ],
-          child: ExploreScreen(initialTab: tab, openNearby: openNearby),
+          child: ExploreScreen(initialTab: tab),
         ),
       ),
       size: size,
@@ -138,7 +139,7 @@ void main() {
   }
 
   Future<void> openNearby(WidgetTester tester, {Size? size}) async {
-    await open(tester, size: size ?? const Size(360, 800), openNearby: true);
+    await open(tester, size: size ?? const Size(360, 800), tab: ExploreTab.nearby);
   }
 
   List<String> tabLabels(WidgetTester tester) => [
@@ -192,13 +193,12 @@ void main() {
         .getBounds();
     expect(pill.height, 44);
     expect(find.byUiTooltip('Explore settings'), findsOneWidget);
-    expect(find.text('8 plans in Alpha'), findsOneWidget);
-    expect(find.text('Plan 2'), findsOneWidget);
-    expect(find.text('Plan 3'), findsNothing);
+    expect(find.text('Plans near Alpha'), findsOneWidget);
+    expect(find.byType(SmallPlanCard), findsNWidgets(3));
     expect(find.text('2.14K posts'), findsNWidgets(3));
     expect(find.text('#tag4'), findsNothing);
-    // "See all" opens the whole list.
-    expect(find.text('See all'), findsOneWidget);
+    // One for the plans, one for the trends.
+    expect(find.text('See all'), findsNWidgets(2));
     expect(find.text('People to follow'), findsOneWidget);
     expect(find.textContaining(' · Hosts cricket plans'), findsOneWidget);
     expect(find.text('Follow'), findsNWidgets(2));
@@ -210,7 +210,7 @@ void main() {
     await open(tester, size: const Size(320, 480), textScale: 2);
     final search = find.byType(TextField);
     final initial = tester.getRect(search);
-    final heading = find.text('HAPPENING NEARBY');
+    final heading = find.text('Plans near Alpha');
     final nearbyTop = tester.getTopLeft(heading).dy;
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
     await tester.pumpAndSettle();
@@ -248,7 +248,7 @@ void main() {
     ) async {
       beacons.nearby.add(row(1));
       final search = FakeSearchRepository();
-      await open(tester, search: search, tab: ExploreTab.explore);
+      await open(tester, search: search, tab: ExploreTab.photos);
       expect(feed.calls, 1);
       beacons.calls.clear();
       search.calls.clear();
@@ -262,22 +262,17 @@ void main() {
   });
 
   group('which tabs show', () {
-    testWidgets('location and beacons: For you includes the Nearby preview', (
+    testWidgets('location and beacons: Nearby has a tab, and For you its plans', (
       tester,
     ) async {
       await open(tester);
-      expect(tabLabels(tester), ['For you', 'Explore']);
-      expect(
-        tester
-            .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
-            .preview,
-        isTrue,
-      );
+      expect(tabLabels(tester), ['For you', 'Nearby', 'Photos']);
+      expect(find.byType(ExplorePlansSection), findsOneWidget);
       expect(beacons.calls, ['nearby']);
     });
 
     testWidgets('the direct link opens Nearby with one call', (tester) async {
-      await open(tester, openNearby: true);
+      await open(tester, tab: ExploreTab.nearby);
       expect(beacons.calls, ['nearby']);
     });
 
@@ -287,27 +282,27 @@ void main() {
       await open(
         tester,
         features: {'search', 'trends', 'beacons'},
-        openNearby: true,
+        tab: ExploreTab.nearby,
       );
       expect(beacons.calls, isEmpty);
-      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(tabLabels(tester), ['For you', 'Photos']);
     });
 
-    testWidgets('location off: the two tabs stay, For you has no Nearby', (
+    testWidgets('location off: no Nearby tab, no plans on For you', (
       tester,
     ) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['For you', 'Explore']);
-      expect(find.byType(ExploreNearbySection), findsNothing);
+      expect(tabLabels(tester), ['For you', 'Photos']);
+      expect(find.byType(ExplorePlansSection), findsNothing);
       expect(find.text('Nearby'), findsNothing);
     });
 
-    testWidgets('beacons off: the two tabs stay, For you has no Nearby', (
+    testWidgets('beacons off: no Nearby tab, no plans on For you', (
       tester,
     ) async {
       await open(tester, features: const {'search', 'trends', 'location'});
-      expect(tabLabels(tester), ['For you', 'Explore']);
-      expect(find.byType(ExploreNearbySection), findsNothing);
+      expect(tabLabels(tester), ['For you', 'Photos']);
+      expect(find.byType(ExplorePlansSection), findsNothing);
       expect(find.text('Nearby'), findsNothing);
     });
 
@@ -316,7 +311,7 @@ void main() {
         const FeatureDisabledException('off', feature: 'location'),
       );
       await openNearby(tester);
-      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(tabLabels(tester), ['For you', 'Photos']);
       expect(find.byType(ExploreNearbySection), findsNothing);
     });
   });
@@ -332,7 +327,43 @@ void main() {
     });
   });
 
-  group('Nearby direct link', () {
+  group('the plans of For you', () {
+    testWidgets('a card opens its plan, See all opens Plans', (tester) async {
+      beacons.nearby.addAll([row(1), row(2)]);
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      expect(
+        find.bySemanticsLabel(RegExp('^Coffee, Plan 1, Public')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('See all plans near alpha'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('no area: asks for one', (tester) async {
+      beacons.nearbyRefusals.add(const StateConflictException('area_not_set'));
+      await open(tester);
+      expect(find.text('Plans near you'), findsOneWidget);
+      expect(find.text(kNearbyChooseArea), findsOneWidget);
+    });
+
+    testWidgets('none near: says so in one line', (tester) async {
+      await open(tester);
+      expect(find.text('No plans near Alpha yet'), findsOneWidget);
+      expect(find.byType(SmallPlanCard), findsNothing);
+    });
+
+    testWidgets('a failure offers another try', (tester) async {
+      beacons.nearbyRefusals.add(const NetworkException('offline'));
+      await open(tester);
+      beacons.nearby.add(row(1));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SmallPlanCard), findsOneWidget);
+    });
+  });
+
+  group('the Nearby tab', () {
     testWidgets('no area: the prompt, no list', (tester) async {
       beacons.nearbyRefusals.add(const StateConflictException('area_not_set'));
       await openNearby(tester);
@@ -407,19 +438,17 @@ void main() {
       expect(find.byType(BeaconRow), findsOneWidget);
     });
 
-    testWidgets('pages with Load more', (tester) async {
+    testWidgets('scrolling asks for the next page', (tester) async {
       beacons.nearby.addAll([for (var i = 0; i < 25; i++) row(i)]);
       await openNearby(tester);
-      await tester.dragUntilVisible(
-        find.text('Load more'),
+      await tester.fling(
         find.byType(CustomScrollView),
-        const Offset(0, -300),
+        const Offset(0, -6000),
+        4000,
       );
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Load more'));
       await tester.pumpAndSettle();
       expect(beacons.calls, ['nearby', 'nearby']);
+      expect(find.text('Load more'), findsNothing);
     });
 
     testWidgets('pull to refresh asks again', (tester) async {
@@ -440,7 +469,6 @@ void main() {
           ..nearbyArea = _alpha
           ..nearby.add(row(1));
         await openNearby(tester, size: size);
-        expect(find.byType(AppTabBar), findsNothing, reason: '$size');
         expect(find.byType(BeaconRow), findsOneWidget, reason: '$size');
         expect(tester.takeException(), isNull, reason: '$size');
       }
