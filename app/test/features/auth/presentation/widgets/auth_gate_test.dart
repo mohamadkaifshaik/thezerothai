@@ -1,7 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
+import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_gate.dart';
@@ -19,6 +22,10 @@ class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockModeration extends Mock implements ModerationRepository {}
 
 void main() {
   late MockAuthBloc authBloc;
@@ -67,13 +74,12 @@ void main() {
     expect(find.byType(AccountRestrictedView), findsOneWidget);
     // A deletion in progress lands here too, so the view says so.
     expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
-    // R4 (States-Account.dc.html): Sign out is the gradient pill.
-    expect(
-      tester
-          .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Sign out'))
-          .variant,
-      AppButtonVariant.primary,
-    );
+    // The decision and its appeal come first, then the way out.
+    AppButtonVariant variant(String label) => tester
+        .widget<AppPillButton>(find.widgetWithText(AppPillButton, label))
+        .variant;
+    expect(variant('See the decision and appeal'), AppButtonVariant.primary);
+    expect(variant('Sign out'), AppButtonVariant.text);
     expect(find.text('protected child'), findsNothing);
 
     await tester.tap(find.text('Sign out'));
@@ -113,13 +119,12 @@ void main() {
     expect(find.byType(AccountRestrictedView), findsOneWidget);
     // A deletion in progress lands here too, so the view says so.
     expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
-    // R4 (States-Account.dc.html): Sign out is the gradient pill.
-    expect(
-      tester
-          .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Sign out'))
-          .variant,
-      AppButtonVariant.primary,
-    );
+    // The decision and its appeal come first, then the way out.
+    AppButtonVariant variant(String label) => tester
+        .widget<AppPillButton>(find.widgetWithText(AppPillButton, label))
+        .variant;
+    expect(variant('See the decision and appeal'), AppButtonVariant.primary);
+    expect(variant('Sign out'), AppButtonVariant.text);
   });
 
   testWidgets('without an OnboardingBloc in scope the child shows (no throw)', (
@@ -155,8 +160,102 @@ void main() {
       // No auto-sign-out until the user explicitly taps Sign out.
       verifyNever(() => authBloc.add(const AuthSignOutRequested()));
 
-      await tester.tap(find.text('Sign out'));
+      await tester.ensureVisible(find.text('Sign out and switch'));
+      await tester.tap(find.text('Sign out and switch'));
       verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
     },
   );
+
+  group('what the page can say', () {
+    late _MockAuthRepository repository;
+    late _MockModeration moderation;
+
+    setUp(() {
+      repository = _MockAuthRepository();
+      moderation = _MockModeration();
+    });
+
+    Future<void> open(WidgetTester tester, OnboardingState state) async {
+      whenListen(
+        onboardingBloc,
+        const Stream<OnboardingState>.empty(),
+        initialState: state,
+      );
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<AuthRepository>.value(value: repository),
+            RepositoryProvider<ModerationRepository>.value(value: moderation),
+          ],
+          child: wrap(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    const unconfirmed = OnboardingState(
+      status: OnboardingStatus.ready,
+      signInMethodUnconfirmed: true,
+    );
+    const restricted = OnboardingState(
+      status: OnboardingStatus.ready,
+      accountRestricted: true,
+    );
+
+    testWidgets('names the method this session used', (tester) async {
+      when(repository.sessionSignInProvider)
+          .thenAnswer((_) async => 'google.com');
+      await open(tester, unconfirmed);
+      expect(find.text('Google'), findsOneWidget);
+      expect(find.textContaining('not confirmed'), findsOneWidget);
+    });
+
+    testWidgets('an unknown method is not guessed', (tester) async {
+      when(repository.sessionSignInProvider).thenAnswer((_) async => null);
+      await open(tester, unconfirmed);
+      expect(find.textContaining('not confirmed'), findsNothing);
+      expect(find.text('Sign out and switch'), findsOneWidget);
+    });
+
+    testWidgets('the suspension in force, not a lesser decision', (
+      tester,
+    ) async {
+      when(moderation.myEnforcements).thenAnswer(
+        (_) async => [
+          pb.Enforcement(
+            enforcementId: '1',
+            kind: pb.EnforcementKind.ENFORCEMENT_KIND_RESTRICT_POSTING,
+            active: true,
+          ),
+          pb.Enforcement(
+            enforcementId: '2',
+            kind: pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+            ruleCode: 'HARASSMENT',
+            active: true,
+          ),
+        ],
+      );
+      await open(tester, restricted);
+      expect(find.text('Account suspended'), findsOneWidget);
+      expect(find.textContaining('Rule: Harassment.'), findsOneWidget);
+      expect(find.text('Posting restricted'), findsNothing);
+      expect(find.text(kAccountDeletionInProgressNote), findsNothing);
+    });
+
+    testWidgets('without such a decision it may be a deletion', (tester) async {
+      when(moderation.myEnforcements).thenAnswer((_) async => []);
+      await open(tester, restricted);
+      expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
+    });
+
+    testWidgets('decisions that could not load leave the way to them', (
+      tester,
+    ) async {
+      when(moderation.myEnforcements)
+          .thenThrow(const NetworkException('offline'));
+      await open(tester, restricted);
+      expect(find.text('See the decision and appeal'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+    });
+  });
 }

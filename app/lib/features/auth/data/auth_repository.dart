@@ -234,6 +234,17 @@ class AuthRepository implements AuthTokenProvider {
     );
   }
 
+  /// How this session signed in (`google.com`, `password`), from its cached
+  /// token; null when that is not known.
+  Future<String?> sessionSignInProvider() async {
+    try {
+      final token = await _firebaseAuth.currentUser?.getIdTokenResult();
+      return token?.signInProvider;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<({String uid, bool accepted})?> signUpWithEmail({
     required String email,
     required String password,

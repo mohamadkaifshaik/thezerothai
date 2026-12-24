@@ -233,6 +233,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
+    await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     await tester.pump();
 
