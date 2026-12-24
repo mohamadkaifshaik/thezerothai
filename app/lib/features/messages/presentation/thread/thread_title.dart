@@ -11,17 +11,20 @@ class ThreadTitle extends StatelessWidget {
   const ThreadTitle({
     super.key,
     required this.name,
-    required this.avatarUrl,
+    this.avatarUrl = '',
+    this.picture,
     required this.line,
     required this.encrypted,
     required this.semanticLabel,
     required this.onTap,
     this.verified,
-    this.avatarTint,
   });
 
   final String name;
   final String avatarUrl;
+
+  /// In place of the avatar (a group's faces).
+  final Widget? picture;
 
   /// '' for none.
   final String line;
@@ -31,9 +34,6 @@ class ThreadTitle extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onTap;
   final VerifiedKind? verified;
-
-  /// The colour behind the initials, else the theme's.
-  final Color? avatarTint;
 
   @override
   Widget build(BuildContext context) {
@@ -50,28 +50,27 @@ class ThreadTitle extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
       child: Row(
         children: [
-          AppAvatar(
-            url: avatarUrl,
-            radius: encrypted ? 20 : AppMessagesLayout.headerAvatar / 2,
-            fallbackTint:
-                avatarTint ??
-                (encrypted ? AppPalette.communityAvatarBlue : null),
-            fallbackFontSize: encrypted ? 14 : null,
-            name: name,
-          ),
+          picture ??
+              AppAvatar(
+                url: avatarUrl,
+                radius: encrypted ? 20 : AppMessagesLayout.headerAvatar / 2,
+                fallbackTint: encrypted ? AppPalette.communityAvatarBlue : null,
+                fallbackFontSize: encrypted ? 14 : null,
+                name: name,
+              ),
           SizedBox(width: encrypted ? 8 : AppSpacing.smd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // The name gives way first; the tick after it stays.
+                // The name wraps; the tick after it stays.
                 Row(
                   children: [
                     Flexible(
                       child: Text(
                         name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle,
                       ),
@@ -94,7 +93,7 @@ class ThreadTitle extends StatelessWidget {
                       Flexible(
                         child: Text(
                           line,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: AppFontSize.caption,

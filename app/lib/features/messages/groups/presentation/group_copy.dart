@@ -15,10 +15,14 @@ import '../domain/group_crypto_ports.dart'
 const kNewGroupTitle = 'New group';
 const kGroupNameLabel = 'Group name';
 const kGroupChoosePlan = 'Add the plan it is for';
+
+/// A plan of the group this member does not get to see, or that is gone.
+const kGroupPlanUnseen = "This group's plan isn't available";
 const kGroupCreateEncrypted =
     'End-to-end encrypted. Everyone you add needs the app with encryption '
     'turned on.';
 const kGroupInfoTitle = 'Group info';
+const kGroupSearchTooltip = 'Search this group';
 const kGroupEncryptedNote =
     'Messages in this group are end-to-end encrypted. Only its members can read them.';
 const kGroupPlainNote = 'Messages in this group are not end-to-end encrypted.';
@@ -100,9 +104,8 @@ const kGroupNoMemberMatch = 'No members match.';
 const kGroupDescriptionServerNote =
     'The name and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
 
-/// The member count under the group's name.
-String groupMembersLine(int count) =>
-    'Group · $count ${count == 1 ? 'member' : 'members'}';
+/// "4 people".
+String groupPeople(int count) => '$count ${count == 1 ? 'person' : 'people'}';
 
 /// A plaintext group action refused because messages must be end-to-end
 /// encrypted (`e2ee_required`).

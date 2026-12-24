@@ -170,7 +170,7 @@ void main() {
     expect(boxes, findsOneWidget);
     Finder inBoxes(String text) =>
         find.descendant(of: boxes, matching: find.text(text));
-    expect(inBoxes('3 members'), findsOneWidget);
+    expect(inBoxes('3 people'), findsOneWidget);
     expect(inBoxes('You'), findsOneWidget);
     expect(inBoxes('Ada'), findsOneWidget);
     expect(inBoxes('Sam'), findsOneWidget);

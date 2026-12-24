@@ -13,7 +13,12 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../graph/presentation/widgets/shared_with_line.dart';
+import '../../graph/presentation/bloc/common_ground_cubit.dart';
+import '../../graph/presentation/widgets/common_ground_line.dart';
+import '../../graph/presentation/widgets/shared_with_line.dart'
+    show commonGroundOf;
+import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../domain/first_message_openers.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -173,6 +178,10 @@ class _DraftViewState extends State<_DraftView> {
 
   late final UnexpectedErrorReporter _report;
 
+  /// What you share with the person, for the line under their name and the
+  /// words to begin with.
+  CommonGroundCubit? _common;
+
   /// Set once a stream ended and was already tried again (or the vault is not
   /// ready): no new subscription until the vault status changes.
   bool _waitForVaultChange = false;
@@ -187,6 +196,8 @@ class _DraftViewState extends State<_DraftView> {
     _device = context.read<EncryptionDevice?>();
     _device?.vaultStatus.addListener(_onVaultStatus);
     _startWatch();
+    _common = commonGroundOf(context, hosting: true);
+    unawaited(_common?.look([peer.userId]));
   }
 
   void _startWatch() {
@@ -248,6 +259,7 @@ class _DraftViewState extends State<_DraftView> {
   void dispose() {
     _device?.vaultStatus.removeListener(_onVaultStatus);
     unawaited(_watch?.cancel());
+    unawaited(_common?.close());
     _sideColumn.dispose();
     super.dispose();
   }
@@ -291,7 +303,7 @@ class _DraftViewState extends State<_DraftView> {
                   builder: (context, state) => _rows.isNotEmpty
                       ? _encryptedList(context, name)
                       : state.outgoing.isEmpty
-                      ? _FirstMessageHero(peer: peer)
+                      ? _FirstMessageHero(peer: peer, ground: _common)
                       : ListView.builder(
                           reverse: true,
                           padding: const EdgeInsets.symmetric(
@@ -327,6 +339,8 @@ class _DraftViewState extends State<_DraftView> {
                             _DraftNotEncryptedNote(
                               hasPort: widget.port != null,
                             ),
+                          if (_rows.isEmpty)
+                            _Openers(ground: _common, userId: peer.userId),
                           const ConnectedThreadStatusBanner(
                             child: MessageComposer(),
                           ),
@@ -439,9 +453,10 @@ class _DraftNotEncryptedNote extends StatelessWidget {
 /// The empty draft: who the first message goes to, what you share with them
 /// and how it arrives. The words to begin with stand over the composer.
 class _FirstMessageHero extends StatelessWidget {
-  const _FirstMessageHero({required this.peer});
+  const _FirstMessageHero({required this.peer, required this.ground});
 
   final common.AuthorSnapshot peer;
+  final CommonGroundCubit? ground;
 
   @override
   Widget build(BuildContext context) {
@@ -484,10 +499,16 @@ class _FirstMessageHero extends StatelessWidget {
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
-                    SharedWithLine(
+                    CommonGroundLine(
+                      cubit: ground,
                       userId: peer.userId,
-                      style: body,
-                      textAlign: TextAlign.center,
+                      builder: (context, line) => line == null
+                          ? const SizedBox.shrink()
+                          : Text(
+                              line,
+                              textAlign: TextAlign.center,
+                              style: body,
+                            ),
                     ),
                     Text(
                       'Unless you follow each other, your first message '
@@ -502,6 +523,63 @@ class _FirstMessageHero extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Words to begin with, over the empty field: a tap puts them in it. They go
+/// once something is written or sent.
+class _Openers extends StatelessWidget {
+  const _Openers({required this.ground, required this.userId});
+
+  final CommonGroundCubit? ground;
+  final String userId;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = this.ground;
+    if (ground == null) return const SizedBox.shrink();
+    return BlocSelector<MessageComposerCubit, MessageComposerState, bool>(
+      selector: (state) => state.draft.text.isEmpty && state.outgoing.isEmpty,
+      builder: (context, empty) => !empty
+          ? const SizedBox.shrink()
+          : BlocSelector<
+              CommonGroundCubit,
+              Map<String, graph.CommonGround>,
+              graph.CommonGround?
+            >(
+              bloc: ground,
+              selector: (people) => people[userId],
+              builder: (context, shared) {
+                final openers = firstMessageOpeners(shared);
+                if (openers.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.smd,
+                    0,
+                    AppSpacing.smd,
+                    AppSpacing.sm,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final opener in openers)
+                          ActionChip(
+                            // A long title stays whole, over two lines.
+                            label: Text(opener, maxLines: 3),
+                            onPressed: () => context
+                                .read<MessageComposerCubit>()
+                                .textChanged(opener),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

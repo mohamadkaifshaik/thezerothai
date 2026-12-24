@@ -290,10 +290,10 @@ void main() {
       await cubit.load();
       await tester.pumpAndSettle();
       expect(find.byType(ThreadSkeleton), findsNothing);
-      expect(find.text('3 members · encrypted'), findsOneWidget);
+      expect(find.text('3 people, encrypted'), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          'Trip, 3 members, End-to-end encrypted, Group info',
+          'Trip, 3 people, End-to-end encrypted, Group info',
         ),
         findsOneWidget,
       );
@@ -1008,16 +1008,17 @@ void main() {
       tester,
     ) async {
       await pumpInfo(tester, aGroup());
-      expect(find.text('You'), findsOneWidget);
+      expect(find.text('@$kOwnId, you'), findsOneWidget);
       expect(find.text('Ada'), findsOneWidget);
-      expect(find.text('Group · 3 members'), findsOneWidget);
-      expect(find.text('3 of 32 members'), findsOneWidget);
+      // Under the name, and over the people.
+      expect(find.text('3 people'), findsNWidgets(2));
+      expect(find.byTooltip('Actions for Me'), findsNothing);
 
       await tester.tap(find.text('Add people'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('add u-new'));
 
-      await tester.tap(find.text('Ada'));
+      await tester.tap(find.byTooltip('Actions for Ada'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove Ada'));
       await tester.pumpAndSettle();
@@ -1029,6 +1030,7 @@ void main() {
     ) async {
       await pumpInfo(tester, aGroup(admin: false));
       expect(find.text('Add people'), findsNothing);
+      expect(find.byTooltip('Actions for Ada'), findsNothing);
     });
 
     testWidgets('leaving asks first, then goes back to the inbox', (

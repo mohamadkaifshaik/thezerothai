@@ -83,15 +83,17 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(AppAvatar), findsNWidgets(3));
-    // A 40 dp circle at 2x decodes at 80 px, not the 400 px original.
-    expect(_decodeWidths(tester), everyElement(80));
+    // The two faces of the group (49 dp), then three people (40 dp): at 2x
+    // they decode at 98 and 80 px, not the 400 px original.
+    expect(find.byType(AppAvatar), findsNWidgets(5));
+    expect(_decodeWidths(tester), everyElement(anyOf(98, 80)));
 
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(cache.requested, isNotEmpty);
-    expect(find.text('A'), findsOneWidget); // Ada
-    expect(find.text('S'), findsOneWidget); // Sam
+    // In the group's picture and in the list.
+    expect(find.text('A'), findsNWidgets(2)); // Ada
+    expect(find.text('S'), findsNWidgets(2)); // Sam
   });
 
   testWidgets('member picker: an expired link shows initials, with no error', (
