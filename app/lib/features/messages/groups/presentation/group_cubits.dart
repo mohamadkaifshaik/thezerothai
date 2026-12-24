@@ -830,12 +830,14 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     String? description,
     bool? infoAdminsOnly,
     bool? muted,
+    String? beaconId,
   }) => _run((g) async {
     final updated = await _chats.updateSettings(
       g,
       description: description,
       infoAdminsOnly: infoAdminsOnly,
       muted: muted,
+      beaconId: beaconId,
     );
     final thread = state.thread;
     if (!isClosed && thread != null && thread.group.id == updated.id) {

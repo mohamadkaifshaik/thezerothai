@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' show BeaconView;
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
 import '../../../graph/data/graph_repository.dart' show RelationshipChange;
@@ -73,6 +74,19 @@ class PlansSession {
   /// A RequestToJoin for [beaconId] from a post's card succeeded.
   void markRequestedFromPost(String beaconId) => _requested.add(beaconId);
 
+  /// How long [view] answers from memory.
+  static const keepView = Duration(seconds: 60);
+  final Map<String, (DateTime, Future<BeaconView>)> _views = {};
+
+  /// The plan [beaconId] as this account may see it, asked for at most once a
+  /// minute: cards of one plan in a chat come and go while it scrolls. A
+  /// refusal is kept as long.
+  Future<BeaconView> view(String beaconId) {
+    final now = DateTime.now();
+    _views.removeWhere((_, kept) => now.difference(kept.$1) >= keepView);
+    return (_views[beaconId] ??= (now, _repository.getBeacon(beaconId))).$2;
+  }
+
   /// Ticks when a cubit was replaced or dropped: a placement listening to
   /// it reads [list] or [yourPlans] again.
   Listenable get changes => _revision;
@@ -113,6 +127,7 @@ class PlansSession {
     if (_disposed) return;
     if (!features.contains(kFeatureBeacons)) {
       _requested.clear();
+      _views.clear();
       if (_drop()) _notify();
       return;
     }
@@ -135,12 +150,14 @@ class PlansSession {
     pendingBlocks.dispose();
     _pendingBlocks = PendingBeaconBlocks();
     _requested.clear();
+    _views.clear();
     if (_drop()) _notify();
   }
 
   /// A plan was joined from a card: what was loaded is asked for again, on
   /// the page that never left the screen.
   void refreshAfterWrite() {
+    _views.clear();
     if (_list case final list? when list.started) unawaited(list.load());
     if (_yourPlans case final mine? when mine.started) {
       unawaited(mine.load());

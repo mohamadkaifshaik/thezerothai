@@ -206,7 +206,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('40 members'), findsOneWidget);
+      expect(find.text('40 people'), findsOneWidget);
       expect(find.text('Add people'), findsNothing);
     });
   });

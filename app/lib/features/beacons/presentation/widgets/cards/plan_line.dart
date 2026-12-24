@@ -29,10 +29,22 @@ String planLineNote(pb.BeaconView view) {
 /// One plan in a box of the side column: the day on a mint tile, the title,
 /// and the time with [planLineNote].
 class PlanLine extends StatelessWidget {
-  const PlanLine({super.key, required this.view, required this.onTap});
+  const PlanLine({
+    super.key,
+    required this.view,
+    required this.onTap,
+    this.note,
+    this.trailing,
+  });
 
   final pb.BeaconView view;
   final VoidCallback onTap;
+
+  /// Said after the time in place of [planLineNote].
+  final String? note;
+
+  /// At the end of the line (the seats); under it at large text.
+  final Widget? trailing;
 
   static const _tile = Size(48, 52);
 
@@ -41,7 +53,9 @@ class PlanLine extends StatelessWidget {
     final theme = Theme.of(context);
     final b = view.beacon;
     final start = b.startAt.toDateTime().toLocal();
-    final note = planLineNote(view);
+    final note = this.note ?? planLineNote(view);
+    // At large text what stands at the end goes under the words.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Semantics(
       button: true,
       label: '${b.title}, ${formatScheduledTime(start)}, $note',
@@ -64,7 +78,7 @@ class PlanLine extends StatelessWidget {
                   children: [
                     Text(
                       b.title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -72,15 +86,17 @@ class PlanLine extends StatelessWidget {
                     ),
                     Text(
                       '${formatScheduledClock(start)}, $note',
-                      maxLines: 1,
+                      maxLines: large ? 3 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (large) ?trailing,
                   ],
                 ),
               ),
+              if (!large) ?trailing,
             ],
           ),
         ),
