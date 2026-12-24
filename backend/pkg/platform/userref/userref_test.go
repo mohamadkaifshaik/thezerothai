@@ -62,6 +62,7 @@ var wantAnnotated = map[protoreflect.FullName]commonv1.UserRefKind{
 	"dzeroth.graph.v1.ListFollowersRequest.user_id":                    translate,
 	"dzeroth.graph.v1.ListFollowingRequest.user_id":                    translate,
 	"dzeroth.graph.v1.ListMutualsRequest.user_id":                      translate,
+	"dzeroth.graph.v1.ListSimilarUsersRequest.user_id":                 translate,
 	"dzeroth.graph.v1.ListCommonGroundRequest.user_ids":                translate,
 	"dzeroth.graph.v1.CommonGround.user_id":                            translate,
 	"dzeroth.graph.v1.MuteRequest.user_id":                             translate,

@@ -6,6 +6,7 @@ import (
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
 	identityv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
+	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 )
 
 // Wiring: ListSuggestedUsers, ListLikedPosts and GetProfileRelationship each draw on their
@@ -25,8 +26,13 @@ func TestProfileGraphBuckets_AreSeparateAndUnexempt(t *testing.T) {
 	if sug == likes || sug == rel || likes == rel {
 		t.Error("the three W3 RPCs must each have their own limiter instance")
 	}
-	if rl.PerProcedure[graphv1connect.GraphServiceListCommonGroundProcedure] != rel {
-		t.Error("ListCommonGround must share GetProfileRelationship's limiter")
+	for _, p := range []string{graphv1connect.GraphServiceListCommonGroundProcedure, graphv1connect.GraphServiceListSimilarUsersProcedure} {
+		if rl.PerProcedure[p] != rel {
+			t.Errorf("%s must share GetProfileRelationship's limiter", p)
+		}
+	}
+	if rl.PerProcedure[graphv1connect.GraphServiceSearchFollowingProcedure] != rl.PerProcedure[searchv1connect.SearchServiceSearchPeopleProcedure] {
+		t.Error("SearchFollowing must share SearchPeople's limiter")
 	}
 	for _, p := range []string{w3SuggestionsProc, w3LikesListProc, w3RelationProc} {
 		if rl.PerProcedure[p] == rl.Default {

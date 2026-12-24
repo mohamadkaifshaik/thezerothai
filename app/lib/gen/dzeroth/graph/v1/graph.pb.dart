@@ -2858,6 +2858,265 @@ class CommonCommunity extends $pb.GeneratedMessage {
   void clearName() => $_clearField(2);
 }
 
+class ListSimilarUsersRequest extends $pb.GeneratedMessage {
+  factory ListSimilarUsersRequest({
+    $core.String? userId,
+    $core.int? maxResults,
+  }) {
+    final result = ListSimilarUsersRequest._();
+    if (userId != null) result.userId = userId;
+    if (maxResults != null) result.maxResults = maxResults;
+    return result;
+  }
+
+  ListSimilarUsersRequest._();
+
+  factory ListSimilarUsersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSimilarUsersRequest()..mergeFromBuffer(data, registry);
+  factory ListSimilarUsersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSimilarUsersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSimilarUsersRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListSimilarUsersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userId')
+    ..aI(2, _omitFieldNames ? '' : 'maxResults')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSimilarUsersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSimilarUsersRequest copyWith(
+          void Function(ListSimilarUsersRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSimilarUsersRequest))
+          as ListSimilarUsersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSimilarUsersRequest() / ListSimilarUsersRequest.new instead')
+  static ListSimilarUsersRequest create() => ListSimilarUsersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSimilarUsersRequest._();
+  @$core.override
+  ListSimilarUsersRequest createEmptyInstance() => ListSimilarUsersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSimilarUsersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSimilarUsersRequest>(
+          ListSimilarUsersRequest.$_createMessage);
+  static ListSimilarUsersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get userId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  /// 0 => 5; clamped to 1..5.
+  @$pb.TagNumber(2)
+  $core.int get maxResults => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set maxResults($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMaxResults() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMaxResults() => $_clearField(2);
+}
+
+class ListSimilarUsersResponse extends $pb.GeneratedMessage {
+  factory ListSimilarUsersResponse({
+    $core.Iterable<UserListItem>? users,
+  }) {
+    final result = ListSimilarUsersResponse._();
+    if (users != null) result.users.addAll(users);
+    return result;
+  }
+
+  ListSimilarUsersResponse._();
+
+  factory ListSimilarUsersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSimilarUsersResponse()..mergeFromBuffer(data, registry);
+  factory ListSimilarUsersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSimilarUsersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSimilarUsersResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListSimilarUsersResponse.$_createMessage)
+    ..pPM<UserListItem>(1, _omitFieldNames ? '' : 'users',
+        subBuilder: UserListItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSimilarUsersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSimilarUsersResponse copyWith(
+          void Function(ListSimilarUsersResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSimilarUsersResponse))
+          as ListSimilarUsersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSimilarUsersResponse() / ListSimilarUsersResponse.new instead')
+  static ListSimilarUsersResponse create() => ListSimilarUsersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSimilarUsersResponse._();
+  @$core.override
+  ListSimilarUsersResponse createEmptyInstance() =>
+      ListSimilarUsersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSimilarUsersResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSimilarUsersResponse>(
+          ListSimilarUsersResponse.$_createMessage);
+  static ListSimilarUsersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<UserListItem> get users => $_getList(0);
+}
+
+class SearchFollowingRequest extends $pb.GeneratedMessage {
+  factory SearchFollowingRequest({
+    $core.String? query,
+    $core.int? limit,
+  }) {
+    final result = SearchFollowingRequest._();
+    if (query != null) result.query = query;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  SearchFollowingRequest._();
+
+  factory SearchFollowingRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchFollowingRequest()..mergeFromBuffer(data, registry);
+  factory SearchFollowingRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchFollowingRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchFollowingRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: SearchFollowingRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'query')
+    ..aI(2, _omitFieldNames ? '' : 'limit')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchFollowingRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchFollowingRequest copyWith(
+          void Function(SearchFollowingRequest) updates) =>
+      super.copyWith((message) => updates(message as SearchFollowingRequest))
+          as SearchFollowingRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchFollowingRequest() / SearchFollowingRequest.new instead')
+  static SearchFollowingRequest create() => SearchFollowingRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SearchFollowingRequest._();
+  @$core.override
+  SearchFollowingRequest createEmptyInstance() => SearchFollowingRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SearchFollowingRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchFollowingRequest>(
+          SearchFollowingRequest.$_createMessage);
+  static SearchFollowingRequest? _defaultInstance;
+
+  /// 1 to 50 characters, no control characters.
+  @$pb.TagNumber(1)
+  $core.String get query => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set query($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuery() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuery() => $_clearField(1);
+
+  /// 0 => 20; max 50 (clamped).
+  @$pb.TagNumber(2)
+  $core.int get limit => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set limit($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLimit() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLimit() => $_clearField(2);
+}
+
+class SearchFollowingResponse extends $pb.GeneratedMessage {
+  factory SearchFollowingResponse({
+    $core.Iterable<UserListItem>? users,
+  }) {
+    final result = SearchFollowingResponse._();
+    if (users != null) result.users.addAll(users);
+    return result;
+  }
+
+  SearchFollowingResponse._();
+
+  factory SearchFollowingResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchFollowingResponse()..mergeFromBuffer(data, registry);
+  factory SearchFollowingResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchFollowingResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchFollowingResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: SearchFollowingResponse.$_createMessage)
+    ..pPM<UserListItem>(1, _omitFieldNames ? '' : 'users',
+        subBuilder: UserListItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchFollowingResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchFollowingResponse copyWith(
+          void Function(SearchFollowingResponse) updates) =>
+      super.copyWith((message) => updates(message as SearchFollowingResponse))
+          as SearchFollowingResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchFollowingResponse() / SearchFollowingResponse.new instead')
+  static SearchFollowingResponse create() => SearchFollowingResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SearchFollowingResponse._();
+  @$core.override
+  SearchFollowingResponse createEmptyInstance() => SearchFollowingResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SearchFollowingResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchFollowingResponse>(
+          SearchFollowingResponse.$_createMessage);
+  static SearchFollowingResponse? _defaultInstance;
+
+  /// `since` is unset.
+  @$pb.TagNumber(1)
+  $pb.PbList<UserListItem> get users => $_getList(0);
+}
+
 class GraphServiceApi {
   final $pb.RpcClient _client;
 
@@ -3058,6 +3317,29 @@ class GraphServiceApi {
           $pb.ClientContext? ctx, ListMutualsRequest request) =>
       _client.invoke<ListMutualsResponse>(
           ctx, 'GraphService', 'ListMutuals', request, ListMutualsResponse());
+
+  /// "Similar people" beside a profile: who the newest followers of user_id also follow, those most of them follow
+  /// first. Never the caller, anyone they follow or have requested, block, mute, or are blocked by, nor a user who is
+  /// not ACTIVE; often fewer than asked for, and none for someone hardly anyone follows. Each row carries relationship.
+  /// A protected account the caller does not follow gives none: its followers are not the caller's to know.
+  /// user_id missing, not active or blocked the caller => NOT_FOUND.
+  /// Needs FEATURE_FOLLOW_SUGGESTIONS for the caller, like ListSuggestedUsers.
+  /// Reads on a cold cache: at most 30 followers and 50 of their follows, kept 1 h per person for every caller, then
+  /// the rows' profiles (cached 60 s). Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+  $async.Future<ListSimilarUsersResponse> listSimilarUsers(
+          $pb.ClientContext? ctx, ListSimilarUsersRequest request) =>
+      _client.invoke<ListSimilarUsersResponse>(ctx, 'GraphService',
+          'ListSimilarUsers', request, ListSimilarUsersResponse());
+
+  /// Finds people the caller follows: query starts their handle (with or without @), their name or a word of it, case
+  /// ignored. The newest follows first. The newest 500 are searched by name; older ones by the start of the handle, from
+  /// 2 characters. A name or handle changed within the last 5 minutes may still be found by the old one.
+  /// Reads on a cold cache: the caller's graph and at most 500 profiles, kept 5 minutes, so typing on costs none.
+  /// Rate limit: the SearchPeople bucket (30/min/uid per instance).
+  $async.Future<SearchFollowingResponse> searchFollowing(
+          $pb.ClientContext? ctx, SearchFollowingRequest request) =>
+      _client.invoke<SearchFollowingResponse>(ctx, 'GraphService',
+          'SearchFollowing', request, SearchFollowingResponse());
 
   /// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
   /// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with

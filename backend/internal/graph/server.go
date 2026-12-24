@@ -266,6 +266,22 @@ func (s *Server) RespondToFollowRequest(ctx context.Context, req *connect.Reques
 	})
 }
 
+// ListSimilarUsers is behind FEATURE_GRAPH and FEATURE_FOLLOW_SUGGESTIONS; the logic is in similar.go.
+func (s *Server) ListSimilarUsers(ctx context.Context, req *connect.Request[graphv1.ListSimilarUsersRequest]) (*connect.Response[graphv1.ListSimilarUsersResponse], error) {
+	return respond(ctx, func(uid string) (*graphv1.ListSimilarUsersResponse, error) {
+		items, err := s.svc.ListSimilarUsers(ctx, uid, req.Msg.GetUserId(), req.Msg.GetMaxResults())
+		return &graphv1.ListSimilarUsersResponse{Users: toProtoListItems(items)}, err
+	})
+}
+
+// SearchFollowing is behind FEATURE_GRAPH; the logic is in search_following.go.
+func (s *Server) SearchFollowing(ctx context.Context, req *connect.Request[graphv1.SearchFollowingRequest]) (*connect.Response[graphv1.SearchFollowingResponse], error) {
+	return respond(ctx, func(uid string) (*graphv1.SearchFollowingResponse, error) {
+		items, err := s.svc.SearchFollowing(ctx, uid, req.Msg.GetQuery(), req.Msg.GetLimit())
+		return &graphv1.SearchFollowingResponse{Users: toProtoListItems(items)}, err
+	})
+}
+
 // ListCommonGround is behind FEATURE_GRAPH; the logic is in common_ground.go.
 func (s *Server) ListCommonGround(ctx context.Context, req *connect.Request[graphv1.ListCommonGroundRequest]) (*connect.Response[graphv1.ListCommonGroundResponse], error) {
 	return respond(ctx, func(uid string) (*graphv1.ListCommonGroundResponse, error) {

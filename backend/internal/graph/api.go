@@ -127,6 +127,10 @@ type Service interface {
 	ListCommonGround(ctx context.Context, callerUID string, targetUIDs []string, hosting bool) ([]CommonGround, error)
 	// ListSuggestedUsers is the "who to follow" RPC: at most maxResults rows (0 => 5, clamped to 1..5), no cursor.
 	ListSuggestedUsers(ctx context.Context, callerUID string, maxResults int32) ([]ListItem, error)
+	// ListSimilarUsers is the people targetUID's followers also follow (similar.go), limits as ListSuggestedUsers.
+	ListSimilarUsers(ctx context.Context, callerUID, targetUID string, maxResults int32) ([]ListItem, error)
+	// SearchFollowing finds people the caller follows by name or handle (search_following.go).
+	SearchFollowing(ctx context.Context, callerUID, query string, limit int32) ([]ListItem, error)
 	// FollowRequestsGate is the gate shared by ListFollowRequests and RespondToFollowRequest (both
 	// built): FEATURE_GRAPH, then private_accounts not globally off or the caller protected now.
 	FollowRequestsGate(ctx context.Context, callerUID string) error

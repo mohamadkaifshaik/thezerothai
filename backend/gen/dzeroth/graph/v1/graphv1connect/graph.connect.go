@@ -87,6 +87,12 @@ const (
 	// GraphServiceListMutualsProcedure is the fully-qualified name of the GraphService's ListMutuals
 	// RPC.
 	GraphServiceListMutualsProcedure = "/dzeroth.graph.v1.GraphService/ListMutuals"
+	// GraphServiceListSimilarUsersProcedure is the fully-qualified name of the GraphService's
+	// ListSimilarUsers RPC.
+	GraphServiceListSimilarUsersProcedure = "/dzeroth.graph.v1.GraphService/ListSimilarUsers"
+	// GraphServiceSearchFollowingProcedure is the fully-qualified name of the GraphService's
+	// SearchFollowing RPC.
+	GraphServiceSearchFollowingProcedure = "/dzeroth.graph.v1.GraphService/SearchFollowing"
 	// GraphServiceListCommonGroundProcedure is the fully-qualified name of the GraphService's
 	// ListCommonGround RPC.
 	GraphServiceListCommonGroundProcedure = "/dzeroth.graph.v1.GraphService/ListCommonGround"
@@ -240,6 +246,21 @@ type GraphServiceClient interface {
 	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
 	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
 	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
+	// "Similar people" beside a profile: who the newest followers of user_id also follow, those most of them follow
+	// first. Never the caller, anyone they follow or have requested, block, mute, or are blocked by, nor a user who is
+	// not ACTIVE; often fewer than asked for, and none for someone hardly anyone follows. Each row carries relationship.
+	// A protected account the caller does not follow gives none: its followers are not the caller's to know.
+	// user_id missing, not active or blocked the caller => NOT_FOUND.
+	// Needs FEATURE_FOLLOW_SUGGESTIONS for the caller, like ListSuggestedUsers.
+	// Reads on a cold cache: at most 30 followers and 50 of their follows, kept 1 h per person for every caller, then
+	// the rows' profiles (cached 60 s). Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+	ListSimilarUsers(context.Context, *connect.Request[v1.ListSimilarUsersRequest]) (*connect.Response[v1.ListSimilarUsersResponse], error)
+	// Finds people the caller follows: query starts their handle (with or without @), their name or a word of it, case
+	// ignored. The newest follows first. The newest 500 are searched by name; older ones by the start of the handle, from
+	// 2 characters. A name or handle changed within the last 5 minutes may still be found by the old one.
+	// Reads on a cold cache: the caller's graph and at most 500 profiles, kept 5 minutes, so typing on costs none.
+	// Rate limit: the SearchPeople bucket (30/min/uid per instance).
+	SearchFollowing(context.Context, *connect.Request[v1.SearchFollowingRequest]) (*connect.Response[v1.SearchFollowingResponse], error)
 	// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
 	// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
 	// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
@@ -365,6 +386,20 @@ func NewGraphServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listSimilarUsers: connect.NewClient[v1.ListSimilarUsersRequest, v1.ListSimilarUsersResponse](
+			httpClient,
+			baseURL+GraphServiceListSimilarUsersProcedure,
+			connect.WithSchema(graphServiceMethods.ByName("ListSimilarUsers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		searchFollowing: connect.NewClient[v1.SearchFollowingRequest, v1.SearchFollowingResponse](
+			httpClient,
+			baseURL+GraphServiceSearchFollowingProcedure,
+			connect.WithSchema(graphServiceMethods.ByName("SearchFollowing")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listCommonGround: connect.NewClient[v1.ListCommonGroundRequest, v1.ListCommonGroundResponse](
 			httpClient,
 			baseURL+GraphServiceListCommonGroundProcedure,
@@ -405,6 +440,8 @@ type graphServiceClient struct {
 	listFollowers          *connect.Client[v1.ListFollowersRequest, v1.ListFollowersResponse]
 	listFollowing          *connect.Client[v1.ListFollowingRequest, v1.ListFollowingResponse]
 	listMutuals            *connect.Client[v1.ListMutualsRequest, v1.ListMutualsResponse]
+	listSimilarUsers       *connect.Client[v1.ListSimilarUsersRequest, v1.ListSimilarUsersResponse]
+	searchFollowing        *connect.Client[v1.SearchFollowingRequest, v1.SearchFollowingResponse]
 	listCommonGround       *connect.Client[v1.ListCommonGroundRequest, v1.ListCommonGroundResponse]
 	listBlockedUsers       *connect.Client[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse]
 	listMutedUsers         *connect.Client[v1.ListMutedUsersRequest, v1.ListMutedUsersResponse]
@@ -478,6 +515,16 @@ func (c *graphServiceClient) ListFollowing(ctx context.Context, req *connect.Req
 // ListMutuals calls dzeroth.graph.v1.GraphService.ListMutuals.
 func (c *graphServiceClient) ListMutuals(ctx context.Context, req *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
 	return c.listMutuals.CallUnary(ctx, req)
+}
+
+// ListSimilarUsers calls dzeroth.graph.v1.GraphService.ListSimilarUsers.
+func (c *graphServiceClient) ListSimilarUsers(ctx context.Context, req *connect.Request[v1.ListSimilarUsersRequest]) (*connect.Response[v1.ListSimilarUsersResponse], error) {
+	return c.listSimilarUsers.CallUnary(ctx, req)
+}
+
+// SearchFollowing calls dzeroth.graph.v1.GraphService.SearchFollowing.
+func (c *graphServiceClient) SearchFollowing(ctx context.Context, req *connect.Request[v1.SearchFollowingRequest]) (*connect.Response[v1.SearchFollowingResponse], error) {
+	return c.searchFollowing.CallUnary(ctx, req)
 }
 
 // ListCommonGround calls dzeroth.graph.v1.GraphService.ListCommonGround.
@@ -637,6 +684,21 @@ type GraphServiceHandler interface {
 	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
 	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
 	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
+	// "Similar people" beside a profile: who the newest followers of user_id also follow, those most of them follow
+	// first. Never the caller, anyone they follow or have requested, block, mute, or are blocked by, nor a user who is
+	// not ACTIVE; often fewer than asked for, and none for someone hardly anyone follows. Each row carries relationship.
+	// A protected account the caller does not follow gives none: its followers are not the caller's to know.
+	// user_id missing, not active or blocked the caller => NOT_FOUND.
+	// Needs FEATURE_FOLLOW_SUGGESTIONS for the caller, like ListSuggestedUsers.
+	// Reads on a cold cache: at most 30 followers and 50 of their follows, kept 1 h per person for every caller, then
+	// the rows' profiles (cached 60 s). Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+	ListSimilarUsers(context.Context, *connect.Request[v1.ListSimilarUsersRequest]) (*connect.Response[v1.ListSimilarUsersResponse], error)
+	// Finds people the caller follows: query starts their handle (with or without @), their name or a word of it, case
+	// ignored. The newest follows first. The newest 500 are searched by name; older ones by the start of the handle, from
+	// 2 characters. A name or handle changed within the last 5 minutes may still be found by the old one.
+	// Reads on a cold cache: the caller's graph and at most 500 profiles, kept 5 minutes, so typing on costs none.
+	// Rate limit: the SearchPeople bucket (30/min/uid per instance).
+	SearchFollowing(context.Context, *connect.Request[v1.SearchFollowingRequest]) (*connect.Response[v1.SearchFollowingResponse], error)
 	// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
 	// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
 	// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
@@ -758,6 +820,20 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	graphServiceListSimilarUsersHandler := connect.NewUnaryHandler(
+		GraphServiceListSimilarUsersProcedure,
+		svc.ListSimilarUsers,
+		connect.WithSchema(graphServiceMethods.ByName("ListSimilarUsers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	graphServiceSearchFollowingHandler := connect.NewUnaryHandler(
+		GraphServiceSearchFollowingProcedure,
+		svc.SearchFollowing,
+		connect.WithSchema(graphServiceMethods.ByName("SearchFollowing")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	graphServiceListCommonGroundHandler := connect.NewUnaryHandler(
 		GraphServiceListCommonGroundProcedure,
 		svc.ListCommonGround,
@@ -809,6 +885,10 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 			graphServiceListFollowingHandler.ServeHTTP(w, r)
 		case GraphServiceListMutualsProcedure:
 			graphServiceListMutualsHandler.ServeHTTP(w, r)
+		case GraphServiceListSimilarUsersProcedure:
+			graphServiceListSimilarUsersHandler.ServeHTTP(w, r)
+		case GraphServiceSearchFollowingProcedure:
+			graphServiceSearchFollowingHandler.ServeHTTP(w, r)
 		case GraphServiceListCommonGroundProcedure:
 			graphServiceListCommonGroundHandler.ServeHTTP(w, r)
 		case GraphServiceListBlockedUsersProcedure:
@@ -878,6 +958,14 @@ func (UnimplementedGraphServiceHandler) ListFollowing(context.Context, *connect.
 
 func (UnimplementedGraphServiceHandler) ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListMutuals is not implemented"))
+}
+
+func (UnimplementedGraphServiceHandler) ListSimilarUsers(context.Context, *connect.Request[v1.ListSimilarUsersRequest]) (*connect.Response[v1.ListSimilarUsersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListSimilarUsers is not implemented"))
+}
+
+func (UnimplementedGraphServiceHandler) SearchFollowing(context.Context, *connect.Request[v1.SearchFollowingRequest]) (*connect.Response[v1.SearchFollowingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.SearchFollowing is not implemented"))
 }
 
 func (UnimplementedGraphServiceHandler) ListCommonGround(context.Context, *connect.Request[v1.ListCommonGroundRequest]) (*connect.Response[v1.ListCommonGroundResponse], error) {

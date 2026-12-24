@@ -120,7 +120,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 	// ListSuggestedUsers (RATE_LIMIT_SUGGESTIONS_PER_MIN, 10/min), ListLikedPosts (RATE_LIMIT_LIKES_LIST_PER_MIN,
 	// 10/min) and GetProfileRelationship (RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN, 60/min) each have their own per-user bucket;
-	// the last, which ListCommonGround shares, is not rlDefault so the header call cannot be starved by, or starve, the shared default. Tabs share the existing
+	// the last, which ListCommonGround and ListSimilarUsers share, is not rlDefault so the header call cannot be starved by, or starve, the shared default. Tabs share the existing
 	// GetUserTimeline bucket.
 	rlSuggestions := ratelimit.NewLimiter(cfg.RateLimit.SuggestionsPerUserPerMinute, idleBucketTTL)
 	rlLikesList := ratelimit.NewLimiter(cfg.RateLimit.LikesListPerUserPerMinute, idleBucketTTL)
@@ -131,7 +131,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlProfileView := ratelimit.NewLimiter(cfg.RateLimit.ProfileViewPerUserPerMinute, idleBucketTTL)
 	profileViewDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ProfileViewsPerDay)
 	// SearchPeople (30/min) and SearchPosts (20/min) have their own per-user buckets; GetTrends uses the 60/min
-	// default. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
+	// default; SearchFollowing shares SearchPeople's. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
 	rlSearchPeople := ratelimit.NewLimiter(cfg.RateLimit.SearchPeoplePerUserPerMinute, idleBucketTTL)
 	// ExploreFeed shares this bucket.
 	rlSearchPosts := ratelimit.NewLimiter(cfg.RateLimit.SearchPostsPerUserPerMinute, idleBucketTTL)
@@ -350,6 +350,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			graphv1connect.GraphServiceGetProfileRelationshipProcedure:              rlProfileRelationship,
 			graphv1connect.GraphServiceListCommonGroundProcedure:                    rlProfileRelationship,
 			graphv1connect.GraphServiceListSuggestedUsersProcedure:                  rlSuggestions,
+			graphv1connect.GraphServiceListSimilarUsersProcedure:                    rlProfileRelationship,
+			graphv1connect.GraphServiceSearchFollowingProcedure:                     rlSearchPeople,
 			searchv1connect.SearchServiceSearchPeopleProcedure:                      rlSearchPeople,
 			searchv1connect.SearchServiceSearchPostsProcedure:                       rlSearchPosts,
 			searchv1connect.SearchServiceExploreMediaProcedure:                      rlSearchPosts,

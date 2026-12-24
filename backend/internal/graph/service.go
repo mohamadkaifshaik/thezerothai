@@ -14,6 +14,7 @@ import (
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -154,6 +155,9 @@ type service struct {
 	common      CommonSource // nil until SetCommonSource
 	// suggested is the per-viewer ListSuggestedUsers result cache (suggestion_cache.go).
 	suggested *suggestionCache
+	// similar holds the candidates of ListSimilarUsers per person, followNames the names SearchFollowing looks in per caller.
+	similar     *cache.LRU[string, []string]
+	followNames *cache.LRU[string, []followName]
 }
 
 // New builds the graph Service. Call SetDirectory once identity.Directory is available.
@@ -171,6 +175,8 @@ func New(d Deps) *service {
 		protected:   d.Protected,
 	}
 	s.suggested = newSuggestionCache(s.suggestions.CacheTTL)
+	s.similar = cache.New[string, []string](similarCapacity, s.suggestions.CacheTTL)
+	s.followNames = cache.New[string, []followName](followNamesCapacity, followNamesTTL)
 	if s.events == nil {
 		s.events = s // the no-op Followed below
 	}

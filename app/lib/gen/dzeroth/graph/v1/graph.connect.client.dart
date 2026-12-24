@@ -372,6 +372,53 @@ extension type GraphServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// "Similar people" beside a profile: who the newest followers of user_id also follow, those most of them follow
+  /// first. Never the caller, anyone they follow or have requested, block, mute, or are blocked by, nor a user who is
+  /// not ACTIVE; often fewer than asked for, and none for someone hardly anyone follows. Each row carries relationship.
+  /// A protected account the caller does not follow gives none: its followers are not the caller's to know.
+  /// user_id missing, not active or blocked the caller => NOT_FOUND.
+  /// Needs FEATURE_FOLLOW_SUGGESTIONS for the caller, like ListSuggestedUsers.
+  /// Reads on a cold cache: at most 30 followers and 50 of their follows, kept 1 h per person for every caller, then
+  /// the rows' profiles (cached 60 s). Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+  Future<dzerothgraphv1graph.ListSimilarUsersResponse> listSimilarUsers(
+    dzerothgraphv1graph.ListSimilarUsersRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.GraphService.listSimilarUsers,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Finds people the caller follows: query starts their handle (with or without @), their name or a word of it, case
+  /// ignored. The newest follows first. The newest 500 are searched by name; older ones by the start of the handle, from
+  /// 2 characters. A name or handle changed within the last 5 minutes may still be found by the old one.
+  /// Reads on a cold cache: the caller's graph and at most 500 profiles, kept 5 minutes, so typing on costs none.
+  /// Rate limit: the SearchPeople bucket (30/min/uid per instance).
+  Future<dzerothgraphv1graph.SearchFollowingResponse> searchFollowing(
+    dzerothgraphv1graph.SearchFollowingRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.GraphService.searchFollowing,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
   /// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
   /// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could

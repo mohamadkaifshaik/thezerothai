@@ -806,6 +806,78 @@ final $typed_data.Uint8List commonCommunityDescriptor = $convert.base64Decode(
     'Cg9Db21tb25Db21tdW5pdHkSIQoMY29tbXVuaXR5X2lkGAEgASgJUgtjb21tdW5pdHlJZBISCg'
     'RuYW1lGAIgASgJUgRuYW1l');
 
+@$core.Deprecated('Use listSimilarUsersRequestDescriptor instead')
+const ListSimilarUsersRequest$json = {
+  '1': 'ListSimilarUsersRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {'1': 'max_results', '3': 2, '4': 1, '5': 5, '10': 'maxResults'},
+  ],
+};
+
+/// Descriptor for `ListSimilarUsersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSimilarUsersRequestDescriptor =
+    $convert.base64Decode(
+        'ChdMaXN0U2ltaWxhclVzZXJzUmVxdWVzdBIdCgd1c2VyX2lkGAEgASgJQgTo4BgBUgZ1c2VySW'
+        'QSHwoLbWF4X3Jlc3VsdHMYAiABKAVSCm1heFJlc3VsdHM=');
+
+@$core.Deprecated('Use listSimilarUsersResponseDescriptor instead')
+const ListSimilarUsersResponse$json = {
+  '1': 'ListSimilarUsersResponse',
+  '2': [
+    {
+      '1': 'users',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.UserListItem',
+      '10': 'users'
+    },
+  ],
+};
+
+/// Descriptor for `ListSimilarUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSimilarUsersResponseDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0U2ltaWxhclVzZXJzUmVzcG9uc2USNAoFdXNlcnMYASADKAsyHi5kemVyb3RoLmdyYX'
+        'BoLnYxLlVzZXJMaXN0SXRlbVIFdXNlcnM=');
+
+@$core.Deprecated('Use searchFollowingRequestDescriptor instead')
+const SearchFollowingRequest$json = {
+  '1': 'SearchFollowingRequest',
+  '2': [
+    {'1': 'query', '3': 1, '4': 1, '5': 9, '10': 'query'},
+    {'1': 'limit', '3': 2, '4': 1, '5': 5, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `SearchFollowingRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchFollowingRequestDescriptor =
+    $convert.base64Decode(
+        'ChZTZWFyY2hGb2xsb3dpbmdSZXF1ZXN0EhQKBXF1ZXJ5GAEgASgJUgVxdWVyeRIUCgVsaW1pdB'
+        'gCIAEoBVIFbGltaXQ=');
+
+@$core.Deprecated('Use searchFollowingResponseDescriptor instead')
+const SearchFollowingResponse$json = {
+  '1': 'SearchFollowingResponse',
+  '2': [
+    {
+      '1': 'users',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.UserListItem',
+      '10': 'users'
+    },
+  ],
+};
+
+/// Descriptor for `SearchFollowingResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchFollowingResponseDescriptor =
+    $convert.base64Decode(
+        'ChdTZWFyY2hGb2xsb3dpbmdSZXNwb25zZRI0CgV1c2VycxgBIAMoCzIeLmR6ZXJvdGguZ3JhcG'
+        'gudjEuVXNlckxpc3RJdGVtUgV1c2Vycw==');
+
 const $core.Map<$core.String, $core.dynamic> GraphServiceBase$json = {
   '1': 'GraphService',
   '2': [
@@ -887,6 +959,18 @@ const $core.Map<$core.String, $core.dynamic> GraphServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'ListSimilarUsers',
+      '2': '.dzeroth.graph.v1.ListSimilarUsersRequest',
+      '3': '.dzeroth.graph.v1.ListSimilarUsersResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'SearchFollowing',
+      '2': '.dzeroth.graph.v1.SearchFollowingRequest',
+      '3': '.dzeroth.graph.v1.SearchFollowingResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'ListCommonGround',
       '2': '.dzeroth.graph.v1.ListCommonGroundRequest',
       '3': '.dzeroth.graph.v1.ListCommonGroundResponse',
@@ -948,6 +1032,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.graph.v1.ListFollowingResponse': ListFollowingResponse$json,
   '.dzeroth.graph.v1.ListMutualsRequest': ListMutualsRequest$json,
   '.dzeroth.graph.v1.ListMutualsResponse': ListMutualsResponse$json,
+  '.dzeroth.graph.v1.ListSimilarUsersRequest': ListSimilarUsersRequest$json,
+  '.dzeroth.graph.v1.ListSimilarUsersResponse': ListSimilarUsersResponse$json,
+  '.dzeroth.graph.v1.SearchFollowingRequest': SearchFollowingRequest$json,
+  '.dzeroth.graph.v1.SearchFollowingResponse': SearchFollowingResponse$json,
   '.dzeroth.graph.v1.ListCommonGroundRequest': ListCommonGroundRequest$json,
   '.dzeroth.graph.v1.ListCommonGroundResponse': ListCommonGroundResponse$json,
   '.dzeroth.graph.v1.CommonGround': CommonGround$json,
@@ -986,9 +1074,13 @@ final $typed_data.Uint8List graphServiceDescriptor = $convert.base64Decode(
     'aXN0Rm9sbG93aW5nUmVxdWVzdBonLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEZvbGxvd2luZ1Jlc3'
     'BvbnNlIgOQAgESXwoLTGlzdE11dHVhbHMSJC5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXR1YWxz'
     'UmVxdWVzdBolLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dHVhbHNSZXNwb25zZSIDkAIBEm4KEE'
-    'xpc3RDb21tb25Hcm91bmQSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RDb21tb25Hcm91bmRSZXF1'
-    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0Q29tbW9uR3JvdW5kUmVzcG9uc2UiA5ACARJuCh'
-    'BMaXN0QmxvY2tlZFVzZXJzEikuZHplcm90aC5ncmFwaC52MS5MaXN0QmxvY2tlZFVzZXJzUmVx'
-    'dWVzdBoqLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEJsb2NrZWRVc2Vyc1Jlc3BvbnNlIgOQAgESaA'
-    'oOTGlzdE11dGVkVXNlcnMSJy5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXRlZFVzZXJzUmVxdWVz'
-    'dBooLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dGVkVXNlcnNSZXNwb25zZSIDkAIB');
+    'xpc3RTaW1pbGFyVXNlcnMSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RTaW1pbGFyVXNlcnNSZXF1'
+    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0U2ltaWxhclVzZXJzUmVzcG9uc2UiA5ACARJrCg'
+    '9TZWFyY2hGb2xsb3dpbmcSKC5kemVyb3RoLmdyYXBoLnYxLlNlYXJjaEZvbGxvd2luZ1JlcXVl'
+    'c3QaKS5kemVyb3RoLmdyYXBoLnYxLlNlYXJjaEZvbGxvd2luZ1Jlc3BvbnNlIgOQAgESbgoQTG'
+    'lzdENvbW1vbkdyb3VuZBIpLmR6ZXJvdGguZ3JhcGgudjEuTGlzdENvbW1vbkdyb3VuZFJlcXVl'
+    'c3QaKi5kemVyb3RoLmdyYXBoLnYxLkxpc3RDb21tb25Hcm91bmRSZXNwb25zZSIDkAIBEm4KEE'
+    'xpc3RCbG9ja2VkVXNlcnMSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RCbG9ja2VkVXNlcnNSZXF1'
+    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0QmxvY2tlZFVzZXJzUmVzcG9uc2UiA5ACARJoCg'
+    '5MaXN0TXV0ZWRVc2VycxInLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dGVkVXNlcnNSZXF1ZXN0'
+    'GiguZHplcm90aC5ncmFwaC52MS5MaXN0TXV0ZWRVc2Vyc1Jlc3BvbnNlIgOQAgE=');

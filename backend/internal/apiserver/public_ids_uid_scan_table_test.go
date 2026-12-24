@@ -391,6 +391,12 @@ func uidScanCaseTable() map[string]uidScanCase {
 		graphv1connect.GraphServiceListCommonGroundProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListCommonGroundRequest{UserIds: []string{v.id(w.A), v.id(w.B), v.id(w.C), v.id(w.P), v.id(w.Y), v.id(w.E)}, IncludeHosting: true}
 		}},
+		graphv1connect.GraphServiceListSimilarUsersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &graphv1.ListSimilarUsersRequest{UserId: v.id(w.A)}
+		}},
+		graphv1connect.GraphServiceSearchFollowingProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &graphv1.SearchFollowingRequest{Query: "a"}
+		}},
 		graphv1connect.GraphServiceListSuggestedUsersProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListSuggestedUsersRequest{MaxResults: 10}
 		}},

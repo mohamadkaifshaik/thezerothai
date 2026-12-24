@@ -522,6 +522,8 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	"/dzeroth.graph.v1.GraphService/ListFollowing user_id":          pubNotFound,
 	// graph/mutuals.go: the target is checked like ListFollowers (checkListTarget) before any edge read.
 	"/dzeroth.graph.v1.GraphService/ListMutuals user_id": pubNotFound,
+	// graph/similar.go: the person is checked like a profile before any edge read.
+	"/dzeroth.graph.v1.GraphService/ListSimilarUsers user_id": pubNotFound,
 	// identity/service.go GetProfile: NOT_FOUND.
 	"/dzeroth.identity.v1.IdentityService/GetProfile user_id": pubNotFound,
 	// timeline/service.go user() -> checkVisible: identity.ProfileNotFoundError.
