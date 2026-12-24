@@ -49,6 +49,8 @@ abstract class GraphServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.ListFollowingRequest request);
   $async.Future<$2.ListMutualsResponse> listMutuals(
       $pb.ServerContext ctx, $2.ListMutualsRequest request);
+  $async.Future<$2.ListCommonGroundResponse> listCommonGround(
+      $pb.ServerContext ctx, $2.ListCommonGroundRequest request);
   $async.Future<$2.ListBlockedUsersResponse> listBlockedUsers(
       $pb.ServerContext ctx, $2.ListBlockedUsersRequest request);
   $async.Future<$2.ListMutedUsersResponse> listMutedUsers(
@@ -84,6 +86,8 @@ abstract class GraphServiceBase extends $pb.GeneratedService {
         return $2.ListFollowingRequest();
       case 'ListMutuals':
         return $2.ListMutualsRequest();
+      case 'ListCommonGround':
+        return $2.ListCommonGroundRequest();
       case 'ListBlockedUsers':
         return $2.ListBlockedUsersRequest();
       case 'ListMutedUsers':
@@ -126,6 +130,8 @@ abstract class GraphServiceBase extends $pb.GeneratedService {
         return listFollowing(ctx, request as $2.ListFollowingRequest);
       case 'ListMutuals':
         return listMutuals(ctx, request as $2.ListMutualsRequest);
+      case 'ListCommonGround':
+        return listCommonGround(ctx, request as $2.ListCommonGroundRequest);
       case 'ListBlockedUsers':
         return listBlockedUsers(ctx, request as $2.ListBlockedUsersRequest);
       case 'ListMutedUsers':

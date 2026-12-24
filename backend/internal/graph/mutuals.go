@@ -162,7 +162,7 @@ func (s *service) mutualEdges(ctx context.Context, targetUID string, following [
 			}
 		}
 		g.Go(mw.RecoverGo(ctx, slog.Default(), "graph/list_mutuals", func() (err error) {
-			results[n], err = s.repo.ListEdgesToAmong(gctx, targetUID, chunk)
+			results[n], err = s.repo.ListEdgesToAmong(gctx, targetUID, chunk, len(chunk))
 			return err
 		}))
 	}

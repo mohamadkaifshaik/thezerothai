@@ -117,6 +117,16 @@ func (r *fakeRepo) ListMembers(ctx context.Context, q MembersQuery) ([]MemberRow
 	return rows, nil
 }
 
+// JoinedAmong answers from entries, and records each call in byUIDCalls.
+func (r *fakeRepo) JoinedAmong(ctx context.Context, cid string, uids []string) (map[string]bool, error) {
+	entries, err := r.MembersByUID(ctx, cid, uids)
+	out := map[string]bool{}
+	for uid, e := range entries {
+		out[uid] = e.State == MemberJoined
+	}
+	return out, err
+}
+
 func (r *fakeRepo) MembersByUID(ctx context.Context, cid string, uids []string) (map[string]MemberEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

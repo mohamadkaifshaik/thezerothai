@@ -120,7 +120,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 	// ListSuggestedUsers (RATE_LIMIT_SUGGESTIONS_PER_MIN, 10/min), ListLikedPosts (RATE_LIMIT_LIKES_LIST_PER_MIN,
 	// 10/min) and GetProfileRelationship (RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN, 60/min) each have their own per-user bucket;
-	// the last is not rlDefault so the header call cannot be starved by, or starve, the shared default. Tabs share the existing
+	// the last, which ListCommonGround shares, is not rlDefault so the header call cannot be starved by, or starve, the shared default. Tabs share the existing
 	// GetUserTimeline bucket.
 	rlSuggestions := ratelimit.NewLimiter(cfg.RateLimit.SuggestionsPerUserPerMinute, idleBucketTTL)
 	rlLikesList := ratelimit.NewLimiter(cfg.RateLimit.LikesListPerUserPerMinute, idleBucketTTL)
@@ -348,6 +348,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			graphv1connect.GraphServiceListFollowRequestsProcedure:                  rlGraphList,
 			graphv1connect.GraphServiceRespondToFollowRequestProcedure:              rlFollowRequestsRespond,
 			graphv1connect.GraphServiceGetProfileRelationshipProcedure:              rlProfileRelationship,
+			graphv1connect.GraphServiceListCommonGroundProcedure:                    rlProfileRelationship,
 			graphv1connect.GraphServiceListSuggestedUsersProcedure:                  rlSuggestions,
 			searchv1connect.SearchServiceSearchPeopleProcedure:                      rlSearchPeople,
 			searchv1connect.SearchServiceSearchPostsProcedure:                       rlSearchPosts,

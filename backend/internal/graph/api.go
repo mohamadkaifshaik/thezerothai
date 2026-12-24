@@ -123,6 +123,8 @@ type Service interface {
 	ListMutedUsers(ctx context.Context, callerUID string, pageSize int32, pageToken string) (Page, error)
 	// GetProfileRelationship is the header RPC: the caller's Relationship to one user plus followed_by.
 	GetProfileRelationship(ctx context.Context, callerUID, targetUID string) (ProfileRelationship, error)
+	// ListCommonGround is what the caller shares with each of targetUIDs (common_ground.go); hosting adds their next plan.
+	ListCommonGround(ctx context.Context, callerUID string, targetUIDs []string, hosting bool) ([]CommonGround, error)
 	// ListSuggestedUsers is the "who to follow" RPC: at most maxResults rows (0 => 5, clamped to 1..5), no cursor.
 	ListSuggestedUsers(ctx context.Context, callerUID string, maxResults int32) ([]ListItem, error)
 	// FollowRequestsGate is the gate shared by ListFollowRequests and RespondToFollowRequest (both

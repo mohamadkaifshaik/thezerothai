@@ -81,9 +81,9 @@ type Repo interface {
 
 	Eraser
 
-	// ListEdgesToAmong returns the follow edges into followeeUID made by any of followerUIDs (1 to 30): ListMutuals'
-	// per-chunk query, billed as its matches (minimum 1).
-	ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string) ([]Edge, error)
+	// ListEdgesToAmong returns at most limit follow edges into followeeUID made by any of followerUIDs (1 to 30):
+	// ListMutuals' per-chunk query and ListCommonGround's per person, billed as its matches (minimum 1).
+	ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string, limit int) ([]Edge, error)
 
 	// ListEdges returns one page of follow edges, newest first. <= q.Limit reads.
 	ListEdges(ctx context.Context, q EdgeQuery) ([]Edge, error)
@@ -151,6 +151,7 @@ type service struct {
 	suggestions SuggestionLimits
 	suggester   Suggester
 	protected   identity.ProtectedAuthors
+	common      CommonSource // nil until SetCommonSource
 	// suggested is the per-viewer ListSuggestedUsers result cache (suggestion_cache.go).
 	suggested *suggestionCache
 }

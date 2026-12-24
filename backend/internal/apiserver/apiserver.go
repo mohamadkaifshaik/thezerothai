@@ -791,6 +791,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return nil, nil, errors.New("communities service does not implement RecentCoMembers")
 	}
 	suggestCommunities.src = communityMates
+	if err := wireCommonGround(graphSvc.SetCommonSource, featureFlags, beaconsSvc, communitiesSvc); err != nil {
+		return nil, nil, err
+	}
 	// Post.beacon: CreatePost's beacon_id and the card hydration of every post producer (posts, timeline, the engagement
 	// owner lists, and SearchPosts below through PostsDeps.Plans).
 	plans := postPlans{svc: beaconsSvc}

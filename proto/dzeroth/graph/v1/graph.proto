@@ -195,6 +195,20 @@ service GraphService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
+  // people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
+  // something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
+  // not open (missing, not active, a block either way), so the answer never tells the two apart.
+  // Only what the caller could already see: a plan needs both to be in it, a protected account the caller does not
+  // follow gives no followed_by. A source that fails, or whose feature is off, leaves its part empty.
+  // Reads, whatever the number of people: the caller's graph (cached), next 5 plans and newest 5 communities, one query
+  // of each among the people (30 at a time, billed as its matches, minimum 1), at most 20 followed_by queries of 3 (one
+  // of 30 for a single person) and, for hosting, one query of up to 50 plans per 15 people.
+  // Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+  rpc ListCommonGround(ListCommonGroundRequest) returns (ListCommonGroundResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
   // Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
   // (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
@@ -407,4 +421,43 @@ message ListMutedUsersRequest {
 message ListMutedUsersResponse {
   repeated UserListItem users = 1;
   string next_page_token = 2;
+}
+
+message ListCommonGroundRequest {
+  // 1-50 user ids. The caller's own is ignored.
+  repeated string user_ids = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // Also say which plan each of them hosts next (public ones, within 7 days).
+  bool include_hosting = 2;
+}
+
+message ListCommonGroundResponse {
+  repeated CommonGround people = 1;
+}
+
+message CommonGround {
+  string user_id = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // The next plan both are in, or one of the caller's own that they asked to join.
+  CommonPlan plan = 2;
+  // The newest of the caller's communities they are in too.
+  CommonCommunity community = 3;
+  // People the caller follows who follow them, the caller's newest follows first; at most 3.
+  repeated dzeroth.common.v1.AuthorSnapshot followed_by = 4;
+  // How many of those there are, at least: it looks at the caller's newest 30 follows, and stops at 3 when several
+  // people are asked about. For those the caller shares a plan or a community with it is then left out.
+  int32 followed_by_count = 5;
+  // The public plan they host next. Only with include_hosting.
+  CommonPlan hosting = 6;
+}
+
+message CommonPlan {
+  string beacon_id = 1;
+  string title = 2;
+  google.protobuf.Timestamp start_at = 3;
+  // They asked to join it and the caller, its organiser, has not answered.
+  bool asked = 4;
+}
+
+message CommonCommunity {
+  string community_id = 1;
+  string name = 2;
 }

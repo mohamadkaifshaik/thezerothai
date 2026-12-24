@@ -514,6 +514,8 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	"/dzeroth.graph.v1.GraphService/RespondToFollowRequest requester_user_id": pubOK,
 	// graph/lists.go: relationships are computed from the caller's own snapshot (NONE for a stranger).
 	"/dzeroth.graph.v1.GraphService/GetRelationships user_ids": pubOK,
+	// graph/common_ground.go: someone without a profile is left out of the answer.
+	"/dzeroth.graph.v1.GraphService/ListCommonGround user_ids": pubOK,
 	// graph/relationship.go and follows_list.go: a target without a profile is NOT_FOUND (identity's GetProfile shape).
 	"/dzeroth.graph.v1.GraphService/GetProfileRelationship user_id": pubNotFound,
 	"/dzeroth.graph.v1.GraphService/ListFollowers user_id":          pubNotFound,

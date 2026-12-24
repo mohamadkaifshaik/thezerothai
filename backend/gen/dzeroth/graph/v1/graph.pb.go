@@ -1861,6 +1861,315 @@ func (x *ListMutedUsersResponse) GetNextPageToken() string {
 	return ""
 }
 
+type ListCommonGroundRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1-50 user ids. The caller's own is ignored.
+	UserIds []string `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// Also say which plan each of them hosts next (public ones, within 7 days).
+	IncludeHosting bool `protobuf:"varint,2,opt,name=include_hosting,json=includeHosting,proto3" json:"include_hosting,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListCommonGroundRequest) Reset() {
+	*x = ListCommonGroundRequest{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommonGroundRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommonGroundRequest) ProtoMessage() {}
+
+func (x *ListCommonGroundRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommonGroundRequest.ProtoReflect.Descriptor instead.
+func (*ListCommonGroundRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListCommonGroundRequest) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *ListCommonGroundRequest) GetIncludeHosting() bool {
+	if x != nil {
+		return x.IncludeHosting
+	}
+	return false
+}
+
+type ListCommonGroundResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	People        []*CommonGround        `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCommonGroundResponse) Reset() {
+	*x = ListCommonGroundResponse{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCommonGroundResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCommonGroundResponse) ProtoMessage() {}
+
+func (x *ListCommonGroundResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCommonGroundResponse.ProtoReflect.Descriptor instead.
+func (*ListCommonGroundResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListCommonGroundResponse) GetPeople() []*CommonGround {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+type CommonGround struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// The next plan both are in, or one of the caller's own that they asked to join.
+	Plan *CommonPlan `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
+	// The newest of the caller's communities they are in too.
+	Community *CommonCommunity `protobuf:"bytes,3,opt,name=community,proto3" json:"community,omitempty"`
+	// People the caller follows who follow them, the caller's newest follows first; at most 3.
+	FollowedBy []*v1.AuthorSnapshot `protobuf:"bytes,4,rep,name=followed_by,json=followedBy,proto3" json:"followed_by,omitempty"`
+	// How many of those there are, at least: it looks at the caller's newest 30 follows, and stops at 3 when several
+	// people are asked about. For those the caller shares a plan or a community with it is then left out.
+	FollowedByCount int32 `protobuf:"varint,5,opt,name=followed_by_count,json=followedByCount,proto3" json:"followed_by_count,omitempty"`
+	// The public plan they host next. Only with include_hosting.
+	Hosting       *CommonPlan `protobuf:"bytes,6,opt,name=hosting,proto3" json:"hosting,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommonGround) Reset() {
+	*x = CommonGround{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommonGround) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommonGround) ProtoMessage() {}
+
+func (x *CommonGround) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommonGround.ProtoReflect.Descriptor instead.
+func (*CommonGround) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *CommonGround) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *CommonGround) GetPlan() *CommonPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *CommonGround) GetCommunity() *CommonCommunity {
+	if x != nil {
+		return x.Community
+	}
+	return nil
+}
+
+func (x *CommonGround) GetFollowedBy() []*v1.AuthorSnapshot {
+	if x != nil {
+		return x.FollowedBy
+	}
+	return nil
+}
+
+func (x *CommonGround) GetFollowedByCount() int32 {
+	if x != nil {
+		return x.FollowedByCount
+	}
+	return 0
+}
+
+func (x *CommonGround) GetHosting() *CommonPlan {
+	if x != nil {
+		return x.Hosting
+	}
+	return nil
+}
+
+type CommonPlan struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	BeaconId string                 `protobuf:"bytes,1,opt,name=beacon_id,json=beaconId,proto3" json:"beacon_id,omitempty"`
+	Title    string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	StartAt  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_at,json=startAt,proto3" json:"start_at,omitempty"`
+	// They asked to join it and the caller, its organiser, has not answered.
+	Asked         bool `protobuf:"varint,4,opt,name=asked,proto3" json:"asked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommonPlan) Reset() {
+	*x = CommonPlan{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommonPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommonPlan) ProtoMessage() {}
+
+func (x *CommonPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommonPlan.ProtoReflect.Descriptor instead.
+func (*CommonPlan) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *CommonPlan) GetBeaconId() string {
+	if x != nil {
+		return x.BeaconId
+	}
+	return ""
+}
+
+func (x *CommonPlan) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CommonPlan) GetStartAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartAt
+	}
+	return nil
+}
+
+func (x *CommonPlan) GetAsked() bool {
+	if x != nil {
+		return x.Asked
+	}
+	return false
+}
+
+type CommonCommunity struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommunityId   string                 `protobuf:"bytes,1,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommonCommunity) Reset() {
+	*x = CommonCommunity{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommonCommunity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommonCommunity) ProtoMessage() {}
+
+func (x *CommonCommunity) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommonCommunity.ProtoReflect.Descriptor instead.
+func (*CommonCommunity) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *CommonCommunity) GetCommunityId() string {
+	if x != nil {
+		return x.CommunityId
+	}
+	return ""
+}
+
+func (x *CommonCommunity) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 var File_dzeroth_graph_v1_graph_proto protoreflect.FileDescriptor
 
 const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
@@ -1972,12 +2281,34 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"v\n" +
 	"\x16ListMutedUsersResponse\x124\n" +
 	"\x05users\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05users\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*z\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"c\n" +
+	"\x17ListCommonGroundRequest\x12\x1f\n" +
+	"\buser_ids\x18\x01 \x03(\tB\x04\xe8\xe0\x18\x01R\auserIds\x12'\n" +
+	"\x0finclude_hosting\x18\x02 \x01(\bR\x0eincludeHosting\"R\n" +
+	"\x18ListCommonGroundResponse\x126\n" +
+	"\x06people\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.CommonGroundR\x06people\"\xc8\x02\n" +
+	"\fCommonGround\x12\x1d\n" +
+	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x120\n" +
+	"\x04plan\x18\x02 \x01(\v2\x1c.dzeroth.graph.v1.CommonPlanR\x04plan\x12?\n" +
+	"\tcommunity\x18\x03 \x01(\v2!.dzeroth.graph.v1.CommonCommunityR\tcommunity\x12B\n" +
+	"\vfollowed_by\x18\x04 \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\n" +
+	"followedBy\x12*\n" +
+	"\x11followed_by_count\x18\x05 \x01(\x05R\x0ffollowedByCount\x126\n" +
+	"\ahosting\x18\x06 \x01(\v2\x1c.dzeroth.graph.v1.CommonPlanR\ahosting\"\x8c\x01\n" +
+	"\n" +
+	"CommonPlan\x12\x1b\n" +
+	"\tbeacon_id\x18\x01 \x01(\tR\bbeaconId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x125\n" +
+	"\bstart_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\astartAt\x12\x14\n" +
+	"\x05asked\x18\x04 \x01(\bR\x05asked\"H\n" +
+	"\x0fCommonCommunity\x12!\n" +
+	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name*z\n" +
 	"\vFollowState\x12\x1c\n" +
 	"\x18FOLLOW_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11FOLLOW_STATE_NONE\x10\x01\x12\x1a\n" +
 	"\x16FOLLOW_STATE_FOLLOWING\x10\x02\x12\x1a\n" +
-	"\x16FOLLOW_STATE_REQUESTED\x10\x032\xc1\f\n" +
+	"\x16FOLLOW_STATE_REQUESTED\x10\x032\xb1\r\n" +
 	"\fGraphService\x12K\n" +
 	"\x06Follow\x12\x1f.dzeroth.graph.v1.FollowRequest\x1a .dzeroth.graph.v1.FollowResponse\x12Q\n" +
 	"\bUnfollow\x12!.dzeroth.graph.v1.UnfollowRequest\x1a\".dzeroth.graph.v1.UnfollowResponse\x12t\n" +
@@ -1993,6 +2324,7 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"\rListFollowers\x12&.dzeroth.graph.v1.ListFollowersRequest\x1a'.dzeroth.graph.v1.ListFollowersResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\rListFollowing\x12&.dzeroth.graph.v1.ListFollowingRequest\x1a'.dzeroth.graph.v1.ListFollowingResponse\"\x03\x90\x02\x01\x12_\n" +
 	"\vListMutuals\x12$.dzeroth.graph.v1.ListMutualsRequest\x1a%.dzeroth.graph.v1.ListMutualsResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x10ListCommonGround\x12).dzeroth.graph.v1.ListCommonGroundRequest\x1a*.dzeroth.graph.v1.ListCommonGroundResponse\"\x03\x90\x02\x01\x12n\n" +
 	"\x10ListBlockedUsers\x12).dzeroth.graph.v1.ListBlockedUsersRequest\x1a*.dzeroth.graph.v1.ListBlockedUsersResponse\"\x03\x90\x02\x01\x12h\n" +
 	"\x0eListMutedUsers\x12'.dzeroth.graph.v1.ListMutedUsersRequest\x1a(.dzeroth.graph.v1.ListMutedUsersResponse\"\x03\x90\x02\x01BAZ?github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1;graphv1b\x06proto3"
 
@@ -2009,7 +2341,7 @@ func file_dzeroth_graph_v1_graph_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_graph_v1_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dzeroth_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_dzeroth_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_dzeroth_graph_v1_graph_proto_goTypes = []any{
 	(FollowState)(0),                       // 0: dzeroth.graph.v1.FollowState
 	(*Relationship)(nil),                   // 1: dzeroth.graph.v1.Relationship
@@ -2046,13 +2378,18 @@ var file_dzeroth_graph_v1_graph_proto_goTypes = []any{
 	(*ListBlockedUsersResponse)(nil),       // 32: dzeroth.graph.v1.ListBlockedUsersResponse
 	(*ListMutedUsersRequest)(nil),          // 33: dzeroth.graph.v1.ListMutedUsersRequest
 	(*ListMutedUsersResponse)(nil),         // 34: dzeroth.graph.v1.ListMutedUsersResponse
-	(*v1.AuthorSnapshot)(nil),              // 35: dzeroth.common.v1.AuthorSnapshot
-	(*timestamppb.Timestamp)(nil),          // 36: google.protobuf.Timestamp
+	(*ListCommonGroundRequest)(nil),        // 35: dzeroth.graph.v1.ListCommonGroundRequest
+	(*ListCommonGroundResponse)(nil),       // 36: dzeroth.graph.v1.ListCommonGroundResponse
+	(*CommonGround)(nil),                   // 37: dzeroth.graph.v1.CommonGround
+	(*CommonPlan)(nil),                     // 38: dzeroth.graph.v1.CommonPlan
+	(*CommonCommunity)(nil),                // 39: dzeroth.graph.v1.CommonCommunity
+	(*v1.AuthorSnapshot)(nil),              // 40: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),          // 41: google.protobuf.Timestamp
 }
 var file_dzeroth_graph_v1_graph_proto_depIdxs = []int32{
 	0,  // 0: dzeroth.graph.v1.Relationship.follow_state:type_name -> dzeroth.graph.v1.FollowState
-	35, // 1: dzeroth.graph.v1.UserListItem.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	36, // 2: dzeroth.graph.v1.UserListItem.since:type_name -> google.protobuf.Timestamp
+	40, // 1: dzeroth.graph.v1.UserListItem.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	41, // 2: dzeroth.graph.v1.UserListItem.since:type_name -> google.protobuf.Timestamp
 	1,  // 3: dzeroth.graph.v1.UserListItem.relationship:type_name -> dzeroth.graph.v1.Relationship
 	1,  // 4: dzeroth.graph.v1.FollowResponse.relationship:type_name -> dzeroth.graph.v1.Relationship
 	1,  // 5: dzeroth.graph.v1.UnfollowResponse.relationship:type_name -> dzeroth.graph.v1.Relationship
@@ -2070,43 +2407,51 @@ var file_dzeroth_graph_v1_graph_proto_depIdxs = []int32{
 	2,  // 17: dzeroth.graph.v1.ListMutualsResponse.users:type_name -> dzeroth.graph.v1.UserListItem
 	2,  // 18: dzeroth.graph.v1.ListBlockedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
 	2,  // 19: dzeroth.graph.v1.ListMutedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	3,  // 20: dzeroth.graph.v1.GraphService.Follow:input_type -> dzeroth.graph.v1.FollowRequest
-	5,  // 21: dzeroth.graph.v1.GraphService.Unfollow:input_type -> dzeroth.graph.v1.UnfollowRequest
-	7,  // 22: dzeroth.graph.v1.GraphService.ListFollowRequests:input_type -> dzeroth.graph.v1.ListFollowRequestsRequest
-	9,  // 23: dzeroth.graph.v1.GraphService.RespondToFollowRequest:input_type -> dzeroth.graph.v1.RespondToFollowRequestRequest
-	11, // 24: dzeroth.graph.v1.GraphService.Block:input_type -> dzeroth.graph.v1.BlockRequest
-	13, // 25: dzeroth.graph.v1.GraphService.Unblock:input_type -> dzeroth.graph.v1.UnblockRequest
-	15, // 26: dzeroth.graph.v1.GraphService.Mute:input_type -> dzeroth.graph.v1.MuteRequest
-	17, // 27: dzeroth.graph.v1.GraphService.Unmute:input_type -> dzeroth.graph.v1.UnmuteRequest
-	19, // 28: dzeroth.graph.v1.GraphService.GetRelationships:input_type -> dzeroth.graph.v1.GetRelationshipsRequest
-	21, // 29: dzeroth.graph.v1.GraphService.GetProfileRelationship:input_type -> dzeroth.graph.v1.GetProfileRelationshipRequest
-	23, // 30: dzeroth.graph.v1.GraphService.ListSuggestedUsers:input_type -> dzeroth.graph.v1.ListSuggestedUsersRequest
-	25, // 31: dzeroth.graph.v1.GraphService.ListFollowers:input_type -> dzeroth.graph.v1.ListFollowersRequest
-	27, // 32: dzeroth.graph.v1.GraphService.ListFollowing:input_type -> dzeroth.graph.v1.ListFollowingRequest
-	29, // 33: dzeroth.graph.v1.GraphService.ListMutuals:input_type -> dzeroth.graph.v1.ListMutualsRequest
-	31, // 34: dzeroth.graph.v1.GraphService.ListBlockedUsers:input_type -> dzeroth.graph.v1.ListBlockedUsersRequest
-	33, // 35: dzeroth.graph.v1.GraphService.ListMutedUsers:input_type -> dzeroth.graph.v1.ListMutedUsersRequest
-	4,  // 36: dzeroth.graph.v1.GraphService.Follow:output_type -> dzeroth.graph.v1.FollowResponse
-	6,  // 37: dzeroth.graph.v1.GraphService.Unfollow:output_type -> dzeroth.graph.v1.UnfollowResponse
-	8,  // 38: dzeroth.graph.v1.GraphService.ListFollowRequests:output_type -> dzeroth.graph.v1.ListFollowRequestsResponse
-	10, // 39: dzeroth.graph.v1.GraphService.RespondToFollowRequest:output_type -> dzeroth.graph.v1.RespondToFollowRequestResponse
-	12, // 40: dzeroth.graph.v1.GraphService.Block:output_type -> dzeroth.graph.v1.BlockResponse
-	14, // 41: dzeroth.graph.v1.GraphService.Unblock:output_type -> dzeroth.graph.v1.UnblockResponse
-	16, // 42: dzeroth.graph.v1.GraphService.Mute:output_type -> dzeroth.graph.v1.MuteResponse
-	18, // 43: dzeroth.graph.v1.GraphService.Unmute:output_type -> dzeroth.graph.v1.UnmuteResponse
-	20, // 44: dzeroth.graph.v1.GraphService.GetRelationships:output_type -> dzeroth.graph.v1.GetRelationshipsResponse
-	22, // 45: dzeroth.graph.v1.GraphService.GetProfileRelationship:output_type -> dzeroth.graph.v1.GetProfileRelationshipResponse
-	24, // 46: dzeroth.graph.v1.GraphService.ListSuggestedUsers:output_type -> dzeroth.graph.v1.ListSuggestedUsersResponse
-	26, // 47: dzeroth.graph.v1.GraphService.ListFollowers:output_type -> dzeroth.graph.v1.ListFollowersResponse
-	28, // 48: dzeroth.graph.v1.GraphService.ListFollowing:output_type -> dzeroth.graph.v1.ListFollowingResponse
-	30, // 49: dzeroth.graph.v1.GraphService.ListMutuals:output_type -> dzeroth.graph.v1.ListMutualsResponse
-	32, // 50: dzeroth.graph.v1.GraphService.ListBlockedUsers:output_type -> dzeroth.graph.v1.ListBlockedUsersResponse
-	34, // 51: dzeroth.graph.v1.GraphService.ListMutedUsers:output_type -> dzeroth.graph.v1.ListMutedUsersResponse
-	36, // [36:52] is the sub-list for method output_type
-	20, // [20:36] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	37, // 20: dzeroth.graph.v1.ListCommonGroundResponse.people:type_name -> dzeroth.graph.v1.CommonGround
+	38, // 21: dzeroth.graph.v1.CommonGround.plan:type_name -> dzeroth.graph.v1.CommonPlan
+	39, // 22: dzeroth.graph.v1.CommonGround.community:type_name -> dzeroth.graph.v1.CommonCommunity
+	40, // 23: dzeroth.graph.v1.CommonGround.followed_by:type_name -> dzeroth.common.v1.AuthorSnapshot
+	38, // 24: dzeroth.graph.v1.CommonGround.hosting:type_name -> dzeroth.graph.v1.CommonPlan
+	41, // 25: dzeroth.graph.v1.CommonPlan.start_at:type_name -> google.protobuf.Timestamp
+	3,  // 26: dzeroth.graph.v1.GraphService.Follow:input_type -> dzeroth.graph.v1.FollowRequest
+	5,  // 27: dzeroth.graph.v1.GraphService.Unfollow:input_type -> dzeroth.graph.v1.UnfollowRequest
+	7,  // 28: dzeroth.graph.v1.GraphService.ListFollowRequests:input_type -> dzeroth.graph.v1.ListFollowRequestsRequest
+	9,  // 29: dzeroth.graph.v1.GraphService.RespondToFollowRequest:input_type -> dzeroth.graph.v1.RespondToFollowRequestRequest
+	11, // 30: dzeroth.graph.v1.GraphService.Block:input_type -> dzeroth.graph.v1.BlockRequest
+	13, // 31: dzeroth.graph.v1.GraphService.Unblock:input_type -> dzeroth.graph.v1.UnblockRequest
+	15, // 32: dzeroth.graph.v1.GraphService.Mute:input_type -> dzeroth.graph.v1.MuteRequest
+	17, // 33: dzeroth.graph.v1.GraphService.Unmute:input_type -> dzeroth.graph.v1.UnmuteRequest
+	19, // 34: dzeroth.graph.v1.GraphService.GetRelationships:input_type -> dzeroth.graph.v1.GetRelationshipsRequest
+	21, // 35: dzeroth.graph.v1.GraphService.GetProfileRelationship:input_type -> dzeroth.graph.v1.GetProfileRelationshipRequest
+	23, // 36: dzeroth.graph.v1.GraphService.ListSuggestedUsers:input_type -> dzeroth.graph.v1.ListSuggestedUsersRequest
+	25, // 37: dzeroth.graph.v1.GraphService.ListFollowers:input_type -> dzeroth.graph.v1.ListFollowersRequest
+	27, // 38: dzeroth.graph.v1.GraphService.ListFollowing:input_type -> dzeroth.graph.v1.ListFollowingRequest
+	29, // 39: dzeroth.graph.v1.GraphService.ListMutuals:input_type -> dzeroth.graph.v1.ListMutualsRequest
+	35, // 40: dzeroth.graph.v1.GraphService.ListCommonGround:input_type -> dzeroth.graph.v1.ListCommonGroundRequest
+	31, // 41: dzeroth.graph.v1.GraphService.ListBlockedUsers:input_type -> dzeroth.graph.v1.ListBlockedUsersRequest
+	33, // 42: dzeroth.graph.v1.GraphService.ListMutedUsers:input_type -> dzeroth.graph.v1.ListMutedUsersRequest
+	4,  // 43: dzeroth.graph.v1.GraphService.Follow:output_type -> dzeroth.graph.v1.FollowResponse
+	6,  // 44: dzeroth.graph.v1.GraphService.Unfollow:output_type -> dzeroth.graph.v1.UnfollowResponse
+	8,  // 45: dzeroth.graph.v1.GraphService.ListFollowRequests:output_type -> dzeroth.graph.v1.ListFollowRequestsResponse
+	10, // 46: dzeroth.graph.v1.GraphService.RespondToFollowRequest:output_type -> dzeroth.graph.v1.RespondToFollowRequestResponse
+	12, // 47: dzeroth.graph.v1.GraphService.Block:output_type -> dzeroth.graph.v1.BlockResponse
+	14, // 48: dzeroth.graph.v1.GraphService.Unblock:output_type -> dzeroth.graph.v1.UnblockResponse
+	16, // 49: dzeroth.graph.v1.GraphService.Mute:output_type -> dzeroth.graph.v1.MuteResponse
+	18, // 50: dzeroth.graph.v1.GraphService.Unmute:output_type -> dzeroth.graph.v1.UnmuteResponse
+	20, // 51: dzeroth.graph.v1.GraphService.GetRelationships:output_type -> dzeroth.graph.v1.GetRelationshipsResponse
+	22, // 52: dzeroth.graph.v1.GraphService.GetProfileRelationship:output_type -> dzeroth.graph.v1.GetProfileRelationshipResponse
+	24, // 53: dzeroth.graph.v1.GraphService.ListSuggestedUsers:output_type -> dzeroth.graph.v1.ListSuggestedUsersResponse
+	26, // 54: dzeroth.graph.v1.GraphService.ListFollowers:output_type -> dzeroth.graph.v1.ListFollowersResponse
+	28, // 55: dzeroth.graph.v1.GraphService.ListFollowing:output_type -> dzeroth.graph.v1.ListFollowingResponse
+	30, // 56: dzeroth.graph.v1.GraphService.ListMutuals:output_type -> dzeroth.graph.v1.ListMutualsResponse
+	36, // 57: dzeroth.graph.v1.GraphService.ListCommonGround:output_type -> dzeroth.graph.v1.ListCommonGroundResponse
+	32, // 58: dzeroth.graph.v1.GraphService.ListBlockedUsers:output_type -> dzeroth.graph.v1.ListBlockedUsersResponse
+	34, // 59: dzeroth.graph.v1.GraphService.ListMutedUsers:output_type -> dzeroth.graph.v1.ListMutedUsersResponse
+	43, // [43:60] is the sub-list for method output_type
+	26, // [26:43] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_graph_v1_graph_proto_init() }
@@ -2120,7 +2465,7 @@ func file_dzeroth_graph_v1_graph_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_graph_v1_graph_proto_rawDesc), len(file_dzeroth_graph_v1_graph_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   34,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

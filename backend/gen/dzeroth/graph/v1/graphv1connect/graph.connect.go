@@ -87,6 +87,9 @@ const (
 	// GraphServiceListMutualsProcedure is the fully-qualified name of the GraphService's ListMutuals
 	// RPC.
 	GraphServiceListMutualsProcedure = "/dzeroth.graph.v1.GraphService/ListMutuals"
+	// GraphServiceListCommonGroundProcedure is the fully-qualified name of the GraphService's
+	// ListCommonGround RPC.
+	GraphServiceListCommonGroundProcedure = "/dzeroth.graph.v1.GraphService/ListCommonGround"
 	// GraphServiceListBlockedUsersProcedure is the fully-qualified name of the GraphService's
 	// ListBlockedUsers RPC.
 	GraphServiceListBlockedUsersProcedure = "/dzeroth.graph.v1.GraphService/ListBlockedUsers"
@@ -237,6 +240,17 @@ type GraphServiceClient interface {
 	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
 	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
 	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
+	// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
+	// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
+	// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
+	// not open (missing, not active, a block either way), so the answer never tells the two apart.
+	// Only what the caller could already see: a plan needs both to be in it, a protected account the caller does not
+	// follow gives no followed_by. A source that fails, or whose feature is off, leaves its part empty.
+	// Reads, whatever the number of people: the caller's graph (cached), next 5 plans and newest 5 communities, one query
+	// of each among the people (30 at a time, billed as its matches, minimum 1), at most 20 followed_by queries of 3 (one
+	// of 30 for a single person) and, for hosting, one query of up to 50 plans per 15 people.
+	// Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+	ListCommonGround(context.Context, *connect.Request[v1.ListCommonGroundRequest]) (*connect.Response[v1.ListCommonGroundResponse], error)
 	// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
 	// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
 	// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
@@ -351,6 +365,13 @@ func NewGraphServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listCommonGround: connect.NewClient[v1.ListCommonGroundRequest, v1.ListCommonGroundResponse](
+			httpClient,
+			baseURL+GraphServiceListCommonGroundProcedure,
+			connect.WithSchema(graphServiceMethods.ByName("ListCommonGround")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listBlockedUsers: connect.NewClient[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse](
 			httpClient,
 			baseURL+GraphServiceListBlockedUsersProcedure,
@@ -384,6 +405,7 @@ type graphServiceClient struct {
 	listFollowers          *connect.Client[v1.ListFollowersRequest, v1.ListFollowersResponse]
 	listFollowing          *connect.Client[v1.ListFollowingRequest, v1.ListFollowingResponse]
 	listMutuals            *connect.Client[v1.ListMutualsRequest, v1.ListMutualsResponse]
+	listCommonGround       *connect.Client[v1.ListCommonGroundRequest, v1.ListCommonGroundResponse]
 	listBlockedUsers       *connect.Client[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse]
 	listMutedUsers         *connect.Client[v1.ListMutedUsersRequest, v1.ListMutedUsersResponse]
 }
@@ -456,6 +478,11 @@ func (c *graphServiceClient) ListFollowing(ctx context.Context, req *connect.Req
 // ListMutuals calls dzeroth.graph.v1.GraphService.ListMutuals.
 func (c *graphServiceClient) ListMutuals(ctx context.Context, req *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
 	return c.listMutuals.CallUnary(ctx, req)
+}
+
+// ListCommonGround calls dzeroth.graph.v1.GraphService.ListCommonGround.
+func (c *graphServiceClient) ListCommonGround(ctx context.Context, req *connect.Request[v1.ListCommonGroundRequest]) (*connect.Response[v1.ListCommonGroundResponse], error) {
+	return c.listCommonGround.CallUnary(ctx, req)
 }
 
 // ListBlockedUsers calls dzeroth.graph.v1.GraphService.ListBlockedUsers.
@@ -610,6 +637,17 @@ type GraphServiceHandler interface {
 	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
 	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
 	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
+	// What the caller shares with up to 50 people, to help place them: a plan both are in, a community both are in,
+	// people the caller follows who follow them and, when asked, the next plan they host. One entry per person with
+	// something to say, in request order; someone with nothing in common is left out, and so is anyone the caller could
+	// not open (missing, not active, a block either way), so the answer never tells the two apart.
+	// Only what the caller could already see: a plan needs both to be in it, a protected account the caller does not
+	// follow gives no followed_by. A source that fails, or whose feature is off, leaves its part empty.
+	// Reads, whatever the number of people: the caller's graph (cached), next 5 plans and newest 5 communities, one query
+	// of each among the people (30 at a time, billed as its matches, minimum 1), at most 20 followed_by queries of 3 (one
+	// of 30 for a single person) and, for hosting, one query of up to 50 plans per 15 people.
+	// Rate limit: the GetProfileRelationship bucket (60/min/uid per instance).
+	ListCommonGround(context.Context, *connect.Request[v1.ListCommonGroundRequest]) (*connect.Response[v1.ListCommonGroundResponse], error)
 	// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
 	// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
 	// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
@@ -720,6 +758,13 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	graphServiceListCommonGroundHandler := connect.NewUnaryHandler(
+		GraphServiceListCommonGroundProcedure,
+		svc.ListCommonGround,
+		connect.WithSchema(graphServiceMethods.ByName("ListCommonGround")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	graphServiceListBlockedUsersHandler := connect.NewUnaryHandler(
 		GraphServiceListBlockedUsersProcedure,
 		svc.ListBlockedUsers,
@@ -764,6 +809,8 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 			graphServiceListFollowingHandler.ServeHTTP(w, r)
 		case GraphServiceListMutualsProcedure:
 			graphServiceListMutualsHandler.ServeHTTP(w, r)
+		case GraphServiceListCommonGroundProcedure:
+			graphServiceListCommonGroundHandler.ServeHTTP(w, r)
 		case GraphServiceListBlockedUsersProcedure:
 			graphServiceListBlockedUsersHandler.ServeHTTP(w, r)
 		case GraphServiceListMutedUsersProcedure:
@@ -831,6 +878,10 @@ func (UnimplementedGraphServiceHandler) ListFollowing(context.Context, *connect.
 
 func (UnimplementedGraphServiceHandler) ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListMutuals is not implemented"))
+}
+
+func (UnimplementedGraphServiceHandler) ListCommonGround(context.Context, *connect.Request[v1.ListCommonGroundRequest]) (*connect.Response[v1.ListCommonGroundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListCommonGround is not implemented"))
 }
 
 func (UnimplementedGraphServiceHandler) ListBlockedUsers(context.Context, *connect.Request[v1.ListBlockedUsersRequest]) (*connect.Response[v1.ListBlockedUsersResponse], error) {
