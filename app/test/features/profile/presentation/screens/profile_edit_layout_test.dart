@@ -5,6 +5,7 @@ import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/onboarding/domain/handle_rules.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -113,7 +114,7 @@ void main() {
   }
 
   AppPillButton gradient(WidgetTester tester) =>
-      tester.widget(find.byType(AppPillButton));
+      tester.widget(find.widgetWithText(AppPillButton, 'Save'));
 
   IconButton close(WidgetTester tester) => tester.widget(
     find.ancestor(
@@ -172,41 +173,24 @@ void main() {
       }
     }
 
-    testWidgets('wide: header and fields stay in the main column', (
-      tester,
-    ) async {
+    testWidgets('wide: the fields stay in a column of 640', (tester) async {
       await open(tester, '/settings/profile', size: const Size(1440, 900));
-      const gutter = (1440 - AppLayout.mainColumnMaxWidth) / 2;
-      expect(
-        tester.getTopLeft(find.byTooltip('Close')).dx,
-        greaterThanOrEqualTo(gutter),
-      );
-      expect(
-        tester.getTopRight(find.byType(AppPillButton)).dx,
-        lessThanOrEqualTo(1440 - gutter),
-      );
-      expect(
-        tester.getSize(find.widgetWithText(TextField, 'Kaif')).width,
-        lessThanOrEqualTo(AppLayout.mainColumnMaxWidth),
-      );
+      final column = tester.getRect(find.byType(ListView));
+      expect(column.width, 640);
+      expect(column.center.dx, 720);
     });
 
-    testWidgets('unchanged phone form: Save and Close leave without writing', (
+    testWidgets('unchanged form: Save is off and Close leaves without writing', (
       tester,
     ) async {
       await open(tester, '/settings/profile');
-      expect(gradient(tester).onPressed, isNotNull);
-      await tester.tap(find.byType(AppPillButton));
+      expect(gradient(tester).onPressed, isNull);
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('settings'), findsOneWidget);
       verifyNever(
         () => repo.updateProfile(idempotencyKey: any(named: 'idempotencyKey')),
       );
-
-      await open(tester, '/settings/profile');
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.text('settings'), findsOneWidget);
     });
 
     testWidgets('a changed name enables Save; Close then asks to discard', (
@@ -237,7 +221,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'a' * 51);
       await tester.pump();
       expect(find.text('At most 50 characters.'), findsOneWidget);
-      expect(find.text('51/50'), findsOneWidget);
+      expect(find.text('51 / 50'), findsOneWidget);
       expect(gradient(tester).onPressed, isNull);
 
       await tester.enterText(find.byType(TextField).first, 'Kaif');
@@ -313,8 +297,8 @@ void main() {
         isSemantics(tooltip: 'Close', isButton: true, isEnabled: true),
       );
       expect(
-        tester.getSemantics(find.byType(AppPillButton)),
-        isSemantics(label: 'Save', isButton: true, isEnabled: true),
+        tester.getSemantics(find.widgetWithText(AppPillButton, 'Save')),
+        isSemantics(label: 'Save', isButton: true, isEnabled: false),
       );
       expect(
         tester.getSemantics(find.text('Edit profile')),
@@ -327,34 +311,55 @@ void main() {
 
   group('Change handle', () {
     Finder pill(String label) => find.widgetWithText(AppPillButton, label);
-    AppPillButton action(WidgetTester tester) => tester.widget(pill('Save'));
-    AppPillButton cancelPill(WidgetTester tester) =>
-        tester.widget(pill('Cancel'));
+    // "Change to @new_one" once it can be, "Change handle" till then.
+    Finder change() => find.byWidgetPredicate(
+      (w) => w is AppPillButton && w.label.startsWith('Change '),
+    );
+    AppPillButton action(WidgetTester tester) => tester.widget(change().first);
+    IconButton back(WidgetTester tester) => tester.widget(
+      find.ancestor(
+        of: find.byTooltip('Back'),
+        matching: find.byType(IconButton),
+      ),
+    );
 
-    testWidgets('idle: the format hint and the cooldown note, action off', (
-      tester,
-    ) async {
+    testWidgets('idle: the format hint, the rules under the field, the action '
+        'pinned and off', (tester) async {
       await open(tester, '/settings/handle');
-      expect(find.text('CURRENT'), findsOneWidget);
-      expect(find.text('@kaif'), findsOneWidget);
-      final intro = find.text('People find and mention you by it.');
-      final field = find.byType(TextField);
-      final warning = find.textContaining('once every 7 days');
-      expect(find.text('Pick a new handle.'), findsOneWidget);
-      expect(
-        tester.getTopLeft(intro).dy,
-        lessThan(tester.getTopLeft(find.text('CURRENT')).dy),
-      );
-      expect(
-        tester.getTopLeft(field).dy,
-        lessThan(tester.getTopLeft(warning).dy),
-      );
-      expect(tester.getBottomRight(pill('Save')), const Offset(370, 822));
-      expect(tester.getSize(pill('Save')), const Size(170, 52));
-      expect(action(tester).size, AppButtonSize.large);
-      expect(find.textContaining('once every 7 days'), findsOneWidget);
       expect(find.text('3–15 letters, numbers or underscores'), findsOneWidget);
+      expect(find.text('0 / 15'), findsOneWidget);
+      expect(find.text('@kaif'), findsOneWidget);
+      final field = tester.getTopLeft(find.byType(TextField)).dy;
+      for (final rule in [
+        'You can change it again in 7 days',
+        '@kaif is kept for you for 14 days',
+        'Links to your old handle stop working',
+      ]) {
+        expect(tester.getTopLeft(find.text(rule)).dy, greaterThan(field));
+      }
+      expect(tester.getBottomRight(change()), const Offset(374, 830));
+      expect(tester.getSize(change()), const Size(358, 52));
       expect(action(tester).onPressed, isNull);
+    });
+
+    testWidgets('the old and the new handle side by side', (tester) async {
+      final handle = tester.ensureSemantics();
+      stubCheck(true);
+      await open(tester, '/settings/handle');
+      await tester.enterText(find.byType(TextField), 'new_one');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('@kaif')).style?.decoration,
+        TextDecoration.lineThrough,
+      );
+      expect(find.text('@new_one'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Kaif, @kaif becomes @new_one'),
+        findsOneWidget,
+      );
+      expect(find.text('Change to @new_one'), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('too short is rejected locally '
@@ -385,12 +390,12 @@ void main() {
       await tester.enterText(find.byType(TextField), 'taken_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.text('Handle is not available'), findsOneWidget);
+      expect(find.text(kHandleTakenMessage), findsOneWidget);
       expect(action(tester).onPressed, isNull);
       handle.dispose();
     });
 
-    testWidgets('saving: the action is busy and announced, Cancel and the '
+    testWidgets('saving: the action is busy and announced, Back and the '
         'field are off', (tester) async {
       final handle = tester.ensureSemantics();
       stubCheck(true);
@@ -405,7 +410,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'new_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await tester.tap(pill('Save'));
+      await tester.tap(change());
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       // Let the confirmation close; the spinner never settles, so frames
@@ -415,7 +420,7 @@ void main() {
       }
 
       expect(action(tester).busy, isTrue);
-      expect(cancelPill(tester).onPressed, isNull);
+      expect(back(tester).onPressed, isNull);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(find.bySemanticsLabel('Saving'), findsOneWidget);
 
@@ -440,24 +445,26 @@ void main() {
       await tester.enterText(find.byType(TextField), 'new_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await tester.tap(pill('Save'));
+      await tester.tap(change());
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SnackBar), findsOneWidget);
       expect(action(tester).busy, isFalse);
-      expect(cancelPill(tester).onPressed, isNotNull);
+      expect(back(tester).onPressed, isNotNull);
     });
 
     testWidgets('Cancel and Back leave; no profile shows the unavailable '
         'state', (tester) async {
-      await open(tester, '/settings/handle');
+      // Beside the action from 600 dp; phones have Back.
+      await open(tester, '/settings/handle', size: const Size(744, 900));
       await tester.tap(pill('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('settings'), findsOneWidget);
 
       await open(tester, '/settings/handle');
+      expect(pill('Cancel'), findsNothing);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('settings'), findsOneWidget);
@@ -467,22 +474,6 @@ void main() {
         find.text("Your profile isn't available right now."),
         findsOneWidget,
       );
-    });
-
-    testWidgets('semantics: Cancel is a button, the headline a header', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await open(tester, '/settings/handle');
-      expect(
-        tester.getSemantics(pill('Cancel')),
-        isSemantics(label: 'Cancel', isButton: true, isEnabled: true),
-      );
-      expect(
-        tester.getSemantics(find.text('Pick a new handle.')),
-        isSemantics(label: 'Pick a new handle.', isHeader: true),
-      );
-      handle.dispose();
     });
   });
 }

@@ -15,6 +15,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -220,6 +221,18 @@ void main() {
     await subscription.setAccount('uid-1');
     await tester.pumpAndSettle();
     expect(find.text('Free'), findsOneWidget);
+
+    // The home says it beside the handle.
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(
+        profile: identity.Profile(handle: 'ira', displayName: 'Ira Menon'),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(wrap(subscription: subscription));
+    expect(find.text('@ira, Free plan'), findsOneWidget);
   });
 
   testWidgets('Sign-in methods says how many are linked', (tester) async {

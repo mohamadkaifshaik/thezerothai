@@ -835,7 +835,7 @@ void main() {
           expect(rig.uri.toString(), '/settings?c=privacy');
         });
 
-        testWidgets('$name: Change handle Cancel goes to Your account', (
+        testWidgets('$name: leaving Change handle goes to Your account', (
           tester,
         ) async {
           final rig = SettingsTabletRig();
@@ -845,7 +845,10 @@ void main() {
             location: AppRouter.changeHandlePath,
           );
 
-          await _tapText(tester, find.text('Cancel'));
+          await _tapText(
+            tester,
+            width < 600 ? find.byTooltip('Back') : find.text('Cancel'),
+          );
           expect(rig.uri.toString(), '/settings?c=account');
         });
       }

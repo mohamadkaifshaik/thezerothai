@@ -64,7 +64,7 @@ Every message sits inline, in a place reserved for it, so the page does not jump
 3. If the signed-in email matches, the repository links the refused credential, and `linkPending` clears on the
    signed-in user.
 4. *Not now* sends `AuthPendingLinkDismissed`, which drops the credential without linking.
-5. A failed link never fails the sign-in. The person can still link from Settings > Sign-in methods.
+5. A failed link never fails the sign-in. The person can try the refused method again later.
 
 ## Accessibility
 

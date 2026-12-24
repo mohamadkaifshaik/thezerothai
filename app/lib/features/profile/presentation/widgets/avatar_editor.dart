@@ -3,13 +3,14 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 
-/// The profile photo on Edit profile. With [onChange] it is a tap target
-/// (48dp minimum, camera badge) that opens the picker; without it (media
-/// flag off) it is a plain avatar. A freshly chosen, not yet saved photo is
-/// shown from [previewBytes] (the on-device thumbnail), never re-downloaded.
+/// The profile photo on Edit profile and "Change photo" beside it, which opens
+/// the picker with [onChange]; without it (media flag off) the photo stands
+/// alone. A freshly chosen, not yet saved photo is shown from [previewBytes]
+/// (the on-device thumbnail), never re-downloaded.
 class AvatarEditor extends StatelessWidget {
   const AvatarEditor({
     super.key,
@@ -18,20 +19,19 @@ class AvatarEditor extends StatelessWidget {
     this.onChange,
     this.busy = false,
     this.preparing = false,
-    this.phoneArtboard = false,
     this.name = '',
   });
 
   /// The display name, for the initials shown while there is no photo.
   final String name;
 
-  /// The current (saved) avatar URL; empty shows the layout's fallback.
+  /// The current (saved) avatar URL.
   final String url;
 
   /// The new, unsaved photo, if any.
   final Uint8List? previewBytes;
 
-  /// Opens the photo picker; null makes the avatar read-only.
+  /// Opens the photo picker; null when the photo cannot be changed.
   final VoidCallback? onChange;
 
   /// A photo is being prepared or saved: dim it and ignore taps.
@@ -39,92 +39,58 @@ class AvatarEditor extends StatelessWidget {
 
   /// The photo is being resized: also shows a spinner over the avatar.
   final bool preparing;
-  final bool phoneArtboard;
 
-  static const double radius = AppSpacing.xl + AppSpacing.sm;
+  static const double radius = 40;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final canvas = Theme.of(context).scaffoldBackgroundColor;
-    // No photo: the person's initials on their tint, as everywhere else
-    // (the phone artboard's "D0" placeholder was the brand mark, not theirs).
-    final avatar = AppAvatar(
-      url: url,
-      radius: phoneArtboard ? 40 : radius,
-      bytes: previewBytes,
-      name: name,
-    );
-    final photo = Opacity(opacity: busy ? 0.5 : 1, child: avatar);
-    final editable = onChange != null;
-    final size = radius * 2;
-
-    return Semantics(
-      label: editable ? 'Change profile photo' : 'Profile photo',
-      button: editable,
-      image: !editable,
-      enabled: editable ? !busy : null,
-      excludeSemantics: true,
-      onTap: editable && !busy ? onChange : null,
-      child: SizedBox.square(
-        dimension: phoneArtboard ? 88 : size + AppSpacing.sm,
-        child: InkResponse(
-          onTap: editable && !busy ? onChange : null,
-          radius: radius,
+    final theme = Theme.of(context);
+    return Row(
+      spacing: AppSpacing.md,
+      children: [
+        Semantics(
+          label: 'Profile photo',
+          image: true,
+          excludeSemantics: true,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              if (phoneArtboard)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: canvas,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: photo,
-                  ),
-                )
-              else
-                photo,
-              if (preparing) const AppSpinner(size: AppIconSize.lg),
-              if (editable)
-                PositionedDirectional(
-                  end: phoneArtboard ? 2 : 0,
-                  bottom: phoneArtboard ? 2 : 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: phoneArtboard
-                          ? AppPalette.tealElectric
-                          : colors.surfaceContainerHigh,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: phoneArtboard ? canvas : colors.outlineVariant,
-                        width: phoneArtboard ? 3 : 1,
-                      ),
-                    ),
-                    child: phoneArtboard
-                        ? const SizedBox.square(
-                            dimension: 38,
-                            child: Icon(
-                              Icons.photo_camera_outlined,
-                              size: 15,
-                              color: AppPalette.navy,
-                            ),
-                          )
-                        : const Padding(
-                            padding: EdgeInsets.all(AppSpacing.xs),
-                            child: Icon(
-                              Icons.photo_camera_outlined,
-                              size: AppIconSize.md,
-                            ),
-                          ),
-                  ),
+              Opacity(
+                opacity: busy ? 0.5 : 1,
+                child: AppAvatar(
+                  url: url,
+                  radius: radius,
+                  bytes: previewBytes,
+                  name: name,
                 ),
+              ),
+              if (preparing) const AppSpinner(size: AppIconSize.lg),
             ],
           ),
         ),
-      ),
+        if (onChange != null)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppPillButton(
+                  label: 'Change photo',
+                  icon: Icons.photo_camera_outlined,
+                  variant: AppButtonVariant.outline,
+                  compact: true,
+                  onPressed: busy ? null : onChange,
+                ),
+                Text(
+                  'Shown on your plans and posts',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

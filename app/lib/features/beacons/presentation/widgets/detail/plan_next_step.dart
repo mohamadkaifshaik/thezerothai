@@ -153,7 +153,6 @@ class PlanNoteField extends StatelessWidget {
     helper: needed
         ? '$kJoinNoteRequiredLine.'
         : 'The organiser sees it with your request.',
-    helperMaxLines: 3,
     minLines: 2,
     maxLines: 4,
     textInputAction: TextInputAction.done,
@@ -163,7 +162,7 @@ class PlanNoteField extends StatelessWidget {
       beaconNoteIssue(controller.text),
       max: kBeaconNoteMaxLength,
     ),
-    inlineCounterLimit: kBeaconNoteMaxLength,
+    limit: kBeaconNoteMaxLength,
     onChanged: onChanged,
   );
 }

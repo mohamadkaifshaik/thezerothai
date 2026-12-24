@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_bar.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -54,7 +56,7 @@ void main() {
   double capped(double width) =>
       width < AppSize.readableMax ? width : AppSize.readableMax;
 
-  group('Change handle (an AppFormPage leaf)', () {
+  group('Change handle (a leaf with a form)', () {
     Rect column(WidgetTester tester) => tester.getRect(
       find.descendant(
         of: find.byType(ChangeHandleScreen),
@@ -88,7 +90,7 @@ void main() {
         );
         final area = pane(width, rtl: rtl);
         final col = column(tester);
-        expect(col.width, moreOrLessEquals(capped(area.width)));
+        expect(col.width, moreOrLessEquals(math.min(area.width, 640)));
         expect(col.center.dx, moreOrLessEquals(area.center.dx));
         expect(bar(tester).left, moreOrLessEquals(area.left));
         expect(bar(tester).right, moreOrLessEquals(area.right));
@@ -100,14 +102,14 @@ void main() {
     testWidgets('text scale 2.0 at 1199: nothing overflows', (tester) async {
       await open(tester, AppRouter.changeHandlePath, width: 1199, textScale: 2);
       expectNoOverflow(tester);
-      expect(column(tester).width, AppSize.readableMax);
+      expect(column(tester).width, 640);
       await done(tester);
     });
 
     for (final width in [360.0, 1440.0]) {
-      testWidgets("${width.toInt()}: today's column", (tester) async {
+      testWidgets('${width.toInt()}: at most 640', (tester) async {
         await open(tester, AppRouter.changeHandlePath, width: width);
-        expect(column(tester).width, lessThanOrEqualTo(AppSize.contentMax));
+        expect(column(tester).width, lessThanOrEqualTo(640));
         await done(tester);
       });
     }

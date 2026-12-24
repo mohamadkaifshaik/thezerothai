@@ -185,7 +185,7 @@ void main() {
   testWidgets('the bio is optional and counted', (tester) async {
     await open(tester, size: phone);
     expect(find.text('Optional'), findsOneWidget);
-    expect(find.text('0/160'), findsOneWidget);
+    expect(find.text('0 / 160'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('field-Bio')), 'Hello');
     verify(
       () => bloc.add(

@@ -408,9 +408,6 @@ abstract final class AppSize {
   /// Max width of a dialog, and of the composer dialogs.
   static const double dialogMax = 560;
 
-  /// A form dialog whose fields scroll inside it (Edit links): its height
-  /// before the window and the keyboard shorten it.
-  static const double formDialogHeight = 640;
   static const double composerDialogMax = 600;
 
   /// Tallest the composer dialogs grow: `min(85 % of H, this)`.

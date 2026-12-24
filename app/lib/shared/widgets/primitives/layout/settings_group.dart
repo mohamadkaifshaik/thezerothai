@@ -24,7 +24,7 @@ class SettingsGroup extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (title case final title?) _GroupTitle(title),
+        if (title case final title?) SettingsGroupTitle(title),
         _GroupCard(
           children: [
             for (final (i, row) in rows.indexed) ...[
@@ -38,8 +38,9 @@ class SettingsGroup extends StatelessWidget {
   );
 }
 
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.title);
+/// The title above a card, for a card that is not a list of rows.
+class SettingsGroupTitle extends StatelessWidget {
+  const SettingsGroupTitle(this.title, {super.key});
 
   final String title;
 

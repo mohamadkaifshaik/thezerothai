@@ -13,7 +13,7 @@ import '../../../messages/presentation/e2ee/encryption_copy.dart';
 String signInProviderLabel(String providerId) => switch (providerId) {
   'google.com' => 'Google',
   'apple.com' => 'Apple',
-  'password' => 'Email & password',
+  'password' => 'Email and password',
   _ => providerId,
 };
 
