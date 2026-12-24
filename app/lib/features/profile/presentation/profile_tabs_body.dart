@@ -257,8 +257,8 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     _paneLease.attach(context, widget.location, _pane);
   }
 
-  /// What the side column shows of the profile: their next plan, then their
-  /// photos.
+  /// What the side column shows of the profile: their next plan, their
+  /// photos and, on a desktop, people like them.
   Widget _pane(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
@@ -275,6 +275,9 @@ class _ProfilePostsState extends State<_ProfilePosts> {
         },
       ),
       _mediaStrip(context),
+      if (!_profileCubit.state.isOwnProfile &&
+          MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop)
+        SimilarPeopleCard(userId: _profileCubit.state.profile!.userId),
     ],
   );
 

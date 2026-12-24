@@ -43,6 +43,9 @@ abstract class ProfileState with _$ProfileState {
     // The public plans they host, read after the profile. Null until then,
     // when that fails, or with plans off.
     HostedPlans? hosted,
+    // What the viewer shares with them, read after the profile: the header
+    // says which people the viewer follows follow them too.
+    graph.CommonGround? commonGround,
     // Why the last read of [hosted] failed; only the Plans tab says so.
     AppException? hostedError,
     // The profile on screen is the saved copy from an earlier visit (the

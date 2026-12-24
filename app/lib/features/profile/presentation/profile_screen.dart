@@ -26,6 +26,7 @@ import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/presentation/bloc/past_plans_cubit.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'widgets/profile_plans.dart';
+import '../../graph/presentation/widgets/similar_people_card.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../domain/profile_scene.dart';
 import '../../../shared/format/error_message_mapper.dart';
@@ -599,6 +600,7 @@ ProfileHeader _profileHeader(
     followedBy: state.followedBy,
     plansHosted: state.hosted?.hosted,
     onPlansHosted: onPlansHosted,
+    commonGround: state.commonGround,
     nameKey: nameKey,
     // From the top of the screen, under the status bar and the clear bar.
     topInset: _ProfileChrome.of(context).topInset,

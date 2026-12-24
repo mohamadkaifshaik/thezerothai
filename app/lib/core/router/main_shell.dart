@@ -45,7 +45,6 @@ import '../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'shell_entries.dart';
 import '../../shared/widgets/primitives/layout/app_side_column.dart';
 import '../feature_flags/feature_flags.dart';
-import '../theme/app_theme.dart';
 import '../widgets/states/app_account_chip.dart';
 import '../../features/settings/domain/settings_categories.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -608,6 +607,13 @@ class MainShell extends StatelessWidget {
           ownHandle,
           ownIdentity.userId,
         );
+    final otherProfile =
+        _isProfileHomeLocation(sidePaneLocation) &&
+        !_isOwnProfileLocation(
+          sidePaneLocation,
+          ownHandle,
+          ownIdentity.userId,
+        );
     // The search pill: `search` on, except on Explore and
     // the search results, where the pill is in the centre header (desktop
     // SearchResults has none in the side column).
@@ -799,15 +805,12 @@ class MainShell extends StatelessWidget {
                   ),
                 if (sidePaneLocation == AppRouter.rankingsPath)
                   const ContextPaneSlot(location: AppRouter.rankingsPath),
+                // Beside someone else's profile the page lends similar people.
                 if ((!tabletLayout || ownPeople) &&
                     !postPage &&
+                    !otherProfile &&
                     isFollowSuggestionsEnabled(context))
-                  const WhoToFollowCard(
-                    title: 'You might like',
-                    homeReferenceStyle: true,
-                    allowExpand: true,
-                    margin: EdgeInsets.only(bottom: AppSpacing.md),
-                  ),
+                  const WhoToFollowCard.beside(),
                 // The desktop mocks' "Plans near you" (Explore): the public plans of the hoisted `/plans` list,
                 // with `beacons` on.
                 if (isFeatureEnabled(context, kFeatureBeacons) &&

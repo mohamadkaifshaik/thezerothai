@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
+import '../../search/presentation/bloc/search_suggestions_cubit.dart'
+    show kSuggestionsDebounce;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -19,6 +26,9 @@ import 'bloc/user_list_cubit.dart';
 import 'bloc/common_ground_cubit.dart';
 import '../../../shared/format/view_count.dart';
 import 'widgets/paged_user_list.dart';
+
+/// More people followed than this, and your own Following can be searched.
+const kSearchFollowingFrom = 50;
 
 enum GraphListTab { followers, following, mutuals }
 
@@ -80,6 +90,7 @@ class GraphListScreen extends StatefulWidget {
   /// Both false (a deep link) shows none.
   final bool verified;
   final bool subscriptionVerified;
+
   /// The sizes of the lists, on their tabs; unknown until resolved on a deep
   /// link.
   final int? followersCount;
@@ -217,6 +228,9 @@ class _GraphListScreenState extends State<GraphListScreen> {
       _GraphTab(
         key: ValueKey('following-$userId'),
         hosting: ownList,
+        search: ownList && (_following ?? 0) > kSearchFollowingFrom
+            ? graphRepository.searchFollowing
+            : null,
         emptyMessage: 'Not following anyone yet.',
         protectedMessage:
             'Only approved followers can see who @${widget.handle} follows.',
@@ -315,7 +329,11 @@ class _GraphTab extends StatefulWidget {
     required this.protectedMessage,
     this.followsViewer = false,
     this.hosting = false,
+    this.search,
   });
+
+  /// Finds people in this list; null shows no search box.
+  final Future<GraphPage> Function(String query)? search;
 
   /// The viewer's own Following: a row says what the person hosts next.
   final bool hosting;
@@ -348,20 +366,84 @@ class _GraphTabState extends State<_GraphTab>
 
   @override
   void dispose() {
+    _rest?.cancel();
+    _found?.close();
     _cubit.close();
     _common.close();
     super.dispose();
   }
 
+  /// What is searched for, and the answer; the list itself stays underneath.
+  String _query = '';
+  UserListCubit? _found;
+  Timer? _rest;
+
+  void _typed(String text) {
+    _rest?.cancel();
+    _rest = Timer(
+      text.trim().isEmpty ? Duration.zero : kSuggestionsDebounce,
+      () => _searchFor(text.trim()),
+    );
+  }
+
+  void _searchFor(String query) {
+    final search = widget.search;
+    if (!mounted || search == null || query == _query) return;
+    unawaited(_found?.close());
+    setState(() {
+      _query = query;
+      _found = query.isEmpty
+          ? null
+          : (UserListCubit(
+              fetchPage: ({required pageSize, required pageToken}) =>
+                  search(query),
+            )..loadFirstPage());
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return PagedUserList(
+    final list = PagedUserList(
       cubit: _cubit,
       emptyMessage: widget.emptyMessage,
       protectedMessage: widget.protectedMessage,
       followsViewer: widget.followsViewer,
       commonGround: _common,
+    );
+    if (widget.search == null) return list;
+    final found = _found;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: AppSearchBox(
+            hint: 'Search people you follow',
+            onChanged: _typed,
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: found == null ? 0 : 1,
+            children: [
+              list,
+              if (found != null)
+                PagedUserList(
+                  key: ValueKey(_query),
+                  cubit: found,
+                  emptyIcon: Icons.search_off,
+                  emptyMessage: 'Nobody you follow matches "$_query".',
+                  commonGround: _common,
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

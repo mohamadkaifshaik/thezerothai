@@ -22,8 +22,9 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fakes/fake_send_repository.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
-class _MockGraph extends Mock implements GraphRepository {}
+class _MockGraph extends MockGraph {}
 
 class _MockModeration extends Mock implements ModerationRepository {}
 

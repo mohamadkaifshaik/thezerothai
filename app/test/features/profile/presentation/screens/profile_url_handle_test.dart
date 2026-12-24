@@ -12,9 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/mock_graph.dart';
+
 class _Identity extends Mock implements IdentityRepository {}
 
-class _Graph extends Mock implements GraphRepository {}
+class _Graph extends MockGraph {}
 
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

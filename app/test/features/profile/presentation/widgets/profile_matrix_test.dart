@@ -342,7 +342,7 @@ void main() {
       (tester, env) async {
         await openWith(tester, env);
 
-        expect(calls, ['GetProfileRelationship']);
+        expect(calls, ['GetProfileRelationship', 'ListCommonGround']);
         expect(find.text('Follows you'), findsOneWidget);
         expect(find.text('Follow back'), findsOneWidget);
       },
@@ -367,7 +367,11 @@ void main() {
         (tester, env) async {
           await openWith(tester, env, profileRelationship: entry.value);
 
-          expect(calls, ['GetProfileRelationship', 'GetRelationships']);
+          expect(calls, [
+            'GetProfileRelationship',
+            'GetRelationships',
+            'ListCommonGround',
+          ]);
           expect(find.text('Follows you'), findsNothing);
           expect(find.text('Follow back'), findsNothing);
           expect(find.widgetWithText(FollowPill, 'Follow'), findsOneWidget);
@@ -395,7 +399,11 @@ void main() {
         'not implemented yet',
       );
       await openWith(tester, env, profileRelationship: unimplemented);
-      expect(calls, ['GetProfileRelationship', 'GetRelationships']);
+      expect(calls, [
+        'GetProfileRelationship',
+        'GetRelationships',
+        'ListCommonGround',
+      ]);
 
       // Another visit to the same profile (a new screen, the same repository).
       final repository = rig.graphOverride!;

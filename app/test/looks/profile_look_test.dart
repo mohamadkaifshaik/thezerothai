@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:flutter_test/flutter_test.dart';
@@ -35,9 +36,20 @@ pb.BeaconView _plan(int n, String title, DateTime startAt) => beaconView(
   startAt: startAt,
 );
 
+common.AuthorSnapshot _user(String name) => common.AuthorSnapshot(
+  userId: name,
+  handle: name.split(' ').first.toLowerCase(),
+  displayName: name,
+);
+
 /// What the viewer shares with the people of the lists: a plan in 2099, a
 /// community and people they follow.
 final _common = <String, graph.CommonGround>{
+  kRigOtherId: graph.CommonGround(
+    userId: kRigOtherId,
+    followedBy: [_user('Meera Pillai'), _user('Vikram Shetty'), _user('Dev')],
+    followedByCount: 8,
+  ),
   'f1': graph.CommonGround(
     userId: 'f1',
     plan: graph.CommonPlan(
@@ -69,6 +81,11 @@ void main() {
     final rig = ProfileTabletRig()
       ..joinedAt = DateTime.utc(2026, 3, 14)
       ..commonGround.addAll(_common)
+      ..ownFollowing = 128
+      ..similar = [
+        for (final name in ['Leela Thomas', 'Rahul Nair', 'Sana', 'Priya'])
+          graph.UserListItem(user: _user(name)),
+      ]
       ..followedBy = true
       ..plansHosted = 14
       ..plans = [
@@ -116,11 +133,13 @@ void main() {
   }, looks: kOverlayLooks);
   pictureScreen(
     'followers',
-    (tester, look) => open(
-      tester,
-      look,
-      location: '/profile/$kRigOwnHandle/followers',
-    ),
+    (tester, look) =>
+        open(tester, look, location: '/profile/$kRigOwnHandle/followers'),
     looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen(
+    'following',
+    (tester, look) =>
+        open(tester, look, location: '/profile/$kRigOwnHandle/following'),
   );
 }

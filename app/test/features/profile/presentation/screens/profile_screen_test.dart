@@ -20,9 +20,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/mock_graph.dart';
+
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class MockGraphRepository extends Mock implements GraphRepository {}
+class MockGraphRepository extends MockGraph {}
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

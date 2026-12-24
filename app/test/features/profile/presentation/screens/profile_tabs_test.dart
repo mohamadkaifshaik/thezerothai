@@ -25,10 +25,11 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class _MockGraphRepository extends Mock implements GraphRepository {}
+class _MockGraphRepository extends MockGraph {}
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

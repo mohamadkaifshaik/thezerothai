@@ -46,6 +46,16 @@ class WhoToFollowCard extends StatelessWidget {
     this.allowExpand = false,
   });
 
+  /// As it stands in the side column of a page.
+  const WhoToFollowCard.beside({Key? key})
+    : this(
+        key: key,
+        title: 'You might like',
+        homeReferenceStyle: true,
+        allowExpand: true,
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      );
+
   final String title;
   final EdgeInsetsGeometry margin;
   final bool homeReferenceStyle;

@@ -32,10 +32,11 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 import '../fakes/fake_transport.dart';
 import '../fixtures/posts_fixtures.dart';
 import '../fixtures/timeline_fixtures.dart';
+import '../fakes/mock_graph.dart';
 
 class W3MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class W3MockGraphRepository extends Mock implements GraphRepository {}
+class W3MockGraphRepository extends MockGraph {}
 
 class W3MockAppDatabase extends Mock implements AppDatabase {}
 

@@ -14,7 +14,9 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockGraph extends Mock implements GraphRepository {}
+import '../../../../support/fakes/mock_graph.dart';
+
+class _MockGraph extends MockGraph {}
 
 class _MockIdentity extends Mock implements IdentityRepository {}
 

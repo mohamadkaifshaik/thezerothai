@@ -13,9 +13,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/mock_graph.dart';
+
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class MockGraphRepository extends Mock implements GraphRepository {}
+class MockGraphRepository extends MockGraph {}
 
 /// Profile audit (Phase 4): offline saved copy, refresh over a ready profile,
 /// the relationship banner, and the parallel load by id.

@@ -510,6 +510,27 @@ class GraphRepository {
     );
   }
 
+  /// The people the caller follows whose handle, name or a word of it starts
+  /// with [query], in one page.
+  Future<GraphPage> searchFollowing(String query) => _listUsers(
+    () => _apiClient.graph.searchFollowing(
+      graph.SearchFollowingRequest(query: query, limit: 50),
+    ),
+    (response) => (response.users, ''),
+  );
+
+  /// Who the followers of [userId] also follow, without anyone the caller
+  /// already knows; often none.
+  Future<List<graph.UserListItem>> listSimilar(String userId) async {
+    final page = await _listUsers(
+      () => _apiClient.graph.listSimilarUsers(
+        graph.ListSimilarUsersRequest(userId: userId),
+      ),
+      (response) => (response.users, ''),
+    );
+    return page.items;
+  }
+
   /// What the caller shares with each of [userIds] (at most 50): only those
   /// with something to say come back. With [hosting], also the plan each of
   /// them hosts next.
