@@ -249,11 +249,6 @@ abstract final class AppTextStyles {
   static const _h = AppFonts.heading;
   static const _b = AppFonts.body;
 
-
-  /// Page headline (ZArea, ZCreateProfile, ZSignIn): Inter 30/800, -0.8, 36.
-  static TextStyle dzHeadlineL(ThemeData t) =>
-      _dz(t, _b, 30, FontWeight.w800, line: 36, spacing: -0.8);
-
   /// Hero title of a detail page (ZPlanDetail): Inter 26/800, -0.6, 31.
   static TextStyle dzHeroTitle(ThemeData t) =>
       _dz(t, _b, 26, FontWeight.w800, line: 31, spacing: -0.6);
@@ -304,16 +299,6 @@ abstract final class AppTextStyles {
     double size = 14,
     String family = AppFonts.heading,
   }) => _dz(t, family, size, FontWeight.w800, italic: true, line: size * 1.2);
-
-  /// Section caps (DzSettings, ZEncryption, ZNotifSettings): Inter 12/700
-  /// with 2.5 px spacing (uppercase at the call site).
-  static TextStyle dzSectionCaps(ThemeData t) =>
-      _dz(t, _b, 12, FontWeight.w700, line: 16, spacing: 2.5, muted: true);
-
-  /// Eyebrow over a headline (ZWelcome, ZPlus, ZCreateProfile): Inter
-  /// 13/700, 2 px spacing.
-  static TextStyle dzEyebrow(ThemeData t) =>
-      _dz(t, _b, 13, FontWeight.w700, line: 18, spacing: 2, muted: true);
 
   /// Row title: Inter 16/700.
   static TextStyle dzRowTitle(ThemeData t) =>

@@ -170,7 +170,7 @@ void main() {
     when(() => onboardingBloc.add(any())).thenReturn(null);
 
     await tester.pumpWidget(wrap());
-    await tester.enterText(find.widgetWithText(TextField, 'Handle'), 'kaif');
+    await tester.enterText(find.byKey(const ValueKey('field-Handle')), 'kaif');
 
     final captured = verify(() => onboardingBloc.add(captureAny())).captured;
     expect(

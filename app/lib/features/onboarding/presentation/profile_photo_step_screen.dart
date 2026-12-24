@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui' show PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,10 +8,11 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
-import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
+import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
@@ -21,12 +21,13 @@ import '../../media/domain/media_feature_flag.dart';
 import '../../profile/presentation/bloc/edit_profile_cubit.dart';
 import '../../profile/presentation/profile_edit_error_messages.dart';
 import '../data/identity_repository.dart';
+import '../domain/onboarding_steps.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
+import 'widgets/step_page.dart';
 
 /// Right after this session's CreateProfile, with `media` on: an optional,
-/// skippable "Add a profile photo" step (the CreateProfile mock's 84 dp dashed
-/// circle). It reuses [EditProfileCubit]'s avatar path (pick, resize on the
+/// skippable "Put a face to the plan" step. It reuses [EditProfileCubit]'s avatar path (pick, resize on the
 /// device, upload, UpdateProfile with the media id), so the gating and the
 /// error copy are Edit profile's. Skip stores nothing.
 class ProfilePhotoStepScreen extends StatelessWidget {
@@ -42,7 +43,7 @@ class ProfilePhotoStepScreen extends StatelessWidget {
     }
     return BlocProvider<EditProfileCubit>(
       create: (context) {
-        final cubit = EditProfileCubit(
+        return EditProfileCubit(
           identityRepository: context.read<IdentityRepository>(),
           initial: profile,
           onUnexpectedError: context.read<UnexpectedErrorReporter>(),
@@ -53,9 +54,6 @@ class ProfilePhotoStepScreen extends StatelessWidget {
             onUnexpectedError: context.read<UnexpectedErrorReporter>(),
           ),
         );
-        final bytes = context.read<OnboardingBloc>().pendingAvatar;
-        if (bytes != null) unawaited(cubit.pickAvatar(initialBytes: bytes));
-        return cubit;
       },
       child: const _PhotoStepView(),
     );
@@ -105,167 +103,205 @@ class _PhotoStepView extends StatelessWidget {
     context.read<EditProfileCubit>().errorShown();
   }
 
+  Future<void> _takePhoto(BuildContext context) async {
+    final cubit = context.read<EditProfileCubit>();
+    try {
+      final bytes = await context.read<CameraPhotoService?>()?.takePhoto();
+      if (bytes != null && !cubit.isClosed) {
+        await cubit.pickAvatar(initialBytes: bytes);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnack(context, 'Could not open the camera. Try again.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<EditProfileCubit>();
-    final theme = Theme.of(context);
+    final bloc = context.read<OnboardingBloc>().state;
+    final name = bloc.profile?.displayName ?? '';
+    final camera = context.read<CameraPhotoService?>() != null;
     return BlocConsumer<EditProfileCubit, EditProfileState>(
       listener: _onState,
       builder: (context, state) {
         final chosen = state.avatarPreview != null;
         final busy = state.isSaving || state.isPreparingAvatar;
-        final skip = AppPillButton(
-          label: 'Skip',
-          variant: AppButtonVariant.text,
-          onPressed: state.isSaving ? null : () => _finish(context),
-        );
-        return AuthFrame(
-          eyebrow: 'Welcome to Dzeroth',
-          headline: 'Add a profile ',
-          accent: 'photo',
-          phoneAction: skip,
-          actions: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        void pick() => unawaited(cubit.pickAvatar());
+        return StepPage(
+          step: OnboardingStep.photo,
+          enabledFeatures: bloc.enabledFeatures,
+          title: 'Put a face to the plan',
+          message: 'A friendly photo helps people nearby say hello.',
+          topAction: AppPillButton(
+            label: 'Skip',
+            variant: AppButtonVariant.text,
+            onPressed: state.isSaving ? null : () => _finish(context),
+          ),
+          action: AppPillButton(
+            label: 'Save photo',
+            size: AppButtonSize.large,
+            busy: busy,
+            onPressed: chosen && cubit.canSave
+                ? () => unawaited(cubit.save())
+                : null,
+          ),
+          body: Column(
+            spacing: 24,
             children: [
-              AppPillButton(
-                label: chosen ? 'Save photo' : 'Choose a photo',
-                size: AppButtonSize.large,
+              ProfilePhotoCircle(
+                name: name,
+                preview: state.avatarPreview,
                 busy: busy,
-                onPressed: chosen
-                    ? (cubit.canSave ? () => unawaited(cubit.save()) : null)
-                    : () => unawaited(cubit.pickAvatar()),
+                onTap: pick,
               ),
-              if (chosen && !busy) ...[
-                const SizedBox(height: AppSpacing.sm),
-                AppPillButton(
-                  label: 'Choose a different photo',
-                  variant: AppButtonVariant.text,
-                  onPressed: () => unawaited(cubit.pickAvatar()),
-                ),
-              ],
+              _FirstSeat(name: name, photo: state.avatarPreview),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (camera)
+                    AppPillButton(
+                      label: 'Take a photo',
+                      icon: Icons.photo_camera_outlined,
+                      variant: AppButtonVariant.outline,
+                      onPressed: busy
+                          ? null
+                          : () => unawaited(_takePhoto(context)),
+                    ),
+                  AppPillButton(
+                    label: camera
+                        ? 'Library'
+                        : chosen
+                        ? 'Choose another photo'
+                        : 'Choose a photo',
+                    icon: Icons.photo_outlined,
+                    variant: AppButtonVariant.outline,
+                    onPressed: busy ? null : pick,
+                  ),
+                ],
+              ),
             ],
           ),
-          wideFooter: Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Center(child: skip),
-          ),
-          children: [
-            Row(
-              children: [
-                ProfilePhotoCircle(
-                  preview: state.avatarPreview,
-                  busy: busy,
-                  onTap: () => unawaited(cubit.pickAvatar()),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'A friendly photo helps people nearby say hello.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         );
       },
     );
   }
 }
 
-/// The 84 dp dashed teal circle with a camera; once a photo is picked it is
-/// replaced by the photo. One tap target.
-class ProfilePhotoCircle extends StatelessWidget {
-  const ProfilePhotoCircle({
-    super.key,
-    required this.preview,
-    required this.busy,
-    required this.onTap,
-    this.placeholder,
-  });
+/// Where the photo will be seen: in the first seat of the next plan.
+class _FirstSeat extends StatelessWidget {
+  const _FirstSeat({required this.name, required this.photo});
 
-  final Uint8List? preview;
-  final bool busy;
-  final VoidCallback onTap;
-  final Widget? placeholder;
+  final String name;
+  final Uint8List? photo;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    const d = AppPhotoStepLayout.circle;
-    final bytes = preview;
-    return Semantics(
-      button: true,
-      enabled: !busy,
-      label: bytes == null ? 'Add a photo' : 'Change photo',
-      excludeSemantics: true,
-      onTap: busy ? null : onTap,
-      child: SizedBox.square(
-        dimension: d,
-        child: InkResponse(
-          key: const ValueKey('photo-step-circle'),
-          onTap: busy ? null : onTap,
-          customBorder: const CircleBorder(),
-          child: bytes == null
-              ? placeholder ??
-                    CustomPaint(
-                      foregroundPainter: _DashedCircle(color: colors.primary),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.primary.withValues(
-                            alpha: AppPhotoStepLayout.fillAlpha,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.photo_camera_outlined,
-                          size: AppPhotoStepLayout.cameraIcon,
-                          color: colors.primary,
-                        ),
-                      ),
-                    )
-              : Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Opacity(
-                      opacity: busy ? 0.5 : 1,
-                      child: AppAvatar(url: '', radius: d / 2, bytes: bytes),
+    final theme = Theme.of(context);
+    return ExcludeSemantics(
+      child: AppSurface(
+        child: Row(
+          spacing: 12,
+          children: [
+            AppAvatar(url: '', name: name, radius: 15, bytes: photo),
+            const Flexible(child: AppSeats(total: 4, taken: 2, size: 30)),
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Your next plan', style: theme.textTheme.titleSmall),
+                  Text(
+                    'You take the first seat',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    if (busy) const AppSpinner(size: AppIconSize.lg),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _DashedCircle extends CustomPainter {
-  const _DashedCircle({required this.color});
+/// The photo, large, with a camera on it; before there is one, the account's
+/// initials. One tap target: it opens the library.
+class ProfilePhotoCircle extends StatelessWidget {
+  const ProfilePhotoCircle({
+    super.key,
+    required this.name,
+    required this.preview,
+    required this.busy,
+    required this.onTap,
+  });
 
-  final Color color;
+  final String name;
+  final Uint8List? preview;
+  final bool busy;
+  final VoidCallback onTap;
+
+  static const double _size = 152;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = AppPhotoStepLayout.border;
-    final ring = Path()
-      ..addOval((Offset.zero & size).deflate(AppPhotoStepLayout.border / 2));
-    for (final PathMetric m in ring.computeMetrics()) {
-      for (
-        var at = 0.0;
-        at < m.length;
-        at += AppPhotoStepLayout.dash + AppPhotoStepLayout.dashGap
-      ) {
-        canvas.drawPath(m.extractPath(at, at + AppPhotoStepLayout.dash), paint);
-      }
-    }
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: preview == null ? 'Add a photo' : 'Change photo',
+      excludeSemantics: true,
+      onTap: busy ? null : onTap,
+      child: SizedBox.square(
+        dimension: _size,
+        child: InkResponse(
+          key: const ValueKey('photo-step-circle'),
+          onTap: busy ? null : onTap,
+          customBorder: const CircleBorder(),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(
+                opacity: busy ? 0.5 : 1,
+                child: AppAvatar(
+                  url: '',
+                  name: name,
+                  radius: _size / 2,
+                  bytes: preview,
+                ),
+              ),
+              if (busy) const AppSpinner(size: AppIconSize.lg),
+              PositionedDirectional(
+                end: 0,
+                bottom: 0,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: dark ? AppPalette.pearl : AppPalette.navy,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: theme.colorScheme.surface,
+                      width: 4,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 20,
+                    color: dark ? AppPalette.navy : AppPalette.pearl,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_DashedCircle old) => old.color != color;
 }

@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -16,11 +17,28 @@ import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/signing_out_overlay.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
+import 'package:dzeroth/features/communities/data/communities_repository.dart';
+import 'package:dzeroth/features/location/data/location_repository.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/features/location/presentation/onboarding_area_screen.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_row.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
+import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/onboarding/domain/handle_rules.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
+import 'package:dzeroth/features/onboarding/presentation/onboarding_communities_screen.dart';
+import 'package:dzeroth/features/onboarding/presentation/profile_photo_step_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/session_error_screen.dart';
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
+    as communities_pb;
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +47,8 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../support/fakes/fake_location_repository.dart';
+import '../support/fixtures/media_fixtures.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/not_found_rig.dart';
@@ -40,6 +60,40 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
 class _MockAuthRepository extends Mock implements AuthRepository {}
 
 class _MockModeration extends Mock implements ModerationRepository {}
+
+class _MockCommunities extends Mock implements CommunitiesRepository {}
+
+class _MockIdentity extends Mock implements IdentityRepository {}
+
+class _MockCamera extends Mock implements CameraPhotoService {}
+
+final _communities = [
+  (
+    'Sunday Sketchers',
+    1200,
+    communities_pb.CommunityCategory.COMMUNITY_CATEGORY_ART,
+  ),
+  (
+    'Shuttle Buddies',
+    860,
+    communities_pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS,
+  ),
+  (
+    'Bengaluru Trails and Weekend Walkers',
+    2400,
+    communities_pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+  ),
+  (
+    'Night Metro Club',
+    540,
+    communities_pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
+  ),
+  (
+    'Dosa Trail',
+    3100,
+    communities_pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD,
+  ),
+];
 
 class _NoThemeStore implements ThemeModeStore {
   @override
@@ -272,4 +326,122 @@ void main() {
     ),
     looks: kOverlayLooks,
   );
+
+  Future<void> openStep(
+    WidgetTester tester,
+    ScreenLook look,
+    Widget page,
+  ) async {
+    final onboarding = MockSearchOnboardingBloc();
+    whenListen(
+      onboarding,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(
+        status: OnboardingStatus.ready,
+        handle: 'ira',
+        displayName: 'Ira Menon',
+        bio: 'Slow mornings, sketchbooks and any excuse to be outdoors.',
+        handleCheckStatus: HandleCheckStatus.available,
+        profile: identity.Profile(
+          userId: 'u',
+          handle: 'ira',
+          displayName: 'Ira Menon',
+        ),
+        enabledFeatures: const {
+          'media',
+          'location',
+          'communities',
+          'beacons',
+          'lists',
+        },
+      ),
+    );
+    final auth = _MockAuthBloc();
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthState(status: AuthStatus.authenticated),
+    );
+    final communities = _MockCommunities();
+    when(() => communities.listCommunities(pageSize: any(named: 'pageSize')))
+        .thenAnswer(
+          (_) async => CommunitiesPage(
+            communities: [
+              for (final (i, (name, members, category)) in _communities.indexed)
+                communities_pb.Community(
+                  communityId: '$i',
+                  name: name,
+                  category: category,
+                  memberCount: Int64(members),
+                ),
+            ],
+          ),
+        );
+    await open(
+      tester,
+      look,
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<IdentityRepository>.value(value: _MockIdentity()),
+          RepositoryProvider<CommunitiesRepository>.value(value: communities),
+          RepositoryProvider<LocationRepository>.value(
+            value: FakeLocationRepository()
+              ..counts = const {
+                'in.tcity': AreaPlans(plans: 40),
+                'in.ocity': AreaPlans.few(),
+              },
+          ),
+          RepositoryProvider<ImagePickerService>.value(
+            value: FakeImagePicker(),
+          ),
+          RepositoryProvider<CameraPhotoService?>.value(
+            value: look.width < 600 ? _MockCamera() : null,
+          ),
+          RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
+          RepositoryProvider<MediaRepository>.value(
+            value: MockMediaRepository(),
+          ),
+          RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+        ],
+        child: page,
+      ),
+      providers: [
+        BlocProvider<AuthBloc>.value(value: auth),
+        BlocProvider<OnboardingBloc>.value(value: onboarding),
+      ],
+    );
+    await tester.pumpAndSettle();
+  }
+
+  const stepLooks = [
+    ...kScreenLooks,
+    kPhoneLargeText,
+    ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
+  ];
+
+  pictureScreen(
+    'step_profile',
+    (tester, look) => openStep(tester, look, const CreateProfileScreen()),
+    looks: stepLooks,
+  );
+  pictureScreen(
+    'step_photo',
+    (tester, look) => openStep(tester, look, const ProfilePhotoStepScreen()),
+    looks: stepLooks,
+  );
+  pictureScreen('step_area', (tester, look) async {
+    await openStep(tester, look, const OnboardingAreaScreen());
+    final row = find.byType(AreaRow).first;
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }, looks: stepLooks);
+  pictureScreen('step_communities', (tester, look) async {
+    await openStep(tester, look, const OnboardingCommunitiesScreen());
+    for (final name in ['Sunday Sketchers', 'Shuttle Buddies']) {
+      await tester.ensureVisible(find.text(name));
+      await tester.tap(find.text(name));
+    }
+    await tester.pumpAndSettle();
+  }, looks: stepLooks);
 }

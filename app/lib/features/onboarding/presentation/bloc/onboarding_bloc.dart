@@ -1,5 +1,4 @@
 import 'dart:async' show unawaited;
-import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +19,9 @@ import '../../domain/onboarding_steps.dart';
 import 'onboarding_event.dart';
 import 'onboarding_state.dart';
 
+const kBioNotSavedMessage =
+    "Your bio wasn't saved. You can add it in Edit profile.";
+
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   OnboardingBloc({
     required IdentityRepository identityRepository,
@@ -28,7 +30,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   }) : _identityRepository = identityRepository,
        _stepStore = stepStore,
        _uuid = uuid ?? const Uuid(),
-      super(const OnboardingState()) {
+       super(const OnboardingState()) {
     on<OnboardingUserAuthenticated>(_onUserAuthenticated);
     on<OnboardingUserSignedOut>((event, emit) {
       // Ends the in-flight GetMe of the signed-out user (see _loadMe).
@@ -38,7 +40,6 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _flagsLoaded = false;
       _profileCreated = false;
       _resumeSteps = const {};
-      pendingAvatar = null;
       emit(const OnboardingState());
     });
     // A burst (several FEATURE_DISABLED answers, repeated Retry taps) collapses
@@ -58,12 +59,14 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
           .where((entry) => entry.$1 == _session)
           .switchMap((entry) => mapper(entry.$2)),
     );
+    on<OnboardingBioChanged>(
+      (event, emit) => emit(state.copyWith(bio: event.bio)),
+    );
     on<OnboardingDisplayNameChanged>((event, emit) {
       emit(state.copyWith(displayName: event.displayName));
     });
     on<OnboardingProfileSubmitted>(_onProfileSubmitted);
     on<OnboardingPhotoStepFinished>((event, emit) async {
-      pendingAvatar = null;
       if (state.photoStepPending) emit(state.copyWith(photoStepPending: false));
       await _forgetStep(OnboardingStep.photo);
     });
@@ -120,7 +123,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// start (read before the first GetMe, applied by [_emitMe] once the flags
   /// say which of them still show).
   Set<OnboardingStep> _resumeSteps = const {};
-  Uint8List? pendingAvatar;
+
   String? _idempotencyKey;
   String? _uid;
   int _session = 0;
@@ -189,7 +192,6 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     if (_uid != event.user.uid) {
       _flagsLoaded = false;
       _profileCreated = false;
-      pendingAvatar = null;
       // A direct account switch (no sign-out between): the previous user's
       // failed refresh and sign-in-method state are not this user's.
       if (state.refreshFailed ||
@@ -357,7 +359,6 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     final media = response.enabledFeatures.contains(kFeatureMedia);
     final location = response.enabledFeatures.contains(kFeatureLocation);
     final communities = response.enabledFeatures.contains(kFeatureCommunities);
-    if (!media) pendingAvatar = null;
     // Steps remembered from a sign-up the app was closed in: only the ones
     // whose flag is still on show; the device forgets the others.
     final resume = afterCreate ? const <OnboardingStep>{} : _resumeSteps;
@@ -371,8 +372,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         resume.isNotEmpty &&
         (resumePhoto != resume.contains(OnboardingStep.photo) ||
             resumeArea != resume.contains(OnboardingStep.area) ||
-            resumeCommunities !=
-                resume.contains(OnboardingStep.communities))) {
+            resumeCommunities != resume.contains(OnboardingStep.communities))) {
       unawaited(
         _stepStore.write(uid, {
           if (resumePhoto) OnboardingStep.photo,
@@ -522,6 +522,30 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     emit(state.copyWith(handleSuggestions: handles));
   }
 
+  /// The profile exists now, so a bio that did not make it never holds the
+  /// steps up: the form says so and Edit profile has the field.
+  Future<identity.Profile> _saveBio(
+    identity.Profile created,
+    Emitter<OnboardingState> emit,
+    bool Function() stale,
+  ) async {
+    final bio = state.bio.trim();
+    if (bio.isEmpty) return created;
+    try {
+      return await _identityRepository.updateProfile(
+        idempotencyKey: _uuid.v4(),
+        bio: bio,
+      );
+    } on AppException {
+      if (!stale()) {
+        emit(
+          state.copyWith(error: const UnknownApiException(kBioNotSavedMessage)),
+        );
+      }
+      return created;
+    }
+  }
+
   Future<void> _onProfileSubmitted(
     OnboardingProfileSubmitted event,
     Emitter<OnboardingState> emit,
@@ -535,7 +559,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     bool stale() => emit.isDone || _session != session;
     emit(state.copyWith(isSubmitting: true, error: null));
     try {
-      final profile = await _identityRepository.createProfile(
+      var profile = await _identityRepository.createProfile(
         handle: state.handle,
         displayName: state.displayName.trim(),
         idempotencyKey: _idempotencyKey!,
@@ -544,6 +568,8 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _idempotencyKey = null;
       _profileCreated = true;
       await _rememberSteps(_uid);
+      if (stale()) return;
+      profile = await _saveBio(profile, emit, stale);
       if (stale()) return;
       await _loadMeAfterCreate(emit, profile, stale);
     } on HandleTakenException catch (e) {

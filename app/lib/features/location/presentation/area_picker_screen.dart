@@ -21,6 +21,7 @@ import '../domain/location_copy.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
 import 'widgets/area_picture.dart';
+import 'widgets/area_row.dart';
 
 /// `/area-picker` (a modal on the root navigator): full screen on a phone, a
 /// card in the middle from 600 dp. It pops the chosen [AreaRef], null when
@@ -251,7 +252,7 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget row(AreaRef area, String label) => _AreaRow(
+    Widget row(AreaRef area, String label) => AreaRow(
       label: label,
       plans: state.counts[area.id]?.label,
       chosen: state.chosen?.id == area.id,
@@ -280,89 +281,6 @@ class _Group extends StatelessWidget {
           row(city, locationAllOf(group.cityName)),
         for (final area in group.areas) row(area, area.name),
       ],
-    );
-  }
-}
-
-class _AreaRow extends StatelessWidget {
-  const _AreaRow({
-    required this.label,
-    required this.plans,
-    required this.chosen,
-    required this.onTap,
-  });
-
-  final String label;
-  final String? plans;
-  final bool chosen;
-  final VoidCallback onTap;
-
-  /// Two lines, also before the second is known: a number that arrives late
-  /// moves nothing.
-  static const double _height = 58;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      selected: chosen,
-      label: plans == null ? label : '$label, $plans',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Ink(
-        color: chosen ? colors.tealTint : null,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _height),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                spacing: AppSpacing.smd,
-                children: [
-                  Icon(
-                    Icons.place_outlined,
-                    size: AppIconSize.md,
-                    color: chosen ? colors.accentText : muted,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (plans case final plans?)
-                          Text(
-                            plans,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (chosen)
-                    Icon(
-                      Icons.check,
-                      size: AppIconSize.md,
-                      color: colors.accentText,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

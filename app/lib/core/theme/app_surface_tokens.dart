@@ -320,17 +320,6 @@ abstract final class AppStudioLayout {
   static const double phoneGap = 18;
 }
 
-/// The optional "Add a profile photo" step after sign-up (CreateProfile
-/// mock's 84 dp dashed circle). Colours come from the theme.
-abstract final class AppPhotoStepLayout {
-  static const double circle = 84;
-  static const double border = 1.5;
-  static const double dash = 6;
-  static const double dashGap = 4;
-  static const double fillAlpha = 0.08;
-  static const double cameraIcon = 26;
-}
-
 /// Article editor geometry (dzeroth-mobile, tablet and desktop Article
 /// mocks): the dashed cover drop, the display title and the toolbar pill.
 /// Colours come from the theme, shadows from [AppShadows].
@@ -448,60 +437,8 @@ abstract final class AppSettingsLayout {
   static const double titleSize = 15;
 }
 
-/// Splash, sign-in and sign-up geometry per screen size (dp), from the
-/// dzeroth-mobile, tablet and desktop Splash / SignIn / SignUp mocks. Colours
-/// come from the theme, gradients from [AppGradients].
+/// Splash, sign-in and sign-up geometry (dp).
 abstract final class AppAuthLayout {
-  // Teal rings: (diameter, alpha) from the inside out.
-  static const List<(double, double)> phoneRings = [
-    (112, .4),
-    (208, .24),
-    (320, .12),
-  ];
-  static const List<(double, double)> wideRings = [
-    (180, .4),
-    (300, .24),
-    (420, .12),
-    (600, .08),
-    (820, .05),
-  ];
-
-  /// Phone ring centre, from the top-right corner.
-  static const Offset phoneRingsFromTopEnd = Offset(60, 120);
-
-  /// Tablet ring centre, from the top-right corner.
-  static const Offset tabletRingsFromTopEnd = Offset(210, 260);
-
-  // Phone page.
-  static const double phonePaddingH = 24;
-  static const double phonePaddingTop = 12;
-  static const double phonePaddingBottom = 24;
-  static const double phoneDisplaySize = 40;
-  static const double phoneFieldGap = 12;
-  static const double phoneHeaderTop = 12;
-  static const double phoneFieldsTop = 16;
-
-  // Tablet page (one centred column).
-  static const double tabletPaddingH = 64;
-  static const double tabletPaddingV = 48;
-  static const double tabletFormWidth = 540;
-
-  // Desktop: the panel beside the form.
-  static const double desktopHeroPaddingV = 56;
-  static const double desktopFormPaddingH = 64;
-
-  /// The form panel's side padding on the even split (landscape tablets,
-  /// small laptops).
-  static const double splitFormPaddingH = 40;
-
-  static const double desktopFormWidth = 470;
-
-  /// Form headline on tablet and desktop.
-  static const double wideDisplaySize = 52;
-
-  // Shared form rhythm.
-  static const double eyebrowGap = 14;
-  static const double fieldsTop = 32;
   static const double fieldLabelGap = 6;
 
   /// The reserved request-error line above an auth submit button.
@@ -515,7 +452,6 @@ abstract final class AppAuthLayout {
   // Android, iOS and web launch screens draw it, so the hand-off from the
   // native splash to the first Flutter frame does not move or blink.
   static const double splashMark = 112;
-
   static const double splashWordmarkPhone = 18;
   static const double splashWordmarkWide = 22;
 
