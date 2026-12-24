@@ -86,7 +86,9 @@ void main() {
           'and its Delete confirm a D 280-400; Escape cancels', (tester) async {
         final rig = ListsTabletRig();
         await rig.pump(tester, width: w);
-        await tester.tap(find.byTooltip('Edit Books'));
+        await tester.tap(find.byTooltip('Options for Books'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit List'));
         await tester.pumpAndSettle();
         expect(find.text('Edit List'), findsOneWidget);
         final editor = openDialogRect(tester);

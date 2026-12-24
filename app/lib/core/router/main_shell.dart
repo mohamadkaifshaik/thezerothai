@@ -13,7 +13,9 @@ import '../../features/engagement/domain/bookmarks_feature_flag.dart';
 import '../../features/engagement/presentation/saved_copy.dart';
 import '../../features/communities/domain/communities_feature_flag.dart';
 import '../../features/lists/domain/lists_feature_flag.dart';
+import '../../features/lists/data/home_tabs_repository.dart';
 import '../../features/lists/presentation/widgets/discover_lists_card.dart';
+import '../../features/lists/presentation/widgets/home_tabs_card.dart';
 import '../../features/graph/presentation/graph_feature_flags.dart';
 import '../../features/graph/presentation/widgets/who_to_follow_card.dart';
 import '../../features/messages/domain/messages_list_detail.dart';
@@ -790,6 +792,7 @@ class MainShell extends StatelessWidget {
                     !ownPeople &&
                     !_isProfileHomeLocation(sidePaneLocation) &&
                     sidePaneLocation != AppRouter.searchRoute &&
+                    sidePaneLocation != AppRouter.listsPath &&
                     !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     sidePaneLocation != AppRouter.exploreTrendingPath)
                   WhatsHappeningCard(
@@ -827,15 +830,18 @@ class MainShell extends StatelessWidget {
                     !postPage &&
                     !otherProfile &&
                     sidePaneLocation != AppRouter.searchRoute &&
+                    sidePaneLocation != AppRouter.listsPath &&
                     !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard.beside(),
-                // The desktop Lists mock's "Discover new Lists", with `lists`
-                // and `list_follows` on (the shell checks both).
+                // Beside Lists the tabs of Home, then Lists to follow.
                 if (isFeatureEnabled(context, kFeatureLists) &&
-                    isFeatureEnabled(context, kFeatureListFollows) &&
-                    sidePaneLocation == AppRouter.listsPath)
-                  const DiscoverListsCard(),
+                    sidePaneLocation == AppRouter.listsPath &&
+                    context.read<HomeTabsRepository?>() != null) ...[
+                  const HomeTabsCard(),
+                  if (isFeatureEnabled(context, kFeatureListFollows))
+                    const DiscoverListsCard(),
+                ],
               ],
               links: sideLinks,
             ),
@@ -910,6 +916,7 @@ bool _tabletSideColumn(String location) =>
     _showsNextPlans(location) ||
     location == AppRouter.explorePath ||
     location == AppRouter.searchRoute ||
+    location == AppRouter.listsPath ||
     location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);

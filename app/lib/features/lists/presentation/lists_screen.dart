@@ -1,27 +1,25 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
-import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
-import '../../../shared/widgets/primitives/layout/app_list_row.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import 'widgets/list_row_skeleton.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../communities/data/communities_repository.dart';
-import '../../communities/domain/communities_feature_flag.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../data/home_tabs_repository.dart';
 import '../data/lists_repository.dart';
 import '../domain/home_tab_entry.dart';
@@ -30,15 +28,17 @@ import 'bloc/list_feed_cubit.dart';
 import 'bloc/list_feed_state.dart';
 import 'bloc/lists_cubit.dart';
 import 'bloc/lists_state.dart';
+import 'lists_error_messages.dart';
+import 'widgets/home_tabs_card.dart';
 import 'widgets/list_editor_sheet.dart';
+import 'widgets/list_follow_button.dart';
 import 'widgets/list_row.dart';
+import 'widgets/list_row_skeleton.dart';
 import 'widgets/lists_page_chrome.dart';
-import 'widgets/lists_phone.dart';
-import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
-/// The phone Lists directory combines Home tab management and list browsing.
-/// Wide layouts show pinned Lists and link to the separate Manage pinned page.
-/// Discovery and followed Lists are gated by `list_follows`.
+/// `/lists`: the Home tabs (beside the page where there is a side column), the
+/// viewer's own Lists and, with `list_follows`, the ones they follow with the
+/// way to Discover.
 class ListsScreen extends StatefulWidget {
   const ListsScreen({super.key});
 
@@ -56,36 +56,26 @@ class _ListsScreenState extends State<ListsScreen> {
 
   ListFeedCubit _followedCubit() => _followed ??= ListFeedCubit(
     repository: _repository,
-    unfollowedLeavesFeed: true,
     fetch: (token) => _repository.listFollowedLists(
       pageSize: kListFollowsPageSize,
       pageToken: token,
     ),
   )..load();
 
-  Future<void> _openList(String listId, {bool refreshOwn = false}) async {
-    await context.push(AppRouter.listPath(listId));
-    // The viewer may have followed or unfollowed it over there.
-    if (!mounted) return;
-    _followed?.load();
-    if (refreshOwn && _cubit.state.lists.any((list) => list.listId == listId)) {
-      await _cubit.load(showLoading: false);
-    }
-  }
-
   @override
   void dispose() {
-    _cubit.close();
-    _followed?.close();
+    unawaited(_cubit.close());
+    unawaited(_followed?.close());
     super.dispose();
   }
 
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRouter.homePath);
-    }
+  void _back() =>
+      context.canPop() ? context.pop() : context.go(AppRouter.homePath);
+
+  /// Opens [path]; what the viewer follows may have changed over there.
+  Future<void> _open(String path) async {
+    await context.push(path);
+    if (mounted) unawaited(_followed?.load());
   }
 
   Future<void> _openEditor([pb.ListInfo? existing]) async {
@@ -103,82 +93,76 @@ class _ListsScreenState extends State<ListsScreen> {
     }
   }
 
+  Future<void> _togglePin(pb.ListInfo list) async {
+    Future<AppException?> change() async {
+      try {
+        await (_tabs.isPinned(HomeTabKind.list, list.listId)
+            ? _tabs.unpin(HomeTabKind.list, list.listId)
+            : _tabs.pin(HomeTabKind.list, list.listId, title: list.name));
+        return null;
+      } on AppException catch (error) {
+        return error;
+      }
+    }
+
+    await reportHomeTabsChange(context, change());
+  }
+
+  Future<void> _toggleFollow(String listId) async {
+    final error = await _followedCubit().toggleFollow(listId);
+    if (error != null && mounted) {
+      showAppSnack(context, listsErrorMessage(error));
+    }
+  }
+
+  Future<void> _refresh() =>
+      Future.wait([_cubit.load(showLoading: false), ?_followed?.load()]);
+
   @override
   Widget build(BuildContext context) {
     final followsOn = isFeatureEnabled(context, kFeatureListFollows);
-    final phone = isListsPhone(context);
-    final communities = phone && isFeatureEnabled(context, kFeatureCommunities)
-        ? context.read<CommunitiesRepository?>()
-        : null;
     return Scaffold(
       body: SafeArea(
-        bottom: phone,
+        bottom: false,
         child: AppMainColumn(
           child: BlocBuilder<ListsCubit, ListsState>(
             bloc: _cubit,
             builder: (context, state) {
               final canCreate =
                   state.status == ListsStatus.ready && !state.atCap;
-              final createTooltip = state.atCap
-                  ? 'You have $kMaxListsPerUser Lists, the most allowed. Delete one to create another.'
-                  : 'Create a new List';
-              final handle = state.lists.firstOrNull?.owner.handle;
               return Column(
                 children: [
-                  if (phone)
-                    AppBackHeader(
-                      title: 'Lists',
-                      onBack: _back,
-                      actions: [
-                        if (followsOn)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              end: AppSpacing.sm,
-                            ),
-                            child: AppRoundAction(
-                              icon: DzIcons.search,
-                              tooltip: 'Discover lists',
-                              onPressed: () async {
-                                await context.push(AppRouter.discoverListsPath);
-                                if (mounted) _followed?.load();
-                              },
-                            ),
+                  AppBackHeader(
+                    title: 'Lists',
+                    onBack: _back,
+                    showBack: isListsPhone(context),
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.sm,
+                        ),
+                        child: Tooltip(
+                          message: state.atCap
+                              ? 'You have $kMaxListsPerUser Lists, the most '
+                                    'allowed. Delete one to create another.'
+                              : 'Create a new List',
+                          child: AppPillButton(
+                            label: 'New List',
+                            // Large text needs the room.
+                            icon:
+                                MediaQuery.textScalerOf(context).scale(1) > 1.3
+                                ? null
+                                : Icons.add,
+                            compact: true,
+                            onPressed: canCreate
+                                ? () => unawaited(_openEditor())
+                                : null,
                           ),
-                      ],
-                    )
-                  else
-                    AppBackHeader(
-                      title: 'Lists',
-                      onBack: _back,
-                      actions: [
-                        if (state.status == ListsStatus.ready)
-                          ListsRaisedIconButton(
-                            tooltip: createTooltip,
-                            icon: Icons.playlist_add,
-                            onPressed: canCreate ? _openEditor : null,
-                          ),
-                      ],
-                      showBack: false,
-                      subtitle: handle == null || handle.isEmpty
-                          ? null
-                          : '@$handle',
-                    ),
-                  Expanded(
-                    child: phone && state.status == ListsStatus.ready
-                        ? ListsPhoneDirectory(
-                            lists: state.lists,
-                            communities: communities,
-                            onRefresh: () => _cubit.load(showLoading: false),
-                            onOpenList: (id) => _openList(id, refreshOwn: true),
-                            onEditList: _openEditor,
-                            createTooltip: createTooltip,
-                            onCreate: canCreate ? _openEditor : null,
-                            footer: followsOn
-                                ? _followSlivers(phone: true)
-                                : const [],
-                          )
-                        : _body(context, state, followsOn),
+                        ),
+                      ),
+                    ],
                   ),
+                  Expanded(child: _body(context, state, followsOn)),
                 ],
               );
             },
@@ -189,212 +173,204 @@ class _ListsScreenState extends State<ListsScreen> {
   }
 
   Widget _body(BuildContext context, ListsState state, bool followsOn) {
-    final onCreate = state.status == ListsStatus.ready && !state.atCap
-        ? () => unawaited(_openEditor())
-        : null;
     switch (state.status) {
       case ListsStatus.loading:
         return const ListRowSkeleton();
       case ListsStatus.error:
         final error = state.error;
-        if (error is FeatureDisabledException) {
-          return const Center(
-            child: SingleChildScrollView(
-              child: AppEmptyView(
-                icon: Icons.list_alt_outlined,
-                title: "Lists aren't available right now",
-                subtitle: 'Please try again in a little while.',
-              ),
-            ),
-          );
-        }
         return Center(
           child: SingleChildScrollView(
-            child: AppErrorView(
-              error: error ?? const UnknownApiException('Failed to load'),
-              onRetry: _cubit.load,
-            ),
+            child: error is FeatureDisabledException
+                ? const AppEmptyView(
+                    icon: Icons.list_alt_outlined,
+                    title: "Lists aren't available right now",
+                    subtitle: 'Please try again in a little while.',
+                  )
+                : AppErrorView(
+                    error: error ?? const UnknownApiException('Failed to load'),
+                    onRetry: _cubit.load,
+                  ),
           ),
         );
       case ListsStatus.ready:
         final lists = state.lists;
-        return StreamBuilder<List<HomeTabEntry>>(
-          initialData: _tabs.tabs,
-          stream: _tabs.changes,
-          builder: (context, tabs) {
-            final pinned = _pinned(lists, tabs.data ?? const []);
-            final pinnedIds = {for (final l in pinned) l.listId};
-            final rest = [
-              for (final l in lists)
-                if (!pinnedIds.contains(l.listId)) l,
-            ];
-            Widget row(pb.ListInfo list) => ListRow(
-              key: ValueKey(list.listId),
-              list: list,
-              among: ListRowAmong.yours,
-              onTap: () => context.push(AppRouter.listPath(list.listId)),
-              onEdit: lists.any((l) => l.listId == list.listId)
-                  ? () => _openEditor(list)
-                  : null,
-            );
-            return RefreshIndicator(
-              onRefresh: _cubit.load,
-              child: ScrollPrefetchListener(
-                enabled: followsOn,
-                onPrefetch: () {
-                  final followed = _followedCubit();
-                  if (followed.state.hasMore &&
-                      !followed.state.loadingMore &&
-                      !followed.state.loadMoreFailed) {
-                    followed.loadMore();
-                  }
-                },
-                child: CustomScrollView(
-                  slivers: [
-                    if (pinned.isNotEmpty) ...[
-                      const SliverToBoxAdapter(
-                        child: ListsSectionHeader(title: 'Pinned'),
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: ScrollPrefetchListener(
+            enabled: followsOn,
+            onPrefetch: () {
+              final followed = _followedCubit();
+              if (followed.state.hasMore &&
+                  !followed.state.loadingMore &&
+                  !followed.state.loadMoreFailed) {
+                unawaited(followed.loadMore());
+              }
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (!shellSideColumnBeside(context))
+                  const SliverToBoxAdapter(
+                    child: HomeTabsCard(
+                      margin: EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.smd,
+                        AppSpacing.md,
+                        AppSpacing.sm,
                       ),
-                      SliverList.builder(
-                        itemCount: pinned.length,
-                        itemBuilder: (context, i) => row(pinned[i]),
-                      ),
-                    ],
-                    if (lists.isEmpty)
-                      // A box, not SliverFillRemaining: the empty view sizes
-                      // itself with a LayoutBuilder (no intrinsic height).
-                      SliverToBoxAdapter(child: _EmptyLists(onCreate: onCreate))
-                    else if (rest.isNotEmpty) ...[
-                      const SliverToBoxAdapter(
-                        child: ListsSectionHeader(title: 'Your Lists'),
-                      ),
-                      SliverList.builder(
-                        itemCount: rest.length,
-                        itemBuilder: (context, i) => row(rest[i]),
-                      ),
-                    ],
-                    if (followsOn) ..._followSlivers(),
-                    const ShellBottomInsetSliver(),
-                  ],
+                    ),
+                  ),
+                const SliverToBoxAdapter(
+                  child: AppSectionHeader(title: 'Your Lists'),
                 ),
-              ),
-            );
-          },
+                if (lists.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: AppEmptyView(
+                        icon: Icons.list_alt_outlined,
+                        title: 'No Lists yet',
+                        subtitle:
+                            'Put people together in a List and read their '
+                            'posts on their own.',
+                        action: AppPillButton(
+                          label: 'Make your first List',
+                          compact: true,
+                          onPressed: () => unawaited(_openEditor()),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SliverList.builder(
+                    itemCount: lists.length,
+                    itemBuilder: (context, i) => _ownRow(lists[i]),
+                  ),
+                if (followsOn) _followedSection(),
+                const ShellBottomInsetSliver(),
+              ],
+            ),
+          ),
         );
     }
   }
 
-  /// "Discover lists" and "Lists you follow" (the `list_follows` flag is on).
-  List<Widget> _followSlivers({bool phone = false}) {
-    return [
-      if (!phone)
-        SliverToBoxAdapter(
-          child: _DiscoverEntry(
-            onTap: () => context.push(AppRouter.discoverListsPath),
-          ),
-        ),
-      BlocBuilder<ListFeedCubit, ListFeedState>(
-        bloc: _followedCubit(),
-        builder: (context, followed) {
-          // Loading, failed or empty: no section (and no error on the page).
-          if (followed.status != ListFeedStatus.ready ||
-              followed.lists.isEmpty) {
-            return const SliverToBoxAdapter(child: SizedBox.shrink());
-          }
-          return SliverMainAxisGroup(
-            slivers: [
-              const SliverToBoxAdapter(
-                child: ListsSectionHeader(title: 'Lists you follow'),
-              ),
-              SliverList.builder(
-                itemCount: followed.lists.length,
-                itemBuilder: (context, i) {
-                  final list = followed.lists[i];
-                  return ListRow(
-                    key: ValueKey('followed-${list.listId}'),
-                    list: list,
-                    among: ListRowAmong.everyones,
-                    followers: true,
-                    onTap: () => _openList(list.listId),
-                  );
-                },
-              ),
-              if (followed.hasMore || followed.loadMoreFailed)
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: AppPillButton(
-                      label: followed.loadMoreFailed
-                          ? "Couldn't load more. Retry"
-                          : 'Show more',
-                      variant: AppButtonVariant.text,
-                      onPressed: followed.loadingMore
-                          ? null
-                          : _followedCubit().loadMore,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ];
-  }
-
-  /// The List tabs of Home, in their order, as the Lists this page knows:
-  /// the viewer's own, else a header seen this session. A tab with neither
-  /// is left out.
-  List<pb.ListInfo> _pinned(List<pb.ListInfo> own, List<HomeTabEntry> tabs) => [
-    for (final tab in tabs)
-      if (tab.kind == HomeTabKind.list)
-        ?(own.where((l) => l.listId == tab.id).firstOrNull ??
-            _repository.header(tab.id)),
-  ];
-}
-
-/// No Lists of your own: the app's empty state (icon, title, the one
-/// sentence) with the way to make one, instead of a lone grey sentence.
-class _EmptyLists extends StatelessWidget {
-  const _EmptyLists({this.onCreate});
-
-  /// Opens the List editor; null while loading or at the cap.
-  final VoidCallback? onCreate;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.lg),
-    child: AppEmptyView(
-      icon: Icons.list_alt_outlined,
-      title: 'No Lists yet',
-      subtitle:
-          "You haven't created any Lists yet. Make one to follow a group of "
-          'people in its own timeline.',
-      action: onCreate == null
-          ? null
-          : AppPillButton(
-              label: 'New List',
-              compact: true,
-              onPressed: onCreate,
+  Widget _ownRow(pb.ListInfo list) => ListRow(
+    key: ValueKey(list.listId),
+    list: list,
+    among: ListRowAmong.yours,
+    onTap: () => unawaited(_open(AppRouter.listPath(list.listId))),
+    menu: PopupMenuButton<VoidCallback>(
+      tooltip: 'Options for ${list.name}',
+      icon: const Icon(Icons.more_horiz),
+      onSelected: (choice) => choice(),
+      itemBuilder: (_) {
+        final pinned = _tabs.isPinned(HomeTabKind.list, list.listId);
+        return [
+          PopupMenuItem(
+            value: () =>
+                unawaited(context.push(AppRouter.listMembersPath(list.listId))),
+            child: const AppMenuItemRow(
+              icon: Icons.people_outline,
+              label: 'People on this List',
             ),
+          ),
+          if (pinned || !_tabs.isFull && !_tabs.writeUnavailable)
+            PopupMenuItem(
+              value: () => unawaited(_togglePin(list)),
+              child: AppMenuItemRow(
+                icon: Icons.push_pin_outlined,
+                label: pinned ? 'Unpin from Home' : 'Pin to Home',
+              ),
+            ),
+          PopupMenuItem(
+            value: () => unawaited(_openEditor(list)),
+            child: const AppMenuItemRow(
+              icon: Icons.edit_outlined,
+              label: 'Edit List',
+            ),
+          ),
+        ];
+      },
     ),
   );
-}
 
-/// The Lists page's way to `/lists/discover`.
-class _DiscoverEntry extends StatelessWidget {
-  const _DiscoverEntry({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => AppListRow(
-    title: 'Discover lists',
-    subtitle: 'Public Lists, most followed first',
-    semanticsLabel: 'Discover lists',
-    leading: const AppTileIcon(icon: Icons.explore_outlined),
-    trailing: Icon(
-      Icons.chevron_right,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-    onTap: onTap,
+  /// "Lists you follow" with the way to Discover. A row the viewer unfollows
+  /// stays, with Follow, until the page is read again.
+  Widget _followedSection() => BlocBuilder<ListFeedCubit, ListFeedState>(
+    bloc: _followedCubit(),
+    builder: (context, followed) {
+      final lists = followed.lists;
+      return SliverMainAxisGroup(
+        slivers: [
+          const SliverToBoxAdapter(child: Divider(height: AppSpacing.md)),
+          SliverToBoxAdapter(
+            child: AppSectionHeader(
+              title: 'Lists you follow',
+              actionLabel: 'Discover',
+              onAction: () => unawaited(_open(AppRouter.discoverListsPath)),
+            ),
+          ),
+          if (followed.status == ListFeedStatus.error)
+            SliverToBoxAdapter(
+              child: Center(
+                child: AppPillButton(
+                  label: "Couldn't load these. Retry",
+                  variant: AppButtonVariant.text,
+                  onPressed: _followedCubit().load,
+                ),
+              ),
+            ),
+          if (followed.status == ListFeedStatus.ready && lists.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Text(
+                  'Follow a List and it is kept here.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          SliverList.builder(
+            itemCount: lists.length,
+            itemBuilder: (context, i) {
+              final list = lists[i];
+              return ListRow(
+                key: ValueKey('followed-${list.listId}'),
+                list: list,
+                among: ListRowAmong.everyones,
+                followers: true,
+                onTap: () => unawaited(_open(AppRouter.listPath(list.listId))),
+                action: ListFollowButton(
+                  listName: list.name,
+                  following: list.followedByViewer,
+                  busy: followed.busyIds.contains(list.listId),
+                  onToggle: () => unawaited(_toggleFollow(list.listId)),
+                ),
+              );
+            },
+          ),
+          if (followed.hasMore || followed.loadMoreFailed)
+            SliverToBoxAdapter(
+              child: Center(
+                child: AppPillButton(
+                  label: followed.loadMoreFailed
+                      ? "Couldn't load more. Retry"
+                      : 'Show more',
+                  variant: AppButtonVariant.text,
+                  onPressed: followed.loadingMore
+                      ? null
+                      : _followedCubit().loadMore,
+                ),
+              ),
+            ),
+        ],
+      );
+    },
   );
 }

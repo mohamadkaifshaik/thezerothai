@@ -8,6 +8,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/plans_session.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -27,6 +28,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fixtures/beacons_fixtures.dart';
+import '../../../support/fakes/lists_pinned_stub.dart';
 import '../../../support/fakes/fake_beacons_server.dart';
 import '../../../support/fakes/fake_search_repository.dart';
 import '../../../support/rigs/search_field_rig.dart';
@@ -172,6 +174,7 @@ void main() {
             RepositoryProvider<BeaconsRepository>.value(value: beacons),
             RepositoryProvider<PlansSession>.value(value: session),
             RepositoryProvider<ListsRepository>.value(value: lists),
+            RepositoryProvider<HomeTabsRepository>.value(value: noPinnedTabs()),
           ],
           child: MaterialApp.router(
             theme: buildAppTheme(brightness: brightness),
@@ -251,6 +254,9 @@ void main() {
         );
         expect(find.text('Follow'), findsOneWidget);
         expect(find.text('See all'), findsOneWidget);
+        // Under the tabs of Home, and nothing else beside them.
+        expect(find.text('Tabs on your Home'), findsOneWidget);
+        expect(find.text('Who to follow'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

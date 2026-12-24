@@ -143,12 +143,14 @@ class ListsRepository {
     required String name,
     String description = '',
     bool? isPrivate,
+    pb.ListTopic topic = pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
   }) async {
     final epoch = _epoch.value;
     final request = pb.CreateListRequest(
       idempotencyKey: idempotencyKey,
       name: name,
       description: description,
+      topic: topic,
     );
     if (isPrivate != null) request.isPrivate = isPrivate;
     final r = await _call(() => _apiClient.lists.createList(request));
@@ -164,6 +166,7 @@ class ListsRepository {
     String? name,
     String? description,
     bool? isPrivate,
+    pb.ListTopic? topic,
   }) async {
     final epoch = _epoch.value;
     final request = pb.UpdateListRequest(
@@ -173,6 +176,7 @@ class ListsRepository {
     if (name != null) request.name = name;
     if (description != null) request.description = description;
     if (isPrivate != null) request.isPrivate = isPrivate;
+    if (topic != null) request.topic = topic;
     final r = await _call(() => _apiClient.lists.updateList(request));
     return _seen(r.list, epoch);
   }
@@ -367,15 +371,21 @@ class ListsRepository {
     return ListsPage(lists: r.lists.toList(), nextPageToken: r.nextPageToken);
   }
 
-  /// Public Lists, most followed first.
+  /// Public Lists, most followed first; only those of [topic] when one is
+  /// given (a page may then be short while its token goes on).
   Future<ListsPage> discoverLists({
+    pb.ListTopic topic = pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
     int pageSize = kListFollowsPageSize,
     String pageToken = '',
   }) async {
     final epoch = _epoch.value;
     final r = await _followCall(
       () => _apiClient.lists.discoverLists(
-        pb.DiscoverListsRequest(pageSize: pageSize, pageToken: pageToken),
+        pb.DiscoverListsRequest(
+          pageSize: pageSize,
+          pageToken: pageToken,
+          topic: topic,
+        ),
       ),
     );
     for (final l in r.lists) {

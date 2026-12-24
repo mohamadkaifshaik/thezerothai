@@ -18,6 +18,7 @@ import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
+import 'package:dzeroth/features/lists/presentation/discover_lists_screen.dart';
 import 'package:dzeroth/features/lists/presentation/list_detail_screen.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
 import 'package:dzeroth/features/lists/presentation/lists_screen.dart';
@@ -143,6 +144,13 @@ class FakeListsServer {
   /// The public Lists of [kRigOwnerId]; null for two plain ones.
   List<pb.ListInfo>? theirs;
 
+  /// The viewer's own Lists instead of the plain ones.
+  List<pb.ListInfo>? own;
+
+  /// What the viewer follows, and what Discover shows.
+  List<pb.ListInfo> followed = [];
+  List<pb.ListInfo> popular = [];
+
   /// Non-null: asking for them fails with it.
   Object? theirsError;
 
@@ -190,7 +198,7 @@ class FakeListsServer {
           displayName: 'Alice A',
         );
         return pb.ListUserListsResponse(
-          lists: [if (viewerOwnsList) header, _other('78', 'Books', me)],
+          lists: own ?? [if (viewerOwnsList) header, _other('78', 'Books', me)],
         );
       }
       final olivia = common.AuthorSnapshot(
@@ -204,6 +212,12 @@ class FakeListsServer {
             theirs ??
             [_other('79', 'Chess', olivia), _other('80', 'Runners', olivia)],
       );
+    }
+    if (input is pb.ListFollowedListsRequest) {
+      return pb.ListFollowedListsResponse(lists: followed);
+    }
+    if (input is pb.DiscoverListsRequest) {
+      return pb.DiscoverListsResponse(lists: popular);
     }
     if (input is pb.GetListRequest) {
       return pb.GetListResponse(list: header);
@@ -243,7 +257,7 @@ class FakeListsServer {
 
 /// The real `MainShell` in a real `ShellRoute` around the real Lists pages
 /// (`ListsScreen`, `ListDetailScreen`, `ListMembersScreen`,
-/// `ManagePinnedScreen`, `UserListsScreen`) over a [FakeListsServer], with
+/// `DiscoverListsScreen`, `UserListsScreen`) over a [FakeListsServer], with
 /// the shared cubits of the shell side column over fakes. `/home`,
 /// `/profile/:handle` and `/u/:userId` are stubs, so a test can push a Lists
 /// page over another page as the app does.
@@ -352,6 +366,10 @@ class ListsTabletRig {
             GoRoute(
               path: AppRouter.listsPath,
               builder: (context, state) => const ListsScreen(),
+            ),
+            GoRoute(
+              path: AppRouter.discoverListsPath,
+              builder: (context, state) => const DiscoverListsScreen(),
             ),
             GoRoute(
               path: '/lists/:id',

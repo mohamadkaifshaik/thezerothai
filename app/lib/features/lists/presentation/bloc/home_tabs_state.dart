@@ -9,7 +9,7 @@ const kFollowingTabKey = 'following';
 const kUnnamedListTabLabel = 'List';
 const kUnnamedCommunityTabLabel = 'Community';
 
-/// What the Home tab bar and "Manage pinned" show.
+/// What the Home tab bar and "Tabs on your Home" show.
 @immutable
 class HomeTabsState {
   const HomeTabsState({

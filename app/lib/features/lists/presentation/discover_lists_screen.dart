@@ -1,45 +1,46 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../gen/dzeroth/lists/v1/lists.pb.dart' show ListTopic;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import 'widgets/list_row_skeleton.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../../gen/dzeroth/lists/v1/lists.pb.dart' show ListInfo;
+import '../../search/domain/search_feature_flags.dart';
+import '../../search/domain/search_query.dart';
+import '../../search/presentation/widgets/search/search_directory_tabs.dart';
 import '../data/lists_repository.dart';
 import '../domain/list_follow_rules.dart';
+import '../domain/list_look.dart';
 import '../domain/lists_feature_flag.dart';
 import 'bloc/list_feed_cubit.dart';
 import 'bloc/list_feed_state.dart';
 import 'lists_error_messages.dart';
 import 'widgets/list_follow_button.dart';
 import 'widgets/list_row.dart';
+import 'widgets/list_row_skeleton.dart';
 import 'widgets/lists_page_chrome.dart';
-import '../../../core/session/user_ids.dart';
 
-/// `/lists/discover`: public Lists to follow, most followed first.
-///
-/// - Behind `lists` and `list_follows` (the router redirects Home otherwise).
-/// - 1 `DiscoverLists` per page of 20, paged on scroll by `next_page_token`
-///   (a failed page shows "Couldn't load more. Retry").
-/// - Each row shows the owner, the member and follower counts and a Follow /
-///   Following toggle (not on the viewer's own List); a row opens the List.
-///   Follow errors (the 100-follow limit, a List that is gone) show a
-///   snackbar; a List that is gone also leaves the page.
-/// - Mock gap: no mock draws this page; it reuses the Lists page rows, header
-///   and section look at every width.
+const _debounce = Duration(milliseconds: 300);
+
+/// `/lists/discover`: public Lists to follow, the most followed first, of
+/// every topic ("Popular") or of one. With `search_lists` a search box finds a
+/// List by its name.
 class DiscoverListsScreen extends StatefulWidget {
   const DiscoverListsScreen({super.key});
 
@@ -52,64 +53,42 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   late final ListFeedCubit _cubit = ListFeedCubit(
     repository: _repository,
     fetch: (token) => _repository.discoverLists(
+      topic: _topic,
       pageSize: kListFollowsPageSize,
       pageToken: token,
     ),
   )..load();
+  ListTopic _topic = ListTopic.LIST_TOPIC_UNSPECIFIED;
+
+  /// What is searched for; empty shows the topics.
+  String _query = '';
+  Timer? _typing;
 
   @override
   void dispose() {
-    _cubit.close();
-    _search.dispose();
+    _typing?.cancel();
+    unawaited(_cubit.close());
     super.dispose();
   }
 
-  final TextEditingController _search = TextEditingController();
-  String _query = '';
-
-  /// The query as typed, trimmed and lower-cased; empty shows every List.
-  void _onQuery(String text) => setState(() => _query = text.trim());
-
-  /// Client-side filter over the Lists loaded so far: there is no List
-  /// search RPC (the Lists service has Discover, not search), so Lists on
-  /// pages not yet loaded are matched as the next pages arrive.
-  List<ListInfo> _filter(List<ListInfo> all) {
-    final q = _query.toLowerCase();
-    if (q.isEmpty) return all;
-    return [
-      for (final l in all)
-        if (l.name.toLowerCase().contains(q) ||
-            l.description.toLowerCase().contains(q) ||
-            l.owner.handle.toLowerCase().contains(q) ||
-            l.owner.displayName.toLowerCase().contains(q))
-          l,
-    ];
-  }
-
-  Widget _searchField(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: AppSearchBox(
-        key: const ValueKey('discover-lists-search'),
-        controller: _search,
-        hint: 'Search Lists',
-        onChanged: _onQuery,
-      ),
-    );
-  }
-
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
+  void _onQuery(String text) {
+    _typing?.cancel();
+    final query = text.trim();
+    if (query.isEmpty) {
+      setState(() => _query = '');
     } else {
-      context.go(AppRouter.listsPath);
+      _typing = Timer(_debounce, () => setState(() => _query = query));
     }
   }
+
+  void _choose(ListTopic topic) {
+    if (topic == _topic) return;
+    setState(() => _topic = topic);
+    unawaited(_cubit.load());
+  }
+
+  void _back() =>
+      context.canPop() ? context.pop() : context.go(AppRouter.listsPath);
 
   Future<void> _toggle(String listId) async {
     final error = await _cubit.toggleFollow(listId);
@@ -123,34 +102,49 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
     final viewerUserId = context.select(
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
-    final phone = isListsPhone(context);
+    final searchable = isFeatureEnabled(context, kFeatureSearchLists);
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: AppMainColumn(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppBackHeader(
                 title: 'Discover Lists',
                 onBack: _back,
-                showBack: phone,
+                showBack: isListsPhone(context),
               ),
-              Expanded(
-                child: BlocBuilder<ListFeedCubit, ListFeedState>(
-                  bloc: _cubit,
-                  builder: (context, state) {
-                    final searchable =
-                        state.status == ListFeedStatus.ready &&
-                        (state.lists.isNotEmpty || _query.isNotEmpty);
-                    return Column(
-                      children: [
-                        if (searchable) _searchField(context),
-                        Expanded(child: _body(context, state, viewerUserId)),
-                      ],
-                    );
-                  },
+              if (searchable)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: AppSearchBox(
+                    key: const ValueKey('discover-lists-search'),
+                    hint: 'Search Lists',
+                    onChanged: _onQuery,
+                  ),
                 ),
-              ),
+              if (_query.isEmpty) ...[
+                _Topics(chosen: _topic, onChosen: _choose),
+                Expanded(
+                  child: BlocBuilder<ListFeedCubit, ListFeedState>(
+                    bloc: _cubit,
+                    builder: (context, state) => _body(state, viewerUserId),
+                  ),
+                ),
+              ] else
+                Expanded(
+                  child: SearchListsBody(
+                    key: ValueKey(_query),
+                    query: SearchQuery.parse(_query).directoryQuery,
+                    followsEnabled: true,
+                  ),
+                ),
             ],
           ),
         ),
@@ -158,52 +152,41 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
     );
   }
 
-  Widget _body(BuildContext context, ListFeedState state, String? viewer) {
+  Widget _body(ListFeedState state, String? viewer) {
     switch (state.status) {
       case ListFeedStatus.loading:
         return const ListRowSkeleton();
       case ListFeedStatus.error:
         final error = state.error;
-        if (error is FeatureDisabledException) {
-          return const Center(
-            child: SingleChildScrollView(
-              child: AppEmptyView(
-                icon: Icons.explore_outlined,
-                title: "Discover isn't available right now",
-                subtitle: 'Please try again in a little while.',
-              ),
-            ),
-          );
-        }
         return Center(
           child: SingleChildScrollView(
-            child: AppErrorView(
-              error: error ?? const UnknownApiException('Failed to load'),
-              onRetry: _cubit.load,
-            ),
+            child: error is FeatureDisabledException
+                ? const AppEmptyView(
+                    icon: Icons.explore_outlined,
+                    title: "Discover isn't available right now",
+                    subtitle: 'Please try again in a little while.',
+                  )
+                : AppErrorView(
+                    error: error ?? const UnknownApiException('Failed to load'),
+                    onRetry: _cubit.load,
+                  ),
           ),
         );
       case ListFeedStatus.ready:
-        if (state.lists.isEmpty) {
-          return const Center(
+        final lists = state.lists;
+        final more = state.hasMore || state.loadMoreFailed;
+        if (lists.isEmpty && !more) {
+          final all = _topic == ListTopic.LIST_TOPIC_UNSPECIFIED;
+          return Center(
             child: SingleChildScrollView(
               child: AppEmptyView(
                 icon: Icons.explore_outlined,
-                title: 'No Lists to discover yet',
-                subtitle: 'Public Lists that people follow will show up here.',
-              ),
-            ),
-          );
-        }
-        final shown = _filter(state.lists);
-        final tail = state.hasMore || state.loadMoreFailed ? 1 : 0;
-        if (shown.isEmpty && tail == 0) {
-          return const Center(
-            child: SingleChildScrollView(
-              child: AppEmptyView(
-                icon: Icons.search_off,
-                title: 'No Lists match your search',
-                subtitle: 'Try a different word.',
+                title: all
+                    ? 'No Lists to discover yet'
+                    : 'No Lists about ${listTopicLabel(_topic)} yet',
+                subtitle: all
+                    ? 'Public Lists that people follow will show up here.'
+                    : 'Make one of your own public and give it this topic.',
               ),
             ),
           );
@@ -217,18 +200,10 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             child: CustomScrollView(
               slivers: [
                 SliverList.builder(
-                  itemCount: shown.length + tail,
+                  itemCount: lists.length + (more ? 1 : 0),
                   itemBuilder: (context, i) {
-                    if (i >= shown.length) return _tail(context, state);
-                    final list = shown[i];
-                    final follow = canFollowList(list, viewer)
-                        ? ListFollowButton(
-                            listName: list.name,
-                            following: list.followedByViewer,
-                            busy: state.busyIds.contains(list.listId),
-                            onToggle: () => _toggle(list.listId),
-                          )
-                        : null;
+                    if (i >= lists.length) return _tail(state);
+                    final list = lists[i];
                     return ListRow(
                       key: ValueKey(list.listId),
                       list: list,
@@ -236,7 +211,14 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
                       followers: true,
                       onTap: () =>
                           context.push(AppRouter.listPath(list.listId)),
-                      action: follow,
+                      action: canFollowList(list, viewer)
+                          ? ListFollowButton(
+                              listName: list.name,
+                              following: list.followedByViewer,
+                              busy: state.busyIds.contains(list.listId),
+                              onToggle: () => _toggle(list.listId),
+                            )
+                          : null,
                     );
                   },
                 ),
@@ -250,7 +232,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
 
   /// The end of the page: a spinner that asks for the next page when it is
   /// built, or Retry after a failed one.
-  Widget _tail(BuildContext context, ListFeedState state) {
+  Widget _tail(ListFeedState state) {
     if (state.loadMoreFailed) {
       return Center(
         child: AppPillButton(
@@ -265,4 +247,36 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
     });
     return const AppLoadMoreFooter.loading();
   }
+}
+
+/// "Popular" and the topics, one of them chosen, in a row that scrolls.
+class _Topics extends StatelessWidget {
+  const _Topics({required this.chosen, required this.onChosen});
+
+  final ListTopic chosen;
+  final ValueChanged<ListTopic> onChosen;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.xs,
+    ),
+    child: Row(
+      spacing: AppSpacing.sm,
+      children: [
+        for (final topic in [ListTopic.LIST_TOPIC_UNSPECIFIED, ...kListTopics])
+          ChoiceChip(
+            label: Text(
+              topic == ListTopic.LIST_TOPIC_UNSPECIFIED
+                  ? 'Popular'
+                  : listTopicLabel(topic),
+            ),
+            selected: topic == chosen,
+            onSelected: (_) => onChosen(topic),
+          ),
+      ],
+    ),
+  );
 }

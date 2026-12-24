@@ -256,24 +256,16 @@ abstract final class AppPlansLayout {
 /// and section labels (dz.css). Colours come from the theme, gradients from
 /// [AppGradients], shadows from [AppShadows].
 abstract final class AppListsLayout {
-  // Rows (Lists, a person's Lists, Manage pinned's "Add from your Lists").
+  // Rows.
   static const double phoneGutter = 20;
   static const double wideGutter = 16;
   static const double tileSize = 56;
   static const double tileRadius = 16;
   static const double rowPaddingV = 10;
 
-  // Section titles: the phone's display h2 and the wide `.sect` label.
-  static const double phoneSectionTop = 14;
-  static const double phoneSectionTitle = 20;
-  static const double wideSectionTop = 16;
-  static const double wideSectionTitle = 19;
-  static const double sectionBottom = 2;
-  static const double sectLabelBottom = 8;
-
-  // The page header's title and subtitle.
-  static const double phoneTitle = 19;
-  static const double wideTitle = 20;
+  // A tab in "Tabs on your Home".
+  static const double tabTileSize = 36;
+  static const double tabTileRadius = 10;
 
   // The List page's hero.
   static const double heroGutter = 24;
@@ -289,9 +281,6 @@ abstract final class AppListsLayout {
   static const double heroRingOffsetX = 60;
   static const double heroRingOffsetY = 30;
   static const double heroRingAlpha = 0.14;
-
-  // Manage pinned: the phone's raised row cards.
-  static const double raisedPadding = 12;
 }
 
 /// Messages geometry (dzeroth-mobile Conversations, DraftThread and Chat; the

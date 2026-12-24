@@ -73,11 +73,14 @@ class AppSectionHeader extends StatelessWidget {
           ),
           if (onAction != null) ...[
             const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: AppPillButton(
-                label: actionLabel!,
-                variant: AppButtonVariant.text,
-                onPressed: onAction,
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: AppPillButton(
+                  label: actionLabel!,
+                  variant: AppButtonVariant.text,
+                  onPressed: onAction,
+                ),
               ),
             ),
           ],

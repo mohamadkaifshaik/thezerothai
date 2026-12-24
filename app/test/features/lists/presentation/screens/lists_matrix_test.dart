@@ -86,10 +86,9 @@ void main() {
     tester,
     RepositoryProvider<ListsRepository>.value(
       value: repo,
-      child: withListsFlags(
-        const {'lists'},
-        const UserListsScreen(userId: 'u9', handle: 'kaif'),
-      ),
+      child: withListsFlags(const {
+        'lists',
+      }, const UserListsScreen(userId: 'u9', handle: 'kaif')),
     ),
     brightness: env.brightness,
     size: env.size,
@@ -98,15 +97,15 @@ void main() {
   );
 
   group('Lists screen states', () {
-    forEachThemeAndWidth('empty: the sentence and an enabled Create', (
+    forEachThemeAndWidth('empty: says so and an enabled Create', (
       tester,
       env,
     ) async {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
       expectNoOverflow(tester);
-      final empty = find.textContaining("haven't created any Lists");
-      if (env.size.width < 600) await tester.scrollUntilVisible(empty, 160);
+      final empty = find.text('No Lists yet');
+      await scrollListsPageTo(tester, empty);
       expect(empty, findsOneWidget);
       // 40dp on desktop platforms: the theme uses adaptivePlatformDensity
       // (observation O3, not a Lists defect).
@@ -150,17 +149,11 @@ void main() {
       final create = find.byTooltip(RegExp('You have 20 Lists'));
       expect(create, findsOneWidget);
       expect(
-        env.size.width < 600
-            ? tester
-                  .widget<AppPillButton>(
-                    find.widgetWithText(AppPillButton, 'New List'),
-                  )
-                  .onPressed
-            : tester
-                  .widget<IconButton>(
-                    find.widgetWithIcon(IconButton, Icons.playlist_add),
-                  )
-                  .onPressed,
+        tester
+            .widget<AppPillButton>(
+              find.widgetWithText(AppPillButton, 'New List'),
+            )
+            .onPressed,
         isNull,
       );
     }, textScales: kMatrixTextScalesLarge);
@@ -170,10 +163,6 @@ void main() {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
       final create = find.byTooltip('Create a new List');
-      if (env.size.width < 600) {
-        await tester.scrollUntilVisible(create, 160);
-        await tester.pumpAndSettle();
-      }
       await tester.tap(create);
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
@@ -209,14 +198,12 @@ void main() {
         ),
       );
       await openLists(tester, env);
-      if (env.size.width < 600) {
-        final row = find.text(_names[2]);
-        await tester.scrollUntilVisible(row, 160);
-        await tester.pumpAndSettle();
-        await tester.longPress(row);
-      } else {
-        await tester.tap(find.byTooltip('Edit ${_names[2]}'));
-      }
+      final options = find.byTooltip('Options for ${_names[2]}');
+      await scrollListsPageTo(tester, options);
+      await tester.pumpAndSettle();
+      await tester.tap(options);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit List'));
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
       await tester.ensureVisible(find.text('Delete List'));

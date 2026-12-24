@@ -247,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Lists: empty, create one (private by default).
-    expect(find.textContaining("haven't created any Lists"), findsOneWidget);
+    expect(find.text('No Lists yet'), findsOneWidget);
     await tester.tap(find.byTooltip('Create a new List'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Reading');
@@ -255,10 +255,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Reading'), findsOneWidget);
-    expect(
-      find.textContaining('Your List · 0 people · Private'),
-      findsOneWidget,
-    );
+    expect(find.text('0 people'), findsOneWidget);
     expect(calls.where((c) => c == 'CreateList'), hasLength(1));
 
     // 2. From the person's profile: Add to Lists, tap the row, Done.

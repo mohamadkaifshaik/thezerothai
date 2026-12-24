@@ -8,6 +8,7 @@ import 'package:dzeroth/features/lists/presentation/lists_error_messages.dart';
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
 import '../../../../support/fakes/mock_lists.dart';
 
 class _MockLists extends MockLists {}
@@ -31,9 +32,8 @@ void main() {
     pages = {};
   });
 
-  ListFeedCubit make({bool leaves = false}) => ListFeedCubit(
+  ListFeedCubit make() => ListFeedCubit(
     repository: repo,
-    unfollowedLeavesFeed: leaves,
     fetch: (token) async {
       tokens.add(token);
       return pages[token] ?? const ListsPage(lists: []);
@@ -142,7 +142,7 @@ void main() {
     await c.close();
   });
 
-  test('unfollow in "Lists you follow" removes the row', () async {
+  test('unfollow in "Lists you follow" keeps the row, unfollowed', () async {
     pages = {
       '': ListsPage(lists: [_l('a', following: true), _l('b')]),
     };
@@ -153,10 +153,14 @@ void main() {
         current: any(named: 'current'),
       ),
     ).thenAnswer((_) async => null);
-    final c = make(leaves: true);
+    final c = make();
     await c.load();
     await c.toggleFollow('a');
-    expect(c.state.lists.map((l) => l.listId), ['b']);
+    // The row stays, one tap away from being followed again.
+    expect(c.state.lists.map((l) => (l.listId, l.followedByViewer)), [
+      ('a', false),
+      ('b', false),
+    ]);
     await c.close();
   });
 
