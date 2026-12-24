@@ -72,16 +72,9 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     return BlocBuilder<AccountStatusCubit, AccountStatusState>(
       bloc: status,
       builder: (context, state) =>
-          _page(context, state.enforcements.where(_closesAccount).firstOrNull),
+          _page(context, state.enforcements.where(closesAccount).firstOrNull),
     );
   }
-
-  /// Not a lesser one, such as a pause on posting: that is not why this page
-  /// shows.
-  static bool _closesAccount(pb.Enforcement e) =>
-      e.active &&
-      (e.kind == pb.EnforcementKind.ENFORCEMENT_KIND_SUSPEND_TEMPORARY ||
-          e.kind == pb.EnforcementKind.ENFORCEMENT_KIND_BAN);
 
   Widget _page(BuildContext context, pb.Enforcement? decision) {
     final theme = Theme.of(context);

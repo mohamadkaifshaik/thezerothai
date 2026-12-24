@@ -47,6 +47,7 @@ import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/fakes/mock_graph.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {
   @override
@@ -1727,12 +1728,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text("Report @sam's message"), findsOneWidget);
+      expect(findReportSheet("@sam's message"), findsOneWidget);
       expect(
         find.textContaining('Only this message is shared'),
         findsOneWidget,
       );
-      expect(find.text("It's spam"), findsOneWidget);
+      expect(find.text('Spam'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     testWidgets('a long press on the peer\'s message reports it: type '
@@ -1744,7 +1745,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -1889,7 +1890,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
-      expect(find.text("Report @sam's message"), findsNothing);
+      expect(findReportSheet("@sam's message"), findsNothing);
 
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
@@ -1918,7 +1919,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -1960,8 +1961,8 @@ void main() {
       await openMenu(tester);
       await tester.tap(find.text('Report @sam'));
       await tester.pumpAndSettle();
-      expect(find.text('Report @sam'), findsOneWidget);
-      await tester.tap(find.text("It's spam"));
+      expect(findReportSheet('@sam'), findsOneWidget);
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -2020,7 +2021,7 @@ void main() {
       await longPressPeer(tester);
       await tester.tap(find.text(kReportMessageLabel));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(sendButton());
       await tester.pumpAndSettle();
@@ -2110,7 +2111,7 @@ void main() {
 
           await tester.tap(find.text(kReportMessageLabel));
           await tester.pumpAndSettle();
-          expect(find.text("Report @sam's message"), findsOneWidget);
+          expect(findReportSheet("@sam's message"), findsOneWidget);
         });
       }
 

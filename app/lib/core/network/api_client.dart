@@ -9,6 +9,7 @@ import '../../gen/dzeroth/graph/v1/graph.connect.client.dart';
 import '../../gen/dzeroth/identity/v1/identity.connect.client.dart';
 import '../../gen/dzeroth/media/v1/media.connect.client.dart';
 import '../../gen/dzeroth/messaging/v1/messaging.connect.client.dart';
+import '../../gen/dzeroth/moderation/v1/challenges.connect.client.dart';
 import '../../gen/dzeroth/moderation/v1/moderation.connect.client.dart';
 import '../../gen/dzeroth/notifications/v1/notifications.connect.client.dart';
 import '../../gen/dzeroth/posts/v1/posts.connect.client.dart';
@@ -87,6 +88,7 @@ class ApiClient {
   late final timeline = TimelineServiceClient(_transport);
   late final notifications = NotificationServiceClient(_transport);
   late final moderation = ModerationServiceClient(_transport);
+  late final challenges = ChallengeServiceClient(_transport);
 
   /// The moderator console. Only `ModerationAdminRepository` calls it; the
   /// server checks the caller's staff role on every call.

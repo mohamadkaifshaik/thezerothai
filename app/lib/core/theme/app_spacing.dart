@@ -408,6 +408,9 @@ abstract final class AppSize {
   /// Max width of a dialog, and of the composer dialogs.
   static const double dialogMax = 560;
 
+  /// A dialog that asks one thing (Report, Appeal).
+  static const double sheetDialog = 480;
+
   static const double composerDialogMax = 600;
 
   /// Tallest the composer dialogs grow: `min(85 % of H, this)`.

@@ -11,7 +11,24 @@ enum AppNoteTone {
   warning,
 
   /// Something that cannot be done, or will not work after.
-  danger,
+  danger;
+
+  /// The tint it stands on and the ink on it.
+  (Color fill, Color ink) colors(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final error = theme.colorScheme.error;
+    return switch (this) {
+      info => (colors.tealTint, colors.accentText),
+      warning => (
+        theme.brightness == Brightness.light
+            ? AppPalette.warningSurfaceLight
+            : colors.warning.withValues(alpha: .14),
+        colors.warning,
+      ),
+      danger => (error.withValues(alpha: .1), error),
+    };
+  }
 }
 
 /// A short note in a tinted box, its icon before it.
@@ -36,27 +53,10 @@ class AppNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.appColors;
-    final error = theme.colorScheme.error;
-    final (fill, ink, icon) = switch (tone) {
-      AppNoteTone.info => (
-        colors.tealTint,
-        colors.accentText,
-        Icons.info_outline,
-      ),
-      AppNoteTone.warning => (
-        theme.brightness == Brightness.light
-            ? AppPalette.warningSurfaceLight
-            : colors.warning.withValues(alpha: .14),
-        colors.warning,
-        Icons.warning_amber,
-      ),
-      AppNoteTone.danger => (
-        error.withValues(alpha: .1),
-        error,
-        Icons.warning_amber,
-      ),
-    };
+    final (fill, ink) = tone.colors(context);
+    final icon = tone == AppNoteTone.info
+        ? Icons.info_outline
+        : Icons.warning_amber;
     // At large text the words need the whole width.
     final below = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     return DecoratedBox(

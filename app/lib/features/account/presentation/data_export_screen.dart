@@ -11,6 +11,7 @@ import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/layout/app_status_card.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
@@ -266,7 +267,9 @@ class _DataExportScreenState extends State<DataExportScreen> {
       busy:
           state.phase == DataExportPhase.requesting ||
           state.phase == DataExportPhase.waiting,
-      failed: state.phase == DataExportPhase.failed,
+      tone: state.phase == DataExportPhase.failed
+          ? AppNoteTone.danger
+          : AppNoteTone.info,
     );
   }
 }

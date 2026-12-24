@@ -28,6 +28,7 @@ extension _PostCardOps on PostCard {
         isOwn: _isViewer(original.author.userId),
         reportLabel: 'Report post',
         subject: "@${original.author.handle}'s post",
+        labelled: _isLabelled(original.contentLabel),
       );
     }
     final isRepost = _post.kind == PostKind.POST_KIND_REPOST;
@@ -40,8 +41,12 @@ extension _PostCardOps on PostCard {
       subject: isRepost
           ? "@${_post.author.handle}'s repost"
           : "@${_post.author.handle}'s post",
+      labelled: _isLabelled(_post.contentLabel),
     );
   }
+
+  static bool _isLabelled(ContentLabel label) =>
+      label != ContentLabel.CONTENT_LABEL_UNSPECIFIED;
 
   void _openProfile(BuildContext context, String userId) {
     // An account that is gone (the tombstone id) has no profile to open.

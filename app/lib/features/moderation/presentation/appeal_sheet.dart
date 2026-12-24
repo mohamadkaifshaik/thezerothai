@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
 import '../data/moderation_repository.dart';
 import '../domain/enforcement_copy.dart';
 import 'appeal_error_messages.dart';
@@ -26,14 +29,11 @@ Future<pb.Enforcement?> showAppealSheet(
   try {
     await showAppSheet<void>(
       context: context,
-      material: const MaterialSheetOptions(
-        isScrollControlled: true,
-        showDragHandle: true,
-        useSafeArea: true,
-      ),
+      semanticLabel: 'Appeal',
+      tabletDialogMaxWidth: AppSize.sheetDialog,
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: AppealSheet(kind: enforcement.kind),
+        child: AppealSheet(enforcement: enforcement),
       ),
     );
     return cubit.state.result;
@@ -42,92 +42,97 @@ Future<pb.Enforcement?> showAppealSheet(
   }
 }
 
-/// The appeal form: what to say, one send. Closes itself once sent.
-class AppealSheet extends StatelessWidget {
-  const AppealSheet({super.key, required this.kind});
+/// The appeal form: the decision in view, what to say, one send. Closes
+/// itself once sent.
+class AppealSheet extends StatefulWidget {
+  const AppealSheet({super.key, required this.enforcement});
 
-  final pb.EnforcementKind kind;
+  final pb.Enforcement enforcement;
+
+  @override
+  State<AppealSheet> createState() => _AppealSheetState();
+}
+
+class _AppealSheetState extends State<AppealSheet> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<AppealCubit>();
+    return BlocConsumer<AppealCubit, AppealState>(
+      listenWhen: (a, b) => !a.sent && b.sent,
+      listener: (context, _) => Navigator.of(context).pop(),
+      builder: (context, state) => AppSheetForm(
+        title: 'Appeal this decision',
+        note:
+            "A moderator who didn't make it will look again. You can appeal "
+            'each decision once.',
+        action: AppPillButton(
+          key: const ValueKey('appeal-send'),
+          label: 'Send appeal',
+          size: AppButtonSize.large,
+          busy: state.submitting,
+          onPressed: state.canSubmit ? cubit.submit : null,
+        ),
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          _InView(widget.enforcement),
+          AppLabeledField(
+            label: 'What did we get wrong?',
+            controller: _text,
+            enabled: !state.submitting,
+            onChanged: cubit.textChanged,
+            minLines: 5,
+            maxLines: 8,
+            textCapitalization: TextCapitalization.sentences,
+            limit: kMaxAppealCodePoints,
+            remaining: state.remaining,
+            error: state.error == null
+                ? null
+                : appealErrorMessage(state.error!),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The decision being appealed.
+class _InView extends StatelessWidget {
+  const _InView(this.enforcement);
+
+  final pb.Enforcement enforcement;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cubit = context.read<AppealCubit>();
-    return BlocListener<AppealCubit, AppealState>(
-      listenWhen: (a, b) => !a.sent && b.sent,
-      listener: (context, _) => Navigator.of(context).pop(),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            child: BlocBuilder<AppealCubit, AppealState>(
-              builder: (context, state) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Appeal: ${enforcementTitle(kind)}',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Tell us why you think this decision is wrong. A '
-                    "moderator who didn't make it reviews your appeal. You "
-                    'can appeal each decision once.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    key: const ValueKey('appeal-text'),
-                    enabled: !state.submitting,
-                    onChanged: cubit.textChanged,
-                    minLines: 3,
-                    maxLines: 8,
-                    decoration: InputDecoration(
-                      labelText: 'Your appeal',
-                      counter: CharacterCounter(remaining: state.remaining),
-                    ),
-                  ),
-                  if (state.error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          appealErrorMessage(state.error!),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: AppPillButton(
-                      key: const ValueKey('appeal-send'),
-                      label: 'Send appeal',
-                      busy: state.submitting,
-                      onPressed: state.canSubmit ? cubit.submit : null,
-                    ),
-                  ),
-                ],
+    final e = enforcement;
+    final end = enforcementEnd(e);
+    final line = [
+      if (e.ruleCode.isNotEmpty) 'Rule: ${ruleCodeLabel(e.ruleCode)}.',
+      if (e.active && end != null) 'Until ${formatDay(end)}',
+      if (e.active && end == null) 'Until it is lifted',
+    ].join(' ');
+    return AppSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(enforcementHeadline(e), style: theme.textTheme.titleSmall),
+          if (line.isNotEmpty)
+            Text(
+              line,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }

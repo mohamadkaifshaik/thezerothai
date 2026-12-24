@@ -389,7 +389,7 @@ void main() {
         await tester.tap(find.text('Report Community'));
         await tester.pumpAndSettle();
         expectNoOverflow(tester);
-        expect(find.text("It's spam"), findsOneWidget);
+        expect(find.text('Spam'), findsOneWidget);
         expect(find.text('Send report'), findsOneWidget);
       },
       textScales: kMatrixTextScalesLarge,

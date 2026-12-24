@@ -63,6 +63,16 @@ const (
 	ModLogKindLockdown          ModLogKind = "LOCKDOWN"
 	ModLogKindTakedown          ModLogKind = "TAKEDOWN"
 	ModLogKindRestored          ModLogKind = "RESTORED"
+	ModLogKindAuthorReplied     ModLogKind = "AUTHOR_REPLIED"
+)
+
+// ModLogDecider is who settled a challenge: a role, never a person.
+type ModLogDecider string
+
+const (
+	ModLogByAuthor    ModLogDecider = "AUTHOR"
+	ModLogByReaders   ModLogDecider = "READERS"
+	ModLogByModerator ModLogDecider = "MODERATOR"
 )
 
 // Challenge is the domain model of challenges/{challengeId}.
@@ -80,8 +90,10 @@ type Challenge struct {
 	AssignedReviewers []string           `firestore:"assignedReviewers,omitempty"`
 	UpholdVotes       int                `firestore:"upholdVotes"`
 	RejectVotes       int                `firestore:"rejectVotes"`
-	CreatedAt         time.Time          `firestore:"createdAt"`
-	UpdatedAt         time.Time          `firestore:"updatedAt"`
+	// OperatorNote is the operator's own note on the decision: never in the public log, never on the wire.
+	OperatorNote string    `firestore:"operatorNote,omitempty"`
+	CreatedAt    time.Time `firestore:"createdAt"`
+	UpdatedAt    time.Time `firestore:"updatedAt"`
 }
 
 // ModLogEntry is one sanitized, user-visible entry in posts/{postId}/modLog/{entryId}.
@@ -90,6 +102,40 @@ type ModLogEntry struct {
 	Kind      ModLogKind `firestore:"kind"`
 	Summary   string     `firestore:"summary"`
 	CreatedAt time.Time  `firestore:"createdAt"`
+	// Label is the label asked for (opened) or the one the post has now (resolved). The fields from here on are absent
+	// on entries written before them.
+	Label        posts.ContentLabel `firestore:"label,omitempty"`
+	LabelChanged bool               `firestore:"labelChanged,omitempty"`
+	DecidedBy    ModLogDecider      `firestore:"decidedBy,omitempty"`
+	UpholdVotes  int                `firestore:"upholdVotes,omitempty"`
+	RejectVotes  int                `firestore:"rejectVotes,omitempty"`
+	// Text is the author's public reply.
+	Text string `firestore:"text,omitempty"`
+}
+
+// logOpened is the log entry of c as it was opened.
+func (c Challenge) logOpened() ModLogEntry {
+	return ModLogEntry{Kind: ModLogKindChallengeOpened, Summary: fmt.Sprintf("Classification challenged: %s -> %s", c.CurrentLabel, c.ProposedLabel),
+		CreatedAt: c.CreatedAt, Label: c.ProposedLabel}
+}
+
+// logReplied is the log entry of the author's answer to c when they did not accept it.
+func (c Challenge) logReplied(at time.Time) ModLogEntry {
+	return ModLogEntry{Kind: ModLogKindAuthorReplied, Summary: "The author replied", CreatedAt: at.UTC(), Text: c.AuthorResponse}
+}
+
+// logResolved is the log entry of c once settled by who.
+func (c Challenge) logResolved(who ModLogDecider, at time.Time) ModLogEntry {
+	e := ModLogEntry{Kind: ModLogKindChallengeResolved, CreatedAt: at.UTC(), Label: c.CurrentLabel, DecidedBy: who}
+	e.Summary = "The label stays " + string(c.CurrentLabel)
+	if c.Status == ChallengeStatusUpheld {
+		e.Label, e.LabelChanged = c.ProposedLabel, true
+		e.Summary = "The label changed to " + string(c.ProposedLabel)
+	}
+	if who == ModLogByReaders {
+		e.UpholdVotes, e.RejectVotes = c.UpholdVotes, c.RejectVotes
+	}
+	return e
 }
 
 // ValidateEvidenceLinks checks 1..3 absolute http(s) URLs.
@@ -187,7 +233,16 @@ func (e ModLogEntry) toProto() *moderationv1.ModLogEntry {
 		Kind:      modLogKindToProto(e.Kind),
 		Summary:   e.Summary,
 		CreatedAt: timestamppb.New(e.CreatedAt.UTC()),
+
+		Label: contentLabelToProto(e.Label), LabelChanged: e.LabelChanged, DecidedBy: modLogDeciders[e.DecidedBy],
+		UpholdVotes: i32(e.UpholdVotes), RejectVotes: i32(e.RejectVotes), Text: e.Text,
 	}
+}
+
+var modLogDeciders = map[ModLogDecider]moderationv1.ModLogDecider{
+	ModLogByAuthor:    moderationv1.ModLogDecider_MOD_LOG_DECIDER_AUTHOR,
+	ModLogByReaders:   moderationv1.ModLogDecider_MOD_LOG_DECIDER_READERS,
+	ModLogByModerator: moderationv1.ModLogDecider_MOD_LOG_DECIDER_MODERATOR,
 }
 
 func contentLabelFromProto(l postsv1.ContentLabel) (posts.ContentLabel, bool) {
@@ -268,6 +323,8 @@ func modLogKindToProto(k ModLogKind) moderationv1.ModLogKind {
 		return moderationv1.ModLogKind_MOD_LOG_KIND_TAKEDOWN
 	case ModLogKindRestored:
 		return moderationv1.ModLogKind_MOD_LOG_KIND_RESTORED
+	case ModLogKindAuthorReplied:
+		return moderationv1.ModLogKind_MOD_LOG_KIND_AUTHOR_REPLIED
 	default:
 		return moderationv1.ModLogKind_MOD_LOG_KIND_UNSPECIFIED
 	}

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/api_client.dart';
+import '../../../gen/dzeroth/moderation/v1/challenges.pb.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 
@@ -103,4 +104,12 @@ class ModerationRepository {
     );
     return response.enforcement;
   }
+
+  /// What happened to a post's label, newest first, with the challenge still
+  /// open. One read per call, only when somebody asks (`content_challenges`).
+  Future<GetPostModLogResponse> postLog(String postId) => _gate.runUnrecorded(
+    () => _apiClient.challenges.getPostModLog(
+      GetPostModLogRequest(postId: postId),
+    ),
+  );
 }

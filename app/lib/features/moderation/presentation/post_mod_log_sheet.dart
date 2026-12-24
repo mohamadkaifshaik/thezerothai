@@ -1,264 +1,194 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dzeroth/gen/dzeroth/moderation/v1/challenges.pb.dart'
-    as mod_proto;
-import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart' as posts_proto;
+import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../gen/dzeroth/moderation/v1/challenges.pb.dart' as pb;
+import '../../../shared/format/calendar_day.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
+import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
+import '../data/moderation_repository.dart';
+import '../domain/post_log.dart';
 
-/// Bottom sheet showing a post's user-visible open moderation log and any active
-/// classification challenge. Sanitized: never shows reporter, challenger, or voter IDs.
-class PostModLogSheet extends StatelessWidget {
-  const PostModLogSheet({
-    super.key,
-    required this.entries,
-    this.activeChallenge,
-  });
+/// The title of the sheet and of the menu entry that opens it.
+const kPostLogTitle = 'What happened to this post';
 
-  final List<mod_proto.ModLogEntry> entries;
-  final mod_proto.Challenge? activeChallenge;
-
-  static Future<void> show(
-    BuildContext context, {
-    required List<mod_proto.ModLogEntry> entries,
-    mod_proto.Challenge? activeChallenge,
-  }) {
-    // A bottom sheet on a phone, a dialog on the tablet and desktop layouts.
-    return showAppSheet<void>(
-      context: context,
-      semanticLabel: 'Moderation log',
-      builder: (_) => PostModLogSheet(
-        entries: entries,
-        activeChallenge: activeChallenge,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final challenge = activeChallenge;
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.history_edu_outlined,
-                    size: 20, color: colors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Moderation log',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (challenge != null) ...[
-              _ActiveChallengeCard(challenge: challenge),
-              const SizedBox(height: 12),
-            ],
-            if (entries.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'No moderation actions recorded for this post.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) => const Divider(height: 16),
-                  itemBuilder: (context, index) =>
-                      _ModLogRow(entry: entries[index]),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+/// Opens the log of [postId]: what changed, who decided and when.
+Future<void> showPostLogSheet(BuildContext context, {required String postId}) {
+  final repository = context.read<ModerationRepository>();
+  return showAppSheet<void>(
+    context: context,
+    semanticLabel: kPostLogTitle,
+    tabletDialogMaxWidth: AppSize.sheetDialog,
+    builder: (_) => PostLogSheet(load: () => repository.postLog(postId)),
+  );
 }
 
-class _ActiveChallengeCard extends StatelessWidget {
-  const _ActiveChallengeCard({required this.challenge});
+/// The log as a short timeline, oldest first; the last step is where it stands
+/// now. It names roles, never a reporter, a challenger or a voter.
+class PostLogSheet extends StatefulWidget {
+  const PostLogSheet({super.key, required this.load, this.now = DateTime.now});
 
-  final mod_proto.Challenge challenge;
+  final Future<pb.GetPostModLogResponse> Function() load;
+  final DateTime Function() now;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+  State<PostLogSheet> createState() => _PostLogSheetState();
+}
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Active classification challenge',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colors.secondaryContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  _stageLabel(challenge.stage),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSecondaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Proposed label: ${_contentLabelName(challenge.proposedLabel)}',
-            style: theme.textTheme.bodySmall,
-          ),
-          if (challenge.upholdVotes > 0 || challenge.rejectVotes > 0) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Peer votes: ${challenge.upholdVotes} uphold · ${challenge.rejectVotes} reject',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+class _PostLogSheetState extends State<PostLogSheet> {
+  List<PostLogStep>? _steps;
+  AppException? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
   }
 
-  String _stageLabel(mod_proto.ChallengeStage stage) {
-    switch (stage) {
-      case mod_proto.ChallengeStage.CHALLENGE_STAGE_AUTHOR_RESPONSE:
-        return 'Author response';
-      case mod_proto.ChallengeStage.CHALLENGE_STAGE_PEER_VALIDATION:
-        return 'Peer review';
-      case mod_proto.ChallengeStage.CHALLENGE_STAGE_OPERATOR_REVIEW:
-        return 'Operator review';
-      case mod_proto.ChallengeStage.CHALLENGE_STAGE_CLOSED:
-        return 'Closed';
-      default:
-        return 'Open';
+  Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
+    try {
+      final log = await widget.load();
+      if (mounted) setState(() => _steps = postLogSteps(log));
+    } on AppException catch (error) {
+      if (mounted) setState(() => _error = error);
     }
   }
 
-  String _contentLabelName(posts_proto.ContentLabel label) {
-    switch (label) {
-      case posts_proto.ContentLabel.CONTENT_LABEL_FACT:
-        return 'Fact';
-      case posts_proto.ContentLabel.CONTENT_LABEL_OPINION:
-        return 'Opinion';
-      case posts_proto.ContentLabel.CONTENT_LABEL_RUMOR:
-        return 'Rumor';
-      case posts_proto.ContentLabel.CONTENT_LABEL_HUMOR:
-        return 'Humor';
-      case posts_proto.ContentLabel.CONTENT_LABEL_QUESTION:
-        return 'Question';
-      default:
-        return 'None';
-    }
-  }
-}
-
-class _ModLogRow extends StatelessWidget {
-  const _ModLogRow({required this.entry});
-
-  final mod_proto.ModLogEntry entry;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final steps = _steps;
+    return AppSheetForm(
+      title: kPostLogTitle,
+      note: 'Open to everyone, so decisions can be checked.',
+      cancel: false,
+      action: AppPillButton(
+        label: 'Close',
+        variant: AppButtonVariant.outline,
+        size: AppButtonSize.large,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
       children: [
-        Icon(_kindIcon(entry.kind), size: 18, color: colors.onSurfaceVariant),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _kindTitle(entry.kind),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (entry.summary.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(entry.summary, style: theme.textTheme.bodySmall),
-              ],
-            ],
-          ),
-        ),
+        const SizedBox(height: AppSpacing.md),
+        if (_error case final error?)
+          AppErrorView(error: error, onRetry: _load)
+        else if (steps == null)
+          const SizedBox(
+            height: 120,
+            child: AppLoadingView(label: 'Loading what happened'),
+          )
+        else if (steps.isEmpty)
+          Text(
+            'Nothing yet. Its label is the one the author chose.',
+            style: theme.textTheme.bodyMedium,
+          )
+        else
+          for (final (i, step) in steps.indexed)
+            _Step(step, last: i == steps.length - 1, now: widget.now()),
       ],
     );
   }
+}
 
-  IconData _kindIcon(mod_proto.ModLogKind kind) {
-    switch (kind) {
-      case mod_proto.ModLogKind.MOD_LOG_KIND_LABEL_SET:
-        return Icons.label_outline;
-      case mod_proto.ModLogKind.MOD_LOG_KIND_CHALLENGE_OPENED:
-        return Icons.flag_outlined;
-      case mod_proto.ModLogKind.MOD_LOG_KIND_CHALLENGE_RESOLVED:
-        return Icons.gavel_outlined;
-      case mod_proto.ModLogKind.MOD_LOG_KIND_LOCKDOWN:
-        return Icons.lock_outline;
-      case mod_proto.ModLogKind.MOD_LOG_KIND_TAKEDOWN:
-        return Icons.block_outlined;
-      case mod_proto.ModLogKind.MOD_LOG_KIND_RESTORED:
-        return Icons.restore_outlined;
-      default:
-        return Icons.info_outline;
-    }
-  }
+class _Step extends StatelessWidget {
+  const _Step(this.step, {required this.last, required this.now});
 
-  String _kindTitle(mod_proto.ModLogKind kind) {
-    switch (kind) {
-      case mod_proto.ModLogKind.MOD_LOG_KIND_LABEL_SET:
-        return 'Label updated';
-      case mod_proto.ModLogKind.MOD_LOG_KIND_CHALLENGE_OPENED:
-        return 'Challenge opened';
-      case mod_proto.ModLogKind.MOD_LOG_KIND_CHALLENGE_RESOLVED:
-        return 'Challenge resolved';
-      case mod_proto.ModLogKind.MOD_LOG_KIND_LOCKDOWN:
-        return 'Lockdown enabled';
-      case mod_proto.ModLogKind.MOD_LOG_KIND_TAKEDOWN:
-        return 'Post removed';
-      case mod_proto.ModLogKind.MOD_LOG_KIND_RESTORED:
-        return 'Post restored';
-      default:
-        return 'Moderation event';
-    }
+  final PostLogStep step;
+  final bool last;
+  final DateTime now;
+
+  static const _disc = 36.0;
+
+  /// "Mon, 9:10 AM" in the last week, else the day.
+  String _when(DateTime at) => now.difference(at).inDays < 7
+      ? '${DateFormat.E().format(at)}, ${DateFormat.jm().format(at)}'
+      : formatDayNear(at, now);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final when = switch (step.at) {
+      final at? => Text(
+        _when(at),
+        style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      ),
+      null => null,
+    };
+    // At large text the time needs a line of its own.
+    final below = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    return MergeSemantics(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Column(
+              children: [
+                AppIconDisc(
+                  icon: switch (step.mark) {
+                    PostLogMark.label =>
+                      last ? Icons.check : Icons.info_outline,
+                    PostLogMark.challenge => Icons.flag_outlined,
+                    PostLogMark.author => Icons.person_outline,
+                    PostLogMark.moderator => Icons.shield_outlined,
+                    PostLogMark.waiting => Icons.schedule,
+                  },
+                  size: _disc,
+                  fill: last
+                      ? colors.tealTint
+                      : theme.colorScheme.surfaceContainerHigh,
+                  ink: last ? colors.accentText : theme.colorScheme.onSurface,
+                ),
+                if (!last)
+                  Expanded(child: Container(width: 2, color: colors.hairline)),
+              ],
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: 6, bottom: last ? 4 : 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      spacing: 10,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            step.title,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (!below) ?when,
+                      ],
+                    ),
+                    if (step.detail.isNotEmpty)
+                      Text(
+                        step.detail,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    if (below) ?when,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
