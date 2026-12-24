@@ -95,7 +95,8 @@ func (r *FirestoreRepo) DeleteMemberships(ctx context.Context, uid string) error
 	return nil
 }
 
-// scrub returns the modlog with every entry that names uid (as actor or target) rewritten to DeletedMarker, and how many it changed.
+// scrub returns the modlog with every entry that names uid (as actor or target) rewritten to DeletedMarker and
+// without its reason, and how many it changed.
 func scrub(log []LogEntry, uid string) ([]LogEntry, int) {
 	out := slices.Clone(log)
 	n := 0
@@ -108,6 +109,7 @@ func scrub(log []LogEntry, uid string) ([]LogEntry, int) {
 			out[i].Target, hit = DeletedMarker, true
 		}
 		if hit {
+			out[i].Reason = "" // written by, or about, the account that leaves
 			n++
 		}
 	}

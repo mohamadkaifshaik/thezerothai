@@ -38,8 +38,8 @@ func (s *service) modRepo() (ModerationRepo, error) {
 	return s.mod, nil
 }
 
-func postActionHash(cid, postID string) string {
-	return idempotency.HashRequest("community_id=" + cid + "|post_id=" + postID)
+func postActionHash(cid, postID, reason string) string {
+	return idempotency.HashRequest("community_id=" + cid + "|post_id=" + postID + reasonHash(reason))
 }
 
 // HideCommunityPost implements Moderation. The role, the status and the post are all decided inside the repository transaction on fresh
@@ -68,6 +68,10 @@ func (s *service) moderatePost(ctx context.Context, op, uid string, in PostActio
 		return mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("post_id", "post_id must be a 19-digit post id"))
 	}
 	logger.SetRequestField(ctx, fieldPostHash, logger.HashPost(in.PostID))
+	reason, err := validateReason(in.Reason, !restore)
+	if err != nil {
+		return mapErr(ctx, op, uid, in.CommunityID, err)
+	}
 	repo, err := s.modRepo()
 	if err != nil {
 		return mapErr(ctx, op, uid, in.CommunityID, err)
@@ -78,7 +82,7 @@ func (s *service) moderatePost(ctx context.Context, op, uid string, in PostActio
 	}
 	res, err := repo.ModeratePost(ctx, ModeratePostParams{
 		UID: uid, ID: in.CommunityID, PostID: in.PostID, IdemKey: idempotency.Key(uid, rpc, in.Key),
-		RequestHash: postActionHash(in.CommunityID, in.PostID), Restore: restore,
+		RequestHash: postActionHash(in.CommunityID, in.PostID, reason), Restore: restore, Reason: reason,
 		RemovalsMax: s.d.Limits.RecentRemovalsMax, ModlogMax: s.d.Limits.ModlogMax,
 	})
 	switch {
@@ -100,8 +104,8 @@ func (s *service) moderatePost(ctx context.Context, op, uid string, in PostActio
 	return nil
 }
 
-func roleHash(cid, target string, a RoleAction) string {
-	return idempotency.HashRequest("community_id=" + cid + "|user_id=" + target + "|action=" + a.String())
+func roleHash(cid, target string, a RoleAction, reason string) string {
+	return idempotency.HashRequest("community_id=" + cid + "|user_id=" + target + "|action=" + a.String() + reasonHash(reason))
 }
 
 func errUserNotFound() *apierr.Error {
@@ -134,6 +138,10 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 	if in.Action == RoleActionNone {
 		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("action", "action must be BAN, UNBAN, MAKE_MODERATOR, REMOVE_MODERATOR, REMOVE_MEMBER, TRANSFER_OWNERSHIP, APPROVE_REQUEST or DECLINE_REQUEST"))
 	}
+	reason, err := validateReason(in.Reason, in.Action.takesReason())
+	if err != nil {
+		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, err)
+	}
 	repo, err := s.modRepo()
 	if err != nil {
 		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, err)
@@ -150,8 +158,8 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 		return RoleResult{}, errUserNotFound()
 	}
 	res, err := repo.SetRole(ctx, SetRoleParams{
-		UID: uid, ID: in.CommunityID, Target: in.UserID, Action: in.Action,
-		IdemKey: idempotency.Key(uid, rpcSetMemberRole, in.Key), RequestHash: roleHash(in.CommunityID, in.UserID, in.Action),
+		UID: uid, ID: in.CommunityID, Target: in.UserID, Action: in.Action, Reason: reason,
+		IdemKey: idempotency.Key(uid, rpcSetMemberRole, in.Key), RequestHash: roleHash(in.CommunityID, in.UserID, in.Action, reason),
 		ModlogMax: s.d.Limits.ModlogMax, MaxModerators: cmp.Or(s.d.Limits.MaxModerators, defaultMaxModerators),
 		MaxJoined: s.d.Limits.MaxJoined,
 	})
@@ -192,6 +200,38 @@ func (s *service) authorizeRoleFresh(ctx context.Context, uid, cid, target strin
 		return nil
 	}
 	return authorizeRole(c, uid, a)
+}
+
+// logPeople reads the live profiles of everyone rows name (one batched, cache-first read; none when they name nobody) and answers who a
+// logged uid is now. A person is shown only while the account is ACTIVE; the deleted marker, a missing profile and any other status read
+// as deleted.
+func (s *service) logPeople(ctx context.Context, rows []LogEntry) (func(uid string) (*identity.Profile, bool), error) {
+	var uids []string
+	seen := map[string]bool{}
+	for _, e := range rows {
+		for _, u := range []string{e.Actor, e.Target} {
+			if u != "" && u != DeletedMarker && u != PlatformMarker && !seen[u] {
+				seen[u] = true
+				uids = append(uids, u)
+			}
+		}
+	}
+	profiles := map[string]identity.Profile{}
+	if len(uids) > 0 {
+		var err error
+		if profiles, err = s.d.Directory.GetProfiles(ctx, uids); err != nil {
+			return nil, fmt.Errorf("load log people: %w", err)
+		}
+	}
+	return func(u string) (*identity.Profile, bool) {
+		if u == "" || u == PlatformMarker { // PlatformMarker: an operator action, unset actor with actor_deleted false (D14a)
+			return nil, false
+		}
+		if p, ok := profiles[u]; ok && p.Status == identity.AccountStatusActive {
+			return &p, false
+		}
+		return nil, true
+	}, nil
 }
 
 func logBinding(uid, cid string) string { return logBindingLabel + "|" + uid + "|" + cid }
@@ -245,31 +285,9 @@ func (s *service) ListModerationLog(ctx context.Context, uid string, in LogInput
 	if len(rows) == 0 {
 		return LogPage{}, nil
 	}
-	var uids []string
-	seen := map[string]bool{}
-	for _, e := range rows {
-		for _, u := range []string{e.Actor, e.Target} {
-			if u != "" && u != DeletedMarker && u != PlatformMarker && !seen[u] {
-				seen[u] = true
-				uids = append(uids, u)
-			}
-		}
-	}
-	profiles := map[string]identity.Profile{}
-	if len(uids) > 0 {
-		if profiles, err = s.d.Directory.GetProfiles(ctx, uids); err != nil {
-			return LogPage{}, mapErr(ctx, op, uid, cid, fmt.Errorf("load log people: %w", err))
-		}
-	}
-	// A person is shown only while the account is ACTIVE; the deleted marker, a missing profile and any other status read as deleted.
-	resolve := func(u string) (*identity.Profile, bool) {
-		if u == "" || u == PlatformMarker { // PlatformMarker: an operator action, unset actor with actor_deleted false (D14a)
-			return nil, false
-		}
-		if p, ok := profiles[u]; ok && p.Status == identity.AccountStatusActive {
-			return &p, false
-		}
-		return nil, true
+	resolve, err := s.logPeople(ctx, rows)
+	if err != nil {
+		return LogPage{}, mapErr(ctx, op, uid, cid, err)
 	}
 	page := LogPage{Items: make([]LogItem, 0, len(rows))}
 	for _, e := range rows {

@@ -163,7 +163,7 @@ func (r *FirestoreRepo) ModeratePost(ctx context.Context, p ModeratePostParams) 
 			if !reply && !p.Restore {
 				ups = append(ups, unpinUpdate(&next, p.PostID)...) // a hidden post leaves the pins in the same write
 			}
-			log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, PostID: p.PostID}, p.ModlogMax)
+			log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, PostID: p.PostID, Reason: p.Reason}, p.ModlogMax)
 			b.Update(r.ref(p.ID), append(ups, logUpdates(&next, now, log, seq)...))
 			r.stageModlogged(b, p.UID, p.ID, ms, exists, now)
 			outcome = Written
@@ -397,7 +397,7 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 		default:
 			return ErrBadTarget
 		}
-		log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, Target: p.Target}, p.ModlogMax)
+		log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, Target: p.Target, Reason: p.Reason}, p.ModlogMax)
 		b.Update(r.ref(p.ID), append(cups, logUpdates(&next, now, log, seq)...))
 		r.stageModlogged(b, p.Target, p.ID, tms, texists, now, tups...)
 		r.stageModlogged(b, p.UID, p.ID, ams, aexists, now, aups...)

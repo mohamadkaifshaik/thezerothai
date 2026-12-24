@@ -32,7 +32,7 @@ func (s *service) hiddenReader() (HiddenRowsReader, error) {
 // ListHiddenCommunityPosts implements Moderation. Order, cheapest first: the community id and the sealed page token (before any read), the
 // community (cache first, 60 s; missing and SUSPENDED are the one NOT_FOUND), the caller's role (owner and moderators only, from the same
 // entry, so a moderator removed on another instance lists for at most a minute: the queue holds ids, and a restore re-checks the role on
-// fresh reads), then one query of at most size rows. Moderated and Other rows are dropped (a moderator can never restore them), so a page
+// fresh reads), then one query of at most size rows and the live profiles of who hid them (from the community's log). Moderated and Other rows are dropped (a moderator can never restore them), so a page
 // may be short; the token follows the query's last row, not the last row returned.
 func (s *service) ListHiddenCommunityPosts(ctx context.Context, uid string, in HiddenInput) (HiddenPostsPage, error) {
 	const op = "hidden"
@@ -76,11 +76,26 @@ func (s *service) ListHiddenCommunityPosts(ctx context.Context, uid string, in H
 	if err != nil {
 		return HiddenPostsPage{}, mapErr(ctx, op, uid, cid, err)
 	}
-	page := HiddenPostsPage{Items: make([]HiddenRow, 0, len(rows))}
+	hides := map[string]LogEntry{} // the newest HIDE of each post the log still holds
+	for _, e := range c.Modlog {
+		if e.Action == ActionHide {
+			hides[e.PostID] = e
+		}
+	}
+	var named []LogEntry
+	page := HiddenPostsPage{Items: make([]HiddenItem, 0, len(rows))}
 	for _, r := range rows {
 		if !r.Moderated && !r.Other {
-			page.Items = append(page.Items, r)
+			page.Items = append(page.Items, HiddenItem{HiddenRow: r, Reason: hides[r.PostID].Reason})
+			named = append(named, hides[r.PostID])
 		}
+	}
+	who, err := s.logPeople(ctx, named)
+	if err != nil {
+		return HiddenPostsPage{}, mapErr(ctx, op, uid, cid, err)
+	}
+	for i, e := range named {
+		page.Items[i].HiddenBy, page.Items[i].ByDeleted = who(e.Actor)
 	}
 	if n >= size && last != "" {
 		page.NextPageToken = cursor.Encode(s.d.CursorKey, binding, cursor.Cursor{DocID: last})

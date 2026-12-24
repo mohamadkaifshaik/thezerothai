@@ -142,8 +142,12 @@ func TestPostApproval_HoldListApproveDecline(t *testing.T) {
 	if d := approvalDoc(t, client, held.ID); d.CommunityID != approvalCID || d.PendingCommunityID != "" || d.CommunityDeclined {
 		t.Fatalf("approved = community %q pending %q declined %v", d.CommunityID, d.PendingCommunityID, d.CommunityDeclined)
 	}
-	if err := svc.DecideCommunityPost(ctx, "uid-owner", communities.DecideInput{Key: key(8), CommunityID: approvalCID, PostID: second.ID}); err != nil {
+	if err := svc.DecideCommunityPost(ctx, "uid-owner", communities.DecideInput{Key: key(8), CommunityID: approvalCID, PostID: second.ID, Reason: "An advert"}); err != nil {
 		t.Fatal(err)
+	}
+	log, err := svc.ListModerationLog(ctx, "uid-owner", communities.LogInput{CommunityID: approvalCID})
+	if err != nil || log.Items[0].Entry.Action != communities.ActionDeclinePost || log.Items[0].Entry.Reason != "An advert" {
+		t.Fatalf("log = %+v, %v", log.Items, err)
 	}
 	if d := approvalDoc(t, client, second.ID); d.CommunityID != "" || d.PendingCommunityID != "" || !d.CommunityDeclined {
 		t.Fatalf("declined = community %q pending %q declined %v", d.CommunityID, d.PendingCommunityID, d.CommunityDeclined)

@@ -637,6 +637,9 @@ message ModerationLogEntry {
   bool target_deleted = 7;
   // The post or reply hidden or restored (HIDE, RESTORE); "" otherwise, and for the platform's bulk RESTORE.
   string post_id = 8;
+  // Why the actor did it, in their words (HIDE, BAN, REMOVE_MEMBER, DECLINE_REQUEST, DECLINE_POST); "" when none was given or
+  // when the actor or the target has deleted their account. Nobody but the owner and moderators ever receives it.
+  string reason = 9;
 }
 
 message CreateCommunityRequest {
@@ -789,6 +792,8 @@ message HideCommunityPostRequest {
   string community_id = 2;
   // 19-digit post id of a root post or quote created into this community.
   string post_id = 3;
+  // Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  string reason = 4;
 }
 
 message HideCommunityPostResponse {}
@@ -808,6 +813,9 @@ message SetMemberRoleRequest {
   // The target user.
   string user_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
   MemberRoleAction action = 4;
+  // Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  // BAN, REMOVE_MEMBER and DECLINE_REQUEST only; any other action with a reason => VALIDATION "reason".
+  string reason = 5;
 }
 
 message SetMemberRoleResponse {
@@ -845,6 +853,12 @@ message HiddenCommunityPost {
   bool is_reply = 2;
   // When it was hidden; unset for a post hidden before the hide time was recorded.
   google.protobuf.Timestamp hidden_at = 3;
+  // Who hid it, a live row as in ModerationLogEntry.actor. Unset when hidden_by_deleted, and when the hide is older than the
+  // moderation log.
+  dzeroth.common.v1.AuthorSnapshot hidden_by = 4;
+  bool hidden_by_deleted = 5;
+  // ModerationLogEntry.reason of that hide.
+  string reason = 6;
 }
 
 message ListHiddenCommunityPostsResponse {
@@ -889,6 +903,9 @@ message DecideCommunityPostRequest {
   string post_id = 3;
   // true approves, false declines.
   bool approve = 4;
+  // Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  // Declining only; approving with a reason => VALIDATION "reason".
+  string reason = 5;
 }
 
 message DecideCommunityPostResponse {}

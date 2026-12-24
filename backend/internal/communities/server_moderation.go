@@ -17,7 +17,7 @@ import (
 // success with the idempotency document only. A replay and a refused request write nothing.
 func (s *Server) HideCommunityPost(ctx context.Context, req *connect.Request[communitiesv1.HideCommunityPostRequest]) (*connect.Response[communitiesv1.HideCommunityPostResponse], error) {
 	m := req.Msg
-	err := s.postAction(ctx, "HideCommunityPost", PostActionInput{Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), PostID: m.GetPostId()}, Moderation.HideCommunityPost)
+	err := s.postAction(ctx, "HideCommunityPost", PostActionInput{Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), PostID: m.GetPostId(), Reason: m.GetReason()}, Moderation.HideCommunityPost)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (s *Server) SetMemberRole(ctx context.Context, req *connect.Request[communi
 	defer cancel()
 	m := req.Msg
 	res, err := s.svc.SetMemberRole(ctx, uid, RoleInput{
-		Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), UserID: m.GetUserId(), Action: roleActionFromProto(m.GetAction()),
+		Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), UserID: m.GetUserId(), Action: roleActionFromProto(m.GetAction()), Reason: m.GetReason(),
 	})
 	if err != nil {
 		return nil, err
@@ -102,13 +102,14 @@ func (s *Server) ListModerationLog(ctx context.Context, req *connect.Request[com
 		out.Entries[i] = &communitiesv1.ModerationLogEntry{
 			Seq: it.Entry.Seq, At: timestamppb.New(it.Entry.At), Action: logActionToProto(it.Entry.Action),
 			Actor: logPerson(it.Actor), ActorDeleted: it.ActorDeleted, Target: logPerson(it.Target), TargetDeleted: it.TargetDeleted,
+			Reason: it.Entry.Reason,
 		}
 	}
 	return connect.NewResponse(out), nil
 }
 
 // ListHiddenCommunityPosts is gated by FEATURE_COMMUNITIES; owner and moderators only (reason=not_moderator after the community read).
-// Ids and hide times only: the client shows each post through GetPost.
+// Ids, hide times, who hid each and why: the client shows each post through GetPost.
 func (s *Server) ListHiddenCommunityPosts(ctx context.Context, req *connect.Request[communitiesv1.ListHiddenCommunityPostsRequest]) (*connect.Response[communitiesv1.ListHiddenCommunityPostsResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "ListHiddenCommunityPosts")
 	if err != nil {
@@ -122,7 +123,7 @@ func (s *Server) ListHiddenCommunityPosts(ctx context.Context, req *connect.Requ
 	}
 	out := &communitiesv1.ListHiddenCommunityPostsResponse{Posts: make([]*communitiesv1.HiddenCommunityPost, len(page.Items)), NextPageToken: page.NextPageToken}
 	for i, r := range page.Items {
-		p := &communitiesv1.HiddenCommunityPost{PostId: r.PostID, IsReply: r.Reply}
+		p := &communitiesv1.HiddenCommunityPost{PostId: r.PostID, IsReply: r.Reply, HiddenBy: logPerson(r.HiddenBy), HiddenByDeleted: r.ByDeleted, Reason: r.Reason}
 		if !r.HiddenAt.IsZero() {
 			p.HiddenAt = timestamppb.New(r.HiddenAt)
 		}
