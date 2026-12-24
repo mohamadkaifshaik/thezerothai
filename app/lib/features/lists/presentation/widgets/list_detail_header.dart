@@ -3,16 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
-import '../../../../shared/widgets/user/user_facepile.dart';
+import '../../../../shared/widgets/primitives/layout/app_page_cover.dart';
+import '../../../../shared/widgets/user/people_line.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/list_look.dart';
@@ -27,7 +26,6 @@ class ListDetailHeader extends StatelessWidget {
     required this.listId,
     required this.state,
     required this.isOwner,
-    required this.topInset,
     required this.onBack,
     required this.onShare,
     required this.onMembers,
@@ -45,8 +43,6 @@ class ListDetailHeader extends StatelessWidget {
   final ListDetailState state;
   final bool isOwner;
 
-  /// The status bar's height: the drawing runs behind it.
-  final double topInset;
   final VoidCallback onBack;
 
   /// Called with the button's own context (the menu opens from it).
@@ -73,44 +69,22 @@ class ListDetailHeader extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height:
-                topInset +
-                (phone ? AppListsLayout.coverPhone : AppListsLayout.coverWide),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AppScene(list == null ? sceneOf(listId) : listScene(list)),
-                Positioned(
-                  top: topInset + AppProfileLayout.buttonInset,
-                  left: AppProfileLayout.buttonInset,
-                  right: AppProfileLayout.buttonInset,
-                  child: Row(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      AppRoundAction.material(
-                        icon: Icons.arrow_back,
-                        tooltip: MaterialLocalizations.of(context)
-                            .backButtonTooltip,
-                        onPressed: onBack,
-                      ),
-                      const Spacer(),
-                      if (list != null &&
-                          !list.isPrivate &&
-                          ShareLinksScope.maybeOf(context) != null)
-                        Builder(
-                          builder: (context) => AppRoundAction(
-                            icon: DzIcons.share,
-                            tooltip: 'Share List',
-                            onPressed: () => onShare(context),
-                          ),
-                        ),
-                      ?menu,
-                    ],
+          AppPageCover(
+            scene: list == null ? sceneOf(listId) : listScene(list),
+            onBack: onBack,
+            actions: [
+              if (list != null &&
+                  !list.isPrivate &&
+                  ShareLinksScope.maybeOf(context) != null)
+                Builder(
+                  builder: (context) => AppRoundAction(
+                    icon: DzIcons.share,
+                    tooltip: 'Share List',
+                    onPressed: () => onShare(context),
                   ),
                 ),
-              ],
-            ),
+              ?menu,
+            ],
           ),
           Padding(
             padding: EdgeInsets.symmetric(
@@ -171,10 +145,14 @@ class ListDetailHeader extends StatelessWidget {
       ],
       if (!isOwner && list.owner.handle.isNotEmpty)
         _Owner(list: list, onTap: onOwner),
-      _People(
-        list: list,
+      PeopleLine(
         faces: state.recentMembers,
-        followers: showFollows,
+        counts: [
+          (list.memberCount, 'person', 'people'),
+          if (showFollows) (list.followerCount, 'follower', 'followers'),
+        ],
+        audience: list.isPrivate ? 'private' : 'public',
+        hint: 'Shows the people on this List',
         onTap: onMembers,
       ),
       Wrap(
@@ -262,79 +240,6 @@ class _Owner extends StatelessWidget {
               ),
               style: style,
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The newest faces and "18 people, 240 followers, public": opens the people.
-class _People extends StatelessWidget {
-  const _People({
-    required this.list,
-    required this.faces,
-    required this.followers,
-    required this.onTap,
-  });
-
-  final pb.ListInfo list;
-  final List<graph.UserListItem> faces;
-  final bool followers;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final strong = TextStyle(
-      color: theme.colorScheme.onSurface,
-      fontWeight: FontWeight.w700,
-    );
-    final facts = [
-      (
-        formatCompactCount(list.memberCount),
-        list.memberCount == 1 ? ' person' : ' people',
-      ),
-      if (followers)
-        (
-          formatCompactCount(list.followerCount),
-          list.followerCount == 1 ? ' follower' : ' followers',
-        ),
-    ];
-    final audience = list.isPrivate ? 'private' : 'public';
-    return Semantics(
-      button: true,
-      label: [for (final (n, noun) in facts) '$n$noun', audience].join(', '),
-      hint: 'Shows the people on this List',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Row(
-            children: [
-              if (faces.isNotEmpty) ...[
-                UserFacepile(people: faces),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      for (final (n, noun) in facts) ...[
-                        TextSpan(text: n, style: strong),
-                        TextSpan(text: '$noun, '),
-                      ],
-                      TextSpan(text: audience),
-                    ],
-                  ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

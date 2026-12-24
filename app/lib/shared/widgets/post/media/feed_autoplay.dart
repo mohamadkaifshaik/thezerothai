@@ -372,9 +372,7 @@ class FeedAutoplay {
             tile,
       ];
       if (extras.length <= spareSlots) continue;
-      extras.sort(
-        (a, b) => (look.shown[b] ?? 0).compareTo(look.shown[a] ?? 0),
-      );
+      extras.sort((a, b) => (look.shown[b] ?? 0).compareTo(look.shown[a] ?? 0));
       for (var i = spareSlots; i < extras.length; i++) {
         extras[i].release();
       }

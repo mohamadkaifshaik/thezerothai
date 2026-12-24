@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -940,7 +939,11 @@ Widget _withAltChip(Widget image, String alt, {bool aiGenerated = false}) {
           child: AiGeneratedBadge(onDarkOverlay: true),
         ),
       if (alt.isNotEmpty)
-        PositionedDirectional(bottom: 0, start: 0, child: AltTextChip(text: alt)),
+        PositionedDirectional(
+          bottom: 0,
+          start: 0,
+          child: AltTextChip(text: alt),
+        ),
     ],
   );
 }
@@ -1040,7 +1043,13 @@ Widget _cached(
   final blank = ColoredBox(color: colors.surfaceContainerHigh);
   return ColoredBox(
     color: colors.surfaceContainerHigh,
-    child: AppNetworkImage(url, decodeWidth: width, expand: true, fade: false, placeholder: placeholder ?? blank, errorBuilder: (_) {
+    child: AppNetworkImage(
+      url,
+      decodeWidth: width,
+      expand: true,
+      fade: false,
+      placeholder: placeholder ?? blank,
+      errorBuilder: (_) {
         if (onExpiredError != null && mediaLinkExpired(url)) {
           onExpiredError();
           return placeholder ?? blank;
@@ -1050,7 +1059,11 @@ Widget _cached(
           return ColoredBox(
             color: colors.surfaceContainerHigh,
             child: Center(
-              child: AppPillButton(label: 'Reload media', variant: AppButtonVariant.text, onPressed: onRetry,),
+              child: AppPillButton(
+                label: 'Reload media',
+                variant: AppButtonVariant.text,
+                onPressed: onRetry,
+              ),
             ),
           );
         }
@@ -1061,7 +1074,8 @@ Widget _cached(
             color: colors.onSurfaceVariant,
           ),
         );
-      },),
+      },
+    ),
   );
 }
 

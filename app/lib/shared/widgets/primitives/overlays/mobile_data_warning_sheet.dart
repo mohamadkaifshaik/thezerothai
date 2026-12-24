@@ -130,13 +130,14 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                           child: Semantics(
                             container: true,
                             liveRegion: true,
-                            label:
-                                'Using mobile data. Media preloads while scrolling to avoid buffering.',
+                            label: 'Using mobile data. Media preloads while scrolling to avoid buffering.',
                             child: Material(
                               key: const ValueKey('mobile-data-warning-sheet'),
                               color: colors.surfaceContainerHigh,
                               elevation: 6,
-                              shadowColor: colors.shadow.withValues(alpha: 0.25),
+                              shadowColor: colors.shadow.withValues(
+                                alpha: 0.25,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.field,
@@ -235,12 +236,20 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
-                                        AppPillButton(label: 'Data settings', variant: AppButtonVariant.text, onPressed: () {
+                                        AppPillButton(
+                                          label: 'Data settings',
+                                          variant: AppButtonVariant.text,
+                                          onPressed: () {
                                             _dismiss();
                                             widget.onOpenDataUsage();
-                                          },),
+                                          },
+                                        ),
                                         const SizedBox(width: AppSpacing.xs),
-                                        AppPillButton(label: 'Got it', variant: AppButtonVariant.outline, onPressed: _dismiss,),
+                                        AppPillButton(
+                                          label: 'Got it',
+                                          variant: AppButtonVariant.outline,
+                                          onPressed: _dismiss,
+                                        ),
                                       ],
                                     ),
                                   ],

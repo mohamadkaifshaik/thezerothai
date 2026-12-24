@@ -74,11 +74,11 @@ void main() {
         FollowPill(
           label: 'Following',
           style: FollowPillStyle.outlined,
-          onDark: true,
           onPressed: () {},
         ),
-        theme: theme,
+        theme: appDarkTheme,
       );
+      await tester.pumpAndSettle();
       expect(photo, _decoration(tester));
       expect(
         photoInk,

@@ -5,15 +5,13 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_navy_hero.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/helpers/app_fonts.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
 // Communities, Community, CommunityMembers, ModLog and CreateCommunity from
@@ -129,30 +127,19 @@ void main() {
       });
 
       group('Community', () {
-        testWidgets("the look: the List page's navy hero on a phone; from "
-            '600 dp the bar and the navy hero card', (tester) async {
+        testWidgets('the look: the drawing with Back on it, then the name, as '
+            'on a List', (tester) async {
           await _open(tester, _pages['community']!, size);
+          final cover = tester.getRect(find.byType(AppPageCover));
+          expect(cover.height, phone ? 110 : 130);
           expect(
-            find.byType(AppNavyHero),
-            phone ? findsOneWidget : findsNothing,
+            cover.contains(tester.getCenter(find.byUiTooltip('Back'))),
+            isTrue,
           );
           expect(
-            find.byType(AppNavyHeroCard),
-            phone ? findsNothing : findsOneWidget,
+            tester.getTopLeft(find.text('Chess club')).dy,
+            greaterThan(cover.bottom),
           );
-          expect(
-            find.widgetWithText(AppBackHeader, 'Community'),
-            phone ? findsNothing : findsOneWidget,
-          );
-          expect(find.text('COMMUNITY'), phone ? findsNothing : findsOneWidget);
-          if (phone) {
-            final name = tester.widget<Text>(find.text('Chess club'));
-            expect(name.style?.fontSize, 26);
-          } else {
-            // The last word in teal, as the List hero's title.
-            expect(find.byType(NavyHeroDisplayTitle), findsOneWidget);
-          }
-          expect(find.byTooltip('Back'), findsOneWidget);
         });
 
         testWidgets('the members count opens the members; Joined asks before '
@@ -167,13 +154,13 @@ void main() {
           await tester.pumpAndSettle();
           expect(rig.pinCalls, 1);
           await _tapTab(tester, 'About');
-          // The desktop's side column lists the rules too.
+          // The side column lists the rules too.
           expect(
             find.text('Be kind'),
-            desktop ? findsNWidgets(2) : findsOneWidget,
+            size.width >= 1024 ? findsNWidgets(2) : findsOneWidget,
           );
           await _tapTab(tester, 'Posts');
-          await tester.tap(find.text('5 Members', findRichText: true));
+          await tester.tap(find.text('5 members, public', findRichText: true));
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.communityMembersPath(kRigCommunityId));
         });
@@ -218,11 +205,8 @@ void main() {
             tester,
           ) async {
             final rig = await _open(tester, _pages['community']!, size);
-            // On a phone the log is in the hero's options menu.
-            if (find.text('Moderation log').evaluate().isEmpty) {
-              await tester.tap(find.byTooltip('Community options'));
-              await tester.pumpAndSettle();
-            }
+            await tester.tap(find.byTooltip('Community options'));
+            await tester.pumpAndSettle();
             await tester.tap(find.bySemanticsLabel('Moderation log'));
             await tester.pumpAndSettle();
             expect(rig.uri.path, _pages['members']);
@@ -263,42 +247,21 @@ void main() {
       });
 
       group('CreateCommunity', () {
-        testWidgets('Preview from 600 dp; Add a rule adds a rule at every '
-            'width', (tester) async {
+        testWidgets('the rules open over the form, a page on a phone and a '
+            'dialog elsewhere', (tester) async {
           await _open(tester, _pages['create']!, size);
-          // The desktop's preview is the side column's, live beside the form.
-          expect(
-            find.widgetWithText(AppPillButton, 'Preview'),
-            phone || desktop ? findsNothing : findsOneWidget,
-          );
-          final add = find.widgetWithText(AppPillButton, 'Add a rule');
-          expect(tester.widget<AppPillButton>(add).compact, !phone);
-          await tester.ensureVisible(add);
-          await tester.tap(add);
+          final rules = find.byKey(const ValueKey('community-rules'));
+          await tester.ensureVisible(rules);
+          await tester.tap(rules);
           await tester.pumpAndSettle();
-          expect(createFormField('Rule 1 title'), findsOneWidget);
-          if (desktop) {
-            await tester.enterText(createFormField('Name'), 'Go club');
-            await tester.pump();
-            expect(
-              find.descendant(
-                of: find.byType(AppSideColumn),
-                matching: find.text('Go club'),
-              ),
-              findsOneWidget,
-            );
-          } else if (!phone) {
-            await tester.enterText(createFormField('Name'), 'Go club');
-            await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-            await tester.pumpAndSettle();
-            expect(
-              find.descendant(
-                of: find.byType(Dialog),
-                matching: find.text('Go club'),
-              ),
-              findsOneWidget,
-            );
-          }
+          expect(find.byType(Dialog), phone ? findsNothing : findsOneWidget);
+          await tester.enterText(createFormField('Rule 1 title'), 'Be kind');
+          await tester.tap(find.text('Done'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(of: rules, matching: find.text('1')),
+            findsOneWidget,
+          );
         });
       });
 

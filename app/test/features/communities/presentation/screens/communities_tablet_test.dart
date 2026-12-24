@@ -6,7 +6,6 @@ import 'package:dzeroth/features/communities/presentation/community_moderation_l
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
@@ -14,7 +13,6 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
 import '../../../../support/helpers/ui_tooltip_finder.dart';
@@ -244,50 +242,34 @@ void main() {
       pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
       pb.CommunityRole.COMMUNITY_ROLE_OWNER,
     ]) {
-      testWidgets('band B, ${role.name}: the header "Moderation log" '
-          'opens the log, which has no pane', (tester) async {
+      testWidgets('${role.name}: "Moderation log" in the menu opens the log, '
+          'which has no pane', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = role;
         await rig.pump(tester, location: _communityPath, width: 1024);
-        final link = inCommunitiesPage(find.text('Moderation log'));
-        expect(link, findsOneWidget);
-        expect(tester.getSize(link.hitTestable()).height, greaterThan(0));
-        expect(
-          tester
-              .getSize(
-                // The on-dark button of the navy hero.
-                find.ancestor(of: link, matching: find.byType(AppPillButton)),
-              )
-              .height,
-          greaterThanOrEqualTo(AppSpacing.minTapTarget),
-        );
-        await tester.tap(link);
+        expect(find.text('Moderation log'), findsNothing);
+        await tester.tap(find.byTooltip('Community options'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Moderation log'));
         await tester.pumpAndSettle();
         expect(rig.uri.path, _logPath);
         expect(rig.server.count('log:'), 1);
       });
     }
 
-    testWidgets('band A, moderator: the header keeps its Moderation log, no '
-        'pane', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(tester, location: _communityPath, width: 834);
-      expect(find.text('Moderation log'), findsOneWidget);
-      expect(inCommunitiesPage(find.text('Moderation log')), findsOneWidget);
-    });
-
-    testWidgets('pushed over Home (a post community label): no pane at '
-        'band B, before or after', (tester) async {
+    testWidgets('pushed over Home (a post community label): the rules are '
+        'beside the page, and gone after', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: AppRouter.homePath, width: 1024);
 
       rig.router.push(_communityPath);
       await tester.pumpAndSettle();
-      expect(find.text('Be kind'), findsNothing);
+      expect(find.text('Be kind'), findsOneWidget);
+      expect(inCommunitiesPage(find.text('Be kind')), findsNothing);
 
       rig.router.pop();
       await tester.pumpAndSettle();
+      expect(find.text('Be kind'), findsNothing);
     });
 
     testWidgets('state across 839, 840, 1199, 1200, 599 and back: the About '
@@ -312,13 +294,13 @@ void main() {
       expect(rig.feedRefreshes, 1);
     });
 
-    testWidgets('band B in RTL: no pane, the page takes the content beside '
+    testWidgets('900 in RTL: no pane, the page takes the content beside '
         'the rail on the right', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(
         tester,
         location: _communityPath,
-        width: 1024,
+        width: 900,
         textDirection: TextDirection.rtl,
       );
       expect(tester.takeException(), isNull);
@@ -326,7 +308,7 @@ void main() {
       final rail = tester.getRect(find.byKey(const ValueKey('tablet-rail')));
       expect(page.left, 0);
       expect(page.right, rail.left);
-      expect(rail.right, 1024);
+      expect(rail.right, 900);
     });
 
     for (final w in <double>[834, 1024]) {
@@ -425,7 +407,7 @@ void main() {
         'after back', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _communityPath, width: 1024);
-      await tester.tap(find.bySemanticsLabel('5 members, see members'));
+      await tester.tap(find.bySemanticsLabel('5 members, public'));
       await tester.pumpAndSettle();
       expect(rig.uri.path, _membersPath);
       rig.router.pop();
@@ -530,15 +512,10 @@ void main() {
     for (final MapEntry(key: mode, value: flags)
         in kCommunitiesFlagModes.entries) {
       for (final w in _widths) {
-        final wide = w >= AppBreakpoints.mobile;
-        // The desktop shows the preview in the side column instead.
-        final desktop = w >= AppBreakpoints.desktop;
-        testWidgets('$mode at $w: preview '
-            '${desktop
-                ? 'in the side column'
-                : wide
-                ? 'behind the header action'
-                : 'not shown'}', (tester) async {
+        // The row people will see, in the side column.
+        final beside = w >= 1024;
+        testWidgets('$mode at $w: the preview '
+            '${beside ? 'beside the form' : 'not shown'}', (tester) async {
           final rig = CommunitiesTabletRig();
           await rig.pump(
             tester,
@@ -547,17 +524,12 @@ void main() {
             flags: flags,
           );
           expect(tester.takeException(), isNull);
-
           expect(
-            find.widgetWithText(AppPillButton, 'Preview'),
-            wide && !desktop ? findsOneWidget : findsNothing,
-          );
-          expect(
-            find.byType(CommunityPreview),
-            desktop ? findsOneWidget : findsNothing,
+            find.text('Your community'),
+            beside ? findsOneWidget : findsNothing,
           );
           // The form is the same everywhere.
-          expect(find.text('Create a community'), findsOneWidget);
+          expect(find.text('New community'), findsOneWidget);
           expect(rig.server.calls, isEmpty);
         });
       }
@@ -566,66 +538,38 @@ void main() {
     Future<void> fill(WidgetTester tester) async {
       await tester.enterText(createFormField('Name'), '  Go club ');
       await tester.enterText(createFormField('Description'), 'Weekly games');
-      await tester.tap(find.text('Add a rule'));
       await tester.pumpAndSettle();
-      await tester.enterText(createFormField('Rule 1 title'), 'No spam');
-      await tester.enterText(
-        createFormField('Rule 1 details'),
-        'Links only when asked.',
+    }
+
+    testWidgets('the preview follows the form, its rules too', (tester) async {
+      final rig = CommunitiesTabletRig();
+      await rig.pump(
+        tester,
+        location: AppRouter.communityNewPath,
+        width: 1024,
+        height: 1100,
       );
+      Finder beside(Finder f) =>
+          find.descendant(of: find.byType(AppSideColumn), matching: f);
+      await fill(tester);
+      expect(beside(find.text('Go club')), findsOneWidget);
+      expect(beside(find.text('1 member')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('community-private-switch')));
       await tester.pumpAndSettle();
-    }
+      expect(beside(find.text('1 member, private')), findsOneWidget);
 
-    for (final w in <double>[600, 744, 839, 840, 1024, 1199]) {
-      testWidgets('tablet at $w: Preview opens a D 560 dialog on the content '
-          'area with the form as typed', (tester) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: w,
-          height: 1100,
-        );
-        await fill(tester);
-        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-        await tester.pumpAndSettle();
-
-        final dialog = find.byType(Dialog);
-        expect(dialog, findsOneWidget);
-        final preview = find.descendant(
-          of: dialog,
-          matching: find.byType(CommunityPreview),
-        );
-        expect(preview, findsOneWidget);
-        Finder inPreview(Finder f) => find.descendant(of: preview, matching: f);
-        expect(inPreview(find.text('Go club')), findsOneWidget);
-        expect(inPreview(find.text('Weekly games')), findsOneWidget);
-        expect(inPreview(find.text('No spam')), findsOneWidget);
-        expect(inPreview(find.text('Links only when asked.')), findsOneWidget);
-        expect(inPreview(find.text('1.')), findsOneWidget);
-
-        final content = w - AppSize.railCompact;
-        final rect = openDialogRect(tester);
-        expect(
-          rect.width,
-          lessThanOrEqualTo(
-            content - 48 < AppSize.dialogMax ? content - 48 : AppSize.dialogMax,
-          ),
-        );
-        expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
-
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
-        expect(find.byType(Dialog), findsNothing);
-        expect(find.text('Go club'), findsNothing);
-        expect(rig.server.calls, isEmpty);
-      });
-    }
+      await tester.tap(find.byKey(const ValueKey('community-rules')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.enterText(createFormField('Rule 1 title'), 'No spam');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(beside(find.text('No spam')), findsOneWidget);
+      expect(rig.server.calls, isEmpty);
+    });
 
     testWidgets('state across 839, 840, 1024, 1199, 1200, 599 and back: the '
-        'typed form survives and the preview stays behind the header action', (
-      tester,
-    ) async {
+        'typed form survives', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(
         tester,
@@ -661,22 +605,7 @@ void main() {
           reason: '$w',
         );
         expect(field.textEditingValue.text, '  Go club ');
-        expect(
-          find.widgetWithText(AppPillButton, 'Preview'),
-          w >= 600 && w < 1200 ? findsOneWidget : findsNothing,
-          reason: '$w',
-        );
       }
-      // Back at 839, the dialog shows the typed form.
-      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(Dialog),
-          matching: find.text('No spam'),
-        ),
-        findsOneWidget,
-      );
       expect(rig.server.calls, isEmpty);
     });
   });
@@ -773,7 +702,7 @@ void main() {
       });
 
       testWidgets('Community (moderator), ${brightness.name}: the header '
-          'and its log link fit', (tester) async {
+          'and its buttons fit', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
         await rig.pump(
@@ -785,7 +714,7 @@ void main() {
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);
-        final link = inCommunitiesPage(find.text('Moderation log'));
+        final link = inCommunitiesPage(find.text('Pin to Home'));
         await tester.scrollUntilVisible(
           link,
           100,

@@ -77,7 +77,11 @@ class CreateCommunityState {
 /// after a failure (rule 4). The key is tied to the exact payload it was first
 /// sent with: after an edit the next submit is a new action with a new key.
 ///
-/// Editing also changes the avatar (owner only, like every edit): a picked
+/// The server takes a photo and the post approval in UpdateCommunity only, so a
+/// new community with either is created, then updated once. When only that
+/// second call fails the community is there: the state has it and the words.
+///
+/// The avatar (owner only, like every edit): a picked
 /// photo is resized on the device ([pickAvatar]), uploaded on Save as a
 /// COMMUNITY_AVATAR through an [ImageUploadSlot] (once: a retry reuses the
 /// media id), then sent as `avatar_media_id`; [removeAvatar] sends "". A
@@ -95,10 +99,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
   }) : _repository = repository,
        _picker = picker,
        super(const CreateCommunityState()) {
-    if (existing != null &&
-        picker != null &&
-        processor != null &&
-        uploader != null) {
+    if (picker != null && processor != null && uploader != null) {
       _avatar = ImageUploadSlot(
         uploader: uploader,
         processor: processor,
@@ -112,7 +113,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
   final ImagePickerService? _picker;
   ImageUploadSlot? _avatar;
 
-  /// The avatar can be changed here (editing, and media is wired).
+  /// The photo can be changed here (media is wired).
   bool get canChangeAvatar => _avatar != null;
 
   /// Opens the picker and prepares the photo (nothing is sent until Save).
@@ -283,7 +284,16 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
       return;
     }
     emit(state.copyWith(busy: true, clearError: true));
+    var uploading = false;
     try {
+      String? photo;
+      if (state.avatarPreview != null) {
+        // Before the community: without its photo nothing is created.
+        uploading = true;
+        photo = await _avatar?.ensureUploaded();
+        uploading = false;
+        if (isClosed) return;
+      }
       final r = await _repository.createCommunity(
         idempotencyKey: _key!,
         name: name,
@@ -292,8 +302,9 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
         category: picked ? category : null,
         private: private,
       );
+      final (made, left) = await _complete(r.community, photo, postApproval);
       if (isClosed) return;
-      emit(state.copyWith(busy: false, created: r.community));
+      emit(state.copyWith(busy: false, created: made, error: left));
     } on AppException catch (error) {
       if (isClosed) return;
       final privateOff =
@@ -306,8 +317,44 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
           error: privateOff
               ? "Private communities aren't available yet. Turn off "
                     'Private to create a public one.'
+              : uploading && error is ValidationException
+              ? error.message
               : communitiesErrorMessage(error),
         ),
+      );
+    }
+  }
+
+  /// Gives the community just [made] its photo and its post approval, and says
+  /// what was left out when that fails.
+  Future<(pb.Community, String?)> _complete(
+    pb.Community made,
+    String? photo,
+    pb.CommunityPostApproval approval,
+  ) async {
+    final approve = switch (approval) {
+      pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS ||
+      pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL => approval,
+      _ => null,
+    };
+    if (photo == null && approve == null) return (made, null);
+    try {
+      final r = await _repository.updateCommunity(
+        idempotencyKey: _uuid.v4(),
+        communityId: made.communityId,
+        avatarMediaId: photo,
+        postApproval: approve,
+      );
+      return (r.community, null);
+    } on AppException {
+      final missing = [
+        if (photo != null) 'its photo',
+        if (approve != null) 'post approval',
+      ].join(' and ');
+      return (
+        made,
+        "Your community is ready, but $missing didn't save. Add it under Edit "
+            'community.',
       );
     }
   }

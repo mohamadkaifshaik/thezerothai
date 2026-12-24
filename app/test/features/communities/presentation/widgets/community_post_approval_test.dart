@@ -1,6 +1,5 @@
 import 'package:dzeroth/features/communities/domain/community_role.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/create_community_cubit.dart';
-import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
@@ -8,7 +7,6 @@ import 'package:dzeroth/shared/widgets/post/card/post_context_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
@@ -39,25 +37,6 @@ void main() {
       expect(replyNotAllowedHint(view), kHeldReplyHint);
     }
     expect(heldByCommunity(posts.Post()), isFalse);
-  });
-
-  testWidgets('the picker marks the choice, explains it and reports taps', (
-    tester,
-  ) async {
-    pb.CommunityPostApproval? picked;
-    await pumpThemed(
-      tester,
-      CommunityPostApprovalPicker(
-        selected: pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
-        onChanged: (v) => picked = v,
-      ),
-      size: const Size(320, 640),
-    );
-    expect(find.text('Post approval'), findsOneWidget);
-    expect(find.textContaining('joined in the last 7 days'), findsOneWidget);
-    await tester.tap(find.text('Everyone'));
-    expect(picked, pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL);
-    expectNoOverflow(tester);
   });
 
   testWidgets('a held post is labelled waiting or not approved', (

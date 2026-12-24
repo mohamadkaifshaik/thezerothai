@@ -923,6 +923,7 @@ bool _tabletSideColumn(String location) =>
     location == AppRouter.listsPath ||
     _isListPage(location) ||
     location == AppRouter.communitiesPath ||
+    _isCommunityPage(location) ||
     location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);
@@ -934,6 +935,12 @@ bool _isListPage(String location) =>
       ['lists', _] || ['lists', _, 'members'] => true,
       _ => false,
     };
+
+/// A community (`/communities/:id`), New community or Edit community.
+bool _isCommunityPage(String location) => switch (_segments(location)) {
+  ['communities', _] || ['communities', _, 'edit'] => true,
+  _ => false,
+};
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>

@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'widgets/community_side_boxes.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +24,6 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../shared/widgets/primitives/display/app_navy_hero.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../lists/data/home_tabs_repository.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
@@ -77,13 +79,11 @@ import 'widgets/community_plans.dart';
 /// The tabs of the page.
 enum _Section { posts, plans, about }
 
-/// `/communities/:id`: the navy hero (the List page's design), then Posts,
-/// Plans and About tabs.
+/// `/communities/:id`: the drawing of its category and a short header (as a
+/// List's page), then Posts, Plans and About tabs.
 ///
-/// - The hero scrolls with the page; the Posts / About bar (Home's tab bar)
-///   pins at the top. On a phone Back and the options menu ride on the hero;
-///   tablet and desktop have the top bar above it.
-/// - The hero's facepile shows up to three of the most recently joined
+/// - The header scrolls with the page; the tabs pin at the top.
+/// - The header's facepile shows up to three of the most recently joined
 ///   members (one `ListCommunityMembers` page of three, silent on failure).
 /// - Posts is the shared [TimelineFeedView] over
 ///   `TimelineCubit(FeedKey.community(id))` (cache first, `since_token`
@@ -254,9 +254,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (mounted) unawaited(_plans?.load());
   }
 
-  void _newPlan() => unawaited(
-    _openPlans(AppRouter.communityPlanNewPath(widget.communityId)),
-  );
+  void _newPlan() =>
+      unawaited(_openPlans(AppRouter.communityPlanNewPath(widget.communityId)));
 
   void _openPlan(beacons.BeaconView view) =>
       unawaited(_openPlans(AppRouter.planPath(view.beacon.beaconId)));
@@ -363,27 +362,42 @@ class _CommunityScreenState extends State<CommunityScreen> {
   /// Pull-to-refresh on About: a failure keeps what is shown and says so.
   Future<void> _refreshAbout() async {
     final error = await _detail.load();
-    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
+    if (error != null && mounted) {
+      showAppSnack(context, communitiesErrorMessage(error));
+    }
   }
 
   Future<void> _join() async {
     final error = await _detail.join();
     if (!mounted) return;
-    if (error != null) return showAppSnack(context, communitiesErrorMessage(error));
+    if (error != null) {
+      return showAppSnack(context, communitiesErrorMessage(error));
+    }
     if (_detail.state.community?.role == CommunityRole.requested) {
-      showAppSnack(context, "Request sent. We'll let you know when it's approved.");
+      showAppSnack(
+        context,
+        "Request sent. We'll let you know when it's approved.",
+      );
     }
   }
 
   Future<void> _leave() async {
     final name = _detail.state.community?.name ?? 'this Community';
     final withdraw = _detail.state.community?.role == CommunityRole.requested;
-    final confirmed = await showAppAlertConfirm(context, title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?', message: withdraw
-              ? 'You can ask again later.'
-              : 'Its posts will stop showing up in your Communities.', confirmLabel: withdraw ? 'Withdraw' : 'Leave', destructive: true, );
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
+      message: withdraw
+          ? 'You can ask again later.'
+          : 'Its posts will stop showing up in your Communities.',
+      confirmLabel: withdraw ? 'Withdraw' : 'Leave',
+      destructive: true,
+    );
     if (!confirmed || !mounted) return;
     final error = await _detail.leave();
-    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
+    if (error != null && mounted) {
+      showAppSnack(context, communitiesErrorMessage(error));
+    }
   }
 
   /// The shared report sheet with the Community target. The owner is
@@ -426,23 +440,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
         community.status != CommunityStatus.COMMUNITY_STATUS_ARCHIVED;
   }
 
-  /// The options button, so the wide share menu and the iPad / macOS
-  /// share popover anchor on it.
-  final _menuKey = GlobalKey();
-
   /// "Share Community": Copy link and, where the device has one, the native
   /// share sheet, for the link `<origin>/communities/<id>` and nothing else.
   /// Offered only where the app has a share origin ([ShareLinksScope]).
-  void _share() {
+  void _share(BuildContext button) {
     final links = ShareLinksScope.maybeOf(context);
     if (links == null) return;
-    final anchorContext = _menuKey.currentContext ?? context;
     unawaited(
       showPostShareMenu(
         context,
         url: links.communityUrl(widget.communityId),
         nativeShare: links.nativeShare,
-        anchor: targetRectOf(anchorContext),
+        anchor: targetRectOf(button),
         title: 'Share Community',
       ),
     );
@@ -450,20 +459,21 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
-    if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
+    if (error != null && mounted) {
+      showAppSnack(context, communitiesErrorMessage(error));
+    }
   }
 
   Widget _withPlans(
     BuildContext context,
     Widget Function(BuildContext context, CommunityPlansState?) builder,
-  ) =>
-      switch (_plans) {
-        final cubit? => BlocBuilder<CommunityPlansCubit, CommunityPlansState>(
-          bloc: cubit,
-          builder: builder,
-        ),
-        null => builder(context, null),
-      };
+  ) => switch (_plans) {
+    final cubit? => BlocBuilder<CommunityPlansCubit, CommunityPlansState>(
+      bloc: cubit,
+      builder: builder,
+    ),
+    null => builder(context, null),
+  };
 
   /// The desktop Community mock's Rules and Moderators boxes, in the shell's
   /// side column.
@@ -476,7 +486,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
       active: true,
       builder: (_) => CommunitySideBoxes(detail: _detail),
     );
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     final viewerUserId = context.select(
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
@@ -543,458 +552,427 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 name: state.community?.name ?? 'this Community',
               ),
               builder: (context, fab) => ShellFab(
-            action: _section == _Section.plans
-                ? ShellFabAction(
-                    tooltip: 'New plan',
-                    icon: Icons.add,
-                    dzIcon: DzIcons.planAdd,
-                    dzIconSize: 26,
-                    onPressed: _newPlan,
-                  )
-                : fab.canCompose
-                ? ShellFabAction(
-                    tooltip: 'Post in ${fab.name}',
-                    icon: Icons.edit_outlined,
-                    onPressed: _composeHere,
-                  )
-                : null,
-            child: Scaffold(
-              body: SafeArea(
-                // The floating bar overlays the page: the scroll view runs
-                // behind it and ends with the bar's inset.
-                bottom: false,
-                child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
-                  builder: (context, state) => _withPlans(context, (context, plans) {
-                    if (state.status == CommunityDetailStatus.unavailable) {
-                      return SafeArea(
-                        bottom: false,
-                        child: AppMainColumn(
-                          child: Column(
-                            children: [
-                              AppBackHeader(title: 'Community', onBack: _back),
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    child: CommunityUnavailableView(
-                                      onUnpin: state.pinned ? _togglePin : null,
-                                      busy: state.pinBusy,
+                action: _section == _Section.plans
+                    ? ShellFabAction(
+                        tooltip: 'New plan',
+                        icon: Icons.add,
+                        dzIcon: DzIcons.planAdd,
+                        dzIconSize: 26,
+                        onPressed: _newPlan,
+                      )
+                    : fab.canCompose
+                    ? ShellFabAction(
+                        tooltip: 'Post in ${fab.name}',
+                        icon: Icons.edit_outlined,
+                        onPressed: _composeHere,
+                      )
+                    : null,
+                child: Scaffold(
+                  // The drawing runs behind the status bar, the page behind the
+                  // floating bar.
+                  body: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
+                      builder: (context, state) => _withPlans(context, (
+                        context,
+                        plans,
+                      ) {
+                        if (state.status == CommunityDetailStatus.unavailable) {
+                          return SafeArea(
+                            bottom: false,
+                            child: AppMainColumn(
+                              child: Column(
+                                children: [
+                                  AppBackHeader(
+                                    title: 'Community',
+                                    onBack: _back,
+                                  ),
+                                  Expanded(
+                                    child: Center(
+                                      child: SingleChildScrollView(
+                                        child: CommunityUnavailableView(
+                                          onUnpin: state.pinned
+                                              ? _togglePin
+                                              : null,
+                                          busy: state.pinBusy,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                    if (state.status == CommunityDetailStatus.error &&
-                        state.community == null &&
-                        state.error != null) {
-                      return SafeArea(
-                        bottom: false,
-                        child: AppMainColumn(
-                          child: Column(
-                            children: [
-                              AppBackHeader(title: 'Community', onBack: _back),
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    child: AppErrorView(
-                                      error: state.error!,
-                                      onRetry: () {
-                                        _detail.load();
-                                        _timeline.load();
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                    // Both flags, and a role from `viewer_role` that is not the
-                    // owner (the server answers VALIDATION to the owner).
-                    final showReport =
-                        isFeatureEnabled(context, kFeatureReports) &&
-                        isFeatureEnabled(context, kFeatureCommunities) &&
-                        state.community != null &&
-                        !state.community!.role.isOwner;
-                    // The options menu, as the List page's: the white glyph on
-                    // the phone hero, a plain icon in the tablet and desktop
-                    // bar. On a phone it also holds Pin, as the List's does.
-                    final canEdit = _canEdit(state);
-                    final community = state.community;
-                    final canModerate = community?.role.canModerate == true;
-                    // The phone's menu holds the log; the wide hero shows it.
-                    final logInMenu = canModerate && !wide;
-                    // A private community's waiting requests (the server
-                    // sends the count to its owner and moderators only).
-                    final pending = community != null && community.isPrivate
-                        ? community.pendingRequestCount.toInt()
-                        : null;
-                    // Post approval on: the review queue (owner and mods).
-                    final reviewInMenu =
-                        canModerate &&
-                        community != null &&
-                        community.postApprovalOn;
-                    final composeInMenu =
-                        !wide &&
-                        !shellFabCovers(context) &&
-                        _canCompose(
-                          state,
-                          postsEnabled: postsEnabled,
-                          isPrivate: isPrivate,
-                        );
-                    final banned =
-                        CommunityHeader.joinStateOf(state) ==
-                        CommunityJoinState.banned;
-                    final pinInMenu = !wide && community != null && !banned;
-                    final shareInMenu =
-                        community != null &&
-                        ShareLinksScope.maybeOf(context) != null;
-                    final menu =
-                        showReport ||
-                            shareInMenu ||
-                            canEdit ||
-                            canModerate ||
-                            logInMenu ||
-                            composeInMenu ||
-                            pinInMenu
-                        ? PopupMenuButton<VoidCallback>(
-                            key: _menuKey,
-                            tooltip: 'Community options',
-                            icon: wide
-                                ? const Icon(Icons.more_horiz)
-                                : kNavyHeroMoreIcon,
-                            style: wide ? null : kNavyHeroIconStyle,
-                            onSelected: (action) => action(),
-                            itemBuilder: (context) => [
-                              if (composeInMenu)
-                                PopupMenuItem(
-                                  value: _composeHere,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.edit_outlined,
-                                    label: 'Post',
-                                  ),
-                                ),
-                              if (shareInMenu)
-                                PopupMenuItem(
-                                  value: _share,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.ios_share,
-                                    label: 'Share Community',
-                                  ),
-                                ),
-                              if (canEdit)
-                                PopupMenuItem(
-                                  value: _edit,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.edit_note_outlined,
-                                    label: 'Edit community',
-                                  ),
-                                ),
-                              if (logInMenu)
-                                PopupMenuItem(
-                                  value: _openModerationLog,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.shield_outlined,
-                                    label: 'Moderation log',
-                                  ),
-                                ),
-                              if (canModerate && pending != null)
-                                PopupMenuItem(
-                                  value: _openRequests,
-                                  child: AppMenuItemRow(
-                                    icon: Icons.how_to_reg_outlined,
-                                    label: pending > 0
-                                        ? 'Join requests ($pending)'
-                                        : 'Join requests',
-                                  ),
-                                ),
-                              if (reviewInMenu)
-                                PopupMenuItem(
-                                  value: _openPendingPosts,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.fact_check_outlined,
-                                    label: 'Posts to review',
-                                  ),
-                                ),
-                              if (canModerate)
-                                PopupMenuItem(
-                                  value: _openHiddenPosts,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.visibility_off_outlined,
-                                    label: 'Hidden posts',
-                                  ),
-                                ),
-                              if (pinInMenu)
-                                PopupMenuItem(
-                                  value: _togglePin,
-                                  enabled:
-                                      !state.pinBusy &&
-                                      (state.pinned ||
-                                          (!state.pinFull &&
-                                              !state.pinWriteUnavailable)),
-                                  child: AppMenuItemRow(
-                                    icon: state.pinned
-                                        ? Icons.push_pin
-                                        : Icons.push_pin_outlined,
-                                    label: state.pinned
-                                        ? 'Unpin from Home'
-                                        : 'Pin to Home',
-                                  ),
-                                ),
-                              if (showReport)
-                                PopupMenuItem(
-                                  value: _report,
-                                  child: const AppMenuItemRow(
-                                    icon: Icons.flag_outlined,
-                                    label: 'Report Community',
-                                  ),
-                                ),
-                            ],
-                          )
-                        : null;
-                    const tabStyle = AppTabBarStyle.zExplore;
-                    final sections = [
-                      _Section.posts,
-                      if (plans != null) _Section.plans,
-                      _Section.about,
-                    ];
-                    final headerSlivers = <Widget>[
-                      if (wide)
-                        SliverToBoxAdapter(
-                          child: AppBackHeader(title: 'Community', onBack: _back, actions: [?menu],),
-                        ),
-                      SliverToBoxAdapter(
-                        child: CommunityHeader(
-                          state: state,
-                          wide: wide,
-                          onBack: wide ? null : _back,
-                          menu: wide ? null : menu,
-                          onCompose: _canCompose(
-                            state,
-                            postsEnabled: postsEnabled,
-                            isPrivate: isPrivate,
-                          )
-                              ? _composeHere
-                              : null,
-                          onEdit: canEdit ? _edit : null,
-                          onModerationLog: wide && canModerate
-                              ? _openModerationLog
-                              : null,
-                          onMembers: () => context.push(
-                            AppRouter.communityMembersPath(widget.communityId),
-                          ),
-                          onJoin: _join,
-                          onLeave: _leave,
-                          onTogglePin: _togglePin,
-                          onRetry: _detail.load,
-                        ),
-                      ),
-                      // Home's tab bar, pinned at the top once the hero has
-                      // scrolled away.
-                      if (canModerate && pending != null && pending > 0)
-                        SliverToBoxAdapter(
-                          child: CommunityRequestsBanner(
-                            count: pending,
-                            onReview: _openRequests,
-                          ),
-                        ),
-                      AppPinnedTabBarSliver(
-                        style: tabStyle,
-                        child: AppTabBar(
-                          autoWidth: true,
-                          style: tabStyle,
-                          tabs: [
-                            for (final section in sections)
-                              AppTab(
-                                label: switch (section) {
-                                  _Section.posts => 'Posts',
-                                  _Section.plans => switch (plans?.count) {
-                                    final count? => 'Plans, $count',
-                                    null => 'Plans',
-                                  },
-                                  _Section.about => 'About',
-                                },
-                              ),
-                          ],
-                          selectedIndex: sections.indexOf(_section),
-                          semanticLabel: 'Community sections',
-                          onChanged: (i) =>
-                              setState(() => _section = sections[i]),
-                        ),
-                      ),
-                    ];
-                    final Widget page;
-                    if (_section != _Section.posts) {
-                      final onPlans = _section == _Section.plans && plans != null;
-                      page = AppMainColumn(
-                        // On the tablet layout the scroll view spans the pane,
-                        // as on the Posts tab (`TimelineFeedView`): a drag, a
-                        // wheel or the scrollbar beside the column reach it,
-                        // and the header's divider and the tab hairline reach
-                        // the pane's edges. Its slivers keep to the column.
-                        // Elsewhere this is today's column.
-                        scrollsAcrossPane: true,
-                        child: Builder(
-                          builder: (context) {
-                            final inset = AppMainColumnBleed.of(context);
-                            // The pinned tab bar keeps to the column itself.
-                            Widget centred(Widget sliver) =>
-                                sliver is PaneWideSliver
-                                ? sliver
-                                : SliverPadding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: inset,
-                                    ),
-                                    sliver: AppMainColumnBleed(
-                                      bleed: inset,
-                                      child: sliver,
-                                    ),
-                                  );
-                            return RefreshIndicator(
-                              onRefresh: onPlans
-                                  ? () async => _plans?.load()
-                                  : _refreshAbout,
-                              child: ScrollPrefetchListener(
-                                enabled:
-                                    onPlans &&
-                                    plans.hasMore &&
-                                    !plans.loadingMore,
-                                onPrefetch: () =>
-                                    unawaited(_plans?.loadMore()),
-                                child: CustomScrollView(
-                                slivers: [
-                                  for (final sliver in [
-                                    ...headerSlivers,
-                                    if (onPlans)
-                                      ...communityPlansSlivers(
-                                        state: plans,
-                                        communityName:
-                                            community?.name ?? 'this community',
-                                        onOpen: _openPlan,
-                                        onRetry: () =>
-                                            unawaited(_plans?.load()),
-                                        onLoadMore: () =>
-                                            unawaited(_plans?.loadMore()),
-                                        onNewPlan: _newPlan,
-                                      )
-                                    else
-                                      ...communityAboutSlivers(context, state),
-                                  ])
-                                    centred(sliver),
-                                  const ShellBottomInsetSliver(),
                                 ],
                               ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    } else if (community != null &&
-                        community.isPrivate &&
-                        !community.role.isMember) {
-                      // The server sends a private community's posts to its
-                      // members only: say so instead of an empty feed.
-                      page = AppMainColumn(
-                        child: CustomScrollView(
-                          slivers: [
-                            ...headerSlivers,
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Center(
-                                child: CommunityPrivateView(
-                                  join: CommunityHeader.joinStateOf(state),
-                                  onRequest: _join,
-                                  busy: state.joinBusy,
-                                ),
+                            ),
+                          );
+                        }
+                        if (state.status == CommunityDetailStatus.error &&
+                            state.community == null &&
+                            state.error != null) {
+                          return SafeArea(
+                            bottom: false,
+                            child: AppMainColumn(
+                              child: Column(
+                                children: [
+                                  AppBackHeader(
+                                    title: 'Community',
+                                    onBack: _back,
+                                  ),
+                                  Expanded(
+                                    child: Center(
+                                      child: SingleChildScrollView(
+                                        child: AppErrorView(
+                                          error: state.error!,
+                                          onRetry: () {
+                                            _detail.load();
+                                            _timeline.load();
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const ShellBottomInsetSliver(),
-                          ],
-                        ),
-                      );
-                    } else {
-                      final empty = CommunityEmptyFeed.of(
-                        community,
-                        banned: banned,
-                        canCompose: _canCompose(
-                          state,
-                          postsEnabled: postsEnabled,
-                          isPrivate: isPrivate,
-                        ),
-                      );
-                      page = TimelineFeedView(
-                        viewerUserId: viewerUserId,
-                        emptyTitle: empty.title,
-                        emptySubtitle: empty.subtitle,
-                        emptyAction: switch (empty.action) {
-                          CommunityEmptyAction.join => AppPillButton(
-                            label: 'Join Community',
-                            compact: true,
-                            onPressed: state.joinBusy ? null : _join,
+                          );
+                        }
+                        // Both flags, and a role from `viewer_role` that is not the
+                        // owner (the server answers VALIDATION to the owner).
+                        final showReport =
+                            isFeatureEnabled(context, kFeatureReports) &&
+                            isFeatureEnabled(context, kFeatureCommunities) &&
+                            state.community != null &&
+                            !state.community!.role.isOwner;
+                        final canEdit = _canEdit(state);
+                        final community = state.community;
+                        final canModerate = community?.role.canModerate == true;
+                        // A private community's waiting requests (the server
+                        // sends the count to its owner and moderators only).
+                        final pending = community != null && community.isPrivate
+                            ? community.pendingRequestCount.toInt()
+                            : null;
+                        // Post approval on: the review queue (owner and mods).
+                        final reviewInMenu =
+                            canModerate &&
+                            community != null &&
+                            community.postApprovalOn;
+                        final banned =
+                            CommunityHeader.joinStateOf(state) ==
+                            CommunityJoinState.banned;
+                        final actions =
+                            <String, (IconData, String, VoidCallback)>{
+                              if (canModerate) ...{
+                                'log': (
+                                  Icons.shield_outlined,
+                                  'Moderation log',
+                                  _openModerationLog,
+                                ),
+                                if (pending != null)
+                                  'requests': (
+                                    Icons.how_to_reg_outlined,
+                                    pending > 0
+                                        ? 'Join requests ($pending)'
+                                        : 'Join requests',
+                                    _openRequests,
+                                  ),
+                                if (reviewInMenu)
+                                  'review': (
+                                    Icons.fact_check_outlined,
+                                    'Posts to review',
+                                    _openPendingPosts,
+                                  ),
+                                'hidden': (
+                                  Icons.visibility_off_outlined,
+                                  'Hidden posts',
+                                  _openHiddenPosts,
+                                ),
+                              },
+                              if (showReport)
+                                'report': (
+                                  Icons.flag_outlined,
+                                  'Report Community',
+                                  _report,
+                                ),
+                            };
+                        final menu = actions.isEmpty
+                            ? null
+                            : AppRoundMenu(
+                                tooltip: 'Community options',
+                                onSelected: (id) => actions[id]!.$3(),
+                                itemBuilder: (_) => [
+                                  for (final MapEntry(
+                                        key: id,
+                                        value: (icon, label, _),
+                                      )
+                                      in actions.entries)
+                                    PopupMenuItem(
+                                      value: id,
+                                      child: AppMenuItemRow(
+                                        icon: icon,
+                                        label: label,
+                                      ),
+                                    ),
+                                ],
+                              );
+                        const tabStyle = AppTabBarStyle.zExplore;
+                        final sections = [
+                          _Section.posts,
+                          if (plans != null) _Section.plans,
+                          _Section.about,
+                        ];
+                        final headerSlivers = <Widget>[
+                          SliverToBoxAdapter(
+                            child: CommunityHeader(
+                              communityId: widget.communityId,
+                              state: state,
+                              onBack: _back,
+                              menu: menu,
+                              onShare:
+                                  community != null &&
+                                      ShareLinksScope.maybeOf(context) != null
+                                  ? _share
+                                  : null,
+                              onCompose:
+                                  _canCompose(
+                                    state,
+                                    postsEnabled: postsEnabled,
+                                    isPrivate: isPrivate,
+                                  )
+                                  ? _composeHere
+                                  : null,
+                              onEdit: canEdit ? _edit : null,
+                              onMembers: () => context.push(
+                                AppRouter.communityMembersPath(
+                                  widget.communityId,
+                                ),
+                              ),
+                              onJoin: _join,
+                              onLeave: _leave,
+                              onTogglePin: _togglePin,
+                              onRetry: _detail.load,
+                            ),
                           ),
-                          CommunityEmptyAction.post => AppPillButton(
-                            label: 'Write the first post',
-                            compact: true,
-                            onPressed: _composeHere,
+                          // Home's tab bar, pinned at the top once the hero has
+                          // scrolled away.
+                          if (canModerate && pending != null && pending > 0)
+                            SliverToBoxAdapter(
+                              child: CommunityRequestsBanner(
+                                count: pending,
+                                onReview: _openRequests,
+                              ),
+                            ),
+                          AppPinnedTabBarSliver(
+                            style: tabStyle,
+                            child: AppTabBar(
+                              autoWidth: true,
+                              style: tabStyle,
+                              tabs: [
+                                for (final section in sections)
+                                  AppTab(
+                                    label: switch (section) {
+                                      _Section.posts => 'Posts',
+                                      _Section.plans => switch (plans?.count) {
+                                        final count? => 'Plans, $count',
+                                        null => 'Plans',
+                                      },
+                                      _Section.about => 'About',
+                                    },
+                                  ),
+                              ],
+                              selectedIndex: sections.indexOf(_section),
+                              semanticLabel: 'Community sections',
+                              onChanged: (i) =>
+                                  setState(() => _section = sections[i]),
+                            ),
                           ),
-                          CommunityEmptyAction.none => null,
-                        },
-                        fillViewport: true,
-                        showPending: false,
-                        // Under the pinned tab bar.
-                        newPostsPillTop:
-                            AppTabBar.heightFor(context, style: tabStyle) +
-                            AppSpacing.sm,
-                        unavailableView: const CommunityUnavailableView(),
-                        headerSlivers: [
-                          ...headerSlivers,
-                          if (plans?.views.firstOrNull case final next?)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: BeaconRow(
-                                  view: next,
-                                  scope: community?.name,
-                                  onTap: () => _openPlan(next),
-                                  onJoined: () => unawaited(_plans?.load()),
-                                ),
-                              ),
+                        ];
+                        final Widget page;
+                        if (_section != _Section.posts) {
+                          final onPlans =
+                              _section == _Section.plans && plans != null;
+                          page = AppMainColumn(
+                            // On the tablet layout the scroll view spans the pane,
+                            // as on the Posts tab (`TimelineFeedView`): a drag, a
+                            // wheel or the scrollbar beside the column reach it,
+                            // and the header's divider and the tab hairline reach
+                            // the pane's edges. Its slivers keep to the column.
+                            // Elsewhere this is today's column.
+                            scrollsAcrossPane: true,
+                            child: Builder(
+                              builder: (context) {
+                                final inset = AppMainColumnBleed.of(context);
+                                // The pinned tab bar keeps to the column itself.
+                                Widget centred(Widget sliver) =>
+                                    sliver is PaneWideSliver
+                                    ? sliver
+                                    : SliverPadding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: inset,
+                                        ),
+                                        sliver: AppMainColumnBleed(
+                                          bleed: inset,
+                                          child: sliver,
+                                        ),
+                                      );
+                                return RefreshIndicator(
+                                  onRefresh: onPlans
+                                      ? () async => _plans?.load()
+                                      : _refreshAbout,
+                                  child: ScrollPrefetchListener(
+                                    enabled:
+                                        onPlans &&
+                                        plans.hasMore &&
+                                        !plans.loadingMore,
+                                    onPrefetch: () =>
+                                        unawaited(_plans?.loadMore()),
+                                    child: CustomScrollView(
+                                      slivers: [
+                                        for (final sliver in [
+                                          ...headerSlivers,
+                                          if (onPlans)
+                                            ...communityPlansSlivers(
+                                              state: plans,
+                                              communityName:
+                                                  community?.name ??
+                                                  'this community',
+                                              onOpen: _openPlan,
+                                              onRetry: () =>
+                                                  unawaited(_plans?.load()),
+                                              onLoadMore: () =>
+                                                  unawaited(_plans?.loadMore()),
+                                              onNewPlan: _newPlan,
+                                            )
+                                          else
+                                            ...communityAboutSlivers(
+                                              context,
+                                              state,
+                                            ),
+                                        ])
+                                          centred(sliver),
+                                        const ShellBottomInsetSliver(),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                          if (_pinned.isNotEmpty)
-                            SliverToBoxAdapter(
-                              child: CommunityPinnedSection(
-                                posts: _pinned,
-                                viewerUserId: viewerUserId,
-                                graphEnabled: isFeatureEnabled(
-                                  context,
-                                  kFeatureGraph,
+                          );
+                        } else if (community != null &&
+                            community.isPrivate &&
+                            !community.role.isMember) {
+                          // The server sends a private community's posts to its
+                          // members only: say so instead of an empty feed.
+                          page = AppMainColumn(
+                            child: CustomScrollView(
+                              slivers: [
+                                ...headerSlivers,
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: CommunityPrivateView(
+                                      join: CommunityHeader.joinStateOf(state),
+                                      onRequest: _join,
+                                      busy: state.joinBusy,
+                                    ),
+                                  ),
                                 ),
-                                reportsEnabled: isFeatureEnabled(
-                                  context,
-                                  kFeatureReports,
-                                ),
-                                engagementEnabled: isFeatureEnabled(
-                                  context,
-                                  kFeatureEngagement,
-                                ),
-                                moderationControl: _moderationControl(state),
-                              ),
+                                const ShellBottomInsetSliver(),
+                              ],
                             ),
-                        ],
-                        moderationControl: _moderationControl(state),
-                      );
-                    }
-                    return page;
-                  }),
+                          );
+                        } else {
+                          final empty = CommunityEmptyFeed.of(
+                            community,
+                            banned: banned,
+                            canCompose: _canCompose(
+                              state,
+                              postsEnabled: postsEnabled,
+                              isPrivate: isPrivate,
+                            ),
+                          );
+                          page = TimelineFeedView(
+                            viewerUserId: viewerUserId,
+                            emptyTitle: empty.title,
+                            emptySubtitle: empty.subtitle,
+                            emptyAction: switch (empty.action) {
+                              CommunityEmptyAction.join => AppPillButton(
+                                label: 'Join Community',
+                                compact: true,
+                                onPressed: state.joinBusy ? null : _join,
+                              ),
+                              CommunityEmptyAction.post => AppPillButton(
+                                label: 'Write the first post',
+                                compact: true,
+                                onPressed: _composeHere,
+                              ),
+                              CommunityEmptyAction.none => null,
+                            },
+                            fillViewport: true,
+                            showPending: false,
+                            // Under the pinned tab bar.
+                            newPostsPillTop:
+                                MediaQuery.paddingOf(context).top +
+                                AppTabBar.heightFor(context, style: tabStyle) +
+                                AppSpacing.sm,
+                            unavailableView: const CommunityUnavailableView(),
+                            headerSlivers: [
+                              ...headerSlivers,
+                              if (plans?.views.firstOrNull case final next?)
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: BeaconRow(
+                                      view: next,
+                                      scope: community?.name,
+                                      onTap: () => _openPlan(next),
+                                      onJoined: () => unawaited(_plans?.load()),
+                                    ),
+                                  ),
+                                ),
+                              if (_pinned.isNotEmpty)
+                                SliverToBoxAdapter(
+                                  child: CommunityPinnedSection(
+                                    posts: _pinned,
+                                    viewerUserId: viewerUserId,
+                                    graphEnabled: isFeatureEnabled(
+                                      context,
+                                      kFeatureGraph,
+                                    ),
+                                    reportsEnabled: isFeatureEnabled(
+                                      context,
+                                      kFeatureReports,
+                                    ),
+                                    engagementEnabled: isFeatureEnabled(
+                                      context,
+                                      kFeatureEngagement,
+                                    ),
+                                    moderationControl: _moderationControl(
+                                      state,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            moderationControl: _moderationControl(state),
+                          );
+                        }
+                        return AnnotatedRegion<SystemUiOverlayStyle>(
+                          value:
+                              sceneIsDark(
+                                CommunityHeader.sceneFor(
+                                  widget.communityId,
+                                  state,
+                                ),
+                              )
+                              ? SystemUiOverlayStyle.light
+                              : SystemUiOverlayStyle.dark,
+                          child: page,
+                        );
+                      }),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
             );
           },
         ),

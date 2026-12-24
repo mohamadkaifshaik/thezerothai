@@ -5,8 +5,6 @@ import 'dart:async';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_about.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -51,22 +49,6 @@ List<pb.ModerationLogEntry> _bans(int n) => [
       ),
 ];
 
-Future<void> _fillRule(
-  WidgetTester tester, {
-  String title = '',
-  String details = '',
-}) async {
-  await tester.tap(find.text('Add a rule'));
-  await tester.pumpAndSettle();
-  if (title.isNotEmpty) {
-    await tester.enterText(createFormField('Rule 1 title'), title);
-  }
-  if (details.isNotEmpty) {
-    await tester.enterText(createFormField('Rule 1 details'), details);
-  }
-  await tester.pumpAndSettle();
-}
-
 void main() {
   group('2. the description (R10 review item 11: in the header)', () {
     testWidgets('band B: the description is in the page header, no card and '
@@ -79,7 +61,7 @@ void main() {
         findsOneWidget,
       );
       // Rules are in the About tab only: the Posts tab is open.
-      expect(find.text('Rules'), findsNothing);
+      expect(inCommunitiesPage(find.text('Rules')), findsNothing);
     });
 
     testWidgets('band B: no description, no card', (tester) async {
@@ -131,17 +113,6 @@ void main() {
         inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
         findsOneWidget,
       );
-    });
-
-    testWidgets('Create pushed from /communities: no pane, the preview is '
-        'behind the header action', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 1024);
-      unawaited(rig.router.push(AppRouter.communityNewPath));
-      await tester.pump();
-      await tester.pumpAndSettle();
-      expect(find.byType(CommunityPreview), findsNothing);
-      expect(find.widgetWithText(AppPillButton, 'Preview'), findsOneWidget);
     });
   });
 
@@ -243,96 +214,6 @@ void main() {
     }
   });
 
-  group('6. the preview reads like the real header', () {
-    for (final w in <double>[744, 1024]) {
-      testWidgets('at $w the dialog: the name is w800, Rules a titleSmall '
-          'heading, "Owner · 1 member"', (tester) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: w,
-          height: 1100,
-        );
-        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-        await tester.pumpAndSettle();
-        final preview = find.byType(CommunityPreview);
-        expect(preview, findsOneWidget);
-        final theme = Theme.of(tester.element(preview));
-        final name = tester.widget<Text>(
-          find.descendant(
-            of: preview,
-            matching: find.text(kCommunityPreviewUnnamed),
-          ),
-        );
-        expect(name.style?.fontWeight, FontWeight.w800);
-        final rules = tester.widget<Text>(
-          find.descendant(of: preview, matching: find.text('Rules')),
-        );
-        expect(rules.style?.fontSize, theme.textTheme.titleSmall?.fontSize);
-        expect(
-          find.ancestor(
-            of: find.descendant(of: preview, matching: find.text('Rules')),
-            matching: find.byWidgetPredicate(
-              (w) => w is Semantics && (w.properties.header ?? false),
-            ),
-          ),
-          findsWidgets,
-        );
-        expect(
-          find.descendant(of: preview, matching: find.text('Owner · 1 member')),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('at $w the dialog: the preview lines up with the dialog '
-          'title', (tester) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: w,
-          height: 1100,
-        );
-        await _fillRule(tester, title: 'No spam', details: 'Ask first.');
-        await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-        await tester.pumpAndSettle();
-        final dialog = find.byType(Dialog);
-        Finder inDialog(Finder f) => find.descendant(of: dialog, matching: f);
-        final title = tester.getRect(inDialog(find.text('Preview'))).left;
-        expect(
-          tester.getRect(inDialog(find.text(kCommunityPreviewUnnamed))).left,
-          closeTo(title, 0.5),
-        );
-        expect(
-          tester.getRect(inDialog(find.text('Rules'))).left,
-          closeTo(title, 0.5),
-        );
-        expect(
-          tester.getRect(inDialog(find.text('1.'))).left,
-          closeTo(title, 0.5),
-        );
-      });
-    }
-  });
-
-  group('7. one label for the moderation log, in the header', () {
-    for (final role in [
-      pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
-      pb.CommunityRole.COMMUNITY_ROLE_OWNER,
-    ]) {
-      testWidgets('band B, ${role.name}', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = role;
-        await rig.pump(tester, location: _communityPath, width: 1024);
-        expect(find.text('View moderation log'), findsNothing);
-        // Exactly one entry: the header's button, in the page.
-        expect(find.text('Moderation log'), findsOneWidget);
-        expect(inCommunitiesPage(find.text('Moderation log')), findsOneWidget);
-      });
-    }
-  });
-
   group('the Join pill takes a tap anywhere in its 48 dp box', () {
     for (final dy in <double>[-5, 5]) {
       testWidgets('band B, ${dy < 0 ? 'above' : 'below'} the 36 dp pill', (
@@ -360,44 +241,5 @@ void main() {
         expect(rig.server.count('join:78'), 1);
       });
     }
-  });
-
-  group('8. a rule with no title', () {
-    testWidgets('band B preview dialog: no blank title line, spoken without '
-        'it', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(
-        tester,
-        location: AppRouter.communityNewPath,
-        width: 1024,
-        height: 1100,
-      );
-      await _fillRule(tester, details: 'Links only when asked.');
-      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-      await tester.pumpAndSettle();
-      final row = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(CommunityRuleRow),
-      );
-      expect(row, findsOneWidget);
-      expect(
-        find.descendant(
-          of: row,
-          matching: find.byWidgetPredicate((w) => w is Text && w.data == ''),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: row,
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is Semantics &&
-                w.properties.label == 'Rule 1: Links only when asked.',
-          ),
-        ),
-        findsOneWidget,
-      );
-    });
   });
 }

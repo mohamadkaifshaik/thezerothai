@@ -202,25 +202,22 @@ void main() {
     expect(find.text('Edit community'), findsOneWidget);
     expect(find.text('Chess club'), findsOneWidget);
     expect(find.text('Weekly games'), findsOneWidget);
-    expect(find.text('RULE 1'), findsOneWidget);
-    final save = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'Save'),
+    // One rule, and what cannot change is said, not switched.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('community-rules')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
     );
-    // Nothing differs yet: Save waits (as the Lists editor).
-    expect(save.onPressed, isNull);
-
+    expect(find.text('Public'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
     final name = find.descendant(
       of: find.byWidgetPredicate((w) => w is AppTextField && w.label == 'Name'),
       matching: find.byType(TextField),
     );
     await tester.enterText(name, 'Chess');
     await tester.pump();
-    expect(
-      tester
-          .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Save'))
-          .onPressed,
-      isNotNull,
-    );
     await tester.tap(find.widgetWithText(AppPillButton, 'Save'));
     await tester.pump();
     verify(

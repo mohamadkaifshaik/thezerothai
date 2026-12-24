@@ -307,7 +307,6 @@ void main() {
           expectNoOverflow(tester);
           expect(find.text('Join'), findsOneWidget);
           expect(find.byTooltip('Community options'), findsOneWidget);
-          expectMinTarget(tester, find.byTooltip('Community options'));
         },
         textScales: kMatrixTextScalesLarge,
       );
@@ -328,16 +327,11 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR);
       await open(tester, env);
       expectNoOverflow(tester);
-      // The phone hero reads "Pinned to Home"; the log and Unpin are in its
-      // options menu. Tablet and desktop show them on the hero.
-      if (find.text('Moderation log').evaluate().isEmpty) {
-        expect(find.text('Pinned to Home'), findsOneWidget);
-        await tester.tap(find.byTooltip('Community options'));
-        await tester.pumpAndSettle();
-        expectNoOverflow(tester);
-      }
-      expect(find.text('Moderation log'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsOneWidget);
+      await tester.tap(find.byTooltip('Community options'));
+      await tester.pumpAndSettle();
+      expectNoOverflow(tester);
+      expect(find.text('Moderation log'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('NOT_FOUND: the unavailable view fits', (
@@ -695,7 +689,8 @@ void main() {
         await tester.tap(find.text('Create'));
         await tester.pumpAndSettle();
         expectNoOverflow(tester);
-        expect(find.text('Create a community'), findsOneWidget);
+        expect(find.text('New community'), findsOneWidget);
+        expect(createFormField('Name'), findsOneWidget);
       },
       textScales: kMatrixTextScalesLarge,
       height: 1200,

@@ -8,16 +8,13 @@ import 'package:dzeroth/core/widgets/states/app_error_view.dart'
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_header.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_search_copy.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -271,10 +268,9 @@ void main() {
             width: w,
             height: 1100,
           );
-          // The hero's Joined: the List hero's Follow pill, on navy.
           final joined = find.ancestor(
             of: find.text('Joined'),
-            matching: find.byType(FollowPill),
+            matching: find.byType(AppPillButton),
           );
           final box = tester.getRect(joined);
           expect(box.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
@@ -669,51 +665,6 @@ void main() {
   });
 
   group('R10 follow-ups', () {
-    testWidgets('the Create preview draws the name in the phone page header\'s '
-        'own style (the dialog, on the tablet layout)', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MEMBER;
-      await rig.pump(tester, location: _communityPath, width: 360);
-      final header = tester.widget<Text>(
-        find.descendant(
-          of: find.byType(CommunityHeader),
-          matching: find.text('Chess club'),
-        ),
-      );
-      final expected = communityNameStyle(
-        Theme.of(tester.element(find.byType(CommunityHeader))),
-      )!;
-      expect(header.style?.fontSize, expected.fontSize);
-      expect(header.style?.height, expected.height);
-      expect(header.style?.letterSpacing, expected.letterSpacing);
-      expect(header.style?.fontWeight, FontWeight.w800);
-
-      for (final w in <double>[1024, 744]) {
-        final create = CommunitiesTabletRig();
-        await create.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: w,
-        );
-        await tester.tap(find.text('Preview'));
-        await tester.pumpAndSettle();
-        final name = tester.widget<Text>(
-          find.descendant(
-            of: find.byType(CommunityPreview),
-            matching: find.text(kCommunityPreviewUnnamed),
-          ),
-        );
-        expect(name.style?.fontSize, header.style?.fontSize, reason: '$w');
-        expect(name.style?.height, header.style?.height, reason: '$w');
-        expect(
-          name.style?.letterSpacing,
-          header.style?.letterSpacing,
-          reason: '$w',
-        );
-        expect(name.style?.fontWeight, FontWeight.w800, reason: '$w');
-      }
-    });
-
     testWidgets('the search fields keep their spoken name once there is '
         'text', (tester) async {
       final handle = tester.ensureSemantics();

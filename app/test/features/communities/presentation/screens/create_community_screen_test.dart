@@ -51,94 +51,119 @@ void main() {
   Future<void> fillName(WidgetTester tester, [String name = 'Chess club']) =>
       tester.enterText(field('Name'), name);
 
-  bool createEnabled(WidgetTester tester) {
-    final button = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'Create'),
-    );
-    return button.onPressed != null;
+  final create = find.widgetWithText(AppPillButton, 'Create');
+
+  bool createEnabled(WidgetTester tester) =>
+      tester.widget<AppPillButton>(create).onPressed != null;
+
+  /// Opens the rules, which start with one to write.
+  Future<void> openRules(WidgetTester tester) async {
+    final row = find.byKey(const ValueKey('community-rules'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
   }
 
-  forEachThemeAndWidth(
-    'the form with two rules fits',
-    (tester, env) async {
-      final semantics = tester.ensureSemantics();
-      await open(tester, env: env);
-      await tester.tap(find.text('Add a rule'));
-      await tester.pump();
-      await tester.tap(find.text('Add a rule'));
-      await tester.pump();
+  void neverCreated() => verifyNever(
+    () => repo.createCommunity(
+      idempotencyKey: any(named: 'idempotencyKey'),
+      name: any(named: 'name'),
+      description: any(named: 'description'),
+      rules: any(named: 'rules'),
+    ),
+  );
 
+  forEachThemeAndWidth(
+    'the form fits, and its rules with two of them',
+    (tester, env) async {
+      await open(tester, env: env);
       expectNoOverflow(tester);
-      expect(find.text('Create a community'), findsOneWidget);
-      // The eyebrow is upper-case (the design's `text-transform`).
-      expect(find.text('RULE 1'), findsOneWidget);
-      expect(find.text('RULE 2'), findsOneWidget);
-      expect(find.byTooltip('Remove rule 2'), findsOneWidget);
-      semantics.dispose();
+      expect(find.text('New community'), findsOneWidget);
+      await openRules(tester);
+      await tester.ensureVisible(find.text('Add a rule'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a rule'));
+      await tester.pumpAndSettle();
+      expectNoOverflow(tester);
+      expect(find.text('Rule 1'), findsOneWidget);
+      expect(find.text('Rule 2'), findsOneWidget);
     },
     textScales: kMatrixTextScalesLarge,
     height: 3000,
   );
 
-  testWidgets('Create needs a valid name', (tester) async {
+  testWidgets('Create without a name says so and sends nothing; typing '
+      'clears it', (tester) async {
     await open(tester);
-    expect(createEnabled(tester), isFalse);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('Give your community a name.'), findsOneWidget);
     await fillName(tester);
     await tester.pump();
-    expect(createEnabled(tester), isTrue);
+    expect(find.text('Give your community a name.'), findsNothing);
+    neverCreated();
   });
 
-  testWidgets('an over-long name shows the limit and blocks Create', (
-    tester,
-  ) async {
+  testWidgets('an over-long name or an invisible character says so and sends '
+      'nothing', (tester) async {
     await open(tester);
     await fillName(tester, 'x' * 31);
-    await tester.pump();
-    expect(createEnabled(tester), isFalse);
-    expect(find.textContaining('30'), findsWidgets);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('At most 30 characters.'), findsOneWidget);
+    await fillName(tester);
+    await tester.enterText(field('Description'), 'a\u200Bb');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Use plain text, with no invisible characters.'),
+      findsOneWidget,
+    );
+    neverCreated();
   });
 
-  testWidgets('rules: add up to 10, then the button says so; remove works', (
-    tester,
-  ) async {
+  testWidgets('rules: up to 10, then the button says so; remove works; an '
+      'empty one is dropped, one without a title is not', (tester) async {
     await open(tester);
-    for (var i = 0; i < 10; i++) {
-      await tester.ensureVisible(find.textContaining('rule').last);
-      await tester.tap(find.text(i == 0 ? 'Add a rule' : 'Add a rule'));
-      await tester.pump();
+    await openRules(tester);
+    for (var i = 1; i < 10; i++) {
+      await tester.ensureVisible(find.text('Add a rule'));
+      await tester.tap(find.text('Add a rule'));
+      await tester.pumpAndSettle();
     }
     expect(find.text('Most rules added (10)'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Remove rule 10'));
     await tester.tap(find.byTooltip('Remove rule 10'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Add a rule'), findsOneWidget);
+
+    await tester.ensureVisible(field('Rule 1 details'));
+    await tester.enterText(field('Rule 1 details'), 'No insults.');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Give the rule a title.'), findsWidgets);
+    await tester.enterText(field('Rule 1 title'), 'Be kind');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('community-rules')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('an invisible character in the description or a rule text '
-      'shows an error and blocks Create (W5-55b)', (tester) async {
+  testWidgets('closing the rules without Done keeps the old ones', (
+    tester,
+  ) async {
     await open(tester);
-    await fillName(tester);
-    await tester.ensureVisible(find.text('Add a rule'));
-    await tester.tap(find.text('Add a rule'));
-    await tester.pump();
-    await tester.enterText(field('Description'), 'a\u200Bb');
+    await openRules(tester);
     await tester.enterText(field('Rule 1 title'), 'Be kind');
-    await tester.pump();
-    expect(createEnabled(tester), isFalse);
-    expect(
-      find.text('Use plain text, with no invisible characters.'),
-      findsOneWidget,
-    );
-    await tester.enterText(field('Description'), 'two\nlines');
-    await tester.pump();
-    expect(createEnabled(tester), isTrue);
-    await tester.enterText(field('Rule 1 details'), 'a⁠b');
-    await tester.pump();
-    expect(createEnabled(tester), isFalse);
-    expect(
-      find.text('Use plain text, with no invisible characters.'),
-      findsOneWidget,
-    );
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Add'), findsOneWidget);
   });
 
   testWidgets('Create sends name, description and rules once', (tester) async {
@@ -154,14 +179,13 @@ void main() {
     await open(tester);
     await fillName(tester);
     await tester.enterText(field('Description'), 'Openings and endgames');
-    await tester.ensureVisible(find.text('Add a rule'));
-    await tester.tap(find.text('Add a rule'));
-    await tester.pump();
+    await openRules(tester);
     await tester.enterText(field('Rule 1 title'), 'Be kind');
     await tester.enterText(field('Rule 1 details'), 'No insults.');
-    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.tap(create);
     await tester.pump();
     final captured =
         verify(
@@ -201,8 +225,8 @@ void main() {
     expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
     await tester.tap(toggle);
     await tester.pump();
-    await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create'));
-    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.ensureVisible(create);
+    await tester.tap(create);
     await tester.pumpAndSettle();
     verify(
       () => repo.createCommunity(
@@ -235,7 +259,7 @@ void main() {
     await open(tester);
     await fillName(tester);
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.tap(create);
     await tester.pumpAndSettle();
 
     expect(find.text('You can own up to 2 communities.'), findsOneWidget);
@@ -261,9 +285,9 @@ void main() {
     await open(tester);
     await fillName(tester);
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.tap(create);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.tap(create);
     await tester.pumpAndSettle();
 
     expect(keys.length, 2);
@@ -292,7 +316,6 @@ void main() {
     expect(tester.getSize(music).height, greaterThanOrEqualTo(46));
     await tester.tap(music);
     await tester.pump();
-    final create = find.widgetWithText(AppPillButton, 'Create');
     await tester.ensureVisible(create);
     await tester.pumpAndSettle();
     await tester.tap(create);

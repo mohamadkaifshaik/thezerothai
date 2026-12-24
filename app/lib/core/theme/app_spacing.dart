@@ -234,8 +234,6 @@ abstract final class AppFollowButton {
   /// Following / Requested outline.
   static const Color darkBorder = AppPalette.uiBorderOnDark;
 
-  /// A full-width outlined pill on a navy surface.
-  static const Color darkOutline = Color(0x47FAFAFA);
   static const Color lightBorder = AppPalette.uiBorderOnLight;
 
   /// Unfollow / Cancel on hover or press, and the Unblock fill.
