@@ -11,12 +11,11 @@ import '../../../shared/format/coarse_wait.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
-import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/domain/handle_rules.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -117,147 +116,80 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     context.read<ChangeHandleCubit>().errorShown();
   }
 
-  static const EdgeInsets _inset = EdgeInsets.symmetric(
-    horizontal: AppSpacing.md,
-  );
-
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ChangeHandleCubit>();
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return BlocConsumer<ChangeHandleCubit, ChangeHandleState>(
       listener: _onState,
       builder: (context, state) {
-        final cooldown = cubit.cooldownLeft;
         final onSave = state.canSave
             ? () => _confirmAndSave(context, state.handle)
             : null;
-        final save = AppPillButton(
-          label: onSave == null
-              ? 'Change handle'
-              : 'Change to @${state.handle}',
-          size: phone ? AppButtonSize.large : AppButtonSize.regular,
-          busy: state.isSaving,
-          busySemanticsLabel: 'Saving',
-          onPressed: onSave,
-        );
         return PopScope(
           // A save in flight cannot be abandoned: leaving now would drop the
           // answer (and the profile update it carries) unseen.
           canPop: !state.isSaving,
-          child: Scaffold(
-            appBar: AppPageBar(
-              title: 'Change handle',
+          child: AppFormPage(
+            title: 'Change handle',
+            busy: state.isSaving,
+            onBack: () => _leave(context),
+            primary: AppFormAction(
+              label: onSave == null
+                  ? 'Change handle'
+                  : 'Change to @${state.handle}',
               busy: state.isSaving,
-              onBack: () => _leave(context),
+              busySemanticsLabel: 'Saving',
+              onPressed: onSave,
             ),
-            body: Column(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          bottom:
-                              AppSpacing.lg +
-                              (phone
-                                  ? 0
-                                  : MediaQuery.paddingOf(context).bottom),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: _inset,
-                              child: _field(cubit, state, cooldown, onSave),
-                            ),
-                            Padding(
-                              padding: _inset,
-                              child: HandleSuggestionChips(
-                                handles:
-                                    state.checkStatus ==
-                                        HandleCheckStatus.unavailable
-                                    ? state.suggestions
-                                    : const [],
-                                onChosen: (handle) {
-                                  _controller.value = TextEditingValue(
-                                    text: handle,
-                                    selection: TextSelection.collapsed(
-                                      offset: handle.length,
-                                    ),
-                                  );
-                                  cubit.handleChanged(handle);
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            SettingsGroup(
-                              rows: [
-                                _Swap(
-                                  current: widget.currentHandle,
-                                  next: state.canSave || state.isSaving
-                                      ? state.handle
-                                      : null,
-                                ),
-                              ],
-                            ),
-                            SettingsGroup(
-                              rows: [
-                                const SettingsRow(
-                                  icon: Icons.schedule,
-                                  title: 'You can change it again in 7 days',
-                                ),
-                                SettingsRow(
-                                  icon: Icons.lock_outline,
-                                  title:
-                                      '@${widget.currentHandle} is kept for you '
-                                      'for 14 days',
-                                  subtitle:
-                                      'After that, other people can take it',
-                                ),
-                                const SettingsRow(
-                                  icon: Icons.link_off,
-                                  title:
-                                      'Links to your old handle stop working',
-                                ),
-                              ],
-                            ),
-                            if (!phone)
-                              Padding(
-                                padding: _inset,
-                                child: Wrap(
-                                  spacing: 10,
-                                  runSpacing: AppSpacing.sm,
-                                  children: [
-                                    save,
-                                    AppPillButton(
-                                      label: 'Cancel',
-                                      variant: AppButtonVariant.outline,
-                                      onPressed: state.isSaving
-                                          ? null
-                                          : () => _leave(context),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+            wideSecondary: AppFormAction(
+              label: 'Cancel',
+              onPressed: state.isSaving ? null : () => _leave(context),
+            ),
+            children: [
+              AppFormInset(
+                child: _field(cubit, state, cubit.cooldownLeft, onSave),
+              ),
+              AppFormInset(
+                bottom: 18,
+                child: HandleSuggestionChips(
+                  handles: state.checkStatus == HandleCheckStatus.unavailable
+                      ? state.suggestions
+                      : const [],
+                  onChosen: (handle) {
+                    _controller.value = TextEditingValue(
+                      text: handle,
+                      selection: TextSelection.collapsed(offset: handle.length),
+                    );
+                    cubit.handleChanged(handle);
+                  },
                 ),
-                if (phone) ...[
-                  Divider(height: 1, color: context.appColors.hairline),
-                  SafeArea(
-                    top: false,
-                    minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    child: SizedBox(width: double.infinity, child: save),
+              ),
+              SettingsGroup(
+                rows: [
+                  _Swap(
+                    current: widget.currentHandle,
+                    next: state.canSave || state.isSaving ? state.handle : null,
                   ),
                 ],
-              ],
-            ),
+              ),
+              SettingsGroup(
+                rows: [
+                  const SettingsRow(
+                    icon: Icons.schedule,
+                    title: 'You can change it again in 7 days',
+                  ),
+                  SettingsRow(
+                    icon: Icons.lock_outline,
+                    title: '@${widget.currentHandle} is kept for you for 14 days',
+                    subtitle: 'After that, other people can take it',
+                  ),
+                  const SettingsRow(
+                    icon: Icons.link_off,
+                    title: 'Links to your old handle stop working',
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },

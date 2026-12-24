@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,38 +9,45 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/telemetry_device_forget.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/feature_flags/feature_flags.dart';
+import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/format/error_message_mapper.dart';
+import '../../../shared/format/view_count.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart'
-    show AppButtonVariant;
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
-import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_failure.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../auth/presentation/bloc/auth_event.dart';
 import '../../auth/presentation/bloc/auth_state.dart';
+import '../../auth/presentation/widgets/entry_page.dart';
+import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../notifications/data/push_opt_in_store.dart';
 import '../../posts/data/drafts_repository.dart';
 import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../settings/presentation/settings_up.dart';
+import '../../settings/presentation/widgets/confirm_its_you.dart'
+    show signInProviderLabel;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../data/account_repository.dart';
 import 'bloc/account_cubit.dart';
-import 'widgets/delete_account_phone.dart';
 
-const _retainedBase =
+const kDeleteRetainedNote =
     "What remains: mentions of you in other people's posts, "
     'and backups, which expire within 14 days.';
 
 /// Shown on Delete account in builds that sell Plus: deleting the account does
 /// not cancel a store subscription (terms section 6).
 const kDeleteKeepsSubscriptionNote =
-    'Deleting your account does not cancel a Plus subscription. If you have '
-    'one, cancel it in Google Play or the App Store first, or it keeps '
-    'renewing.';
+    'Deleting does not cancel a Plus subscription. Cancel it in Google Play or '
+    'the App Store first.';
 
 /// Friendly text for a failed DeleteAccount (never the raw server message).
 String deleteAccountErrorMessage(AppException error) {
@@ -71,19 +79,18 @@ bool handleMatches(String typed, String handle) {
   return handle.isNotEmpty && t == handle.toLowerCase();
 }
 
-/// The word typed to confirm when the caller has no handle yet (no profile).
-const deleteConfirmWord = 'DELETE';
-
-/// True when [typed] is [deleteConfirmWord] (case-insensitive).
-bool confirmWordMatches(String typed) =>
-    typed.trim().toLowerCase() == deleteConfirmWord.toLowerCase();
-
 /// Settings -> Delete account (`/settings/delete-account`, only reachable
-/// with the `account_lifecycle` flag on). Explains the consequences, asks for
-/// the handle, then re-authenticates and calls DeleteAccount through
-/// [AccountCubit] (one request per completed intent).
+/// with the `account_lifecycle` flag on). Lists what goes, asks for the handle,
+/// then re-authenticates and calls DeleteAccount through [AccountCubit] (one
+/// request per completed intent).
+///
+/// During setup (`/onboarding/delete-account`, no profile yet) it is a shorter
+/// page of its own: there is only an email and a sign-in method to remove.
 class DeleteAccountScreen extends StatefulWidget {
-  const DeleteAccountScreen({super.key});
+  const DeleteAccountScreen({super.key, this.homeIndicator = 0});
+
+  /// The room of the device's home indicator, during setup.
+  final double homeIndicator;
 
   @override
   State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
@@ -108,6 +115,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   late final DraftsRepository _drafts;
   late final UnexpectedErrorReporter _reportUnexpected;
 
+  /// Plans the person hosted; null until known (or where plans are off).
+  int? _hosted;
+
   @override
   void initState() {
     super.initState();
@@ -127,6 +137,23 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       authRepository: _auth,
       onUnexpectedError: context.read<UnexpectedErrorReporter>(),
     );
+    unawaited(_countPlans());
+  }
+
+  /// Only for the line that says how many go; without an answer it goes
+  /// without the number.
+  Future<void> _countPlans() async {
+    final uid = _uid;
+    if (uid == null || !featureEnabledSnapshot(context, kFeatureBeacons)) {
+      return;
+    }
+    final plans = context.read<BeaconsRepository?>();
+    try {
+      final hosted = (await plans?.listHosted(uid))?.hosted;
+      if (mounted) setState(() => _hosted = hosted);
+    } catch (_) {
+      // The page works without it.
+    }
   }
 
   @override
@@ -202,12 +229,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final handle = context.select(
-      (OnboardingBloc b) => b.state.profile?.handle ?? '',
-    );
-    final theme = Theme.of(context);
-    // No handle means no profile (L-5): confirm with a word instead.
-    final hasProfile = handle.isNotEmpty;
+    final profile = context.select((OnboardingBloc b) => b.state.profile);
     return BlocListener<AuthBloc, AuthState>(
       // The client-side Auth user delete signs the user out; Firebase can
       // report that before the cubit emits `deleted`, and the router would
@@ -226,226 +248,355 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       child: BlocConsumer<AccountCubit, AccountState>(
         bloc: _cubit,
         listener: _onState,
-        builder: (context, state) {
-          final working = state.status == AccountStatus.working;
-          final confirmed = hasProfile
-              ? handleMatches(_handleController.text, handle)
-              : confirmWordMatches(_handleController.text);
-          final passwordOk =
-              !_usesPassword || _passwordController.text.isNotEmpty;
-          final enabled =
-              !working &&
-              confirmed &&
-              passwordOk &&
-              state.status != AccountStatus.deleted;
-          // A wrong password belongs under the password field.
-          final wrongPassword =
-              _usesPassword && state.authFailure is AuthInvalidCredentials;
-          final phone =
-              hasProfile &&
-              MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-          final VoidCallback? cancel = working ? null : () => _cancel(context);
-          final VoidCallback? export = working
-              ? null
-              : () => context.push(AppRouter.exportDataPath);
-          final submit = enabled ? _delete : null;
-          final confirmation = _field(
-            context,
-            phone: phone,
-            key: const ValueKey('delete-account-handle'),
-            controller: _handleController,
-            label: hasProfile
-                ? 'Type your handle ($handle) to confirm'
-                : 'Type $deleteConfirmWord to confirm',
-            enabled: !working,
-            onChanged: (_) => setState(() {}),
-          );
-          final password = _usesPassword
-              ? _field(
-                  context,
-                  phone: phone,
-                  key: const ValueKey('delete-account-password'),
-                  controller: _passwordController,
-                  label: 'Enter your password to confirm',
-                  enabled: !working,
-                  password: true,
-                  error: wrongPassword
-                      ? 'Incorrect password. Try again.'
-                      : null,
-                  onChanged: (_) {
-                    _cubit.dismissMessage();
-                    setState(() {});
-                  },
-                  onSubmitted: enabled ? (_) => _delete() : null,
-                )
-              : null;
-          final message = _StatusMessage(
-            state: state,
-            hideAuthFailure: wrongPassword,
-          );
-          // Premium audit P1-4: a store subscription outlives the account
-          // (App Store and Google Play deletion guidance), so builds that sell
-          // Plus say so before the user deletes.
-          final billing = context.select<SubscriptionCubit?, bool>(
-            (cubit) => cubit != null,
-          );
-          final retained = billing
-              ? '$_retainedBase $kDeleteKeepsSubscriptionNote'
-              : _retainedBase;
-          if (phone) {
-            return DeleteAccountPhone(
-              onCancel: cancel,
-              onExport: export,
-              onDelete: submit,
-              working: working,
-              confirmation: confirmation,
-              password: password,
-              retained: retained,
-              status:
-                  !wrongPassword &&
-                      (state.status == AccountStatus.failed ||
-                          state.status == AccountStatus.cancelled)
-                  ? message
-                  : null,
-            );
-          }
-          return AppFormPage(
-            title: 'Delete account',
-            onBack: () =>
-                leaveSettingsLeaf(context, AppRouter.deleteAccountPath),
-            eyebrow: "This can't be undone".toUpperCase(),
-            eyebrowColor: theme.colorScheme.error,
-            headlineLead: 'Leaving DZEROTH?',
-            primary: AppFormAction(
-              label: 'Delete my account',
-              variant: AppButtonVariant.danger,
-              busy: working,
-              busySemanticsLabel: 'Deleting account',
-              onPressed: submit,
-            ),
-            secondary: AppFormAction(label: 'Cancel', onPressed: cancel),
-            children: [
-              const Text(
-                'This is permanent and cannot be undone. We delete your '
-                'profile, your posts and media, and your follows, blocks and '
-                'mutes.',
-              ),
-              Text(retained),
-              if (hasProfile)
-                AppSurface(
-                  padding: EdgeInsets.zero,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    child: SettingsRow(
-                      icon: Icons.download_outlined,
-                      title: 'Download my data first',
-                      onTap: export,
-                    ),
-                  ),
-                ),
-              confirmation,
-              ?password,
-              message,
-            ],
-          );
-        },
+        // No handle means no profile (L-5): there is little to remove.
+        builder: (context, state) => profile == null || profile.handle.isEmpty
+            ? _duringSetup(context, state)
+            : _page(context, state, profile),
       ),
     );
   }
 
-  Widget _field(
-    BuildContext context, {
-    required bool phone,
-    required Key key,
-    required TextEditingController controller,
-    required String label,
-    required bool enabled,
-    required ValueChanged<String> onChanged,
-    bool password = false,
-    String? error,
-    ValueChanged<String>? onSubmitted,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    final ink = SettingsPhoneStyle.ink(context);
-    final outline = colors.outline;
-    final danger = colors.error;
-    OutlineInputBorder border(Color color, {double width = 1}) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          borderSide: BorderSide(color: color, width: width),
-        );
-    final field = TextField(
-      key: key,
-      controller: controller,
-      enabled: enabled,
-      obscureText: password,
-      autocorrect: false,
-      enableSuggestions: false,
-      textInputAction: password ? TextInputAction.done : null,
-      autofillHints: password ? const [AutofillHints.password] : null,
-      style: phone
-          ? TextStyle(
-              fontFamily: AppFonts.body,
-              fontSize: AppFontSize.row,
-              height: 20 / 16,
-              color: ink,
-              letterSpacing: password ? 0 : 2,
-            )
+  /// "Delete my account", off until [confirmed] and, for a password account,
+  /// until the password is typed.
+  AppFormAction _deleteAction(AccountState state, {required bool confirmed}) {
+    final working = state.status == AccountStatus.working;
+    return AppFormAction(
+      label: 'Delete my account',
+      variant: AppButtonVariant.danger,
+      busy: working,
+      busySemanticsLabel: 'Deleting account',
+      onPressed:
+          !working &&
+              confirmed &&
+              (!_usesPassword || _passwordController.text.isNotEmpty) &&
+              state.status != AccountStatus.deleted
+          ? _delete
           : null,
-      decoration: phone
-          ? InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: SettingsPhoneStyle.card(context),
-              constraints: const BoxConstraints(minHeight: 52),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 16,
-              ),
-              border: border(outline),
-              enabledBorder: border(outline),
-              disabledBorder: border(outline),
-              focusedBorder: border(danger, width: 2),
-              errorBorder: border(danger),
-              focusedErrorBorder: border(danger, width: 2),
-              errorText: error,
-            )
-          : InputDecoration(labelText: label, errorText: error),
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
     );
-    if (!phone) return field;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  }
+
+  /// A wrong password belongs under the password field.
+  bool _wrongPassword(AccountState state) =>
+      _usesPassword && state.authFailure is AuthInvalidCredentials;
+
+  Widget _password(AccountState state, AppFormAction delete) => AppLabeledField(
+    key: const ValueKey('delete-account-password'),
+    label: 'Enter your password to confirm',
+    controller: _passwordController,
+    enabled: state.status != AccountStatus.working,
+    obscureText: true,
+    plainText: true,
+    textInputAction: TextInputAction.done,
+    autofillHints: const [AutofillHints.password],
+    error: _wrongPassword(state) ? 'Incorrect password. Try again.' : null,
+    onChanged: (_) {
+      _cubit.dismissMessage();
+      setState(() {});
+    },
+    onSubmitted: (_) => delete.onPressed?.call(),
+  );
+
+  Widget _page(
+    BuildContext context,
+    AccountState state,
+    identity.Profile profile,
+  ) {
+    final working = state.status == AccountStatus.working;
+    final handle = profile.handle;
+    final confirmed = handleMatches(_handleController.text, handle);
+    final delete = _deleteAction(state, confirmed: confirmed);
+    final export = AppFormAction(
+      label: 'Download my data first',
+      onPressed: working ? null : () => context.push(AppRouter.exportDataPath),
+    );
+    // Premium audit P1-4: a store subscription outlives the account (App
+    // Store and Google Play deletion guidance), so builds that sell Plus say
+    // so before the user deletes.
+    final billing = context.select<SubscriptionCubit?, bool>(
+      (cubit) => cubit != null,
+    );
+    final posts = profile.postsCount.toInt();
+    return AppFormPage(
+      title: 'Delete account',
+      busy: working,
+      onBack: () => leaveSettingsLeaf(context, AppRouter.deleteAccountPath),
+      primary: delete,
+      phoneSecondary: export,
+      wideSecondary: export,
       children: [
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppFonts.body,
-              color: ink,
-              fontSize: AppFontSize.label,
-              height: 17 / 14,
-              fontWeight: FontWeight.w700,
-            ),
+        const AppFormInset(
+          top: AppSpacing.md,
+          bottom: 18,
+          child: _Heading(
+            title: 'Leaving DZEROTH?',
+            message: 'This is permanent and cannot be undone.',
           ),
         ),
-        const SizedBox(height: 6),
-        Semantics(label: label, child: field),
+        SettingsGroup(
+          rows: [
+            SettingsRow(
+              icon: Icons.person_outline,
+              title: 'Your profile and handle',
+              subtitle: '@$handle',
+            ),
+            SettingsRow(
+              icon: Icons.description_outlined,
+              title: switch (posts) {
+                0 => 'Your posts and articles',
+                1 => '1 post and your articles',
+                _ => '${formatFullCount(posts)} posts and your articles',
+              },
+              subtitle: 'With their photos and replies',
+            ),
+            SettingsRow(
+              icon: Icons.event_outlined,
+              title: switch (_hosted) {
+                null || 0 => 'The plans you host',
+                1 => '1 plan you hosted',
+                final hosted => '$hosted plans you hosted',
+              },
+              subtitle: 'Gone for everyone who joined',
+            ),
+            const SettingsRow(
+              icon: Icons.mail_outline,
+              title: 'The messages you sent',
+              subtitle: 'Others see "Message deleted" in their place',
+            ),
+          ],
+        ),
+        if (billing)
+          const AppFormInset(
+            bottom: 18,
+            child: _Warning(kDeleteKeepsSubscriptionNote),
+          ),
+        AppFormInset(
+          child: Text(
+            kDeleteRetainedNote,
+            style: SettingsRow.valueStyle(context),
+          ),
+        ),
+        AppFormInset(
+          child: AppLabeledField(
+            key: const ValueKey('delete-account-handle'),
+            label: 'Type your handle, @$handle, to confirm',
+            controller: _handleController,
+            enabled: !working,
+            plainText: true,
+            suffixIcon: confirmed
+                ? Icon(Icons.check, color: context.appColors.accentText)
+                : null,
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (_usesPassword) AppFormInset(child: _password(state, delete)),
+        AppFormInset(
+          top: AppSpacing.md,
+          child: _StatusMessage(
+            state: state,
+            hideAuthFailure: _wrongPassword(state),
+          ),
+        ),
       ],
     );
   }
 
-  /// Back to where the page was opened from; with nothing to pop (a typed
-  /// URL), to Settings, or its category on the tablet layout.
-  void _cancel(BuildContext context) {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(
-        settingsUpLocation(AppRouter.deleteAccountPath),
+  Widget _duringSetup(BuildContext context, AccountState state) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final working = state.status == AccountStatus.working;
+    final email = context.select((AuthBloc b) => b.state.user?.email ?? '');
+    final methods = _auth.linkedSignInProviders.map(signInProviderLabel);
+    final delete = _deleteAction(state, confirmed: true);
+    final VoidCallback? leave = working ? null : () => _keepSettingUp(context);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Heading(
+          title: 'Delete this account?',
+          message:
+              "You haven't made a profile yet, so there is little to remove. "
+              "This can't be undone.",
+        ),
+        const SizedBox(height: 18),
+        SettingsCard(
+          rows: [
+            if (email.isNotEmpty)
+              SettingsRow(
+                icon: Icons.mail_outline,
+                title: 'Your email',
+                subtitle: email,
+              ),
+            SettingsRow(
+              icon: Icons.key_outlined,
+              title: 'Your sign-in method',
+              subtitle: methods.isEmpty ? null : methods.join(', '),
+            ),
+          ],
+        ),
+        if (_usesPassword) _password(state, delete),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md),
+          child: _StatusMessage(
+            state: state,
+            hideAuthFailure: _wrongPassword(state),
+          ),
+        ),
+      ],
+    );
+    final deletePill = AppPillButton(
+      label: delete.label,
+      variant: delete.variant,
+      size: AppButtonSize.large,
+      busy: delete.busy,
+      busySemanticsLabel: delete.busySemanticsLabel,
+      onPressed: delete.onPressed,
+    );
+    final keepPill = AppPillButton(
+      label: 'Keep setting up',
+      variant: AppButtonVariant.outline,
+      size: AppButtonSize.large,
+      onPressed: leave,
+    );
+    if (phone) {
+      return Scaffold(
+        body: SafeArea(
+          child: EntryFill(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              math.max(20, widget.homeIndicator),
+            ),
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Transform.translate(
+                      offset: const Offset(-16, 0),
+                      child: AppIconButton(
+                        icon: Icons.chevron_left,
+                        tooltip: 'Back',
+                        onPressed: leave,
+                      ),
+                    ),
+                  ),
+                  content,
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.sm,
+                children: [deletePill, keepPill],
+              ),
+            ],
+          ),
+        ),
       );
     }
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: AppSurface(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    content,
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      spacing: 10,
+                      children: [
+                        Expanded(child: keepPill),
+                        Expanded(child: deletePill),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Back to the step the page was opened from.
+  void _keepSettingUp(BuildContext context) =>
+      context.canPop() ? context.pop() : context.go(AppRouter.onboardingPath);
+}
+
+/// What the page is about: a red disc, the question and what it means.
+class _Heading extends StatelessWidget {
+  const _Heading({required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final red = theme.colorScheme.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppIconDisc(
+          icon: Icons.delete_outline,
+          size: 56,
+          iconSize: 26,
+          fill: red.withValues(alpha: .12),
+          ink: red,
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: Text(title, style: theme.textTheme.displaySmall),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          message,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Something to do before it is too late, on amber.
+class _Warning extends StatelessWidget {
+  const _Warning(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final amber = context.appColors.warning;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.light
+            ? AppPalette.warningSurfaceLight
+            : amber.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Icon(Icons.warning_amber, size: AppIconSize.lg, color: amber),
+            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -40,6 +40,7 @@ class MockAuthRepository extends Mock implements AuthRepository {}
 MockAuthRepository deleteScreenAuth() {
   final auth = MockAuthRepository();
   when(() => auth.reauthUsesPassword).thenReturn(false);
+  when(() => auth.linkedSignInProviders).thenReturn(const ['google.com']);
   return auth;
 }
 
