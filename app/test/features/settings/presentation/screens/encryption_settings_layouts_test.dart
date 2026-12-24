@@ -76,23 +76,13 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.text(kEncryptionSettingsTitle), findsWidgets);
-        if (width < 600) {
-          final devices = find.text('YOUR DEVICES \u00b7 3');
-          final troubleshooting = find.text('TROUBLESHOOTING');
-          expect(devices, findsOneWidget);
-          expect(troubleshooting, findsOneWidget);
-          expect(find.text(kResetTitle), findsOneWidget);
-          expect(find.text(kDevicesOthersHeader), findsNothing);
-          expect(tester.getTopLeft(devices).dx, 24);
-          expect(
-            tester.getTopLeft(troubleshooting).dy,
-            greaterThan(
-              tester.getBottomLeft(find.byType(OwnDeviceRow).last).dy,
-            ),
-          );
-        } else {
-          expect(find.text(kDevicesOthersHeader), findsOneWidget);
-        }
+        expect(find.text(kEncryptionManageTitle), findsOneWidget);
+        final devices = find.text(kDevicesHeader);
+        expect(devices, findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(kResetTitle)).dy,
+          greaterThan(tester.getBottomLeft(find.byType(OwnDeviceRow).last).dy),
+        );
         // The leaf belongs to Privacy and safety: beside its list from 840 dp,
         // a full page below it.
         if (width >= 840) {
@@ -341,7 +331,7 @@ void main() {
       await tester.tap(row());
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.encryptionSettingsPath);
-      expect(find.text('YOUR DEVICES \u00b7 3'), findsOneWidget);
+      expect(find.text(kDevicesHeader), findsOneWidget);
     });
   });
 }

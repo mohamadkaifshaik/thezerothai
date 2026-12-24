@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -19,10 +19,10 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../shared/widgets/primitives/layout/app_status_card.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -40,18 +40,17 @@ import '../../auth/data/auth_repository.dart';
 import 'bloc/encryption_devices_cubit.dart';
 import 'settings_up.dart';
 import 'widgets/confirm_its_you.dart';
-import 'widgets/encryption_settings_mobile.dart';
 import 'widgets/own_device_row.dart';
 import 'widgets/parked_removals_banner.dart';
 import 'widgets/post_removal_sign_in_methods_sheet.dart';
 
-/// Settings > Encrypted messages (`/settings/encryption`): the status card, this device, the other devices with
-/// Remove, the removal progress and the About lines (R4, R17, K5).
+/// Settings > Encrypted messages (`/settings/encryption`): where it stands, the person's devices with Remove and
+/// the removal progress (R4, R17, K5), what helps when this one is lost, then About and Reset.
 ///
 /// With access `hidden` or `unsupported` (also a typed URL) it shows the "not available" headline and makes no call.
 /// The device list is loaded only while the vault on this device is ready and the device was not removed elsewhere
-/// (the pipeline has stopped then): with the vault in any other state only the card and About are shown. The status
-/// comes from the nearest [EncryptionStatusCubit]; without one (no wiring) only About shows.
+/// (the pipeline has stopped then): with the vault in any other state only the card, About and Reset are shown. The
+/// status comes from the nearest [EncryptionStatusCubit]; without one (no wiring) only About shows.
 class EncryptionSettingsScreen extends StatelessWidget {
   const EncryptionSettingsScreen({super.key, this.now});
 
@@ -60,11 +59,7 @@ class EncryptionSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      backgroundColor: phone && Theme.of(context).brightness == Brightness.light
-          ? AppPalette.pearl
-          : null,
       appBar: AppPageBar(
         title: kEncryptionSettingsTitle,
         onBack: () =>
@@ -80,8 +75,8 @@ class EncryptionSettingsScreen extends StatelessWidget {
             ),
             child: EncryptionAccessBuilder(
               builder: (context, access) => switch (access) {
-                EncryptionAccess.full || EncryptionAccess.manage =>
-                  _EncryptionPage(now: now, phone: phone),
+                EncryptionAccess.full ||
+                EncryptionAccess.manage => _EncryptionPage(now: now),
                 EncryptionAccess.hidden ||
                 EncryptionAccess.unsupported => ListView(
                   padding:
@@ -121,9 +116,7 @@ class EncryptionSettingsScreen extends StatelessWidget {
 }
 
 class _EncryptionPage extends StatelessWidget {
-  const _EncryptionPage({this.now, required this.phone});
-
-  final bool phone;
+  const _EncryptionPage({this.now});
 
   final DateTime Function()? now;
 
@@ -133,10 +126,12 @@ class _EncryptionPage extends StatelessWidget {
     final port = context.read<EncryptedMessaging?>();
     return ListView(
       padding:
-          const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.lg) +
+          const EdgeInsets.only(top: AppSpacing.md) +
           shellBottomInsets(context),
       children: [
-        if (cubit != null)
+        if (cubit == null)
+          const _AboutAndReset(reset: false)
+        else
           BlocBuilder<EncryptionStatusCubit, EncryptionStatus>(
             bloc: cubit,
             builder: (context, status) {
@@ -158,7 +153,7 @@ class _EncryptionPage extends StatelessWidget {
                         AppSpacing.md,
                         0,
                         AppSpacing.md,
-                        AppSpacing.md,
+                        18,
                       ),
                       // This page is the manage screen: its action stays out;
                       // Reset opens the reset screen.
@@ -166,50 +161,71 @@ class _EncryptionPage extends StatelessWidget {
                         showManageDevices: false,
                       ),
                     ),
-                  if (phone && devices && !hasCard)
-                    const EncryptionSettingsHero(),
                   if (devices)
-                    _DevicesSection(port: port, now: now, phone: phone),
-                  if (devices &&
-                      featureEnabledSnapshot(context, kFeatureEncryptedBackup))
-                    if (context.read<MessageBackup?>() case final backup?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: SettingsGroup(
-                          rows: [
-                            SettingsRow(
-                              icon: Icons.backup_outlined,
-                              title: kBackupTitle,
-                              subtitle:
-                                  'Have your messages back if you lose this '
-                                  'device',
-                              onTap: () => showMessageBackup(
-                                context,
-                                backup: backup,
-                                onUnexpectedError: context
-                                    .read<UnexpectedErrorReporter?>(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  if (phone && devices && !status.offersReset)
-                    const EncryptionSettingsTroubleshooting(),
-                  if (phone && (!devices || hasCard)) const _AboutGroup(),
+                    _DevicesSection(port: port, now: now, wellCard: !hasCard),
+                  // The card above has its own Reset when one is due.
+                  _AboutAndReset(reset: !status.offersReset),
                 ],
               );
             },
           ),
-        if (!phone || cubit == null) const _AboutGroup(),
       ],
     );
   }
 }
 
-class _DevicesSection extends StatelessWidget {
-  const _DevicesSection({required this.port, this.now, required this.phone});
+/// The page's last two rows.
+class _AboutAndReset extends StatelessWidget {
+  const _AboutAndReset({required this.reset});
 
-  final bool phone;
+  final bool reset;
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+    rows: [
+      SettingsRow(
+        icon: Icons.info_outline,
+        title: kClaimAboutTitle,
+        onTap: () => context.push(AppRouter.encryptionAboutPath),
+      ),
+      if (reset)
+        SettingsRow(
+          icon: Icons.restart_alt,
+          title: kResetTitle,
+          destructive: true,
+          onTap: () => context.push(AppRouter.resetEncryptionPath),
+        ),
+    ],
+  );
+}
+
+/// Everything works: the answer first, that only these devices can read the
+/// messages. The claim needs [ClaimVisibilityBuilder]; without it the card
+/// says what the page is for.
+class _WellCard extends StatelessWidget {
+  const _WellCard({required this.devices});
+
+  /// How many devices there are; null while that is not known.
+  final int? devices;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 18),
+    child: ClaimVisibilityBuilder(
+      builder: (context, claim) => AppStatusCard(
+        icon: Icons.lock_outline,
+        title: claim ? kEncryptionLockedTitle : kEncryptionManageTitle,
+        message: claim ? encryptionLockedBody(devices) : kEncryptionManageBody,
+      ),
+    ),
+  );
+}
+
+class _DevicesSection extends StatelessWidget {
+  const _DevicesSection({required this.port, this.now, required this.wellCard});
+
+  /// Whether the page starts with the card that says all is well.
+  final bool wellCard;
 
   final EncryptedMessaging port;
   final DateTime Function()? now;
@@ -234,7 +250,11 @@ class _DevicesSection extends StatelessWidget {
               : auth.checkOwnRemoval(uid);
         },
       )..load(),
-      child: _DevicesView(port: port, now: now ?? DateTime.now, phone: phone),
+      child: _DevicesView(
+        port: port,
+        now: now ?? DateTime.now,
+        wellCard: wellCard,
+      ),
     );
   }
 }
@@ -288,10 +308,10 @@ class _DevicesView extends StatelessWidget {
   const _DevicesView({
     required this.port,
     required this.now,
-    required this.phone,
+    required this.wellCard,
   });
 
-  final bool phone;
+  final bool wellCard;
 
   final EncryptedMessaging port;
   final DateTime Function() now;
@@ -320,7 +340,9 @@ class _DevicesView extends StatelessWidget {
     final confirmed = await showAppAlertConfirm(
       context,
       title: signOut
-          ? deviceRemoveTitleNamed(added == null ? null : formatFullDay(added))
+          ? deviceRemoveTitleNamed(
+              added == null ? null : formatDayNear(added, now()),
+            )
           : kDeviceRemoveTitle,
       message: signOut ? kDeviceRemoveSignOutMessage : kDeviceRemoveMessage,
       confirmLabel: kDeviceRemoveAction,
@@ -621,242 +643,256 @@ class _DevicesView extends StatelessWidget {
     return BlocBuilder<EncryptionDevicesCubit, EncryptionDevicesState>(
       builder: (context, state) {
         final list = state.list;
-        if (state.status == EncryptionDevicesStatus.failed) {
-          return AppErrorView(
-            error: state.error ?? const UnknownApiException(''),
-            onRetry: cubit.load,
-          );
-        }
-        if (list == null) {
-          return const SettingsGroupPlaceholder(
-            rows: 2,
-            semanticsLabel: kDevicesLoading,
-          );
-        }
+        final failed = state.status == EncryptionDevicesStatus.failed;
         final at = now();
-        final thisDevice = list.devices.where((d) => d.thisDevice).firstOrNull;
         final others = [
-          for (final d in list.devices)
+          for (final d in list?.devices ?? const <OwnDevice>[])
             if (!d.thisDevice) d,
         ];
-        final listed = list.devices.where((d) => d.inDirectory).length;
-        final theme = Theme.of(context);
-        final localRow = OwnDeviceRow(
-          device:
-              thisDevice ??
-              const OwnDevice(ref: '', thisDevice: true, inDirectory: false),
-          now: at,
-          phone: phone,
-          directoryKnown: list.directoryKnown,
-        );
-        final history = featureEnabledSnapshot(context, kFeatureHistoryTransfer)
-            ? context.read<MessageHistory?>()
-            : null;
-        OwnDeviceRow remoteRow(OwnDevice d) => OwnDeviceRow(
-          device: d,
-          now: at,
-          phone: phone,
-          directoryKnown: list.directoryKnown,
-          removing: state.removing == d.ref,
-          // No Remove while the directory is unread, while any
-          // removal or approval runs, or while a removal's "Confirm it's
-          // you" is open (N7: never a tap that does nothing).
-          onRemove:
-              d.inDirectory &&
-                  list.directoryKnown &&
-                  state.removing == null &&
-                  state.approving == null &&
-                  !state.confirming
-              ? () => _remove(context, cubit, d)
-              : null,
-          approving: state.approving == d.ref,
-          // The new-device hold: Approve on another device still held.
-          onApprove:
-              d.inDirectory &&
-                  list.directoryKnown &&
-                  state.removing == null &&
-                  state.approving == null &&
-                  !state.confirming
-              ? () => _approve(context, cubit, d)
-              : null,
-          onHistory:
-              history != null &&
-                  d.inDirectory &&
-                  !d.inactive &&
-                  !(d.heldUntil?.isAfter(at) ?? false)
-              ? () => showMessageHistory(
-                  context,
-                  history: history,
-                  deviceId: d.ref,
-                  onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
-                )
-              : null,
-        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!list.directoryKnown)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      // The port cannot say why the list was not read
-                      // (offline or a server failure), so no offline note.
-                      child: Text(
-                        kDevicesLoadFailed,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    AppPillButton(
-                      label: kStatusTryAgain,
-                      variant: AppButtonVariant.text,
-                      onPressed: cubit.load,
-                    ),
-                  ],
-                ),
+            if (wellCard)
+              _WellCard(
+                devices: list != null && list.directoryKnown
+                    ? math.max(
+                        1,
+                        list.devices.where((d) => d.inDirectory).length,
+                      )
+                    : null,
               ),
-            if (phone)
-              EncryptionSettingsDeviceGroup(
-                count: list.directoryKnown ? listed : null,
-                showRemovalNote:
-                    others.any((d) => d.inDirectory) && list.directoryKnown,
-                rows: [localRow, for (final d in others) remoteRow(d)],
+            if (failed)
+              AppErrorView(
+                error: state.error ?? const UnknownApiException(''),
+                onRetry: cubit.load,
+              )
+            else if (list == null)
+              const SettingsGroupPlaceholder(
+                title: kDevicesHeader,
+                rows: 2,
+                semanticsLabel: kDevicesLoading,
               )
             else ...[
-              const AppSectionHeader(title: kDevicesThisHeader),
-              SettingsGroup(rows: [localRow]),
-              Row(
-                children: [
-                  const Expanded(
-                    child: AppSectionHeader(title: kDevicesOthersHeader),
-                  ),
-                  if (list.directoryKnown)
-                    // Flexible: at a large text size the count wraps instead
-                    // of pushing the row past the edge.
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpacing.md,
-                        ),
-                        child: Text(
-                          devicesCount(listed),
-                          textAlign: TextAlign.end,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              if (!list.directoryKnown) _unread(context, cubit),
               SettingsGroup(
+                title: kDevicesHeader,
                 rows: [
-                  if (others.isEmpty)
-                    const SettingsRow(
-                      icon: Icons.devices_other_outlined,
-                      title: kDevicesNoOthers,
-                    )
-                  else
-                    for (final d in others) remoteRow(d),
+                  OwnDeviceRow(
+                    device:
+                        list.devices.where((d) => d.thisDevice).firstOrNull ??
+                        const OwnDevice(
+                          ref: '',
+                          thisDevice: true,
+                          inDirectory: false,
+                        ),
+                    now: at,
+                    directoryKnown: list.directoryKnown,
+                  ),
+                  for (final d in others)
+                    _other(context, cubit, state, list, d, at),
                 ],
               ),
-              if (others.isNotEmpty &&
-                  isFeatureEnabled(context, kFeatureDeviceSignOut))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  child: Text(
-                    kDevicesUnrecognisedFooter,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
+              if (state.removalsPending > 0) _pending(context, state),
             ],
-            if (state.removalsPending > 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        removalsPendingText(state.removalsPending),
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      kRemovalsNote,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            _IfLost(
+              copyTo: [
+                for (final d in others)
+                  if (d.inDirectory &&
+                      !d.inactive &&
+                      !(d.heldUntil?.isAfter(at) ?? false))
+                    d,
+              ],
+              now: now,
+            ),
           ],
         );
       },
     );
   }
-}
 
-class _AboutGroup extends StatelessWidget {
-  const _AboutGroup();
-
-  @override
-  Widget build(BuildContext context) {
+  /// The directory was not read. The port cannot say why (offline or a server
+  /// failure), so no offline note.
+  Widget _unread(BuildContext context, EncryptionDevicesCubit cubit) {
     final theme = Theme.of(context);
-    final lines = encryptionHelpLines(web: kIsWeb);
-    // Plan 6 Task 4.A: the claim headline with its "What this covers" link
-    // leads the group only while `claimVisible` holds; otherwise the group
-    // is exactly today's lines.
-    return ClaimVisibilityBuilder(
-      builder: (context, claim) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: Row(
         children: [
-          const AppSectionHeader(title: kDevicesAboutHeader),
-          SettingsGroup(
-            rows: [
-              if (claim)
-                const Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: ClaimHeadlineBody(),
-                ),
-              for (final line in lines)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Text(line, style: theme.textTheme.bodyMedium),
-                ),
-            ],
+          Expanded(
+            child: Text(
+              kDevicesLoadFailed,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          AppPillButton(
+            label: kStatusTryAgain,
+            variant: AppButtonVariant.text,
+            onPressed: cubit.load,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _other(
+    BuildContext context,
+    EncryptionDevicesCubit cubit,
+    EncryptionDevicesState state,
+    OwnDeviceList list,
+    OwnDevice d,
+    DateTime at,
+  ) {
+    // Nothing to press while the directory is unread, while any removal or
+    // approval runs, or while a removal's "Confirm it's you" is open (N7:
+    // never a tap that does nothing).
+    final free =
+        d.inDirectory &&
+        list.directoryKnown &&
+        state.removing == null &&
+        state.approving == null &&
+        !state.confirming;
+    return OwnDeviceRow(
+      device: d,
+      now: at,
+      directoryKnown: list.directoryKnown,
+      removing: state.removing == d.ref,
+      onRemove: free ? () => _remove(context, cubit, d) : null,
+      approving: state.approving == d.ref,
+      // The new-device hold: Approve on another device still held.
+      onApprove: free ? () => _approve(context, cubit, d) : null,
+    );
+  }
+
+  /// The conversations a removal still has to reach.
+  Widget _pending(BuildContext context, EncryptionDevicesState state) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              removalsPendingText(state.removalsPending),
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            kRemovalsNote,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "If you lose this phone": the backup, and the copy to another device
+/// ([copyTo], one row each). Nothing where neither is there.
+class _IfLost extends StatefulWidget {
+  const _IfLost({required this.copyTo, required this.now});
+
+  final List<OwnDevice> copyTo;
+  final DateTime Function() now;
+
+  @override
+  State<_IfLost> createState() => _IfLostState();
+}
+
+class _IfLostState extends State<_IfLost> {
+  MessageBackup? _backup;
+  BackupState? _state;
+
+  /// The backup was read: On or Off can be said.
+  bool _known = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (featureEnabledSnapshot(context, kFeatureEncryptedBackup)) {
+      _backup = context.read<MessageBackup?>();
+    }
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    final backup = _backup;
+    if (backup == null) return;
+    try {
+      final state = await backup.state();
+      if (!mounted) return;
+      setState(() {
+        _state = state;
+        _known = true;
+      });
+    } on Object {
+      // The row still opens the backup, which says what is wrong.
+      if (mounted) setState(() => _known = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final backup = _backup;
+    final history = featureEnabledSnapshot(context, kFeatureHistoryTransfer)
+        ? context.read<MessageHistory?>()
+        : null;
+    final copyTo = history == null ? const <OwnDevice>[] : widget.copyTo;
+    if (backup == null && copyTo.isEmpty) return const SizedBox.shrink();
+    final madeAt = _state?.madeAt;
+    return SettingsGroup(
+      title: deviceLostHeader(deviceNoun(context)),
+      rows: [
+        if (backup != null)
+          SettingsRow(
+            icon: Icons.key_outlined,
+            title: kBackupTitle,
+            subtitle: madeAt == null
+                ? 'Have your messages back on a new device'
+                : lastBackupText(
+                    madeAt,
+                    widget.now(),
+                    use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+                  ),
+            value: _known ? Text(_state == null ? 'Off' : 'On') : null,
+            onTap: () async {
+              await showMessageBackup(
+                context,
+                backup: backup,
+                onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+              );
+              await _read();
+            },
+          ),
+        for (final device in copyTo)
+          SettingsRow(
+            icon: Icons.sync,
+            title: kCopyMessagesTitle,
+            // Which one, when there are several.
+            subtitle: copyTo.length > 1
+                ? ownDeviceTitle(device, widget.now())
+                : null,
+            onTap: () => unawaited(
+              showMessageHistory(
+                context,
+                history: history!,
+                deviceId: device.ref,
+                onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

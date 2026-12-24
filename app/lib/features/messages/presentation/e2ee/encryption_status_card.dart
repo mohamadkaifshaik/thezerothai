@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
-import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'encryption_copy.dart';
 import 'encryption_status.dart';
@@ -213,62 +212,70 @@ class _Section extends StatelessWidget {
       body,
       style: theme.textTheme.bodyMedium?.copyWith(color: color),
     );
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(child: Icon(icon, size: 20, color: color)),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: title == null
-                    ? Semantics(liveRegion: progress, child: bodyText)
-                    : Semantics(
-                        header: true,
-                        child: Text(
-                          title!,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w700,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: context.appColors.hairline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: Icon(icon, size: 20, color: color)),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: title == null
+                      ? Semantics(liveRegion: progress, child: bodyText)
+                      : Semantics(
+                          header: true,
+                          child: Text(
+                            title!,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                ),
+              ],
+            ),
+            if (title != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              bodyText,
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              // Decided from the width the card actually gets, not the window:
+              // a narrow pane on a wide window stacks.
+              LayoutBuilder(
+                builder: (context, constraints) =>
+                    constraints.maxWidth + 2 * AppSpacing.md <
+                        AppBreakpoints.mobile
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < actions.length; i++) ...[
+                            if (i > 0) const SizedBox(height: AppSpacing.sm),
+                            actions[i],
+                          ],
+                        ],
+                      )
+                    : Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: actions,
                       ),
               ),
             ],
-          ),
-          if (title != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            bodyText,
           ],
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
-            // Decided from the width the card actually gets, not the window:
-            // a narrow pane on a wide window stacks.
-            LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth + 2 * AppSpacing.md <
-                      AppBreakpoints.mobile
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < actions.length; i++) ...[
-                          if (i > 0) const SizedBox(height: AppSpacing.sm),
-                          actions[i],
-                        ],
-                      ],
-                    )
-                  : Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: actions,
-                    ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

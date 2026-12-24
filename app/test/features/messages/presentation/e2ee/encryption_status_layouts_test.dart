@@ -4,7 +4,6 @@ import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_banner.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +34,13 @@ Widget _card(EncryptionStatusKind kind, {bool historyLost = false}) =>
       ),
     );
 
+Finder _section() => find
+    .descendant(
+      of: find.byType(EncryptionStatusCard),
+      matching: find.byType(DecoratedBox),
+    )
+    .first;
+
 Finder _button(String label) => find.widgetWithText(AppPillButton, label);
 
 void main() {
@@ -49,7 +55,7 @@ void main() {
         size: env.size,
       );
       expect(tester.takeException(), isNull);
-      final width = tester.getSize(find.byType(AppCard)).width;
+      final width = tester.getSize(_section()).width;
       expect(width, lessThanOrEqualTo(AppSize.readableMax));
       final a = tester.getTopLeft(_button(kSetUpAgainAction));
       final b = tester.getTopLeft(_button(kStatusCheckAgain));
@@ -57,7 +63,7 @@ void main() {
         expect(a.dy, lessThan(b.dy), reason: 'stacked on a phone');
         expect(
           tester.getSize(_button(kSetUpAgainAction)).width,
-          tester.getSize(find.byType(AppCard)).width - 2 * AppSpacing.md,
+          tester.getSize(_section()).width - 2 * AppSpacing.md,
           reason: 'full width',
         );
       } else {

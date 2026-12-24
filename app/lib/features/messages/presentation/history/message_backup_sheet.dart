@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/format/calendar_day.dart';
+import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -40,6 +42,16 @@ const kBackupWrongCode =
 
 String backupDate(DateTime at) =>
     DateFormat.yMMMd().add_jm().format(at.toLocal());
+
+/// "Last backup today, 4:10 AM", or its day.
+String lastBackupText(DateTime at, DateTime now, {bool use24Hour = false}) {
+  final day = switch (formatPastDay(at, now)) {
+    'Today' => 'today',
+    'Yesterday' => 'yesterday',
+    final day => day,
+  };
+  return 'Last backup $day, ${formatScheduledClock(at, use24Hour: use24Hour)}';
+}
 
 String _failureText(Object e) => switch (e) {
   WrongBackupCode() => kBackupWrongCode,

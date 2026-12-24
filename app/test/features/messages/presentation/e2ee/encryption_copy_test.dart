@@ -222,7 +222,12 @@ void main() {
   });
 
   test('counts and spoken labels', () {
-    expect(devicesCount(3), '3 of 5 devices');
+    expect(
+      encryptionLockedBody(1),
+      'Only this device can read them. Not even DZEROTH can.',
+    );
+    expect(encryptionLockedBody(3), startsWith('Only the 3 devices below'));
+    expect(encryptionLockedBody(null), startsWith('Only the devices below'));
     expect(securityCodeGroupLabel(1, '01234'), 'Group 1 of 12: 0 1 2 3 4');
     expect(securityCodeMine(2), 'Your devices in this conversation: 2');
     expect(securityCodeTheirs(1), 'Their devices in this conversation: 1');
