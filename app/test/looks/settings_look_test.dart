@@ -4,7 +4,15 @@ import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/message_preview_setting.dart';
+import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
+import 'package:dzeroth/features/notifications/data/push_messaging.dart';
+import 'package:dzeroth/features/notifications/domain/notification_prefs.dart';
+import 'package:dzeroth/features/notifications/domain/notifications_feature_flag.dart';
+import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
+import 'package:dzeroth/features/notifications/presentation/bloc/social_previews_cubit.dart';
 import 'package:dzeroth/features/settings/data/device_storage_usage.dart';
 import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
 import 'package:dzeroth/features/settings/domain/message_privacy.dart';
@@ -21,6 +29,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../support/fakes/fake_location_repository.dart';
 import '../support/fakes/fake_network_type_service.dart';
+import '../support/fakes/fake_push_messaging.dart';
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/settings_tablet_rig.dart';
@@ -43,6 +52,16 @@ class _TextSizes implements TextSizeStore {
 
   @override
   Future<void> write(String value) async {}
+}
+
+class _Notifications extends Mock implements NotificationsRepository {}
+
+class _NoSocialPreviews implements SocialPreviewsStore {
+  @override
+  Future<bool?> read() async => null;
+
+  @override
+  Future<void> write(bool enabled) async {}
 }
 
 class _NoPreviews implements MessagePreviewStore {
@@ -171,6 +190,34 @@ void main() {
       ],
     );
   }, looks: const [...kScreenLooks, kPhoneLargeText]);
+  for (final (name, location) in [
+    ('settings_location', '/settings/location'),
+    ('settings_location_consent', '/settings/location/consent'),
+  ]) {
+    pictureScreen(
+      name,
+      (tester, look) => SettingsTabletRig().pump(
+        tester,
+        location: location,
+        width: look.width,
+        height: look.height,
+        brightness: look.brightness,
+        textScale: look.textScale,
+        flags: const {...kSettingsTabletFlags, kFeatureLocation},
+        locationRepo: FakeLocationRepository(
+          settings: LocationSettingsData(
+            area: fakeAreaOne,
+            consent: ConsentInfo(
+              granted: true,
+              copyVersion: 2,
+              at: DateTime(2026, 3, 3, 12),
+            ),
+          ),
+        ),
+      ),
+      looks: const [...kScreenLooks, kPhoneLargeText],
+    );
+  }
   pictureScreen('settings_handle', (tester, look) async {
     await open(tester, look, location: '/settings/handle');
     await tester.enterText(
@@ -216,7 +263,55 @@ void main() {
   pictureScreen(
     'settings_data_usage',
     (tester, look) => open(tester, look, location: '/settings/data-usage'),
+    looks: const [...kScreenLooks, kPhoneLargeText],
   );
+  pictureScreen('settings_notifications', (tester, look) async {
+    final notifications = _Notifications();
+    when(notifications.getPushPrefs).thenAnswer(
+      (_) async => const NotificationPushPrefs(
+        plans: true,
+        mentionsReplies: true,
+        likesReposts: false,
+        followers: true,
+        messages: true,
+        quietHours: QuietHours(
+          startMinute: 22 * 60,
+          endMinute: 7 * 60,
+          timeZone: 'UTC+00:00',
+        ),
+      ),
+    );
+    when(() => notifications.enabled).thenReturn(true);
+    final push = PushCubit(
+      messaging: FakePushMessaging(currentPermission: PushPermission.denied),
+      repository: notifications,
+    );
+    addTearDown(push.close);
+    await push.start();
+    final previews = SocialPreviewsCubit(_NoSocialPreviews());
+    addTearDown(previews.close);
+    await SettingsTabletRig().pump(
+      tester,
+      location: '/settings/notifications',
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      flags: const {
+        ...kSettingsTabletFlags,
+        kFeatureNotifications,
+        kFeatureNotificationPrefs,
+        kFeatureMessaging,
+        kFeatureBeacons,
+        kFeatureCommunities,
+      },
+      notifications: notifications,
+      blocs: [
+        BlocProvider<PushCubit>.value(value: push),
+        BlocProvider<SocialPreviewsCubit>.value(value: previews),
+      ],
+    );
+  }, looks: const [...kScreenLooks, kPhoneLargeText]);
   pictureScreen(
     'explore_settings',
     (tester, look) => SettingsTabletRig().pump(
@@ -266,7 +361,7 @@ void main() {
               fakeOtherArea.id: const AreaPlans(plans: 7),
             },
     );
-    await tester.tap(find.text('Change area'));
+    await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     expect(find.text('Choose an area'), findsOneWidget);
   }, looks: [...kScreenLooks, kPhoneLargeText]);

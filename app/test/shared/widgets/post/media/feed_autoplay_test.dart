@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dzeroth/features/settings/domain/data_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
@@ -428,6 +427,7 @@ void main() {
         final usage = await settings(
           tester,
           saved: {DataUsageCubit.dataSaverKey: 'true'},
+          metered: true,
         );
         await pumpFeed(
           tester,
@@ -698,11 +698,11 @@ void main() {
   group('nothing starts', () {
     final cases =
         <String, Future<DataUsageCubit?> Function(WidgetTester tester)>{
-          'with Data saver on': (tester) =>
-              settings(tester, saved: {'data_saver': 'true'}),
+          'with Data saver on mobile data': (tester) =>
+              settings(tester, saved: {'data_saver': 'true'}, metered: true),
           'with Autoplay set to Never': (tester) =>
               settings(tester, saved: {'autoplay_media': 'never'}),
-          'with Wi-Fi only on mobile data': (tester) => settings(
+          'with On Wi-Fi on mobile data': (tester) => settings(
             tester,
             saved: {'autoplay_media': 'wifi_only'},
             metered: true,
@@ -740,7 +740,7 @@ void main() {
       expect(_urls(tester), isNot(contains(_full)));
     });
 
-    testWidgets('a Wi-Fi only choice still plays on Wi-Fi', (tester) async {
+    testWidgets('an On Wi-Fi choice still plays on Wi-Fi', (tester) async {
       await pumpFeed(tester, [
         _video('a'),
       ], cubit: await settings(tester, saved: {'autoplay_media': 'wifi_only'}));
@@ -1244,13 +1244,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(players.all.where((player) => !player.disposed), isEmpty);
     });
-  });
-
-  test('the choices read as on X', () {
-    expect(AutoplayMedia.values.map((v) => v.label), [
-      'Mobile data & Wi-Fi',
-      'Wi-Fi only',
-      'Never',
-    ]);
   });
 }

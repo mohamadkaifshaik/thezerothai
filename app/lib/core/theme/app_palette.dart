@@ -180,7 +180,6 @@ abstract final class AppPalette {
 
   // Reference colors for the redesigned phone screens.
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
-  static const Color settingsSectionInk = Color(0xFF475569);
 
   /// The unread dot on the navy phone bar.
   static const Color phoneNavDot = Color(0xFFF43F5E);
@@ -262,7 +261,6 @@ abstract final class AppDrawerGlow {
 /// Redesign shadows (outer parts only; Flutter has no inset shadow).
 abstract final class AppShadows {
   static const navy12 = Color(0x1F0D1528);
-  static const navy5 = Color(0x0D0D1528);
 
   static const List<BoxShadow> card = [
     BoxShadow(color: Color(0x2E0D1528), offset: Offset(0, 11), blurRadius: 25),

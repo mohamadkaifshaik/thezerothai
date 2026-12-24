@@ -4,10 +4,10 @@ import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/features/location/domain/location_copy.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
-import 'package:dzeroth/features/location/presentation/location_rationale_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
@@ -24,20 +24,6 @@ LocationSettingsData _stored({bool consent = true}) => LocationSettingsData(
   area: fakeAreaOne,
   consent: ConsentInfo(granted: consent, copyVersion: 1, at: _agreed),
 );
-
-/// The rationale is a long scrolling list: bring a line into view before
-/// asserting on it or tapping it.
-Future<void> _reveal(WidgetTester tester, String text) async {
-  await tester.scrollUntilVisible(
-    find.text(text),
-    120,
-    scrollable: find.descendant(
-      of: find.byType(LocationRationaleScreen),
-      matching: find.byType(Scrollable),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
 
 void main() {
   late SettingsTabletRig rig;
@@ -66,14 +52,17 @@ void main() {
       expect(find.text(kLocationClearArea), findsNothing);
     });
 
-    testWidgets('no consent: rationale first, Continue needs the tick, then '
+    testWidgets('no consent: the notice first, agreeing needs the tick, then '
         'the picker, then SetArea with the consent', (tester) async {
       final repo = FakeLocationRepository();
       await open(tester, repo);
       await tester.tap(find.text(kLocationChooseArea));
       await tester.pumpAndSettle();
-      expect(find.text(kLocationRationaleTitle), findsWidgets);
-      await _reveal(tester, 'Notice version $kLocationConsentCopyVersion');
+      expect(find.text(kLocationConsentHeadline), findsOneWidget);
+      for (final (title, body) in kLocationConsentFacts) {
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(body), findsOneWidget);
+      }
       expect(
         find.text('Notice version $kLocationConsentCopyVersion'),
         findsOne,
@@ -100,6 +89,37 @@ void main() {
       expect(repo.lastConsent?.copyVersion, kLocationConsentCopyVersion);
       expect(find.text(fakeAreaTwo.label), findsOneWidget);
       expect(find.text(kLocationClearArea), findsOneWidget);
+    });
+
+    testWidgets('the whole notice is one tap away, word for word; Not now '
+        'goes back with nothing sent', (tester) async {
+      final repo = FakeLocationRepository();
+      await open(tester, repo);
+      await tester.tap(find.text(kLocationChooseArea));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kLocationReadNotice));
+      await tester.pumpAndSettle();
+      for (final line in [
+        kLocationRationaleStored,
+        kLocationRationaleWhy,
+        kLocationRationaleWho,
+        kLocationRationalePlans,
+        kLocationRationaleWithdraw,
+      ]) {
+        expect(find.text(line), findsOneWidget);
+      }
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      // The same room for both answers.
+      Rect button(String label) =>
+          tester.getRect(find.widgetWithText(AppPillButton, label));
+      expect(button(kLocationNotNow).width, button(kLocationContinue).width);
+      expect(button(kLocationNotNow).top, button(kLocationContinue).top);
+      await tester.tap(find.text(kLocationNotNow));
+      await tester.pumpAndSettle();
+      expect(find.text(kLocationChooseArea), findsOneWidget);
+      expect(repo.calls, ['get']);
     });
 
     testWidgets('a stored consent skips the rationale', (tester) async {
@@ -135,7 +155,6 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Use ${fakeAreaOne.name}'));
       await tester.pumpAndSettle();
-      await _reveal(tester, kLocationAdultTick);
       expect(find.text(kLocationAdultTick), findsOneWidget);
       repo.setError = null;
       await tester.tap(find.text(kLocationAdultTick));
@@ -193,10 +212,15 @@ void main() {
       final repo = FakeLocationRepository(settings: _stored());
       await open(tester, repo);
       expect(find.text(fakeAreaOne.label), findsOneWidget);
-      expect(
-        find.textContaining('You agreed on ${_agreed.day} '),
-        findsOneWidget,
-      );
+      expect(find.byType(AreaMap), findsOneWidget);
+      expect(find.text(kLocationWhoValue), findsOneWidget);
+      expect(find.text(formatFullDay(_agreed)), findsOneWidget);
+      // Agreed to an older notice: it says so over the one of today.
+      await tester.tap(find.text(kLocationAgreedTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(locationOlderNotice(1)), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(kLocationClearArea));
       await tester.pump();
       await tester.pump();

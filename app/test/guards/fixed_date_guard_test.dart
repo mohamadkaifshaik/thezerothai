@@ -40,7 +40,7 @@ const Map<String, String> _allowlist = {
   'features/graph/presentation/managed_accounts_screen_test.dart':
       'the day someone was blocked or muted, printed without its year',
   'looks/settings_look_test.dart':
-      'the days people were blocked or muted, printed without their year',
+      'printed days: a block or a mute, and when a notice was agreed to',
   'looks/explore_look_test.dart':
       'the page names the whole date, years from any real day',
   'looks/search_look_test.dart':

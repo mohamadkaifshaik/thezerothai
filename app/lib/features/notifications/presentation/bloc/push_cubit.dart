@@ -352,6 +352,21 @@ class PushCubit extends Cubit<PushState> {
     }
   }
 
+  /// Refused in the system settings, where only the person can undo it: that
+  /// page can be opened. The answer is read when the app comes back ([resume]).
+  bool get canOpenSettings =>
+      state.supported &&
+      state.permission == PushPermission.denied &&
+      _messaging.canOpenSettings;
+
+  Future<void> openSettings() async {
+    try {
+      await _messaging.openSettings();
+    } catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+    }
+  }
+
   /// The in-app prompt's action: asks the OS, then registers on grant.
   Future<void> enable() async {
     if (isClosed || _unregistered || !state.canPrompt || !_accessAllowed) {

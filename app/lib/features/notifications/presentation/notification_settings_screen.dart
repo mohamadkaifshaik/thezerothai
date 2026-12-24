@@ -5,18 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../communities/domain/communities_feature_flag.dart';
@@ -157,7 +155,7 @@ class NotificationSettingsBody extends StatelessWidget {
       0,
       AppSpacing.md,
       0,
-      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+      MediaQuery.paddingOf(context).bottom,
     );
     final prefs = state.prefs;
     switch (state.status) {
@@ -198,42 +196,18 @@ class NotificationSettingsBody extends StatelessWidget {
               ? null
               : () => cubit.setGroup(group, on: !prefs.isOn(group)),
         );
-        final sections = <(String, List<NotificationPrefsGroup>)>[
-          (
-            'Plans',
-            groups.where((g) => g == NotificationPrefsGroup.plans).toList(),
-          ),
-          (
-            'Posts and people',
-            groups
-                .where(
-                  (g) =>
-                      g != NotificationPrefsGroup.plans &&
-                      g != NotificationPrefsGroup.messages,
-                )
-                .toList(),
-          ),
-          (
-            'Messages',
-            groups.where((g) => g == NotificationPrefsGroup.messages).toList(),
-          ),
-        ];
         return ListView(
           padding: padding,
           children: [
             // On every layout: a tablet or desktop with push blocked by the
             // OS needs the hint as much as a phone.
-            const Padding(
-              // The groups inset themselves.
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: _DevicePermissionBanner(),
-            ),
-            for (final (title, section) in sections)
-              if (section.isNotEmpty)
-                SettingsGroup(title: title, rows: section.map(row).toList()),
+            const _DevicePermissionBanner(),
             NotificationScheduleSection(state: state),
+            SettingsGroup(
+              title: kPushNotificationsHeader,
+              rows: groups.map(row).toList(),
+            ),
             const _SocialPreviewsSection(),
-            const _Note(),
           ],
         );
     }
@@ -258,16 +232,18 @@ class _SocialPreviewsSection extends StatelessWidget {
     if (cubit == null) return const SizedBox.shrink();
     return BlocBuilder<SocialPreviewsCubit, bool>(
       builder: (context, enabled) {
-        final rows = [
-          SettingsRow(
-            icon: Icons.visibility_outlined,
-            title: 'Show activity previews',
-            subtitle: 'Show names and actions on social banners. Encrypted direct messages always stay private.',
-            toggled: enabled,
-            onTap: () => unawaited(cubit.setEnabled(!enabled)),
-          ),
-        ];
-        return SettingsGroup(title: 'Privacy', rows: rows);
+        return SettingsGroup(
+          title: kLockScreenHeader,
+          rows: [
+            SettingsRow(
+              icon: Icons.visibility_outlined,
+              title: kActivityPreviewsTitle,
+              subtitle: kActivityPreviewsSubtitle,
+              toggled: enabled,
+              onTap: () => unawaited(cubit.setEnabled(!enabled)),
+            ),
+          ],
+        );
       },
     );
   }
@@ -287,81 +263,26 @@ class _DevicePermissionBanner extends StatelessWidget {
         push.permission == PushPermission.granted) {
       return const SizedBox.shrink();
     }
-    final theme = Theme.of(context);
-    final dark = SettingsPhoneStyle.isDark(context);
-    final canRequest = push.permission == PushPermission.notDetermined;
+    final cubit = context.read<PushCubit>();
     final optIn = context.read<PushOptInCubit?>();
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: dark
-            ? theme.colorScheme.surfaceContainerHigh
-            : AppPalette.warningSurfaceLight,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DzIcon(
-            DzIcons.bellOff,
-            size: 22,
-            strokeWidth: 2,
-            color: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Notifications are off in your device settings',
-                  style: SettingsPhoneStyle.title(context)
-                      .copyWith(fontSize: AppFontSize.body),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Turn them on to hear about plan requests and replies.',
-                  style: SettingsPhoneStyle.subtitle(context).copyWith(
-                    fontSize: AppFontSize.small,
-                    color: dark
-                        ? theme.colorScheme.onSurfaceVariant
-                        : AppPalette.settingsSectionInk,
-                  ),
-                ),
-                if (canRequest) ...[
-                  const SizedBox(height: 10),
-                  AppPillButton(
-                    label: 'Turn on',
-                    variant: AppButtonVariant.navy,
-                    compact: true,
-                    onPressed: push.canPrompt
-                        ? (optIn?.turnOn ?? context.read<PushCubit>().enable)
-                        : null,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Note extends StatelessWidget {
-  const _Note();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final turnOn = switch (push.permission) {
+      PushPermission.notDetermined =>
+        push.canPrompt ? (optIn?.turnOn ?? cubit.enable) : null,
+      _ => cubit.canOpenSettings ? cubit.openSettings : null,
+    };
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: Text(
-        kPushNotificationsNote,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 18),
+      child: AppNote(
+        kPushBlocked,
+        tone: AppNoteTone.warning,
+        action: turnOn == null
+            ? null
+            : AppPillButton(
+                label: kPushBlockedAction,
+                variant: AppButtonVariant.navy,
+                compact: true,
+                onPressed: turnOn,
+              ),
       ),
     );
   }
