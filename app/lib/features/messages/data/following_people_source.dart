@@ -2,8 +2,8 @@ import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../graph/data/graph_repository.dart';
 import '../domain/people_source.dart';
 
-/// The people the caller follows (`GraphService.ListFollowing`, the existing
-/// graph read row). No remote search.
+/// The people the caller follows (`GraphService.ListFollowing`), and among
+/// them those a text finds (`SearchFollowing`).
 class FollowingPeopleSource implements PeopleSource {
   const FollowingPeopleSource({
     required GraphRepository graphRepository,
@@ -29,9 +29,9 @@ class FollowingPeopleSource implements PeopleSource {
   }
 
   @override
-  bool get searchesRemotely => false;
+  bool get searchesRemotely => true;
 
   @override
   Future<List<graph.UserListItem>> search(String query) async =>
-      throw UnsupportedError('Following cannot search remotely');
+      (await _graph.searchFollowing(query)).items;
 }

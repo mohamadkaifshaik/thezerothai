@@ -6,9 +6,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
+import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart'
+    show BeaconView, MyBeaconsRole, ParticipantState;
+import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../auth/presentation/widgets/auth_gate.dart';
+import '../../../beacons/domain/beacons_feature_flag.dart';
+import '../../../beacons/presentation/widgets/plan_picker.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../notifications/domain/notifications_feature_flag.dart';
 import '../../../notifications/presentation/bloc/push_cubit.dart';
@@ -18,6 +25,8 @@ import '../../data/messaging_repository.dart';
 import '../../data/timer_thread_poller.dart';
 import '../../domain/conversation_id.dart';
 import '../../domain/message_search.dart' show kFeatureMessageSearch;
+import '../../domain/people_source.dart';
+import '../../presentation/message_dialog.dart';
 import '../../presentation/thread_route_page.dart';
 import '../domain/group_chats.dart';
 import 'group_cubits.dart';
@@ -30,13 +39,17 @@ import 'new_group_screen.dart';
 /// new group, one group, and its info page. The flag redirect lives in
 /// `AppRouter` (`messaging` and `groups`).
 ///
-/// They are pages of the Messages split, as a one-to-one thread is
-/// ([ThreadRoutePage]): full screen on phones, inside the shell beside the
+/// New group is a dialog over the page, as New message is; the others are
+/// pages of the Messages split, as a one-to-one thread is ([ThreadRoutePage]):
+/// full screen on phones, inside the shell beside the
 /// inbox list from 840 dp, inside the desktop shell from 1200 dp.
 List<RouteBase> groupRootRoutes() => [
   GoRoute(
     path: AppRouter.groupNewPath,
-    pageBuilder: (context, state) => _splitPage(state, const _NewGroupPage()),
+    pageBuilder: (context, state) => MessageDialogPage(
+      key: state.pageKey,
+      builder: (_) => const AuthGate(child: _NewGroupPage()),
+    ),
   ),
   GoRoute(
     path: AppRouter.groupThreadTemplate,
@@ -78,11 +91,20 @@ Page<void> _splitPage(GoRouterState state, Widget child) => ThreadPage<void>(
 String _ownUserId(BuildContext context) =>
     context.read<OnboardingBloc>().state.myUserId ?? '';
 
-PickPeople _picker(BuildContext context) => peoplePickerOver(
-  FollowingPeopleSource(
-    graphRepository: context.read<GraphRepository>(),
-    userId: _ownUserId(context),
-  ),
+PeopleSource _following(BuildContext context) => FollowingPeopleSource(
+  graphRepository: context.read<GraphRepository>(),
+  userId: _ownUserId(context),
+);
+
+/// The plan a group is about: one the viewer hosts or goes to.
+Future<BeaconView?> pickGroupPlan(BuildContext context) => showPlanPicker(
+  context,
+  role: MyBeaconsRole.MY_BEACONS_ROLE_ALL,
+  offered: (view) =>
+      view.viewer.canManage ||
+      view.viewer.participantState ==
+          ParticipantState.PARTICIPANT_STATE_ACCEPTED,
+  empty: 'You have no plans coming up. Plans you host or go to show here.',
 );
 
 void _backTo(BuildContext context, String fallback) {
@@ -97,13 +119,27 @@ class _NewGroupPage extends StatelessWidget {
   const _NewGroupPage();
 
   @override
-  Widget build(BuildContext context) => NewGroupScreen(
-    chats: context.read<GroupChats>(),
-    pickPeople: _picker(context),
-    onCreated: (group) =>
-        context.pushReplacement(AppRouter.groupPath(group.id)),
-    onCancel: () => _backTo(context, AppRouter.messagesPath),
-  );
+  Widget build(BuildContext context) {
+    final profile = context.read<OnboardingBloc>().state.profile;
+    return NewGroupScreen(
+      chats: context.read<GroupChats>(),
+      people: _following(context),
+      own: profile == null
+          ? null
+          : common.AuthorSnapshot(
+              userId: profile.userId,
+              handle: profile.handle,
+              displayName: profile.displayName,
+              avatarUrl: profile.avatarThumbUrl,
+            ),
+      pickPlan: isFeatureEnabled(context, kFeatureBeacons)
+          ? pickGroupPlan
+          : null,
+      onCreated: (group) =>
+          context.pushReplacement(AppRouter.groupPath(group.id)),
+      onCancel: () => _backTo(context, AppRouter.messagesPath),
+    );
+  }
 }
 
 /// The poller of an open group: a one-to-one thread's, with its read limit.
@@ -198,7 +234,7 @@ class _GroupPageState extends State<_GroupPage> {
         child: widget.info
             ? GroupInfoScreen(
                 ownUserId: ownUserId,
-                pickPeople: _picker(context),
+                pickPeople: peoplePickerOver(_following(context)),
                 onBack: () => _backTo(context, AppRouter.groupPath(groupId)),
                 onLeft: () => context.go(AppRouter.messagesPath),
                 onFound:

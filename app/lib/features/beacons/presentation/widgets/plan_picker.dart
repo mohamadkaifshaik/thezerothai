@@ -4,59 +4,34 @@ import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
-import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
-import '../../../beacons/data/beacons_repository.dart';
-import '../../../beacons/presentation/beacons_error_messages.dart';
-import '../../../beacons/presentation/bloc/beacons_state.dart' show BeaconsLoad;
-import '../../../beacons/presentation/bloc/my_beacons_cubit.dart';
-import '../../../beacons/presentation/bloc/my_beacons_state.dart';
-import '../../../beacons/presentation/widgets/cards/plan_line.dart';
-import '../../domain/composer_draft.dart';
+import '../../data/beacons_repository.dart';
+import '../beacons_error_messages.dart';
+import '../bloc/beacons_state.dart' show BeaconsLoad;
+import '../bloc/my_beacons_cubit.dart';
+import '../bloc/my_beacons_state.dart';
+import 'cards/plan_line.dart';
 
-/// What the composer and its draft keep of a plan.
-DraftPlan draftPlanOf(pb.BeaconPreview plan) => DraftPlan(
-  id: plan.beaconId,
-  title: plan.title,
-  activity: plan.activity.value,
-  startAt: plan.hasStartAt() ? plan.startAt.toDateTime() : null,
-  communityId: plan.communityId,
-);
-
-/// The card of [plan] before the post exists.
-pb.BeaconPreview previewOfDraftPlan(DraftPlan plan) => pb.BeaconPreview(
-  beaconId: plan.id,
-  title: plan.title,
-  activity: beacons.BeaconActivity.valueOf(plan.activity),
-  startAt: plan.startAt == null
-      ? null
-      : Timestamp.fromDateTime(plan.startAt!.toUtc()),
-  status: beacons.BeaconStatus.BEACON_STATUS_OPEN,
-  communityId: plan.communityId.isEmpty ? null : plan.communityId,
-);
-
-/// "Add a plan": the plans the viewer hosts that have not happened yet (the
-/// server takes no other), soonest first. Picking one closes the sheet and
-/// returns it. A bottom sheet on phones and desktop; a menu hung from
-/// [anchor] on the tablet layout, like "Choose audience".
-///
-/// A community's plan can only go in a post to that community, so it is
-/// offered only while [communities] can be chosen.
-Future<DraftPlan?> showPlanPicker(
+/// "Add a plan": the viewer's plans that have not happened yet, soonest first,
+/// of [role] and [offered]. Picking one closes the sheet and returns it. A
+/// bottom sheet on phones and desktop; a menu hung from [anchor] on the tablet
+/// layout, like "Choose audience". [empty] is said when there is none.
+Future<pb.BeaconView?> showPlanPicker(
   BuildContext context, {
-  required bool communities,
+  required pb.MyBeaconsRole role,
+  required String empty,
+  bool Function(pb.BeaconView view)? offered,
   BuildContext? anchor,
 }) {
   final repository = context.read<BeaconsRepository>();
   final router = GoRouter.of(context);
-  return showAppSheet<DraftPlan>(
+  return showAppSheet<pb.BeaconView>(
     context: context,
     material: const MaterialSheetOptions(
       showDragHandle: true,
@@ -66,11 +41,10 @@ Future<DraftPlan?> showPlanPicker(
     anchor: anchor,
     builder: (_) => BlocProvider(
       create: (_) =>
-          MyBeaconsCubit(repository: repository)
-            ..select(role: beacons.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER)
-                .ignore(),
+          MyBeaconsCubit(repository: repository)..select(role: role).ignore(),
       child: PlanPicker(
-        communities: communities,
+        offered: offered,
+        empty: empty,
         onNewPlan: () => unawaited(router.push(AppRouter.planNewPath)),
       ),
     ),
@@ -80,22 +54,23 @@ Future<DraftPlan?> showPlanPicker(
 class PlanPicker extends StatelessWidget {
   const PlanPicker({
     super.key,
-    required this.communities,
+    required this.empty,
     required this.onNewPlan,
+    this.offered,
   });
 
-  final bool communities;
+  final bool Function(pb.BeaconView view)? offered;
+  final String empty;
 
-  /// Opens the new plan form over the composer.
+  /// Opens the new plan form over the page.
   final VoidCallback onNewPlan;
 
-  bool _offered(beacons.BeaconView view) {
+  bool _offered(pb.BeaconView view) {
     final plan = view.beacon;
-    return view.viewer.canManage &&
-        !plan.hidden &&
-        (plan.status == beacons.BeaconStatus.BEACON_STATUS_OPEN ||
-            plan.status == beacons.BeaconStatus.BEACON_STATUS_FULL) &&
-        (communities || plan.communityId.isEmpty);
+    return !plan.hidden &&
+        (plan.status == pb.BeaconStatus.BEACON_STATUS_OPEN ||
+            plan.status == pb.BeaconStatus.BEACON_STATUS_FULL) &&
+        (offered?.call(view) ?? true);
   }
 
   @override
@@ -158,25 +133,14 @@ class PlanPicker extends StatelessWidget {
             PlanLine(
               key: ValueKey(view.beacon.beaconId),
               view: view,
-              onTap: () => Navigator.of(context).pop(
-                DraftPlan(
-                  id: view.beacon.beaconId,
-                  title: view.beacon.title,
-                  activity: view.beacon.activity.value,
-                  startAt: view.beacon.startAt.toDateTime(),
-                  communityId: view.beacon.communityId,
-                ),
-              ),
+              onTap: () => Navigator.of(context).pop(view),
             ),
           if (state.error case final error?)
             _words(context, beaconsErrorMessage(error)),
           if (state.hasMore)
             button('Show more', cubit.loadMore)
           else if (plans.isEmpty) ...[
-            _words(
-              context,
-              'You have no plans coming up. Plans you host can be shared here.',
-            ),
+            _words(context, empty),
             button('Make a plan', () {
               Navigator.of(context).pop();
               onNewPlan();

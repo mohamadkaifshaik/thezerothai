@@ -1798,15 +1798,20 @@ class GroupChats {
   Future<void> resetEncryption(pb.Group group) => _requireCrypto()
       .resetEncryption(group.id, generation: group.mlsGeneration.toInt());
 
-  /// Creates a group of [memberIds] named [name]; encrypted when
-  /// [createsEncrypted].
+  /// Creates a group of [memberIds] named [name], about the plan [beaconId]
+  /// when it has one; encrypted when [createsEncrypted].
   Future<pb.Group> create({
     required String name,
     required List<String> memberIds,
+    String beaconId = '',
   }) async {
     final crypto = _crypto;
     if (crypto != null && _canEncrypt()) {
-      return crypto.createGroup(name: name, memberIds: memberIds);
+      return crypto.createGroup(
+        name: name,
+        memberIds: memberIds,
+        beaconId: beaconId,
+      );
     }
     _refusePlaintext(GroupCryptoFailure.unavailable);
     return _repo.createGroup(
@@ -1814,6 +1819,7 @@ class GroupChats {
         idempotencyKey: await _newKey(),
         name: name,
         memberIds: memberIds,
+        beaconId: beaconId,
       ),
     );
   }

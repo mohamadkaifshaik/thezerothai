@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,9 +8,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
@@ -19,7 +16,8 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
+import '../../../shared/widgets/user/person_row.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../graph/data/graph_repository.dart';
@@ -42,10 +40,13 @@ import '../domain/share_post_target.dart';
 import 'bloc/message_suggestions_cubit.dart';
 import 'bloc/recipient_picker_cubit.dart';
 import 'bloc/share_post_cubit.dart';
+import '../groups/groups_feature_flag.dart';
+import 'message_dialog.dart';
 import 'messaging_error_messages.dart';
 import 'open_conversation.dart';
 import 'share_post_error_messages.dart' show sharePostRowReason;
 import 'widgets/messages_encryption_note.dart';
+import 'widgets/pick_check.dart';
 import 'widgets/share_post_bar.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/vault/vault_status.dart' show VaultStatus;
@@ -60,136 +61,37 @@ const kRecipientHandleRowKey = ValueKey('recipient-handle-row');
 /// Shown when nobody the caller follows matches what is typed.
 const kRecipientNoMatchText = 'No one you follow matches';
 
-/// The page of `/messages/new`: a modal on the root navigator. Full
-/// screen below 600 dp; a centred card at most 600 dp wide from 600 dp.
-class RecipientPickerPage extends Page<void> {
-  const RecipientPickerPage({super.key, this.source});
-
-  /// Where people come from; null = the caller's Following list. W4's search
-  /// source plugs in here.
-  final PeopleSource? source;
-
-  @override
-  Route<void> createRoute(BuildContext context) {
-    return DialogRoute<void>(
-      context: context,
-      settings: this,
-      barrierDismissible: true,
-      barrierLabel: 'Close',
-      // [DialogPageFrame] adds the safe area (but on the tablet layout).
-      useSafeArea: false,
-      builder: (context) => DialogPageFrame(
-        builder: (context, host) =>
-            RecipientPickerDialog(source: source, host: host),
-      ),
-    );
-  }
+/// The page of `/messages/new`. [source] is where people come from; null = the
+/// caller's Following list.
+class RecipientPickerPage extends MessageDialogPage {
+  RecipientPickerPage({super.key, PeopleSource? source})
+    : super(builder: (context) => RecipientPicker(source: source));
 }
 
-/// The frame of the picker: [Dialog.fullscreen] under 600 dp, a 600 dp card
-/// above (as the Premium dialog). The content is [RecipientPicker].
+/// The one picker of Messages: a search over a list of people, for a chat, a
+/// group and a post to share.
 ///
-/// On the tablet layout ([host])
-/// the card is `min(600, C - 48)` wide and `min(H - 48, 640)` tall, centred
-/// on the content area beside the rail; the barrier covers the whole
-/// window, rail included.
-class RecipientPickerDialog extends StatelessWidget {
-  const RecipientPickerDialog({
-    super.key,
-    this.source,
-    this.onPicked,
-    this.host,
-    this.share,
-  });
-
-  final PeopleSource? source;
-
-  /// Share mode: choose up to five people and send this post to them
-  /// ([RecipientPicker.share]).
-  final SharePostTarget? share;
-
-  /// The tablet presentation (`dialogPageHost`); null: today's.
-  final TabletModalHost? host;
-  final void Function(BuildContext context, common.AuthorSnapshot peer)?
-  onPicked;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final picker = RecipientPicker(
-      source: source,
-      onPicked: onPicked,
-      share: share,
-      dialog: size.width >= AppBreakpoints.mobile,
-    );
-    if (size.width < AppBreakpoints.mobile) {
-      return Dialog.fullscreen(child: SafeArea(child: picker));
-    }
-    final theme = Theme.of(context);
-    return Dialog(
-      insetPadding:
-          host?.dialogInsets(context, maxWidth: AppLayout.mainColumnMaxWidth) ??
-          const EdgeInsets.all(AppSpacing.lg),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: AppLayout.mainColumnMaxWidth,
-          maxHeight: math.max(
-            AppSize.contentMax,
-            size.height - 2 * AppSpacing.lg,
-          ),
-        ),
-        child: SizedBox(
-          height: math.min(size.height - 2 * AppSpacing.lg, 640),
-          child: picker,
-        ),
-      ),
-    );
-  }
-}
-
-/// The new-message picker: a "To:" field over a list of
-/// people.
-///
-/// - Empty field: the people the caller follows (`ListFollowing` through the
-///   [PeopleSource], paged, [UserListRow]s without a Follow button). Needs
+/// - Empty field: "Make a group" (flag `groups`), the people of the cached
+///   inbox ("Recent"), the server's suggestions, then the people the caller
+///   follows (`ListFollowing` through the [PeopleSource], paged). Needs
 ///   `graph`; without it the list is replaced by a hint to type a handle.
-/// - Typing, `search` on and a source that searches: the source's typeahead
-///   (debounced, at least two characters). `search` off, or a source that
-///   cannot search (today's only one): the loaded Following rows are filtered
-///   in place (no request) and, for text that is a valid handle, a
-///   "Message @handle" row resolves it with `GetProfile` on tap.
+/// - Typing: the source's typeahead (`search` on, debounced, at least two
+///   characters), else the loaded rows filtered in place. Text that is a valid
+///   handle adds a "Message @handle" row, resolved with `GetProfile` on tap.
 /// - Picking a person calls [onPicked]; the default replaces this page with
 ///   the existing conversation or a draft ([openConversationWith]).
 /// - Needs `messaging`; without it, a short "not available" line.
 ///
 /// With [share] set it is the "Send in a message" picker, the same list and
 /// search with these additions: a row toggles a check (up to
-/// [kSharePostMaxRecipients] people), "Recent" shows the people of the cached
-/// inbox first, and a foot with an optional caption and Send sends the post to
+/// [kSharePostMaxRecipients] people), and a foot with an optional caption and Send sends the post to
 /// each person in turn with a result per row ([SharePostCubit]). It needs
 /// `messaging` and `dm_post_share` for the caller.
 class RecipientPicker extends StatelessWidget {
-  const RecipientPicker({
-    super.key,
-    this.source,
-    this.onPicked,
-    this.dialog = false,
-    this.share,
-  });
+  const RecipientPicker({super.key, this.source, this.onPicked, this.share});
 
   /// The post to send; null is the new-message picker.
   final SharePostTarget? share;
-
-  /// The tablet and desktop card (the flat "To:" pill, the uppercase
-  /// section label, divided rows); false: the phone's full screen (the
-  /// raised pill, the "Suggested" title, the 20 dp gutter). The same
-  /// functions either way.
-  final bool dialog;
 
   /// Where people come from; defaults to the caller's Following list.
   final PeopleSource? source;
@@ -210,6 +112,8 @@ class RecipientPicker extends StatelessWidget {
           AppBackHeader(
             title: title,
             backTooltip: 'Close',
+            backIcon: Icons.close,
+            titleMaxLines: 2,
             onBack: () => _close(context, dialogRoute: share != null),
           ),
           const Expanded(
@@ -229,8 +133,8 @@ class RecipientPicker extends StatelessWidget {
       graphEnabled: isFeatureEnabled(context, kFeatureGraph),
       suggestionsEnabled:
           share == null && isFeatureEnabled(context, kFeatureDmSuggestions),
+      groupsEnabled: share == null && isFeatureEnabled(context, kFeatureGroups),
       onPicked: onPicked,
-      dialog: dialog,
       share: share,
     );
   }
@@ -255,20 +159,22 @@ class _PickerView extends StatefulWidget {
     required this.searchEnabled,
     required this.graphEnabled,
     required this.suggestionsEnabled,
+    required this.groupsEnabled,
     required this.onPicked,
-    required this.dialog,
     required this.share,
   });
 
   final PeopleSource? source;
   final SharePostTarget? share;
-  final bool dialog;
   final bool searchEnabled;
   final bool graphEnabled;
 
   /// `dm_suggestions` (new-message mode only): the server's "Suggested"
   /// section before anything is typed.
   final bool suggestionsEnabled;
+
+  /// "Make a group" over the people.
+  final bool groupsEnabled;
   final void Function(BuildContext, common.AuthorSnapshot)? onPicked;
 
   @override
@@ -284,7 +190,7 @@ class _PickerViewState extends State<_PickerView> {
   MessageSuggestionsCubit? _suggestions;
   String? _ownUserId;
 
-  /// Share mode: the people of the cached inbox, newest first (no request).
+  /// The people of the cached inbox, newest first (no request).
   List<graph.UserListItem> _recents = const [];
 
   @override
@@ -351,8 +257,8 @@ class _PickerViewState extends State<_PickerView> {
         encryptionRequired: e2eeRequiredOf(onboarding),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
       );
-      unawaited(_loadRecents(repository));
     }
+    unawaited(_loadRecents(context.read<MessagingRepository>()));
     if (widget.suggestionsEnabled) {
       _suggestions = MessageSuggestionsCubit(
         repository: context.read<MessagingRepository>(),
@@ -443,20 +349,16 @@ class _PickerViewState extends State<_PickerView> {
           AppBackHeader(
             title: _share == null ? 'New message' : 'Send in a message',
             backTooltip: 'Close',
+            backIcon: Icons.close,
+            titleMaxLines: 2,
             onBack: () => _close(context, dialogRoute: _share != null),
           ),
-          Padding(
-            // On the pill's gutter.
-            padding: EdgeInsetsDirectional.only(
-              start: widget.dialog
-                  ? AppPickerLayout.dialogGutter
-                  : AppPickerLayout.phoneGutter,
-              end: widget.dialog
-                  ? AppPickerLayout.dialogGutter
-                  : AppPickerLayout.phoneGutter,
-              bottom: AppSpacing.xs,
+          const Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
             ),
-            child: const Align(
+            child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: MessagesEncryptionNote(),
             ),
@@ -471,16 +373,12 @@ class _PickerViewState extends State<_PickerView> {
                     // people in send order, each with its result: a person
                     // picked through "Send to @handle", or hidden by what is
                     // typed, has a row too.
-                    builder: (context, started) => started
-                        ? _ShareResults(dialog: widget.dialog)
-                        : _list(),
+                    builder: (context, started) =>
+                        started ? const _ShareResults() : _list(),
                   ),
           ),
           if (_share != null)
-            SharePostBar(
-              dialog: widget.dialog,
-              onDone: () => _close(context, dialogRoute: true),
-            ),
+            SharePostBar(onDone: () => _close(context, dialogRoute: true)),
         ],
       ),
     );
@@ -488,15 +386,11 @@ class _PickerViewState extends State<_PickerView> {
 
   List<Widget> _search() => [
     Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        widget.dialog
-            ? AppPickerLayout.dialogGutter
-            : AppPickerLayout.phoneGutter,
-        widget.dialog ? 0 : AppPickerLayout.phoneSearchTop,
-        widget.dialog
-            ? AppPickerLayout.dialogGutter
-            : AppPickerLayout.phoneGutter,
-        widget.dialog ? AppSpacing.sm : AppPickerLayout.phoneSearchBottom,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xs,
       ),
       child: AppSearchBox(
         key: kRecipientFieldKey,
@@ -517,12 +411,7 @@ class _PickerViewState extends State<_PickerView> {
       selector: (state) => state.started,
       builder: (context, started) => started
           ? const SizedBox.shrink()
-          : Column(
-              children: [
-                ..._search(),
-                _ShareChips(dialog: widget.dialog),
-              ],
-            ),
+          : Column(children: [..._search(), const _ShareChips()]),
     );
   }
 
@@ -532,63 +421,63 @@ class _PickerViewState extends State<_PickerView> {
     );
   }
 
-  /// "Suggested", or in share mode "Recent" (the inbox's people, hidden while
-  /// typing: the filter below works on the Following rows) above it.
-  Widget _header(RecipientPickerState state, {bool suggested = true}) {
-    final suggestions = _suggestions;
-    if (suggestions != null && !state.hasQuery && suggested) {
-      // The server's people first; the Following list moves under its own
-      // title only while there are some (none: today's "Suggested").
-      return BlocBuilder<MessageSuggestionsCubit, MessageSuggestionsState>(
-        bloc: suggestions,
-        builder: (context, s) => s.suggestions.isEmpty
-            ? _SuggestedHeader(dialog: widget.dialog)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ..._suggestionSection(s),
-                  _SuggestedHeader(dialog: widget.dialog, title: 'Following'),
-                ],
-              ),
-      );
-    }
-    final recents = _share == null || state.hasQuery
-        ? const <graph.UserListItem>[]
-        : _recents;
-    if (recents.isEmpty) return _SuggestedHeader(dialog: widget.dialog);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SuggestedHeader(dialog: widget.dialog, title: 'Recent'),
-        for (final item in recents)
-          _PickerRow(
-            key: ValueKey('recent-${item.user.userId}'),
-            item: item,
-            dialog: widget.dialog,
-            share: true,
-            onTap: () => _pick(item.user),
-          ),
-        if (suggested) _SuggestedHeader(dialog: widget.dialog),
-      ],
+  /// Over the Following rows: who you wrote to last, whom the server
+  /// suggests, then their own title. Typing leaves the title alone.
+  Widget _header(RecipientPickerState state) {
+    if (state.hasQuery) return const PickHeading(_kFollowingTitle);
+    return _withSuggestions(
+      (s) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [..._before(s), const PickHeading(_kFollowingTitle)],
+      ),
     );
   }
 
-  /// The "Suggested" title and one row per server suggestion, with its reason
-  /// under the handle. A tap opens the conversation as any picker row does.
-  List<Widget> _suggestionSection(MessageSuggestionsState s) => [
-    _SuggestedHeader(dialog: widget.dialog),
-    for (final suggestion in s.suggestions)
-      _PickerRow(
-        key: ValueKey('suggestion-${suggestion.user.userId}'),
-        item: graph.UserListItem(user: suggestion.user),
-        dialog: widget.dialog,
-        subtitle: messageSuggestionReason(suggestion),
-        onTap: () => _pick(suggestion.user),
-      ),
-  ];
+  /// [builder] over the server's suggestions; none while they are off.
+  Widget _withSuggestions(Widget Function(MessageSuggestionsState) builder) {
+    final suggestions = _suggestions;
+    return suggestions == null
+        ? builder(const MessageSuggestionsState())
+        : BlocBuilder<MessageSuggestionsCubit, MessageSuggestionsState>(
+            bloc: suggestions,
+            builder: (context, s) => builder(s),
+          );
+  }
+
+  /// "Recent" and "Suggested", each while it has someone.
+  List<Widget> _before(MessageSuggestionsState s) {
+    final suggested = [
+      for (final x in s.suggestions)
+        if (!_isRecent(x.user.userId)) x,
+    ];
+    return [
+      if (_recents.isNotEmpty) ...[
+        const PickHeading('Recent'),
+        for (final item in _recents)
+          _PickerRow(
+            key: ValueKey('recent-${item.user.userId}'),
+            item: item,
+            share: _share != null,
+            onTap: () => _pick(item.user),
+          ),
+      ],
+      if (suggested.isNotEmpty) ...[
+        const PickHeading('Suggested'),
+        for (final suggestion in suggested)
+          _PickerRow(
+            key: ValueKey('suggestion-${suggestion.user.userId}'),
+            item: graph.UserListItem(user: suggestion.user),
+            subtitle: messageSuggestionReason(suggestion),
+            onTap: () => _pick(suggestion.user),
+          ),
+      ],
+    ];
+  }
+
+  bool _isRecent(String userId) => _recents.any((r) => r.user.userId == userId);
 
   /// Whether the Following row [item] shows: it matches the typed text, is
-  /// not the caller, and (share mode) is not already listed under "Recent".
+  /// not the caller, and is not already listed under "Recent".
   bool _showFollowing(
     graph.UserListItem item,
     RecipientPickerState state,
@@ -596,38 +485,31 @@ class _PickerViewState extends State<_PickerView> {
   ) {
     final id = item.user.userId;
     if (_share != null && id == _ownUserId) return false;
-    if (_share != null &&
-        !state.hasQuery &&
-        _recents.any((r) => r.user.userId == id)) {
-      return false;
-    }
+    if (!state.hasQuery && _isRecent(id)) return false;
     return !state.hasQuery || _matches(item.user, query);
   }
 
   Widget _body(RecipientPickerState state) {
-    final remote = state.remote;
-    if (state.hasQuery && remote != null) return _remoteResults(remote);
-    if (state.hasQuery && state.searching) {
-      return const SingleChildScrollView(
-        physics: NeverScrollableScrollPhysics(),
-        child: UserListSkeleton(),
-      );
-    }
+    final remote = state.hasQuery ? state.remote : null;
     final query = state.normalized;
     final candidate = state.hasQuery ? state.handleCandidate : null;
     return Column(
       children: [
+        if (widget.groupsEnabled && !state.hasQuery)
+          _MakeAGroup(
+            onTap: () => context.pushReplacement(AppRouter.groupNewPath),
+          ),
         if (candidate != null)
           BlocBuilder<UserListCubit, UserListState>(
             builder: (context, following) {
-              final listed = following.items.any(
-                (i) => i.user.handle.toLowerCase() == candidate,
-              );
+              final listed = [
+                ...following.items,
+                ...?remote,
+              ].any((i) => i.user.handle.toLowerCase() == candidate);
               return listed
                   ? const SizedBox.shrink()
                   : _HandleRow(
                       verb: _share == null ? 'Message' : 'Send to',
-                      dialog: widget.dialog,
                       handle: candidate,
                       busy: state.resolving,
                       onTap: () => _pickHandle(candidate),
@@ -635,8 +517,15 @@ class _PickerViewState extends State<_PickerView> {
             },
           ),
         Expanded(
-          child: widget.graphEnabled
-              ? _withSuggestionFallback(
+          child: remote != null
+              ? _remoteResults(remote)
+              : state.hasQuery && state.searching
+              ? const SingleChildScrollView(
+                  physics: NeverScrollableScrollPhysics(),
+                  child: UserListSkeleton(),
+                )
+              : widget.graphEnabled
+              ? _orTheRest(
                   state,
                   PagedUserList(
                     cubit: _following,
@@ -645,63 +534,52 @@ class _PickerViewState extends State<_PickerView> {
                         ? kRecipientNoMatchText
                         : "You're not following anyone yet. Type a handle to "
                               'message someone.',
-                    itemFilter: _share == null && !state.hasQuery
-                        ? null
-                        : (item) => _showFollowing(item, state, query),
+                    itemFilter: (item) => _showFollowing(item, state, query),
                     header: _header(state),
                     rowBuilder: (context, item) => _PickerRow(
                       key: ValueKey(item.user.userId),
                       item: item,
-                      dialog: widget.dialog,
                       share: _share != null,
                       onTap: () => _pick(item.user),
                     ),
                   ),
                 )
-              // Without `graph` there is no Following list; share mode still
-              // offers the people of the cached inbox.
-              : (_suggestions != null && !state.hasQuery
-                    ? BlocBuilder<
-                        MessageSuggestionsCubit,
-                        MessageSuggestionsState
-                      >(
-                        bloc: _suggestions,
-                        builder: (context, s) => s.suggestions.isEmpty
-                            ? const _TypeAHandle()
-                            : ListView(children: _suggestionSection(s)),
-                      )
-                    : _share != null && !state.hasQuery && _recents.isNotEmpty
-                    ? ListView(children: [_header(state, suggested: false)])
-                    : candidate != null
+              // Without `graph` there is no Following list; the people of the
+              // cached inbox and the suggestions still stand.
+              : state.hasQuery
+              ? (candidate != null
                     ? const SizedBox.shrink()
-                    : const _TypeAHandle()),
+                    : const _TypeAHandle())
+              : _withSuggestions((s) {
+                  final rows = _before(s);
+                  return rows.isEmpty
+                      ? const _TypeAHandle()
+                      : ListView(children: rows);
+                }),
         ),
       ],
     );
   }
 
-  /// The Following list carries the suggestions as its header, but the list
+  /// The Following list carries "Recent" and "Suggested" as its header, but it
   /// draws no header while it loads, fails or is empty: then (and only then)
-  /// the suggestions stand alone, so they show for someone who follows nobody.
-  Widget _withSuggestionFallback(RecipientPickerState state, Widget paged) {
-    final suggestions = _suggestions;
-    if (suggestions == null || state.hasQuery) return paged;
-    return BlocBuilder<MessageSuggestionsCubit, MessageSuggestionsState>(
-      bloc: suggestions,
-      builder: (context, s) {
-        if (s.suggestions.isEmpty) return paged;
-        return BlocBuilder<UserListCubit, UserListState>(
-          bloc: _following,
-          builder: (context, following) {
-            final hasRows =
-                (following.status == UserListStatus.ready ||
-                    following.status == UserListStatus.loadingMore) &&
-                following.items.isNotEmpty;
-            return hasRows ? paged : ListView(children: _suggestionSection(s));
-          },
-        );
-      },
-    );
+  /// they stand alone, so they show for someone who follows nobody.
+  Widget _orTheRest(RecipientPickerState state, Widget paged) {
+    if (state.hasQuery) return paged;
+    return _withSuggestions((s) {
+      final rows = _before(s);
+      if (rows.isEmpty) return paged;
+      return BlocBuilder<UserListCubit, UserListState>(
+        bloc: _following,
+        builder: (context, following) {
+          final hasRows =
+              (following.status == UserListStatus.ready ||
+                  following.status == UserListStatus.loadingMore) &&
+              following.items.any((i) => _showFollowing(i, state, ''));
+          return hasRows ? paged : ListView(children: rows);
+        },
+      );
+    });
   }
 
   Widget _remoteResults(List<graph.UserListItem> all) {
@@ -713,22 +591,86 @@ class _PickerViewState extends State<_PickerView> {
           ];
     if (rows.isEmpty) {
       return const Center(
-        child: AppEmptyView(icon: Icons.search_off, title: 'No people found'),
+        child: AppEmptyView(
+          icon: Icons.search_off,
+          title: kRecipientNoMatchText,
+        ),
       );
     }
     return ListView.builder(
       itemCount: rows.length + 1,
       itemBuilder: (context, index) {
-        if (index == 0) return _SuggestedHeader(dialog: widget.dialog);
+        if (index == 0) return const PickHeading(_kFollowingTitle);
         final item = rows[index - 1];
         return _PickerRow(
           key: ValueKey(item.user.userId),
           item: item,
-          dialog: widget.dialog,
           share: _share != null,
           onTap: () => _pick(item.user),
         );
       },
+    );
+  }
+}
+
+const _kFollowingTitle = 'People you follow';
+
+/// The first row of a new message: a group in place of one person.
+class _MakeAGroup extends StatelessWidget {
+  const _MakeAGroup({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) =>
+      _DiscRow(icon: Icons.group_outlined, title: 'Make a group', onTap: onTap);
+}
+
+/// A row that is not a person: a round icon where the picture would be.
+class _DiscRow extends StatelessWidget {
+  const _DiscRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.busy = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: title,
+      excludeSemantics: true,
+      onTap: busy ? null : onTap,
+      child: InkWell(
+        onTap: busy ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              AppIconDisc(
+                icon: icon,
+                size: PersonRow.avatarSize,
+                iconSize: AppIconSize.md,
+              ),
+              const SizedBox(width: AppSpacing.smd),
+              Expanded(child: Text(title, style: PersonRow.nameStyle(theme))),
+              if (busy) const AppSpinner(),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -749,46 +691,6 @@ class _TypeAHandle extends StatelessWidget {
 bool _matches(common.AuthorSnapshot user, String query) =>
     user.handle.toLowerCase().contains(query) ||
     user.displayName.toLowerCase().contains(query);
-
-/// "Suggested" over the people: the phone's display title (w800), the
-/// dialog's uppercase muted label (dz.css `.sect`). Announced as a header.
-class _SuggestedHeader extends StatelessWidget {
-  const _SuggestedHeader({required this.dialog, this.title = 'Suggested'});
-
-  final bool dialog;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: dialog
-            ? const EdgeInsetsDirectional.fromSTEB(
-                AppPickerLayout.dialogGutter,
-                AppPickerLayout.dialogSectionTop,
-                AppPickerLayout.dialogGutter,
-                AppPickerLayout.dialogSectionBottom,
-              )
-            : const EdgeInsetsDirectional.fromSTEB(
-                AppPickerLayout.phoneGutter,
-                AppPickerLayout.phoneSectionTop,
-                AppPickerLayout.phoneGutter,
-                AppPickerLayout.phoneSectionBottom,
-              ),
-        child: Text(
-          dialog ? title.toUpperCase() : title,
-          style: dialog
-              ? AppTextStyles.eyebrow(theme)
-              : theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: AppTypeTokens.weightDisplay,
-                ),
-        ),
-      ),
-    );
-  }
-}
 
 /// The inline answer of a failed "Message @handle" resolve.
 class _ResolveError extends StatelessWidget {
@@ -844,7 +746,6 @@ class _PickerRow extends StatelessWidget {
   const _PickerRow({
     super.key,
     required this.item,
-    required this.dialog,
     required this.onTap,
     this.share = false,
     this.subtitle,
@@ -854,11 +755,10 @@ class _PickerRow extends StatelessWidget {
   final String? subtitle;
 
   final graph.UserListItem item;
-  final bool dialog;
   final VoidCallback onTap;
 
-  /// Share mode: the trailing slot is the check and the result of the send
-  /// ([SharePostRowTrailing]) instead of the "Message" pill.
+  /// Share mode: at the end stand the check and the result of the send
+  /// ([SharePostRowTrailing]).
   final bool share;
 
   @override
@@ -890,14 +790,6 @@ class _PickerRow extends StatelessWidget {
       )?.label,
       if (user.displayName.isNotEmpty) '@${user.handle}',
     ].join(', ');
-    final Widget trailing = share
-        ? SharePostRowTrailing(recipient: chosen)
-        : AppPillButton(
-            label: 'Message',
-            compact: true,
-            variant: AppButtonVariant.outline,
-            onPressed: onTap,
-          );
     return Semantics(
       button: true,
       selected: share ? chosen != null : null,
@@ -910,14 +802,13 @@ class _PickerRow extends StatelessWidget {
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
-        // The mocks' row: a 44 dp avatar, a 12 dp gap and the outlined
-        // Message pill (share mode: the check circle); divided in the dialog
-        // (dz.css `.row`), open on a phone.
         child: UserListRow(
           item: item,
-          showDivider: dialog,
+          showDivider: false,
           subtitle: subtitle,
-          trailing: trailing,
+          trailing: share
+              ? SharePostRowTrailing(recipient: chosen)
+              : const SizedBox.shrink(),
         ),
       ),
     );
@@ -942,7 +833,6 @@ class _PickerRow extends StatelessWidget {
 class _HandleRow extends StatelessWidget {
   const _HandleRow({
     required this.verb,
-    required this.dialog,
     required this.handle,
     required this.busy,
     required this.onTap,
@@ -950,79 +840,24 @@ class _HandleRow extends StatelessWidget {
 
   /// "Message" (the new-message picker) or "Send to" (the share picker).
   final String verb;
-  final bool dialog;
   final String handle;
   final bool busy;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      button: true,
-      enabled: !busy,
-      label: '$verb @$handle',
-      excludeSemantics: true,
-      onTap: busy ? null : onTap,
-      child: InkWell(
-        key: kRecipientHandleRowKey,
-        onTap: busy ? null : onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: dialog
-                    ? AppPickerLayout.dialogGutter
-                    : AppPickerLayout.phoneGutter,
-                vertical: AppSpacing.sm,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTapTarget,
-                ),
-                child: Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.surfaceContainerHigh,
-                      ),
-                      child: const SizedBox(
-                        width: AppSpacing.xl + AppSpacing.sm,
-                        height: AppSpacing.xl + AppSpacing.sm,
-                        child: Icon(Icons.mail_outline, size: AppIconSize.lg),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        '$verb @$handle',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    if (busy) const AppSpinner(),
-                  ],
-                ),
-              ),
-            ),
-            const Divider(height: 1),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _DiscRow(
+    key: kRecipientHandleRowKey,
+    icon: Icons.alternate_email,
+    title: '$verb @$handle',
+    busy: busy,
+    onTap: onTap,
+  );
 }
 
 /// The people chosen so far, as removable chips (share mode, before Send).
 /// Empty: nothing is drawn.
 class _ShareChips extends StatelessWidget {
-  const _ShareChips({required this.dialog});
-
-  final bool dialog;
+  const _ShareChips();
 
   @override
   Widget build(BuildContext context) {
@@ -1032,14 +867,11 @@ class _ShareChips extends StatelessWidget {
           !_sameIds(a.recipients, b.recipients),
       builder: (context, state) {
         if (state.recipients.isEmpty) return const SizedBox.shrink();
-        final gutter = dialog
-            ? AppPickerLayout.dialogGutter
-            : AppPickerLayout.phoneGutter;
         return Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            gutter,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
             0,
-            gutter,
+            AppSpacing.md,
             AppSpacing.xs,
           ),
           child: Align(
@@ -1080,9 +912,7 @@ class _ShareChips extends StatelessWidget {
 /// of their send (sending, sent, the reason it failed, or not sent). Whoever
 /// was chosen has a row, however they were found.
 class _ShareResults extends StatelessWidget {
-  const _ShareResults({required this.dialog});
-
-  final bool dialog;
+  const _ShareResults();
 
   @override
   Widget build(BuildContext context) {
@@ -1094,7 +924,6 @@ class _ShareResults extends StatelessWidget {
             _PickerRow(
               key: ValueKey('share-result-${r.peer.userId}'),
               item: graph.UserListItem(user: r.peer),
-              dialog: dialog,
               share: true,
               onTap: () {},
             ),

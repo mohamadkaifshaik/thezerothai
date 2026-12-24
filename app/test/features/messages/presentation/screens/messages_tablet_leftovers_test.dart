@@ -22,7 +22,7 @@ import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 /// T8e for Messages:
 /// - the people picker (`/messages/new`, a root dialog page) is
-///   `min(600, C - 48)` x `min(H - 48, 640)`, centred on the content area,
+///   `min(480, C - 48)` x `min(H - 48, 640)`, centred on the content area,
 ///   with the barrier over the rail; it still opens the thread with
 ///   `pushReplacement` of the root route, full screen in band A and the
 ///   split page in band B; on the desktop layout (D1) it is centred on the
@@ -55,7 +55,7 @@ void main() {
   Future<void> openPicker(MessagingFlowRig rig, WidgetTester tester) async {
     rig.appRouter.router.push(AppRouter.messageNewPath);
     await tester.pumpAndSettle();
-    expect(find.byType(RecipientPickerDialog), findsOneWidget);
+    expect(find.byType(RecipientPicker), findsOneWidget);
   }
 
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
@@ -87,13 +87,13 @@ void main() {
 
   group('the picker on the tablet layout', () {
     for (final width in [600.0, 839.0, 840.0, 1024.0, 1199.0]) {
-      testWidgets('${width.toInt()}: min(600, C - 48) x min(H - 48, 640), '
+      testWidgets('${width.toInt()}: min(480, C - 48) x min(H - 48, 640), '
           'centred on the content area', (tester) async {
         final rig = await open(tester, width: width);
         await openPicker(rig, tester);
         final area = content(width, 900);
         final dialog = openDialogRect(tester);
-        final w = area.width - 48 < 600 ? area.width - 48 : 600.0;
+        final w = area.width - 48 < 480 ? area.width - 48 : 480.0;
         expect(dialog.width, moreOrLessEquals(w, epsilon: 0.5));
         expect(dialog.height, moreOrLessEquals(640, epsilon: 0.5));
         expect(dialog.center.dx, moreOrLessEquals(area.center.dx));
@@ -117,7 +117,7 @@ void main() {
       final rail = tester.getRect(find.byType(AppNavRail));
       await tester.tapAt(Offset(rail.center.dx, 300));
       await tester.pumpAndSettle();
-      expect(find.byType(RecipientPickerDialog), findsNothing);
+      expect(find.byType(RecipientPicker), findsNothing);
       expect(rig.stack, [AppRouter.messagesPath]);
       await done(tester);
     });
@@ -128,7 +128,7 @@ void main() {
       final rig = await open(tester, textDirection: TextDirection.rtl);
       await openPicker(rig, tester);
       final dialog = openDialogRect(tester);
-      expect(dialog.width, 600);
+      expect(dialog.width, 480);
       expect(
         dialog.center.dx,
         moreOrLessEquals(content(1024, 900, rtl: true).center.dx),
@@ -176,19 +176,19 @@ void main() {
               : find.byUiTooltip(kNewMessageLabel),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(RecipientPickerDialog), findsOneWidget);
+        expect(find.byType(RecipientPicker), findsOneWidget);
         expect(
           openDialogRect(tester).center.dx,
           moreOrLessEquals(content(width, 900).center.dx),
         );
         await tester.tap(
           find.descendant(
-            of: find.byType(RecipientPickerDialog),
+            of: find.byType(RecipientPicker),
             matching: find.text('Sam Rivera'),
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(RecipientPickerDialog), findsNothing);
+        expect(find.byType(RecipientPicker), findsNothing);
         // `pushReplacement`: one page over the inbox.
         expect(rig.stack.length, 2);
         expect(rig.stack.first, AppRouter.messagesPath);
@@ -219,7 +219,7 @@ void main() {
         (1024.0, () => content(1024, 900).center.dx),
       ]) {
         await rig.resize(tester, width);
-        expect(find.byType(RecipientPickerDialog), findsOneWidget);
+        expect(find.byType(RecipientPicker), findsOneWidget);
         expect(
           find.descendant(
             of: find.byKey(kRecipientFieldKey),
@@ -253,18 +253,18 @@ void main() {
   });
 
   // D1: the desktop layout (both flags, >= 1200 dp) centres the picker on
-  // the shell's feed column, 600 wide; the barrier covers the rail.
+  // the shell's feed column, 480 wide; the barrier covers the rail.
   group('the picker on the desktop layout', () {
     for (final width in [1200.0, 1440.0, 1920.0]) {
-      testWidgets('${width.toInt()}: a 600 card centred on the column', (
+      testWidgets('${width.toInt()}: a 480 card centred on the column', (
         tester,
       ) async {
         final rig = await open(tester, width: width);
         await openPicker(rig, tester);
         final dialog = openDialogRect(tester);
-        expect(dialog.width, 600);
+        expect(dialog.width, 480);
         final column = desktopColumn(tester, width);
-        if (column.width >= 600 + 48) {
+        if (column.width >= 480 + 48) {
           expect(dialog.center.dx, moreOrLessEquals(column.center.dx));
         } else {
           // A column narrower than the card (1200: 594 beside the list):
@@ -300,12 +300,12 @@ void main() {
       await openPicker(rig, tester);
       await tester.tap(
         find.descendant(
-          of: find.byType(RecipientPickerDialog),
+          of: find.byType(RecipientPicker),
           matching: find.text('Sam Rivera'),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(RecipientPickerDialog), findsNothing);
+      expect(find.byType(RecipientPicker), findsNothing);
       expect(rig.stack, [AppRouter.messagesPath, AppRouter.messageDraftPath]);
       expect(find.byType(MessageComposer), findsOneWidget);
       await done(tester);

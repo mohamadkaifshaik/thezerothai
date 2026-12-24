@@ -5,7 +5,6 @@ import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../support/fakes/scheduled_flags.dart';
 
@@ -26,7 +25,6 @@ import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.da
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart'
     show GroupMessageLocalState;
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
-import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
@@ -220,108 +218,6 @@ void main() {
       await cubit.load();
       expect(cubit.state.loading, isFalse);
       expect(cubit.state.error, isNotNull);
-    });
-  });
-
-  group('NewGroupScreen', () {
-    Future<List<pb.Group>> pumpNew(
-      WidgetTester tester, {
-      List<String>? picked,
-    }) async {
-      final created = <pb.Group>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          home: NewGroupScreen(
-            chats: chats,
-            pickPeople: (context, {exclude = const {}, max = 31}) async =>
-                picked,
-            onCreated: created.add,
-            onCancel: () {},
-          ),
-        ),
-      );
-      return created;
-    }
-
-    AppPillButton createButton(WidgetTester tester) => tester
-        .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Create'));
-
-    testWidgets('Create needs a name and at least one person', (tester) async {
-      final created = await pumpNew(tester, picked: ['u-ada', 'u-sam']);
-      expect(createButton(tester).onPressed, isNull);
-
-      await tester.enterText(find.byType(TextField), 'Trip');
-      await tester.pump();
-      expect(createButton(tester).onPressed, isNull);
-
-      await tester.tap(find.text('Add people'));
-      await tester.pumpAndSettle();
-      expect(find.text('2 people added'), findsOneWidget);
-      expect(createButton(tester).onPressed, isNotNull);
-
-      await tester.tap(find.text('Create'));
-      // The spinner stays until the route is replaced: no settle.
-      await tester.pump();
-      await tester.pump();
-      expect(chats.calls, ['create Trip u-ada,u-sam']);
-      expect(created.single.name, 'Trip');
-    });
-
-    testWidgets('says whether the group will be encrypted', (tester) async {
-      chats.encrypts = true;
-      await pumpNew(tester);
-      expect(find.textContaining('End-to-end encrypted'), findsOneWidget);
-    });
-
-    testWidgets('plaintext note when this device cannot encrypt', (
-      tester,
-    ) async {
-      await pumpNew(tester);
-      expect(find.text(kGroupPlainNote), findsOneWidget);
-    });
-
-    testWidgets('e2ee_required without encryption: note and no Create', (
-      tester,
-    ) async {
-      chats.blocksCreate = true;
-      await pumpNew(tester, picked: ['u-ada']);
-      expect(find.text(kGroupCreateNeedsEncryption), findsOneWidget);
-      expect(find.text(kGroupPlainNote), findsNothing);
-      await tester.enterText(find.byType(TextField), 'Trip');
-      await tester.tap(find.text('Add people'));
-      await tester.pumpAndSettle();
-      expect(createButton(tester).onPressed, isNull);
-      expect(chats.calls, isEmpty);
-    });
-
-    testWidgets('a refused create shows the error and allows a retry', (
-      tester,
-    ) async {
-      chats.failNext = const GroupCryptoException(
-        GroupCryptoFailure.memberHasNoDevice,
-        'u-ada',
-      );
-      final created = await pumpNew(tester, picked: ['u-ada']);
-      await tester.enterText(find.byType(TextField), 'Trip');
-      await tester.tap(find.text('Add people'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Create'));
-      await tester.pumpAndSettle();
-
-      expect(created, isEmpty);
-      expect(
-        find.text(
-          groupErrorMessage(
-            chats.failNext ??
-                const GroupCryptoException(
-                  GroupCryptoFailure.memberHasNoDevice,
-                  'u-ada',
-                ),
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(createButton(tester).onPressed, isNotNull);
     });
   });
 

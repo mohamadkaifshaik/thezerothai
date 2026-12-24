@@ -109,7 +109,7 @@ class _UserListsScreenState extends State<UserListsScreen> {
                 children: [
                   AppBackHeader(
                     title: owner == null ? 'Lists' : "$owner's lists",
-                    wholeTitle: true,
+                    titleMaxLines: null,
                     onBack: _back,
                     subtitle: count == 0
                         ? null

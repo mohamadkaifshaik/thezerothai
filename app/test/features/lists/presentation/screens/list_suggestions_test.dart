@@ -247,6 +247,7 @@ void main() {
       expect(find.text('Show more'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Show more'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Show more'));
       await tester.pumpAndSettle();
       expectNoOverflow(tester);

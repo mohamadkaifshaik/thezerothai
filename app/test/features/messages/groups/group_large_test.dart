@@ -3,6 +3,7 @@ import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_people_list.dart';
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -10,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fakes/fake_people_source.dart';
 import '../../../support/fakes/scheduled_flags.dart';
 import 'fake_group_chats.dart';
 import 'group_world.dart';
@@ -162,24 +164,22 @@ void main() {
       (const {kFeatureGroupsLarge}, 63),
     ]) {
       testWidgets('a new group takes $room others', (tester) async {
-        int? asked;
         await pump(
           tester,
           flags,
           NewGroupScreen(
             chats: FakeGroupChats(),
-            pickPeople: (context, {exclude = const {}, max = 0}) async {
-              asked = max;
-              return null;
-            },
+            people: FakePeopleSource(),
             onCreated: (_) {},
             onCancel: () {},
           ),
         );
-        expect(find.text('Up to $room people besides you'), findsOneWidget);
-        await tester.tap(find.text('Add people'));
         await tester.pumpAndSettle();
-        expect(asked, room);
+        expect(find.text('1 of up to ${room + 1} people'), findsOneWidget);
+        expect(
+          tester.widget<GroupPeopleList>(find.byType(GroupPeopleList)).max,
+          room,
+        );
       });
     }
 

@@ -36,11 +36,10 @@ Folder? messagesShellMasterFolder(String location) {
 
 /// Whether [location] is one of the root thread routes that render the
 /// split page in band B: `/messages/<id>`, `/messages/new/draft`, and the
-/// group pages (`/messages/groups/new`, `/messages/groups/<id>` and its
-/// `/info`).
+/// group pages (`/messages/groups/<id>` and its `/info`).
 bool isMessagesThreadLocation(String location) {
   final path = _path(location);
-  if (path == _draft || path == _groupNew) return true;
+  if (path == _draft) return true;
   return messagesThreadIdOf(path) != null || messagesGroupIdOf(path) != null;
 }
 

@@ -82,9 +82,9 @@ void main() {
       expect(messagesThreadIdOf(AppRouter.groupPath(id)), isNull);
     });
 
-    test('New group is a split page with no group', () {
+    test('New group is a dialog, not a split page', () {
       expect(messagesGroupIdOf(AppRouter.groupNewPath), isNull);
-      expect(isMessagesThreadLocation(AppRouter.groupNewPath), isTrue);
+      expect(isMessagesThreadLocation(AppRouter.groupNewPath), isFalse);
     });
 
     for (final location in [

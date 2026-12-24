@@ -167,4 +167,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Say hello to Ananya Rao'), findsOneWidget);
   });
+
+  // Who a new message can go to, and a group as it forms.
+  Future<MessagingFlowRig> picker(
+    WidgetTester tester,
+    ScreenLook look,
+    String location,
+  ) async {
+    common.AuthorSnapshot person(String name) => common.AuthorSnapshot(
+      userId: 'u-$name',
+      handle: name.split(' ').first.toLowerCase(),
+      displayName: name,
+    );
+    final server = tabletServer(now: DateTime.utc(2024, 3, 5, 12));
+    server.following
+      ..clear()
+      ..addAll([
+        for (final name in const [
+          'Rahul Nair',
+          'Vikram Shetty',
+          'Arjun Das',
+          'Ananya Rao',
+          'Venkatanarasimharajuvaripeta Subramaniam',
+          'Dev Shah',
+        ])
+          person(name),
+      ]);
+    for (var n = 0; n < kTabletInboxCount; n++) {
+      if (n > 1) {
+        server.conversations.remove(inboxId(n));
+      } else {
+        server.conversations[inboxId(n)]!.peer = person(
+          const ['Priya Suresh', 'Tara Iyer'][n],
+        );
+      }
+    }
+    final rig = MessagingFlowRig(
+      server: server,
+      flags: {
+        ...kMessagesTabletFlags,
+        'groups',
+        'beacons',
+        kFeatureDmPostShare,
+      },
+    );
+    await rig.pump(
+      tester,
+      hoisted: true,
+      size: Size(look.width, look.height),
+      brightness: look.brightness,
+      textScale: look.textScale,
+      textDirection: look.direction,
+      extraProviders: [
+        RepositoryProvider<GroupChats>.value(
+          value: FakeGroupChats()..encrypts = true,
+        ),
+      ],
+    );
+    rig.appRouter.router.push(location).ignore();
+    await tester.pumpAndSettle();
+    return rig;
+  }
+
+  pictureScreen(
+    'new_message',
+    (tester, look) => picker(tester, look, AppRouter.messageNewPath),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen('new_group', (tester, look) async {
+    await picker(tester, look, AppRouter.groupNewPath);
+    await tester.enterText(find.byType(TextField).first, 'Ulsoor riders');
+    for (final name in const ['Rahul Nair', 'Vikram Shetty', 'Arjun Das']) {
+      final row = find.text(name);
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+    await tester.drag(find.text('Rahul Nair'), const Offset(0, 900));
+    await tester.pumpAndSettle();
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
 }

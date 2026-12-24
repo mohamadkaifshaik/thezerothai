@@ -349,8 +349,10 @@ class FakeGroupChats implements GroupChats {
   Future<pb.Group> create({
     required String name,
     required List<String> memberIds,
+    String beaconId = '',
   }) => _do(
-    'create $name ${memberIds.join(',')}',
+    'create $name ${memberIds.join(',')}'
+    '${beaconId.isEmpty ? '' : ' plan $beaconId'}',
     () => aGroup(name: name, encrypted: encrypts),
   );
 

@@ -134,7 +134,7 @@ void main() {
       await tester.tap(find.widgetWithText(AppPillButton, kNewMessageLabel));
       await tester.pumpAndSettle();
       expect(rig.path, AppRouter.messageNewPath);
-      expect(find.byType(RecipientPickerDialog), findsOneWidget);
+      expect(find.byType(RecipientPicker), findsOneWidget);
       await done(tester);
     });
 

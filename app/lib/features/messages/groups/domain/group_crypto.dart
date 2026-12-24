@@ -279,6 +279,7 @@ class GroupCrypto {
   Future<pb.Group> createGroup({
     required String name,
     required List<String> memberIds,
+    String beaconId = '',
   }) => _locks.run(_createLock, () async {
     await _resumeCreateLocked();
     final device = await _device();
@@ -305,6 +306,7 @@ class GroupCrypto {
       idempotencyKey: await _newKey(),
       name: name,
       memberIds: memberIds,
+      beaconId: beaconId,
       mlsInit: pb.GroupMlsChange(
         commit: built.commit,
         welcome: built.welcome,

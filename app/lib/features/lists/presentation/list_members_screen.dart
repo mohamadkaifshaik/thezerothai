@@ -216,7 +216,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                 children: [
                   AppBackHeader(
                     title: list?.name ?? 'People on this List',
-                    wholeTitle: true,
+                    titleMaxLines: null,
                     onBack: _back,
                     subtitle: list == null
                         ? null

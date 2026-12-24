@@ -8,6 +8,7 @@ import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../domain/messaging_feature_flag.dart';
 import '../bloc/share_post_cubit.dart';
 import '../share_post_error_messages.dart';
+import 'pick_check.dart';
 
 /// Key of the optional caption field.
 const kShareCaptionFieldKey = ValueKey('share-caption-field');
@@ -33,19 +34,11 @@ class SharePostRowTrailing extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final row = recipient;
     if (row == null) {
-      return Icon(
-        Icons.radio_button_unchecked,
-        size: AppIconSize.lg,
-        color: colors.onSurfaceVariant,
-      );
+      return const PickCheck(picked: false);
     }
     switch (row.status) {
       case ShareRowStatus.idle:
-        return Icon(
-          Icons.check_circle,
-          size: AppIconSize.lg,
-          color: context.appColors.accentText,
-        );
+        return const PickCheck(picked: true);
       case ShareRowStatus.sending:
         return const AppSpinner();
       case ShareRowStatus.sent:
@@ -98,24 +91,19 @@ class _Labelled extends StatelessWidget {
 }
 
 /// The foot of the share picker: the one line that says what went wrong, the
-/// optional caption and the Send button. [dialog] is the tablet / desktop card
-/// (16 dp gutter); false is the phone's 20 dp.
+/// optional caption and the Send button.
 ///
 /// Send becomes "Retry" while some rows failed or were not sent, and "Done"
 /// once every row is sent; [onDone] closes the picker.
 class SharePostBar extends StatelessWidget {
-  const SharePostBar({super.key, required this.dialog, required this.onDone});
+  const SharePostBar({super.key, required this.onDone});
 
-  final bool dialog;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cubit = context.read<SharePostCubit>();
-    final gutter = dialog
-        ? AppPickerLayout.dialogGutter
-        : AppPickerLayout.phoneGutter;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: theme.dividerColor)),
@@ -123,11 +111,9 @@ class SharePostBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            gutter,
-            AppSpacing.sm,
-            gutter,
-            AppSpacing.sm,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           child: BlocBuilder<SharePostCubit, SharePostState>(
             builder: (context, state) {

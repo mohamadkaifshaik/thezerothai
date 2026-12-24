@@ -11,20 +11,16 @@ class PeoplePage {
   bool get hasMore => nextPageToken.isNotEmpty;
 }
 
-/// The server flag (`GetMe.enabled_features`) of W4's people search. The
-/// picker asks a [PeopleSource] to search only while it is on for the caller;
-/// W4 owns the flag, this is the one name the picker compares against.
+/// The server flag (`GetMe.enabled_features`) of people search. The picker
+/// asks a [PeopleSource] to search only while it is on for the caller.
 const kPickerSearchFlag = 'search';
 
-/// Where the new-message picker gets people from. The picker depends
-/// on this interface only, so W4's search is an optional second
-/// implementation, not a dependency:
+/// Where the pickers of Messages get people from:
 ///
 /// - [page] is the list shown for an empty query (the people the caller
 ///   follows), paged with opaque cursors.
-/// - [searchesRemotely] / [search] are typeahead. A source that cannot search
-///   (the Following source, today the only one) answers false and the picker
-///   filters the rows it already loaded instead.
+/// - [searchesRemotely] / [search] are typeahead. For a source that cannot
+///   search the picker filters the rows it already loaded instead.
 abstract interface class PeopleSource {
   /// One page of the empty-query list. [pageToken] is empty for the first.
   Future<PeoplePage> page({required int pageSize, required String pageToken});

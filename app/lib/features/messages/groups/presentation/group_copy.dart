@@ -14,6 +14,10 @@ import '../domain/group_crypto_ports.dart'
 
 const kNewGroupTitle = 'New group';
 const kGroupNameLabel = 'Group name';
+const kGroupChoosePlan = 'Add the plan it is for';
+const kGroupCreateEncrypted =
+    'End-to-end encrypted. Everyone you add needs the app with encryption '
+    'turned on.';
 const kGroupInfoTitle = 'Group info';
 const kGroupEncryptedNote =
     'Messages in this group are end-to-end encrypted. Only its members can read them.';
