@@ -21,14 +21,6 @@ void main() {
         )
       >{
         // Z* artboards are Inter throughout.
-        'headlineL (ZArea)': (
-          AppTextStyles.dzHeadlineL,
-          'Inter',
-          30,
-          FontWeight.w800,
-          -0.8,
-          36,
-        ),
         'heroTitle (ZPlanDetail)': (
           AppTextStyles.dzHeroTitle,
           'Inter',
@@ -77,14 +69,6 @@ void main() {
           0,
           22,
         ),
-        'eyebrow (ZWelcome)': (
-          AppTextStyles.dzEyebrow,
-          'Inter',
-          13,
-          FontWeight.w700,
-          2,
-          18,
-        ),
         // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
         // brand system sets them in Inter Display and the font is not bundled.
         'screenTitle (DzPlans)': (
@@ -110,14 +94,6 @@ void main() {
           FontWeight.w800,
           5,
           22,
-        ),
-        'sectionCaps': (
-          AppTextStyles.dzSectionCaps,
-          'Inter',
-          12,
-          FontWeight.w700,
-          2.5,
-          16,
         ),
         'rowTitle': (
           AppTextStyles.dzRowTitle,

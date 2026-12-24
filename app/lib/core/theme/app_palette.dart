@@ -124,7 +124,6 @@ abstract final class AppPalette {
   /// People and who may see something, as a mark on Pearl.
   static const Color peopleBlue = Color(0xFF1D4ED8);
   static const Color areaMapLand = Color(0xFFE8F0E3);
-  static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color areaMapPark = Color(0xFFDCE6D6);
   static const Color areaMapLake = Color(0xFFA9CFD6);

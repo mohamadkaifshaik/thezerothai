@@ -33,6 +33,8 @@ abstract class OnboardingState with _$OnboardingState {
     identity.Profile? profile,
     @Default('') String handle,
     @Default('') String displayName,
+    // CreateProfile has no field for it: it is saved right after.
+    @Default('') String bio,
     @Default(HandleCheckStatus.idle) HandleCheckStatus handleCheckStatus,
     @Default('') String handleCheckMessage,
     // Free handles near a taken one (SuggestHandles), at most 5; empty while

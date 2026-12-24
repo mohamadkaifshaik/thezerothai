@@ -9,32 +9,30 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as communities_pb;
-import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph_pb;
+import '../../../gen/dzeroth/communities/v1/communities.pb.dart'
+    as communities_pb;
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_loading_view.dart';
-import '../../../shared/widgets/user/person_row.dart';
+import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
-import '../../graph/data/graph_repository.dart';
-import '../../graph/presentation/bloc/suggestions_cubit.dart';
-import '../../graph/presentation/bloc/suggestions_state.dart';
-import '../../graph/presentation/graph_feature_flags.dart';
+import '../../communities/domain/community_look.dart';
 import '../../lists/data/home_tabs_repository.dart';
 import '../../lists/domain/home_tab_entry.dart';
 import '../../lists/domain/lists_feature_flag.dart';
 import '../domain/onboarding_steps.dart';
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
+import 'widgets/step_page.dart';
 
 /// Maximum number of communities auto-pinned as Home tabs at the end of
 /// onboarding so the tab bar starts lively without crowding.
 const int kMaxOnboardingPinnedCommunities = 3;
 
 /// Optional final sign-up step ("Make Home yours"): lets new users pick public
-/// communities (auto-pinned as Home tabs) and optional people to follow so they
-/// never land on an empty feed. Always skippable.
+/// communities, which become Home tabs, so they never land on an empty feed.
+/// People to follow come on Home itself. Always skippable.
 class OnboardingCommunitiesScreen extends StatefulWidget {
   const OnboardingCommunitiesScreen({super.key, Uuid? uuid})
     : _uuid = uuid ?? const Uuid();
@@ -49,7 +47,6 @@ class OnboardingCommunitiesScreen extends StatefulWidget {
 class _OnboardingCommunitiesScreenState
     extends State<OnboardingCommunitiesScreen> {
   final Set<String> _selectedCommunityIds = <String>{};
-  final Set<String> _selectedUserIds = <String>{};
 
   List<communities_pb.Community> _communities = const [];
   bool _loading = true;
@@ -70,25 +67,9 @@ class _OnboardingCommunitiesScreenState
     }
   }
 
-  GraphRepository? _readGraphRepo() {
-    try {
-      return context.read<GraphRepository>();
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
   HomeTabsRepository? _readHomeTabsRepo() {
     try {
       return context.read<HomeTabsRepository>();
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
-  SuggestionsCubit? _readSuggestionsCubit() {
-    try {
-      return context.read<SuggestionsCubit>();
     } on ProviderNotFoundException {
       return null;
     }
@@ -100,15 +81,6 @@ class _OnboardingCommunitiesScreenState
     if (!enabled.contains(kFeatureCommunities)) {
       scheduleMicrotask(_finishAndGoHome);
       return;
-    }
-
-    final uid = bloc?.state.profile?.userId;
-    final suggestionsCubit = _readSuggestionsCubit();
-    if (uid != null &&
-        uid.isNotEmpty &&
-        suggestionsCubit != null &&
-        isFollowSuggestionsEnabled(context)) {
-      unawaited(suggestionsCubit.ensureLoaded(uid));
     }
 
     final repo = _readCommunitiesRepo();
@@ -154,15 +126,6 @@ class _OnboardingCommunitiesScreenState
     });
   }
 
-  void _toggleUser(String userId) {
-    if (_saving) return;
-    setState(() {
-      if (!_selectedUserIds.remove(userId)) {
-        _selectedUserIds.add(userId);
-      }
-    });
-  }
-
   Future<void> _finishAndGoHome() async {
     final bloc = context.read<OnboardingBloc?>();
     if (bloc != null) {
@@ -179,7 +142,7 @@ class _OnboardingCommunitiesScreenState
 
   Future<void> _submit() async {
     if (_saving) return;
-    if (_selectedCommunityIds.isEmpty && _selectedUserIds.isEmpty) {
+    if (_selectedCommunityIds.isEmpty) {
       await _finishAndGoHome();
       return;
     }
@@ -187,9 +150,7 @@ class _OnboardingCommunitiesScreenState
     setState(() => _saving = true);
     try {
       final communitiesRepo = _readCommunitiesRepo();
-      final graphRepo = _readGraphRepo();
       final homeTabsRepo = _readHomeTabsRepo();
-      final bloc = context.read<OnboardingBloc?>();
       final listsEnabled = featureEnabledSnapshot(context, kFeatureLists);
 
       final joined = <communities_pb.Community>[];
@@ -207,24 +168,6 @@ class _OnboardingCommunitiesScreenState
             final fallback = byId[id];
             if (fallback != null) joined.add(fallback);
           }
-        }
-      }
-
-      if (graphRepo != null && _selectedUserIds.isNotEmpty) {
-        var followedCount = 0;
-        for (final uid in _selectedUserIds) {
-          try {
-            await graphRepo.follow(
-              userId: uid,
-              idempotencyKey: widget._uuid.v4(),
-            );
-            followedCount++;
-          } on AppException {
-            // Best-effort during onboarding.
-          }
-        }
-        if (followedCount > 0 && bloc != null) {
-          bloc.add(OnboardingFollowingCountAdjusted(followedCount));
         }
       }
 
@@ -268,214 +211,84 @@ class _OnboardingCommunitiesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final appColors = theme.extension<AppColors>() ?? AppColors.light;
-    final bloc = context.read<OnboardingBloc?>();
-    final step = onboardingStepPosition(
-      OnboardingStep.communities,
-      enabledFeatures: bloc?.state.enabledFeatures,
-    );
-    final suggestionsCubit = _readSuggestionsCubit();
-    final showPeople =
-        suggestionsCubit != null && isFollowSuggestionsEnabled(context);
-
-    final selectedTotal =
-        _selectedCommunityIds.length + _selectedUserIds.length;
-    final primaryLabel = selectedTotal == 0
-        ? 'Continue to Home'
-        : 'Join $selectedTotal & continue';
-
-    return Scaffold(
-      backgroundColor: colors.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          label: 'Step ${step.position} of ${step.total}',
-                          child: Row(
-                            spacing: 6,
-                            children: [
-                              for (var i = 0; i < step.total; i++)
-                                Expanded(
-                                  child: Container(
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      color: i < step.position
-                                          ? AppPalette.teal
-                                          : colors.outlineVariant,
-                                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      ExcludeSemantics(
-                        child: Text(
-                          '${step.position} of ${step.total}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      AppPillButton(label: 'Skip', variant: AppButtonVariant.text, onPressed: _saving ? null : _finishAndGoHome,),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                    children: [
-                      Text(
-                        'MAKE HOME YOURS',
-                        style: AppTextStyles.dzEyebrow(theme),
-                      ),
-                      const SizedBox(height: 8),
-                      Text.rich(
-                        TextSpan(
-                          style: AppTextStyles.dzHeadlineL(theme),
-                          children: [
-                            const TextSpan(text: 'Pick spaces you want in '),
-                            TextSpan(
-                              text: 'your feed',
-                              style: AppTextStyles.dzHeadlineL(
-                                theme,
-                              ).copyWith(color: appColors.accentText),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'No black-box algorithm. Communities you pick are pinned as tabs on Home so you start with real conversations.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      if (_loading)
-                        const AppLoadingView(label: 'Loading communities', rows: 4)
-                      else if (_loadError != null)
-                        _LoadErrorCard(
-                          onRetry: () => unawaited(_load()),
-                        )
-                      else if (_communities.isNotEmpty) ...[
-                        Text(
-                          'COMMUNITIES',
-                          style: AppTextStyles.dzSectionCaps(theme),
-                        ),
-                        const SizedBox(height: 10),
-                        for (final community in _communities) ...[
-                          _CommunityPickTile(
-                            community: community,
-                            selected: _selectedCommunityIds.contains(
-                              community.communityId,
-                            ),
-                            onTap: () => _toggleCommunity(community.communityId),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                      ] else ...[
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainer,
-                            borderRadius: BorderRadius.circular(AppRadius.card),
-                            border: Border.all(color: colors.outlineVariant),
-                          ),
-                          child: Text(
-                            'Communities will show up here as soon as they open. You can explore and pin tabs anytime from Home.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (showPeople)
-                        BlocBuilder<SuggestionsCubit, SuggestionsState>(
-                          builder: (context, suggestionsState) {
-                            if (suggestionsState.items.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                const SizedBox(height: 16),
-                                Text(
-                                  'PEOPLE TO FOLLOW',
-                                  style: AppTextStyles.dzSectionCaps(theme),
-                                ),
-                                const SizedBox(height: 10),
-                                for (final item
-                                    in suggestionsState.items.take(5)) ...[
-                                  _PersonPickTile(
-                                    item: item,
-                                    selected: _selectedUserIds.contains(
-                                      item.user.userId,
-                                    ),
-                                    onTap: () => _toggleUser(item.user.userId),
-                                  ),
-                                  const SizedBox(height: 8),
-                                ],
-                              ],
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    border: Border(top: BorderSide(color: appColors.hairline)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppPillButton(
-                        label: primaryLabel,
-                        size: AppButtonSize.large,
-                        busy: _saving,
-                        onPressed: _saving ? null : () => unawaited(_submit()),
-                      ),
-                      if (_selectedCommunityIds.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Up to $kMaxOnboardingPinnedCommunities communities will be pinned to your Home tabs.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    final width = MediaQuery.sizeOf(context).width;
+    final phone = width < AppBreakpoints.mobile;
+    final picked = _selectedCommunityIds.length;
+    return StepPage(
+      step: OnboardingStep.communities,
+      enabledFeatures: context.read<OnboardingBloc?>()?.state.enabledFeatures,
+      title: 'Make Home yours',
+      message:
+          'Communities you pick become tabs on Home. '
+          'Up to $kMaxOnboardingPinnedCommunities.',
+      width: 840,
+      topAction: AppPillButton(
+        label: 'Skip',
+        variant: AppButtonVariant.text,
+        onPressed: _saving ? null : _finishAndGoHome,
       ),
+      action: AppPillButton(
+        label: picked == 0 ? 'Go to Home' : 'Join $picked and go to Home',
+        size: AppButtonSize.large,
+        busy: _saving,
+        onPressed: _saving ? null : () => unawaited(_submit()),
+      ),
+      body: switch (_loadError) {
+        _ when _loading => const AppLoadingView(
+          label: 'Loading communities',
+          rows: 4,
+        ),
+        _? => _Note(
+          'Could not load communities right now. You can retry or skip to '
+          'Home.',
+          onRetry: () => unawaited(_load()),
+        ),
+        _ when _communities.isEmpty => const _Note(
+          'Communities will show up here as soon as they open. You can explore '
+          'and pin tabs anytime from Home.',
+        ),
+        // Names stay whole: large text gets the whole width.
+        _ when phone && MediaQuery.textScalerOf(context).scale(1) > 1.3 =>
+          _grid(1),
+        _ => _grid(phone ? 2 : 3),
+      },
     );
   }
+
+  /// Rows of [columns] cards, each as tall as its tallest.
+  Widget _grid(int columns) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      for (var i = 0; i < _communities.length; i += columns)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (var j = i; j < i + columns; j++)
+                Expanded(
+                  child: j >= _communities.length
+                      ? const SizedBox.shrink()
+                      : _CommunityCard(
+                          community: _communities[j],
+                          selected: _selectedCommunityIds.contains(
+                            _communities[j].communityId,
+                          ),
+                          onTap: () =>
+                              _toggleCommunity(_communities[j].communityId),
+                        ),
+                ),
+            ],
+          ),
+        ),
+    ],
+  );
 }
 
-class _CommunityPickTile extends StatelessWidget {
-  const _CommunityPickTile({
+/// A community to pick: its photo or drawing, its name and how many are in it.
+class _CommunityCard extends StatelessWidget {
+  const _CommunityCard({
     required this.community,
     required this.selected,
     required this.onTap,
@@ -485,100 +298,85 @@ class _CommunityPickTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  static const double _cover = 72;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final appColors = theme.extension<AppColors>() ?? AppColors.light;
-    final count = community.memberCount.toInt();
-    final membersLabel = count == 1 ? '1 member' : '$count members';
-
+    final accent = context.appColors.accentText;
+    final members = communityMembersText(community);
     return Semantics(
       button: true,
       selected: selected,
-      label: '${community.name}, $membersLabel',
+      label: '${community.name}, $members',
+      excludeSemantics: true,
+      onTap: onTap,
       child: Material(
-        color: selected
-            ? colors.primaryContainer.withValues(alpha: 0.45)
-            : colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        color: colors.surfaceContainer,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(
+            color: selected ? accent : colors.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: selected
-                    ? appColors.selectedIndicator
-                    : colors.outlineVariant,
-                width: selected ? 2 : 1,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppAvatar(
-                  url: community.avatarThumbUrl.isNotEmpty
-                      ? community.avatarThumbUrl
-                      : community.avatarUrl,
-                  name: community.name,
-                  radius: 22,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        community.name,
-                        style: AppTextStyles.dzRowTitleS(theme),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (community.description.trim().isNotEmpty) ...[
-                        const SizedBox(height: 3),
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: _cover,
+                    child: AppScene(communityScene(community)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(community.name, style: theme.textTheme.titleSmall),
                         Text(
-                          community.description.trim(),
+                          members,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                      const SizedBox(height: 6),
-                      Text(
-                        membersLabel,
-                        style: AppTextStyles.dzFootnote(theme),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Container(
+                ],
+              ),
+              PositionedDirectional(
+                top: 8,
+                end: 8,
+                child: Container(
                   width: 28,
                   height: 28,
-                  margin: const EdgeInsets.only(top: 6),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected
-                        ? appColors.selectedIndicator
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: selected
-                          ? appColors.selectedIndicator
-                          : colors.outline,
-                      width: 2,
-                    ),
+                    // On a drawing, so the same in both themes.
+                    color: selected ? AppPalette.teal : AppPalette.white,
+                    border: selected
+                        ? null
+                        : Border.all(
+                            color: AppPalette.uiBorderOnLight,
+                            width: 2,
+                          ),
                   ),
                   child: selected
-                      ? Icon(Icons.check, size: 16, color: colors.onPrimary)
+                      ? const Icon(
+                          Icons.check,
+                          size: 17,
+                          color: AppPalette.white,
+                        )
                       : null,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -586,109 +384,26 @@ class _CommunityPickTile extends StatelessWidget {
   }
 }
 
-class _PersonPickTile extends StatelessWidget {
-  const _PersonPickTile({
-    required this.item,
-    required this.selected,
-    required this.onTap,
-  });
+/// Nothing to pick, and why.
+class _Note extends StatelessWidget {
+  const _Note(this.text, {this.onRetry});
 
-  final graph_pb.UserListItem item;
-  final bool selected;
-  final VoidCallback onTap;
+  final String text;
+  final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final appColors = theme.extension<AppColors>() ?? AppColors.light;
-    final user = item.user;
-    final name = user.displayName.trim().isNotEmpty
-        ? user.displayName.trim()
-        : '@${user.handle}';
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$name, @${user.handle}',
-      child: Material(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(
-                color: selected
-                    ? appColors.selectedIndicator
-                    : colors.outlineVariant,
-                width: selected ? 1.5 : 1,
-              ),
-            ),
-            child: PersonRow(
-              name: name,
-              avatarUrl: user.avatarUrl,
-              detail: '@${user.handle}',
-              padding: EdgeInsets.zero,
-              trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? appColors.selectedIndicator
-                        : colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    selected ? 'Following' : 'Follow',
-                    style: AppTextStyles.dzButtonS(theme).copyWith(
-                      color: selected ? colors.onPrimary : colors.onSurface,
-                    ),
-                  ),
-                ),
-            ),
+  Widget build(BuildContext context) => AppSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text, style: Theme.of(context).textTheme.bodyMedium),
+        if (onRetry != null)
+          AppPillButton(
+            label: 'Retry',
+            variant: AppButtonVariant.text,
+            onPressed: onRetry,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadErrorCard extends StatelessWidget {
-  const _LoadErrorCard({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Could not load communities right now. You can retry or skip to Home.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          AppPillButton(label: 'Retry', variant: AppButtonVariant.text, onPressed: onRetry,),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -36,6 +37,10 @@ class AppLabeledField extends StatelessWidget {
     this.prefixIcon,
     this.fieldName,
     this.onChanged,
+    this.inputFormatters,
+    this.autofillHints,
+    this.prefixText,
+    this.helperColor,
   });
 
   final String label;
@@ -66,6 +71,15 @@ class AppLabeledField extends StatelessWidget {
   /// The field's key is `field-<fieldName>`; [label] when null.
   final String? fieldName;
   final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+  final Iterable<String>? autofillHints;
+
+  /// Muted, always before the text ("@"; inline style).
+  final String? prefixText;
+
+  /// The [helper]'s colour when it says how a check went (inline style); it
+  /// is then announced as it changes.
+  final Color? helperColor;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +166,8 @@ class AppLabeledField extends StatelessWidget {
               autocorrect: !plainText,
               enableSuggestions: !plainText,
               onChanged: onChanged,
+              inputFormatters: inputFormatters,
+              autofillHints: autofillHints,
               style: inline ? inputStyle : null,
               textAlignVertical: inline ? TextAlignVertical.center : null,
               decoration: inline
@@ -164,14 +180,28 @@ class AppLabeledField extends StatelessWidget {
                           : colors.surfaceContainer,
                       hintText: hint,
                       hintStyle: inputStyle.copyWith(color: muted),
-                      prefixIcon: prefixIcon == null
-                          ? null
-                          : Icon(
-                              prefixIcon,
-                              size: AppIconSize.md,
-                              color: muted,
+                      prefixIcon: switch ((prefixIcon, prefixText)) {
+                        (final icon?, _) => Icon(
+                          icon,
+                          size: AppIconSize.md,
+                          color: muted,
+                        ),
+                        (_, final text?) => ExcludeSemantics(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 14,
                             ),
-                      prefixIconConstraints: const BoxConstraints(minWidth: 42),
+                            child: Text(
+                              text,
+                              style: inputStyle.copyWith(color: muted),
+                            ),
+                          ),
+                        ),
+                        _ => null,
+                      },
+                      prefixIconConstraints: BoxConstraints(
+                        minWidth: prefixIcon == null ? 0 : 42,
+                      ),
                       suffixIcon: suffixIcon,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 13,
@@ -203,11 +233,11 @@ class AppLabeledField extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Semantics(
-                liveRegion: error != null,
+                liveRegion: error != null || helperColor != null,
                 child: Text(
                   caption,
                   style: inputStyle.copyWith(
-                    color: error == null ? muted : errorColor,
+                    color: error == null ? helperColor ?? muted : errorColor,
                     fontSize: AppFontSize.small,
                     height: 1.2,
                   ),
