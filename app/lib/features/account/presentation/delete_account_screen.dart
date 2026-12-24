@@ -356,7 +356,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 1 => '1 plan you hosted',
                 final hosted => '$hosted plans you hosted',
               },
-              subtitle: 'Gone for everyone who joined',
+              subtitle: 'People going will be told',
             ),
             const SettingsRow(
               icon: Icons.mail_outline,

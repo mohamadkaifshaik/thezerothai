@@ -578,7 +578,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	// beacons: the erase step and export section are registered whether or not FEATURE_BEACONS is on; the step runs
 	// after communities, before identity (appended, never inserted: step names are persisted).
-	if err := apilifecycle.RegisterBeaconsLifecycle(lifecycle, beaconsRepo); err != nil {
+	if err := apilifecycle.RegisterBeaconsLifecycle(lifecycle, beaconsRepo, beaconNotifier{slot: notifSlot}, cfg.Beacons.MaxOpenSpots); err != nil {
 		return nil, nil, fmt.Errorf("beacons lifecycle registry: %w", err)
 	}
 	// outbox: the user's pending work items (outbox/{kind}:{key}, uid ==); appended after beacons, before identity.

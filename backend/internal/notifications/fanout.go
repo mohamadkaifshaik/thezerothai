@@ -45,6 +45,7 @@ type wireEvent struct {
 	// PreviousStartAt and StartAt (Unix ms) are additive in the same way (a TypeBeaconUpdated that moved the start).
 	PreviousStartAt int64 `json:"previousStartAt,omitempty"`
 	StartAt         int64 `json:"startAt,omitempty"`
+	ActorGone       bool  `json:"actorGone,omitempty"`
 	AtMillis        int64 `json:"at"`
 }
 
@@ -65,7 +66,7 @@ func timeOrZero(ms int64) time.Time {
 }
 
 func encodeEvent(e Event) ([]byte, error) {
-	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, PreviousStartAt: millisOrZero(e.PreviousStartAt), StartAt: millisOrZero(e.StartAt), AtMillis: e.At.UnixMilli()})
+	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, PreviousStartAt: millisOrZero(e.PreviousStartAt), StartAt: millisOrZero(e.StartAt), ActorGone: e.ActorGone, AtMillis: e.At.UnixMilli()})
 }
 
 // validateEvent reports why e can never become deliverable ("" when it is valid).
@@ -85,6 +86,8 @@ func validateEvent(e Event) string {
 		return "invalid_recipients" // only the caller's own devices
 	case e.Type.needsBeacon() && !ids.ValidBeaconID(e.BeaconID):
 		return "invalid_beacon"
+	case e.ActorGone && e.Type != TypeBeaconCancelled:
+		return "invalid_actor" // every other row says who did it
 	case e.Type.needsCommunity() && !ids.ValidPostID(e.CommunityID):
 		return "invalid_community"
 	}
@@ -116,6 +119,10 @@ func validConversationID(s string) bool {
 	}
 	return true
 }
+
+// goneHost stands for the organiser of a plan that went with their account: a role, never a person. It has no id, so
+// neither the account's erasure nor List's account-status rule hides the row.
+var goneHost = Actor{DisplayName: "The host"}
 
 // actorFromProfile is the denormalized actor snapshot stored on a row: the thumbnail avatar when there is one.
 func actorFromProfile(p identity.Profile) Actor {
@@ -379,11 +386,14 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 		return out, fmt.Errorf("notifications: load profiles: %w", err)
 	}
 	ap, ok := profiles[e.ActorID]
-	if !ok {
+	if !ok && !e.ActorGone {
 		out.Dropped++ // the actor is gone, suspended or being deleted: nothing to say
 		return out, nil
 	}
-	actor := actorFromProfile(ap)
+	actor, actorIDs := actorFromProfile(ap), []string{e.ActorID}
+	if e.ActorGone {
+		actor, actorIDs, ap = goneHost, []string{}, identity.Profile{}
+	}
 
 	// The collapse bucket comes from the event time, so a redelivery that crosses an hour boundary still folds into
 	// the same row; createdAt is the commit time (D3), taken per recipient immediately before its write so that
@@ -463,7 +473,7 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 		now := f.d.Now().UTC().Truncate(time.Microsecond)
 		n := Notification{
 			ID: notificationID(e.Type, e.ActorID, e.subject(), bucketAt), Type: e.Type, Actor: actor,
-			ActorIDs: []string{e.ActorID}, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, CreatedAt: now,
+			ActorIDs: actorIDs, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, CreatedAt: now,
 			PreviousStartAt: e.PreviousStartAt, StartAt: e.StartAt,
 		}
 		created, err := f.d.Repo.Create(ctx, r, n)
@@ -569,6 +579,9 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 // FEATURE_PUBLIC_IDS on (from the profile already loaded, no read).
 func (f *Fanout) rowPush(e Event, rowID, r string, ap identity.Profile) Push {
 	p := Push{Type: e.Type, NotificationID: rowID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID, CommunityID: e.CommunityID}
+	if e.ActorGone {
+		p.ActorID = ""
+	}
 	if f.publicIDsOn(r) {
 		p.PublicIDs, p.ActorPublicID = true, ap.PublicID
 	}
@@ -716,7 +729,7 @@ func (f *Fanout) Handler() http.Handler {
 		started := f.d.Now()
 		// A push that reached no device asks for a redelivery only on the early attempts (MaxPushRetryAttempts). An
 		// unknown attempt (0: no dead-letter policy) is the first.
-		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
+		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, PreviousStartAt: timeOrZero(m.PreviousStartAt), StartAt: timeOrZero(m.StartAt), ActorGone: m.ActorGone, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,
