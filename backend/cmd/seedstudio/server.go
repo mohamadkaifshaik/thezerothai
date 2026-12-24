@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,14 +68,16 @@ type Server struct {
 	runner           *Runner
 	sessionToken     string
 	ephemeralSecrets bool
+	startedAt        time.Time
 
 	mu            sync.RWMutex
 	prodConfirmed string // project ID typed by founder to unlock prod writes
 	lastExcelRaw  []byte
 	lastWorkbook  *Workbook
 	lastIssues    []ValidationIssue
-	pendingPlan   *pendingSyncPlan // single-use plan token required before a real prod sync
-	job           *syncJob         // the latest Excel sync, running or finished
+	pendingPlan   *pendingSyncPlan             // single-use plan token required before a real prod sync
+	job           *syncJob                     // the latest Excel sync, running or finished
+	mediaUploads  map[string]uploadedMediaMeta // mediaID -> Quick Composer upload timestamp + GIF flag
 
 	composeMu    sync.Mutex
 	composeLocks map[string]*keyedLock
@@ -87,6 +90,8 @@ func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner
 		queue:        queue,
 		runner:       runner,
 		sessionToken: generateSessionToken(),
+		startedAt:    time.Now().UTC(),
+		mediaUploads: map[string]uploadedMediaMeta{},
 		composeLocks: map[string]*keyedLock{},
 	}
 }
@@ -285,7 +290,7 @@ type publicEnvProfile struct {
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	active, profiles, mediaRoot := s.vault.Profiles()
-	paused, items := s.queue.Snapshot(active)
+	paused, allItems := s.queue.Snapshot("")
 	prodOK := s.prodUnlocked(profiles[EnvProd])
 	s.mu.RLock()
 	hasWB := s.lastWorkbook != nil
@@ -307,11 +312,14 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pendingCount := 0
-	for _, it := range items {
-		if it.Status == "pending" {
+	for _, it := range allItems {
+		if it.Env == active && it.Status == "pending" {
 			pendingCount++
 		}
 	}
+	now := time.Now().UTC()
+	overdueQueue, expiringMedia := s.collectQueueAlerts(allItems, active, prodOK, paused, now)
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"activeEnv":     active,
 		"profiles":      publicProfiles,
@@ -321,6 +329,8 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		"communities":   s.vault.CommunitiesMap(active),
 		"queuePaused":   paused,
 		"queuePending":  pendingCount,
+		"overdueQueue":  overdueQueue,
+		"expiringMedia": expiringMedia,
 		"workbookReady": hasWB,
 	})
 }
@@ -746,9 +756,14 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
+	uploadedAt := time.Now().UTC()
+	isGif := strings.EqualFold(filepath.Ext(strings.TrimSpace(hdr.Filename)), ".gif")
+	s.recordMediaUpload(mediaID, uploadedMediaMeta{UploadedAt: uploadedAt, IsGIF: isGif})
 	writeJSON(w, http.StatusOK, map[string]any{
-		"mediaId":  mediaID,
-		"filename": hdr.Filename,
+		"mediaId":    mediaID,
+		"filename":   hdr.Filename,
+		"isGif":      isGif,
+		"uploadedAt": uploadedAt.Format(time.RFC3339),
 	})
 }
 
@@ -817,6 +832,8 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		PostType         string   `json:"postType"`
 		Text             string   `json:"text"`
 		MediaIDs         []string `json:"mediaIds"`
+		HasGIF           bool     `json:"hasGif"`
+		MediaUploadedAt  string   `json:"mediaUploadedAt"`
 		AltTexts         []string `json:"altTexts"`
 		PollChoices      []string `json:"pollChoices"`
 		PollDurationMins int32    `json:"pollDurationMins"`
@@ -836,6 +853,13 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 	if clientID != "" {
 		rowID = "quick_" + clientID
 	}
+	trackedGIF, uploadedAt := s.lookupMediaUploads(body.MediaIDs)
+	if uploadedAt == nil && strings.TrimSpace(body.MediaUploadedAt) != "" {
+		if ts, err := time.Parse(time.RFC3339, strings.TrimSpace(body.MediaUploadedAt)); err == nil {
+			u := ts.UTC()
+			uploadedAt = &u
+		}
+	}
 	row := PostRow{
 		RowID:            rowID,
 		AccountKey:       body.AccountKey,
@@ -849,6 +873,8 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		ScheduledAt:      body.ScheduledAt,
 		Mode:             body.Mode,
 		MediaIDs:         body.MediaIDs,
+		HasGIF:           body.HasGIF || trackedGIF,
+		MediaUploadedAt:  uploadedAt,
 	}
 	if row.PostType == "" {
 		row.PostType = "text"
@@ -897,13 +923,14 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		ClientID     string `json:"clientId"`
-		AccountKey   string `json:"accountKey"`
-		Title        string `json:"title"`
-		CoverMediaID string `json:"coverMediaId"`
-		BodyMarkdown string `json:"bodyMarkdown"`
-		Caption      string `json:"caption"`
-		ScheduledAt  string `json:"scheduledAt"`
+		ClientID        string `json:"clientId"`
+		AccountKey      string `json:"accountKey"`
+		Title           string `json:"title"`
+		CoverMediaID    string `json:"coverMediaId"`
+		CoverUploadedAt string `json:"coverUploadedAt"`
+		BodyMarkdown    string `json:"bodyMarkdown"`
+		Caption         string `json:"caption"`
+		ScheduledAt     string `json:"scheduledAt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "validationError": true})
@@ -917,14 +944,25 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 	if clientID != "" {
 		rowID = "quick_art_" + clientID
 	}
+	var coverUploadedAt *time.Time
+	if body.CoverMediaID != "" {
+		_, coverUploadedAt = s.lookupMediaUploads([]string{body.CoverMediaID})
+		if coverUploadedAt == nil && strings.TrimSpace(body.CoverUploadedAt) != "" {
+			if ts, err := time.Parse(time.RFC3339, strings.TrimSpace(body.CoverUploadedAt)); err == nil {
+				u := ts.UTC()
+				coverUploadedAt = &u
+			}
+		}
+	}
 	row := ArticleRow{
-		RowID:        rowID,
-		AccountKey:   body.AccountKey,
-		Title:        body.Title,
-		BodyMarkdown: body.BodyMarkdown,
-		Caption:      body.Caption,
-		ScheduledAt:  body.ScheduledAt,
-		CoverMediaID: body.CoverMediaID,
+		RowID:           rowID,
+		AccountKey:      body.AccountKey,
+		Title:           body.Title,
+		BodyMarkdown:    body.BodyMarkdown,
+		Caption:         body.Caption,
+		ScheduledAt:     body.ScheduledAt,
+		CoverMediaID:    body.CoverMediaID,
+		CoverUploadedAt: coverUploadedAt,
 	}
 	if body.ScheduledAt != "" {
 		status, msg, err := s.runner.syncArticle(r.Context(), prof, &row, "")
@@ -955,8 +993,20 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListQueue(w http.ResponseWriter, r *http.Request) {
-	paused, items := s.queue.Snapshot(s.vault.ActiveEnv())
-	writeJSON(w, http.StatusOK, map[string]any{"paused": paused, "items": items})
+	active, profiles, _ := s.vault.Profiles()
+	filterEnv := active
+	if r.URL.Query().Get("all") == "1" {
+		filterEnv = ""
+	}
+	paused, items := s.queue.Snapshot(filterEnv)
+	prodOK := s.prodUnlocked(profiles[EnvProd])
+	now := time.Now().UTC()
+	views := s.decorateQueueItems(items, active, prodOK, paused, now)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"paused":    paused,
+		"activeEnv": active,
+		"items":     views,
+	})
 }
 
 func (s *Server) handleToggleQueue(w http.ResponseWriter, r *http.Request) {

@@ -263,9 +263,14 @@ func ParseWorkbook(r io.Reader) (*Workbook, error) {
 		if pt == "" {
 			pt = "text"
 		}
+		scheduledAt := get("scheduled_at")
 		mode := strings.ToLower(get("mode"))
 		if mode == "" {
-			mode = "now"
+			if scheduledAt != "" {
+				mode = "auto_schedule"
+			} else {
+				mode = "now"
+			}
 		}
 		wb.Posts = append(wb.Posts, PostRow{
 			RowNum:           rowNum,
@@ -279,7 +284,7 @@ func ParseWorkbook(r io.Reader) (*Workbook, error) {
 			PollChoices:      splitPipe(get("poll_choices")),
 			PollDurationMins: clampInt32(dur),
 			ParentRowID:      get("parent_row_id"),
-			ScheduledAt:      get("scheduled_at"),
+			ScheduledAt:      scheduledAt,
 			Mode:             mode,
 			PostID:           get("post_id"),
 			ScheduledID:      get("scheduled_id"),

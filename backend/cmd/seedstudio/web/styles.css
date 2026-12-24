@@ -260,3 +260,48 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
   border-radius: 6px;
   font-size: 13px;
 }
+
+.queue-alert-banner {
+  background: #422006;
+  color: #fef3c7;
+  border-bottom: 2px solid var(--warn);
+  padding: 10px 24px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.queue-alert-banner.has-expired {
+  background: #450a0a;
+  border-bottom-color: var(--danger);
+  color: #fee2e2;
+}
+.queue-alert-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.queue-alert-list li { margin-bottom: 3px; }
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.q-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 4px;
+  margin-top: 3px;
+}
+.q-badge-overdue { background: #78350f; color: #fde68a; }
+.q-badge-reason { background: var(--surface-2); color: #fcd34d; border: 1px solid #92400e; font-weight: 500; }
+.q-badge-media-warn { background: #713f12; color: #fef08a; }
+.q-badge-media-expired { background: #7f1d1d; color: #fecaca; }
+

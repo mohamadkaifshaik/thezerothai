@@ -121,43 +121,46 @@ type CommunityRow struct {
 
 // PostRow represents one row in the Excel "Posts" sheet.
 type PostRow struct {
-	RowNum           int      `json:"rowNum"`
-	RowID            string   `json:"rowId"`
-	AccountKey       string   `json:"accountKey"`
-	CommunityKey     string   `json:"communityKey"`
-	PostType         string   `json:"postType"` // text|media|video|gif|poll|reply|quote
-	Text             string   `json:"text"`
-	MediaFiles       []string `json:"mediaFiles"`
-	MediaIDs         []string `json:"mediaIds,omitempty"` // already-uploaded media (Quick Composer); used instead of MediaFiles
-	AltTexts         []string `json:"altTexts"`
-	PollChoices      []string `json:"pollChoices"`
-	PollDurationMins int32    `json:"pollDurationMins"`
-	ParentRowID      string   `json:"parentRowId"`
-	ScheduledAt      string   `json:"scheduledAt"`
-	Mode             string   `json:"mode"` // now|auto_schedule|local_drip
-	PostID           string   `json:"postId"`
-	ScheduledID      string   `json:"scheduledId"`
-	Status           string   `json:"status"`
-	PublishedAt      string   `json:"publishedAt"`
-	LastError        string   `json:"lastError"`
+	RowNum           int        `json:"rowNum"`
+	RowID            string     `json:"rowId"`
+	AccountKey       string     `json:"accountKey"`
+	CommunityKey     string     `json:"communityKey"`
+	PostType         string     `json:"postType"` // text|media|video|gif|poll|reply|quote
+	Text             string     `json:"text"`
+	MediaFiles       []string   `json:"mediaFiles"`
+	MediaIDs         []string   `json:"mediaIds,omitempty"` // already-uploaded media (Quick Composer); used instead of MediaFiles
+	HasGIF           bool       `json:"hasGif,omitempty"`   // true when any attached media is a GIF (ineligible for native SchedulePost)
+	MediaUploadedAt  *time.Time `json:"mediaUploadedAt,omitempty"`
+	AltTexts         []string   `json:"altTexts"`
+	PollChoices      []string   `json:"pollChoices"`
+	PollDurationMins int32      `json:"pollDurationMins"`
+	ParentRowID      string     `json:"parentRowId"`
+	ScheduledAt      string     `json:"scheduledAt"`
+	Mode             string     `json:"mode"` // now|auto_schedule|local_drip
+	PostID           string     `json:"postId"`
+	ScheduledID      string     `json:"scheduledId"`
+	Status           string     `json:"status"`
+	PublishedAt      string     `json:"publishedAt"`
+	LastError        string     `json:"lastError"`
 }
 
 // ArticleRow represents one row in the Excel "Articles" sheet.
 type ArticleRow struct {
-	RowNum       int    `json:"rowNum"`
-	RowID        string `json:"rowId"`
-	AccountKey   string `json:"accountKey"`
-	Title        string `json:"title"`
-	CoverFile    string `json:"coverFile"`
-	CoverMediaID string `json:"coverMediaId,omitempty"` // already-uploaded cover (Quick Composer); used instead of CoverFile
-	BodyMarkdown string `json:"bodyMarkdown"`
-	Caption      string `json:"caption"`
-	ScheduledAt  string `json:"scheduledAt"`
-	ArticleID    string `json:"articleId"`
-	PostID       string `json:"postId"`
-	Status       string `json:"status"`
-	PublishedAt  string `json:"publishedAt"`
-	LastError    string `json:"lastError"`
+	RowNum          int        `json:"rowNum"`
+	RowID           string     `json:"rowId"`
+	AccountKey      string     `json:"accountKey"`
+	Title           string     `json:"title"`
+	CoverFile       string     `json:"coverFile"`
+	CoverMediaID    string     `json:"coverMediaId,omitempty"` // already-uploaded cover (Quick Composer); used instead of CoverFile
+	CoverUploadedAt *time.Time `json:"coverUploadedAt,omitempty"`
+	BodyMarkdown    string     `json:"bodyMarkdown"`
+	Caption         string     `json:"caption"`
+	ScheduledAt     string     `json:"scheduledAt"`
+	ArticleID       string     `json:"articleId"`
+	PostID          string     `json:"postId"`
+	Status          string     `json:"status"`
+	PublishedAt     string     `json:"publishedAt"`
+	LastError       string     `json:"lastError"`
 }
 
 // ListRow represents one row in the Excel "Lists" sheet.
@@ -207,24 +210,73 @@ type ValidationIssue struct {
 	Message  string `json:"message"`
 }
 
+// MediaOrphanAfter mirrors backend/internal/media.OrphanAfter (7 days): unattached pre-uploaded media is swept
+// after 7 days if no post or article has referenced it yet.
+const (
+	MediaOrphanAfter      = 7 * 24 * time.Hour
+	MediaExpiryWarnBefore = 24 * time.Hour
+)
+
 // QueueItem is a persisted item in the local drip queue (.seedstudio/queue.json).
 type QueueItem struct {
-	ID           string          `json:"id"`
-	Env          EnvName         `json:"env"`
-	Kind         string          `json:"kind"` // "post" | "article" | "interaction"
-	AccountKey   string          `json:"accountKey"`
-	SourceRowID  string          `json:"sourceRowId,omitempty"`
-	Summary      string          `json:"summary"`
-	DueAt        time.Time       `json:"dueAt"`
-	Status       string          `json:"status"` // "pending" | "running" | "done" | "failed" | "cancelled"
-	ResultID     string          `json:"resultId,omitempty"`
-	LastError    string          `json:"lastError,omitempty"`
-	Attempts     int             `json:"attempts"`
-	CreatedAt    time.Time       `json:"createdAt"`
-	ExecutedAt   *time.Time      `json:"executedAt,omitempty"`
-	PostPayload  *PostRow        `json:"postPayload,omitempty"`
-	ArticleData  *ArticleRow     `json:"articleData,omitempty"`
-	InteractData *InteractionRow `json:"interactData,omitempty"`
+	ID              string          `json:"id"`
+	Env             EnvName         `json:"env"`
+	Kind            string          `json:"kind"` // "post" | "article" | "interaction"
+	AccountKey      string          `json:"accountKey"`
+	SourceRowID     string          `json:"sourceRowId,omitempty"`
+	Summary         string          `json:"summary"`
+	DueAt           time.Time       `json:"dueAt"`
+	Status          string          `json:"status"` // "pending" | "running" | "done" | "failed" | "cancelled"
+	ResultID        string          `json:"resultId,omitempty"`
+	LastError       string          `json:"lastError,omitempty"`
+	Attempts        int             `json:"attempts"`
+	CreatedAt       time.Time       `json:"createdAt"`
+	ExecutedAt      *time.Time      `json:"executedAt,omitempty"`
+	MediaUploadedAt *time.Time      `json:"mediaUploadedAt,omitempty"`
+	PostPayload     *PostRow        `json:"postPayload,omitempty"`
+	ArticleData     *ArticleRow     `json:"articleData,omitempty"`
+	InteractData    *InteractionRow `json:"interactData,omitempty"`
+}
+
+// OverdueQueueItem reports one pending drip-queue item whose DueAt has passed, across any environment,
+// along with the concrete reasons it has not executed yet.
+type OverdueQueueItem struct {
+	ID            string    `json:"id"`
+	Env           EnvName   `json:"env"`
+	Kind          string    `json:"kind"`
+	AccountKey    string    `json:"accountKey"`
+	Summary       string    `json:"summary"`
+	DueAt         time.Time `json:"dueAt"`
+	Reasons       []string  `json:"reasons"`
+	OverdueReason string    `json:"overdueReason"`
+}
+
+// ExpiringMediaWarning reports a pending drip-queue item whose pre-uploaded media is close to or past
+// the 7-day orphan sweep window (internal/media.OrphanAfter).
+type ExpiringMediaWarning struct {
+	ID              string    `json:"id"`
+	Env             EnvName   `json:"env"`
+	Kind            string    `json:"kind"`
+	AccountKey      string    `json:"accountKey"`
+	Summary         string    `json:"summary"`
+	DueAt           time.Time `json:"dueAt"`
+	MediaUploadedAt time.Time `json:"mediaUploadedAt"`
+	MediaExpiresAt  time.Time `json:"mediaExpiresAt"`
+	Expired         bool      `json:"expired"`
+	HoursRemaining  float64   `json:"hoursRemaining"`
+	Message         string    `json:"message"`
+}
+
+// QueueItemView decorates a persisted QueueItem with live overdue and pre-uploaded media expiry diagnostics.
+type QueueItemView struct {
+	QueueItem
+	Overdue         bool       `json:"overdue,omitempty"`
+	OverdueReasons  []string   `json:"overdueReasons,omitempty"`
+	OverdueReason   string     `json:"overdueReason,omitempty"`
+	MediaExpiresAt  *time.Time `json:"mediaExpiresAt,omitempty"`
+	MediaExpiring   bool       `json:"mediaExpiring,omitempty"`
+	MediaExpired    bool       `json:"mediaExpired,omitempty"`
+	MediaExpiryNote string     `json:"mediaExpiryNote,omitempty"`
 }
 
 // DefaultMaxRows caps how many non-skipped rows a single SyncWorkbook run may process unless

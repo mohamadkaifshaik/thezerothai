@@ -178,6 +178,8 @@ async function refreshState() {
       prodUnlockedBanner.classList.add("hidden");
     }
 
+    renderQueueAlertBanner(s);
+
     $("statAccounts").textContent = s.stats.accounts || 0;
     $("statCommunities").textContent = s.stats.communities || 0;
     $("statLists").textContent = s.stats.lists || 0;
@@ -801,6 +803,7 @@ $("btnPublishPost").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Publishing…";
   try {
+    const uploadedTimes = state.attachedMedia.map((m) => m.uploadedAt).filter(Boolean).sort();
     const res = await api("/api/compose/post", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -811,6 +814,8 @@ $("btnPublishPost").addEventListener("click", async () => {
         postType,
         text: $("postText").value,
         mediaIds: state.attachedMedia.map((m) => m.mediaId),
+        hasGif: state.attachedMedia.some((m) => Boolean(m.isGif)),
+        mediaUploadedAt: uploadedTimes[0] || "",
         pollChoices: $("pollChoices").value.split("|").map((s) => s.trim()).filter(Boolean),
         pollDurationMins: parseInt($("pollDuration").value, 10) || 1440,
         parentPostId: $("parentPostId").value.trim(),
@@ -923,6 +928,7 @@ $("btnPublishArticle").addEventListener("click", async () => {
         accountKey,
         title: $("artTitle").value.trim(),
         coverMediaId: state.coverMedia?.mediaId || "",
+        coverUploadedAt: state.coverMedia?.uploadedAt || "",
         bodyMarkdown: $("artBody").value,
         caption: $("artCaption").value.trim(),
         scheduledAt: sched ? new Date(sched).toISOString() : "",
@@ -967,20 +973,79 @@ $("btnPublishArticle").addEventListener("click", async () => {
   }
 });
 
+function renderQueueAlertBanner(s) {
+  const banner = $("queueAlertBanner");
+  const overdue = s.overdueQueue || [];
+  const expiring = s.expiringMedia || [];
+  if (overdue.length === 0 && expiring.length === 0) {
+    banner.classList.add("hidden");
+    banner.classList.remove("has-expired");
+    banner.innerHTML = "";
+    return;
+  }
+  const hasExpired = expiring.some((w) => w.expired);
+  banner.classList.toggle("has-expired", hasExpired);
+  banner.classList.remove("hidden");
+
+  const lines = [];
+  if (overdue.length > 0) {
+    const preview = overdue.slice(0, 4).map((it) =>
+      `<li><code>${esc(it.env)}</code> · <code>${esc(it.accountKey)}</code> (${esc(it.kind)}): "${esc(it.summary)}" due ${esc(new Date(it.dueAt).toISOString().slice(0, 16).replace("T", " "))} UTC — <strong>why:</strong> ${esc(it.overdueReason)}</li>`
+    ).join("");
+    const more = overdue.length > 4 ? `<li>…and ${overdue.length - 4} more overdue item(s)</li>` : "";
+    lines.push(`<div><strong>DRIP QUEUE OVERDUE (${overdue.length} across all environments):</strong><ul class="queue-alert-list">${preview}${more}</ul></div>`);
+  }
+  if (expiring.length > 0) {
+    const preview = expiring.slice(0, 4).map((w) =>
+      `<li><code>${esc(w.env)}</code> · <code>${esc(w.accountKey)}</code>: "${esc(w.summary)}" — <strong>${w.expired ? "EXPIRED" : "EXPIRING"}:</strong> ${esc(w.message)}</li>`
+    ).join("");
+    const more = expiring.length > 4 ? `<li>…and ${expiring.length - 4} more expiring media warning(s)</li>` : "";
+    lines.push(`<div style="margin-top:${overdue.length ? "8px" : "0"};"><strong>PRE-UPLOADED MEDIA ORPHAN EXPIRY (${expiring.length}):</strong><ul class="queue-alert-list">${preview}${more}</ul></div>`);
+  }
+  const hasOtherEnv = overdue.some((it) => it.env !== s.activeEnv) || expiring.some((w) => w.env !== s.activeEnv);
+  banner.innerHTML = `
+    <div>${lines.join("")}</div>
+    <button id="btnOpenQueueAlerts" type="button" class="btn btn-secondary btn-sm">Open Drip Queue</button>
+  `;
+  $("btnOpenQueueAlerts").addEventListener("click", () => {
+    if (hasOtherEnv) {
+      $("chkQueueAllEnvs").checked = true;
+    }
+    const tabBtn = document.querySelector('.tab[data-tab="queue"]');
+    if (tabBtn) tabBtn.click();
+  });
+}
+
 // Drip Queue
 async function loadQueue() {
-  const res = await api("/api/queue");
+  const showAll = $("chkQueueAllEnvs").checked;
+  const res = await api(showAll ? "/api/queue?all=1" : "/api/queue");
   $("btnToggleQueue").textContent = res.paused ? "Resume Worker" : "Pause Worker";
   const tbody = $("queueTbody");
   tbody.innerHTML = "";
   (res.items || []).forEach((it) => {
     const tr = document.createElement("tr");
+    const envClass = it.env === "prod" ? "badge-prod" : it.env === "dev" ? "badge-dev" : "badge-emu";
+    const badges = [];
+    if (it.overdue) {
+      badges.push(`<span class="q-badge q-badge-overdue">OVERDUE</span>`);
+      (it.overdueReasons || []).forEach((r) => {
+        badges.push(`<span class="q-badge q-badge-reason">${esc(r)}</span>`);
+      });
+    }
+    if (it.mediaExpired) {
+      badges.push(`<span class="q-badge q-badge-media-expired" title="${esc(it.mediaExpiryNote || "")}">MEDIA EXPIRED</span>`);
+    } else if (it.mediaExpiring) {
+      badges.push(`<span class="q-badge q-badge-media-warn" title="${esc(it.mediaExpiryNote || "")}">MEDIA EXPIRING</span>`);
+    }
+    const statusCell = `<div>${esc(it.status)}</div>${badges.length ? `<div>${badges.join("")}</div>` : ""}${it.mediaExpiryNote ? `<div class="muted" style="font-size:11px;margin-top:2px;">${esc(it.mediaExpiryNote)}</div>` : ""}`;
     tr.innerHTML = `
+      <td><span class="badge ${envClass}">${esc(String(it.env || "").toUpperCase())}</span></td>
       <td><code>${new Date(it.dueAt).toISOString().slice(0, 16).replace("T", " ")}</code></td>
       <td>${esc(it.kind)}</td>
       <td><code>${esc(it.accountKey)}</code></td>
       <td>${esc(it.summary)}</td>
-      <td>${esc(it.status)}</td>
+      <td>${statusCell}</td>
       <td>${it.lastError ? `<span style="color:#fca5a5">${esc(it.lastError)}</span>` : esc(it.resultId || "—")}</td>
       <td>
         ${it.status === "pending" ? `<button class="btn btn-sm btn-primary" data-act="run" data-id="${esc(it.id)}">Run Now</button> <button class="btn btn-sm btn-ghost" data-act="cancel" data-id="${esc(it.id)}">Cancel</button>` : ""}
@@ -1008,6 +1073,8 @@ async function loadQueue() {
     tbody.appendChild(tr);
   });
 }
+
+$("chkQueueAllEnvs").addEventListener("change", loadQueue);
 
 $("btnToggleQueue").addEventListener("click", async () => {
   const paused = !state.data.queuePaused;
