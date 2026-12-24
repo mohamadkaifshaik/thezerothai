@@ -52,6 +52,7 @@ class Profile extends $pb.GeneratedMessage {
     $1.VerificationTier? verificationTier,
     $core.Iterable<SocialLink>? socialLinks,
     $core.String? locationCityId,
+    $core.bool? groupAddsOff,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -81,6 +82,7 @@ class Profile extends $pb.GeneratedMessage {
     if (verificationTier != null) result.verificationTier = verificationTier;
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     if (locationCityId != null) result.locationCityId = locationCityId;
+    if (groupAddsOff != null) result.groupAddsOff = groupAddsOff;
     return result;
   }
 
@@ -128,6 +130,7 @@ class Profile extends $pb.GeneratedMessage {
     ..pPM<SocialLink>(26, _omitFieldNames ? '' : 'socialLinks',
         subBuilder: SocialLink.$_createMessage)
     ..aOS(27, _omitFieldNames ? '' : 'locationCityId')
+    ..aOB(28, _omitFieldNames ? '' : 'groupAddsOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -414,6 +417,17 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasLocationCityId() => $_has(24);
   @$pb.TagNumber(27)
   void clearLocationCityId() => $_clearField(27);
+
+  /// Nobody can add the account to a group chat. Owner only: false in every Profile of another user. Default false: the
+  /// people who can message the account (dm_policy, blocks) can also add it.
+  @$pb.TagNumber(28)
+  $core.bool get groupAddsOff => $_getBF(25);
+  @$pb.TagNumber(28)
+  set groupAddsOff($core.bool value) => $_setBool(25, value);
+  @$pb.TagNumber(28)
+  $core.bool hasGroupAddsOff() => $_has(25);
+  @$pb.TagNumber(28)
+  void clearGroupAddsOff() => $_clearField(28);
 }
 
 /// A single structured social profile link on a user's profile.
@@ -1302,6 +1316,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     $core.Iterable<SocialLink>? socialLinks,
     $core.bool? updateSocialLinks,
     $core.String? locationCityId,
+    $core.bool? groupAddsOff,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1320,6 +1335,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     if (updateSocialLinks != null) result.updateSocialLinks = updateSocialLinks;
     if (locationCityId != null) result.locationCityId = locationCityId;
+    if (groupAddsOff != null) result.groupAddsOff = groupAddsOff;
     return result;
   }
 
@@ -1355,6 +1371,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
         subBuilder: SocialLink.$_createMessage)
     ..aOB(15, _omitFieldNames ? '' : 'updateSocialLinks')
     ..aOS(16, _omitFieldNames ? '' : 'locationCityId')
+    ..aOB(17, _omitFieldNames ? '' : 'groupAddsOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1540,6 +1557,17 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasLocationCityId() => $_has(14);
   @$pb.TagNumber(16)
   void clearLocationCityId() => $_clearField(16);
+
+  /// Stops (true) or allows (false) being added to group chats; never gated by a flag. The change reaches the messaging
+  /// RPCs on other instances within the profile cache TTL (60 s). Groups the caller is in stay.
+  @$pb.TagNumber(17)
+  $core.bool get groupAddsOff => $_getBF(15);
+  @$pb.TagNumber(17)
+  set groupAddsOff($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(17)
+  $core.bool hasGroupAddsOff() => $_has(15);
+  @$pb.TagNumber(17)
+  void clearGroupAddsOff() => $_clearField(17);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {

@@ -116,11 +116,18 @@ void main() {
     ) async {
       final (store, setting) = await open(tester);
       expect(find.text(kMessagePreviewsTitle), findsOneWidget);
-      expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isFalse);
+      expect(find.text(messagePreviewsSubtitle(on: false)), findsOneWidget);
+      expect(
+        tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value,
+        isFalse,
+      );
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(setting.on.value, isTrue);
-      expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isTrue);
+      expect(
+        tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value,
+        isTrue,
+      );
       store.refuse = true;
       await tester.tap(row);
       await tester.pumpAndSettle();

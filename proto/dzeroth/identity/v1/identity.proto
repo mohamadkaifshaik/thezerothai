@@ -288,6 +288,9 @@ message Profile {
   // at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
   repeated SocialLink social_links = 26;
   string location_city_id = 27;
+  // Nobody can add the account to a group chat. Owner only: false in every Profile of another user. Default false: the
+  // people who can message the account (dm_policy, blocks) can also add it.
+  bool group_adds_off = 28;
 }
 
 // Supported social platforms for structured profile links.
@@ -466,6 +469,9 @@ message UpdateProfileRequest {
   // Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
   optional bool update_social_links = 15;
   optional string location_city_id = 16;
+  // Stops (true) or allows (false) being added to group chats; never gated by a flag. The change reaches the messaging
+  // RPCs on other instances within the profile cache TTL (60 s). Groups the caller is in stay.
+  optional bool group_adds_off = 17;
 }
 
 message UpdateProfileResponse {

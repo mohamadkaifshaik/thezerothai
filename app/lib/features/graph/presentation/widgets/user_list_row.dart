@@ -35,6 +35,7 @@ class UserListRow extends StatelessWidget {
     this.followSource = FollowSource.list,
     this.followsViewer = false,
     this.subtitle,
+    this.handleNote,
     this.line,
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
@@ -43,6 +44,10 @@ class UserListRow extends StatelessWidget {
   /// A short line under the @handle (why the person is shown: the message
   /// picker's suggestions); null or empty draws nothing.
   final String? subtitle;
+
+  /// Said after the @handle, on its line ("blocked Dec 12"); alone for a row
+  /// that has no handle to show.
+  final String? handleNote;
 
   /// What the viewer shares with them, in place of the bio.
   final String? line;
@@ -127,7 +132,9 @@ class UserListRow extends StatelessWidget {
     );
     final bio = line ?? item.bio.trim();
     final handle = '@${user.handle}';
-    final handleLine = exploreSuggestion && bio.isNotEmpty
+    final handleLine = handleNote != null
+        ? '$handle, $handleNote'
+        : exploreSuggestion && bio.isNotEmpty
         ? '$handle · $bio'
         : handle;
     final Widget? control = gone
@@ -178,7 +185,9 @@ class UserListRow extends StatelessWidget {
       avatarUrl: user.avatarUrl,
       // No name to take initials from: the person glyph.
       avatarName: hidden || gone ? '' : null,
-      detail: hidden || (gone && user.handle.isEmpty) ? null : handleLine,
+      detail: hidden || (gone && user.handle.isEmpty)
+          ? handleNote?.replaceRange(0, 1, handleNote![0].toUpperCase())
+          : handleLine,
       verified: verified,
       isPrivate: user.isPrivate,
       divider: showDivider,

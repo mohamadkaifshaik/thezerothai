@@ -35,6 +35,10 @@ const Map<String, String> _allowlist = {
       'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'features/graph/presentation/managed_accounts_screen_test.dart':
+      'the day someone was blocked or muted, printed without its year',
+  'looks/settings_look_test.dart':
+      'the days people were blocked or muted, printed without their year',
   'looks/explore_look_test.dart':
       'the page names the whole date, years from any real day',
   'looks/search_look_test.dart':

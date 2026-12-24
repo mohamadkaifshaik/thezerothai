@@ -34,6 +34,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   bool? isPrivate,
   bool? readReceipts,
   identity.DmPolicy? dmPolicy,
+  bool? groupAdds,
 }) {
   final request = identity.UpdateProfileRequest(idempotencyKey: idempotencyKey);
   if (avatarMediaId != null) request.avatarMediaId = avatarMediaId;
@@ -51,6 +52,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   if (isPrivate != null) request.isPrivate = isPrivate;
   if (readReceipts != null) request.readReceipts = readReceipts;
   if (dmPolicy != null) request.dmPolicy = dmPolicy;
+  if (groupAdds != null) request.groupAddsOff = !groupAdds;
   return request;
 }
 
@@ -270,8 +272,8 @@ class IdentityRepository {
   /// pin menu) and pass null otherwise. An exact `""` clears one and is
   /// accepted from any caller whatever the flag (Amendment 1 A2), so without
   /// the flag a caller sends clears alone.
-  /// [readReceipts] (F3) and [dmPolicy] (F9) are the message-privacy
-  /// settings; the Settings switches send each alone. Turning receipts on and
+  /// [readReceipts] (F3), [dmPolicy] (F9) and [groupAdds] are the
+  /// message-privacy settings; the Settings switches send each alone. Turning receipts on and
   /// FOLLOWING_ONLY need their flags for the caller; the undo values never do.
   /// [idempotencyKey] must be reused when retrying the same edit. Updates
   /// the local profile cache with the server's copy.
@@ -290,6 +292,7 @@ class IdentityRepository {
     bool? isPrivate,
     bool? readReceipts,
     identity.DmPolicy? dmPolicy,
+    bool? groupAdds,
   }) {
     return guardApiCall(() async {
       final epoch = _database.sessionEpoch.cacheValue;
@@ -308,6 +311,7 @@ class IdentityRepository {
         isPrivate: isPrivate,
         readReceipts: readReceipts,
         dmPolicy: dmPolicy,
+        groupAdds: groupAdds,
       );
       final response = await _apiClient.identity.updateProfile(request);
       await _cacheProfile(response.profile, epoch);

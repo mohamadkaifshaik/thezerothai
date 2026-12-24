@@ -10,13 +10,19 @@ import '../feedback/app_spinner.dart';
 
 /// One Settings section: a [title] over a card whose [rows] are parted by
 /// hairlines. The same on every page and at every size; the page needs no side
-/// padding of its own. With no [title] the card stands alone.
+/// padding of its own. With no [title] the card stands alone. [icons] is false
+/// for rows that have none.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, this.title, required this.rows})
-    : assert(rows.length > 0, 'an empty group must not be built');
+  const SettingsGroup({
+    super.key,
+    this.title,
+    required this.rows,
+    this.icons = true,
+  }) : assert(rows.length > 0, 'an empty group must not be built');
 
   final String? title;
   final List<Widget> rows;
+  final bool icons;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -25,7 +31,7 @@ class SettingsGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title case final title?) SettingsGroupTitle(title),
-        SettingsCard(rows: rows),
+        SettingsCard(rows: rows, icons: icons),
       ],
     ),
   );
@@ -58,9 +64,10 @@ class SettingsGroupTitle extends StatelessWidget {
 
 /// The card of a [SettingsGroup] alone, for a place that has margins.
 class SettingsCard extends StatelessWidget {
-  const SettingsCard({super.key, required this.rows});
+  const SettingsCard({super.key, required this.rows, this.icons = true});
 
   final List<Widget> rows;
+  final bool icons;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -73,7 +80,7 @@ class SettingsCard extends StatelessWidget {
     child: Column(
       children: [
         for (final (i, row) in rows.indexed) ...[
-          if (i > 0) const _RowDivider(),
+          if (i > 0) _RowDivider(icons: icons),
           row,
         ],
       ],
@@ -83,12 +90,16 @@ class SettingsCard extends StatelessWidget {
 
 /// Starts under the title of the row, not under its icon.
 class _RowDivider extends StatelessWidget {
-  const _RowDivider();
+  const _RowDivider({required this.icons});
+
+  final bool icons;
 
   @override
   Widget build(BuildContext context) => Divider(
     height: 1,
-    indent: SettingsRow.inset + SettingsRow.tile + SettingsRow.gap,
+    indent: icons
+        ? SettingsRow.inset + SettingsRow.tile + SettingsRow.gap
+        : SettingsRow.inset,
     color: context.appColors.hairline,
   );
 }
@@ -114,6 +125,7 @@ class SettingsRow extends StatelessWidget {
     this.showChevron = true,
     this.destructive = false,
     this.toggled,
+    this.chosen,
     this.value,
     this.valueLabel,
     this.busy = false,
@@ -138,7 +150,11 @@ class SettingsRow extends StatelessWidget {
   /// saving; announced as disabled).
   final bool? toggled;
 
-  /// A switch row whose change is being saved: a progress indicator takes the
+  /// Makes the row one choice of several: a ring at the end, filled when it is
+  /// the one chosen. [onTap] chooses it (null = disabled).
+  final bool? chosen;
+
+  /// A switch or a choice being saved: a progress indicator takes the
   /// switch's place, announced as "Saving" (and disabled).
   final bool busy;
 
@@ -213,8 +229,9 @@ class SettingsRow extends StatelessWidget {
       ],
     );
     final end = switch (toggled) {
-      _? when busy => const AppSpinner(),
+      _ when busy => const AppSpinner(),
       final on? => SettingsSwitch(value: on, enabled: onTap != null),
+      null when chosen != null => SettingsRing(chosen: chosen!),
       null when onTap != null && (trailing != null || showChevron) =>
         trailing ??
             DzIcon(
@@ -271,8 +288,10 @@ class SettingsRow extends StatelessWidget {
       return Semantics(
         container: true,
         toggled: toggled,
-        // A switch with no tap is disabled (saving), and says so.
-        enabled: toggled == null ? null : false,
+        checked: chosen,
+        inMutuallyExclusiveGroup: chosen == null ? null : true,
+        // A switch or a choice with no tap is disabled (saving), and says so.
+        enabled: toggled == null && chosen == null ? null : false,
         value: busy ? 'Saving' : null,
         label: label,
         excludeSemantics: true,
@@ -282,8 +301,10 @@ class SettingsRow extends StatelessWidget {
     // One node per row: the label once, as a button.
     return Semantics(
       container: true,
-      button: toggled == null,
+      button: toggled == null && chosen == null,
       toggled: toggled,
+      checked: chosen,
+      inMutuallyExclusiveGroup: chosen == null ? null : true,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
@@ -332,6 +353,26 @@ class SettingsSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The ring of a [SettingsRow] that is one choice of several. Only a picture,
+/// as [SettingsSwitch].
+class SettingsRing extends StatelessWidget {
+  const SettingsRing({super.key, required this.chosen});
+
+  final bool chosen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: chosen
+          ? Border.all(color: context.appColors.accentText, width: 7)
+          : Border.all(color: context.appColors.uiBorder, width: 2),
+    ),
+  );
 }
 
 /// A [SettingsGroup] while its values load: the [title] and [rows] rows of the

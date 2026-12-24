@@ -157,6 +157,29 @@ func TestListBlockedUsers_Pagination(t *testing.T) {
 	}
 }
 
+// Each row says when the person was blocked or muted; an entry older than the dates says nothing.
+func TestListOwnArray_SaysSinceWhen(t *testing.T) {
+	repo, dir := ownListFixture(2)
+	at := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	l := repo.lists["uid-1"]
+	l.BlockedSince = map[string]time.Time{"u02": at}
+	l.Muted, l.MutedSince = []string{"u01"}, map[string]time.Time{"u01": at.Add(time.Hour)}
+	repo.lists["uid-1"] = l
+	svc := newTestServiceWithDirectory(repo, dir, Deps{CursorKey: []byte("k")})
+
+	blocked, err := svc.ListBlockedUsers(context.Background(), "uid-1", 20, "")
+	if err != nil || len(blocked.Items) != 2 {
+		t.Fatalf("blocked = %+v, %v", blocked, err)
+	}
+	if !blocked.Items[0].Since.Equal(at) || !blocked.Items[1].Since.IsZero() {
+		t.Errorf("blocked since = %v and %v, want %v and none", blocked.Items[0].Since, blocked.Items[1].Since, at)
+	}
+	muted, err := svc.ListMutedUsers(context.Background(), "uid-1", 20, "")
+	if err != nil || len(muted.Items) != 1 || !muted.Items[0].Since.Equal(at.Add(time.Hour)) {
+		t.Errorf("muted = %+v, %v", muted, err)
+	}
+}
+
 func TestListBlockedUsers_RemovedBetweenPages(t *testing.T) {
 	tests := []struct {
 		name   string

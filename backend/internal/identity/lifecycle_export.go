@@ -84,6 +84,8 @@ type exportProfile struct {
 	PinnedPostID   string `json:"pinnedPostId,omitempty"`
 	// ReadReceipts (F3) is the "Read receipts" setting; omitted while off (the default).
 	ReadReceipts bool `json:"readReceipts,omitempty"`
+	// GroupAddsOff is "Let people add you to groups" turned off; omitted while on (the default).
+	GroupAddsOff bool `json:"groupAddsOff,omitempty"`
 	// DMPolicy (F9) is who may message the account; omitted for the default.
 	DMPolicy       string          `json:"dmPolicy,omitempty"`
 	HomeTabs       []exportHomeTab `json:"homeTabs,omitempty"`
@@ -103,8 +105,8 @@ func profileSection(p Profile) exportProfile {
 		UserID: p.UserID, PublicID: p.PublicID, Handle: p.Handle, DisplayName: p.DisplayName, Bio: p.Bio, AvatarURL: p.AvatarURL,
 		IsPrivate: p.IsPrivate, Verified: p.Verified, FollowersCount: p.FollowersCount, FollowingCount: p.FollowingCount,
 		Location: p.Location, LocationCityID: p.LocationCityID, Website: p.Website, PinnedPostID: p.PinnedPostID, ReadReceipts: p.ReadReceipts,
-		ProfileStatus: p.ProfileStatus,
-		DMPolicy:      string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
+		GroupAddsOff: p.GroupAddsOff, ProfileStatus: p.ProfileStatus,
+		DMPolicy: string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
 		PostsCount: p.PostsCount, CreatedAt: p.CreatedAt.UTC(),
 		SessionsValidAfter: ptrTime(p.SessionsValidAfter.UTC()),
 	}

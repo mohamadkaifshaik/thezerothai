@@ -778,7 +778,7 @@ void main() {
       );
 
       await rig.resize(tester, 839);
-      expect(_barTitle('Blocked accounts'), findsOneWidget);
+      expect(_barTitle('Blocked and muted'), findsOneWidget);
       await _tapText(tester, find.byTooltip('Back'));
       expect(rig.uri.toString(), '/settings?c=privacy');
       expect(_barTitle('Privacy and safety'), findsOneWidget);

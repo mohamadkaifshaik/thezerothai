@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -15,7 +14,6 @@ import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/groups/groups_feature_flag.dart';
-import '../../messages/groups/presentation/group_copy.dart' show kNewGroupTitle;
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../messages/domain/messaging_feature_flag.dart'
     show kFeatureAndroidPushPreview;
@@ -31,10 +29,11 @@ import 'settings_up.dart';
 import 'widgets/message_privacy_rows.dart';
 
 /// Settings > Message settings (`/settings/messages`, also the Messages
-/// gear): "New group" (flag `groups`, messaging on), "Who can message you"
-/// (F9) and "Read receipts" (F3), each shown by its own rule (flag, or the
-/// undo rule while it is set). With none, a "not available" line. 0 RPCs to open: the values are the server's answer
-/// already in [MessagePrivacyScope]'s store.
+/// gear): "Who can message you" (F9), read receipts (F3) and being added to
+/// groups, and what a notification shows, each by its own rule (flag, or the
+/// undo rule while it is set). With none, a "not available" line. 0 RPCs to
+/// open: the values are the server's answer already in
+/// [MessagePrivacyScope]'s store.
 class MessageSettingsScreen extends StatelessWidget {
   const MessageSettingsScreen({super.key});
 
@@ -79,29 +78,14 @@ class MessageSettingsScreen extends StatelessWidget {
         defaultTargetPlatform == TargetPlatform.android &&
         context.read<MessagePreviewSetting?>() != null &&
         isFeatureEnabled(context, kFeatureAndroidPushPreview);
-    final canGroup = messagingOn && isFeatureEnabled(context, kFeatureGroups);
-    final newGroup = canGroup || canPreview
-        ? SettingsGroup(
-            rows: [
-              if (canGroup)
-                SettingsRow(
-                  key: const ValueKey('message-settings-new-group'),
-                  icon: Icons.group_add_outlined,
-                  title: kNewGroupTitle,
-                  subtitle: 'An end-to-end encrypted group chat',
-                  onTap: () => context.push(AppRouter.groupNewPath),
-                ),
-              if (canPreview) const _MessagePreviewsRow(),
-            ],
-          )
-        : null;
     if (!visible.any) {
       // A flag is on but this session has no server answer yet (a refresh
       // running, or failed): a placeholder or the error, never "not
       // available" (R4 review UX 2).
       final flagOn =
           isFeatureEnabled(context, kFeatureReadReceipts) ||
-          isFeatureEnabled(context, kFeatureDmPolicy);
+          isFeatureEnabled(context, kFeatureDmPolicy) ||
+          isFeatureEnabled(context, kFeatureGroups);
       final waiting =
           context.select<MessagePrivacyCubit?, bool>(
             (cubit) => cubit != null && cubit.state.confirmed == null,
@@ -135,50 +119,49 @@ class MessageSettingsScreen extends StatelessWidget {
           ],
         );
       }
-      // Only New group and the notification text to offer (no privacy row).
-      if (newGroup != null) {
+      if (!canPreview) {
         return ListView(
-          padding: EdgeInsets.only(
-            top: AppSpacing.md,
-            bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [newGroup],
+          padding:
+              const EdgeInsets.all(AppSpacing.md) + shellBottomInsets(context),
+          children: const [
+            HeadlineMessage(
+              title: kMessageSettingsUnavailableTitle,
+              body: kMessageSettingsUnavailableBody,
+            ),
+          ],
         );
       }
-      return ListView(
-        padding:
-            const EdgeInsets.all(AppSpacing.md) + shellBottomInsets(context),
-        children: const [
-          HeadlineMessage(
-            title: kMessageSettingsUnavailableTitle,
-            body: kMessageSettingsUnavailableBody,
-          ),
-        ],
-      );
     }
-    final followingAllowed =
-        messagingOn && isFeatureEnabled(context, kFeatureDmPolicy);
     return ListView(
       padding: EdgeInsets.only(
         top: AppSpacing.md,
-        bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+        bottom: MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        ?newGroup,
-        if (newGroup != null) const SizedBox(height: AppSpacing.md),
-        SettingsGroup(
-          rows: [
-            if (visible.whoCanMessage)
-              WhoCanMessageRow(followingAllowed: followingAllowed),
-            if (visible.readReceipts) const ReadReceiptsRow(),
-          ],
-        ),
+        if (visible.whoCanMessage)
+          WhoCanMessageGroup(
+            followingAllowed:
+                messagingOn && isFeatureEnabled(context, kFeatureDmPolicy),
+          ),
+        if (visible.readReceipts || visible.groupAdds)
+          SettingsGroup(
+            title: kInYourChatsTitle,
+            rows: [
+              if (visible.readReceipts) const ReadReceiptsRow(),
+              if (visible.groupAdds) const GroupAddsRow(),
+            ],
+          ),
+        if (canPreview)
+          SettingsGroup(
+            title: kLockScreenTitle,
+            rows: const [_MessagePreviewsRow()],
+          ),
       ],
     );
   }
 }
 
-/// "Show message text in notifications": this phone's own choice.
+/// "Show message preview": this phone's own choice.
 class _MessagePreviewsRow extends StatelessWidget {
   const _MessagePreviewsRow();
 
@@ -191,7 +174,7 @@ class _MessagePreviewsRow extends StatelessWidget {
         key: const ValueKey('message-settings-previews'),
         icon: Icons.notifications_outlined,
         title: kMessagePreviewsTitle,
-        subtitle: kMessagePreviewsSubtitle,
+        subtitle: messagePreviewsSubtitle(on: on),
         toggled: on,
         onTap: () async {
           final messenger = ScaffoldMessenger.of(context);

@@ -675,17 +675,16 @@ void main() {
       );
       await _tap(tester, _row(kMessageSettingsTitle));
       expect(rig.uri.path, AppRouter.messageSettingsPath);
-      AppFilterPill pill(String label) => tester.widget<AppFilterPill>(
-        find.widgetWithText(AppFilterPill, label),
-      );
-      expect(pill('Everyone').selected, isTrue);
+      SettingsRow choice(String label) =>
+          tester.widget<SettingsRow>(_row(label));
+      expect(choice('Everyone').chosen, isTrue);
       expect(_row(kReadReceiptsTitle), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppFilterPill, 'People you follow'));
+      await tester.tap(_row('People you follow'));
       await tester.pump();
-      expect(pill('Everyone').selected, isTrue);
-      expect(pill('People you follow').selected, isFalse);
-      expect(pill('Everyone').onPressed, isNull);
+      expect(choice('Everyone').chosen, isTrue);
+      expect(choice('People you follow').chosen, isFalse);
+      expect(choice('Everyone').onTap, isNull);
 
       pending.complete(
         identity.Profile(
@@ -694,7 +693,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(pill('People you follow').selected, isTrue);
+      expect(choice('People you follow').chosen, isTrue);
       verify(
         () => rig.identityRepository.updateProfile(
           idempotencyKey: any(named: 'idempotencyKey'),
@@ -713,7 +712,7 @@ void main() {
         flags: {...kSettingsTabletFlags, kFeatureMessaging},
         ownPrivacy: _store(policy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY),
       );
-      expect(find.byType(AppFilterPill), findsNWidgets(2));
+      expect(find.byType(SettingsRing), findsNWidgets(2));
       expect(_row(kReadReceiptsTitle), findsNothing);
 
       final rig2 = SettingsTabletRig();
@@ -724,7 +723,7 @@ void main() {
         flags: {...kSettingsTabletFlags, kFeatureMessaging},
         ownPrivacy: _store(),
       );
-      expect(find.byType(AppFilterPill), findsNothing);
+      expect(find.byType(SettingsRing), findsNothing);
       expect(find.text(kMessageSettingsUnavailableTitle), findsOneWidget);
     });
 
@@ -990,7 +989,7 @@ void main() {
         expect(rig.uri.path, AppRouter.messageSettingsPath);
         expect(findCategoriesPane(), findsOneWidget);
         expect(selected(), 'Privacy and safety');
-        expect(find.widgetWithText(AppFilterPill, 'Everyone'), findsOneWidget);
+        expect(_row('Everyone'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

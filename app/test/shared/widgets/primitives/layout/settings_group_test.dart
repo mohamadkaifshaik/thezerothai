@@ -95,4 +95,58 @@ void main() {
     widths: kRedesignWidths,
     textScales: kRedesignTextScales,
   );
+
+  testWidgets('one choice of several: a ring, spoken as chosen or not; while '
+      'it is saved it cannot be tapped', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chosen = <String>[];
+    Widget group({bool saving = false}) => MaterialApp(
+      home: Scaffold(
+        body: SettingsGroup(
+          title: 'Who can message you',
+          icons: false,
+          rows: [
+            for (final (title, on) in [('Everyone', true), ('Nobody', false)])
+              SettingsRow(
+                icon: null,
+                title: title,
+                chosen: on,
+                busy: saving && !on,
+                onTap: saving ? null : () => chosen.add(title),
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(group());
+    expect(find.byType(SettingsRing), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text('Everyone')),
+      isSemantics(
+        label: 'Everyone',
+        hasCheckedState: true,
+        isChecked: true,
+        isInMutuallyExclusiveGroup: true,
+        isButton: false,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Nobody'));
+    expect(chosen, ['Nobody']);
+
+    // The spinner never settles.
+    await tester.pumpWidget(group(saving: true));
+    expect(find.byType(SettingsRing), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Nobody')),
+      isSemantics(
+        value: 'Saving',
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
+    handle.dispose();
+  });
 }

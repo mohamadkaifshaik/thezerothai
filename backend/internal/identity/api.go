@@ -64,6 +64,8 @@ type Profile struct {
 	// ReadReceipts is the owner's "Read receipts" setting (F3), stored default false. Messaging reads it through the 60 s
 	// profile cache. Shown only to the owner and omitted (false) while FEATURE_READ_RECEIPTS is globally off.
 	ReadReceipts bool
+	// GroupAddsOff: nobody can add the account to a group chat (messaging's checkAddable). Shown only to the owner.
+	GroupAddsOff bool
 	// DMPolicy is who may start a direct message with the account (F9); "" = DMPolicyEveryoneRequests, the stored default.
 	// A plain string type so Profile stays comparable. Omitted from the RPC responses while dm_policy is globally off.
 	DMPolicy DMPolicy
@@ -268,6 +270,8 @@ type UpdateProfileParams struct {
 	// ReadReceipts (F3): nil = unchanged. true needs FEATURE_READ_RECEIPTS on for the caller (FEATURE_DISABLED
 	// feature=read_receipts, before any read); false never does.
 	ReadReceipts *bool
+	// GroupAddsOff: nil = unchanged; never gated.
+	GroupAddsOff *bool
 	// DMPolicy (F9): nil = unchanged. Setting DMPolicyFollowingOnly needs FEATURE_DM_POLICY on for the caller
 	// (FEATURE_DISABLED feature=dm_policy, before any read); DMPolicyEveryoneRequests never does.
 	DMPolicy *DMPolicy

@@ -547,7 +547,8 @@ func (s *service) GetProfile(ctx context.Context, callerUID string, target Profi
 	out := s.present(profile)
 	s.showPublicID(&out, profile, callerUID)
 	if callerUID != uid {
-		out.ReadReceipts = false // the setting is the owner's alone
+		out.ReadReceipts = false // the settings are the owner's alone
+		out.GroupAddsOff = false
 	}
 	if out.PinnedPostID != "" && callerUID != uid {
 		out.PinnedPostID = s.pinForViewer(ctx, callerUID, uid, out.PinnedPostID)
@@ -889,6 +890,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.ReadReceipts != nil {
 			note("read_receipts", *params.ReadReceipts != p.ReadReceipts)
 			p.ReadReceipts = *params.ReadReceipts
+		}
+		if params.GroupAddsOff != nil {
+			note("group_adds", *params.GroupAddsOff != p.GroupAddsOff)
+			p.GroupAddsOff = *params.GroupAddsOff
 		}
 		if params.DMPolicy != nil {
 			note("dm_policy", *params.DMPolicy != p.DMPolicy)

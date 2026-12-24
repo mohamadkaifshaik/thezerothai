@@ -528,8 +528,11 @@ type Profile struct {
 	// at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
 	SocialLinks    []*SocialLink `protobuf:"bytes,26,rep,name=social_links,json=socialLinks,proto3" json:"social_links,omitempty"`
 	LocationCityId string        `protobuf:"bytes,27,opt,name=location_city_id,json=locationCityId,proto3" json:"location_city_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Nobody can add the account to a group chat. Owner only: false in every Profile of another user. Default false: the
+	// people who can message the account (dm_policy, blocks) can also add it.
+	GroupAddsOff  bool `protobuf:"varint,28,opt,name=group_adds_off,json=groupAddsOff,proto3" json:"group_adds_off,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
@@ -735,6 +738,13 @@ func (x *Profile) GetLocationCityId() string {
 		return x.LocationCityId
 	}
 	return ""
+}
+
+func (x *Profile) GetGroupAddsOff() bool {
+	if x != nil {
+		return x.GroupAddsOff
+	}
+	return false
 }
 
 // A single structured social profile link on a user's profile.
@@ -1457,8 +1467,11 @@ type UpdateProfileRequest struct {
 	// Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
 	UpdateSocialLinks *bool   `protobuf:"varint,15,opt,name=update_social_links,json=updateSocialLinks,proto3,oneof" json:"update_social_links,omitempty"`
 	LocationCityId    *string `protobuf:"bytes,16,opt,name=location_city_id,json=locationCityId,proto3,oneof" json:"location_city_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Stops (true) or allows (false) being added to group chats; never gated by a flag. The change reaches the messaging
+	// RPCs on other instances within the profile cache TTL (60 s). Groups the caller is in stay.
+	GroupAddsOff  *bool `protobuf:"varint,17,opt,name=group_adds_off,json=groupAddsOff,proto3,oneof" json:"group_adds_off,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
@@ -1594,6 +1607,13 @@ func (x *UpdateProfileRequest) GetLocationCityId() string {
 		return *x.LocationCityId
 	}
 	return ""
+}
+
+func (x *UpdateProfileRequest) GetGroupAddsOff() bool {
+	if x != nil && x.GroupAddsOff != nil {
+		return *x.GroupAddsOff
+	}
+	return false
 }
 
 type UpdateProfileResponse struct {
@@ -2948,7 +2968,7 @@ var File_dzeroth_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcf\b\n" +
+	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\b\n" +
 	"\aProfile\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -2979,7 +2999,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x14default_reply_policy\x18\x18 \x01(\x0e2'.dzeroth.identity.v1.DefaultReplyPolicyR\x12defaultReplyPolicy\x12P\n" +
 	"\x11verification_tier\x18\x19 \x01(\x0e2#.dzeroth.common.v1.VerificationTierR\x10verificationTier\x12B\n" +
 	"\fsocial_links\x18\x1a \x03(\v2\x1f.dzeroth.identity.v1.SocialLinkR\vsocialLinks\x12(\n" +
-	"\x10location_city_id\x18\x1b \x01(\tR\x0elocationCityIdJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
+	"\x10location_city_id\x18\x1b \x01(\tR\x0elocationCityId\x12$\n" +
+	"\x0egroup_adds_off\x18\x1c \x01(\bR\fgroupAddsOffJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
 	"banner_urlR\x10banner_thumb_url\"_\n" +
 	"\n" +
 	"SocialLink\x12?\n" +
@@ -3019,7 +3040,7 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\tpublic_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x03H\x00R\bpublicIdB\b\n" +
 	"\x06target\"L\n" +
 	"\x12GetProfileResponse\x126\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\xd1\a\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\x8f\b\n" +
 	"\x14UpdateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12\x15\n" +
@@ -3038,7 +3059,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"R\x12defaultReplyPolicy\x88\x01\x01\x12B\n" +
 	"\fsocial_links\x18\x0e \x03(\v2\x1f.dzeroth.identity.v1.SocialLinkR\vsocialLinks\x123\n" +
 	"\x13update_social_links\x18\x0f \x01(\bH\vR\x11updateSocialLinks\x88\x01\x01\x12-\n" +
-	"\x10location_city_id\x18\x10 \x01(\tH\fR\x0elocationCityId\x88\x01\x01B\x0f\n" +
+	"\x10location_city_id\x18\x10 \x01(\tH\fR\x0elocationCityId\x88\x01\x01\x12)\n" +
+	"\x0egroup_adds_off\x18\x11 \x01(\bH\rR\fgroupAddsOff\x88\x01\x01B\x0f\n" +
 	"\r_display_nameB\x06\n" +
 	"\x04_bioB\x12\n" +
 	"\x10_avatar_media_idB\r\n" +
@@ -3053,7 +3075,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x0f_profile_statusB\x17\n" +
 	"\x15_default_reply_policyB\x16\n" +
 	"\x14_update_social_linksB\x13\n" +
-	"\x11_location_city_idJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
+	"\x11_location_city_idB\x11\n" +
+	"\x0f_group_adds_offJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
 	"\x15UpdateProfileResponse\x126\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"]\n" +
 	"\x13ChangeHandleRequest\x12'\n" +

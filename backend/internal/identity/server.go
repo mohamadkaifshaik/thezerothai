@@ -224,6 +224,7 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		PinnedPostID:      req.Msg.PinnedPostId,
 		IsPrivate:         req.Msg.IsPrivate,
 		ReadReceipts:      req.Msg.ReadReceipts,
+		GroupAddsOff:      req.Msg.GroupAddsOff,
 	}
 	if params.UpdateSocialLinks {
 		links, err := socialLinksFromProto(req.Msg.GetSocialLinks())
@@ -486,6 +487,7 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostId:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
+		GroupAddsOff:         p.GroupAddsOff,
 		DmPolicy:             dmPolicyToProto(p.DMPolicy),
 		LimitsReplies:        p.DefaultReplyPolicy.Restricted(),
 		DefaultReplyPolicy:   defaultReplyPolicyToProto(p.DefaultReplyPolicy),
