@@ -68,7 +68,8 @@ Future<void> _type(WidgetTester tester, String query) async {
 
 void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final searchAction = find.bySemanticsLabel(RegExp('^Search messages for'));
+    Finder searchAction() =>
+        find.bySemanticsLabel(RegExp('^Search messages for'));
     // The inbox's search offers the text of messages once it has a query, at
     // every width.
     Future<void> revealSearch(WidgetTester tester) async {
@@ -95,11 +96,11 @@ void main() {
                 );
                 await revealSearch(tester);
                 if (!search) {
-                  expect(searchAction, findsNothing);
+                  expect(searchAction(), findsNothing);
                   expect(tester.takeException(), isNull);
                   return;
                 }
-                await tester.tap(searchAction.first);
+                await tester.tap(searchAction().first);
                 await tester.pumpAndSettle();
                 expect(find.text(kMessageSearchNote), findsOneWidget);
                 await _type(tester, 'NEWER');
@@ -120,7 +121,7 @@ void main() {
       ) async {
         final rig = await _inbox(tester, size, search: true);
         await revealSearch(tester);
-        await tester.tap(searchAction.first);
+        await tester.tap(searchAction().first);
         await tester.pumpAndSettle();
         await _type(tester, 'older in');
         await tester.tap(_hit('older in').first);
