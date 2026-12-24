@@ -24,6 +24,8 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_filter_views.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
@@ -291,7 +293,8 @@ void main() {
       );
       await submit(tester, '#launch');
       expect(path(), startsWith('/search?q=%23launch'));
-      expect(find.text("Talked about today"), findsOneWidget);
+      // Beside the results stand their filters.
+      expect(find.text("Talked about today"), findsNothing);
 
       appRouter.router.go(forYou);
       await tester.pumpAndSettle();
@@ -474,14 +477,19 @@ void main() {
       noException(tester, 'results');
       final results = find.byType(SearchResultsScreen);
       expect(results, findsOneWidget);
-      for (final tab in ['Latest', 'People', 'Media', 'Top']) {
-        final label = find.descendant(of: results, matching: find.text(tab));
+      for (final tab in ['Posts', kSearchMediaLabel, 'People', 'Top']) {
+        final label = find.descendant(
+          of: tab == kSearchMediaLabel
+              ? results
+              : find.byType(AppTabBar),
+          matching: find.text(tab),
+        );
         await tester.ensureVisible(label.first);
         await tester.tap(label.first);
         await tester.pumpAndSettle();
         noException(tester, 'tab $tab');
       }
-      // Each tab asked once: Top (first), Latest, People, Media; the second Top reused its rows.
+      // Each asked once; the second Top reused its rows.
       expect(search.calls.where((c) => c.startsWith('people:')), isNotEmpty);
       expect(
         search.calls.where((c) => c.endsWith('SEARCH_TAB_MEDIA')),

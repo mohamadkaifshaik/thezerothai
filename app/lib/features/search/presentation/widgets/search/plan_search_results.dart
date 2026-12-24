@@ -21,9 +21,37 @@ import '../../../../graph/data/graph_repository.dart';
 import '../../../../location/domain/location_feature_flag.dart';
 import '../explore/explore_nearby_section.dart';
 
+/// The plans of [views] that say [query] in their title, details, venue or
+/// area. The server has no search of plans: the lists the viewer may see are
+/// read page by page and matched here.
+List<pb.BeaconView> matchingPlans(Iterable<pb.BeaconView> views, String query) {
+  final needle = query.toLowerCase();
+  if (needle.isEmpty) return const [];
+  return [
+    for (final v in views)
+      if ([
+        v.beacon.title,
+        v.beacon.details,
+        v.beacon.venue,
+        v.beacon.area.name,
+      ].any((value) => value.toLowerCase().contains(needle)))
+        v,
+  ];
+}
+
+/// The Plans tab: the public plans that match, or those in the viewer's area.
 class PlanSearchResults extends StatefulWidget {
-  const PlanSearchResults({super.key, required this.query});
+  const PlanSearchResults({
+    super.key,
+    required this.query,
+    required this.plans,
+  });
+
   final String query;
+
+  /// The public plans, shared with Top.
+  final BeaconsCubit plans;
+
   @override
   State<PlanSearchResults> createState() => _PlanSearchResultsState();
 }
@@ -89,26 +117,18 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
                     },
                   ),
                 )
-              : BlocProvider(
-                  create: (_) => BeaconsCubit(
-                    repository: repository,
-                    relationshipChanges: changes,
-                  )..load(),
-                  child: BlocBuilder<BeaconsCubit, BeaconsState>(
-                    builder: (context, state) {
-                      final cubit = context.read<BeaconsCubit>();
-                      return results(
-                        state.views,
-                        loading: state.status == BeaconsLoad.loading,
-                        error: state.error,
-                        hasMore: state.hasMore,
-                        loadingMore: state.loadingMore,
-                        more: cubit.loadMore,
-                        retry: state.views.isEmpty
-                            ? cubit.load
-                            : cubit.loadMore,
-                      );
-                    },
+              : BlocBuilder<BeaconsCubit, BeaconsState>(
+                  bloc: widget.plans,
+                  builder: (context, state) => results(
+                    state.views,
+                    loading: state.status == BeaconsLoad.loading,
+                    error: state.error,
+                    hasMore: state.hasMore,
+                    loadingMore: state.loadingMore,
+                    more: widget.plans.loadMore,
+                    retry: state.views.isEmpty
+                        ? widget.plans.load
+                        : widget.plans.loadMore,
                   ),
                 ),
         ),
@@ -126,19 +146,7 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
     required VoidCallback retry,
   }) {
     if (loading) return const AppLoadingView(label: 'Loading plans');
-    final needle = widget.query.toLowerCase();
-    final matches = views
-        .where(
-          (v) =>
-              needle.isNotEmpty &&
-              [
-                v.beacon.title,
-                v.beacon.details,
-                v.beacon.venue,
-                v.beacon.area.name,
-              ].any((value) => value.toLowerCase().contains(needle)),
-        )
-        .toList();
+    final matches = matchingPlans(views, widget.query);
     return ScrollPrefetchListener(
       enabled: hasMore && !loadingMore && error == null,
       onPrefetch: more,

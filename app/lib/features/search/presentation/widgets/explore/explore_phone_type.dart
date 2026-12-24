@@ -21,10 +21,16 @@ TextStyle explorePhoneText(
 /// "See all" link on the right (a 48 dp target, spoken as "See all" plus the
 /// lower-cased title); the title stays where it is without one.
 class ExplorePhoneHeading extends StatelessWidget {
-  const ExplorePhoneHeading(this.title, {super.key, this.onSeeAll});
+  const ExplorePhoneHeading(
+    this.title, {
+    super.key,
+    this.onSeeAll,
+    this.seeAllLabel = 'See all',
+  });
 
   final String title;
   final VoidCallback? onSeeAll;
+  final String seeAllLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -57,12 +63,12 @@ class ExplorePhoneHeading extends StatelessWidget {
           Expanded(child: heading),
           Semantics(
             button: true,
-            label: 'See all ${title.toLowerCase()}',
+            label: '$seeAllLabel ${title.toLowerCase()}',
             excludeSemantics: true,
             onTap: seeAll,
             child: AppPillButton(
               key: ValueKey('explore-see-all-${title.toLowerCase()}'),
-              label: 'See all',
+              label: seeAllLabel,
               variant: AppButtonVariant.text,
               onPressed: seeAll,
             ),

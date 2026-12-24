@@ -83,6 +83,17 @@ void main() {
     });
   }
 
+  testWidgets('beside Search: no trends, the page lends its filters', (
+    tester,
+  ) async {
+    final rig = await pump(tester, location: '/search');
+    expect(page(tester).width, 600);
+    expect(column, findsOneWidget);
+    expect(rig.trendCalls, 0);
+    expect(rig.suggestionCalls, 0);
+    expectNoOverflow(tester);
+  });
+
   testWidgets('beside Explore: five trends, no plans of your own', (
     tester,
   ) async {

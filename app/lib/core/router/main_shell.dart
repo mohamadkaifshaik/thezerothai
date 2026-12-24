@@ -275,7 +275,10 @@ class MainShell extends StatelessWidget {
   /// The selected tab, or null on screens that belong to no tab (Settings,
   /// which is not a destination).
   _Tab? _selectedTab({String? ownHandle, String? ownUserId}) {
-    if (location.startsWith(AppRouter.explorePath)) return _Tab.explore;
+    if (location.startsWith(AppRouter.explorePath) ||
+        location == AppRouter.searchRoute) {
+      return _Tab.explore;
+    }
     if (location.startsWith('/notifications')) return _Tab.notifications;
     // The inbox and its Requests folder (the shell's children). A conversation
     // and the people picker are full-screen routes outside the shell; at
@@ -765,6 +768,13 @@ class MainShell extends StatelessWidget {
                 if (postPage && isFeatureEnabled(context, kFeatureBeacons))
                   if (context.read<PlansSession?>() case final session?)
                     UpcomingPlansCard(session: session),
+                // Beside a search its filters, then plans.
+                if (sidePaneLocation == AppRouter.searchRoute) ...[
+                  const ContextPaneSlot(location: AppRouter.searchRoute),
+                  if (isFeatureEnabled(context, kFeatureBeacons))
+                    if (context.read<PlansSession?>() case final session?)
+                      UpcomingPlansCard(session: session),
+                ],
                 if (postPage && !tabletLayout)
                   ContextPaneSlot(location: sidePaneLocation),
                 // The desktop "Happening nearby" hero, on top of the column on
@@ -779,6 +789,7 @@ class MainShell extends StatelessWidget {
                     !postPage &&
                     !ownPeople &&
                     !_isProfileHomeLocation(sidePaneLocation) &&
+                    sidePaneLocation != AppRouter.searchRoute &&
                     !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     sidePaneLocation != AppRouter.exploreTrendingPath)
                   WhatsHappeningCard(
@@ -815,6 +826,7 @@ class MainShell extends StatelessWidget {
                 if ((!tabletLayout || ownPeople) &&
                     !postPage &&
                     !otherProfile &&
+                    sidePaneLocation != AppRouter.searchRoute &&
                     !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard.beside(),
@@ -897,6 +909,7 @@ String? _shellTopLocation(BuildContext context) {
 bool _tabletSideColumn(String location) =>
     _showsNextPlans(location) ||
     location == AppRouter.explorePath ||
+    location == AppRouter.searchRoute ||
     location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);

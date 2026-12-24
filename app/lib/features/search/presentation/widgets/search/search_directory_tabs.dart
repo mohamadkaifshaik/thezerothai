@@ -12,7 +12,6 @@ import '../../../../../core/widgets/states/app_error_view.dart';
 import '../../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -33,59 +32,6 @@ import '../../bloc/search_communities_cubit.dart';
 import '../../bloc/search_results_cubit.dart' show searchErrorToApp;
 import 'search_status_views.dart';
 import '../../../../../core/session/user_ids.dart';
-
-/// Spoken name of the posts filter row.
-const kSearchFollowingFilterLabel = 'Filter posts by author';
-
-/// The two choices of the posts filter (the desktop mock's "Search filters":
-/// People: From anyone / People you follow).
-const kSearchFromAnyoneLabel = 'From anyone';
-const kSearchFromFollowingLabel = 'People you follow';
-
-/// "People you follow" filter of the Latest and Media tabs (`search_filters`):
-/// a row of two [AppFilterPill]s that scrolls sideways when it does not fit.
-/// One state for the screen; both post tabs show the same choice.
-class SearchFollowingFilter extends StatelessWidget {
-  const SearchFollowingFilter({
-    super.key,
-    required this.fromFollowing,
-    required this.onChanged,
-  });
-
-  final bool fromFollowing;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: kSearchFollowingFilterLabel,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            AppFilterPill(
-              label: kSearchFromAnyoneLabel,
-              selected: !fromFollowing,
-              onPressed: () => onChanged(false),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            AppFilterPill(
-              label: kSearchFromFollowingLabel,
-              selected: fromFollowing,
-              onPressed: () => onChanged(true),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Words for a directory tab that has no query to send.
 Widget _noQuery(String what) => AppEmptyView(

@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/features/location/domain/location_copy.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
@@ -293,7 +294,7 @@ void main() {
   });
 
   group('Explore settings (F8)', () {
-    testWidgets('one Nearby group, one Your area row, opens Location', (
+    testWidgets('the area on a map, one row to change it, what follows it', (
       tester,
     ) async {
       await open(
@@ -303,7 +304,9 @@ void main() {
       );
       expect(find.text(kExploreSettingsAreaRow), findsOneWidget);
       expect(find.text(fakeAreaOne.label), findsOneWidget);
-      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byType(AreaMap), findsOneWidget);
+      expect(find.text('Plans near you follow your area'), findsOneWidget);
+      expect(find.text("Rankings don't"), findsOneWidget);
       await tester.tap(find.text(kExploreSettingsAreaRow));
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.locationSettingsPath);
@@ -316,6 +319,7 @@ void main() {
         location: AppRouter.exploreSettingsPath,
       );
       expect(find.text(kLocationNotSet), findsOneWidget);
+      expect(find.byType(AreaMap), findsNothing);
     });
   });
 }
