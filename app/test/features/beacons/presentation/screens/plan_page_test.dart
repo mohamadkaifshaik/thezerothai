@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
@@ -225,6 +226,50 @@ void main() {
         rig.uri.path,
         AppRouter.planPath(rig.server.public[1].beacon.beaconId),
       );
+    });
+  });
+
+  group('Save', () {
+    final save = find.byUiTooltip('Save plan');
+    final saved = find.byUiTooltip('Remove from Saved');
+
+    testWidgets('saves at once and says where; a second tap takes it off', (
+      tester,
+    ) async {
+      visitor();
+      await open(tester, _phone);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(rig.server.saves, [(kBeaconIdA, true)]);
+      expect(saved, findsOneWidget);
+      expect(find.text('Plan saved'), findsOneWidget);
+      expect(find.text('See saved'), findsOneWidget);
+      await tester.tap(saved);
+      await tester.pumpAndSettle();
+      expect(rig.server.saves.last, (kBeaconIdA, false));
+      expect(save, findsOneWidget);
+    });
+
+    testWidgets('a refusal puts it back and says why', (tester) async {
+      visitor();
+      rig.server.savedRefusal = const NetworkException('offline');
+      await open(tester, _phone);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(save, findsOneWidget);
+      expect(find.text('Plan saved'), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('not on your own plan', (tester) async {
+      viewer(
+        pb.ViewerState(
+          role: pb.ViewerRole.VIEWER_ROLE_ORGANISER,
+          canManage: true,
+        ),
+      );
+      await open(tester, _phone);
+      expect(save, findsNothing);
     });
   });
 

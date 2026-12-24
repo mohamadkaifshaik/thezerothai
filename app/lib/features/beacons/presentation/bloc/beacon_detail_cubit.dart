@@ -41,6 +41,7 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
   final String _beaconId;
   final Map<String, String> _keys = {};
   int _generation = 0;
+  bool _saving = false;
   BeaconAction? _acknowledged;
 
   Future<void> load() async {
@@ -126,6 +127,33 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
         emit(state.copyWith(view: state.view!.deepCopy()..viewer = viewer));
       }
     });
+  }
+
+  /// Saves the plan or takes it off; the button follows at once and goes back
+  /// when the server refuses. True when it went through.
+  Future<bool> setSaved(bool saved) async {
+    if (state.view == null || _saving) return false;
+    _saving = true;
+    void show(bool saved) => emit(
+      state.copyWith(view: state.view!.deepCopy()..viewer.saved = saved),
+    );
+    emit(state.copyWith(clearActionError: true));
+    show(saved);
+    try {
+      await _repository.setSaved(
+        idempotencyKey: _uuid.v4(),
+        beaconId: _beaconId,
+        saved: saved,
+      );
+      return true;
+    } on AppException catch (error) {
+      if (isClosed) return false;
+      show(!saved);
+      emit(state.copyWith(actionError: beaconsErrorMessage(error)));
+      return false;
+    } finally {
+      _saving = false;
+    }
   }
 
   Future<bool> withdraw() => _run(

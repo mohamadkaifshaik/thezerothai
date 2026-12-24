@@ -238,6 +238,27 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
   HostedPlans? hosted = const HostedPlans(views: []);
   final List<String> hostedAsked = [];
 
+  /// The writes of [setSaved]; null [savedRefusal] lets them through.
+  final List<(String, bool)> saves = [];
+  AppException? savedRefusal;
+
+  @override
+  Future<void> setSaved({
+    required String idempotencyKey,
+    required String beaconId,
+    required bool saved,
+  }) async {
+    saves.add((beaconId, saved));
+    if (savedRefusal case final refusal?) throw refusal;
+    _find(beaconId).viewer.saved = saved;
+  }
+
+  @override
+  Future<List<pb.BeaconView>> listSaved() async => [
+    for (final v in public)
+      if (v.viewer.saved) v,
+  ];
+
   @override
   Future<HostedPlans> listHosted(String userId, {bool past = false}) async {
     hostedAsked.add(userId);
