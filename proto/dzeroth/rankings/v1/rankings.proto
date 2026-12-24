@@ -83,6 +83,12 @@ message ScoreBreakdown {
   int64 articles_points = 3;
   int64 posts_points = 4;
   int64 total_points = 5;
+  // What earned the points: check-ins for plans, and for the rest the people's likes, comments, saves, shares, watches and
+  // reads that scored. 0 with points means it is not known: some were earned before this was counted.
+  int64 plans_count = 6;
+  int64 videos_count = 7;
+  int64 articles_count = 8;
+  int64 posts_count = 9;
 }
 
 message ActivePlanPreview {
@@ -124,6 +130,9 @@ message ViewerRank {
   ScoreBreakdown breakdown = 10;
   // Non-null while the one free city correction after a change is still available (24 hours).
   google.protobuf.Timestamp grace_until = 11;
+  // Points that reach next_rank, the place above on this board (shared when it is a tie). Both 0 at the top and without a rank.
+  int64 points_to_next = 12;
+  int32 next_rank = 13;
 }
 
 message GetLeaderboardRequest {
@@ -166,6 +175,17 @@ message GetCreatorBreakdownResponse {
   ScoreBreakdown breakdown = 3;
   ActivePlanPreview active_plan = 4;
   string region_label = 5;
+  // The place in the creator's city on this window's board, 0 without one.
+  int32 rank = 6;
+  // The place in that city in each of the last 6 weeks it had one, oldest first. Only for the month window; noted once a week
+  // since this field exists, and started again after a move.
+  repeated WeekPlace weeks = 7;
+}
+
+message WeekPlace {
+  // The Monday the place was noted, yyyymmdd in India: the place of the 7 days before it.
+  string week = 1;
+  int32 rank = 2;
 }
 
 message SetRankingRegionRequest {

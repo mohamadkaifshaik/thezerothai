@@ -94,6 +94,10 @@ func (h *Handler) GetCreatorBreakdown(ctx context.Context, req *connect.Request[
 		PrimaryStrength: view.PrimaryStrength,
 		Breakdown:       toProtoBreakdown(view.Breakdown),
 		RegionLabel:     view.RegionLabel,
+		Rank:            view.Rank,
+	}
+	for _, w := range view.Weeks {
+		resp.Weeks = append(resp.Weeks, &rankingsv1.WeekPlace{Week: w.Week, Rank: w.Rank})
 	}
 	if view.ActivePlan != nil {
 		resp.ActivePlan = &rankingsv1.ActivePlanPreview{
@@ -240,6 +244,10 @@ func toProtoBreakdown(b ScoreBreakdown) *rankingsv1.ScoreBreakdown {
 		ArticlesPoints: b.ArticlesPoints,
 		PostsPoints:    b.PostsPoints,
 		TotalPoints:    b.TotalPoints,
+		PlansCount:     max(b.PlansCount, 0),
+		VideosCount:    max(b.VideosCount, 0),
+		ArticlesCount:  max(b.ArticlesCount, 0),
+		PostsCount:     max(b.PostsCount, 0),
 	}
 }
 
@@ -249,6 +257,8 @@ func toProtoViewerRank(v ViewerRankView) *rankingsv1.ViewerRank {
 		Rank:           v.Rank,
 		TotalPoints:    v.TotalPoints,
 		PointsToTop_10: v.PointsToTop10,
+		PointsToNext:   v.PointsToNext,
+		NextRank:       v.NextRank,
 		GeoCode:        v.GeoCode,
 		RegionLabel:    v.RegionLabel,
 		Breakdown:      toProtoBreakdown(v.Breakdown),

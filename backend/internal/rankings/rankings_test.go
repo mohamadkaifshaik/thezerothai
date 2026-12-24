@@ -66,6 +66,7 @@ type memRepo struct {
 	daily     map[string]DailyScore
 	snapshots map[string]BoardSnapshot
 	userRanks map[string]UserRankDoc
+	weeks     map[string][]WeekPlace
 
 	snapshotReads     int
 	snapshotWrites    int
@@ -88,6 +89,7 @@ func newMemRepo() *memRepo {
 		daily:     map[string]DailyScore{},
 		snapshots: map[string]BoardSnapshot{},
 		userRanks: map[string]UserRankDoc{},
+		weeks:     map[string][]WeekPlace{},
 		leases:    map[string]leaseDoc{},
 		rolledUp:  map[string]bool{},
 	}
@@ -341,6 +343,17 @@ func (m *memRepo) GetUserRanks(_ context.Context, uid string) (map[string]UserRa
 		}
 	}
 	return out, m.rolledUp[uid] || len(out) > 0, nil
+}
+
+func (m *memRepo) NoteWeek(_ context.Context, places map[string]WeekPlace, _ time.Time) error {
+	for uid, p := range places {
+		m.weeks[uid] = withWeek(m.weeks[uid], p)
+	}
+	return nil
+}
+
+func (m *memRepo) GetWeeks(_ context.Context, uid string) ([]WeekPlace, error) {
+	return m.weeks[uid], nil
 }
 
 func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {

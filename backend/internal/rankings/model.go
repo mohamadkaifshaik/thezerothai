@@ -68,6 +68,48 @@ type ScoreBreakdown struct {
 	ArticlesPoints int64 `firestore:"articlesPts"`
 	PostsPoints    int64 `firestore:"postsPts"`
 	TotalPoints    int64 `firestore:"totalPts"`
+
+	// How many awards earned the points of each pillar: check-ins for plans, responses for the rest. countUnknown when a part
+	// of the points was earned before awards were counted.
+	PlansCount    int64 `firestore:"plansN,omitempty"`
+	VideosCount   int64 `firestore:"videosN,omitempty"`
+	ArticlesCount int64 `firestore:"articlesN,omitempty"`
+	PostsCount    int64 `firestore:"postsN,omitempty"`
+}
+
+// countUnknown is a pillar's count once it cannot be told; it stays so.
+const countUnknown = -1
+
+// addCount is the count of two sums of points together: unknown when either has points and no count of them.
+func addCount(aPoints, a, bPoints, b int64) int64 {
+	if a < 0 || b < 0 || (aPoints > 0 && a == 0) || (bPoints > 0 && b == 0) {
+		return countUnknown
+	}
+	return a + b
+}
+
+// subCount takes b awards back from a; the count of no points is always 0.
+func subCount(pointsLeft, a, b int64) int64 {
+	switch {
+	case pointsLeft == 0:
+		return 0
+	case a <= 0 || b <= 0 || a <= b:
+		return countUnknown
+	}
+	return a - b
+}
+
+// counted returns b, the delta of one award, with that award counted.
+func (b ScoreBreakdown) counted() ScoreBreakdown {
+	for _, p := range []struct {
+		points int64
+		count  *int64
+	}{{b.PlansPoints, &b.PlansCount}, {b.VideosPoints, &b.VideosCount}, {b.ArticlesPoints, &b.ArticlesCount}, {b.PostsPoints, &b.PostsCount}} {
+		if p.points > 0 {
+			*p.count = 1
+		}
+	}
+	return b
 }
 
 // CategoryScore returns the score corresponding to cat.
@@ -88,6 +130,10 @@ func (b ScoreBreakdown) CategoryScore(cat Category) int64 {
 
 // Add merges another ScoreBreakdown into b.
 func (b *ScoreBreakdown) Add(other ScoreBreakdown) {
+	b.PlansCount = addCount(b.PlansPoints, b.PlansCount, other.PlansPoints, other.PlansCount)
+	b.VideosCount = addCount(b.VideosPoints, b.VideosCount, other.VideosPoints, other.VideosCount)
+	b.ArticlesCount = addCount(b.ArticlesPoints, b.ArticlesCount, other.ArticlesPoints, other.ArticlesCount)
+	b.PostsCount = addCount(b.PostsPoints, b.PostsCount, other.PostsPoints, other.PostsCount)
 	b.PlansPoints += other.PlansPoints
 	b.VideosPoints += other.VideosPoints
 	b.ArticlesPoints += other.ArticlesPoints
@@ -206,6 +252,8 @@ type RollupMeta struct {
 	BoardsSkipped int       `firestore:"boardsSkipped"`
 	// CityKeys is false on a run stored before the City tier was renamed: its boards are under the old keys.
 	CityKeys bool `firestore:"cityKeys"`
+	// Week is the last week (WeekPlace.Week) whose places were noted.
+	Week string `firestore:"week,omitempty"`
 }
 
 // userRanksDoc contains one creator's ranks for one edition in a single document.
@@ -219,19 +267,22 @@ type userRanksDoc struct {
 
 // UserRankDoc is one board rank of a creator, stored in the ranks map of rankingsUserRanks/{uid}.
 type UserRankDoc struct {
-	RegionEpoch string         `firestore:"regionEpoch,omitempty"`
-	UID         string         `firestore:"uid"`
-	BoardKey    string         `firestore:"boardKey"`
-	Scope       Scope          `firestore:"scope"`
-	GeoCode     string         `firestore:"geoCode"`
-	Window      Window         `firestore:"window"`
-	Category    Category       `firestore:"category"`
-	Rank        int32          `firestore:"rank"`
-	TotalPoints int64          `firestore:"totalPoints"`
-	PointsToTop int64          `firestore:"pointsToTop"`
-	Breakdown   ScoreBreakdown `firestore:"breakdown"`
-	UpdatedAt   time.Time      `firestore:"updatedAt"`
-	ExpireAt    time.Time      `firestore:"expireAt"`
+	RegionEpoch string   `firestore:"regionEpoch,omitempty"`
+	UID         string   `firestore:"uid"`
+	BoardKey    string   `firestore:"boardKey"`
+	Scope       Scope    `firestore:"scope"`
+	GeoCode     string   `firestore:"geoCode"`
+	Window      Window   `firestore:"window"`
+	Category    Category `firestore:"category"`
+	Rank        int32    `firestore:"rank"`
+	TotalPoints int64    `firestore:"totalPoints"`
+	PointsToTop int64    `firestore:"pointsToTop"`
+	// PointsToNext is how many points reach NextRank, the place above (sharing it on a tie). Both 0 at the top.
+	PointsToNext int64          `firestore:"pointsToNext,omitempty"`
+	NextRank     int32          `firestore:"nextRank,omitempty"`
+	Breakdown    ScoreBreakdown `firestore:"breakdown"`
+	UpdatedAt    time.Time      `firestore:"updatedAt"`
+	ExpireAt     time.Time      `firestore:"expireAt"`
 }
 
 // RecordEventParams carries a deduplicated scoring write.
@@ -326,6 +377,18 @@ func (b *ScoreBreakdown) Sub(o ScoreBreakdown) {
 	b.ArticlesPoints = clamp(b.ArticlesPoints - o.ArticlesPoints)
 	b.PostsPoints = clamp(b.PostsPoints - o.PostsPoints)
 	b.TotalPoints = clamp(b.TotalPoints - o.TotalPoints)
+	if o.PlansPoints > 0 {
+		b.PlansCount = subCount(b.PlansPoints, b.PlansCount, o.PlansCount)
+	}
+	if o.VideosPoints > 0 {
+		b.VideosCount = subCount(b.VideosPoints, b.VideosCount, o.VideosCount)
+	}
+	if o.ArticlesPoints > 0 {
+		b.ArticlesCount = subCount(b.ArticlesPoints, b.ArticlesCount, o.ArticlesCount)
+	}
+	if o.PostsPoints > 0 {
+		b.PostsCount = subCount(b.PostsPoints, b.PostsCount, o.PostsCount)
+	}
 }
 
 // Repo is the storage contract for the rankings module.
@@ -366,6 +429,10 @@ type Repo interface {
 	// document yet (a creator who opted in after the last run).
 	GetUserRanks(ctx context.Context, uid string) (ranks map[string]UserRankDoc, rolledUp bool, err error)
 	PutUserRanks(ctx context.Context, docs []UserRankDoc) error
+	// NoteWeek adds each creator's place of one week to the last weeksKept kept; the same week again replaces it.
+	NoteWeek(ctx context.Context, places map[string]WeekPlace, now time.Time) error
+	// GetWeeks reads the kept places of uid, oldest first.
+	GetWeeks(ctx context.Context, uid string) ([]WeekPlace, error)
 }
 
 var (

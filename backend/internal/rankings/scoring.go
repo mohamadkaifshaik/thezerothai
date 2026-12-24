@@ -138,6 +138,8 @@ func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
 		p.PairCapLimit = MaxPointsPerActorPerCreatorPerDay
 	}
 
+	p.Delta = p.Delta.counted()
+
 	return p, true
 }
 

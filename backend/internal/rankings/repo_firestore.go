@@ -867,9 +867,14 @@ func (r *FirestoreRepo) ExportUser(ctx context.Context, uid string, w io.Writer)
 		}
 		q = base.StartAfter(docs[len(docs)-1].Ref.ID)
 	}
+	weeks, err := r.GetWeeks(ctx, uid)
+	if err != nil {
+		return err
+	}
 	payload := map[string]any{
 		"profile":     prof,
 		"dailyScores": daily,
+		"weekPlaces":  weeks,
 	}
 	enc := json.NewEncoder(w)
 	return enc.Encode(payload)

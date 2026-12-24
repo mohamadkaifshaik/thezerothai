@@ -105,6 +105,10 @@ const ScoreBreakdown$json = {
     {'1': 'articles_points', '3': 3, '4': 1, '5': 3, '10': 'articlesPoints'},
     {'1': 'posts_points', '3': 4, '4': 1, '5': 3, '10': 'postsPoints'},
     {'1': 'total_points', '3': 5, '4': 1, '5': 3, '10': 'totalPoints'},
+    {'1': 'plans_count', '3': 6, '4': 1, '5': 3, '10': 'plansCount'},
+    {'1': 'videos_count', '3': 7, '4': 1, '5': 3, '10': 'videosCount'},
+    {'1': 'articles_count', '3': 8, '4': 1, '5': 3, '10': 'articlesCount'},
+    {'1': 'posts_count', '3': 9, '4': 1, '5': 3, '10': 'postsCount'},
   ],
 };
 
@@ -113,7 +117,10 @@ final $typed_data.Uint8List scoreBreakdownDescriptor = $convert.base64Decode(
     'Cg5TY29yZUJyZWFrZG93bhIhCgxwbGFuc19wb2ludHMYASABKANSC3BsYW5zUG9pbnRzEiMKDX'
     'ZpZGVvc19wb2ludHMYAiABKANSDHZpZGVvc1BvaW50cxInCg9hcnRpY2xlc19wb2ludHMYAyAB'
     'KANSDmFydGljbGVzUG9pbnRzEiEKDHBvc3RzX3BvaW50cxgEIAEoA1ILcG9zdHNQb2ludHMSIQ'
-    'oMdG90YWxfcG9pbnRzGAUgASgDUgt0b3RhbFBvaW50cw==');
+    'oMdG90YWxfcG9pbnRzGAUgASgDUgt0b3RhbFBvaW50cxIfCgtwbGFuc19jb3VudBgGIAEoA1IK'
+    'cGxhbnNDb3VudBIhCgx2aWRlb3NfY291bnQYByABKANSC3ZpZGVvc0NvdW50EiUKDmFydGljbG'
+    'VzX2NvdW50GAggASgDUg1hcnRpY2xlc0NvdW50Eh8KC3Bvc3RzX2NvdW50GAkgASgDUgpwb3N0'
+    'c0NvdW50');
 
 @$core.Deprecated('Use activePlanPreviewDescriptor instead')
 const ActivePlanPreview$json = {
@@ -226,6 +233,8 @@ const ViewerRank$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'graceUntil'
     },
+    {'1': 'points_to_next', '3': 12, '4': 1, '5': 3, '10': 'pointsToNext'},
+    {'1': 'next_rank', '3': 13, '4': 1, '5': 5, '10': 'nextRank'},
   ],
 };
 
@@ -239,7 +248,9 @@ final $typed_data.Uint8List viewerRankDescriptor = $convert.base64Decode(
     'N0ZWRDaXR5TmFtZRJIChJnZW9fY29vbGRvd25fdW50aWwYCSABKAsyGi5nb29nbGUucHJvdG9i'
     'dWYuVGltZXN0YW1wUhBnZW9Db29sZG93blVudGlsEkEKCWJyZWFrZG93bhgKIAEoCzIjLmR6ZX'
     'JvdGgucmFua2luZ3MudjEuU2NvcmVCcmVha2Rvd25SCWJyZWFrZG93bhI7CgtncmFjZV91bnRp'
-    'bBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmdyYWNlVW50aWw=');
+    'bBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmdyYWNlVW50aWwSJAoOcG9pbn'
+    'RzX3RvX25leHQYDCABKANSDHBvaW50c1RvTmV4dBIbCgluZXh0X3JhbmsYDSABKAVSCG5leHRS'
+    'YW5r');
 
 @$core.Deprecated('Use getLeaderboardRequestDescriptor instead')
 const GetLeaderboardRequest$json = {
@@ -442,6 +453,15 @@ const GetCreatorBreakdownResponse$json = {
       '10': 'activePlan'
     },
     {'1': 'region_label', '3': 5, '4': 1, '5': 9, '10': 'regionLabel'},
+    {'1': 'rank', '3': 6, '4': 1, '5': 5, '10': 'rank'},
+    {
+      '1': 'weeks',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.rankings.v1.WeekPlace',
+      '10': 'weeks'
+    },
   ],
 };
 
@@ -452,7 +472,21 @@ final $typed_data.Uint8List getCreatorBreakdownResponseDescriptor = $convert.bas
     'D3ByaW1hcnlTdHJlbmd0aBJBCglicmVha2Rvd24YAyABKAsyIy5kemVyb3RoLnJhbmtpbmdzLn'
     'YxLlNjb3JlQnJlYWtkb3duUglicmVha2Rvd24SRwoLYWN0aXZlX3BsYW4YBCABKAsyJi5kemVy'
     'b3RoLnJhbmtpbmdzLnYxLkFjdGl2ZVBsYW5QcmV2aWV3UgphY3RpdmVQbGFuEiEKDHJlZ2lvbl'
-    '9sYWJlbBgFIAEoCVILcmVnaW9uTGFiZWw=');
+    '9sYWJlbBgFIAEoCVILcmVnaW9uTGFiZWwSEgoEcmFuaxgGIAEoBVIEcmFuaxI0CgV3ZWVrcxgH'
+    'IAMoCzIeLmR6ZXJvdGgucmFua2luZ3MudjEuV2Vla1BsYWNlUgV3ZWVrcw==');
+
+@$core.Deprecated('Use weekPlaceDescriptor instead')
+const WeekPlace$json = {
+  '1': 'WeekPlace',
+  '2': [
+    {'1': 'week', '3': 1, '4': 1, '5': 9, '10': 'week'},
+    {'1': 'rank', '3': 2, '4': 1, '5': 5, '10': 'rank'},
+  ],
+};
+
+/// Descriptor for `WeekPlace`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List weekPlaceDescriptor = $convert.base64Decode(
+    'CglXZWVrUGxhY2USEgoEd2VlaxgBIAEoCVIEd2VlaxISCgRyYW5rGAIgASgFUgRyYW5r');
 
 @$core.Deprecated('Use setRankingRegionRequestDescriptor instead')
 const SetRankingRegionRequest$json = {
@@ -611,6 +645,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       GetCreatorBreakdownRequest$json,
   '.dzeroth.rankings.v1.GetCreatorBreakdownResponse':
       GetCreatorBreakdownResponse$json,
+  '.dzeroth.rankings.v1.WeekPlace': WeekPlace$json,
   '.dzeroth.rankings.v1.SetRankingRegionRequest': SetRankingRegionRequest$json,
   '.dzeroth.rankings.v1.SetRankingRegionResponse':
       SetRankingRegionResponse$json,

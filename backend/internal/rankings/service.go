@@ -136,6 +136,8 @@ type ViewerRankView struct {
 	Rank             int32
 	TotalPoints      int64
 	PointsToTop10    int64
+	PointsToNext     int64
+	NextRank         int32
 	GeoCode          string
 	RegionLabel      string
 	GeoCooldownUntil time.Time
@@ -149,6 +151,10 @@ type CreatorBreakdownView struct {
 	Breakdown       ScoreBreakdown
 	ActivePlan      *ActivePlanInfo
 	RegionLabel     string
+	// Rank is the place in the creator's city on this window's board, 0 without one. Weeks are the places of past weeks there,
+	// oldest first (the month window only).
+	Rank  int32
+	Weeks []WeekPlace
 }
 
 // GetLeaderboard serves a cached Top-10 regional board plus the caller's own rank and opt-in info.
@@ -277,6 +283,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		}
 		if ur, ok := ranks[viewerBoardKey]; ok {
 			viewer.Rank, viewer.TotalPoints, viewer.PointsToTop10, viewer.Breakdown = ur.Rank, ur.TotalPoints, ur.PointsToTop, ur.Breakdown
+			viewer.PointsToNext, viewer.NextRank = ur.PointsToNext, ur.NextRank
 		} else {
 			own := snap
 			if viewer.GeoCode != resolvedGeo {
@@ -385,9 +392,16 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 
 	activePlan := s.livePlans(ctx, []string{creatorUID})[creatorUID]
 
-	regionLabel := ""
+	regionLabel, rank := "", int32(0)
+	var weeks []WeekPlace
 	if optedIn {
 		regionLabel = rp.CityName
+		rank = ranks[BoardKey(ScopeCity, rp.CityCode, window, CategoryAll)].Rank
+		if window == WindowMonth {
+			if weeks, err = s.weeksIn(ctx, creatorUID, rp); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return &CreatorBreakdownView{
@@ -396,6 +410,8 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 		Breakdown:       breakdown,
 		ActivePlan:      activePlan,
 		RegionLabel:     regionLabel,
+		Rank:            rank,
+		Weeks:           weeks,
 	}, nil
 }
 
