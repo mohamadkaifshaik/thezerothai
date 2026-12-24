@@ -429,15 +429,9 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byKey(PremiumDialog.titleKey), findsOneWidget);
-            // Phone: the Plus page (screen 27); wider: the plan comparison.
-            expect(
-              find.text(
-                width < 600
-                    ? 'Write more.\nPublish articles.'
-                    : 'Compare plans',
-              ),
-              findsOneWidget,
-            );
+            // Both plans at every width.
+            expect(find.text('Free'), findsOneWidget);
+            expect(find.text('Plus'), findsOneWidget);
             expect(find.byTooltip('Close'), findsOneWidget);
             // Close is the only button.
             expect(
@@ -468,10 +462,10 @@ void main() {
               final dialog = tester.getRect(
                 find.descendant(
                   of: find.byType(PremiumDialog),
-                  matching: find.byType(Divider),
+                  matching: find.byType(SingleChildScrollView),
                 ),
               );
-              expect(dialog.width, lessThanOrEqualTo(600));
+              expect(dialog.width, lessThanOrEqualTo(AppSize.plansDialog));
               final expectedCenter = width >= AppBreakpoints.desktop
                   ? ShellGeometry.desktopColumnFor(
                       Size(width, 800),
@@ -499,8 +493,7 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(PremiumDialog.titleKey)),
         matchesSemantics(
-          // The phone Plus page's headline (screen 27) is the header.
-          label: 'Write more.\nPublish articles.',
+          label: PremiumDialog.title,
           isHeader: true,
           // The screen-reader / keyboard focus starts on the title.
           isFocusable: true,

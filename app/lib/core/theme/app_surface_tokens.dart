@@ -298,26 +298,14 @@ abstract final class AppCommunitiesLayout {
   static const double cardPicture = 76;
 }
 
-/// Creator Studio, Advertise and Calls geometry per screen size (dp), from
-/// the dzeroth-mobile, tablet and desktop mocks (dz.css `.empty`, `.card`,
-/// `.display`). Colours come from the theme, gradients from [AppGradients].
+/// Creator Studio geometry (dp).
 abstract final class AppStudioLayout {
-  // Creator Studio stat cards (phone 16 dp, tablet / desktop 18 x 20 dp).
-  static const double pagePaddingPhone = 20;
-  static const double pagePaddingWide = 16;
-  static const double statGap = 12;
-  static const double statPaddingPhone = 16;
-  static const double statPaddingVWide = 18;
-  static const double statPaddingHWide = 20;
-  static const double statValuePhone = 28;
-  static const double statValueWide = 32;
+  static const double pagePaddingPhone = 16;
+  static const double pagePaddingWide = 24;
 
-  // The coming-soon page: the phone centres it over teal rings, the tablet
-  // and desktop start it at the leading edge.
-  static const double headlinePhone = 36;
-  static const double headlineWide = 40;
-  static const double actionGap = 12;
-  static const double phoneGap = 18;
+  /// Between the cards, and between the four numbers.
+  static const double gap = 14;
+  static const double statGap = 12;
 }
 
 /// Article editor geometry (dzeroth-mobile, tablet and desktop Article
@@ -441,70 +429,6 @@ abstract final class AppProfileLayout {
   /// Media tab grid: three columns, 2 dp apart and around, on a phone.
   static const int mediaColumns = 3;
   static const double mediaGap = 2;
-}
-
-/// The phone Plus page (design screen 27): a full navy page with teal rings
-/// at the top-right, a 56 dp header with the close X, and a Plus card.
-abstract final class AppPremiumPhone {
-  static const double headerHeight = 56;
-  static const double headerPadH = AppSpacing.sm;
-  static const double closeTarget = 44;
-  static const double closeIcon = 22;
-  static const double closeStroke = 2;
-
-  /// Body padding `0 20 20`.
-  static const double bodyPadH = 20;
-  static const double bodyPadBottom = 20;
-
-  /// Rings: radius and stroke alpha, centred this far in and down from the
-  /// page's top-right corner.
-  static const List<(double, double)> rings = [
-    (90, .25),
-    (150, .14),
-    (205, .08),
-  ];
-  static const Offset ringsFromTopEnd = Offset(60, 60);
-
-  static const double eyebrowSize = 13;
-  static const double eyebrowSpacing = 2;
-  static const double titleSize = 32;
-  static const double titleHeight = 37 / 32;
-  static const double titleSpacing = -0.8;
-  static const double subtitleSize = 15;
-  static const double subtitleGap = AppSpacing.sm;
-  static const double cardTop = 18;
-
-  /// The price card: radius 24, a 1.5 teal border and 18 dp padding.
-  static const double cardRadius = 24;
-  static const double cardBorder = 1.5;
-  static const double cardPad = 18;
-  static const double priceSize = 30;
-  static const double periodSize = 14;
-  static const double noteSize = 12;
-  static const double perksTop = 14;
-  static const double perkGap = 10;
-  static const double perkSize = 15;
-  static const double perkHeight = 21 / 15;
-  static const double perkIcon = 20;
-  static const double perkIconStroke = 2.6;
-
-  /// The Get Plus pill.
-  static const double buttonTop = 16;
-  static const double buttonHeight = 54;
-  static const double buttonSize = 16;
-
-  /// The footer: 12 / 18 text, 10 dp under the button.
-  static const double footerTop = 10;
-  static const double footerSize = 12;
-  static const double footerHeight = 18 / 12;
-
-  static const Color page = AppPalette.navy;
-  static const Color card = AppPalette.navy2;
-  static const Color accent = AppPalette.tealElectric;
-  static const Color muted = AppPalette.mutedOnDark;
-  // Brand light tone on navy (premium audit P3): pearl, not pure white.
-  static const Color ink = AppPalette.pearl;
-  static const Color onAccent = AppPalette.navy;
 }
 
 /// The drawing of an area ([AreaPicture]): ground, green, water and streets.

@@ -18,8 +18,8 @@ import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 
 const _tabletFlags = {...kShellFlags};
 
-/// The shell's feed column as rendered: the first 600 dp cap under the
-/// scaffold.
+/// The shell's column as rendered: the first cap of a feed or of a wide page
+/// under the scaffold.
 Rect _renderedColumn(WidgetTester tester) => tester.getRect(
   find
       .descendant(
@@ -27,7 +27,8 @@ Rect _renderedColumn(WidgetTester tester) => tester.getRect(
         matching: find.byWidgetPredicate(
           (w) =>
               w is ConstrainedBox &&
-              w.constraints.maxWidth == AppSize.contentMax,
+              (w.constraints.maxWidth == AppSize.contentMax ||
+                  w.constraints.maxWidth == AppSize.widePage),
         ),
       )
       .first,
@@ -55,11 +56,10 @@ Future<void> _pump(
 
 void main() {
   for (final width in [1200.0, 1440.0, 1920.0]) {
-    for (final (location, master) in [
-      (AppRouter.homePath, false),
-      // The shells are in the Settings master-detail on the desktop.
-      (AppRouter.creatorStudioPath, true),
-      (AppRouter.settingsPath, true),
+    for (final (location, master, wide) in [
+      (AppRouter.homePath, false, false),
+      (AppRouter.creatorStudioPath, false, true),
+      (AppRouter.settingsPath, true, false),
     ]) {
       testWidgets('${width.toInt()} dp on $location: the formula is the '
           'rendered column, and a dialog and a snack bar centre on it', (
@@ -73,7 +73,8 @@ void main() {
             Size(width, 900),
             EdgeInsets.zero,
             master: master,
-            side: !master,
+            side: !master && !wide,
+            wide: wide,
             railWidth: tester.getSize(find.byType(NavigationRail)).width,
           ),
         );

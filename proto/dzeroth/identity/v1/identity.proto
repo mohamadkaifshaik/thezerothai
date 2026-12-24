@@ -580,6 +580,8 @@ message CreatorTopPost {
   int64 repost_count = 6;
   int64 reply_count = 7;
   int64 quote_count = 8;
+  // The thumbnail of its first photo or video; empty for a post without one.
+  string thumb_url = 9;
 }
 
 message GetCreatorInsightsResponse {

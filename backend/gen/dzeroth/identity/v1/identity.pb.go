@@ -2294,11 +2294,13 @@ type CreatorTopPost struct {
 	Text      string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Lifetime views (posts/{id}.viewCount as last rolled up), not views gained in the window.
-	ViewCount     int64 `protobuf:"varint,4,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`
-	LikeCount     int64 `protobuf:"varint,5,opt,name=like_count,json=likeCount,proto3" json:"like_count,omitempty"`
-	RepostCount   int64 `protobuf:"varint,6,opt,name=repost_count,json=repostCount,proto3" json:"repost_count,omitempty"`
-	ReplyCount    int64 `protobuf:"varint,7,opt,name=reply_count,json=replyCount,proto3" json:"reply_count,omitempty"`
-	QuoteCount    int64 `protobuf:"varint,8,opt,name=quote_count,json=quoteCount,proto3" json:"quote_count,omitempty"`
+	ViewCount   int64 `protobuf:"varint,4,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`
+	LikeCount   int64 `protobuf:"varint,5,opt,name=like_count,json=likeCount,proto3" json:"like_count,omitempty"`
+	RepostCount int64 `protobuf:"varint,6,opt,name=repost_count,json=repostCount,proto3" json:"repost_count,omitempty"`
+	ReplyCount  int64 `protobuf:"varint,7,opt,name=reply_count,json=replyCount,proto3" json:"reply_count,omitempty"`
+	QuoteCount  int64 `protobuf:"varint,8,opt,name=quote_count,json=quoteCount,proto3" json:"quote_count,omitempty"`
+	// The thumbnail of its first photo or video; empty for a post without one.
+	ThumbUrl      string `protobuf:"bytes,9,opt,name=thumb_url,json=thumbUrl,proto3" json:"thumb_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2387,6 +2389,13 @@ func (x *CreatorTopPost) GetQuoteCount() int64 {
 		return x.QuoteCount
 	}
 	return 0
+}
+
+func (x *CreatorTopPost) GetThumbUrl() string {
+	if x != nil {
+		return x.ThumbUrl
+	}
+	return ""
 }
 
 type GetCreatorInsightsResponse struct {
@@ -3119,7 +3128,7 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\vimpressions\x18\x02 \x01(\x03R\vimpressions\x12 \n" +
 	"\vengagements\x18\x03 \x01(\x03R\vengagements\x12)\n" +
 	"\x10followers_gained\x18\x04 \x01(\x03R\x0ffollowersGained\x12%\n" +
-	"\x0efollowers_lost\x18\x05 \x01(\x03R\rfollowersLost\"\x9b\x02\n" +
+	"\x0efollowers_lost\x18\x05 \x01(\x03R\rfollowersLost\"\xb8\x02\n" +
 	"\x0eCreatorTopPost\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x129\n" +
@@ -3133,7 +3142,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\vreply_count\x18\a \x01(\x03R\n" +
 	"replyCount\x12\x1f\n" +
 	"\vquote_count\x18\b \x01(\x03R\n" +
-	"quoteCount\"\xf6\x03\n" +
+	"quoteCount\x12\x1b\n" +
+	"\tthumb_url\x18\t \x01(\tR\bthumbUrl\"\xf6\x03\n" +
 	"\x1aGetCreatorInsightsResponse\x12\x1f\n" +
 	"\vwindow_days\x18\x01 \x01(\x05R\n" +
 	"windowDays\x12D\n" +

@@ -12,10 +12,10 @@ import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../support/helpers/geometry.dart';
 
 /// Premium on the tablet layout (T8e): the guarded dialog page is
-/// `min(600, C - 48)` wide and centred on the content area beside the rail at
+/// `min(680, C - 48)` wide and centred on the content area beside the rail at
 /// 600-1199 dp, with the barrier over the whole window (rail included).
 /// Push-only, unchanged. Phones keep the full-screen dialog. On the desktop
-/// layout (>= 1200 dp, both flags; D1) it is the 600 dp card centred on the
+/// layout (>= 1200 dp, both flags; D1) it is the 680 dp card centred on the
 /// shell's feed column; desktop with either flag off keeps it centred on the
 /// window.
 
@@ -73,13 +73,13 @@ void main() {
     expect(kVisibleShells, contains(ShellKind.premium));
   });
 
-  group('the tablet layout: min(600, C - 48), centred on the content area', () {
+  group('the tablet layout: min(680, C - 48), centred on the content area', () {
     for (final width in [600.0, 744.0, 839.0, 840.0, 1024.0, 1199.0]) {
       testWidgets('${width.toInt()}', (tester) async {
         await _open(tester, width: width);
         final content = _content(width, 900);
         final dialog = openDialogRect(tester);
-        final expected = content.width - 48 < 600 ? content.width - 48 : 600.0;
+        final expected = content.width - 48 < 680 ? content.width - 48 : 680.0;
         expect(dialog.width, moreOrLessEquals(expected, epsilon: 0.5));
         expect(dialog.center.dx, moreOrLessEquals(content.center.dx));
         // Never over the rail.
@@ -105,7 +105,7 @@ void main() {
       final content = _content(1024, 900, textDirection: TextDirection.rtl);
       expect(content.right, 1024 - 80);
       final dialog = openDialogRect(tester);
-      expect(dialog.width, 600);
+      expect(dialog.width, 680);
       expect(dialog.center.dx, moreOrLessEquals(content.center.dx));
     });
 
@@ -149,16 +149,15 @@ void main() {
   });
 
   // D1: the desktop layout (both flags, >= 1200 dp) centres it on the
-  // shell's feed column, placed by the page under it. Creator Studio is a
-  // Settings side page on desktop, so it sits beside the Settings master
-  // pane like Settings itself.
+  // shell's column, placed by the page under it. Creator Studio takes the
+  // side column's room; Settings has its master pane beside it.
   group('desktop layout: centred on the feed column', () {
     /// The column, from the rendered rail (`desktop_column_test.dart` ties
     /// the formula to the rendered column).
     Rect column(
       WidgetTester tester,
       double width, {
-      bool master = true,
+      bool master = false,
       TextDirection textDirection = TextDirection.ltr,
     }) {
       final rail = tester.getRect(find.byType(NavigationRail));
@@ -166,7 +165,8 @@ void main() {
         Size(width, 900),
         EdgeInsets.zero,
         master: master,
-        side: !master,
+        side: false,
+        wide: !master,
         railWidth: rail.width,
         textDirection: textDirection,
       );
@@ -180,25 +180,12 @@ void main() {
       return rect;
     }
 
-    // At 1200 the column beside the master pane is exactly 600 wide, so the
-    // 600 dp card cannot keep its edge insets and centre on it; it stays
-    // whole inside the window, past the master pane.
-    testWidgets('1200, over Creator Studio: 600 wide, inside the window '
-        'past the master pane', (tester) async {
-      await _open(tester, width: 1200);
-      final dialog = openDialogRect(tester);
-      final rail = tester.getRect(find.byType(NavigationRail));
-      expect(dialog.width, 600);
-      expect(dialog.left, greaterThanOrEqualTo(rail.right));
-      expect(dialog.right, lessThanOrEqualTo(1200));
-    });
-
-    for (final width in [1280.0, 1440.0, 1920.0]) {
-      testWidgets('${width.toInt()}, over Creator Studio: 600 wide on the '
+    for (final width in [1200.0, 1280.0, 1440.0, 1920.0]) {
+      testWidgets('${width.toInt()}, over Creator Studio: 680 wide on the '
           'column', (tester) async {
         await _open(tester, width: width);
         final dialog = openDialogRect(tester);
-        expect(dialog.width, 600);
+        expect(dialog.width, 680);
         expect(
           dialog.center.dx,
           moreOrLessEquals(column(tester, width).center.dx),
@@ -211,7 +198,7 @@ void main() {
     ) async {
       await _open(tester, width: 1440, location: AppRouter.settingsPath);
       final dialog = openDialogRect(tester);
-      expect(dialog.width, 600);
+      expect(dialog.width, 680);
       expect(
         dialog.center.dx,
         moreOrLessEquals(column(tester, 1440, master: true).center.dx),

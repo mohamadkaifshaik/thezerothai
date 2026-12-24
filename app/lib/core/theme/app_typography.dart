@@ -3,7 +3,6 @@ part of 'app_theme.dart';
 /// Redesign typography tokens (ADR-0033 §2). [buildAppTextTheme] and
 /// [AppTextStyles] are built from them.
 abstract final class AppTypeTokens {
-  static const List<double> displaySizes = [28, 32, 36, 40, 48, 52];
   static const double displayTracking = -0.035;
   static const double displayLineHeight = 1.02;
   static const double eyebrowSize = 12;
@@ -348,17 +347,4 @@ abstract final class AppTextStyles {
   /// Small pill button label (Follow): Inter 14/700.
   static TextStyle dzButtonS(ThemeData t) =>
       _dz(t, _b, 14, FontWeight.w700, line: 20);
-
-  /// The accented part of a display headline, in the accent text colour
-  /// (tealText on light, tealElectric on dark; AA at any size). [size] is one
-  /// of [AppTypeTokens.displaySizes].
-  static TextStyle displayAccent(ThemeData theme, {double size = 28}) {
-    assert(AppTypeTokens.displaySizes.contains(size), 'not a display size');
-    final colors =
-        theme.extension<AppColors>() ??
-        (theme.brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light);
-    return _display(size).copyWith(color: colors.accentText);
-  }
 }

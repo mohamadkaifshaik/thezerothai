@@ -75,11 +75,12 @@ import 'page_below.dart';
 final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
 
 /// The desktop pages that take the side column's room themselves: Plans and its
-/// forms (the area and the next plans, the card of the plan being written) and
-/// the moderators' queue beside its case. An article has the page to itself,
-/// and its author's library stands beside it.
+/// forms (the area and the next plans, the card of the plan being written),
+/// Creator Studio and the moderators' queue beside its case. An article has the
+/// page to itself, and its author's library stands beside it.
 bool _fillsSideColumn(String location) =>
     _planPagesWithASide.hasMatch(location) ||
+    location == AppRouter.creatorStudioPath ||
     location.startsWith(AppRouter.moderationPath) ||
     location.startsWith('/articles/') ||
     location.startsWith(AppRouter.articlesPath);
@@ -519,11 +520,7 @@ class MainShell extends StatelessWidget {
     // never swapped out. The scaffold and `SettingsScreen` take the same
     // 840 / 1200 decisions from the same flags and width.
     final onSettings = isSettingsLocation(location);
-    // Creator Studio, Calls and Advertise sit in the same master-detail on
-    // the desktop, as rows of the categories list, with their own routes.
-    final onSidePage = isSettingsSidePage(location);
-    final masterDetail =
-        (onSettings || onSidePage) && band == ShellBand.desktop;
+    final masterDetail = onSettings && band == ShellBand.desktop;
     final settingsListDetail =
         tabletLayout && onSettings && band == ShellBand.expanded;
     // The split page is a root route: the shell navigator under it belongs
@@ -696,14 +693,11 @@ class MainShell extends StatelessWidget {
               // The desktop mock: the categories beside the open one (Your
               // account when none is chosen) or its leaf page.
               ? SettingsCategoriesPane(
-                  selected: onSidePage
-                      ? null
-                      : settingsCategoryForUri(uri ?? Uri.parse(location)) ??
-                            (location == AppRouter.settingsPath
-                                ? SettingsCategory.account
-                                : null),
-                  sidePages: shellEntries,
-                  selectedSidePage: onSidePage ? location : null,
+                  selected:
+                      settingsCategoryForUri(uri ?? Uri.parse(location)) ??
+                      (location == AppRouter.settingsPath
+                          ? SettingsCategory.account
+                          : null),
                 )
               : settingsListDetail
               ? SettingsCategoriesPane(

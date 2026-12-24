@@ -12,13 +12,13 @@ void main() {
   // Mid-month noon UTC: the same month in every time zone.
   final march = DateTime.utc(2026, 3, 15, 12);
 
-  test('formatJoinedMonth: full month name and year', () {
-    expect(formatJoinedMonth(march), 'March 2026');
+  test('formatJoinedMonth: the month and the year', () {
+    expect(formatJoinedMonth(pb.Timestamp.fromDateTime(march)), 'Mar 2026');
   });
 
   test('formatJoinedMonth: follows the intl locale', () {
     Intl.withLocale('es', () {
-      expect(formatJoinedMonth(march), 'marzo de 2026');
+      expect(formatJoinedMonth(pb.Timestamp.fromDateTime(march)), 'mar 2026');
     });
   });
 
