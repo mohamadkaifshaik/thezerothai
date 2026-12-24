@@ -485,17 +485,28 @@ func (v *Vault) GetCommunityID(env EnvName, key string) string {
 	return v.data.Communities[env][key]
 }
 
-func (v *Vault) SetCommunitySyncHash(env EnvName, key, hash string) error {
+func (v *Vault) setSyncHash(target *map[EnvName]map[string]string, env EnvName, key, hash string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.data.CommunitySyncHashes == nil {
-		v.data.CommunitySyncHashes = map[EnvName]map[string]string{}
+	if hash == "" {
+		if _, exists := (*target)[env][key]; !exists {
+			return nil
+		}
+		delete((*target)[env], key)
+		return v.saveLocked()
 	}
-	if v.data.CommunitySyncHashes[env] == nil {
-		v.data.CommunitySyncHashes[env] = map[string]string{}
+	if *target == nil {
+		*target = map[EnvName]map[string]string{}
 	}
-	v.data.CommunitySyncHashes[env][key] = hash
+	if (*target)[env] == nil {
+		(*target)[env] = map[string]string{}
+	}
+	(*target)[env][key] = hash
 	return v.saveLocked()
+}
+
+func (v *Vault) SetCommunitySyncHash(env EnvName, key, hash string) error {
+	return v.setSyncHash(&v.data.CommunitySyncHashes, env, key, hash)
 }
 
 func (v *Vault) GetCommunitySyncHash(env EnvName, key string) string {
@@ -531,16 +542,7 @@ func (v *Vault) GetListID(env EnvName, key string) string {
 }
 
 func (v *Vault) SetListSyncHash(env EnvName, key, hash string) error {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if v.data.ListSyncHashes == nil {
-		v.data.ListSyncHashes = map[EnvName]map[string]string{}
-	}
-	if v.data.ListSyncHashes[env] == nil {
-		v.data.ListSyncHashes[env] = map[string]string{}
-	}
-	v.data.ListSyncHashes[env][key] = hash
-	return v.saveLocked()
+	return v.setSyncHash(&v.data.ListSyncHashes, env, key, hash)
 }
 
 func (v *Vault) GetListSyncHash(env EnvName, key string) string {

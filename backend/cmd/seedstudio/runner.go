@@ -886,15 +886,17 @@ func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *Communit
 	}
 	c.CommunityID = commID
 
-	if c.AvatarFile != "" {
+	if strings.TrimSpace(c.AvatarFile) != "" {
 		avatarPath, err := resolveMediaPath(mediaRoot, c.AvatarFile)
 		if err != nil {
+			_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, "")
 			return fmt.Errorf("community avatar: %w", err)
 		}
 		mediaID, err := UploadLocalMedia(ctx, ownerClient, mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR,
 			avatarPath,
 			deterministicIdempotencyKey(prof.Name, "comm_avatar", c.CommunityKey+"|"+c.AvatarFile))
 		if err != nil {
+			_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, "")
 			return fmt.Errorf("upload community avatar: %w", err)
 		}
 		_, err = ownerClient.Communities.UpdateCommunity(ctx, connect.NewRequest(&communitiesv1.UpdateCommunityRequest{
@@ -903,50 +905,80 @@ func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *Communit
 			AvatarMediaId:  &mediaID,
 		}))
 		if err != nil {
+			_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, "")
 			return fmt.Errorf("UpdateCommunity avatar: %w", err)
 		}
 	}
 
+	var issues []string
+	joinFailed := map[string]bool{}
+	ownerKey := strings.TrimSpace(c.OwnerKey)
+
 	// Join all listed members & moderators.
-	allMembers := append([]string{}, c.MemberKeys...)
+	allMembers := make([]string, 0, len(c.MemberKeys)+len(c.ModeratorKeys))
+	allMembers = append(allMembers, c.MemberKeys...)
 	allMembers = append(allMembers, c.ModeratorKeys...)
-	seen := map[string]bool{c.OwnerKey: true}
-	for _, mk := range allMembers {
-		if seen[mk] {
+	seen := map[string]bool{ownerKey: true}
+	for _, rawMK := range allMembers {
+		mk := strings.TrimSpace(rawMK)
+		if mk == "" || seen[mk] {
 			continue
 		}
 		seen[mk] = true
+		acc, ok := r.vault.GetAccount(prof.Name, mk)
+		if !ok || acc.UID == "" {
+			joinFailed[mk] = true
+			issues = append(issues, fmt.Sprintf("member %s skipped (account not provisioned yet)", mk))
+			continue
+		}
 		mc, err := r.auth.ClientFor(ctx, prof, mk)
 		if err != nil {
-			return fmt.Errorf("member %s auth: %w", mk, err)
+			joinFailed[mk] = true
+			issues = append(issues, fmt.Sprintf("member %s auth failed (%v)", mk, err))
+			continue
 		}
 		if _, err := mc.Communities.JoinCommunity(ctx, connect.NewRequest(&communitiesv1.JoinCommunityRequest{
 			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "join_comm", c.CommunityKey+"|"+mk),
 			CommunityId:    commID,
 		})); err != nil {
-			return fmt.Errorf("JoinCommunity %s -> %s: %w", mk, c.CommunityKey, err)
+			joinFailed[mk] = true
+			issues = append(issues, fmt.Sprintf("JoinCommunity %s failed (%v)", mk, err))
 		}
 	}
 
 	// Appoint moderators.
-	for _, modKey := range c.ModeratorKeys {
-		if modKey == c.OwnerKey {
+	seenMods := map[string]bool{ownerKey: true}
+	for _, rawModKey := range c.ModeratorKeys {
+		modKey := strings.TrimSpace(rawModKey)
+		if modKey == "" || seenMods[modKey] {
+			continue
+		}
+		seenMods[modKey] = true
+		if joinFailed[modKey] {
 			continue
 		}
 		modAcc, ok := r.vault.GetAccount(prof.Name, modKey)
 		if !ok || modAcc.UID == "" {
+			issues = append(issues, fmt.Sprintf("moderator %s skipped (account not provisioned yet)", modKey))
 			continue
 		}
 		targetID := modAcc.UID
 		if modAcc.PublicID != "" {
 			targetID = modAcc.PublicID
 		}
-		_, _ = ownerClient.Communities.SetMemberRole(ctx, connect.NewRequest(&communitiesv1.SetMemberRoleRequest{
+		if _, err := ownerClient.Communities.SetMemberRole(ctx, connect.NewRequest(&communitiesv1.SetMemberRoleRequest{
 			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "mod_comm", c.CommunityKey+"|"+modKey),
 			CommunityId:    commID,
 			UserId:         targetID,
 			Action:         communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_MAKE_MODERATOR,
-		}))
+		})); err != nil {
+			issues = append(issues, fmt.Sprintf("SetMemberRole %s failed (%v)", modKey, err))
+		}
+	}
+
+	if len(issues) > 0 {
+		_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, "")
+		return fmt.Errorf("community %q (id=%s) incomplete — will retry on next sync: %s", c.Name, commID, strings.Join(issues, "; "))
 	}
 	_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, communityRowHash(c))
 	return nil
@@ -977,9 +1009,17 @@ func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) erro
 	}
 	l.ListID = listID
 
-	for _, mk := range l.MemberKeys {
+	var issues []string
+	seen := map[string]bool{}
+	for _, rawMK := range l.MemberKeys {
+		mk := strings.TrimSpace(rawMK)
+		if mk == "" || seen[mk] {
+			continue
+		}
+		seen[mk] = true
 		acc, ok := r.vault.GetAccount(prof.Name, mk)
 		if !ok || acc.UID == "" {
+			issues = append(issues, fmt.Sprintf("member %s skipped (account not provisioned yet)", mk))
 			continue
 		}
 		targetID := acc.UID
@@ -991,8 +1031,12 @@ func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) erro
 			ListId:         listID,
 			UserId:         targetID,
 		})); err != nil {
-			return fmt.Errorf("AddListMember %s -> %s: %w", mk, l.ListKey, err)
+			issues = append(issues, fmt.Sprintf("AddListMember %s failed (%v)", mk, err))
 		}
+	}
+	if len(issues) > 0 {
+		_ = r.vault.SetListSyncHash(prof.Name, l.ListKey, "")
+		return fmt.Errorf("list %q (id=%s) incomplete — will retry on next sync: %s", l.Name, listID, strings.Join(issues, "; "))
 	}
 	_ = r.vault.SetListSyncHash(prof.Name, l.ListKey, listRowHash(l))
 	return nil

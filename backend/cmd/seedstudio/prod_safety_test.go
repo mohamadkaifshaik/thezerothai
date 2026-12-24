@@ -3,10 +3,21 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+
+	"connectrpc.com/connect"
+
+	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
+	listsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1/listsv1connect"
 )
 
 func TestProdLockEndpointLocksProdAgain(t *testing.T) {
@@ -364,5 +375,268 @@ func TestProdSafetyUIContainsBannerDialogAndCapControls(t *testing.T) {
 	}
 	if !strings.Contains(string(jsBytes), "Estimated API calls") || !strings.Contains(string(jsBytes), "estimatedApiCalls") {
 		t.Errorf("web/app.js missing Estimated API calls display in prod sync dialog")
+	}
+}
+
+type fakeCommunityListAPI struct {
+	communitiesv1connect.UnimplementedCommunityServiceHandler
+	listsv1connect.UnimplementedListServiceHandler
+
+	srv *httptest.Server
+
+	createCommunityCalls atomic.Int32
+	joinCommunityCalls   atomic.Int32
+	setMemberRoleCalls   atomic.Int32
+	createListCalls      atomic.Int32
+	addListMemberCalls   atomic.Int32
+
+	mu               sync.Mutex
+	setMemberRoleErr error
+	addedListMembers []string
+	appointedMods    []string
+}
+
+func newFakeCommunityListAPI(t *testing.T) *fakeCommunityListAPI {
+	t.Helper()
+	f := &fakeCommunityListAPI{}
+	mux := http.NewServeMux()
+	cPath, cHandler := communitiesv1connect.NewCommunityServiceHandler(f)
+	mux.Handle(cPath, cHandler)
+	lPath, lHandler := listsv1connect.NewListServiceHandler(f)
+	mux.Handle(lPath, lHandler)
+	f.srv = httptest.NewServer(mux)
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeCommunityListAPI) CreateCommunity(_ context.Context, req *connect.Request[communitiesv1.CreateCommunityRequest]) (*connect.Response[communitiesv1.CreateCommunityResponse], error) {
+	n := f.createCommunityCalls.Add(1)
+	return connect.NewResponse(&communitiesv1.CreateCommunityResponse{
+		Community: &communitiesv1.Community{CommunityId: fmt.Sprintf("comm_%d", n), Name: req.Msg.GetName()},
+	}), nil
+}
+
+func (f *fakeCommunityListAPI) JoinCommunity(_ context.Context, req *connect.Request[communitiesv1.JoinCommunityRequest]) (*connect.Response[communitiesv1.JoinCommunityResponse], error) {
+	f.joinCommunityCalls.Add(1)
+	return connect.NewResponse(&communitiesv1.JoinCommunityResponse{
+		Community: &communitiesv1.Community{CommunityId: req.Msg.GetCommunityId()},
+	}), nil
+}
+
+func (f *fakeCommunityListAPI) SetMemberRole(_ context.Context, req *connect.Request[communitiesv1.SetMemberRoleRequest]) (*connect.Response[communitiesv1.SetMemberRoleResponse], error) {
+	f.setMemberRoleCalls.Add(1)
+	f.mu.Lock()
+	err := f.setMemberRoleErr
+	if err == nil {
+		f.appointedMods = append(f.appointedMods, req.Msg.GetUserId())
+	}
+	f.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&communitiesv1.SetMemberRoleResponse{}), nil
+}
+
+func (f *fakeCommunityListAPI) CreateList(_ context.Context, req *connect.Request[listsv1.CreateListRequest]) (*connect.Response[listsv1.CreateListResponse], error) {
+	n := f.createListCalls.Add(1)
+	return connect.NewResponse(&listsv1.CreateListResponse{
+		List: &listsv1.ListInfo{ListId: fmt.Sprintf("list_%d", n), Name: req.Msg.GetName()},
+	}), nil
+}
+
+func (f *fakeCommunityListAPI) AddListMember(_ context.Context, req *connect.Request[listsv1.AddListMemberRequest]) (*connect.Response[listsv1.AddListMemberResponse], error) {
+	f.addListMemberCalls.Add(1)
+	f.mu.Lock()
+	f.addedListMembers = append(f.addedListMembers, req.Msg.GetUserId())
+	f.mu.Unlock()
+	return connect.NewResponse(&listsv1.AddListMemberResponse{
+		List: &listsv1.ListInfo{ListId: req.Msg.GetListId()},
+	}), nil
+}
+
+func newCommunityListTestEnv(t *testing.T) (*Runner, *Vault, *fakeFirebase, *fakeCommunityListAPI) {
+	t.Helper()
+	fb := newFakeFirebase(t)
+	fb.addUser("u1", "a@example.com", "pw")
+	fb.addUser("u2", "b@example.com", "pw")
+	v := newEmulatorVault(t, fb)
+	api := newFakeCommunityListAPI(t)
+
+	_, profiles, _ := v.Profiles()
+	emu := profiles[EnvEmulator]
+	emu.APIURL = api.srv.URL
+	emu.PaceMillis = 0
+	if err := v.SetEnv(EnvEmulator, &emu, ""); err != nil {
+		t.Fatal(err)
+	}
+	seedVaultAccount(t, v, "u1", "pw")
+	if err := v.UpsertAccount(EnvEmulator, VaultAccount{
+		AccountKey: "acc02",
+		Email:      "b@example.com",
+		Password:   "pw",
+		UID:        "u2",
+		Handle:     "acc02",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	q, err := OpenDripQueue(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := NewAuthManager(v)
+	return NewRunner(v, auth, q), v, fb, api
+}
+
+func TestSyncCommunityPartialFailureClearsHashAndRetries(t *testing.T) {
+	runner, v, _, api := newCommunityListTestEnv(t)
+	prof := v.ActiveProfile()
+
+	api.mu.Lock()
+	api.setMemberRoleErr = connect.NewError(connect.CodeInternal, errors.New("mod role RPC failed"))
+	api.mu.Unlock()
+
+	wb := &Workbook{
+		Communities: []CommunityRow{{
+			RowNum:        2,
+			CommunityKey:  "comm_ai",
+			Name:          "AI Builders",
+			Visibility:    "PUBLIC",
+			OwnerKey:      "acc01",
+			ModeratorKeys: []string{"acc02"},
+			MemberKeys:    []string{"acc02"},
+		}},
+	}
+
+	var events []SyncEvent
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Communities: true}, func(e SyncEvent) {
+		events = append(events, e)
+	})
+
+	if wb.Communities[0].Status != "error" || !strings.Contains(wb.Communities[0].LastError, "SetMemberRole acc02 failed") {
+		t.Fatalf("expected error mentioning SetMemberRole acc02, got status=%q err=%q", wb.Communities[0].Status, wb.Communities[0].LastError)
+	}
+	if v.GetCommunityID(EnvEmulator, "comm_ai") != "comm_1" {
+		t.Fatalf("CommunityID = %q, want comm_1 saved for retry", v.GetCommunityID(EnvEmulator, "comm_ai"))
+	}
+	if got := v.GetCommunitySyncHash(EnvEmulator, "comm_ai"); got != "" {
+		t.Fatalf("CommunitySyncHash = %q, want empty on SetMemberRole failure", got)
+	}
+	// PlanSync must still plan the community because its hash was not stored.
+	if plan := runner.PlanSync(prof, wb, SyncOptions{Communities: true}); plan.Counts.Communities != 1 || plan.Counts.Skipped != 0 {
+		t.Fatalf("PlanSync after partial failure = %+v, want 1 community planned", plan)
+	}
+
+	// Fix SetMemberRole and retry: must NOT duplicate CreateCommunity, must appoint acc02, and store hash.
+	api.mu.Lock()
+	api.setMemberRoleErr = nil
+	api.mu.Unlock()
+
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Communities: true}, nil)
+	if wb.Communities[0].Status != "active" || wb.Communities[0].LastError != "" {
+		t.Fatalf("retry status=%q err=%q, want active with no error", wb.Communities[0].Status, wb.Communities[0].LastError)
+	}
+	if got := api.createCommunityCalls.Load(); got != 1 {
+		t.Fatalf("CreateCommunity calls = %d, want 1 (must reuse comm_1 on retry)", got)
+	}
+	if got := v.GetCommunitySyncHash(EnvEmulator, "comm_ai"); got != communityRowHash(&wb.Communities[0]) {
+		t.Fatalf("CommunitySyncHash after clean retry = %q, want %q", got, communityRowHash(&wb.Communities[0]))
+	}
+	api.mu.Lock()
+	mods := append([]string(nil), api.appointedMods...)
+	api.mu.Unlock()
+	if len(mods) != 1 || mods[0] != "u2" {
+		t.Fatalf("appointedMods = %v, want [u2]", mods)
+	}
+
+	// Third run skips unchanged community without making any RPCs.
+	beforeJoin := api.joinCommunityCalls.Load()
+	beforeRole := api.setMemberRoleCalls.Load()
+	if plan := runner.PlanSync(prof, wb, SyncOptions{Communities: true}); plan.Counts.Communities != 0 || plan.Counts.Skipped != 1 {
+		t.Fatalf("PlanSync after clean sync = %+v, want 0 communities / 1 skipped", plan)
+	}
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Communities: true}, nil)
+	if api.joinCommunityCalls.Load() != beforeJoin || api.setMemberRoleCalls.Load() != beforeRole {
+		t.Fatalf("expected unchanged community to skip without RPCs")
+	}
+	if len(events) == 0 {
+		t.Fatal("expected sync events to be emitted")
+	}
+}
+
+func TestSyncListUnprovisionedMemberLeavesHashUnsetAndRetries(t *testing.T) {
+	runner, v, fb, api := newCommunityListTestEnv(t)
+	prof := v.ActiveProfile()
+
+	// acc03 is not provisioned in the vault yet.
+	wb := &Workbook{
+		Lists: []ListRow{{
+			RowNum:     2,
+			ListKey:    "list_ai",
+			OwnerKey:   "acc01",
+			Name:       "AI Accounts",
+			MemberKeys: []string{"acc02", "acc03"},
+		}},
+	}
+
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Lists: true}, nil)
+
+	if wb.Lists[0].Status != "error" || !strings.Contains(wb.Lists[0].LastError, "member acc03 skipped") {
+		t.Fatalf("expected error mentioning skipped acc03, got status=%q err=%q", wb.Lists[0].Status, wb.Lists[0].LastError)
+	}
+	if v.GetListID(EnvEmulator, "list_ai") != "list_1" {
+		t.Fatalf("ListID = %q, want list_1 saved for retry", v.GetListID(EnvEmulator, "list_ai"))
+	}
+	if got := v.GetListSyncHash(EnvEmulator, "list_ai"); got != "" {
+		t.Fatalf("ListSyncHash = %q, want empty when a member was skipped", got)
+	}
+	// PlanSync must still plan the list so the next sync retries.
+	if plan := runner.PlanSync(prof, wb, SyncOptions{Lists: true}); plan.Counts.Lists != 1 || plan.Counts.Skipped != 0 {
+		t.Fatalf("PlanSync with unprovisioned member = %+v, want 1 list planned", plan)
+	}
+
+	// Provision acc03 and re-run without changing the list row.
+	fb.addUser("u3", "c@example.com", "pw")
+	if err := v.UpsertAccount(EnvEmulator, VaultAccount{
+		AccountKey: "acc03",
+		Email:      "c@example.com",
+		Password:   "pw",
+		UID:        "u3",
+		Handle:     "acc03",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Lists: true}, nil)
+	if wb.Lists[0].Status != "active" || wb.Lists[0].LastError != "" {
+		t.Fatalf("retry status=%q err=%q, want active with no error", wb.Lists[0].Status, wb.Lists[0].LastError)
+	}
+	if got := api.createListCalls.Load(); got != 1 {
+		t.Fatalf("CreateList calls = %d, want 1 (must reuse list_1 on retry)", got)
+	}
+	if got := v.GetListSyncHash(EnvEmulator, "list_ai"); got != listRowHash(&wb.Lists[0]) {
+		t.Fatalf("ListSyncHash after provisioning acc03 = %q, want %q", got, listRowHash(&wb.Lists[0]))
+	}
+	api.mu.Lock()
+	added := append([]string(nil), api.addedListMembers...)
+	api.mu.Unlock()
+	foundU3 := false
+	for _, uid := range added {
+		if uid == "u3" {
+			foundU3 = true
+		}
+	}
+	if !foundU3 {
+		t.Fatalf("expected u3 to be added on retry, added=%v", added)
+	}
+
+	// Third run skips unchanged list cleanly with zero AddListMember calls.
+	beforeAdd := api.addListMemberCalls.Load()
+	if plan := runner.PlanSync(prof, wb, SyncOptions{Lists: true}); plan.Counts.Lists != 0 || plan.Counts.Skipped != 1 {
+		t.Fatalf("PlanSync after complete list sync = %+v, want 0 lists / 1 skipped", plan)
+	}
+	runner.SyncWorkbook(context.Background(), prof, wb, SyncOptions{Lists: true}, nil)
+	if api.addListMemberCalls.Load() != beforeAdd {
+		t.Fatalf("expected unchanged list to skip without RPCs")
 	}
 }
