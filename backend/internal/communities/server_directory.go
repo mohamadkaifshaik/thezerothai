@@ -32,6 +32,9 @@ func (s *Server) ListCommunities(ctx context.Context, req *connect.Request[commu
 	if err != nil {
 		return nil, err
 	}
+	if req.Msg.GetIncludeActivity() {
+		s.svc.WithActivity(ctx, uid, page.Views, nil)
+	}
 	out := &communitiesv1.ListCommunitiesResponse{Communities: make([]*communitiesv1.Community, len(page.Views)), NextPageToken: page.NextPageToken}
 	for i, v := range page.Views {
 		out.Communities[i] = toProtoCommunity(v)

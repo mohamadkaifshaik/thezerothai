@@ -25,6 +25,7 @@ type docCache struct {
 	miss        *cache.LRU[string, struct{}]
 	members     *cache.LRU[string, MemberState]
 	memberships *cache.LRU[string, Memberships]
+	plans       *cache.LRU[string, int] // plans_this_week by community, see activity.go
 }
 
 func newDocCache(communityEntries, memberEntries int) *docCache {
@@ -34,6 +35,7 @@ func newDocCache(communityEntries, memberEntries int) *docCache {
 		miss:        cache.New[string, struct{}](n, negativeTTL),
 		members:     cache.New[string, MemberState](m, cacheTTL),
 		memberships: cache.New[string, Memberships](m, cacheTTL),
+		plans:       cache.New[string, int](n, plansTTL),
 	}
 }
 

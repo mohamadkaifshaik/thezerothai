@@ -919,7 +919,13 @@ type Community struct {
 	// PUBLIC community). Up to 60 s stale.
 	PendingRequestCount int64 `protobuf:"varint,13,opt,name=pending_request_count,json=pendingRequestCount,proto3" json:"pending_request_count,omitempty"`
 	// The community's post approval setting (OFF when never set). Up to 60 s stale.
-	PostApproval  CommunityPostApproval `protobuf:"varint,14,opt,name=post_approval,json=postApproval,proto3,enum=dzeroth.communities.v1.CommunityPostApproval" json:"post_approval,omitempty"`
+	PostApproval CommunityPostApproval `protobuf:"varint,14,opt,name=post_approval,json=postApproval,proto3,enum=dzeroth.communities.v1.CommunityPostApproval" json:"post_approval,omitempty"`
+	// Posts in the feed newer than the one the caller last saw there (CommunitySeen), at most 100; 0 without one.
+	// ListMyCommunities with include_activity only. It may count a post the caller's feed leaves out (a blocked author's).
+	NewPostCount int32 `protobuf:"varint,15,opt,name=new_post_count,json=newPostCount,proto3" json:"new_post_count,omitempty"`
+	// Its plans that are still open or full and start within 7 days, at most 20; up to 5 min stale. With include_activity
+	// only. 0 for a PRIVATE community the caller is not in, and when the caller does not have plans (FEATURE_BEACONS).
+	PlansThisWeek int32 `protobuf:"varint,16,opt,name=plans_this_week,json=plansThisWeek,proto3" json:"plans_this_week,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1052,6 +1058,74 @@ func (x *Community) GetPostApproval() CommunityPostApproval {
 	return CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED
 }
 
+func (x *Community) GetNewPostCount() int32 {
+	if x != nil {
+		return x.NewPostCount
+	}
+	return 0
+}
+
+func (x *Community) GetPlansThisWeek() int32 {
+	if x != nil {
+		return x.PlansThisWeek
+	}
+	return 0
+}
+
+// The newest post the caller has seen in a community's feed. The client keeps it; the server never stores it.
+type CommunitySeen struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CommunityId string                 `protobuf:"bytes,1,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
+	// 19-digit post id.
+	PostId        string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommunitySeen) Reset() {
+	*x = CommunitySeen{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommunitySeen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommunitySeen) ProtoMessage() {}
+
+func (x *CommunitySeen) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommunitySeen.ProtoReflect.Descriptor instead.
+func (*CommunitySeen) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CommunitySeen) GetCommunityId() string {
+	if x != nil {
+		return x.CommunityId
+	}
+	return ""
+}
+
+func (x *CommunitySeen) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
 // One row of a community's member page.
 type CommunityMember struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1066,7 +1140,7 @@ type CommunityMember struct {
 
 func (x *CommunityMember) Reset() {
 	*x = CommunityMember{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[3]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1152,7 @@ func (x *CommunityMember) String() string {
 func (*CommunityMember) ProtoMessage() {}
 
 func (x *CommunityMember) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[3]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1165,7 @@ func (x *CommunityMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityMember.ProtoReflect.Descriptor instead.
 func (*CommunityMember) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CommunityMember) GetUser() *v1.UserListItem {
@@ -1138,7 +1212,7 @@ type ModerationLogEntry struct {
 
 func (x *ModerationLogEntry) Reset() {
 	*x = ModerationLogEntry{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[4]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1224,7 @@ func (x *ModerationLogEntry) String() string {
 func (*ModerationLogEntry) ProtoMessage() {}
 
 func (x *ModerationLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[4]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1237,7 @@ func (x *ModerationLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModerationLogEntry.ProtoReflect.Descriptor instead.
 func (*ModerationLogEntry) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ModerationLogEntry) GetSeq() int64 {
@@ -1250,7 +1324,7 @@ type CreateCommunityRequest struct {
 
 func (x *CreateCommunityRequest) Reset() {
 	*x = CreateCommunityRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[5]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1262,7 +1336,7 @@ func (x *CreateCommunityRequest) String() string {
 func (*CreateCommunityRequest) ProtoMessage() {}
 
 func (x *CreateCommunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[5]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1275,7 +1349,7 @@ func (x *CreateCommunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommunityRequest.ProtoReflect.Descriptor instead.
 func (*CreateCommunityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateCommunityRequest) GetIdempotencyKey() string {
@@ -1331,7 +1405,7 @@ type CreateCommunityResponse struct {
 
 func (x *CreateCommunityResponse) Reset() {
 	*x = CreateCommunityResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[6]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1343,7 +1417,7 @@ func (x *CreateCommunityResponse) String() string {
 func (*CreateCommunityResponse) ProtoMessage() {}
 
 func (x *CreateCommunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[6]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1356,7 +1430,7 @@ func (x *CreateCommunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommunityResponse.ProtoReflect.Descriptor instead.
 func (*CreateCommunityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateCommunityResponse) GetCommunity() *Community {
@@ -1400,7 +1474,7 @@ type UpdateCommunityRequest struct {
 
 func (x *UpdateCommunityRequest) Reset() {
 	*x = UpdateCommunityRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[7]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1412,7 +1486,7 @@ func (x *UpdateCommunityRequest) String() string {
 func (*UpdateCommunityRequest) ProtoMessage() {}
 
 func (x *UpdateCommunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[7]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1425,7 +1499,7 @@ func (x *UpdateCommunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCommunityRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCommunityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateCommunityRequest) GetIdempotencyKey() string {
@@ -1495,7 +1569,7 @@ type UpdateCommunityResponse struct {
 
 func (x *UpdateCommunityResponse) Reset() {
 	*x = UpdateCommunityResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[8]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1581,7 @@ func (x *UpdateCommunityResponse) String() string {
 func (*UpdateCommunityResponse) ProtoMessage() {}
 
 func (x *UpdateCommunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[8]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1594,7 @@ func (x *UpdateCommunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCommunityResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCommunityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateCommunityResponse) GetCommunity() *Community {
@@ -1546,7 +1620,7 @@ type GetCommunityRequest struct {
 
 func (x *GetCommunityRequest) Reset() {
 	*x = GetCommunityRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[9]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1632,7 @@ func (x *GetCommunityRequest) String() string {
 func (*GetCommunityRequest) ProtoMessage() {}
 
 func (x *GetCommunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[9]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1645,7 @@ func (x *GetCommunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityRequest.ProtoReflect.Descriptor instead.
 func (*GetCommunityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetCommunityRequest) GetCommunityId() string {
@@ -1596,7 +1670,7 @@ type GetCommunityResponse struct {
 
 func (x *GetCommunityResponse) Reset() {
 	*x = GetCommunityResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[10]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1608,7 +1682,7 @@ func (x *GetCommunityResponse) String() string {
 func (*GetCommunityResponse) ProtoMessage() {}
 
 func (x *GetCommunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[10]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1621,7 +1695,7 @@ func (x *GetCommunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityResponse.ProtoReflect.Descriptor instead.
 func (*GetCommunityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetCommunityResponse) GetCommunity() *Community {
@@ -1662,14 +1736,16 @@ type ListCommunitiesRequest struct {
 	Sort CommunityDirectorySort `protobuf:"varint,3,opt,name=sort,proto3,enum=dzeroth.communities.v1.CommunityDirectorySort" json:"sort,omitempty"`
 	// UNSPECIFIED => every category; any other => only communities in it (a community with no category is only in the
 	// unfiltered list). A value this server does not know => VALIDATION "category".
-	Category      CommunityCategory `protobuf:"varint,4,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory" json:"category,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Category CommunityCategory `protobuf:"varint,4,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory" json:"category,omitempty"`
+	// Fills Community.plans_this_week.
+	IncludeActivity bool `protobuf:"varint,5,opt,name=include_activity,json=includeActivity,proto3" json:"include_activity,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListCommunitiesRequest) Reset() {
 	*x = ListCommunitiesRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[11]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1681,7 +1757,7 @@ func (x *ListCommunitiesRequest) String() string {
 func (*ListCommunitiesRequest) ProtoMessage() {}
 
 func (x *ListCommunitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[11]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1694,7 +1770,7 @@ func (x *ListCommunitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunitiesRequest.ProtoReflect.Descriptor instead.
 func (*ListCommunitiesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListCommunitiesRequest) GetPageSize() int32 {
@@ -1725,6 +1801,13 @@ func (x *ListCommunitiesRequest) GetCategory() CommunityCategory {
 	return CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED
 }
 
+func (x *ListCommunitiesRequest) GetIncludeActivity() bool {
+	if x != nil {
+		return x.IncludeActivity
+	}
+	return false
+}
+
 type ListCommunitiesResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Communities []*Community           `protobuf:"bytes,1,rep,name=communities,proto3" json:"communities,omitempty"`
@@ -1736,7 +1819,7 @@ type ListCommunitiesResponse struct {
 
 func (x *ListCommunitiesResponse) Reset() {
 	*x = ListCommunitiesResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[12]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1748,7 +1831,7 @@ func (x *ListCommunitiesResponse) String() string {
 func (*ListCommunitiesResponse) ProtoMessage() {}
 
 func (x *ListCommunitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[12]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1761,7 +1844,7 @@ func (x *ListCommunitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunitiesResponse.ProtoReflect.Descriptor instead.
 func (*ListCommunitiesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListCommunitiesResponse) GetCommunities() []*Community {
@@ -1783,14 +1866,19 @@ type ListMyCommunitiesRequest struct {
 	// Ignored at Stage 0 (one response of at most 50).
 	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// Must be "" at Stage 0.
-	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Fills Community.new_post_count (for the communities in seen) and Community.plans_this_week. Neither ever fails the call:
+	// a number that cannot be read is 0.
+	IncludeActivity bool `protobuf:"varint,3,opt,name=include_activity,json=includeActivity,proto3" json:"include_activity,omitempty"`
+	// At most one per community; an entry with a malformed id or a community the caller is not in is ignored.
+	Seen          []*CommunitySeen `protobuf:"bytes,4,rep,name=seen,proto3" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListMyCommunitiesRequest) Reset() {
 	*x = ListMyCommunitiesRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[13]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1890,7 @@ func (x *ListMyCommunitiesRequest) String() string {
 func (*ListMyCommunitiesRequest) ProtoMessage() {}
 
 func (x *ListMyCommunitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[13]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +1903,7 @@ func (x *ListMyCommunitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyCommunitiesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyCommunitiesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListMyCommunitiesRequest) GetPageSize() int32 {
@@ -1832,6 +1920,20 @@ func (x *ListMyCommunitiesRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *ListMyCommunitiesRequest) GetIncludeActivity() bool {
+	if x != nil {
+		return x.IncludeActivity
+	}
+	return false
+}
+
+func (x *ListMyCommunitiesRequest) GetSeen() []*CommunitySeen {
+	if x != nil {
+		return x.Seen
+	}
+	return nil
+}
+
 type ListMyCommunitiesResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Communities []*Community           `protobuf:"bytes,1,rep,name=communities,proto3" json:"communities,omitempty"`
@@ -1845,7 +1947,7 @@ type ListMyCommunitiesResponse struct {
 
 func (x *ListMyCommunitiesResponse) Reset() {
 	*x = ListMyCommunitiesResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[14]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1857,7 +1959,7 @@ func (x *ListMyCommunitiesResponse) String() string {
 func (*ListMyCommunitiesResponse) ProtoMessage() {}
 
 func (x *ListMyCommunitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[14]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1870,7 +1972,7 @@ func (x *ListMyCommunitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyCommunitiesResponse.ProtoReflect.Descriptor instead.
 func (*ListMyCommunitiesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListMyCommunitiesResponse) GetCommunities() []*Community {
@@ -1904,7 +2006,7 @@ type JoinCommunityRequest struct {
 
 func (x *JoinCommunityRequest) Reset() {
 	*x = JoinCommunityRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[15]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +2018,7 @@ func (x *JoinCommunityRequest) String() string {
 func (*JoinCommunityRequest) ProtoMessage() {}
 
 func (x *JoinCommunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[15]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +2031,7 @@ func (x *JoinCommunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinCommunityRequest.ProtoReflect.Descriptor instead.
 func (*JoinCommunityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *JoinCommunityRequest) GetIdempotencyKey() string {
@@ -1955,7 +2057,7 @@ type JoinCommunityResponse struct {
 
 func (x *JoinCommunityResponse) Reset() {
 	*x = JoinCommunityResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[16]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2069,7 @@ func (x *JoinCommunityResponse) String() string {
 func (*JoinCommunityResponse) ProtoMessage() {}
 
 func (x *JoinCommunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[16]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2082,7 @@ func (x *JoinCommunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinCommunityResponse.ProtoReflect.Descriptor instead.
 func (*JoinCommunityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *JoinCommunityResponse) GetCommunity() *Community {
@@ -2000,7 +2102,7 @@ type LeaveCommunityRequest struct {
 
 func (x *LeaveCommunityRequest) Reset() {
 	*x = LeaveCommunityRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[17]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2012,7 +2114,7 @@ func (x *LeaveCommunityRequest) String() string {
 func (*LeaveCommunityRequest) ProtoMessage() {}
 
 func (x *LeaveCommunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[17]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2025,7 +2127,7 @@ func (x *LeaveCommunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveCommunityRequest.ProtoReflect.Descriptor instead.
 func (*LeaveCommunityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{17}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LeaveCommunityRequest) GetIdempotencyKey() string {
@@ -2051,7 +2153,7 @@ type LeaveCommunityResponse struct {
 
 func (x *LeaveCommunityResponse) Reset() {
 	*x = LeaveCommunityResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[18]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +2165,7 @@ func (x *LeaveCommunityResponse) String() string {
 func (*LeaveCommunityResponse) ProtoMessage() {}
 
 func (x *LeaveCommunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[18]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2178,7 @@ func (x *LeaveCommunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveCommunityResponse.ProtoReflect.Descriptor instead.
 func (*LeaveCommunityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *LeaveCommunityResponse) GetCommunity() *Community {
@@ -2100,7 +2202,7 @@ type ListCommunityMembersRequest struct {
 
 func (x *ListCommunityMembersRequest) Reset() {
 	*x = ListCommunityMembersRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[19]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2112,7 +2214,7 @@ func (x *ListCommunityMembersRequest) String() string {
 func (*ListCommunityMembersRequest) ProtoMessage() {}
 
 func (x *ListCommunityMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[19]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2125,7 +2227,7 @@ func (x *ListCommunityMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListCommunityMembersRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{19}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListCommunityMembersRequest) GetCommunityId() string {
@@ -2167,7 +2269,7 @@ type ListCommunityMembersResponse struct {
 
 func (x *ListCommunityMembersResponse) Reset() {
 	*x = ListCommunityMembersResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[20]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2179,7 +2281,7 @@ func (x *ListCommunityMembersResponse) String() string {
 func (*ListCommunityMembersResponse) ProtoMessage() {}
 
 func (x *ListCommunityMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[20]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2192,7 +2294,7 @@ func (x *ListCommunityMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListCommunityMembersResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{20}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListCommunityMembersResponse) GetMembers() []*CommunityMember {
@@ -2224,7 +2326,7 @@ type SearchCommunityMembersRequest struct {
 
 func (x *SearchCommunityMembersRequest) Reset() {
 	*x = SearchCommunityMembersRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[21]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2236,7 +2338,7 @@ func (x *SearchCommunityMembersRequest) String() string {
 func (*SearchCommunityMembersRequest) ProtoMessage() {}
 
 func (x *SearchCommunityMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[21]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2249,7 +2351,7 @@ func (x *SearchCommunityMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchCommunityMembersRequest.ProtoReflect.Descriptor instead.
 func (*SearchCommunityMembersRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{21}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SearchCommunityMembersRequest) GetCommunityId() string {
@@ -2290,7 +2392,7 @@ type SearchCommunityMembersResponse struct {
 
 func (x *SearchCommunityMembersResponse) Reset() {
 	*x = SearchCommunityMembersResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[22]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2302,7 +2404,7 @@ func (x *SearchCommunityMembersResponse) String() string {
 func (*SearchCommunityMembersResponse) ProtoMessage() {}
 
 func (x *SearchCommunityMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[22]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2315,7 +2417,7 @@ func (x *SearchCommunityMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchCommunityMembersResponse.ProtoReflect.Descriptor instead.
 func (*SearchCommunityMembersResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{22}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SearchCommunityMembersResponse) GetMembers() []*CommunityMember {
@@ -2339,7 +2441,7 @@ type HideCommunityPostRequest struct {
 
 func (x *HideCommunityPostRequest) Reset() {
 	*x = HideCommunityPostRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[23]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2351,7 +2453,7 @@ func (x *HideCommunityPostRequest) String() string {
 func (*HideCommunityPostRequest) ProtoMessage() {}
 
 func (x *HideCommunityPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[23]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2364,7 +2466,7 @@ func (x *HideCommunityPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HideCommunityPostRequest.ProtoReflect.Descriptor instead.
 func (*HideCommunityPostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{23}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *HideCommunityPostRequest) GetIdempotencyKey() string {
@@ -2403,7 +2505,7 @@ type HideCommunityPostResponse struct {
 
 func (x *HideCommunityPostResponse) Reset() {
 	*x = HideCommunityPostResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[24]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2415,7 +2517,7 @@ func (x *HideCommunityPostResponse) String() string {
 func (*HideCommunityPostResponse) ProtoMessage() {}
 
 func (x *HideCommunityPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[24]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2428,7 +2530,7 @@ func (x *HideCommunityPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HideCommunityPostResponse.ProtoReflect.Descriptor instead.
 func (*HideCommunityPostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{24}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{25}
 }
 
 type RestoreCommunityPostRequest struct {
@@ -2443,7 +2545,7 @@ type RestoreCommunityPostRequest struct {
 
 func (x *RestoreCommunityPostRequest) Reset() {
 	*x = RestoreCommunityPostRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[25]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2557,7 @@ func (x *RestoreCommunityPostRequest) String() string {
 func (*RestoreCommunityPostRequest) ProtoMessage() {}
 
 func (x *RestoreCommunityPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[25]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2570,7 @@ func (x *RestoreCommunityPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreCommunityPostRequest.ProtoReflect.Descriptor instead.
 func (*RestoreCommunityPostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{25}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RestoreCommunityPostRequest) GetIdempotencyKey() string {
@@ -2500,7 +2602,7 @@ type RestoreCommunityPostResponse struct {
 
 func (x *RestoreCommunityPostResponse) Reset() {
 	*x = RestoreCommunityPostResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[26]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2512,7 +2614,7 @@ func (x *RestoreCommunityPostResponse) String() string {
 func (*RestoreCommunityPostResponse) ProtoMessage() {}
 
 func (x *RestoreCommunityPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[26]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2525,7 +2627,7 @@ func (x *RestoreCommunityPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreCommunityPostResponse.ProtoReflect.Descriptor instead.
 func (*RestoreCommunityPostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{26}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{27}
 }
 
 type SetMemberRoleRequest struct {
@@ -2544,7 +2646,7 @@ type SetMemberRoleRequest struct {
 
 func (x *SetMemberRoleRequest) Reset() {
 	*x = SetMemberRoleRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[27]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2556,7 +2658,7 @@ func (x *SetMemberRoleRequest) String() string {
 func (*SetMemberRoleRequest) ProtoMessage() {}
 
 func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[27]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2569,7 +2671,7 @@ func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{27}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SetMemberRoleRequest) GetIdempotencyKey() string {
@@ -2619,7 +2721,7 @@ type SetMemberRoleResponse struct {
 
 func (x *SetMemberRoleResponse) Reset() {
 	*x = SetMemberRoleResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[28]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2631,7 +2733,7 @@ func (x *SetMemberRoleResponse) String() string {
 func (*SetMemberRoleResponse) ProtoMessage() {}
 
 func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[28]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2644,7 +2746,7 @@ func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleResponse.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetMemberRoleResponse) GetRole() CommunityRole {
@@ -2673,7 +2775,7 @@ type ListModerationLogRequest struct {
 
 func (x *ListModerationLogRequest) Reset() {
 	*x = ListModerationLogRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[29]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2787,7 @@ func (x *ListModerationLogRequest) String() string {
 func (*ListModerationLogRequest) ProtoMessage() {}
 
 func (x *ListModerationLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[29]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2800,7 @@ func (x *ListModerationLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModerationLogRequest.ProtoReflect.Descriptor instead.
 func (*ListModerationLogRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListModerationLogRequest) GetCommunityId() string {
@@ -2734,7 +2836,7 @@ type ListModerationLogResponse struct {
 
 func (x *ListModerationLogResponse) Reset() {
 	*x = ListModerationLogResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[30]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2746,7 +2848,7 @@ func (x *ListModerationLogResponse) String() string {
 func (*ListModerationLogResponse) ProtoMessage() {}
 
 func (x *ListModerationLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[30]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2759,7 +2861,7 @@ func (x *ListModerationLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModerationLogResponse.ProtoReflect.Descriptor instead.
 func (*ListModerationLogResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListModerationLogResponse) GetEntries() []*ModerationLogEntry {
@@ -2788,7 +2890,7 @@ type ListHiddenCommunityPostsRequest struct {
 
 func (x *ListHiddenCommunityPostsRequest) Reset() {
 	*x = ListHiddenCommunityPostsRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[31]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2800,7 +2902,7 @@ func (x *ListHiddenCommunityPostsRequest) String() string {
 func (*ListHiddenCommunityPostsRequest) ProtoMessage() {}
 
 func (x *ListHiddenCommunityPostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[31]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2813,7 +2915,7 @@ func (x *ListHiddenCommunityPostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHiddenCommunityPostsRequest.ProtoReflect.Descriptor instead.
 func (*ListHiddenCommunityPostsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListHiddenCommunityPostsRequest) GetCommunityId() string {
@@ -2857,7 +2959,7 @@ type HiddenCommunityPost struct {
 
 func (x *HiddenCommunityPost) Reset() {
 	*x = HiddenCommunityPost{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[32]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2869,7 +2971,7 @@ func (x *HiddenCommunityPost) String() string {
 func (*HiddenCommunityPost) ProtoMessage() {}
 
 func (x *HiddenCommunityPost) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[32]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2882,7 +2984,7 @@ func (x *HiddenCommunityPost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HiddenCommunityPost.ProtoReflect.Descriptor instead.
 func (*HiddenCommunityPost) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{32}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *HiddenCommunityPost) GetPostId() string {
@@ -2939,7 +3041,7 @@ type ListHiddenCommunityPostsResponse struct {
 
 func (x *ListHiddenCommunityPostsResponse) Reset() {
 	*x = ListHiddenCommunityPostsResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[33]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2951,7 +3053,7 @@ func (x *ListHiddenCommunityPostsResponse) String() string {
 func (*ListHiddenCommunityPostsResponse) ProtoMessage() {}
 
 func (x *ListHiddenCommunityPostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[33]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2964,7 +3066,7 @@ func (x *ListHiddenCommunityPostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHiddenCommunityPostsResponse.ProtoReflect.Descriptor instead.
 func (*ListHiddenCommunityPostsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{33}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListHiddenCommunityPostsResponse) GetPosts() []*HiddenCommunityPost {
@@ -2993,7 +3095,7 @@ type ListPendingCommunityPostsRequest struct {
 
 func (x *ListPendingCommunityPostsRequest) Reset() {
 	*x = ListPendingCommunityPostsRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3005,7 +3107,7 @@ func (x *ListPendingCommunityPostsRequest) String() string {
 func (*ListPendingCommunityPostsRequest) ProtoMessage() {}
 
 func (x *ListPendingCommunityPostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3018,7 +3120,7 @@ func (x *ListPendingCommunityPostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPendingCommunityPostsRequest.ProtoReflect.Descriptor instead.
 func (*ListPendingCommunityPostsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{34}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListPendingCommunityPostsRequest) GetCommunityId() string {
@@ -3061,7 +3163,7 @@ type PendingCommunityPost struct {
 
 func (x *PendingCommunityPost) Reset() {
 	*x = PendingCommunityPost{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3073,7 +3175,7 @@ func (x *PendingCommunityPost) String() string {
 func (*PendingCommunityPost) ProtoMessage() {}
 
 func (x *PendingCommunityPost) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3086,7 +3188,7 @@ func (x *PendingCommunityPost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PendingCommunityPost.ProtoReflect.Descriptor instead.
 func (*PendingCommunityPost) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{35}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PendingCommunityPost) GetPostId() string {
@@ -3143,7 +3245,7 @@ type ListPendingCommunityPostsResponse struct {
 
 func (x *ListPendingCommunityPostsResponse) Reset() {
 	*x = ListPendingCommunityPostsResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3155,7 +3257,7 @@ func (x *ListPendingCommunityPostsResponse) String() string {
 func (*ListPendingCommunityPostsResponse) ProtoMessage() {}
 
 func (x *ListPendingCommunityPostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3168,7 +3270,7 @@ func (x *ListPendingCommunityPostsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListPendingCommunityPostsResponse.ProtoReflect.Descriptor instead.
 func (*ListPendingCommunityPostsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{36}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListPendingCommunityPostsResponse) GetPosts() []*PendingCommunityPost {
@@ -3202,7 +3304,7 @@ type DecideCommunityPostRequest struct {
 
 func (x *DecideCommunityPostRequest) Reset() {
 	*x = DecideCommunityPostRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3214,7 +3316,7 @@ func (x *DecideCommunityPostRequest) String() string {
 func (*DecideCommunityPostRequest) ProtoMessage() {}
 
 func (x *DecideCommunityPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3227,7 +3329,7 @@ func (x *DecideCommunityPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideCommunityPostRequest.ProtoReflect.Descriptor instead.
 func (*DecideCommunityPostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{37}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DecideCommunityPostRequest) GetIdempotencyKey() string {
@@ -3273,7 +3375,7 @@ type DecideCommunityPostResponse struct {
 
 func (x *DecideCommunityPostResponse) Reset() {
 	*x = DecideCommunityPostResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3285,7 +3387,7 @@ func (x *DecideCommunityPostResponse) String() string {
 func (*DecideCommunityPostResponse) ProtoMessage() {}
 
 func (x *DecideCommunityPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3298,7 +3400,7 @@ func (x *DecideCommunityPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideCommunityPostResponse.ProtoReflect.Descriptor instead.
 func (*DecideCommunityPostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{38}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{39}
 }
 
 type SetCommunityPinRequest struct {
@@ -3315,7 +3417,7 @@ type SetCommunityPinRequest struct {
 
 func (x *SetCommunityPinRequest) Reset() {
 	*x = SetCommunityPinRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3327,7 +3429,7 @@ func (x *SetCommunityPinRequest) String() string {
 func (*SetCommunityPinRequest) ProtoMessage() {}
 
 func (x *SetCommunityPinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3340,7 +3442,7 @@ func (x *SetCommunityPinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCommunityPinRequest.ProtoReflect.Descriptor instead.
 func (*SetCommunityPinRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{39}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SetCommunityPinRequest) GetIdempotencyKey() string {
@@ -3381,7 +3483,7 @@ type SetCommunityPinResponse struct {
 
 func (x *SetCommunityPinResponse) Reset() {
 	*x = SetCommunityPinResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3393,7 +3495,7 @@ func (x *SetCommunityPinResponse) String() string {
 func (*SetCommunityPinResponse) ProtoMessage() {}
 
 func (x *SetCommunityPinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3406,7 +3508,7 @@ func (x *SetCommunityPinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCommunityPinResponse.ProtoReflect.Descriptor instead.
 func (*SetCommunityPinResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{40}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SetCommunityPinResponse) GetCommunity() *Community {
@@ -3425,7 +3527,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"P\n" +
 	"\x11CommunityRuleList\x12;\n" +
-	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xd8\x05\n" +
+	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xa6\x06\n" +
 	"\tCommunity\x12!\n" +
 	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3446,7 +3548,12 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x10avatar_thumb_url\x18\v \x01(\tR\x0eavatarThumbUrl\x12&\n" +
 	"\x0fpinned_post_ids\x18\f \x03(\tR\rpinnedPostIds\x122\n" +
 	"\x15pending_request_count\x18\r \x01(\x03R\x13pendingRequestCount\x12R\n" +
-	"\rpost_approval\x18\x0e \x01(\x0e2-.dzeroth.communities.v1.CommunityPostApprovalR\fpostApproval\"\x80\x01\n" +
+	"\rpost_approval\x18\x0e \x01(\x0e2-.dzeroth.communities.v1.CommunityPostApprovalR\fpostApproval\x12$\n" +
+	"\x0enew_post_count\x18\x0f \x01(\x05R\fnewPostCount\x12&\n" +
+	"\x0fplans_this_week\x18\x10 \x01(\x05R\rplansThisWeek\"K\n" +
+	"\rCommunitySeen\x12!\n" +
+	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x17\n" +
+	"\apost_id\x18\x02 \x01(\tR\x06postId\"\x80\x01\n" +
 	"\x0fCommunityMember\x122\n" +
 	"\x04user\x18\x01 \x01(\v2\x1e.dzeroth.graph.v1.UserListItemR\x04user\x129\n" +
 	"\x04role\x18\x02 \x01(\x0e2%.dzeroth.communities.v1.CommunityRoleR\x04role\"\x88\x03\n" +
@@ -3496,20 +3603,23 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x05owner\x18\x03 \x01(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05owner\x12>\n" +
 	"\n" +
 	"moderators\x18\x04 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\n" +
-	"moderators\"\xdf\x01\n" +
+	"moderators\"\x8a\x02\n" +
 	"\x16ListCommunitiesRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x12B\n" +
 	"\x04sort\x18\x03 \x01(\x0e2..dzeroth.communities.v1.CommunityDirectorySortR\x04sort\x12E\n" +
-	"\bcategory\x18\x04 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryR\bcategory\"\x86\x01\n" +
+	"\bcategory\x18\x04 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryR\bcategory\x12)\n" +
+	"\x10include_activity\x18\x05 \x01(\bR\x0fincludeActivity\"\x86\x01\n" +
 	"\x17ListCommunitiesResponse\x12C\n" +
 	"\vcommunities\x18\x01 \x03(\v2!.dzeroth.communities.v1.CommunityR\vcommunities\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"V\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xbc\x01\n" +
 	"\x18ListMyCommunitiesRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"\xa7\x01\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12)\n" +
+	"\x10include_activity\x18\x03 \x01(\bR\x0fincludeActivity\x129\n" +
+	"\x04seen\x18\x04 \x03(\v2%.dzeroth.communities.v1.CommunitySeenR\x04seen\"\xa7\x01\n" +
 	"\x19ListMyCommunitiesResponse\x12C\n" +
 	"\vcommunities\x18\x01 \x03(\v2!.dzeroth.communities.v1.CommunityR\vcommunities\x12\x1d\n" +
 	"\n" +
@@ -3718,7 +3828,7 @@ func file_dzeroth_communities_v1_communities_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_communities_v1_communities_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_dzeroth_communities_v1_communities_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_dzeroth_communities_v1_communities_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_dzeroth_communities_v1_communities_proto_goTypes = []any{
 	(CommunityRole)(0),                        // 0: dzeroth.communities.v1.CommunityRole
 	(CommunityStatus)(0),                      // 1: dzeroth.communities.v1.CommunityStatus
@@ -3732,62 +3842,63 @@ var file_dzeroth_communities_v1_communities_proto_goTypes = []any{
 	(*CommunityRule)(nil),                     // 9: dzeroth.communities.v1.CommunityRule
 	(*CommunityRuleList)(nil),                 // 10: dzeroth.communities.v1.CommunityRuleList
 	(*Community)(nil),                         // 11: dzeroth.communities.v1.Community
-	(*CommunityMember)(nil),                   // 12: dzeroth.communities.v1.CommunityMember
-	(*ModerationLogEntry)(nil),                // 13: dzeroth.communities.v1.ModerationLogEntry
-	(*CreateCommunityRequest)(nil),            // 14: dzeroth.communities.v1.CreateCommunityRequest
-	(*CreateCommunityResponse)(nil),           // 15: dzeroth.communities.v1.CreateCommunityResponse
-	(*UpdateCommunityRequest)(nil),            // 16: dzeroth.communities.v1.UpdateCommunityRequest
-	(*UpdateCommunityResponse)(nil),           // 17: dzeroth.communities.v1.UpdateCommunityResponse
-	(*GetCommunityRequest)(nil),               // 18: dzeroth.communities.v1.GetCommunityRequest
-	(*GetCommunityResponse)(nil),              // 19: dzeroth.communities.v1.GetCommunityResponse
-	(*ListCommunitiesRequest)(nil),            // 20: dzeroth.communities.v1.ListCommunitiesRequest
-	(*ListCommunitiesResponse)(nil),           // 21: dzeroth.communities.v1.ListCommunitiesResponse
-	(*ListMyCommunitiesRequest)(nil),          // 22: dzeroth.communities.v1.ListMyCommunitiesRequest
-	(*ListMyCommunitiesResponse)(nil),         // 23: dzeroth.communities.v1.ListMyCommunitiesResponse
-	(*JoinCommunityRequest)(nil),              // 24: dzeroth.communities.v1.JoinCommunityRequest
-	(*JoinCommunityResponse)(nil),             // 25: dzeroth.communities.v1.JoinCommunityResponse
-	(*LeaveCommunityRequest)(nil),             // 26: dzeroth.communities.v1.LeaveCommunityRequest
-	(*LeaveCommunityResponse)(nil),            // 27: dzeroth.communities.v1.LeaveCommunityResponse
-	(*ListCommunityMembersRequest)(nil),       // 28: dzeroth.communities.v1.ListCommunityMembersRequest
-	(*ListCommunityMembersResponse)(nil),      // 29: dzeroth.communities.v1.ListCommunityMembersResponse
-	(*SearchCommunityMembersRequest)(nil),     // 30: dzeroth.communities.v1.SearchCommunityMembersRequest
-	(*SearchCommunityMembersResponse)(nil),    // 31: dzeroth.communities.v1.SearchCommunityMembersResponse
-	(*HideCommunityPostRequest)(nil),          // 32: dzeroth.communities.v1.HideCommunityPostRequest
-	(*HideCommunityPostResponse)(nil),         // 33: dzeroth.communities.v1.HideCommunityPostResponse
-	(*RestoreCommunityPostRequest)(nil),       // 34: dzeroth.communities.v1.RestoreCommunityPostRequest
-	(*RestoreCommunityPostResponse)(nil),      // 35: dzeroth.communities.v1.RestoreCommunityPostResponse
-	(*SetMemberRoleRequest)(nil),              // 36: dzeroth.communities.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),             // 37: dzeroth.communities.v1.SetMemberRoleResponse
-	(*ListModerationLogRequest)(nil),          // 38: dzeroth.communities.v1.ListModerationLogRequest
-	(*ListModerationLogResponse)(nil),         // 39: dzeroth.communities.v1.ListModerationLogResponse
-	(*ListHiddenCommunityPostsRequest)(nil),   // 40: dzeroth.communities.v1.ListHiddenCommunityPostsRequest
-	(*HiddenCommunityPost)(nil),               // 41: dzeroth.communities.v1.HiddenCommunityPost
-	(*ListHiddenCommunityPostsResponse)(nil),  // 42: dzeroth.communities.v1.ListHiddenCommunityPostsResponse
-	(*ListPendingCommunityPostsRequest)(nil),  // 43: dzeroth.communities.v1.ListPendingCommunityPostsRequest
-	(*PendingCommunityPost)(nil),              // 44: dzeroth.communities.v1.PendingCommunityPost
-	(*ListPendingCommunityPostsResponse)(nil), // 45: dzeroth.communities.v1.ListPendingCommunityPostsResponse
-	(*DecideCommunityPostRequest)(nil),        // 46: dzeroth.communities.v1.DecideCommunityPostRequest
-	(*DecideCommunityPostResponse)(nil),       // 47: dzeroth.communities.v1.DecideCommunityPostResponse
-	(*SetCommunityPinRequest)(nil),            // 48: dzeroth.communities.v1.SetCommunityPinRequest
-	(*SetCommunityPinResponse)(nil),           // 49: dzeroth.communities.v1.SetCommunityPinResponse
-	(*timestamppb.Timestamp)(nil),             // 50: google.protobuf.Timestamp
-	(*v1.UserListItem)(nil),                   // 51: dzeroth.graph.v1.UserListItem
-	(*v11.AuthorSnapshot)(nil),                // 52: dzeroth.common.v1.AuthorSnapshot
+	(*CommunitySeen)(nil),                     // 12: dzeroth.communities.v1.CommunitySeen
+	(*CommunityMember)(nil),                   // 13: dzeroth.communities.v1.CommunityMember
+	(*ModerationLogEntry)(nil),                // 14: dzeroth.communities.v1.ModerationLogEntry
+	(*CreateCommunityRequest)(nil),            // 15: dzeroth.communities.v1.CreateCommunityRequest
+	(*CreateCommunityResponse)(nil),           // 16: dzeroth.communities.v1.CreateCommunityResponse
+	(*UpdateCommunityRequest)(nil),            // 17: dzeroth.communities.v1.UpdateCommunityRequest
+	(*UpdateCommunityResponse)(nil),           // 18: dzeroth.communities.v1.UpdateCommunityResponse
+	(*GetCommunityRequest)(nil),               // 19: dzeroth.communities.v1.GetCommunityRequest
+	(*GetCommunityResponse)(nil),              // 20: dzeroth.communities.v1.GetCommunityResponse
+	(*ListCommunitiesRequest)(nil),            // 21: dzeroth.communities.v1.ListCommunitiesRequest
+	(*ListCommunitiesResponse)(nil),           // 22: dzeroth.communities.v1.ListCommunitiesResponse
+	(*ListMyCommunitiesRequest)(nil),          // 23: dzeroth.communities.v1.ListMyCommunitiesRequest
+	(*ListMyCommunitiesResponse)(nil),         // 24: dzeroth.communities.v1.ListMyCommunitiesResponse
+	(*JoinCommunityRequest)(nil),              // 25: dzeroth.communities.v1.JoinCommunityRequest
+	(*JoinCommunityResponse)(nil),             // 26: dzeroth.communities.v1.JoinCommunityResponse
+	(*LeaveCommunityRequest)(nil),             // 27: dzeroth.communities.v1.LeaveCommunityRequest
+	(*LeaveCommunityResponse)(nil),            // 28: dzeroth.communities.v1.LeaveCommunityResponse
+	(*ListCommunityMembersRequest)(nil),       // 29: dzeroth.communities.v1.ListCommunityMembersRequest
+	(*ListCommunityMembersResponse)(nil),      // 30: dzeroth.communities.v1.ListCommunityMembersResponse
+	(*SearchCommunityMembersRequest)(nil),     // 31: dzeroth.communities.v1.SearchCommunityMembersRequest
+	(*SearchCommunityMembersResponse)(nil),    // 32: dzeroth.communities.v1.SearchCommunityMembersResponse
+	(*HideCommunityPostRequest)(nil),          // 33: dzeroth.communities.v1.HideCommunityPostRequest
+	(*HideCommunityPostResponse)(nil),         // 34: dzeroth.communities.v1.HideCommunityPostResponse
+	(*RestoreCommunityPostRequest)(nil),       // 35: dzeroth.communities.v1.RestoreCommunityPostRequest
+	(*RestoreCommunityPostResponse)(nil),      // 36: dzeroth.communities.v1.RestoreCommunityPostResponse
+	(*SetMemberRoleRequest)(nil),              // 37: dzeroth.communities.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),             // 38: dzeroth.communities.v1.SetMemberRoleResponse
+	(*ListModerationLogRequest)(nil),          // 39: dzeroth.communities.v1.ListModerationLogRequest
+	(*ListModerationLogResponse)(nil),         // 40: dzeroth.communities.v1.ListModerationLogResponse
+	(*ListHiddenCommunityPostsRequest)(nil),   // 41: dzeroth.communities.v1.ListHiddenCommunityPostsRequest
+	(*HiddenCommunityPost)(nil),               // 42: dzeroth.communities.v1.HiddenCommunityPost
+	(*ListHiddenCommunityPostsResponse)(nil),  // 43: dzeroth.communities.v1.ListHiddenCommunityPostsResponse
+	(*ListPendingCommunityPostsRequest)(nil),  // 44: dzeroth.communities.v1.ListPendingCommunityPostsRequest
+	(*PendingCommunityPost)(nil),              // 45: dzeroth.communities.v1.PendingCommunityPost
+	(*ListPendingCommunityPostsResponse)(nil), // 46: dzeroth.communities.v1.ListPendingCommunityPostsResponse
+	(*DecideCommunityPostRequest)(nil),        // 47: dzeroth.communities.v1.DecideCommunityPostRequest
+	(*DecideCommunityPostResponse)(nil),       // 48: dzeroth.communities.v1.DecideCommunityPostResponse
+	(*SetCommunityPinRequest)(nil),            // 49: dzeroth.communities.v1.SetCommunityPinRequest
+	(*SetCommunityPinResponse)(nil),           // 50: dzeroth.communities.v1.SetCommunityPinResponse
+	(*timestamppb.Timestamp)(nil),             // 51: google.protobuf.Timestamp
+	(*v1.UserListItem)(nil),                   // 52: dzeroth.graph.v1.UserListItem
+	(*v11.AuthorSnapshot)(nil),                // 53: dzeroth.common.v1.AuthorSnapshot
 }
 var file_dzeroth_communities_v1_communities_proto_depIdxs = []int32{
 	9,  // 0: dzeroth.communities.v1.CommunityRuleList.rules:type_name -> dzeroth.communities.v1.CommunityRule
 	1,  // 1: dzeroth.communities.v1.Community.status:type_name -> dzeroth.communities.v1.CommunityStatus
 	2,  // 2: dzeroth.communities.v1.Community.visibility:type_name -> dzeroth.communities.v1.CommunityVisibility
 	0,  // 3: dzeroth.communities.v1.Community.viewer_role:type_name -> dzeroth.communities.v1.CommunityRole
-	50, // 4: dzeroth.communities.v1.Community.created_at:type_name -> google.protobuf.Timestamp
+	51, // 4: dzeroth.communities.v1.Community.created_at:type_name -> google.protobuf.Timestamp
 	3,  // 5: dzeroth.communities.v1.Community.category:type_name -> dzeroth.communities.v1.CommunityCategory
 	8,  // 6: dzeroth.communities.v1.Community.post_approval:type_name -> dzeroth.communities.v1.CommunityPostApproval
-	51, // 7: dzeroth.communities.v1.CommunityMember.user:type_name -> dzeroth.graph.v1.UserListItem
+	52, // 7: dzeroth.communities.v1.CommunityMember.user:type_name -> dzeroth.graph.v1.UserListItem
 	0,  // 8: dzeroth.communities.v1.CommunityMember.role:type_name -> dzeroth.communities.v1.CommunityRole
-	50, // 9: dzeroth.communities.v1.ModerationLogEntry.at:type_name -> google.protobuf.Timestamp
+	51, // 9: dzeroth.communities.v1.ModerationLogEntry.at:type_name -> google.protobuf.Timestamp
 	7,  // 10: dzeroth.communities.v1.ModerationLogEntry.action:type_name -> dzeroth.communities.v1.ModerationLogAction
-	52, // 11: dzeroth.communities.v1.ModerationLogEntry.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
-	52, // 12: dzeroth.communities.v1.ModerationLogEntry.target:type_name -> dzeroth.common.v1.AuthorSnapshot
+	53, // 11: dzeroth.communities.v1.ModerationLogEntry.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
+	53, // 12: dzeroth.communities.v1.ModerationLogEntry.target:type_name -> dzeroth.common.v1.AuthorSnapshot
 	9,  // 13: dzeroth.communities.v1.CreateCommunityRequest.rules:type_name -> dzeroth.communities.v1.CommunityRule
 	3,  // 14: dzeroth.communities.v1.CreateCommunityRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
 	2,  // 15: dzeroth.communities.v1.CreateCommunityRequest.visibility:type_name -> dzeroth.communities.v1.CommunityVisibility
@@ -3800,68 +3911,69 @@ var file_dzeroth_communities_v1_communities_proto_depIdxs = []int32{
 	9,  // 22: dzeroth.communities.v1.UpdateCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
 	11, // 23: dzeroth.communities.v1.GetCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
 	9,  // 24: dzeroth.communities.v1.GetCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
-	51, // 25: dzeroth.communities.v1.GetCommunityResponse.owner:type_name -> dzeroth.graph.v1.UserListItem
-	51, // 26: dzeroth.communities.v1.GetCommunityResponse.moderators:type_name -> dzeroth.graph.v1.UserListItem
+	52, // 25: dzeroth.communities.v1.GetCommunityResponse.owner:type_name -> dzeroth.graph.v1.UserListItem
+	52, // 26: dzeroth.communities.v1.GetCommunityResponse.moderators:type_name -> dzeroth.graph.v1.UserListItem
 	4,  // 27: dzeroth.communities.v1.ListCommunitiesRequest.sort:type_name -> dzeroth.communities.v1.CommunityDirectorySort
 	3,  // 28: dzeroth.communities.v1.ListCommunitiesRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
 	11, // 29: dzeroth.communities.v1.ListCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	11, // 30: dzeroth.communities.v1.ListMyCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	11, // 31: dzeroth.communities.v1.JoinCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	11, // 32: dzeroth.communities.v1.LeaveCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	5,  // 33: dzeroth.communities.v1.ListCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
-	12, // 34: dzeroth.communities.v1.ListCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
-	5,  // 35: dzeroth.communities.v1.SearchCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
-	12, // 36: dzeroth.communities.v1.SearchCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
-	6,  // 37: dzeroth.communities.v1.SetMemberRoleRequest.action:type_name -> dzeroth.communities.v1.MemberRoleAction
-	0,  // 38: dzeroth.communities.v1.SetMemberRoleResponse.role:type_name -> dzeroth.communities.v1.CommunityRole
-	11, // 39: dzeroth.communities.v1.SetMemberRoleResponse.community:type_name -> dzeroth.communities.v1.Community
-	13, // 40: dzeroth.communities.v1.ListModerationLogResponse.entries:type_name -> dzeroth.communities.v1.ModerationLogEntry
-	50, // 41: dzeroth.communities.v1.HiddenCommunityPost.hidden_at:type_name -> google.protobuf.Timestamp
-	52, // 42: dzeroth.communities.v1.HiddenCommunityPost.hidden_by:type_name -> dzeroth.common.v1.AuthorSnapshot
-	41, // 43: dzeroth.communities.v1.ListHiddenCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.HiddenCommunityPost
-	52, // 44: dzeroth.communities.v1.PendingCommunityPost.author:type_name -> dzeroth.common.v1.AuthorSnapshot
-	50, // 45: dzeroth.communities.v1.PendingCommunityPost.created_at:type_name -> google.protobuf.Timestamp
-	44, // 46: dzeroth.communities.v1.ListPendingCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.PendingCommunityPost
-	11, // 47: dzeroth.communities.v1.SetCommunityPinResponse.community:type_name -> dzeroth.communities.v1.Community
-	14, // 48: dzeroth.communities.v1.CommunityService.CreateCommunity:input_type -> dzeroth.communities.v1.CreateCommunityRequest
-	16, // 49: dzeroth.communities.v1.CommunityService.UpdateCommunity:input_type -> dzeroth.communities.v1.UpdateCommunityRequest
-	18, // 50: dzeroth.communities.v1.CommunityService.GetCommunity:input_type -> dzeroth.communities.v1.GetCommunityRequest
-	20, // 51: dzeroth.communities.v1.CommunityService.ListCommunities:input_type -> dzeroth.communities.v1.ListCommunitiesRequest
-	22, // 52: dzeroth.communities.v1.CommunityService.ListMyCommunities:input_type -> dzeroth.communities.v1.ListMyCommunitiesRequest
-	24, // 53: dzeroth.communities.v1.CommunityService.JoinCommunity:input_type -> dzeroth.communities.v1.JoinCommunityRequest
-	26, // 54: dzeroth.communities.v1.CommunityService.LeaveCommunity:input_type -> dzeroth.communities.v1.LeaveCommunityRequest
-	28, // 55: dzeroth.communities.v1.CommunityService.ListCommunityMembers:input_type -> dzeroth.communities.v1.ListCommunityMembersRequest
-	30, // 56: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:input_type -> dzeroth.communities.v1.SearchCommunityMembersRequest
-	32, // 57: dzeroth.communities.v1.CommunityService.HideCommunityPost:input_type -> dzeroth.communities.v1.HideCommunityPostRequest
-	34, // 58: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:input_type -> dzeroth.communities.v1.RestoreCommunityPostRequest
-	36, // 59: dzeroth.communities.v1.CommunityService.SetMemberRole:input_type -> dzeroth.communities.v1.SetMemberRoleRequest
-	38, // 60: dzeroth.communities.v1.CommunityService.ListModerationLog:input_type -> dzeroth.communities.v1.ListModerationLogRequest
-	40, // 61: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:input_type -> dzeroth.communities.v1.ListHiddenCommunityPostsRequest
-	48, // 62: dzeroth.communities.v1.CommunityService.SetCommunityPin:input_type -> dzeroth.communities.v1.SetCommunityPinRequest
-	43, // 63: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:input_type -> dzeroth.communities.v1.ListPendingCommunityPostsRequest
-	46, // 64: dzeroth.communities.v1.CommunityService.DecideCommunityPost:input_type -> dzeroth.communities.v1.DecideCommunityPostRequest
-	15, // 65: dzeroth.communities.v1.CommunityService.CreateCommunity:output_type -> dzeroth.communities.v1.CreateCommunityResponse
-	17, // 66: dzeroth.communities.v1.CommunityService.UpdateCommunity:output_type -> dzeroth.communities.v1.UpdateCommunityResponse
-	19, // 67: dzeroth.communities.v1.CommunityService.GetCommunity:output_type -> dzeroth.communities.v1.GetCommunityResponse
-	21, // 68: dzeroth.communities.v1.CommunityService.ListCommunities:output_type -> dzeroth.communities.v1.ListCommunitiesResponse
-	23, // 69: dzeroth.communities.v1.CommunityService.ListMyCommunities:output_type -> dzeroth.communities.v1.ListMyCommunitiesResponse
-	25, // 70: dzeroth.communities.v1.CommunityService.JoinCommunity:output_type -> dzeroth.communities.v1.JoinCommunityResponse
-	27, // 71: dzeroth.communities.v1.CommunityService.LeaveCommunity:output_type -> dzeroth.communities.v1.LeaveCommunityResponse
-	29, // 72: dzeroth.communities.v1.CommunityService.ListCommunityMembers:output_type -> dzeroth.communities.v1.ListCommunityMembersResponse
-	31, // 73: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:output_type -> dzeroth.communities.v1.SearchCommunityMembersResponse
-	33, // 74: dzeroth.communities.v1.CommunityService.HideCommunityPost:output_type -> dzeroth.communities.v1.HideCommunityPostResponse
-	35, // 75: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:output_type -> dzeroth.communities.v1.RestoreCommunityPostResponse
-	37, // 76: dzeroth.communities.v1.CommunityService.SetMemberRole:output_type -> dzeroth.communities.v1.SetMemberRoleResponse
-	39, // 77: dzeroth.communities.v1.CommunityService.ListModerationLog:output_type -> dzeroth.communities.v1.ListModerationLogResponse
-	42, // 78: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:output_type -> dzeroth.communities.v1.ListHiddenCommunityPostsResponse
-	49, // 79: dzeroth.communities.v1.CommunityService.SetCommunityPin:output_type -> dzeroth.communities.v1.SetCommunityPinResponse
-	45, // 80: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:output_type -> dzeroth.communities.v1.ListPendingCommunityPostsResponse
-	47, // 81: dzeroth.communities.v1.CommunityService.DecideCommunityPost:output_type -> dzeroth.communities.v1.DecideCommunityPostResponse
-	65, // [65:82] is the sub-list for method output_type
-	48, // [48:65] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	12, // 30: dzeroth.communities.v1.ListMyCommunitiesRequest.seen:type_name -> dzeroth.communities.v1.CommunitySeen
+	11, // 31: dzeroth.communities.v1.ListMyCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
+	11, // 32: dzeroth.communities.v1.JoinCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	11, // 33: dzeroth.communities.v1.LeaveCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	5,  // 34: dzeroth.communities.v1.ListCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
+	13, // 35: dzeroth.communities.v1.ListCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
+	5,  // 36: dzeroth.communities.v1.SearchCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
+	13, // 37: dzeroth.communities.v1.SearchCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
+	6,  // 38: dzeroth.communities.v1.SetMemberRoleRequest.action:type_name -> dzeroth.communities.v1.MemberRoleAction
+	0,  // 39: dzeroth.communities.v1.SetMemberRoleResponse.role:type_name -> dzeroth.communities.v1.CommunityRole
+	11, // 40: dzeroth.communities.v1.SetMemberRoleResponse.community:type_name -> dzeroth.communities.v1.Community
+	14, // 41: dzeroth.communities.v1.ListModerationLogResponse.entries:type_name -> dzeroth.communities.v1.ModerationLogEntry
+	51, // 42: dzeroth.communities.v1.HiddenCommunityPost.hidden_at:type_name -> google.protobuf.Timestamp
+	53, // 43: dzeroth.communities.v1.HiddenCommunityPost.hidden_by:type_name -> dzeroth.common.v1.AuthorSnapshot
+	42, // 44: dzeroth.communities.v1.ListHiddenCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.HiddenCommunityPost
+	53, // 45: dzeroth.communities.v1.PendingCommunityPost.author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	51, // 46: dzeroth.communities.v1.PendingCommunityPost.created_at:type_name -> google.protobuf.Timestamp
+	45, // 47: dzeroth.communities.v1.ListPendingCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.PendingCommunityPost
+	11, // 48: dzeroth.communities.v1.SetCommunityPinResponse.community:type_name -> dzeroth.communities.v1.Community
+	15, // 49: dzeroth.communities.v1.CommunityService.CreateCommunity:input_type -> dzeroth.communities.v1.CreateCommunityRequest
+	17, // 50: dzeroth.communities.v1.CommunityService.UpdateCommunity:input_type -> dzeroth.communities.v1.UpdateCommunityRequest
+	19, // 51: dzeroth.communities.v1.CommunityService.GetCommunity:input_type -> dzeroth.communities.v1.GetCommunityRequest
+	21, // 52: dzeroth.communities.v1.CommunityService.ListCommunities:input_type -> dzeroth.communities.v1.ListCommunitiesRequest
+	23, // 53: dzeroth.communities.v1.CommunityService.ListMyCommunities:input_type -> dzeroth.communities.v1.ListMyCommunitiesRequest
+	25, // 54: dzeroth.communities.v1.CommunityService.JoinCommunity:input_type -> dzeroth.communities.v1.JoinCommunityRequest
+	27, // 55: dzeroth.communities.v1.CommunityService.LeaveCommunity:input_type -> dzeroth.communities.v1.LeaveCommunityRequest
+	29, // 56: dzeroth.communities.v1.CommunityService.ListCommunityMembers:input_type -> dzeroth.communities.v1.ListCommunityMembersRequest
+	31, // 57: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:input_type -> dzeroth.communities.v1.SearchCommunityMembersRequest
+	33, // 58: dzeroth.communities.v1.CommunityService.HideCommunityPost:input_type -> dzeroth.communities.v1.HideCommunityPostRequest
+	35, // 59: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:input_type -> dzeroth.communities.v1.RestoreCommunityPostRequest
+	37, // 60: dzeroth.communities.v1.CommunityService.SetMemberRole:input_type -> dzeroth.communities.v1.SetMemberRoleRequest
+	39, // 61: dzeroth.communities.v1.CommunityService.ListModerationLog:input_type -> dzeroth.communities.v1.ListModerationLogRequest
+	41, // 62: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:input_type -> dzeroth.communities.v1.ListHiddenCommunityPostsRequest
+	49, // 63: dzeroth.communities.v1.CommunityService.SetCommunityPin:input_type -> dzeroth.communities.v1.SetCommunityPinRequest
+	44, // 64: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:input_type -> dzeroth.communities.v1.ListPendingCommunityPostsRequest
+	47, // 65: dzeroth.communities.v1.CommunityService.DecideCommunityPost:input_type -> dzeroth.communities.v1.DecideCommunityPostRequest
+	16, // 66: dzeroth.communities.v1.CommunityService.CreateCommunity:output_type -> dzeroth.communities.v1.CreateCommunityResponse
+	18, // 67: dzeroth.communities.v1.CommunityService.UpdateCommunity:output_type -> dzeroth.communities.v1.UpdateCommunityResponse
+	20, // 68: dzeroth.communities.v1.CommunityService.GetCommunity:output_type -> dzeroth.communities.v1.GetCommunityResponse
+	22, // 69: dzeroth.communities.v1.CommunityService.ListCommunities:output_type -> dzeroth.communities.v1.ListCommunitiesResponse
+	24, // 70: dzeroth.communities.v1.CommunityService.ListMyCommunities:output_type -> dzeroth.communities.v1.ListMyCommunitiesResponse
+	26, // 71: dzeroth.communities.v1.CommunityService.JoinCommunity:output_type -> dzeroth.communities.v1.JoinCommunityResponse
+	28, // 72: dzeroth.communities.v1.CommunityService.LeaveCommunity:output_type -> dzeroth.communities.v1.LeaveCommunityResponse
+	30, // 73: dzeroth.communities.v1.CommunityService.ListCommunityMembers:output_type -> dzeroth.communities.v1.ListCommunityMembersResponse
+	32, // 74: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:output_type -> dzeroth.communities.v1.SearchCommunityMembersResponse
+	34, // 75: dzeroth.communities.v1.CommunityService.HideCommunityPost:output_type -> dzeroth.communities.v1.HideCommunityPostResponse
+	36, // 76: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:output_type -> dzeroth.communities.v1.RestoreCommunityPostResponse
+	38, // 77: dzeroth.communities.v1.CommunityService.SetMemberRole:output_type -> dzeroth.communities.v1.SetMemberRoleResponse
+	40, // 78: dzeroth.communities.v1.CommunityService.ListModerationLog:output_type -> dzeroth.communities.v1.ListModerationLogResponse
+	43, // 79: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:output_type -> dzeroth.communities.v1.ListHiddenCommunityPostsResponse
+	50, // 80: dzeroth.communities.v1.CommunityService.SetCommunityPin:output_type -> dzeroth.communities.v1.SetCommunityPinResponse
+	46, // 81: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:output_type -> dzeroth.communities.v1.ListPendingCommunityPostsResponse
+	48, // 82: dzeroth.communities.v1.CommunityService.DecideCommunityPost:output_type -> dzeroth.communities.v1.DecideCommunityPostResponse
+	66, // [66:83] is the sub-list for method output_type
+	49, // [49:66] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_communities_v1_communities_proto_init() }
@@ -3869,14 +3981,14 @@ func file_dzeroth_communities_v1_communities_proto_init() {
 	if File_dzeroth_communities_v1_communities_proto != nil {
 		return
 	}
-	file_dzeroth_communities_v1_communities_proto_msgTypes[7].OneofWrappers = []any{}
+	file_dzeroth_communities_v1_communities_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_communities_v1_communities_proto_rawDesc), len(file_dzeroth_communities_v1_communities_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   41,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

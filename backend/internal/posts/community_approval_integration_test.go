@@ -167,6 +167,16 @@ func TestPostApproval_HoldListApproveDecline(t *testing.T) {
 	if len(feed) != 2 {
 		t.Fatalf("feed after approval = %d posts, want 2", len(feed))
 	}
+	// What is new since a post counts the feed's posts above it: not that one, not the declined one, and no more than asked for.
+	repo := NewFirestoreRepo(client)
+	for _, tt := range []struct {
+		after       string
+		limit, want int
+	}{{zeroPostID, 100, 2}, {feed[1].ID, 100, 1}, {feed[0].ID, 100, 0}, {zeroPostID, 1, 1}} {
+		if n, err := repo.CountCommunityPostsAfter(ctx, approvalCID, tt.after, tt.limit); err != nil || n != tt.want {
+			t.Errorf("new since %s, at most %d = %d, %v; want %d", tt.after, tt.limit, n, err, tt.want)
+		}
+	}
 	logPage, err := svc.ListModerationLog(ctx, "uid-owner", communities.LogInput{CommunityID: approvalCID})
 	if err != nil || len(logPage.Items) != 2 || logPage.Items[0].Entry.Action != communities.ActionDeclinePost ||
 		logPage.Items[1].Entry.Action != communities.ActionApprovePost {

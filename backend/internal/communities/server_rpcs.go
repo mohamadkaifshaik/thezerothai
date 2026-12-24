@@ -114,6 +114,8 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
 		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL, PinnedPostIds: slices.Clone(c.PinnedPostIDs),
 		PendingRequestCount: pendingFor(v), PostApproval: postApprovalToProto(c.PostApproval),
+		NewPostCount:  int32(min(v.Activity.NewPosts, NewPostsMax)),       //nolint:gosec // bounded
+		PlansThisWeek: int32(min(v.Activity.PlansThisWeek, PlansWeekMax)), //nolint:gosec // bounded
 	}
 }
 
@@ -243,6 +245,13 @@ func (s *Server) ListMyCommunities(ctx context.Context, req *connect.Request[com
 	l, err := s.svc.ListMyCommunities(ctx, uid, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
+	}
+	if req.Msg.GetIncludeActivity() {
+		seen := make(map[string]string, len(l.Items))
+		for _, e := range req.Msg.GetSeen() {
+			seen[e.GetCommunityId()] = e.GetPostId()
+		}
+		s.svc.WithActivity(ctx, uid, l.Items, seen)
 	}
 	out := &communitiesv1.ListMyCommunitiesResponse{CanCreate: l.CanCreate, Communities: make([]*communitiesv1.Community, len(l.Items))}
 	for i, v := range l.Items {
