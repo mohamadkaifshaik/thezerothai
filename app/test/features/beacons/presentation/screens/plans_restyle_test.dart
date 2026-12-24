@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
-import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_preview.dart'
     show kPlanPreviewTitle;
@@ -435,7 +434,7 @@ void main() {
         location: AppRouter.planPeoplePath(kBeaconIdA),
         width: 360,
       );
-      await tester.tap(find.textContaining('Requests ·'));
+      await tester.tap(find.textContaining('Requests, '));
       await tester.pumpAndSettle();
       final decline = find.widgetWithText(AppPillButton, 'Decline');
       final accept = find.widgetWithText(AppPillButton, 'Accept');

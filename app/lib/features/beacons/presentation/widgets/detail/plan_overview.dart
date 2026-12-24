@@ -5,25 +5,16 @@ import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../../../../shared/widgets/primitives/display/app_facepile.dart'
-    show AppFacepileItem;
 import '../../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../../shared/widgets/user/verified_badge.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../beacon_icons.dart';
-import '../../beacon_people_screen.dart' show kPeopleListNote;
 import '../cards/plan_card_frame.dart';
 import '../form/plan_form.dart' show planLengthText;
 import '../shared/area_label.dart';
 import '../shared/beacon_status_pill.dart';
-
-/// The organiser as the page names them.
-String planOrganiserName(pb.Beacon beacon) =>
-    beacon.organiser.displayName.isEmpty
-    ? '@${beacon.organiser.handle}'
-    : beacon.organiser.displayName;
+import 'plan_seats_card.dart';
 
 /// The drawing of the plan's activity, [height] tall.
 class PlanCover extends StatelessWidget {
@@ -137,12 +128,18 @@ class PlanOverview extends StatelessWidget {
           ),
         ],
         const SizedBox(height: _gap),
-        _Seats(
+        PlanSeatsCard(
           beacon: beacon,
           faces: faces,
-          size: phone ? 38 : 44,
           onTap: onPeople,
-          private: goingPrivate,
+          lines: [
+            if (faces.isNotEmpty)
+              goingSentence(
+                faces.map(participantName).toList(),
+                beacon.acceptedCount,
+              ),
+            if (goingPrivate) kPeopleListNote,
+          ],
         ),
         if (showOrganiser) ...[
           const SizedBox(height: _gap),
@@ -159,106 +156,6 @@ class PlanOverview extends StatelessWidget {
   }
 
   static const double _gap = 18;
-}
-
-/// The seats, the largest thing after the title, and how many are left.
-class _Seats extends StatelessWidget {
-  const _Seats({
-    required this.beacon,
-    required this.faces,
-    required this.size,
-    required this.onTap,
-    required this.private,
-  });
-
-  final pb.Beacon beacon;
-  final List<pb.Participant> faces;
-  final double size;
-  final VoidCallback? onTap;
-  final bool private;
-
-  static String _name(pb.Participant p) =>
-      p.user.displayName.isEmpty ? '@${p.user.handle}' : p.user.displayName;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // The organiser's seat is not one of the plan's open spots.
-    final total = beacon.openSpots + 1;
-    final left = planSpotsText(beacon);
-    final going = faces.isEmpty
-        ? null
-        : goingSentence(faces.map(_name).toList(), beacon.acceptedCount);
-    final muted = AppTextStyles.dzMeta(theme);
-    return Semantics(
-      key: const ValueKey('plan-people-card'),
-      container: true,
-      button: onTap != null,
-      label: [
-        '$left of $total',
-        ?going,
-        if (private) kPeopleListNote,
-      ].join('. '),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: PlanCardFrame(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppSeats(
-                      total: total,
-                      taken: beacon.acceptedCount + 1,
-                      size: size,
-                      faces: [
-                        AppFacepileItem(
-                          url: beacon.organiser.avatarUrl,
-                          name: planOrganiserName(beacon),
-                        ),
-                        for (final p in faces)
-                          AppFacepileItem(
-                            url: p.user.avatarUrl,
-                            name: _name(p),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text.rich(
-                      TextSpan(
-                        text: left,
-                        children: [
-                          TextSpan(
-                            text: ' of $total',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w400,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      style: AppTextStyles.dzCardTitle(theme),
-                    ),
-                    if (going != null) Text(going, style: muted),
-                    if (private) Text(kPeopleListNote, style: muted),
-                  ],
-                ),
-              ),
-              if (onTap != null)
-                Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Organiser extends StatelessWidget {

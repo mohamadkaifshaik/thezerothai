@@ -8,7 +8,7 @@ import '../../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../../support/rigs/theme_harness.dart';
 
 /// The tick after a participant's name (R12 rows: the plan's people, the
-/// organiser's requests and the phone roster): person for
+/// organiser's requests): person for
 /// `subscriptionVerified`, brand for `verified` (brand wins), spoken once in
 /// the row's label.
 void main() {
@@ -26,7 +26,7 @@ void main() {
 
   Future<void> pumpRow(
     WidgetTester tester,
-    ParticipantRow row, {
+    Widget row, {
     MatrixEnv env = const MatrixEnv(
       brightness: Brightness.light,
       size: Size(360, 800),
@@ -79,7 +79,7 @@ void main() {
       'A very long display name that would fill the whole row and then some '
       'more, long enough to wrap twice';
 
-  for (final (variant, build) in <(String, ParticipantRow Function())>[
+  for (final (variant, build) in <(String, Widget Function())>[
     (
       'list row',
       () => ParticipantRow(
@@ -89,18 +89,10 @@ void main() {
       ),
     ),
     (
-      'phone request',
-      () => ParticipantRow(
+      'request card',
+      () => PlanRequestCard(
         participant: ticked(subscriber: true, name: long),
-        phoneRequest: true,
-        onTap: () {},
-      ),
-    ),
-    (
-      'phone roster',
-      () => ParticipantRow(
-        participant: ticked(subscriber: true, name: long),
-        rosterRole: 'Going',
+        actions: const SizedBox(height: 48),
         onTap: () {},
       ),
     ),

@@ -33,6 +33,7 @@ void main() {
     bool near = false,
     bool forms = false,
     bool walk = false,
+    bool asked = false,
   }) async {
     final rig = PlansTabletRig()..clock = () => DateTime(2099, 6, 4, 11);
     var hour = 9;
@@ -121,6 +122,28 @@ void main() {
         note: 'I can bring a board game.',
       ),
     ];
+    if (asked) {
+      rig.server.public[0] = beaconView(
+        startAt: _start(10),
+        id: id,
+        title: 'Quiet study hour',
+        activity: BeaconActivity.BEACON_ACTIVITY_STUDY,
+        openSpots: 5,
+        accepted: 2,
+        canManage: true,
+      );
+      rig.server.requests[id]!.add(
+        participant(
+          userId: 'arjun',
+          handle: 'arjund',
+          name: 'Arjun Das',
+          state: ParticipantState.PARTICIPANT_STATE_REQUESTED,
+          note:
+              'I’m finishing a thesis chapter. Happy to sit quietly in a '
+              'corner.',
+        ),
+      );
+    }
     await rig.pump(
       tester,
       location: location,
@@ -133,7 +156,9 @@ void main() {
       flags: walk
           ? {...kPlansTabletFlags, kFeatureLocation, kFeatureMessaging}
           : kPlansTabletFlags,
-      shareLinks: walk ? const ShareLinks(origin: 'https://example.com') : null,
+      shareLinks: walk || asked
+          ? const ShareLinks(origin: 'https://example.com')
+          : null,
     );
   }
 
@@ -169,8 +194,8 @@ void main() {
   );
   pictureScreen(
     'plan_people',
-    (tester, look) =>
-        open(tester, look, location: '$plan/people', organiser: true),
+    (tester, look) => open(tester, look, location: '$plan/people', asked: true),
+    looks: [...kScreenLooks, kPhoneLargeText],
   );
   pictureScreen('plan_discard', (tester, look) async {
     await open(tester, look);
