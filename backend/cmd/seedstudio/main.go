@@ -21,6 +21,7 @@ import (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:4100", "loopback listen address")
 	dataDir := flag.String("data-dir", "", "local vault & queue directory (defaults to ../.seedstudio)")
+	secretStoreMode := flag.String("secret-store", "os", "secret backend: os (OS keychain, default) or memory (ephemeral RAM only, for headless CI/emulator tests)")
 	flag.Parse()
 
 	if !isLoopbackAddr(*addr) {
@@ -37,7 +38,18 @@ func main() {
 		}
 	}
 
-	vault, err := OpenVault(dir)
+	var secrets SecretStore
+	switch *secretStoreMode {
+	case "os":
+		secrets = NewOSKeyringStore()
+	case "memory":
+		log.Println("WARNING: using ephemeral in-memory secret store; secrets will not persist across restarts")
+		secrets = NewMemorySecretStore()
+	default:
+		log.Fatalf("unknown -secret-store %q (want os or memory)", *secretStoreMode)
+	}
+
+	vault, err := OpenVaultWithSecrets(dir, secrets)
 	if err != nil {
 		log.Fatalf("open vault: %v", err)
 	}
@@ -72,8 +84,8 @@ func main() {
 		_ = httpSrv.Shutdown(shutCtx)
 	}()
 
-	fmt.Printf("Dzeroth Seed Studio running at http://%s\n", *addr)
-	fmt.Printf("Local state directory: %s (git-ignored)\n", dir)
+	fmt.Printf("Dzeroth Seed Studio running at http://%s/#token=%s\n", *addr, srv.SessionToken())
+	fmt.Printf("Local state directory: %s (git-ignored; passwords & App Check debug tokens stored in OS keychain)\n", dir)
 	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("server error: %v", err)
 	}

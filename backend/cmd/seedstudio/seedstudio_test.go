@@ -172,6 +172,7 @@ func TestVaultAllowlistAndProdGate(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/compose/post", strings.NewReader(`{"accountKey":"acc01","text":"hi"}`))
 	req.Host = "127.0.0.1:4100"
+	req.Header.Set(sessionTokenHeader, srv.SessionToken())
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -192,10 +193,12 @@ func TestLocalOnlyRejectsOtherHostsAndCrossSiteWrites(t *testing.T) {
 	auth := NewAuthManager(v)
 	srv := NewServer(v, auth, q, NewRunner(v, auth, q))
 	h := srv.Handler()
+	tok := srv.SessionToken()
 
 	for _, host := range []string{"127.0.0.1:4100", "localhost:4100", "[::1]:4100", "localhost"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/state", nil)
 		req.Host = host
+		req.Header.Set(sessionTokenHeader, tok)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -207,6 +210,7 @@ func TestLocalOnlyRejectsOtherHostsAndCrossSiteWrites(t *testing.T) {
 	for _, host := range []string{"attacker.example:4100", "attacker.example", "10.0.0.5:4100"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/state", nil)
 		req.Host = host
+		req.Header.Set(sessionTokenHeader, tok)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
@@ -220,6 +224,7 @@ func TestLocalOnlyRejectsOtherHostsAndCrossSiteWrites(t *testing.T) {
 	req.Header.Set("Content-Type", "text/plain")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	req.Header.Set("Origin", "https://attacker.example")
+	req.Header.Set(sessionTokenHeader, tok)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -235,6 +240,7 @@ func TestLocalOnlyRejectsOtherHostsAndCrossSiteWrites(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.Header.Set("Origin", "http://127.0.0.1:4100")
+	req.Header.Set(sessionTokenHeader, tok)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

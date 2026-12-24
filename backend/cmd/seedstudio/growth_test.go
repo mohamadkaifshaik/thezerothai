@@ -14,6 +14,9 @@ func getJSON(t *testing.T, h http.Handler, path string) *httptest.ResponseRecord
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.Host = "127.0.0.1:4100"
+	if ah, ok := h.(authedHandler); ok {
+		req.Header.Set(sessionTokenHeader, ah.token)
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec

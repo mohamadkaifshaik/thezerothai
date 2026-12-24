@@ -41,8 +41,12 @@ func (a *AuthManager) SetPassword(ctx context.Context, prof EnvProfile, accountK
 }
 
 // handleSignInDetails is POST /api/accounts/signin {"accountKey"}: the account's email and password in the active
-// environment. A POST, so the cross-site protection covers it; never logged.
+// environment. Behind the prod lock when prod is active; never logged.
 func (s *Server) handleSignInDetails(w http.ResponseWriter, r *http.Request) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
+		return
+	}
 	var body struct {
 		AccountKey string `json:"accountKey"`
 	}
@@ -50,10 +54,9 @@ func (s *Server) handleSignInDetails(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	env := s.vault.ActiveEnv()
-	acc, ok := s.vault.GetAccount(env, body.AccountKey)
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("account %q not found in %s", body.AccountKey, env)})
+	acc, found := s.vault.GetAccount(prof.Name, body.AccountKey)
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("account %q not found in %s", body.AccountKey, prof.Name)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"accountKey": acc.AccountKey, "email": acc.Email, "password": acc.Password})

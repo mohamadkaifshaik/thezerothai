@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +26,17 @@ import (
 //go:embed web/*
 var webAssets embed.FS
 
+// sessionTokenHeader carries the per-run bearer token printed once in the launch URL fragment.
+const sessionTokenHeader = "X-SeedStudio-Token" //nolint:gosec // G101: HTTP header name, not a credential
+
+func generateSessionToken() string {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		panic(fmt.Sprintf("seedstudio: generate session token: %v", err))
+	}
+	return base64.RawURLEncoding.EncodeToString(buf)
+}
+
 // keyedLock serializes concurrent requests sharing one (env, kind, clientId) key.
 type keyedLock struct {
 	mu   sync.Mutex
@@ -31,10 +45,11 @@ type keyedLock struct {
 
 // Server hosts the local-only Admin Dashboard API and embedded web UI.
 type Server struct {
-	vault  *Vault
-	auth   *AuthManager
-	queue  *DripQueue
-	runner *Runner
+	vault        *Vault
+	auth         *AuthManager
+	queue        *DripQueue
+	runner       *Runner
+	sessionToken string
 
 	mu            sync.RWMutex
 	prodConfirmed string // project ID typed by founder to unlock prod writes
@@ -53,8 +68,14 @@ func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner
 		auth:         auth,
 		queue:        queue,
 		runner:       runner,
+		sessionToken: generateSessionToken(),
 		composeLocks: map[string]*keyedLock{},
 	}
+}
+
+// SessionToken returns the random per-run token required in X-SeedStudio-Token on every /api/* call.
+func (s *Server) SessionToken() string {
+	return s.sessionToken
 }
 
 // lockCompose serializes concurrent in-flight Quick Composer requests sharing the same (env, kind, clientId)
@@ -127,7 +148,24 @@ func (s *Server) Handler() http.Handler {
 
 	sub, _ := fs.Sub(webAssets, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
-	return localOnly(mux)
+	return localOnly(s.requireSessionToken(mux))
+}
+
+// requireSessionToken enforces the per-run session token on every /api/* endpoint using constant-time comparison.
+// Static UI assets (/, /app.js, /styles.css) stay open so the browser can load the page and read #token=... from the launch URL.
+func (s *Server) requireSessionToken(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			got := r.Header.Get(sessionTokenHeader)
+			if len(s.sessionToken) == 0 || subtle.ConstantTimeCompare([]byte(got), []byte(s.sessionToken)) != 1 {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{
+					"error": "Missing or invalid session token. Open Seed Studio via the launch URL printed in your terminal.",
+				})
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // localOnly guards the dashboard against other websites open in the founder's browser. Binding to 127.0.0.1
@@ -189,6 +227,19 @@ func (s *Server) prodUnlocked(prof EnvProfile) bool {
 	return prof.ProjectID != "" && s.prodConfirmed == prof.ProjectID
 }
 
+// publicEnvProfile is the redacted shape returned by GET /api/state (never includes WebAPIKey or AppCheckDebugToken).
+type publicEnvProfile struct {
+	Name                  EnvName `json:"name"`
+	APIURL                string  `json:"apiUrl"`
+	ProjectID             string  `json:"projectId"`
+	HasWebAPIKey          bool    `json:"hasWebApiKey"`
+	AppCheckAppID         string  `json:"appCheckAppId,omitempty"`
+	HasAppCheckDebugToken bool    `json:"hasAppCheckDebugToken"`
+	AuthEmulatorURL       string  `json:"authEmulatorUrl,omitempty"`
+	ClientHeader          string  `json:"clientHeader"`
+	PaceMillis            int     `json:"paceMillis"`
+}
+
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	active, profiles, mediaRoot := s.vault.Profiles()
 	paused, items := s.queue.Snapshot(active)
@@ -196,6 +247,21 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	hasWB := s.lastWorkbook != nil
 	s.mu.RUnlock()
+
+	publicProfiles := make(map[EnvName]publicEnvProfile, len(profiles))
+	for name, p := range profiles {
+		publicProfiles[name] = publicEnvProfile{
+			Name:                  p.Name,
+			APIURL:                p.APIURL,
+			ProjectID:             p.ProjectID,
+			HasWebAPIKey:          strings.TrimSpace(p.WebAPIKey) != "",
+			AppCheckAppID:         p.AppCheckAppID,
+			HasAppCheckDebugToken: strings.TrimSpace(p.AppCheckDebugToken) != "",
+			AuthEmulatorURL:       p.AuthEmulatorURL,
+			ClientHeader:          p.ClientHeader,
+			PaceMillis:            p.PaceMillis,
+		}
+	}
 
 	pendingCount := 0
 	for _, it := range items {
@@ -205,7 +271,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"activeEnv":     active,
-		"profiles":      profiles,
+		"profiles":      publicProfiles,
 		"mediaRootDir":  mediaRoot,
 		"prodUnlocked":  prodOK,
 		"stats":         s.vault.Stats(active),
@@ -216,17 +282,45 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// setEnvProfileInput accepts optional secret values from POST /api/env (unlike EnvProfile, whose secret fields are json:"-").
+type setEnvProfileInput struct {
+	Name               EnvName `json:"name"`
+	APIURL             string  `json:"apiUrl"`
+	ProjectID          string  `json:"projectId"`
+	WebAPIKey          string  `json:"webApiKey"`
+	AppCheckAppID      string  `json:"appCheckAppId"`
+	AppCheckDebugToken string  `json:"appCheckDebugToken"`
+	AuthEmulatorURL    string  `json:"authEmulatorUrl"`
+	ClientHeader       string  `json:"clientHeader"`
+	PaceMillis         int     `json:"paceMillis"`
+}
+
 func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ActiveEnv    EnvName     `json:"activeEnv"`
-		Profile      *EnvProfile `json:"profile"`
-		MediaRootDir string      `json:"mediaRootDir"`
+		ActiveEnv    EnvName             `json:"activeEnv"`
+		Profile      *setEnvProfileInput `json:"profile"`
+		MediaRootDir string              `json:"mediaRootDir"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	if err := s.vault.SetEnv(body.ActiveEnv, body.Profile, body.MediaRootDir); err != nil {
+	var prof *EnvProfile
+	if body.Profile != nil {
+		p := EnvProfile{
+			Name:               body.Profile.Name,
+			APIURL:             body.Profile.APIURL,
+			ProjectID:          body.Profile.ProjectID,
+			WebAPIKey:          body.Profile.WebAPIKey,
+			AppCheckAppID:      body.Profile.AppCheckAppID,
+			AppCheckDebugToken: body.Profile.AppCheckDebugToken,
+			AuthEmulatorURL:    body.Profile.AuthEmulatorURL,
+			ClientHeader:       body.Profile.ClientHeader,
+			PaceMillis:         body.Profile.PaceMillis,
+		}
+		prof = &p
+	}
+	if err := s.vault.SetEnv(body.ActiveEnv, prof, body.MediaRootDir); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}

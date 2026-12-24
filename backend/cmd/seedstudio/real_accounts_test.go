@@ -84,7 +84,7 @@ func newServerWithVault(t *testing.T, v *Vault) (*Server, http.Handler) {
 	}
 	auth := NewAuthManager(v)
 	srv := NewServer(v, auth, q, NewRunner(v, auth, q))
-	return srv, srv.Handler()
+	return srv, authedHandler{Handler: srv.Handler(), token: srv.SessionToken()}
 }
 
 func TestSignInDetailsReturnsTheVaultCredentials(t *testing.T) {
