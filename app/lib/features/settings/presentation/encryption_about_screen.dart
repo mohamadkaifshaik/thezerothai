@@ -6,9 +6,8 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
-import '../../../shared/widgets/primitives/layout/app_section_header.dart';
-import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/widgets/claim_headline.dart';
 import 'settings_up.dart';
@@ -56,27 +55,25 @@ class EncryptionAboutScreen extends StatelessWidget {
             ),
             child: ClaimVisibilityBuilder(
               platform: platform,
-              builder: (context, visible) {
-                final signOut = claimFlagsOf(context).features
-                    .contains(kFeatureDeviceSignOut);
-                return ListView(
-                  padding:
-                      const EdgeInsets.only(
-                        top: AppSpacing.md,
-                        bottom: AppSpacing.lg,
-                      ) +
-                      shellBottomInsets(context),
-                  children: visible
-                      ? _claimPage(context, signOut: signOut)
-                      : [
-                          const AppSectionHeader(title: kDevicesAboutHeader),
-                          _group(context, [
-                            for (final line in encryptionHelpLines(web: web))
-                              _line(context, line),
-                          ]),
-                        ],
-                );
-              },
+              builder: (context, visible) => ListView(
+                padding:
+                    const EdgeInsets.all(AppSpacing.md) +
+                    shellBottomInsets(context),
+                children: visible
+                    ? _claimPage(
+                        context,
+                        signOut: claimFlagsOf(context).features
+                            .contains(kFeatureDeviceSignOut),
+                      )
+                    : [
+                        const _Title(kEncryptionHowItWorksLabel),
+                        const SizedBox(height: AppSpacing.sm),
+                        for (final (i, line) in encryptionHelpLines(
+                          web: web,
+                        ).indexed)
+                          _Fact(Icons.info_outline, body: line, first: i == 0),
+                      ],
+              ),
             ),
           ),
         ),
@@ -86,90 +83,146 @@ class EncryptionAboutScreen extends StatelessWidget {
 
   List<Widget> _claimPage(BuildContext context, {required bool signOut}) {
     final theme = Theme.of(context);
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: theme.textTheme.titleMedium),
+      ),
+    );
     return [
       // The page header. Its headline has no "What this covers" link: this
-      // page IS what that link opens, and its "What this covers" section
-      // follows right below (fix round 1, code review m3).
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          0,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(kClaimHeadline, style: theme.textTheme.titleLarge),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(kClaimAboutLead, style: theme.textTheme.bodyMedium),
-          ],
+      // page IS what that link opens (fix round 1, code review m3).
+      const _Title(kClaimHeadline),
+      const SizedBox(height: AppSpacing.sm),
+      Text(
+        kClaimAboutLead,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: context.appColors.text2,
         ),
       ),
-      const AppSectionHeader(title: kClaimCoversHeader),
-      _group(context, [
-        for (final item in kClaimCoversItems) _line(context, item),
-      ]),
-      const AppSectionHeader(title: kClaimNotCoveredHeader),
-      _group(context, [
-        for (final item in kClaimNotCoveredItems) _item(context, item),
-        // With device_sign_out off no stolen-device wording at all (§5.2,
-        // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
-        if (signOut)
-          _item(context, (
-            title: kClaimLostDeviceItemTitle,
-            body: kClaimLostDeviceItemBody,
-          ))
-        else
-          _line(context, '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote'),
-        for (final item in kClaimNotCoveredItemsAfter) _item(context, item),
-      ]),
+      const SizedBox(height: AppSpacing.sm),
+      for (final item in kClaimCoversItems)
+        _Fact(
+          Icons.lock_outline,
+          title: kClaimCoversHeader,
+          body: item,
+          first: true,
+        ),
+      section(kClaimNotCoveredHeader),
+      for (final (i, item) in kClaimNotCoveredItems.indexed)
+        _Fact(
+          _icons[item.title] ?? Icons.info_outline,
+          title: item.title,
+          body: item.body,
+          first: i == 0,
+        ),
+      // With device_sign_out off no stolen-device wording at all (§5.2,
+      // fix round 1 B1): the §5.3 sentence and kRemovalsNote, untitled.
+      if (signOut)
+        const _Fact(
+          Icons.phonelink_erase_outlined,
+          title: kClaimLostDeviceItemTitle,
+          body: kClaimLostDeviceItemBody,
+        )
+      else
+        const _Fact(
+          Icons.phonelink_erase_outlined,
+          body: '$kClaimLostDeviceItemBodyNoSignOut $kRemovalsNote',
+        ),
+      for (final item in kClaimNotCoveredItemsAfter)
+        _Fact(
+          _icons[item.title] ?? Icons.info_outline,
+          title: item.title,
+          body: item.body,
+        ),
       if (signOut) ...[
-        const AppSectionHeader(title: kClaimLostDeviceHeader),
-        _group(context, [_line(context, kClaimLostDeviceBody)]),
+        section(kClaimLostDeviceHeader),
+        const SizedBox(height: AppSpacing.sm),
+        Text(kClaimLostDeviceBody, style: theme.textTheme.bodyMedium),
       ],
       if (web)
-        _group(context, [
-          _line(context, kEncryptionHelpWeb),
-          _line(context, kWebStorageNote),
-        ]),
+        for (final line in const [kEncryptionHelpWeb, kWebStorageNote])
+          _Fact(Icons.language, body: line),
     ];
   }
 
-  Widget _group(BuildContext context, List<Widget> rows) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-    child: SettingsGroup(rows: rows),
-  );
+  /// The picture of each fact, by its title.
+  static const _icons = {
+    'Who you message and when.': Icons.visibility_outlined,
+    'Which post you share.': Icons.article_outlined,
+    'Notifications.': Icons.notifications_outlined,
+    'Reports.': Icons.flag_outlined,
+    'The web.': Icons.language,
+    'The iPhone and iPad app.': Icons.smartphone_outlined,
+    'Your devices.': Icons.devices_other_outlined,
+    "Checking who you're talking to.": Icons.verified_user_outlined,
+    'Delivery.': Icons.send_outlined,
+  };
+}
 
-  Widget _line(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
-    ),
-    child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-  );
+class _Title extends StatelessWidget {
+  const _Title(this.text);
 
-  Widget _item(BuildContext context, ClaimItem item) {
-    final style = Theme.of(context).textTheme.bodyMedium;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(text, style: Theme.of(context).textTheme.headlineMedium),
+  );
+}
+
+/// One fact: its picture, a [title] and what it means; a line over every one
+/// but the [first].
+class _Fact extends StatelessWidget {
+  const _Fact(this.icon, {this.title, required this.body, this.first = false});
+
+  final IconData icon;
+  final String? title;
+  final String body;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: first
+            ? null
+            : Border(top: BorderSide(color: context.appColors.hairline)),
       ),
-      child: Text.rich(
-        TextSpan(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
           children: [
-            TextSpan(
-              text: item.title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            AppTileIcon(icon: icon, size: 40),
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (title case final title?)
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    Text(
+                      body,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            TextSpan(text: ' ${item.body}'),
           ],
         ),
-        style: style,
       ),
     );
   }

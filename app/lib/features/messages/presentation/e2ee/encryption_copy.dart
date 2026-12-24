@@ -113,15 +113,12 @@ List<String> encryptionHelpLines({required bool web}) => [
 //
 // Owner-approved 2026-11-30 (Plan 6 §4.2). Shown only while `claimVisible`
 // holds (`claim_live` and `e2ee_required` in enabled_features, a capable
-// build, a vault that opens); the headline is never drawn without
-// [kClaimCoversLink] beside it. The words of §4.5 must never appear in lib/
+// build, a vault that opens); the headline is only drawn over what the claim
+// covers (the About page). The words of §4.5 must never appear in lib/
 // (test/guards/claim_copy_guard_test.dart).
 
-/// The headline (Messages inbox and Settings > Encrypted messages > About).
+/// The headline of the About page.
 const kClaimHeadline = 'We cannot read your messages.';
-
-/// The link that always sits next to [kClaimHeadline]; opens the About page.
-const kClaimCoversLink = 'What this covers';
 
 /// Title of the About page.
 const kClaimAboutTitle = 'About encrypted messages';
@@ -701,17 +698,29 @@ const kEncryptionSettingsUnavailableTitle =
 const kEncryptionSettingsUnavailableBody =
     'There is nothing to manage here right now.';
 
-/// Section header.
-const kDevicesThisHeader = 'This device';
+/// The page's card while everything works. The first two only while
+/// `claimVisible` holds; [n] is null while the devices are not known.
+const kEncryptionLockedTitle = 'Your messages are locked to your devices';
+String encryptionLockedBody(int? n) => switch (n) {
+  1 => 'Only this device can read them. Not even DZEROTH can.',
+  final n? => 'Only the $n devices below can read them. Not even DZEROTH can.',
+  null => 'Only the devices below can read them. Not even DZEROTH can.',
+};
+const kEncryptionManageTitle = 'Manage your encrypted messages';
+const kEncryptionManageBody =
+    'See which devices are set up and learn how encrypted messages work.';
 
-/// Section header.
-const kDevicesOthersHeader = 'Your other devices';
+/// Section title.
+const kDevicesHeader = 'Your devices';
 
-/// Section header.
-const kDevicesAboutHeader = 'About';
-
-/// Row title of this device.
+/// Pill of this device.
 const kDeviceThisTitle = 'This device';
+
+/// Section title over the backup and the copy to another device.
+String deviceLostHeader(String device) => 'If you lose this $device';
+
+/// Copies the messages to another of the user's devices (the history sheet).
+const kCopyMessagesTitle = 'Copy messages to another device';
 
 /// This device has no registration.
 const kDeviceNotSetUp = 'Not set up';
@@ -741,12 +750,6 @@ const kDeviceNotJoinedPill = 'Not in your conversations yet';
 
 /// Row title of a device with no date.
 const kDeviceUnknownDate = 'Device with no date';
-
-/// Count of devices.
-String devicesCount(int n) => '$n of 5 devices';
-
-/// No other devices.
-const kDevicesNoOthers = 'No other devices';
 
 /// Loading.
 const kDevicesLoading = 'Loading your devices';
@@ -903,9 +906,6 @@ String deviceRemovedText({bool? otherSessionsEnded}) =>
       null => kDeviceRemovedText,
     };
 
-/// Device list footer.
-const kDevicesUnrecognisedFooter = "Don't recognise a device? Remove it.";
-
 /// Conversations still to update.
 String removalsPendingText(int n) => n == 1
     ? '1 conversation still to update'
@@ -922,35 +922,39 @@ const kRemovalsNote =
 // ---------------------------------------------------------------------------------------------------------------
 
 /// Screen title.
-const kResetTitle = 'Reset encrypted messages';
+const kResetTitle = 'Reset encryption';
 
-/// Lead.
+/// Lead: who should do this.
 const kResetLead =
-    'This deletes the encrypted messages and keys stored on this device. It '
-    'cannot be undone.';
+    "Only do this if messages won't open and nothing else helped. If you only "
+    'lost a device, remove that device instead.';
 
-/// Point 1.
-const kResetPoint1 = 'Messages that are only on this device are gone for good.';
+/// What goes and what stays, as rows.
+const kResetLoseHeader = 'You lose';
+const kResetLoseMessages = 'The encrypted messages on this device';
+const kResetLoseMessagesNote = 'This cannot be undone';
+const kResetLosePlace = "This device's place in your chats";
+const kResetLosePlaceNote = 'It is added again as a new device';
+const kResetKeepHeader = 'You keep';
+const kResetKeepChats = 'Your chats and groups';
+const kResetKeepChatsNote = 'New messages work once this device is added';
+const kResetKeepDevices = 'Messages on your other devices';
+const kResetKeepBackup = 'Your message backup';
+const kResetKeepBackupNote = 'Restore it later with your recovery code';
 
-/// Point 2.
-const kResetPoint2 = 'Your other devices keep their messages.';
+/// What others see (the line of a changed device).
+const kResetPeopleNote =
+    'People you chat with will see that your security code changed.';
 
-/// Point 3, only when the device may start again.
-const kResetPoint3 =
-    'This device is then set up as a new device and waits to be added to each '
-    'conversation.';
-
-/// Point 4.
-const kResetPoint4 =
-    "If this device can't reach the server, it may stay in your device list "
-    'until you remove it from another device.';
+/// Second action, while the messages on this device can still be read.
+const kResetBackUpFirst = 'Back up messages first';
 
 /// Warning when the device cannot start again (fixed, R15).
 const kResetNoRestartWarning =
     'You will not be able to use encrypted messages on this device afterwards';
 
 /// Action.
-const kResetAction = 'Reset encrypted messages';
+const kResetAction = 'Reset encryption';
 
 /// First confirmation, title.
 const kResetConfirmTitle = 'Delete encrypted messages on this device?';

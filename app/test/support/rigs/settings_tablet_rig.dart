@@ -24,7 +24,9 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
+import 'package:dzeroth/features/settings/presentation/encryption_about_screen.dart';
 import 'package:dzeroth/features/settings/presentation/encryption_settings_screen.dart';
+import 'package:dzeroth/features/settings/presentation/reset_encryption_screen.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
@@ -178,7 +180,8 @@ class SettingsTabletRig {
     LocationRepository? locationRepo,
     AccountRepository? accounts,
 
-    /// Real pages in place of [kStubLeaves], with what they read.
+    /// Real pages in place of [kStubLeaves] (or one with its own clock), with
+    /// what they read.
     Map<String, Widget> leaves = const {},
     List<RepositoryProvider<Object?>> providers = const [],
     identity.Profile? profile,
@@ -194,6 +197,9 @@ class SettingsTabletRig {
   }) async {
     UrlLauncherPlatform.instance = launcher;
     final onboarding = this.onboarding = _MockOnboardingBloc();
+    registerFallbackValue(OnboardingState());
+    when(() => onboarding.currentUid).thenReturn('u-alice');
+    when(() => onboarding.uidOf(any())).thenReturn('u-alice');
     whenListen(
       onboarding,
       const Stream<OnboardingState>.empty(),
@@ -337,7 +343,17 @@ class SettingsTabletRig {
             ),
             GoRoute(
               path: AppRouter.encryptionSettingsPath,
-              builder: (context, state) => const EncryptionSettingsScreen(),
+              builder: (context, state) =>
+                  leaves[AppRouter.encryptionSettingsPath] ??
+                  const EncryptionSettingsScreen(),
+            ),
+            GoRoute(
+              path: AppRouter.resetEncryptionPath,
+              builder: (context, state) => const ResetEncryptionScreen(),
+            ),
+            GoRoute(
+              path: AppRouter.encryptionAboutPath,
+              builder: (context, state) => const EncryptionAboutScreen(),
             ),
             GoRoute(
               path: AppRouter.dataUsagePath,

@@ -56,6 +56,17 @@ Finder _inDialog(String text) => find.descendant(
   matching: find.text(text),
 );
 
+/// An overlay (tooltips need one) with no Navigator over [child].
+class _OverlayOnly extends StatelessWidget {
+  const _OverlayOnly(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Overlay.wrap(child: Material(child: child));
+}
+
 void main() {
   late FakeEncryptionDevice device;
   late _MockVaultSession session;
@@ -133,7 +144,7 @@ void main() {
                     ],
                     child: const Directionality(
                       textDirection: TextDirection.ltr,
-                      child: Material(child: ResetEncryptionScreen()),
+                      child: _OverlayOnly(ResetEncryptionScreen()),
                     ),
                   ),
                 ),
@@ -208,7 +219,6 @@ void main() {
 
   group('nothing to reset', () {
     for (final (name, setUpDevice) in <(String, void Function())>[
-      ('none', () => device.vaultStatus.value = VaultStatus.ready),
       ('opening', () => device.vaultStatus.value = VaultStatus.opening),
       (
         'dormant',
@@ -247,20 +257,36 @@ void main() {
     });
   });
 
+  testWidgets('messages that will not open though nothing is wrong: the page '
+      'still resets, after its question', (tester) async {
+    device.vaultStatus.value = VaultStatus.ready;
+    await pump(tester);
+    expect(find.text(kResetNothingTitle), findsNothing);
+    await confirmFirst(tester);
+    verify(() => session.resetByUser()).called(1);
+  });
+
   group('content', () {
-    testWidgets(
-      'flag on: lead, three points plus the offline point, no warning block',
-      (tester) async {
-        await pump(tester);
-        expect(find.text(kResetLead), findsOneWidget);
-        expect(find.textContaining(kResetPoint1), findsOneWidget);
-        expect(find.textContaining(kResetPoint2), findsOneWidget);
-        expect(find.textContaining(kResetPoint3), findsOneWidget);
-        expect(find.textContaining(kResetPoint4), findsOneWidget);
-        expect(find.text(kResetNoRestartWarning), findsNothing);
-        expect(_action(), findsOneWidget);
-      },
-    );
+    testWidgets('flag on: what goes, what stays, what others see', (
+      tester,
+    ) async {
+      await pump(tester);
+      for (final text in [
+        kResetLead,
+        kResetLoseMessages,
+        kResetLosePlace,
+        kResetKeepChats,
+        kResetKeepDevices,
+        kResetPeopleNote,
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text(kResetNoRestartWarning), findsNothing);
+      // Without the feature nothing is said about a backup.
+      expect(find.text(kResetKeepBackup), findsNothing);
+      expect(find.text(kResetBackUpFirst), findsNothing);
+      expect(_action(), findsOneWidget);
+    });
 
     testWidgets('the no-restart warning is a live region', (tester) async {
       final handle = tester.ensureSemantics();
@@ -279,15 +305,16 @@ void main() {
 
     for (final flag in [E2eeFlag.off, E2eeFlag.unknown]) {
       testWidgets(
-        'flag ${flag.name}: the fixed warning is shown and the new-device point is not',
+        'flag ${flag.name}: the fixed warning is shown and nothing about starting again',
         (tester) async {
           device.flag = flag;
           await pump(tester);
           expect(find.text(kResetNoRestartWarning), findsOneWidget);
-          expect(find.textContaining(kResetPoint3), findsNothing);
-          expect(find.textContaining(kResetPoint1), findsOneWidget);
-          expect(find.textContaining(kResetPoint4), findsOneWidget);
-          expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+          expect(find.text(kResetLosePlace), findsNothing);
+          expect(find.text(kResetKeepChats), findsNothing);
+          expect(find.text(kResetPeopleNote), findsNothing);
+          expect(find.text(kResetLoseMessages), findsOneWidget);
+          expect(find.byIcon(Icons.warning_amber), findsOneWidget);
         },
       );
     }
@@ -388,8 +415,8 @@ void main() {
         await tester.tap(_inDialog(kResetConfirmLabel));
         await tester.pumpAndSettle();
         verifyNever(() => session.resetByUser());
-        expect(find.text(kResetNothingTitle), findsOneWidget);
-        expect(_action(), findsNothing);
+        // The page stays, for a person who still wants it: a new question.
+        expect(_action(), findsOneWidget);
       },
     );
 

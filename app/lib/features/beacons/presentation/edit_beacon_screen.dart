@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
@@ -534,7 +535,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       ],
       lead: [
         if (schedule && b.acceptedCount > 0)
-          PlanFormNotice(planEditNotice(b.acceptedCount)),
+          AppNote(planEditNotice(b.acceptedCount)),
       ],
       trail: [
         _ReadOnly(

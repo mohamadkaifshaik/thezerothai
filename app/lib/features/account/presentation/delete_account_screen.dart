@@ -18,6 +18,7 @@ import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_icon_disc.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
@@ -367,7 +368,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         if (billing)
           const AppFormInset(
             bottom: 18,
-            child: _Warning(kDeleteKeepsSubscriptionNote),
+            child: AppNote(
+              kDeleteKeepsSubscriptionNote,
+              tone: AppNoteTone.warning,
+            ),
           ),
         AppFormInset(
           child: Text(
@@ -564,38 +568,6 @@ class _Heading extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Something to do before it is too late, on amber.
-class _Warning extends StatelessWidget {
-  const _Warning(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final amber = context.appColors.warning;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.light
-            ? AppPalette.warningSurfaceLight
-            : amber.withValues(alpha: .14),
-        borderRadius: BorderRadius.circular(AppRadius.field),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Icon(Icons.warning_amber, size: AppIconSize.lg, color: amber),
-            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
-          ],
-        ),
-      ),
     );
   }
 }

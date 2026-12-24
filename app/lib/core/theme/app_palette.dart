@@ -180,9 +180,7 @@ abstract final class AppPalette {
 
   // Reference colors for the redesigned phone screens.
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
-  static const Color settingsSignOutBorder = Color(0xFFFECDD3);
   static const Color settingsSectionInk = Color(0xFF475569);
-  static const Color phoneNavSelection = Color(0xFF123B44);
 
   /// The unread dot on the navy phone bar.
   static const Color phoneNavDot = Color(0xFFF43F5E);

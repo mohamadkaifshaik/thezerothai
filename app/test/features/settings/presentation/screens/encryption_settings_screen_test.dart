@@ -6,10 +6,10 @@ import 'package:dzeroth/features/messages/domain/history/message_backup.dart';
 import 'package:dzeroth/features/messages/domain/history/message_history.dart';
 import 'package:dzeroth/features/messages/presentation/history/message_backup_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' show Backup;
-import 'package:dzeroth/features/messages/presentation/history/message_history_sheet.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/encryption_devices_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -39,7 +39,6 @@ import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
@@ -57,7 +56,7 @@ class _MockAuthRepository extends Mock implements AuthRepository {}
 // Relative to the real clock (the screen gets `now: () => _now`): no fixed date.
 final _now = DateTime.now().toUtc();
 DateTime _daysAgo(int n) => _now.subtract(Duration(days: n));
-String _date(DateTime t) => DateFormat.yMMMd().format(t.toLocal());
+String _date(DateTime t) => formatDayNear(t, _now);
 
 final _mine = OwnDevice(
   ref: 'ref-mine',
@@ -328,7 +327,7 @@ void main() {
         manageAccess();
         await pump(tester, flagOn: false);
         expect(find.text(kEncryptionSettingsUnavailableTitle), findsNothing);
-        expect(find.text(kDevicesOthersHeader), findsOneWidget);
+        expect(find.text(kDevicesHeader), findsOneWidget);
         expect(find.text(kSetUpAgainAction), findsNothing);
         await tester.tap(_removeButtons().first);
         await tester.pumpAndSettle();
@@ -354,33 +353,30 @@ void main() {
       tester,
     ) async {
       await pump(tester, withPort: false);
-      expect(find.text(kDevicesOthersHeader), findsNothing);
-      expect(find.text(kDevicesAboutHeader), findsOneWidget);
+      expect(find.text(kDevicesHeader), findsNothing);
+      expect(find.text(kClaimAboutTitle), findsOneWidget);
       expect(port.calls, isEmpty);
     });
   });
 
   group('device rows', () {
-    testWidgets(
-      'this device first, others oldest first, count "3 of 5 devices"',
-      (tester) async {
-        await pump(tester);
-        // The group header and the row title are the same words.
-        expect(find.text(kDeviceThisTitle), findsNWidgets(2));
-        expect(find.text(deviceAddedSubtitle(_date(_mine.addedAt!))), findsOne);
-        expect(find.text(devicesCount(3)), findsOneWidget);
-        final older = tester.getTopLeft(
-          find.text(deviceAddedTitle(_date(_older.addedAt!))),
-        );
-        final newer = tester.getTopLeft(
-          find.text(deviceAddedTitle(_date(_newer.addedAt!))),
-        );
-        final self = tester.getTopLeft(find.text(kDeviceThisTitle).last);
-        expect(self.dy, lessThan(older.dy));
-        expect(older.dy, lessThan(newer.dy));
-        expect(find.text('Last active 3 days ago'), findsOneWidget);
-      },
-    );
+    testWidgets('this device first, others oldest first', (tester) async {
+      await pump(tester);
+      // 900 dp wide: a tablet, marked as this one.
+      expect(find.text('This tablet'), findsOneWidget);
+      expect(find.text(kDeviceThisTitle), findsOneWidget);
+      expect(find.text(deviceAddedSubtitle(_date(_mine.addedAt!))), findsOne);
+      final older = tester.getTopLeft(
+        find.text(deviceAddedTitle(_date(_older.addedAt!))),
+      );
+      final newer = tester.getTopLeft(
+        find.text(deviceAddedTitle(_date(_newer.addedAt!))),
+      );
+      final self = tester.getTopLeft(find.text(kDeviceThisTitle).last);
+      expect(self.dy, lessThan(older.dy));
+      expect(older.dy, lessThan(newer.dy));
+      expect(find.text('Last active 3 days ago'), findsOneWidget);
+    });
 
     testWidgets('a held device says when it joins and offers Approve; '
         'Approve confirms, asks the port and says it worked', (tester) async {
@@ -595,7 +591,7 @@ void main() {
       port.setOwnDevices(OwnDeviceList(devices: [_mine]));
       await pump(tester);
       expect(_removeButtons(), findsNothing);
-      expect(find.text(kDevicesNoOthers), findsOneWidget);
+      expect(find.byType(OwnDeviceRow), findsOneWidget);
     });
 
     testWidgets('this device not in the directory nor in conversations', (
@@ -708,7 +704,6 @@ void main() {
     testWidgets('the dialog names the device and the sign-out; "Confirm '
         'it\'s you" comes before the removal is sent', (tester) async {
       await pump(tester, deviceSignOut: true, user: _googleUser);
-      expect(find.text(kDevicesUnrecognisedFooter), findsOneWidget);
       await tester.tap(_removeButtons().first);
       await tester.pumpAndSettle();
       expect(
@@ -873,10 +868,9 @@ void main() {
       expect(find.text(kDeviceRemovedText), findsOneWidget);
     });
 
-    testWidgets('device_sign_out off: the old dialog text and no footer, but '
+    testWidgets('device_sign_out off: the old dialog text, but '
         'still "Confirm it\'s you" before the removal is sent', (tester) async {
       await pump(tester, user: _googleUser);
-      expect(find.text(kDevicesUnrecognisedFooter), findsNothing);
       await tester.tap(_removeButtons().first);
       await tester.pumpAndSettle();
       expect(find.text(kDeviceRemoveTitle), findsOneWidget);
@@ -1300,8 +1294,7 @@ void main() {
         expect(find.text(kStatusTryAgain), findsOneWidget);
         // The port cannot say why, so never the offline note.
         expect(find.text(kDevicesOfflineNote), findsNothing);
-        expect(find.text(kDeviceThisTitle), findsNWidgets(2));
-        expect(find.textContaining('of 5 devices'), findsNothing);
+        expect(find.text(kDeviceThisTitle), findsOneWidget);
         // A device the directory could not confirm is not "unlisted".
         expect(find.text(kDeviceUnlistedPill), findsNothing);
         expect(find.text(kDeviceUnlistedNote), findsNothing);
@@ -1355,7 +1348,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.text(kDevicesOthersHeader), findsOneWidget);
+      expect(find.text(kDevicesHeader), findsOneWidget);
     });
   });
 
@@ -1380,7 +1373,7 @@ void main() {
         );
         await pump(tester);
         expect(find.text(kStatusDeviceLimitTitle), findsOneWidget);
-        expect(find.text(devicesCount(5)), findsOneWidget);
+        expect(find.byType(OwnDeviceRow), findsNWidgets(5));
         expect(_removeButtons(), findsNWidgets(4));
         await tester.tap(_removeButtons().first);
         await tester.pumpAndSettle();
@@ -1399,8 +1392,7 @@ void main() {
         expect(find.text(kSetUpAgainAction), findsOneWidget);
         expect(find.text(kStatusCheckAgain), findsOneWidget);
         expect(find.text(kSignOutVaultLabel), findsOneWidget);
-        expect(find.text(kDevicesThisHeader), findsNothing);
-        expect(find.text(kDevicesOthersHeader), findsNothing);
+        expect(find.text(kDevicesHeader), findsNothing);
         expect(port.calls, isNot(contains('ownDevices')));
       },
     );
@@ -1451,9 +1443,9 @@ void main() {
         expect(find.text(kStatusTryAgain), findsOneWidget);
         // Task 12: Reset opens the reset screen.
         expect(find.text(kStatusReset), findsOneWidget);
-        expect(find.text(kDevicesThisHeader), findsNothing);
+        expect(find.text(kDevicesHeader), findsNothing);
         expect(port.calls, isEmpty);
-        expect(find.text(kDevicesAboutHeader), findsOneWidget);
+        expect(find.text(kClaimAboutTitle), findsOneWidget);
       },
     );
 
@@ -1786,7 +1778,7 @@ void main() {
         await tester.tap(_removeButtons().last);
         await tester.pumpAndSettle();
         final cubit = BlocProvider.of<EncryptionDevicesCubit>(
-          tester.element(find.text(kDevicesOthersHeader)),
+          tester.element(find.text(kDevicesHeader)),
         );
         port.holdRemoveDevice = Completer<void>();
         unawaited(cubit.remove('ref-older', confirmItsYou: () async => true));
@@ -1841,11 +1833,11 @@ void main() {
       await pump(tester, settle: false);
       expect(find.byType(SettingsGroupPlaceholder), findsOneWidget);
       expect(find.bySemanticsLabel(kDevicesLoading), findsOneWidget);
-      expect(find.text(kDevicesOthersHeader), findsNothing);
+      expect(find.byType(OwnDeviceRow), findsNothing);
       port.holdOwnDevices!.complete();
       await tester.pumpAndSettle();
       expect(find.byType(SettingsGroupPlaceholder), findsNothing);
-      expect(find.text(kDevicesOthersHeader), findsOneWidget);
+      expect(find.text(kDevicesHeader), findsOneWidget);
       handle.dispose();
     });
   });
@@ -1861,46 +1853,107 @@ void main() {
     );
   }
 
-  testWidgets('the encrypted backup: with the flag, while the vault is '
-      'open', (tester) async {
-    final backup = _FakeBackup();
-    await pump(tester, backup: backup, backupOn: false);
-    expect(find.text(kBackupTitle), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await pump(tester, backup: backup);
-    await tester.tap(find.text(kBackupTitle));
-    await tester.pumpAndSettle();
-    expect(find.text(kBackupAbout), findsOneWidget);
+  group('if this device is lost', () {
+    testWidgets('the backup: with the flag, On or Off, and when the last one '
+        'was', (tester) async {
+      final backup = _FakeBackup();
+      await pump(tester, backup: backup, backupOn: false);
+      expect(find.text(kBackupTitle), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, backup: backup);
+      expect(find.text(deviceLostHeader('tablet')), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
+      // Turned on behind the row's back: said once its sheet is closed.
+      final at = _now.subtract(const Duration(days: 1));
+      backup.mine = BackupState(code: 'X', madeAt: at);
+      await tester.tap(find.text(kBackupTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('On'), findsOneWidget);
+      expect(find.text(lastBackupText(at, _now)), findsOneWidget);
+    });
+
+    testWidgets('a backup that cannot be read says neither On nor Off', (
+      tester,
+    ) async {
+      await pump(tester, backup: _FakeBackup()..broken = true);
+      expect(find.text(kBackupTitle), findsOneWidget);
+      expect(find.text('Off'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the copy: one row for each other device, named when there '
+        'are several; not for one that is held, and only with the flag', (
+      tester,
+    ) async {
+      final history = _FakeHistory();
+      await pump(tester, history: history, historyOn: false);
+      expect(find.text(kCopyMessagesTitle), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, history: history);
+      expect(find.text(kCopyMessagesTitle), findsNWidgets(2));
+      expect(
+        find.text(deviceAddedTitle(_date(_older.addedAt!))),
+        findsNWidgets(2),
+      );
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            _mine,
+            _older,
+            OwnDevice(
+              ref: 'held',
+              thisDevice: false,
+              addedAt: _now,
+              heldUntil: _now.add(const Duration(hours: 20)),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, history: history);
+      expect(find.text(kCopyMessagesTitle), findsOneWidget);
+      expect(
+        find.text(deviceAddedTitle(_date(_older.addedAt!))),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(kCopyMessagesTitle));
+      await tester.pumpAndSettle();
+      expect(history.asked, [_older.ref]);
+    });
+
+    testWidgets('neither: no such group', (tester) async {
+      await pump(tester);
+      expect(find.text(deviceLostHeader('tablet')), findsNothing);
+    });
   });
 
-  testWidgets('message history: for the other devices, not for one that is '
-      'held, and only with the flag', (tester) async {
-    final history = _FakeHistory();
-    await pump(tester, history: history, historyOn: false);
-    expect(find.text(kHistoryTitle), findsNothing);
-    await pump(tester, history: history);
-    expect(find.text(kHistoryTitle), findsNWidgets(2));
-    port.setOwnDevices(
-      OwnDeviceList(
-        devices: [
-          _mine,
-          _older,
-          OwnDevice(
-            ref: 'held',
-            thisDevice: false,
-            addedAt: _now,
-            heldUntil: _now.add(const Duration(hours: 20)),
+  for (final (row, path) in [
+    (kClaimAboutTitle, AppRouter.encryptionAboutPath),
+    (kResetTitle, AppRouter.resetEncryptionPath),
+  ]) {
+    testWidgets('"$row" opens its page', (tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                EncryptionSettingsScreen(now: () => _now),
+          ),
+          GoRoute(
+            path: path,
+            builder: (context, state) => const Scaffold(body: Text('there')),
           ),
         ],
-      ),
-    );
-    await tester.pumpWidget(const SizedBox());
-    await pump(tester, history: history);
-    expect(find.text(kHistoryTitle), findsOneWidget);
-    await tester.tap(find.text(kHistoryTitle));
-    await tester.pumpAndSettle();
-    expect(history.asked, [_older.ref]);
-  });
+      );
+      addTearDown(router.dispose);
+      await pump(tester, router: router);
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+      expect(find.text('there'), findsOneWidget);
+    });
+  }
 }
 
 extension on OwnDevice {
@@ -1916,8 +1969,12 @@ extension on OwnDevice {
 }
 
 class _FakeBackup implements MessageBackup {
+  BackupState? mine;
+  bool broken = false;
+
   @override
-  Future<BackupState?> state() async => null;
+  Future<BackupState?> state() async =>
+      broken ? throw StateError('closed') : mine;
 
   @override
   Future<List<Backup>> stored() async => const [];

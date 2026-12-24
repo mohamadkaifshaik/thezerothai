@@ -285,44 +285,6 @@ class PlanFormError extends StatelessWidget {
   }
 }
 
-/// A quiet note over the form.
-class PlanFormNotice extends StatelessWidget {
-  const PlanFormNotice(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.tealTint,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.smd,
-          children: [
-            Icon(
-              Icons.info_outline,
-              size: AppIconSize.md,
-              color: colors.accentText,
-            ),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// "Can't make it?": the way to cancel the plan from its form.
 class PlanCancelCard extends StatelessWidget {
   const PlanCancelCard({super.key, required this.onCancel});
