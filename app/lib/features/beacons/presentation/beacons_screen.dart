@@ -40,6 +40,7 @@ import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/shared/plans_filters.dart';
 import 'widgets/cards/next_plans_card.dart';
 import 'widgets/cards/plan_card.dart';
+import 'widgets/cards/plan_day_heading.dart';
 
 /// `/plans`: the plans to come of one place (near you, all public ones or a
 /// community), narrowed by day and by activity. One column of cards under the
@@ -502,40 +503,10 @@ class _PlansRouteState extends State<_PlansRoute> {
       for (final view in views) ...[
         if (formatDayHeading(view.beacon.startAt.toDateTime(), now)
             case final heading when heading != day)
-          _DayHeading(day = heading, key: ValueKey('plans-day-$heading')),
+          PlanDayHeading(day = heading, key: ValueKey('plans-day-$heading')),
         card(view),
       ],
     ];
-  }
-}
-
-/// "Today, Dec 23" over the cards of that day.
-class _DayHeading extends StatelessWidget {
-  const _DayHeading(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        2,
-      ),
-      child: Semantics(
-        header: true,
-        child: Text(
-          text,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
   }
 }
 

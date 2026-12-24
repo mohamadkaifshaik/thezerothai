@@ -115,3 +115,18 @@ String statusLabel(pb.BeaconStatus s) => switch (s) {
   pb.BeaconStatus.BEACON_STATUS_ENDED => 'Ended',
   _ => 'Unknown',
 };
+
+/// Over the next plan of My plans: "Next, in 3 days", or "Now" once it began.
+String nextPlanHeading(DateTime start, DateTime now) {
+  if (start.isBefore(now)) return 'Now';
+  final days = DateTime.utc(
+    start.year,
+    start.month,
+    start.day,
+  ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  return switch (days) {
+    0 => 'Next, today',
+    1 => 'Next, tomorrow',
+    _ => 'Next, in $days days',
+  };
+}

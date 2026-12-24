@@ -131,7 +131,7 @@ class PlansTabletRig {
   BeaconPickDate? pickDate;
   BeaconPickTime? pickTime;
 
-  /// The clock of the real forms; null: the device's.
+  /// The clock of the real forms and My plans; null: the device's.
   DateTime Function()? clock;
 
   /// What the plan page hands its calendar file to (null: the device).
@@ -274,7 +274,8 @@ class PlansTabletRig {
             ),
             GoRoute(
               path: AppRouter.plansMinePath,
-              builder: (context, state) => const MyBeaconsScreen(),
+              builder: (context, state) =>
+                  MyBeaconsScreen(now: clock ?? DateTime.now),
             ),
             GoRoute(
               path: '/plans/:id',

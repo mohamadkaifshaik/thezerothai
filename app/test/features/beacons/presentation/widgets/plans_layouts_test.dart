@@ -2,8 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
-import 'package:dzeroth/core/icons/dz_icon.dart';
-import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_overview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
@@ -304,32 +302,11 @@ void main() {
       group('MyPlans', () {
         testWidgets('the look and a row opens its plan', (tester) async {
           final rig = await _open(tester, size, AppRouter.plansMinePath);
-          // The wide layouts put the role pills above the tabs; the phone
-          // keeps the tabs first.
-          if (phone) {
-            expect(find.text('Joined'), findsOneWidget);
-            expect(find.text('Past'), findsOneWidget);
-            expect(
-              find.byWidgetPredicate(
-                (widget) =>
-                    widget is DzIcon && widget.data == DzIcons.chevronRight,
-              ),
-              findsWidgets,
-            );
-            final card = find
-                .descendant(
-                  of: find.byType(BeaconRow).first,
-                  matching: find.byType(Material),
-                )
-                .first;
-            expect(tester.getRect(card).topLeft, const Offset(16, 139));
-            expect(tester.getSize(card).width, 358);
-          } else {
-            final roles = tester.getRect(find.text('Organising'));
-            final tabs = tester.getRect(find.text('Upcoming'));
-            expect(roles.top, lessThan(tabs.top));
-            expect(find.text('0 going'), findsWidgets);
+          // The same three tabs at every width.
+          for (final tab in ['Upcoming', 'Organising', 'Past']) {
+            expect(find.text(tab), findsOneWidget);
           }
+          expect(find.textContaining('Next, '), findsOneWidget);
           await tester.tap(find.text('My run'));
           await tester.pumpAndSettle();
           expect(rig.uri.path, startsWith('/plans/'));

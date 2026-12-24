@@ -11,6 +11,7 @@ import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../data/beacons_repository.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../beacon_icons.dart';
+import '../detail/plan_overview.dart' show PlanCover;
 import '../detail/quick_join.dart';
 import '../shared/area_label.dart';
 import '../shared/beacon_status_pill.dart';
@@ -32,6 +33,8 @@ class PlanCard extends StatelessWidget {
     this.onJoined,
     this.proximity,
     this.margin = defaultMargin,
+    this.coverHeight,
+    this.action,
   });
 
   final pb.BeaconView view;
@@ -48,6 +51,13 @@ class PlanCard extends StatelessWidget {
 
   /// Around the card; two cards side by side share the gutter between them.
   final EdgeInsetsGeometry margin;
+
+  /// The drawing across the top at this height, for the plan that matters
+  /// most; null: small, beside the facts.
+  final double? coverHeight;
+
+  /// In place of [badge] or "Ask to join".
+  final Widget? action;
   static const EdgeInsetsGeometry defaultMargin = EdgeInsets.symmetric(
     horizontal: AppPlansLayout.wideGutter,
     vertical: 6,
@@ -60,24 +70,26 @@ class PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = PlanCardFrame(
       onTap: onOpen,
-      child: Padding(
-        padding: PlanCardFrame.padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ExcludeSemantics(child: _facts(context)),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ExcludeSemantics(child: _seats(context)),
-                ?_action(),
-              ],
-            ),
-          ],
+      child: _withCover(
+        Padding(
+          padding: PlanCardFrame.padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(child: _facts(context)),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ExcludeSemantics(child: _seats(context)),
+                  ?_action(),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -92,20 +104,36 @@ class PlanCard extends StatelessWidget {
     );
   }
 
+  Widget _withCover(Widget body) => switch (coverHeight) {
+    final height? => ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PlanCover(activity: view.beacon.activity, height: height),
+          body,
+        ],
+      ),
+    ),
+    null => body,
+  };
+
   Widget _facts(BuildContext context) {
     final theme = Theme.of(context);
     final plan = view.beacon;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.field),
-          child: SizedBox.square(
-            dimension: _scene,
-            child: AppScene(activityScene(plan.activity)),
+        if (coverHeight == null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.field),
+            child: SizedBox.square(
+              dimension: _scene,
+              child: AppScene(activityScene(plan.activity)),
+            ),
           ),
-        ),
-        const SizedBox(width: 14),
+          const SizedBox(width: 14),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,6 +201,7 @@ class PlanCard extends StatelessWidget {
   }
 
   Widget? _action() {
+    if (action != null) return action;
     if (badge case final label?) {
       return AppStatusPill(label: label, tone: AppStatusTone.info);
     }

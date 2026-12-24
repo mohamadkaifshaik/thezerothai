@@ -12,9 +12,7 @@ import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
-import '../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../data/beacons_repository.dart';
 import 'beacons_error_messages.dart';
@@ -25,35 +23,64 @@ import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../messages/domain/messaging_feature_flag.dart';
+import '../../messages/presentation/open_conversation.dart';
+import '../domain/beacon_labels.dart';
+import 'bloc/plan_requests_cubit.dart';
+import 'bloc/plans_session.dart';
+import 'widgets/cards/plan_day_heading.dart';
+import 'widgets/cards/plan_requests.dart';
+import 'widgets/cards/upcoming_plans_card.dart';
 
-/// `/plans/mine` (R39): the caller's plans, Upcoming or Past, by role (R12:
-/// the designs' role pills and compact rows with the viewer's part in the
-/// eyebrow, "ORGANISING · COFFEE").
+/// `/plans/mine` (R39): the caller's plans by time. Upcoming has every plan
+/// they are part of with the next one large, Organising the ones they host,
+/// Past the ones that are over. Requests that wait for an answer are on the
+/// card of their plan and, where there is room, in a box beside the list.
 class MyBeaconsScreen extends StatefulWidget {
-  const MyBeaconsScreen({super.key});
+  const MyBeaconsScreen({super.key, this.now = DateTime.now});
+
+  /// The clock behind "Next, in 3 days" and the days.
+  final DateTime Function() now;
 
   @override
   State<MyBeaconsScreen> createState() => _MyBeaconsScreenState();
 }
 
 class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
-  late final MyBeaconsCubit _cubit =
-      MyBeaconsCubit(repository: context.read<BeaconsRepository>())..select(
-        role: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-            ? pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER
-            : pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
-      );
-  int _requestCountRevision = 0;
+  late final MyBeaconsCubit _cubit = MyBeaconsCubit(
+    repository: context.read<BeaconsRepository>(),
+  )..load();
+  late final PlanRequestsCubit _requests;
 
-  static const _roles = [
-    (pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL, 'All'),
-    (pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER, 'Organising'),
-    (pb.MyBeaconsRole.MY_BEACONS_ROLE_PARTICIPANT, 'Joined'),
+  static const _all = pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL;
+  static const _hosting = pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER;
+  static const _upcoming = pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING;
+  static const _past = pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST;
+
+  static const _tabs = [
+    ('Upcoming', _all, _upcoming),
+    ('Organising', _hosting, _upcoming),
+    ('Past', _all, _past),
   ];
+
+  /// The narrowest page with a column beside the list, and that column.
+  static const double _besideMin = 760;
+  static const double _side = 340;
+
+  @override
+  void initState() {
+    super.initState();
+    _requests = PlanRequestsCubit(context.read<BeaconsRepository>());
+  }
 
   @override
   void dispose() {
     _cubit.close();
+    _requests.close();
     super.dispose();
   }
 
@@ -66,27 +93,23 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   }
 
   Future<void> _refresh() {
-    setState(() => _requestCountRevision++);
+    _requests.refresh();
     return _cubit.load();
   }
 
-  Future<void> _open(String id, {bool requests = false}) async {
-    await context.push(
-      requests ? AppRouter.planPeoplePath(id) : AppRouter.planPath(id),
-    );
+  Future<void> _open(String path) async {
+    await context.push(path);
     if (mounted) await _refresh();
   }
+
+  void _openPlan(String id) => unawaited(_open(AppRouter.planPath(id)));
+  void _openRequests(String id) =>
+      unawaited(_open(AppRouter.planPeoplePath(id)));
 
   @override
   Widget build(BuildContext context) => RefreshOnResume(
     onRefresh: () => unawaited(_refresh()),
-    child: Builder(builder: _content),
-  );
-
-  Widget _content(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    final light = Theme.of(context).brightness == Brightness.light;
-    return ShellFab(
+    child: ShellFab(
       action: ShellFabAction(
         tooltip: 'New plan',
         icon: Icons.add,
@@ -95,114 +118,104 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
         onPressed: () => context.push(AppRouter.planNewPath),
       ),
       child: Scaffold(
-        backgroundColor: !wide && light ? AppPalette.pearl : null,
         body: SafeArea(
           // The floating bar overlays the page: the scroll view runs behind
           // it and ends with the bar's inset.
           bottom: false,
-          child: AppMainColumn(
-            showVerticalBorders: wide,
-            child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
-              bloc: _cubit,
-              builder: (context, state) {
-                final tabs = AppTabBar(
-                  tabs: const [
-                    AppTab(label: 'Upcoming'),
-                    AppTab(label: 'Past'),
-                  ],
-                  selectedIndex:
-                      state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                      ? 1
-                      : 0,
-                  equalWidth: true,
-                  semanticLabel: 'When',
-                  onChanged: (i) => _cubit.select(
-                    window: i == 1
-                        ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                        : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
+          child: Column(
+            children: [
+              AppBackHeader(title: 'My plans', onBack: _back),
+              Expanded(
+                child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
+                  bloc: _cubit,
+                  builder: (context, state) => LayoutBuilder(
+                    builder: (context, box) => _columns(state, box.maxWidth),
                   ),
-                );
-                final roles = Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      label: 'Role',
-                      child: Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          for (final (role, label) in _roles)
-                            AppFilterPill(
-                              label: label,
-                              selected: state.role == role,
-                              onPressed: () => _cubit.select(role: role),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-                return Column(
-                  children: [
-                    AppBackHeader(title: 'My plans', onBack: _back),
-                    if (wide) ...[
-                      roles,
-                      tabs,
-                    ] else ...[
-                      const SizedBox(height: 14),
-                      AppTabBar(
-                        segmented: true,
-                        compactSegments: true,
-                        equalWidth: true,
-                        semanticLabel: 'Plan groups',
-                        tabs: const [
-                          AppTab(label: 'Organising'),
-                          AppTab(label: 'Joined'),
-                          AppTab(label: 'Past'),
-                        ],
-                        selectedIndex:
-                            state.window ==
-                                pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                            ? 2
-                            : state.role ==
-                                  pb.MyBeaconsRole.MY_BEACONS_ROLE_PARTICIPANT
-                            ? 1
-                            : 0,
-                        onChanged: (i) => _cubit.select(
-                          window: i == 2
-                              ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                              : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
-                          role: switch (i) {
-                            0 => pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER,
-                            1 => pb.MyBeaconsRole.MY_BEACONS_ROLE_PARTICIPANT,
-                            _ => pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
-                          },
-                        ),
-                      ),
-                    ],
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: _body(state, phone: !wide),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _columns(MyBeaconsState state, double width) {
+    final beside = width >= _besideMin;
+    final inset = beside ? 0.0 : ShellGeometry.readableInset(context, width);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Column(
+              children: [
+                const SizedBox(height: AppSpacing.smd),
+                AppTabBar(
+                  segmented: true,
+                  compactSegments: true,
+                  equalWidth: true,
+                  semanticLabel: 'Plan groups',
+                  tabs: [
+                    for (final (label, _, _) in _tabs) AppTab(label: label),
+                  ],
+                  selectedIndex: state.window == _past
+                      ? 2
+                      : state.role == _hosting
+                      ? 1
+                      : 0,
+                  onChanged: (i) =>
+                      _cubit.select(role: _tabs[i].$2, window: _tabs[i].$3),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: _list(state),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (beside)
+          SizedBox(
+            width: _side + AppSpacing.md,
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.only(
+                top: AppSpacing.md,
+                end: AppSpacing.md,
+              ).add(shellBottomInsets(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  WaitingRequestsCard(
+                    plans: [
+                      for (final v in state.views)
+                        if (_hosts(v)) v.beacon,
+                    ],
+                    requests: _requests,
+                    onReview: _openRequests,
+                  ),
+                  if (context.read<PlansSession?>() case final session?)
+                    UpcomingPlansCard(session: session),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
-  Widget _body(MyBeaconsState state, {required bool phone}) {
+  /// Someone may wait for this viewer's answer on [view].
+  static bool _hosts(pb.BeaconView view) =>
+      view.viewer.canManage && _live(view.beacon);
+
+  static bool _live(pb.Beacon b) =>
+      b.status == pb.BeaconStatus.BEACON_STATUS_OPEN ||
+      b.status == pb.BeaconStatus.BEACON_STATUS_FULL;
+
+  Widget _list(MyBeaconsState state) {
     switch (state.status) {
       case BeaconsLoad.loading:
         return const SingleChildScrollView(
@@ -225,54 +238,116 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
         // Empty only when there is nothing more to page to: a page the server
         // emptied with a token left shows Load more instead.
         if (state.views.isEmpty && !state.hasMore) {
-          return _scrollable(
-            const AppEmptyView(
-              icon: Icons.event_outlined,
-              title: 'Nothing here yet',
-              subtitle: 'Plans you organise or join show up here.',
-            ),
-          );
+          return _scrollable(_empty(state));
         }
+        final rows = _rows(state);
         return ScrollPrefetchListener(
           enabled: state.hasMore && !state.loadingMore,
           onPrefetch: _cubit.loadMore,
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: phone
-                ? EdgeInsets.only(
-                    top: 6,
-                    bottom: MediaQuery.paddingOf(context).bottom + 18,
-                  )
-                : null,
-            itemCount: state.views.length + (state.hasMore ? 1 : 0),
-            itemBuilder: (context, i) {
-              if (i == state.views.length) {
-                return Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: state.loadingMore
-                      ? const Center(child: AppSpinner(size: AppIconSize.lg))
-                      : AppPillButton(
-                          label: 'Load more',
-                          variant: AppButtonVariant.text,
-                          onPressed: _cubit.loadMore,
-                        ),
-                );
-              }
-              final view = state.views[i];
-              final id = view.beacon.beaconId;
-              return BeaconRow(
-                key: ValueKey(id),
-                view: view,
-                compact: true,
-                onTap: () => _open(id),
-                past: state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST,
-                requestCountRevision: _requestCountRevision,
-                onRequests: () => _open(id, requests: true),
-              );
-            },
+            padding:
+                const EdgeInsets.symmetric(vertical: AppSpacing.sm) +
+                shellBottomInsets(context),
+            itemCount: rows.length + (state.hasMore ? 1 : 0),
+            itemBuilder: (context, i) => i < rows.length
+                ? rows[i]
+                : Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: state.loadingMore
+                        ? const Center(child: AppSpinner(size: AppIconSize.lg))
+                        : AppPillButton(
+                            label: 'Load more',
+                            variant: AppButtonVariant.text,
+                            onPressed: _cubit.loadMore,
+                          ),
+                  ),
           ),
         );
     }
+  }
+
+  /// The next plan with its drawing across the card (Upcoming), then every
+  /// other plan under its day.
+  List<Widget> _rows(MyBeaconsState state) {
+    final now = widget.now();
+    final next = state.role == _all && state.window == _upcoming
+        ? state.views.where((v) => _live(v.beacon)).firstOrNull
+        : null;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    String? day;
+    return [
+      if (next != null) ...[
+        PlanDayHeading(
+          nextPlanHeading(next.beacon.startAt.toDateTime().toLocal(), now),
+        ),
+        _card(next, coverHeight: wide ? 150 : 110),
+      ],
+      for (final view in state.views)
+        if (view != next) ...[
+          if (formatDayHeading(view.beacon.startAt.toDateTime(), now)
+              case final heading when heading != day)
+            PlanDayHeading(day = heading, key: ValueKey('my-plans-$heading')),
+          _card(view),
+        ],
+    ];
+  }
+
+  Widget _card(pb.BeaconView view, {double? coverHeight}) {
+    final id = view.beacon.beaconId;
+    final going =
+        view.viewer.participantState ==
+        pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED;
+    return BeaconRow(
+      key: ValueKey(id),
+      view: view,
+      onTap: () => _openPlan(id),
+      coverHeight: coverHeight,
+      action: _cubit.state.window == _upcoming && _hosts(view)
+          ? PlanRequestsBadge(
+              key: ValueKey('requests-$id'),
+              planId: id,
+              requests: _requests,
+              onTap: () => _openRequests(id),
+            )
+          : coverHeight != null &&
+                going &&
+                featureEnabledSnapshot(context, kFeatureMessaging)
+          ? AppPillButton(
+              label: 'Open chat',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: () => unawaited(
+                openConversationWith(context, view.beacon.organiser),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _empty(MyBeaconsState state) {
+    if (state.window == _past) {
+      return const AppEmptyView(
+        icon: Icons.event_outlined,
+        title: 'No past plans',
+        subtitle: 'Plans stay here for 30 days.',
+      );
+    }
+    final hosting = state.role == _hosting;
+    return AppEmptyView(
+      icon: Icons.event_outlined,
+      title: hosting ? 'You’re not organising a plan' : 'Nothing planned yet',
+      subtitle: hosting
+          ? 'Make one and invite people along.'
+          : 'Plans you organise or join show up here.',
+      action: AppPillButton(
+        label: hosting ? 'New plan' : 'Find a plan',
+        compact: true,
+        onPressed: () => hosting
+            ? context.push(AppRouter.planNewPath)
+            : context.go(AppRouter.plansPath),
+      ),
+    );
   }
 
   Widget _scrollable(Widget child) => LayoutBuilder(

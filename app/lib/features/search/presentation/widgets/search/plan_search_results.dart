@@ -143,14 +143,14 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
       enabled: hasMore && !loadingMore && error == null,
       onPrefetch: more,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        // The cards bring their side margin.
+        padding: const EdgeInsets.symmetric(vertical: 10),
         itemCount: matches.length + 1,
         itemBuilder: (context, index) {
           if (index < matches.length) {
             final view = matches[index];
             return BeaconRow(
               view: view,
-              compact: true,
               onTap: () =>
                   context.push(AppRouter.planPath(view.beacon.beaconId)),
             );

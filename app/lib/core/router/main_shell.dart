@@ -66,11 +66,9 @@ import 'back_to_home.dart';
 import 'compose_gate.dart';
 import 'page_below.dart';
 
-/// The Plans pages with a side of their own: the list, a plan, its people, New
-/// plan and Edit plan. Not My plans.
-final _planPagesWithASide = RegExp(
-  r'^/plans(?!/mine)(?:/[^/]+(?:/(?:edit|people))?)?$',
-);
+/// The Plans pages, each with a side of its own: the list, My plans, a plan,
+/// its people, New plan and Edit plan.
+final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
 
 /// The navigation chrome around the authenticated top-level destinations.
 ///
@@ -751,7 +749,7 @@ class MainShell extends StatelessWidget {
                 if (postPage && !tabletLayout)
                   ContextPaneSlot(location: sidePaneLocation),
                 // The desktop "Happening nearby" hero, on top of the column on
-                // Home, Drafts, Plans and My plans; draws nothing without an answer.
+                // Home and Drafts; draws nothing without an answer.
                 if (happeningNearbyOnLocation(sidePaneLocation))
                   const HappeningNearbyCard(),
                 // "Talked about today": the top 5 trends; draws nothing unless
@@ -788,7 +786,7 @@ class MainShell extends StatelessWidget {
                     allowExpand: true,
                     margin: EdgeInsets.only(bottom: AppSpacing.md),
                   ),
-                // The desktop mocks' "Plans near you" (Explore, My plans): the public plans of the hoisted `/plans` list,
+                // The desktop mocks' "Plans near you" (Explore): the public plans of the hoisted `/plans` list,
                 // with `beacons` on.
                 if (isFeatureEnabled(context, kFeatureBeacons) &&
                     _showsUpcomingPlans(sidePaneLocation))
@@ -880,7 +878,7 @@ bool _showsNextPlans(String location) =>
 /// Where the desktop side column draws the "Upcoming plans" card at its end:
 /// Explore and My plans. Beside a post it comes first.
 bool _showsUpcomingPlans(String location) => switch (_segments(location)) {
-  ['explore'] || ['plans', 'mine'] => true,
+  ['explore'] => true,
   _ => false,
 };
 
