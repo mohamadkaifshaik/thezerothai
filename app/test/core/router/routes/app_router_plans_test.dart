@@ -366,8 +366,20 @@ void main() {
       });
     }
 
+    // My plans has the "Upcoming plans" box beside it.
+    testWidgets('/plans/mine: the list of its box, once', (tester) async {
+      final (path, beacons) = await openAt(
+        tester,
+        tablet,
+        '/plans/mine',
+        size: size,
+        hoisted: true,
+      );
+      expect(path, '/plans/mine');
+      expect(beacons.calls.where((c) => c == 'list:'), hasLength(1));
+    });
+
     for (final location in [
-      '/plans/mine',
       '/plans/new',
       '/plans/$kBeaconIdA/people',
       '/plans/$kBeaconIdA/edit',
