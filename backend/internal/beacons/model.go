@@ -254,6 +254,8 @@ type ViewerState struct {
 	// caller). Set by GetBeacon and the list reads (markQuickJoin, one batched lookup per page); false in the
 	// participation answers.
 	QuickJoinAllowed bool
+	// Saved: the caller saved the beacon. Set by GetBeacon and ListSaved.
+	Saved bool
 }
 
 // View is one beacon as the caller may see it: the beacon with its effective status, the organiser's live profile row and
@@ -551,6 +553,10 @@ type Repo interface {
 	ListHosted(ctx context.Context, q HostedQuery) ([]Beacon, error)
 	// HostedCount is how many counted beacons uid has, live ones included (1 read).
 	HostedCount(ctx context.Context, uid string) (int64, error)
+	// Saved is uid's saved plans: the end of each by its beacon id (1 read).
+	Saved(ctx context.Context, uid string) (map[string]time.Time, error)
+	// SetSaved saves a plan or takes it off; ErrSavedLimit at savedMax.
+	SetSaved(ctx context.Context, p SavedParams) error
 
 	// Participation (PR 3): one transaction each, idempotency first, the beacon and the participant row read before any
 	// write, acceptedCount and status kept on the beacon.
@@ -584,6 +590,10 @@ type Service interface {
 	// CancelBeacon cancels one of uid's OPEN or FULL beacons; already CANCELLED is success with the idempotency doc only
 	// (plus, like a replay, a re-run of a still-present cancellation outbox item).
 	CancelBeacon(ctx context.Context, uid, key, beaconID string) error
+	// SetSaved puts a beacon on uid's private list, or takes it off.
+	SetSaved(ctx context.Context, uid, key, beaconID string, saved bool) error
+	// ListSaved returns uid's saved beacons that have not ended, soonest first.
+	ListSaved(ctx context.Context, uid string) ([]View, error)
 	// GetBeacon returns one beacon as viewer may see it.
 	GetBeacon(ctx context.Context, viewer, beaconID string) (View, error)
 	// ListBeacons returns a page of OPEN and FULL beacons of one audience, soonest first.

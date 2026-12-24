@@ -2,6 +2,7 @@ package beacons
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"time"
 
@@ -25,6 +26,7 @@ const (
 type fakeRepo struct {
 	mu sync.Mutex
 	fakeHosted
+	fakeSaved
 
 	create CreateResult
 	update UpdateResult
@@ -82,6 +84,30 @@ type fakeHosted struct {
 	hostedN  int64
 	hqueries []HostedQuery
 	hreads   int
+}
+
+// Saved plans: saved is the list of whoever asks, saves the writes.
+type fakeSaved struct {
+	saved map[string]time.Time
+	saves []SavedParams
+}
+
+func (f *fakeRepo) Saved(context.Context, string) (map[string]time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return maps.Clone(f.saved), f.err
+}
+
+func (f *fakeRepo) SetSaved(_ context.Context, p SavedParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.saves = append(f.saves, p)
+	if p.Saved {
+		f.saved[p.BeaconID] = p.EndAt
+	} else {
+		delete(f.saved, p.BeaconID)
+	}
+	return f.err
 }
 
 func (f *fakeRepo) ListHosted(_ context.Context, q HostedQuery) ([]Beacon, error) {
@@ -536,7 +562,7 @@ func (f *fakeEvents) Cancelled(_ context.Context, e CancelEvent) error {
 
 func newEnv() *env {
 	e := &env{
-		repo:   &fakeRepo{docs: map[string]Beacon{}},
+		repo:   &fakeRepo{docs: map[string]Beacon{}, fakeSaved: fakeSaved{saved: map[string]time.Time{}}},
 		dir:    &fakeDirectory{profiles: map[string]identity.Profile{testOrganiser: activeProfile(testOrganiser), testViewer: activeProfile(testViewer)}},
 		graph:  &fakeGraph{snaps: map[string]graph.Snapshot{}},
 		comm:   &fakeCommunities{roles: map[string]communities.Role{}},

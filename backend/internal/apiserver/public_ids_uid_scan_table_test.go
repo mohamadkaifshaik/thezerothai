@@ -246,6 +246,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		beaconsv1connect.BeaconServiceListHostedBeaconsProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &beaconsv1.ListHostedBeaconsRequest{UserId: v.id(w.F)}
 		}},
+		beaconsv1connect.BeaconServiceListSavedBeaconsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &beaconsv1.ListSavedBeaconsRequest{}
+		}},
 		beaconsv1connect.BeaconServiceListAreaPlanCountsProcedure: {Phase: uidScanRead, Want: "any", Why: "FEATURE_LOCATION may be off here; either answer is scanned, and it names no one",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message { return &beaconsv1.ListAreaPlanCountsRequest{} }},
 
@@ -990,6 +993,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		}},
 		timelinev1connect.TimelineServiceSetHomeTabsProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &timelinev1.SetHomeTabsRequest{IdempotencyKey: uidScanKey("tabs"), Tabs: []*commonv1.HomeTab{{Kind: commonv1.HomeTabKind_HOME_TAB_KIND_LIST, Id: w.FList}}}
+		}},
+		beaconsv1connect.BeaconServiceSetBeaconSavedProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, _ uidScanView) proto.Message {
+			return &beaconsv1.SetBeaconSavedRequest{BeaconId: w.FBeacon, Saved: true, IdempotencyKey: uidScanKey("bsave")}
 		}},
 		beaconsv1connect.BeaconServiceCheckInBeaconProcedure: {Phase: uidScanWrite, Want: "any", Why: "check-in depends on beacon time window and participant state", Build: func(w *uidScanWorld, _ uidScanView) proto.Message {
 			return &beaconsv1.CheckInBeaconRequest{BeaconId: w.FBeacon, IdempotencyKey: uidScanKey("bcheckin")}

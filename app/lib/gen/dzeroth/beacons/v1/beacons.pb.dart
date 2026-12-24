@@ -492,6 +492,7 @@ class ViewerState extends $pb.GeneratedMessage {
     $core.bool? canLeave,
     $core.bool? canManage,
     $core.bool? quickJoinAllowed,
+    $core.bool? saved,
   }) {
     final result = ViewerState._();
     if (role != null) result.role = role;
@@ -501,6 +502,7 @@ class ViewerState extends $pb.GeneratedMessage {
     if (canLeave != null) result.canLeave = canLeave;
     if (canManage != null) result.canManage = canManage;
     if (quickJoinAllowed != null) result.quickJoinAllowed = quickJoinAllowed;
+    if (saved != null) result.saved = saved;
     return result;
   }
 
@@ -527,6 +529,7 @@ class ViewerState extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'canLeave')
     ..aOB(6, _omitFieldNames ? '' : 'canManage')
     ..aOB(7, _omitFieldNames ? '' : 'quickJoinAllowed')
+    ..aOB(8, _omitFieldNames ? '' : 'saved')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -623,6 +626,16 @@ class ViewerState extends $pb.GeneratedMessage {
   $core.bool hasQuickJoinAllowed() => $_has(6);
   @$pb.TagNumber(7)
   void clearQuickJoinAllowed() => $_clearField(7);
+
+  /// The caller saved the beacon (SetBeaconSaved). Set by GetBeacon (1 read) and ListSavedBeacons only; false elsewhere.
+  @$pb.TagNumber(8)
+  $core.bool get saved => $_getBF(7);
+  @$pb.TagNumber(8)
+  set saved($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSaved() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSaved() => $_clearField(8);
 }
 
 class BeaconView extends $pb.GeneratedMessage {
@@ -3927,6 +3940,250 @@ class CheckInBeaconResponse extends $pb.GeneratedMessage {
   $1.Timestamp ensureCheckedInAt() => $_ensure(1);
 }
 
+class SetBeaconSavedRequest extends $pb.GeneratedMessage {
+  factory SetBeaconSavedRequest({
+    $core.String? beaconId,
+    $core.bool? saved,
+    $core.String? idempotencyKey,
+  }) {
+    final result = SetBeaconSavedRequest._();
+    if (beaconId != null) result.beaconId = beaconId;
+    if (saved != null) result.saved = saved;
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    return result;
+  }
+
+  SetBeaconSavedRequest._();
+
+  factory SetBeaconSavedRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBeaconSavedRequest()..mergeFromBuffer(data, registry);
+  factory SetBeaconSavedRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBeaconSavedRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetBeaconSavedRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: SetBeaconSavedRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'beaconId')
+    ..aOB(2, _omitFieldNames ? '' : 'saved')
+    ..aOS(3, _omitFieldNames ? '' : 'idempotencyKey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBeaconSavedRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBeaconSavedRequest copyWith(
+          void Function(SetBeaconSavedRequest) updates) =>
+      super.copyWith((message) => updates(message as SetBeaconSavedRequest))
+          as SetBeaconSavedRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetBeaconSavedRequest() / SetBeaconSavedRequest.new instead')
+  static SetBeaconSavedRequest create() => SetBeaconSavedRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetBeaconSavedRequest._();
+  @$core.override
+  SetBeaconSavedRequest createEmptyInstance() => SetBeaconSavedRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetBeaconSavedRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBeaconSavedRequest>(
+          SetBeaconSavedRequest.$_createMessage);
+  static SetBeaconSavedRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get beaconId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set beaconId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBeaconId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBeaconId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get saved => $_getBF(1);
+  @$pb.TagNumber(2)
+  set saved($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSaved() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSaved() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get idempotencyKey => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set idempotencyKey($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIdempotencyKey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIdempotencyKey() => $_clearField(3);
+}
+
+class SetBeaconSavedResponse extends $pb.GeneratedMessage {
+  factory SetBeaconSavedResponse({
+    $core.bool? saved,
+  }) {
+    final result = SetBeaconSavedResponse._();
+    if (saved != null) result.saved = saved;
+    return result;
+  }
+
+  SetBeaconSavedResponse._();
+
+  factory SetBeaconSavedResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBeaconSavedResponse()..mergeFromBuffer(data, registry);
+  factory SetBeaconSavedResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBeaconSavedResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetBeaconSavedResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: SetBeaconSavedResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'saved')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBeaconSavedResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBeaconSavedResponse copyWith(
+          void Function(SetBeaconSavedResponse) updates) =>
+      super.copyWith((message) => updates(message as SetBeaconSavedResponse))
+          as SetBeaconSavedResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetBeaconSavedResponse() / SetBeaconSavedResponse.new instead')
+  static SetBeaconSavedResponse create() => SetBeaconSavedResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetBeaconSavedResponse._();
+  @$core.override
+  SetBeaconSavedResponse createEmptyInstance() => SetBeaconSavedResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetBeaconSavedResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBeaconSavedResponse>(
+          SetBeaconSavedResponse.$_createMessage);
+  static SetBeaconSavedResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get saved => $_getBF(0);
+  @$pb.TagNumber(1)
+  set saved($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSaved() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSaved() => $_clearField(1);
+}
+
+class ListSavedBeaconsRequest extends $pb.GeneratedMessage {
+  factory ListSavedBeaconsRequest() => ListSavedBeaconsRequest._();
+
+  ListSavedBeaconsRequest._();
+
+  factory ListSavedBeaconsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSavedBeaconsRequest()..mergeFromBuffer(data, registry);
+  factory ListSavedBeaconsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSavedBeaconsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSavedBeaconsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListSavedBeaconsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSavedBeaconsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSavedBeaconsRequest copyWith(
+          void Function(ListSavedBeaconsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSavedBeaconsRequest))
+          as ListSavedBeaconsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSavedBeaconsRequest() / ListSavedBeaconsRequest.new instead')
+  static ListSavedBeaconsRequest create() => ListSavedBeaconsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSavedBeaconsRequest._();
+  @$core.override
+  ListSavedBeaconsRequest createEmptyInstance() => ListSavedBeaconsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSavedBeaconsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSavedBeaconsRequest>(
+          ListSavedBeaconsRequest.$_createMessage);
+  static ListSavedBeaconsRequest? _defaultInstance;
+}
+
+class ListSavedBeaconsResponse extends $pb.GeneratedMessage {
+  factory ListSavedBeaconsResponse({
+    $core.Iterable<BeaconView>? views,
+  }) {
+    final result = ListSavedBeaconsResponse._();
+    if (views != null) result.views.addAll(views);
+    return result;
+  }
+
+  ListSavedBeaconsResponse._();
+
+  factory ListSavedBeaconsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSavedBeaconsResponse()..mergeFromBuffer(data, registry);
+  factory ListSavedBeaconsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSavedBeaconsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSavedBeaconsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: ListSavedBeaconsResponse.$_createMessage)
+    ..pPM<BeaconView>(1, _omitFieldNames ? '' : 'views',
+        subBuilder: BeaconView.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSavedBeaconsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSavedBeaconsResponse copyWith(
+          void Function(ListSavedBeaconsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSavedBeaconsResponse))
+          as ListSavedBeaconsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSavedBeaconsResponse() / ListSavedBeaconsResponse.new instead')
+  static ListSavedBeaconsResponse create() => ListSavedBeaconsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSavedBeaconsResponse._();
+  @$core.override
+  ListSavedBeaconsResponse createEmptyInstance() =>
+      ListSavedBeaconsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSavedBeaconsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSavedBeaconsResponse>(
+          ListSavedBeaconsResponse.$_createMessage);
+  static ListSavedBeaconsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<BeaconView> get views => $_getList(0);
+}
+
 class BeaconServiceApi {
   final $pb.RpcClient _client;
 
@@ -4134,6 +4391,24 @@ class BeaconServiceApi {
           $pb.ClientContext? ctx, CheckInBeaconRequest request) =>
       _client.invoke<CheckInBeaconResponse>(ctx, 'BeaconService',
           'CheckInBeacon', request, CheckInBeaconResponse());
+
+  /// Saves a beacon for later, or takes it off (saved = false). Private to the caller: nobody else can list, count or
+  /// learn of it, and the organiser is not told. Saving needs the caller to see the beacon (GetBeacon's rules, NOT_FOUND
+  /// / FORBIDDEN "not_member") and works on their own plans too; taking off works for a beacon that is gone or no longer
+  /// theirs to see. Saving a saved beacon, or taking off one that is not, succeeds and changes nothing. At most 100
+  /// saved beacons => FAILED_PRECONDITION + LIMIT_REACHED metadata["limit"] = "saved_beacons"; those that ended more than
+  /// 30 days ago make room by themselves. Shares the RATE_LIMIT_BEACONS_ACTION_PER_MIN bucket.
+  $async.Future<SetBeaconSavedResponse> setBeaconSaved(
+          $pb.ClientContext? ctx, SetBeaconSavedRequest request) =>
+      _client.invoke<SetBeaconSavedResponse>(ctx, 'BeaconService',
+          'SetBeaconSaved', request, SetBeaconSavedResponse());
+
+  /// The caller's saved beacons that have not ended (OPEN or FULL), soonest first, at most 100. One the caller may no
+  /// longer see (hidden, a block, a community they left) and one that was cancelled or deleted is left out.
+  $async.Future<ListSavedBeaconsResponse> listSavedBeacons(
+          $pb.ClientContext? ctx, ListSavedBeaconsRequest request) =>
+      _client.invoke<ListSavedBeaconsResponse>(ctx, 'BeaconService',
+          'ListSavedBeacons', request, ListSavedBeaconsResponse());
 }
 
 const $core.bool _omitFieldNames =

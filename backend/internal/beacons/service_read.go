@@ -143,6 +143,11 @@ func (s *service) GetBeacon(ctx context.Context, viewer, beaconID string) (View,
 	}
 	views := []View{s.viewWith(a.beacon, a.organiser, viewer, pstate)}
 	s.markQuickJoin(ctx, viewer, views)
+	saved, err := s.d.Repo.Saved(ctx, viewer)
+	if err != nil {
+		return View{}, mapErr(ctx, "get", viewer, beaconID, err)
+	}
+	_, views[0].Viewer.Saved = saved[beaconID]
 	return views[0], nil
 }
 

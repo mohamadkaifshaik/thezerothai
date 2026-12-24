@@ -15,7 +15,8 @@
   "beacons": {
     "beacons": [],
     "hostedCount": 0,
-    "memberships": []
+    "memberships": [],
+    "savedPlans": []
   },
   "billing_bindings": null,
   "bookmarks": {

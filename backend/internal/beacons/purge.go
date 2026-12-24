@@ -88,13 +88,15 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 	if err != nil {
 		return 0, logger.RedactErr(fmt.Errorf("beacons: purge memberships %s: query: %w", logger.HashUID(uid), err), uid)
 	}
-	// The step ends on a short page, and the hosted number goes with it.
+	// The step ends on a short page, and the hosted number and the saved plans go with it.
 	last := func() error {
 		if len(rows) == purgeMembershipPage {
 			return nil
 		}
-		if _, err := r.hostedRef(uid).Delete(ctx); err != nil {
-			return logger.RedactErr(fmt.Errorf("beacons: purge hosted number %s: %w", logger.HashUID(uid), err), uid)
+		for _, ref := range []*firestore.DocumentRef{r.hostedRef(uid), r.savedRef(uid)} {
+			if _, err := ref.Delete(ctx); err != nil {
+				return logger.RedactErr(fmt.Errorf("beacons: purge %s %s: %w", ref.ID, logger.HashUID(uid), err), uid)
+			}
 		}
 		return nil
 	}

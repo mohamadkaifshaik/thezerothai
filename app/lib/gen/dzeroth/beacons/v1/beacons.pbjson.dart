@@ -454,6 +454,7 @@ const ViewerState$json = {
       '5': 8,
       '10': 'quickJoinAllowed'
     },
+    {'1': 'saved', '3': 8, '4': 1, '5': 8, '10': 'saved'},
   ],
 };
 
@@ -464,7 +465,8 @@ final $typed_data.Uint8List viewerStateDescriptor = $convert.base64Decode(
     'djEuUGFydGljaXBhbnRTdGF0ZVIQcGFydGljaXBhbnRTdGF0ZRIfCgtjYW5fcmVxdWVzdBgDIA'
     'EoCFIKY2FuUmVxdWVzdBIhCgxjYW5fd2l0aGRyYXcYBCABKAhSC2NhbldpdGhkcmF3EhsKCWNh'
     'bl9sZWF2ZRgFIAEoCFIIY2FuTGVhdmUSHQoKY2FuX21hbmFnZRgGIAEoCFIJY2FuTWFuYWdlEi'
-    'wKEnF1aWNrX2pvaW5fYWxsb3dlZBgHIAEoCFIQcXVpY2tKb2luQWxsb3dlZA==');
+    'wKEnF1aWNrX2pvaW5fYWxsb3dlZBgHIAEoCFIQcXVpY2tKb2luQWxsb3dlZBIUCgVzYXZlZBgI'
+    'IAEoCFIFc2F2ZWQ=');
 
 @$core.Deprecated('Use beaconViewDescriptor instead')
 const BeaconView$json = {
@@ -1443,6 +1445,65 @@ final $typed_data.Uint8List checkInBeaconResponseDescriptor = $convert.base64Dec
     '4KDWNoZWNrZWRfaW5fYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgtjaGVj'
     'a2VkSW5BdA==');
 
+@$core.Deprecated('Use setBeaconSavedRequestDescriptor instead')
+const SetBeaconSavedRequest$json = {
+  '1': 'SetBeaconSavedRequest',
+  '2': [
+    {'1': 'beacon_id', '3': 1, '4': 1, '5': 9, '10': 'beaconId'},
+    {'1': 'saved', '3': 2, '4': 1, '5': 8, '10': 'saved'},
+    {'1': 'idempotency_key', '3': 3, '4': 1, '5': 9, '10': 'idempotencyKey'},
+  ],
+};
+
+/// Descriptor for `SetBeaconSavedRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBeaconSavedRequestDescriptor = $convert.base64Decode(
+    'ChVTZXRCZWFjb25TYXZlZFJlcXVlc3QSGwoJYmVhY29uX2lkGAEgASgJUghiZWFjb25JZBIUCg'
+    'VzYXZlZBgCIAEoCFIFc2F2ZWQSJwoPaWRlbXBvdGVuY3lfa2V5GAMgASgJUg5pZGVtcG90ZW5j'
+    'eUtleQ==');
+
+@$core.Deprecated('Use setBeaconSavedResponseDescriptor instead')
+const SetBeaconSavedResponse$json = {
+  '1': 'SetBeaconSavedResponse',
+  '2': [
+    {'1': 'saved', '3': 1, '4': 1, '5': 8, '10': 'saved'},
+  ],
+};
+
+/// Descriptor for `SetBeaconSavedResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBeaconSavedResponseDescriptor =
+    $convert.base64Decode(
+        'ChZTZXRCZWFjb25TYXZlZFJlc3BvbnNlEhQKBXNhdmVkGAEgASgIUgVzYXZlZA==');
+
+@$core.Deprecated('Use listSavedBeaconsRequestDescriptor instead')
+const ListSavedBeaconsRequest$json = {
+  '1': 'ListSavedBeaconsRequest',
+};
+
+/// Descriptor for `ListSavedBeaconsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSavedBeaconsRequestDescriptor =
+    $convert.base64Decode('ChdMaXN0U2F2ZWRCZWFjb25zUmVxdWVzdA==');
+
+@$core.Deprecated('Use listSavedBeaconsResponseDescriptor instead')
+const ListSavedBeaconsResponse$json = {
+  '1': 'ListSavedBeaconsResponse',
+  '2': [
+    {
+      '1': 'views',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.beacons.v1.BeaconView',
+      '10': 'views'
+    },
+  ],
+};
+
+/// Descriptor for `ListSavedBeaconsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSavedBeaconsResponseDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0U2F2ZWRCZWFjb25zUmVzcG9uc2USNAoFdmlld3MYASADKAsyHi5kemVyb3RoLmJlYW'
+        'NvbnMudjEuQmVhY29uVmlld1IFdmlld3M=');
+
 const $core.Map<$core.String, $core.dynamic> BeaconServiceBase$json = {
   '1': 'BeaconService',
   '2': [
@@ -1539,6 +1600,17 @@ const $core.Map<$core.String, $core.dynamic> BeaconServiceBase$json = {
       '2': '.dzeroth.beacons.v1.CheckInBeaconRequest',
       '3': '.dzeroth.beacons.v1.CheckInBeaconResponse'
     },
+    {
+      '1': 'SetBeaconSaved',
+      '2': '.dzeroth.beacons.v1.SetBeaconSavedRequest',
+      '3': '.dzeroth.beacons.v1.SetBeaconSavedResponse'
+    },
+    {
+      '1': 'ListSavedBeacons',
+      '2': '.dzeroth.beacons.v1.ListSavedBeaconsRequest',
+      '3': '.dzeroth.beacons.v1.ListSavedBeaconsResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -1601,6 +1673,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       ListHostedBeaconsResponse$json,
   '.dzeroth.beacons.v1.CheckInBeaconRequest': CheckInBeaconRequest$json,
   '.dzeroth.beacons.v1.CheckInBeaconResponse': CheckInBeaconResponse$json,
+  '.dzeroth.beacons.v1.SetBeaconSavedRequest': SetBeaconSavedRequest$json,
+  '.dzeroth.beacons.v1.SetBeaconSavedResponse': SetBeaconSavedResponse$json,
+  '.dzeroth.beacons.v1.ListSavedBeaconsRequest': ListSavedBeaconsRequest$json,
+  '.dzeroth.beacons.v1.ListSavedBeaconsResponse': ListSavedBeaconsResponse$json,
 };
 
 /// Descriptor for `BeaconService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1638,4 +1714,8 @@ final $typed_data.Uint8List beaconServiceDescriptor = $convert.base64Decode(
     'bnMSLC5kemVyb3RoLmJlYWNvbnMudjEuTGlzdEhvc3RlZEJlYWNvbnNSZXF1ZXN0Gi0uZHplcm'
     '90aC5iZWFjb25zLnYxLkxpc3RIb3N0ZWRCZWFjb25zUmVzcG9uc2UiA5ACARJkCg1DaGVja0lu'
     'QmVhY29uEiguZHplcm90aC5iZWFjb25zLnYxLkNoZWNrSW5CZWFjb25SZXF1ZXN0GikuZHplcm'
-    '90aC5iZWFjb25zLnYxLkNoZWNrSW5CZWFjb25SZXNwb25zZQ==');
+    '90aC5iZWFjb25zLnYxLkNoZWNrSW5CZWFjb25SZXNwb25zZRJnCg5TZXRCZWFjb25TYXZlZBIp'
+    'LmR6ZXJvdGguYmVhY29ucy52MS5TZXRCZWFjb25TYXZlZFJlcXVlc3QaKi5kemVyb3RoLmJlYW'
+    'NvbnMudjEuU2V0QmVhY29uU2F2ZWRSZXNwb25zZRJyChBMaXN0U2F2ZWRCZWFjb25zEisuZHpl'
+    'cm90aC5iZWFjb25zLnYxLkxpc3RTYXZlZEJlYWNvbnNSZXF1ZXN0GiwuZHplcm90aC5iZWFjb2'
+    '5zLnYxLkxpc3RTYXZlZEJlYWNvbnNSZXNwb25zZSIDkAIB');
