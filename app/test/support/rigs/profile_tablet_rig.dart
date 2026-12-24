@@ -159,6 +159,9 @@ class ProfileTabletRig {
   final graphRepository = _MockGraph();
   final beaconsRepository = _MockBeacons();
 
+  /// What the viewer shares with the people of the lists, by user id.
+  final commonGround = <String, graph.CommonGround>{};
+
   /// Plans each person has hosted (asked for with `beacons` on).
   int plansHosted = 0;
 
@@ -271,6 +274,16 @@ class ProfileTabletRig {
     });
     when(() => graphRepository.cached(any())).thenReturn(null);
     when(() => graphRepository.followRequestsUnavailable).thenReturn(false);
+    when(
+      () => graphRepository.commonGround(
+        any(),
+        hosting: any(named: 'hosting'),
+      ),
+    ).thenAnswer((invocation) async {
+      final ids = invocation.positionalArguments.first as List<String>;
+      calls.add('common:${ids.join(',')}');
+      return [for (final id in ids) ?commonGround[id]];
+    });
     when(() => graphRepository.profileRelationshipFor(any()))
         .thenAnswer((invocation) async {
           final uid = invocation.positionalArguments.first as String;
@@ -300,6 +313,7 @@ class ProfileTabletRig {
                   handle: 'friend$i',
                   displayName: 'Friend $i',
                 ),
+                bio: i == 3 ? 'Rides, chai stops, repairs' : '',
               ),
           ],
           nextPageToken: '',
@@ -470,6 +484,7 @@ class ProfileTabletRig {
               builder: (context, state) => GraphListScreen.forRoute(
                 handle: state.pathParameters['handle']!,
                 extra: state.extra,
+                viewerUserId: kRigOwnId,
               ),
             ),
             GoRoute(
@@ -477,6 +492,7 @@ class ProfileTabletRig {
               builder: (context, state) => GraphListScreen.forRoute(
                 handle: state.pathParameters['handle']!,
                 extra: state.extra,
+                viewerUserId: kRigOwnId,
                 initialTab: GraphListTab.following,
               ),
             ),

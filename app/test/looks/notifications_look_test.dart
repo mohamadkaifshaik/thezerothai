@@ -9,7 +9,7 @@ import 'package:dzeroth/features/notifications/presentation/notifications_screen
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
-import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' show Relationship;
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -47,6 +47,26 @@ void main() {
     String location,
   ) async {
     final graph = _MockGraph();
+    when(() => graph.commonGround(any(), hosting: any(named: 'hosting')))
+        .thenAnswer(
+          (_) async => [
+            CommonGround(
+              userId: 'r1',
+              followedBy: [
+                common.AuthorSnapshot(userId: 'a', displayName: 'Ananya'),
+                common.AuthorSnapshot(userId: 'm', displayName: 'Meera'),
+              ],
+              followedByCount: 2,
+            ),
+            CommonGround(
+              userId: 'r3',
+              community: CommonCommunity(
+                communityId: '1',
+                name: 'Quiet Readers',
+              ),
+            ),
+          ],
+        );
     when(() => graph.followRequestsUnavailable).thenReturn(false);
     when(() => graph.cached(any())).thenReturn(null);
     when(() => graph.relationshipsFor(any()))

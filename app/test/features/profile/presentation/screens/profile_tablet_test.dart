@@ -202,7 +202,8 @@ void main() {
   group('GraphList (Followers / Following)', () {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
-        testWidgets('$mode at $w, pushed from the profile: no pane', (
+        testWidgets('$mode at $w, pushed from the profile: people to follow '
+            'beside it where they fit', (
           tester,
         ) async {
           final rig = ProfileTabletRig();
@@ -216,9 +217,14 @@ void main() {
           expect(rig.count('followers:$kRigOwnId'), 1);
           expect(find.byType(ProfileMediaStrip), findsNothing);
           if (_tabletFlags(flags) && w >= 600 && w < 1200) {
-            // The tablet pushed page carries no Who to follow of its own.
-            expect(find.byType(WhoToFollowCard), findsNothing);
-            expectTabletPanes(tester, find.byType(GraphListScreen), w);
+            final beside = w >= _besideMin;
+            expect(
+              find.byType(WhoToFollowCard),
+              beside ? findsOneWidget : findsNothing,
+            );
+            if (!beside) {
+              expectTabletPanes(tester, find.byType(GraphListScreen), w);
+            }
           }
         });
       }

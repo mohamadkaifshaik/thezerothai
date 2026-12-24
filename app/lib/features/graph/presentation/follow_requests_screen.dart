@@ -21,12 +21,13 @@ import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../data/graph_repository.dart';
 import 'bloc/user_list_cubit.dart';
+import 'bloc/common_ground_cubit.dart';
+import 'widgets/common_ground_line.dart';
 import 'bloc/user_list_state.dart';
 import 'graph_error_messages.dart';
 import 'widgets/paged_user_list.dart';
-import 'widgets/user_list_row.dart';
 
-part 'widgets/follow_requests_phone.dart';
+part 'widgets/follow_request_row.dart';
 
 typedef _RequestKey = (String, DateTime);
 typedef _Answer = ({bool accepted, graph.FollowState? followState});
@@ -38,8 +39,8 @@ enum _RequestAction { accept, decline, followBack, unfollow }
 ///
 /// - One `ListFollowRequests` per open and one `RespondToFollowRequest` per
 ///   tap; the badge count comes from `GetMe`, not from here.
-/// - Phones show the answer and follow-back action inline. Wider layouts
-///   remove answered rows and report the outcome in a snackbar.
+/// - An answered row says so in place: Declined, or Follow back.
+/// - Each row says what the viewer shares with the person, else their bio.
 /// - A failed answer restores the pending actions and displays the error.
 /// - Never flag-gated for a protected caller (the undo rule). FEATURE_DISABLED
 ///   or UNIMPLEMENTED shows a calm "not available" state; the repository then
@@ -58,13 +59,12 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
   late final UserListCubit _cubit = UserListCubit(
     fetchPage: _graph.listFollowRequests,
   )..loadFirstPage();
+  late final CommonGroundCubit _common = CommonGroundCubit(_graph);
 
   /// Reuses the idempotency key for retries of the same action on one request.
   final Map<(_RequestKey, _RequestAction), String> _keys = {};
   final Map<_RequestKey, _Answer> _answers = {};
   final Set<_RequestKey> _followingBack = {};
-
-  bool get _phone => MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
 
   _RequestKey _requestKey(graph.UserListItem item) =>
       (item.user.userId, item.since.toDateTime());
@@ -72,6 +72,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
   @override
   void dispose() {
     _cubit.close();
+    _common.close();
     super.dispose();
   }
 
@@ -79,7 +80,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(_phone ? AppRouter.notificationsPath : AppRouter.homePath);
+      context.go(AppRouter.notificationsPath);
     }
   }
 
@@ -87,7 +88,6 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     final userId = item.user.userId;
     final request = _requestKey(item);
     if (_answers.containsKey(request)) return;
-    final phone = _phone;
     setState(() => _answers[request] = (accepted: accept, followState: null));
     final keyName = (
       request,
@@ -110,32 +110,10 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
           followState: relationship.followState,
         );
       });
-      if (phone) return;
-      final handle = item.user.handle;
-      final followsAlready = _hasFollow(relationship.followState);
-      if (accept && !followsAlready) {
-        showAppSnack(context, '@$handle can now see your posts.',
-          action: SnackBarAction(
-            label: 'Follow back',
-            onPressed: () => _followBack(userId),
-          ),
-        );
-      } else {
-        showAppSnack(context, accept ? 'Accepted @$handle.' : 'Declined @$handle.');
-      }
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _answers.remove(request));
       showAppSnack(context, followRequestErrorMessage(e, handle: item.user.handle));
-    }
-  }
-
-  Future<void> _followBack(String userId) async {
-    try {
-      await _graph.follow(userId: userId, idempotencyKey: _uuid.v4());
-    } on AppException catch (e) {
-      if (!mounted) return;
-      showAppSnack(context, relationshipErrorMessage(e));
     }
   }
 
@@ -169,14 +147,13 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = _phone;
-    final showNotice =
-        phone &&
-        context.select(
-          (OnboardingBloc bloc) => bloc.state.profile?.isPrivate == true,
-        );
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final showNotice = context.select(
+      (OnboardingBloc bloc) => bloc.state.profile?.isPrivate == true,
+    );
     return Scaffold(
       body: SafeArea(
+        // The list ends above the phone's floating bar.
         bottom: phone,
         child: AppMainColumn(
           showVerticalBorders: !phone,
@@ -206,10 +183,8 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
                       emptyMessage: 'No follow requests',
                       emptyIcon: Icons.person_add_alt_outlined,
                       header: showNotice ? const _PrivacyNotice() : null,
-                      itemFilter: phone
-                          ? null
-                          : (item) => !_answers.containsKey(_requestKey(item)),
-                      rowBuilder: phone ? _phoneRow : _wideRow,
+                      commonGround: _common,
+                      rowBuilder: _row,
                     );
                   },
                 ),
@@ -221,31 +196,25 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     );
   }
 
-  Widget _phoneRow(BuildContext context, graph.UserListItem item) {
+  Widget _row(BuildContext context, graph.UserListItem item) {
     final request = _requestKey(item);
     final answer = _answers[request];
-    return _PhoneRequestRow(
+    return CommonGroundLine(
       key: ValueKey(request),
-      item: item,
-      answer: answer,
-      onAccept: () => _respond(item, accept: true),
-      onDecline: () => _respond(item, accept: false),
-      onFollowBack: answer == null || _followingBack.contains(request)
-          ? null
-          : () => _toggleFollowBack(request, answer),
+      cubit: _common,
+      userId: item.user.userId,
+      builder: (context, line) => _RequestRow(
+        item: item,
+        line: line,
+        answer: answer,
+        onAccept: () => _respond(item, accept: true),
+        onDecline: () => _respond(item, accept: false),
+        onFollowBack: answer == null || _followingBack.contains(request)
+            ? null
+            : () => _toggleFollowBack(request, answer),
+      ),
     );
   }
-
-  Widget _wideRow(BuildContext context, graph.UserListItem item) => UserListRow(
-    key: ValueKey(item.user.userId),
-    item: item,
-    showDivider: false,
-    trailing: _AnswerButtons(
-      handle: item.user.handle,
-      onAccept: () => _respond(item, accept: true),
-      onDecline: () => _respond(item, accept: false),
-    ),
-  );
 }
 
 bool _hasFollow(graph.FollowState? state) =>
@@ -269,62 +238,6 @@ class _Header extends StatelessWidget {
       title: 'Follow requests',
       subtitle: count > 0 ? followRequestBadgeSpoken(count) : null,
       onBack: onBack,
-    );
-  }
-}
-
-/// Labeled request actions in the tablet and desktop list.
-class _AnswerButtons extends StatelessWidget {
-  const _AnswerButtons({
-    required this.handle,
-    required this.onAccept,
-    required this.onDecline,
-  });
-
-  final String handle;
-  final VoidCallback onAccept;
-  final VoidCallback onDecline;
-
-  @override
-  Widget build(BuildContext context) {
-    // The row gives its actions an unbounded width, so the cap comes from the
-    // screen: at a large text scale the two buttons stack instead of running
-    // off the row.
-    final width = MediaQuery.sizeOf(context).width;
-    final maxWidth = width - 2 * AppSpacing.md;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.xs,
-        alignment: WrapAlignment.end,
-        children: [
-          Semantics(
-            button: true,
-            label: 'Decline follow request from @$handle',
-            excludeSemantics: true,
-            onTap: onDecline,
-            child: AppPillButton(
-              label: 'Decline',
-              variant: AppButtonVariant.outline,
-              compact: true,
-              onPressed: onDecline,
-            ),
-          ),
-          Semantics(
-            button: true,
-            label: 'Accept follow request from @$handle',
-            excludeSemantics: true,
-            onTap: onAccept,
-            child: AppPillButton(
-              label: 'Accept',
-              variant: AppButtonVariant.navy,
-              compact: true,
-              onPressed: onAccept,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

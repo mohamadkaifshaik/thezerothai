@@ -35,6 +35,7 @@ class UserListRow extends StatelessWidget {
     this.followSource = FollowSource.list,
     this.followsViewer = false,
     this.subtitle,
+    this.line,
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
   });
@@ -42,6 +43,9 @@ class UserListRow extends StatelessWidget {
   /// A short line under the @handle (why the person is shown: the message
   /// picker's suggestions); null or empty draws nothing.
   final String? subtitle;
+
+  /// What the viewer shares with them, in place of the bio.
+  final String? line;
 
   /// The compact suggestion shown at the top of the phone's Home feed.
   final bool homeSuggestion;
@@ -121,7 +125,7 @@ class UserListRow extends StatelessWidget {
       brand: user.verified,
       subscriber: user.subscriptionVerified,
     );
-    final bio = item.bio.trim();
+    final bio = line ?? item.bio.trim();
     final handle = '@${user.handle}';
     final handleLine = exploreSuggestion && bio.isNotEmpty
         ? '$handle · $bio'
@@ -195,8 +199,8 @@ class UserListRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: muted,
           ),
-        // The profile bio (the server's UserListItem.bio): one or two lines,
-        // hidden when empty.
+        // What they share with the viewer, else the profile bio (the
+        // server's UserListItem.bio): one or two lines, hidden when empty.
         if (!homeSuggestion && !exploreSuggestion && bio.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs / 2),

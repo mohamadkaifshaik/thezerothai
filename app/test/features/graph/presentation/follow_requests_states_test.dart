@@ -1,7 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -45,6 +44,8 @@ void main() {
 
   setUp(() {
     graphRepo = _MockGraph();
+    when(() => graphRepo.commonGround(any(), hosting: any(named: 'hosting')))
+        .thenAnswer((_) async => const []);
     onboarding = _MockOnboarding();
     whenListen(
       onboarding,
@@ -215,15 +216,12 @@ void main() {
       await tester.tap(accept.first);
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      final phone = env.size.width < AppBreakpoints.mobile;
-      expect(find.text('@user1'), phone ? findsOneWidget : findsNothing);
-      final action = phone
-          ? find.byWidgetPredicate(
-              (widget) =>
-                  widget is Semantics &&
-                  widget.properties.label == 'Follow back @user1',
-            )
-          : find.widgetWithText(TextButton, 'Follow back');
+      expect(find.text('@user1'), findsOneWidget);
+      final action = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Follow back @user1',
+      );
       expect(action, findsOneWidget);
       expectMinTarget(tester, action, reason: 'Follow back');
       expectInsideHorizontally(tester, action, env.size.width);

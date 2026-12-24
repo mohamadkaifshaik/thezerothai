@@ -29,6 +29,9 @@ void main() {
   setUp(() {
     identityRepository = MockIdentityRepository();
     graphRepository = MockGraphRepository();
+    when(
+      () => graphRepository.commonGround(any(), hosting: any(named: 'hosting')),
+    ).thenAnswer((_) async => const []);
   });
 
   Widget wrap(Widget child) {
@@ -119,6 +122,102 @@ void main() {
     // because the "Following" tab label shares the text.
     expect(find.widgetWithText(FollowPill, 'Following'), findsOneWidget);
     verifyNever(() => graphRepository.relationshipFor(any()));
+  });
+
+  group('one useful line per person', () {
+    setUp(() {
+      for (final list in [
+        graphRepository.listFollowers,
+        graphRepository.listFollowing,
+      ]) {
+        when(
+          () => list(
+            userId: any(named: 'userId'),
+            pageSize: any(named: 'pageSize'),
+            pageToken: any(named: 'pageToken'),
+          ),
+        ).thenAnswer(
+          (_) async => GraphPage(
+            items: [
+              for (final id in ['a', 'b'])
+                graph.UserListItem(
+                  user: common.AuthorSnapshot(
+                    userId: id,
+                    handle: id,
+                    displayName: 'Person $id',
+                  ),
+                  bio: 'Bio of $id',
+                ),
+            ],
+            nextPageToken: '',
+          ),
+        );
+      }
+      when(
+        () =>
+            graphRepository.commonGround(any(), hosting: any(named: 'hosting')),
+      ).thenAnswer(
+        (_) async => [
+          graph.CommonGround(
+            userId: 'a',
+            community: graph.CommonCommunity(
+              communityId: '1',
+              name: 'Quiet Readers',
+            ),
+          ),
+        ],
+      );
+    });
+
+    testWidgets('what you share, else their bio', (tester) async {
+      await tester.pumpWidget(
+        wrap(const GraphListScreen(handle: 'kaif', userId: 'target-uid')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('In Quiet Readers with you'), findsOneWidget);
+      expect(find.text('Bio of a'), findsNothing);
+      expect(find.text('Bio of b'), findsOneWidget);
+      verify(() => graphRepository.commonGround(['a', 'b'], hosting: false))
+          .called(1);
+    });
+
+    testWidgets('your own Following also asks what they host', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          const GraphListScreen(
+            handle: 'me',
+            userId: 'me',
+            viewerUserId: 'me',
+            initialTab: GraphListTab.following,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      verify(() => graphRepository.commonGround(['a', 'b'], hosting: true))
+          .called(1);
+    });
+
+    testWidgets('the tabs carry the counts, but not beside a third tab', (
+      tester,
+    ) async {
+      GraphListScreen screen(String viewer) => GraphListScreen(
+        key: ValueKey(viewer),
+        handle: 'kaif',
+        userId: 'target-uid',
+        viewerUserId: viewer,
+        followersCount: 2100,
+        followingCount: 310,
+      );
+      await tester.pumpWidget(wrap(screen('target-uid')));
+      await tester.pumpAndSettle();
+      expect(find.text('Followers, 2.1K'), findsOneWidget);
+      expect(find.text('Following, 310'), findsOneWidget);
+
+      await tester.pumpWidget(wrap(screen('someone')));
+      await tester.pumpAndSettle();
+      expect(find.text('Followers'), findsOneWidget);
+      expect(find.text('Followers you know'), findsOneWidget);
+    });
   });
 
   testWidgets('shows a retry view when resolving the uid fails', (

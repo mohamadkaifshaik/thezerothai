@@ -14,6 +14,8 @@ import '../../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../bloc/user_list_cubit.dart';
 import '../bloc/user_list_state.dart';
+import '../bloc/common_ground_cubit.dart';
+import 'common_ground_line.dart';
 import 'user_list_row.dart';
 
 /// Renders a [UserListCubit]'s loading/ready/error/rate-limited/empty
@@ -37,6 +39,7 @@ class PagedUserList extends StatefulWidget {
     this.itemFilter,
     this.header,
     this.followsViewer = false,
+    this.commonGround,
   });
 
   final UserListCubit cubit;
@@ -70,6 +73,10 @@ class PagedUserList extends StatefulWidget {
   /// Every default row's person follows the viewer (their own Followers):
   /// the follow button reads "Follow back".
   final bool followsViewer;
+
+  /// What the viewer shares with the people here: asked for as the rows
+  /// arrive, and said in the default rows. Null asks nothing.
+  final CommonGroundCubit? commonGround;
 
   @override
   State<PagedUserList> createState() => _PagedUserListState();
@@ -117,7 +124,11 @@ class _PagedUserListState extends State<PagedUserList> {
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: widget.cubit,
-      child: BlocBuilder<UserListCubit, UserListState>(
+      child: BlocConsumer<UserListCubit, UserListState>(
+        listenWhen: (before, after) => !identical(before.items, after.items),
+        listener: (context, state) => widget.commonGround?.look([
+          for (final item in state.items) item.user.userId,
+        ]),
         builder: (context, state) {
           if (state.status == UserListStatus.loading) {
             // Never scrolls: a few static rows, clipped on a short screen.
@@ -225,15 +236,21 @@ class _PagedUserListState extends State<PagedUserList> {
                 }
                 final item = items[index];
                 return widget.rowBuilder?.call(context, item) ??
-                    UserListRow(
+                    CommonGroundLine(
                       key: ValueKey(item.user.userId),
-                      item: item,
-                      followsViewer: widget.followsViewer,
-                      onProfileTap: item.user.userId.isEmpty
-                          ? null
-                          : () => context.push(
-                              AppRouter.profileByIdPath(item.user.userId),
-                            ),
+                      cubit: widget.commonGround,
+                      userId: item.user.userId,
+                      builder: (context, line) => UserListRow(
+                        item: item,
+                        line: line,
+                        showDivider: false,
+                        followsViewer: widget.followsViewer,
+                        onProfileTap: item.user.userId.isEmpty
+                            ? null
+                            : () => context.push(
+                                AppRouter.profileByIdPath(item.user.userId),
+                              ),
+                      ),
                     );
               },
             ),

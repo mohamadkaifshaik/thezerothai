@@ -5,6 +5,7 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart';
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
+import 'package:dzeroth/features/notifications/presentation/widgets/follow_requests_side_card.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
@@ -56,6 +57,8 @@ GraphPage _page() => GraphPage(
 
 void _stub() {
   _graph = _MockGraph();
+  when(() => _graph.commonGround(any(), hosting: any(named: 'hosting')))
+      .thenAnswer((_) async => const []);
   when(() => _graph.followRequestsUnavailable).thenReturn(false);
   for (final list in [
     _graph.listFollowRequests,
@@ -139,6 +142,12 @@ Future<ContextPaneRig> _open(
     textScale: textScale,
     brightness: brightness,
     pendingFollowRequests: 3,
+    isProtected: true,
+    // The side column's requests come from the same place as the page's.
+    wrap: (app) => RepositoryProvider<GraphRepository>.value(
+      value: _graph,
+      child: app,
+    ),
     page: _screen,
   );
   return rig;
@@ -187,9 +196,15 @@ void main() {
             of: find.byType(FollowRequestsScreen),
             matching: find.text('User 1'),
           ),
-          phone ? findsOneWidget : findsNothing,
+          findsOneWidget,
         );
-        if (phone) expect(find.text('Following'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(FollowRequestsScreen),
+            matching: find.text('Following'),
+          ),
+          findsOneWidget,
+        );
         // The side column is the shell's: the page adds nothing to it.
         expect(
           find.byType(AppSideColumn),
@@ -205,6 +220,16 @@ void main() {
         await tester.tap(find.text('Following').first);
         await tester.pumpAndSettle();
         expect(find.text('Follow back'), findsNothing);
+      });
+
+      testWidgets('Followers: your requests stand beside them where they fit', (
+        tester,
+      ) async {
+        await _open(tester, _pages['followers']!, size);
+        expect(
+          find.byType(FollowRequestsSideCard),
+          phone ? findsNothing : findsOneWidget,
+        );
       });
 
       testWidgets('Followers: the title is the display name, the handle the '
