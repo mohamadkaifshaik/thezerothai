@@ -457,43 +457,55 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// composeErrorStatus maps an error from Quick Composer to an HTTP status code and reports whether
-// the client may safely rotate its idempotency clientId. Upstream transport drops, timeouts, and 5xx
-// responses return 502/504 with validationError=false so manual retries keep the same clientId and
-// cannot create duplicate posts after a lost reply.
-func composeErrorStatus(err error) (status int, validationError bool) {
+// composeErrorStatus maps an error from Quick Composer to an HTTP status code and reports:
+//   - validationError: whether the client may safely rotate its idempotency clientId (only true for
+//     deterministic input-validation rejections that could not have committed or started publishing);
+//   - mayHaveCommitted: whether the upstream server may have already accepted or published the item
+//     (lost reply, 5xx, timeout, or article publication already in progress/complete) so the UI warns
+//     the operator before editing and resubmitting under a new ID.
+func composeErrorStatus(err error) (status int, validationError, mayHaveCommitted bool) {
 	var localErr localValidationError
 	if errors.Is(err, errPreUploadedTooFar) || errors.As(err, &localErr) {
-		return http.StatusBadRequest, true
+		return http.StatusBadRequest, true, false
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return http.StatusGatewayTimeout, false
+		return http.StatusGatewayTimeout, false, true
 	}
 	var cerr *connect.Error
 	if errors.As(err, &cerr) {
 		switch cerr.Code() {
 		case connect.CodeInvalidArgument,
-			connect.CodeFailedPrecondition,
 			connect.CodeOutOfRange:
-			return http.StatusBadRequest, true
+			return http.StatusBadRequest, true, false
+		case connect.CodeFailedPrecondition:
+			// ArticleService returns FailedPrecondition when publication is already in progress or
+			// complete (articles.locked()). Never treat FailedPrecondition as a validationError so
+			// manual retries keep the same clientId and cannot create a second article.
+			if isArticlePublishLockedError(err) {
+				return http.StatusConflict, false, true
+			}
+			return http.StatusBadRequest, false, false
 		case connect.CodePermissionDenied,
 			connect.CodeNotFound,
 			connect.CodeUnauthenticated:
-			return http.StatusBadRequest, false
+			return http.StatusBadRequest, false, false
 		case connect.CodeDeadlineExceeded:
-			return http.StatusGatewayTimeout, false
+			return http.StatusGatewayTimeout, false, true
 		default:
-			return http.StatusBadGateway, false
+			return http.StatusBadGateway, false, true
 		}
 	}
-	return http.StatusBadGateway, false
+	return http.StatusBadGateway, false, true
 }
 
 func writeComposeError(w http.ResponseWriter, err error) {
-	status, validationErr := composeErrorStatus(err)
+	status, validationErr, mayHaveCommitted := composeErrorStatus(err)
 	body := map[string]any{"error": err.Error()}
 	if validationErr {
 		body["validationError"] = true
+	}
+	if mayHaveCommitted {
+		body["mayHaveCommitted"] = true
 	}
 	writeJSON(w, status, body)
 }

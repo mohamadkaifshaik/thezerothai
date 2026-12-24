@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -61,6 +62,19 @@ func wrapValidationError(err error) error {
 		return nil
 	}
 	return localValidationError{err: err}
+}
+
+// isArticlePublishLockedError reports ArticleService's FailedPrecondition error returned when
+// an article publication is already in progress or complete (articles.locked()).
+func isArticlePublishLockedError(err error) bool {
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeFailedPrecondition {
+		return false
+	}
+	msg := strings.ToLower(cerr.Message())
+	return strings.Contains(msg, "publication") ||
+		strings.Contains(msg, "in progress") ||
+		strings.Contains(msg, "already published")
 }
 
 var errPreUploadedTooFar = fmt.Errorf("media uploaded in the dashboard can only be scheduled up to 6 days ahead (unattached media expires after 7 days); schedule it from Excel with media_files instead")
@@ -888,9 +902,16 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 					ExpectedRevision: existing.GetRevision(),
 				}))
 				if rerr != nil {
-					return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, rerr)
+					if isArticlePublishLockedError(rerr) {
+						// Publication is already frozen/in progress for this deterministic articleID;
+						// proceed to idempotent PublishArticle with the same key rather than failing early.
+						saved = existing
+					} else {
+						return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, rerr)
+					}
+				} else {
+					saved = retryResp.Msg.Article
 				}
-				saved = retryResp.Msg.Article
 			} else {
 				return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, err)
 			}

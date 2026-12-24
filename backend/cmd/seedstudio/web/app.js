@@ -14,14 +14,32 @@ const state = {
   articleClientId: newClientId(),
   postClientIdAttempted: false,
   articleClientIdAttempted: false,
+  postMayHaveCommitted: false,
+  articleMayHaveCommitted: false,
   postInFlight: false,
   articleInFlight: false,
 };
+
+function setComposeWarning(elId, msg) {
+  const el = $(elId);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
 
 function rotatePostClientIdIfAttempted() {
   if (state.postClientIdAttempted) {
     state.postClientId = newClientId();
     state.postClientIdAttempted = false;
+    if (state.postMayHaveCommitted) {
+      setComposeWarning("postAmbiguousWarning",
+        "The earlier unconfirmed post may have already gone through. Because you edited the form, publishing now will use a new ID — check the account's feed first so you don't post twice.");
+    }
   }
 }
 
@@ -29,6 +47,10 @@ function rotateArticleClientIdIfAttempted() {
   if (state.articleClientIdAttempted) {
     state.articleClientId = newClientId();
     state.articleClientIdAttempted = false;
+    if (state.articleMayHaveCommitted) {
+      setComposeWarning("artAmbiguousWarning",
+        "The earlier unconfirmed article may have already gone through. Because you edited the form, publishing now will use a new ID — check the account's feed first so you don't publish twice.");
+    }
   }
 }
 
@@ -58,6 +80,7 @@ async function api(path, opts = {}) {
     const err = new Error(json.error || `HTTP ${res.status}`);
     err.httpStatus = res.status;
     err.validationError = Boolean(json.validationError);
+    err.mayHaveCommitted = Boolean(json.mayHaveCommitted) || res.status >= 500;
     throw err;
   }
   return json;
@@ -591,9 +614,11 @@ $("btnPublishPost").addEventListener("click", async () => {
         mode: sched ? "auto_schedule" : "now",
       }),
     });
-    // Rotate clientId after success; unchanged retries after a network/5xx failure reuse the same ID.
+    // Rotate clientId after success; unchanged retries after a network/5xx/in-progress failure reuse the same ID.
     state.postClientId = newClientId();
     state.postClientIdAttempted = false;
+    state.postMayHaveCommitted = false;
+    setComposeWarning("postAmbiguousWarning", "");
     $("postText").value = "";
     $("postCharCount").textContent = "(0 / 280)";
     state.attachedMedia = [];
@@ -601,13 +626,25 @@ $("btnPublishPost").addEventListener("click", async () => {
     await refreshState();
     showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
   } catch (e) {
-    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply errors
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply/precondition errors
     // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    const mayHaveCommitted = !e || e.mayHaveCommitted === true || !e.httpStatus || e.httpStatus >= 500;
     if (e && e.validationError === true) {
       state.postClientId = newClientId();
       state.postClientIdAttempted = false;
+      state.postMayHaveCommitted = false;
+      setComposeWarning("postAmbiguousWarning", "");
+      showToast(e.message, true);
+    } else if (mayHaveCommitted) {
+      state.postMayHaveCommitted = true;
+      setComposeWarning("postAmbiguousWarning",
+        "This post may have already gone through (reply was lost or upstream returned an error). Click Publish Post again without editing to retry safely with the same ID, or check the account's feed before editing.");
+      showToast(`${e.message} — This post may have already gone through; check the feed before editing, or retry without editing.`, true);
+    } else {
+      state.postMayHaveCommitted = false;
+      setComposeWarning("postAmbiguousWarning", "");
+      showToast(e.message, true);
     }
-    showToast(e.message, true);
   } finally {
     state.postInFlight = false;
     btn.disabled = false;
@@ -687,9 +724,11 @@ $("btnPublishArticle").addEventListener("click", async () => {
         scheduledAt: sched ? new Date(sched).toISOString() : "",
       }),
     });
-    // Rotate clientId after success; unchanged retries after a network/5xx failure reuse the same ID.
+    // Rotate clientId after success; unchanged retries after a network/5xx/in-progress failure reuse the same ID.
     state.articleClientId = newClientId();
     state.articleClientIdAttempted = false;
+    state.articleMayHaveCommitted = false;
+    setComposeWarning("artAmbiguousWarning", "");
     $("artTitle").value = "";
     $("artBody").value = "";
     $("artCaption").value = "";
@@ -698,13 +737,25 @@ $("btnPublishArticle").addEventListener("click", async () => {
     await refreshState();
     showToast(`Article ${res.status}: ${res.articleId || res.message}`);
   } catch (e) {
-    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply errors
+    // Rotate clientId only on explicit validation errors; upstream 5xx/timeout/dropped-reply/precondition errors
     // keep the same clientId so an unchanged retry reuses the same idempotency key.
+    const mayHaveCommitted = !e || e.mayHaveCommitted === true || !e.httpStatus || e.httpStatus >= 500;
     if (e && e.validationError === true) {
       state.articleClientId = newClientId();
       state.articleClientIdAttempted = false;
+      state.articleMayHaveCommitted = false;
+      setComposeWarning("artAmbiguousWarning", "");
+      showToast(e.message, true);
+    } else if (mayHaveCommitted) {
+      state.articleMayHaveCommitted = true;
+      setComposeWarning("artAmbiguousWarning",
+        "This article may have already gone through (or publication is still in progress). Click Publish Article again without editing to retry safely with the same ID, or check the account's feed before editing.");
+      showToast(`${e.message} — This article may have already gone through; check the feed before editing, or retry without editing.`, true);
+    } else {
+      state.articleMayHaveCommitted = false;
+      setComposeWarning("artAmbiguousWarning", "");
+      showToast(e.message, true);
     }
-    showToast(e.message, true);
   } finally {
     state.articleInFlight = false;
     btn.disabled = false;
