@@ -86,6 +86,8 @@ type userDoc struct {
 	// ReadReceipts (F3): absent = off. omitempty keeps a whole-doc rewrite from adding the field to a doc that does not have it.
 	// Not part of the author snapshot.
 	ReadReceipts bool `firestore:"readReceipts,omitempty"`
+	// GroupAddsOff: absent = the people who can message the account can add it to groups.
+	GroupAddsOff bool `firestore:"groupAddsOff,omitempty"`
 	// DMPolicy (F9): absent = everyone_requests. omitempty keeps a whole-doc rewrite from adding the field to a doc that
 	// does not have it. Not part of the author snapshot.
 	DMPolicy           string `firestore:"dmPolicy,omitempty"`
@@ -134,6 +136,7 @@ func (d userDoc) toProfile(uid string) Profile {
 		ProfileStatus:        d.ProfileStatus,
 		PinnedPostID:         d.PinnedPostID,
 		ReadReceipts:         d.ReadReceipts,
+		GroupAddsOff:         d.GroupAddsOff,
 		DMPolicy:             DMPolicy(d.DMPolicy),
 		DefaultReplyPolicy:   DefaultReplyPolicy(d.DefaultReplyPolicy),
 		VerificationTier:     VerificationTier(d.VerificationTier),
@@ -175,6 +178,7 @@ func profileToDoc(p Profile) userDoc {
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostID:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
+		GroupAddsOff:         p.GroupAddsOff,
 		DMPolicy:             string(p.DMPolicy),
 		DefaultReplyPolicy:   string(p.DefaultReplyPolicy),
 		VerificationTier:     string(p.VerificationTier),

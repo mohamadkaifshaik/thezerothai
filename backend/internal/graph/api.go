@@ -82,7 +82,8 @@ func relationshipFor(callerSnap Snapshot, targetUID string) Relationship {
 // ListItem is one row of a followers/following/blocked/muted page (graphv1.UserListItem).
 type ListItem struct {
 	User identity.Profile
-	// Since is the follow edge's createdAt; zero for blocked/muted rows (unordered-by-time arrays).
+	// Since is the follow edge's createdAt, or when the caller blocked or muted the person; zero for a block or a mute
+	// older than the dates (blockedSince, mutedSince).
 	Since        time.Time
 	Relationship Relationship
 	// Unavailable marks a blocked/muted-list row for an account that also blocked the caller: User carries only UserID

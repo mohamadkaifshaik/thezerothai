@@ -2,13 +2,22 @@ import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/features/account/data/account_repository.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/notifications/data/message_preview_setting.dart';
 import 'package:dzeroth/features/settings/data/device_storage_usage.dart';
+import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
+import 'package:dzeroth/features/settings/domain/message_privacy.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/undo_send_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../support/fakes/fake_location_repository.dart';
 import '../support/fakes/fake_network_type_service.dart';
@@ -34,6 +43,14 @@ class _TextSizes implements TextSizeStore {
 
   @override
   Future<void> write(String value) async {}
+}
+
+class _NoPreviews implements MessagePreviewStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String? alias) async {}
 }
 
 class _Storage implements DeviceStorageUsage {
@@ -90,10 +107,70 @@ void main() {
           : const [kPhoneLight, kDesktopDark],
     );
   }
-  pictureScreen(
-    'settings_blocked',
-    (tester, look) => open(tester, look, location: '/settings/blocked'),
-  );
+  graph.UserListItem person(String name, String handle, DateTime? since) =>
+      graph.UserListItem(
+        user: common.AuthorSnapshot(
+          userId: 'u-$handle',
+          handle: handle,
+          displayName: name,
+        ),
+        since: since == null ? null : Timestamp.fromDateTime(since),
+      );
+  for (final list in ['blocked', 'muted']) {
+    pictureScreen(
+      'settings_$list',
+      (tester, look) => SettingsTabletRig().pump(
+        tester,
+        location: '/settings/$list',
+        width: look.width,
+        height: look.height,
+        brightness: look.brightness,
+        textScale: look.textScale,
+        blocked: [
+          person('Nikhil Bose', 'nikb', DateTime(2026, 12, 12, 12)),
+          person('Arjun Das', 'arjund', DateTime(2026, 11, 3, 12)),
+        ],
+        muted: [
+          person('Dev Shah', 'devshah', null),
+          person('Leela Thomas', 'leela', DateTime(2026, 12, 8, 12)),
+          person('Rahul Nair', 'rahuln', DateTime(2026, 11, 30, 12)),
+        ],
+      ),
+      looks: list == 'blocked'
+          ? const [...kScreenLooks, kPhoneLargeText]
+          : const [kPhoneLight],
+    );
+  }
+  pictureScreen('settings_messages', (tester, look) async {
+    final previews = MessagePreviewSetting(_NoPreviews());
+    await SettingsTabletRig().pump(
+      tester,
+      location: '/settings/messages',
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      flags: const {
+        ...kSettingsTabletFlags,
+        kFeatureMessaging,
+        kFeatureReadReceipts,
+        kFeatureDmPolicy,
+        kFeatureGroups,
+        kFeatureAndroidPushPreview,
+      },
+      ownPrivacy: OwnPrivacyStore()
+        ..record(
+          identity.Profile(
+            userId: 'u-alice',
+            readReceipts: true,
+            dmPolicy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY,
+          ),
+        ),
+      providers: [
+        RepositoryProvider<MessagePreviewSetting>.value(value: previews),
+      ],
+    );
+  }, looks: const [...kScreenLooks, kPhoneLargeText]);
   pictureScreen('settings_handle', (tester, look) async {
     await open(tester, look, location: '/settings/handle');
     await tester.enterText(

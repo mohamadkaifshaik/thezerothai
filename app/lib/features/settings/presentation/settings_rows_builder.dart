@@ -527,13 +527,13 @@ _SettingsRows _rowsFor(
             onTap: () => open(AppRouter.blockedAccountsPath),
           )
         : null,
-    messageSettings: privacy.whoCanMessage
+    messageSettings: privacy.whoCanMessage || privacy.groupAdds
         ? SettingsRow(
             icon: Icons.forum_outlined,
             title: kMessageSettingsTitle,
             value: switch (whoCanMessage) {
-              final who? => Text(who.label),
-              null => null,
+              final who? when privacy.whoCanMessage => Text(who.label),
+              _ => null,
             },
             onTap: () => open(AppRouter.messageSettingsPath),
           )

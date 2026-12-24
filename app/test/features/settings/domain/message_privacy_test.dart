@@ -58,6 +58,15 @@ void main() {
     }
   });
 
+  test('group adds row (undo rule): with groups on, or while it is off', () {
+    bool visible({bool flag = true, bool messaging = true, bool on = true}) =>
+        groupAddsRowVisible(flagOn: flag, messagingOn: messaging, value: on);
+    expect(visible(), isTrue);
+    expect(visible(flag: false), isFalse);
+    expect(visible(messaging: false), isFalse);
+    expect(visible(flag: false, messaging: false, on: false), isTrue);
+  });
+
   group('wire mapping', () {
     test('UNSPECIFIED and EVERYONE_REQUESTS are Everyone', () {
       expect(

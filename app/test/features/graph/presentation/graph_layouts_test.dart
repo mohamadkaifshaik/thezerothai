@@ -144,10 +144,8 @@ Future<ContextPaneRig> _open(
     pendingFollowRequests: 3,
     isProtected: true,
     // The side column's requests come from the same place as the page's.
-    wrap: (app) => RepositoryProvider<GraphRepository>.value(
-      value: _graph,
-      child: app,
-    ),
+    wrap: (app) =>
+        RepositoryProvider<GraphRepository>.value(value: _graph, child: app),
     page: _screen,
   );
   return rig;
@@ -244,23 +242,23 @@ void main() {
         expect(onPage('@alice'), findsOneWidget);
       });
 
-      testWidgets('Blocked | Muted: the tabs switch the list and the title', (
-        tester,
-      ) async {
-        final rig = await _open(tester, _pages['blocked']!, size);
-        expect(find.text('Blocked accounts'), findsOneWidget);
-        expect(find.text('Unblock'), findsNWidgets(3));
-        expect(find.byType(AppTabBar), findsOneWidget);
-        await tester.tap(find.text('Muted'));
-        await tester.pumpAndSettle();
-        expect(rig.router.state.uri.path, AppRouter.mutedAccountsPath);
-        expect(find.text('Muted accounts'), findsOneWidget);
-        expect(find.text('Unmute'), findsNWidgets(3));
-        expect(
-          find.widgetWithText(AppBackHeader, 'Muted accounts'),
-          findsOneWidget,
-        );
-      });
+      testWidgets(
+        'Blocked | Muted: the tabs switch the list, the title stays',
+        (tester) async {
+          final rig = await _open(tester, _pages['blocked']!, size);
+          expect(find.text('Blocked and muted'), findsOneWidget);
+          expect(find.text('Unblock'), findsNWidgets(3));
+          expect(find.byType(AppTabBar), findsOneWidget);
+          await tester.tap(find.text('Muted'));
+          await tester.pumpAndSettle();
+          expect(rig.router.state.uri.path, AppRouter.mutedAccountsPath);
+          expect(find.text('Unmute'), findsNWidgets(3));
+          expect(
+            find.widgetWithText(AppBackHeader, 'Blocked and muted'),
+            findsOneWidget,
+          );
+        },
+      );
 
       if (phone) {
         for (final MapEntry(key: page, value: path) in _pages.entries) {

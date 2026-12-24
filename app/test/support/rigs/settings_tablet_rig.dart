@@ -46,6 +46,7 @@ import 'package:dzeroth/features/settings/presentation/message_settings_screen.d
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_up.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,6 +182,8 @@ class SettingsTabletRig {
     Map<String, Widget> leaves = const {},
     List<RepositoryProvider<Object?>> providers = const [],
     identity.Profile? profile,
+    List<graph.UserListItem> blocked = const [],
+    List<graph.UserListItem> muted = const [],
     Widget? draftsPage,
 
     /// Encrypted messages (Task 11): all absent by default, which is the app
@@ -224,16 +227,19 @@ class SettingsTabletRig {
     addTearDown(unread.close);
     final messages = MessagesBadgeCubit();
     addTearDown(messages.close);
-    final graph = _MockGraph();
-    for (final list in [graph.listBlockedUsers, graph.listMutedUsers]) {
+    final graphs = _MockGraph();
+    for (final (list, people) in [
+      (graphs.listBlockedUsers, blocked),
+      (graphs.listMutedUsers, muted),
+    ]) {
       when(
         () => list(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
         ),
-      ).thenAnswer((_) async => const GraphPage(items: [], nextPageToken: ''));
+      ).thenAnswer((_) async => GraphPage(items: people, nextPageToken: ''));
     }
-    when(() => graph.followRequestsUnavailable).thenReturn(false);
+    when(() => graphs.followRequestsUnavailable).thenReturn(false);
     when(() => identityRepository.privateAccountsRefused).thenReturn(false);
     when(() => identityRepository.checkHandleAvailability(any())).thenAnswer(
       (_) async => identity.CheckHandleAvailabilityResponse(available: true),
@@ -387,7 +393,7 @@ class SettingsTabletRig {
       ],
       child: MultiRepositoryProvider(
         providers: [
-          RepositoryProvider<GraphRepository>.value(value: graph),
+          RepositoryProvider<GraphRepository>.value(value: graphs),
           RepositoryProvider<IdentityRepository>.value(
             value: identityRepository,
           ),

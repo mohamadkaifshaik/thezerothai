@@ -7,7 +7,6 @@ import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/paged_user_list.dart';
 import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -120,20 +119,13 @@ void main() {
         tester.getRect(find.byType(PagedUserList));
 
     for (final width in [839.0, 1024.0, 1199.0]) {
-      testWidgets('${width.toInt()}: the list and the header at most 680, '
-          'centred', (tester) async {
+      testWidgets('${width.toInt()}: the list at most 680, centred', (
+        tester,
+      ) async {
         await open(tester, AppRouter.blockedAccountsPath, width: width);
         final area = pane(width);
         expect(list(tester).width, moreOrLessEquals(capped(area.width)));
         expect(list(tester).center.dx, moreOrLessEquals(area.center.dx));
-        final bar = tester.getRect(
-          find.descendant(
-            of: find.byType(BlockedAccountsScreen),
-            matching: find.byType(AppBackHeader),
-          ),
-        );
-        expect(bar.left, moreOrLessEquals(list(tester).left));
-        expect(bar.right, moreOrLessEquals(list(tester).right));
         await done(tester);
       });
     }
