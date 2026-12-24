@@ -38,6 +38,9 @@ import '../../features/posts/domain/posts_feature_flag.dart';
 import '../../features/profile/presentation/widgets/profile_media_strip.dart'
     show ProfileMediaStripPlaceholder;
 import '../../features/timeline/domain/profile_tabs_feature_flag.dart';
+import '../../features/rankings/presentation/bloc/rankings_cubit.dart';
+import '../../features/rankings/presentation/widgets/board_peek_card.dart';
+import '../../features/rankings/presentation/widgets/your_place.dart';
 import '../../features/search/domain/search_feature_flags.dart';
 import '../../features/search/presentation/widgets/search/app_search_field.dart';
 import '../../features/search/presentation/widgets/trends/whats_happening_card.dart';
@@ -776,6 +779,7 @@ class MainShell extends StatelessWidget {
                     !postPage &&
                     !ownPeople &&
                     !_isProfileHomeLocation(sidePaneLocation) &&
+                    !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     sidePaneLocation != AppRouter.exploreTrendingPath)
                   WhatsHappeningCard(
                     rows:
@@ -795,12 +799,23 @@ class MainShell extends StatelessWidget {
                         ? const ProfileMediaStripPlaceholder()
                         : const SizedBox.shrink(),
                   ),
-                if (sidePaneLocation == AppRouter.rankingsPath)
-                  const ContextPaneSlot(location: AppRouter.rankingsPath),
+                // Beside a board the viewer's own place, beside someone's place
+                // the board around them; then plans, which earn points.
+                if (sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
+                    context.read<RankingsCubit?>() != null) ...[
+                  if (_rankedCreator(sidePaneLocation) case final handle?)
+                    BoardPeekCard(handle: handle)
+                  else
+                    const YourPlaceCard(),
+                  if (isFeatureEnabled(context, kFeatureBeacons))
+                    if (context.read<PlansSession?>() case final session?)
+                      UpcomingPlansCard(session: session),
+                ],
                 // Beside someone else's profile the page lends similar people.
                 if ((!tabletLayout || ownPeople) &&
                     !postPage &&
                     !otherProfile &&
+                    !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard.beside(),
                 // The desktop Lists mock's "Discover new Lists", with `lists`
@@ -882,12 +897,19 @@ String? _shellTopLocation(BuildContext context) {
 bool _tabletSideColumn(String location) =>
     _showsNextPlans(location) ||
     location == AppRouter.explorePath ||
+    location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>
     location == AppRouter.homePath || location == AppRouter.notificationsPath;
+
+/// Whose place `/rankings/creator/:handle` is about; null for a board.
+String? _rankedCreator(String location) => switch (_segments(location)) {
+  ['rankings', 'creator', final handle, ...] => handle,
+  _ => null,
+};
 
 /// A post's page (not its photo).
 bool _isPostPage(String location) => switch (_segments(location)) {

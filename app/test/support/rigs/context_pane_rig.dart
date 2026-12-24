@@ -85,6 +85,8 @@ const kContextPaneRigPaths = <String>[
   '/plans/:id/people',
   '/plans/:id/edit',
   '/creator-studio',
+  '/rankings',
+  '/rankings/creator/:handle/:window',
   '/profile/:handle',
   '/profile/:handle/followers',
   '/profile/:handle/following',

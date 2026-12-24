@@ -1,0 +1,154 @@
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
+import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
+import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
+import 'package:dzeroth/features/rankings/presentation/screens/creator_rank_screen.dart';
+import 'package:dzeroth/features/rankings/presentation/widgets/place_history.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../support/fakes/fake_rankings_repository.dart';
+import '../../support/rigs/theme_harness.dart';
+
+class _MockIdentity extends Mock implements IdentityRepository {}
+
+void main() {
+  late FakeRankingsRepository repo;
+  late RankingsCubit board;
+  late _MockIdentity people;
+
+  CreatorRank rank(String id, RankingWindow window) => CreatorRank(
+    userId: id,
+    handle: 'a',
+    displayName: 'Ananya Rao',
+    avatarUrl: '',
+    regionLabel: 'Bengaluru',
+    rank: window == RankingWindow.week ? 1 : 3,
+    breakdown: const ScoreBreakdown(
+      plansPoints: 700,
+      plansCount: 28,
+      postsPoints: 380,
+      videosPoints: 8,
+      videosCount: 1,
+      totalPoints: 1088,
+    ),
+    activePlan: ActivePlanPreview(
+      beaconId: '7',
+      title: 'Sunrise walk',
+      venue: 'Ulsoor Lake',
+      startAt: DateTime.now().add(const Duration(days: 2)),
+    ),
+    weeks: window == RankingWindow.week
+        ? const []
+        : [
+            for (final (i, r) in [9, 7, 1].indexed)
+              (monday: DateTime(2026, 11, 30 + 7 * i), rank: r),
+          ],
+  );
+
+  setUp(() {
+    repo = FakeRankingsRepository()..creator = rank;
+    board = RankingsCubit(repository: repo);
+    people = _MockIdentity();
+    when(() => people.getProfile(handle: any(named: 'handle')))
+        .thenAnswer((_) async => identity.Profile(userId: 'u-link'));
+  });
+  tearDown(() => board.close());
+
+  Future<void> open(
+    WidgetTester tester, {
+    RankingWindow window = RankingWindow.week,
+    Size size = const Size(390, 1400),
+    double textScale = 1,
+  }) => pumpThemed(
+    tester,
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<RankingsRepository>.value(value: repo),
+        RepositoryProvider<IdentityRepository>.value(value: people),
+      ],
+      child: BlocProvider<RankingsCubit>.value(
+        value: board,
+        child: CreatorRankScreen(handle: 'a', window: window),
+      ),
+    ),
+    size: size,
+    textScale: textScale,
+    useScaffold: false,
+  );
+
+  testWidgets('the place, what earned it and the plan to join', (tester) async {
+    await board.load();
+    await open(tester);
+    // The board knows who this is.
+    expect(repo.ranksAsked, [('u-a', RankingWindow.week)]);
+    verifyNever(() => people.getProfile(handle: any(named: 'handle')));
+    expect(find.text('1st'), findsOneWidget);
+    expect(find.text('this week'), findsOneWidget);
+    expect(find.text('@a, Bengaluru'), findsOneWidget);
+    expect(find.text('What earned 1,088 points'), findsOneWidget);
+    expect(find.text('28 check-ins'), findsOneWidget);
+    expect(find.text('1 response'), findsOneWidget);
+    // The posts' points came partly before responses were counted.
+    expect(find.textContaining('responses'), findsNothing);
+    expect(find.byType(PlaceHistory), findsNothing);
+    expect(find.text('Sunrise walk'), findsOneWidget);
+  });
+
+  testWidgets('a link finds the person by their handle', (tester) async {
+    await open(tester);
+    expect(repo.ranksAsked, [('u-link', RankingWindow.week)]);
+  });
+
+  testWidgets('the month has the weeks before; each period is asked for once', (
+    tester,
+  ) async {
+    await open(tester, window: RankingWindow.month);
+    expect(find.text('Last 3 weeks'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Place over 3 weeks: 9th, 7th, 1st'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('This week'));
+    await tester.pumpAndSettle();
+    expect(find.text('1st'), findsOneWidget);
+    await tester.tap(find.text('This month'));
+    await tester.pumpAndSettle();
+    expect(find.text('3rd'), findsOneWidget);
+    expect(repo.ranksAsked.map((a) => a.$2), [
+      RankingWindow.month,
+      RankingWindow.week,
+    ]);
+  });
+
+  testWidgets('someone who takes no part, and a failure', (tester) async {
+    repo.error = const NotFoundException('no');
+    await open(tester);
+    expect(find.text("@a isn't on the rankings"), findsOneWidget);
+
+    repo.error = const NetworkException('down');
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    repo.error = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ananya Rao'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 820.0]) {
+    testWidgets('fits at ${width.toInt()} dp with text at 2.0', (tester) async {
+      await open(
+        tester,
+        window: RankingWindow.month,
+        size: Size(width, 2600),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PlaceHistory), findsOneWidget);
+    });
+  }
+}

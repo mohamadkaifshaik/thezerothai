@@ -1,168 +1,70 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
 import 'package:dzeroth/features/rankings/domain/ranking_models.dart';
 import 'package:dzeroth/features/rankings/presentation/bloc/rankings_cubit.dart';
 import 'package:dzeroth/features/rankings/presentation/screens/rankings_screen.dart';
+import 'package:dzeroth/features/rankings/presentation/widgets/podium.dart';
+import 'package:dzeroth/features/rankings/presentation/widgets/rank_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _FakeRankingsRepository implements RankingsRepository {
-  _FakeRankingsRepository({this.optedIn = true});
-
-  bool optedIn;
-  int getCalls = 0;
-  String? lastOptInArea;
-
-  @override
-  Future<LeaderboardData> getLeaderboard({
-    required RankingScope scope,
-    required RankingWindow window,
-    required RankingCategory category,
-    String geoCode = '',
-  }) async {
-    getCalls++;
-    final label = switch (scope) {
-      RankingScope.city => 'Hyderabad',
-      RankingScope.state => 'Telangana',
-      RankingScope.country => 'India',
-      RankingScope.global => 'Global',
-    };
-    return LeaderboardData(
-      scope: scope,
-      geoCode: scope == RankingScope.city ? 'in.hyd' : 'IN-TG',
-      regionLabel: label,
-      window: window,
-      category: category,
-      updatedAt: DateTime.now(),
-      entries: [
-        LeaderboardEntry(
-          rank: 1,
-          previousRank: 2,
-          userId: 'u1',
-          handle: 'suresh_k',
-          displayName: 'Suresh K.',
-          avatarUrl: '',
-          verified: true,
-          subscriptionVerified: false,
-          primaryStrength: 'Video Creator',
-          totalPoints: 24500,
-          breakdown: const ScoreBreakdown(
-            plansPoints: 6200,
-            videosPoints: 12400,
-            articlesPoints: 3100,
-            postsPoints: 2800,
-            totalPoints: 24500,
-          ),
-          activePlan: ActivePlanPreview(
-            beaconId: '1000000000000000001',
-            title: 'Sunday Morning Run',
-            venue: 'KBR Park',
-            startAt: DateTime.now().add(const Duration(hours: 18)),
-          ),
-        ),
-        const LeaderboardEntry(
-          rank: 2,
-          previousRank: 1,
-          userId: 'u2',
-          handle: 'ananya_r',
-          displayName: 'Ananya R.',
-          avatarUrl: '',
-          verified: false,
-          subscriptionVerified: false,
-          primaryStrength: 'Plan Host',
-          totalPoints: 18200,
-          breakdown: ScoreBreakdown(
-            plansPoints: 11200,
-            videosPoints: 3200,
-            articlesPoints: 2100,
-            postsPoints: 1700,
-            totalPoints: 18200,
-          ),
-        ),
-        const LeaderboardEntry(
-          rank: 3,
-          previousRank: 3,
-          userId: 'u3',
-          handle: 'rahul_m',
-          displayName: 'Rahul M.',
-          avatarUrl: '',
-          verified: false,
-          subscriptionVerified: false,
-          primaryStrength: 'Post Creator',
-          totalPoints: 15800,
-          breakdown: ScoreBreakdown(
-            plansPoints: 2800,
-            videosPoints: 3900,
-            articlesPoints: 2900,
-            postsPoints: 6200,
-            totalPoints: 15800,
-          ),
-        ),
-        const LeaderboardEntry(
-          rank: 4,
-          previousRank: 5,
-          userId: 'u4',
-          handle: 'priya_s',
-          displayName: 'Priya Sharma',
-          avatarUrl: '',
-          verified: false,
-          subscriptionVerified: false,
-          primaryStrength: 'Plan Host',
-          totalPoints: 12400,
-          breakdown: ScoreBreakdown(
-            plansPoints: 4500,
-            videosPoints: 3400,
-            articlesPoints: 2500,
-            postsPoints: 2000,
-            totalPoints: 12400,
-          ),
-        ),
-      ],
-      viewerRank: optedIn
-          ? ViewerRank(
-              optedIn: true,
-              rank: 42,
-              totalPoints: 1240,
-              pointsToTop10: 6660,
-              geoCode: 'in.hyd',
-              regionLabel: label,
-            )
-          : const ViewerRank(
-              optedIn: false,
-              suggestedCityId: 'in.hyd',
-              suggestedCityName: 'Hyderabad',
-            ),
-    );
-  }
-
-  @override
-  Future<ViewerRank> setRankingRegion({required String areaId}) async {
-    optedIn = true;
-    lastOptInArea = areaId;
-    return const ViewerRank(
-      optedIn: true,
-      geoCode: 'in.hyd',
-      regionLabel: 'Hyderabad',
-    );
-  }
-
-  @override
-  Future<ViewerRank> clearRankingRegion() async {
-    optedIn = false;
-    return const ViewerRank(optedIn: false);
-  }
-
-  @override
-  Future<bool> recordContentSignal({
-    required String postId,
-    required bool isVideoWatch,
-  }) async => true;
-}
+import '../../support/fakes/fake_rankings_repository.dart';
 
 void main() {
+  late FakeRankingsRepository repo;
+  late RankingsCubit cubit;
+
+  setUp(() {
+    repo = FakeRankingsRepository();
+    cubit = RankingsCubit(repository: repo);
+  });
+  tearDown(() => cubit.close());
+
+  Future<GoRouter> open(
+    WidgetTester tester, {
+    RankingsBoardLink? link,
+    Size size = const Size(390, 844),
+    double textScale = 1,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => RankingsScreen(link: link),
+        ),
+        for (final path in [
+          '/rankings',
+          '/rankings/creator/:handle/:window',
+          '/plans/new',
+        ])
+          GoRoute(path: path, builder: (_, state) => Text('${state.uri}')),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      BlocProvider<RankingsCubit>.value(
+        value: cubit,
+        child: MaterialApp.router(
+          theme: appLightTheme,
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return router;
+  }
+
   test('a region completion after reset leaves the next board alone', () async {
-    final repo = _FakeRankingsRepository();
     var uid = 'a';
     final c = RankingsCubit(repository: repo, uid: () => uid);
     addTearDown(c.close);
@@ -173,145 +75,140 @@ void main() {
     await write;
     expect(c.state.scope, RankingScope.state);
     expect(c.state.submittingRegion, isFalse);
-    expect(repo.getCalls, 1);
+    expect(repo.scopes, hasLength(1));
   });
 
-  test('RankingsCubit caches per board and switches scopes/windows', () async {
-    final repo = _FakeRankingsRepository();
-    final cubit = RankingsCubit(repository: repo);
-
+  test('caches per board and switches scopes and windows', () async {
     await cubit.load();
-    expect(cubit.state.data?.regionLabel, 'Hyderabad');
-    expect(repo.getCalls, 1);
-
-    // Cached hit for same scope/window/category.
     await cubit.load();
-    expect(repo.getCalls, 1);
-
-    // Switching to State fetches State board.
+    expect(repo.scopes, [RankingScope.city]);
     await cubit.setScope(RankingScope.state);
-    expect(cubit.state.data?.regionLabel, 'Telangana');
-    expect(repo.getCalls, 2);
-
-    // Switching to Month fetches Month board.
     await cubit.setWindow(RankingWindow.month);
-    expect(cubit.state.window, RankingWindow.month);
-    expect(repo.getCalls, 3);
-
-    await cubit.close();
+    expect(repo.scopes, hasLength(3));
+    expect(repo.windows.last, RankingWindow.month);
   });
 
-  testWidgets('RankingsScreen renders phone layout and opens breakdown sheet', (
+  testWidgets('three on the podium, the rest in rows; a tap opens the person', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+    final router = await open(tester);
+    expect(find.byType(Podium), findsOneWidget);
+    expect(find.byType(RankRow), findsOneWidget);
+    // The first stands between the second and the third.
+    final first = tester.getCenter(find.text('Creator a')).dx;
+    expect(tester.getCenter(find.text('Creator b')).dx, lessThan(first));
+    expect(tester.getCenter(find.text('Creator c')).dx, greaterThan(first));
 
-    final repo = _FakeRankingsRepository(optedIn: true);
-    final cubit = RankingsCubit(repository: repo);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appLightTheme,
-        home: BlocProvider<RankingsCubit>.value(
-          value: cubit,
-          child: const RankingsScreen(),
-        ),
-      ),
-    );
+    await tester.tap(find.text('Creator a'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Top 10'), findsOneWidget);
-    expect(find.text('Your rank: #42'), findsOneWidget);
-    expect(find.text('Suresh K.'), findsOneWidget);
-    expect(find.text('Ananya R.'), findsOneWidget);
-    expect(find.text('Rahul M.'), findsOneWidget);
-    expect(find.text('Priya Sharma'), findsOneWidget);
-    expect(find.text('+ Host Plan'), findsOneWidget);
-
-    // Tap #1 creator to open bottom sheet Score Breakdown + Join Plan CTA.
-    await tester.tap(find.text('Suresh K.'));
-    await tester.pumpAndSettle();
-    expect(find.text('SCORE BREAKDOWN'), findsOneWidget);
-    expect(find.text('Join Plan'), findsOneWidget);
-
-    await cubit.close();
+    expect(router.state.uri.path, '/rankings/creator/a/week');
   });
 
-  testWidgets(
-    'RankingsScreen shows pre-filled LocationService opt-in when not opted in',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('large text and short boards have rows only', (tester) async {
+    await open(tester, textScale: 2);
+    expect(find.byType(Podium), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
-      final repo = _FakeRankingsRepository(optedIn: false);
-      final cubit = RankingsCubit(repository: repo);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appLightTheme,
-          home: BlocProvider<RankingsCubit>.value(
-            value: cubit,
-            child: const RankingsScreen(),
-          ),
-        ),
+  group('your place', () {
+    testWidgets('says how many points the next place takes', (tester) async {
+      repo.viewer = const ViewerRank(
+        optedIn: true,
+        rank: 18,
+        totalPoints: 860,
+        pointsToNext: 40,
+        nextRank: 17,
+        geoCode: 'in.hyd',
+        regionLabel: 'Hyderabad',
       );
+      final router = await open(tester);
+      expect(find.text("You're 18th in Hyderabad"), findsOneWidget);
+      expect(find.textContaining('40 points to 17th.'), findsOneWidget);
+      await tester.tap(find.text('Host a plan'));
       await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/plans/new');
+    });
 
-      expect(find.text('Join regional rankings'), findsOneWidget);
-      expect(find.text('Opt in'), findsOneWidget);
+    testWidgets('at the top there is no next place', (tester) async {
+      repo.viewer = const ViewerRank(
+        optedIn: true,
+        rank: 1,
+        totalPoints: 1460,
+        regionLabel: 'Hyderabad',
+      );
+      await open(tester);
+      expect(find.text("You're 1st in Hyderabad"), findsOneWidget);
+      expect(find.text('1,460 points'), findsOneWidget);
+    });
 
-      // Opting in asks first and says what becomes public.
-      await tester.tap(find.text('Opt in'));
+    testWidgets('without a city it asks, says what becomes public and then '
+        'joins', (tester) async {
+      repo.viewer = const ViewerRank(
+        suggestedCityId: 'in.hyd',
+        suggestedCityName: 'Hyderabad',
+      );
+      await open(tester);
+      await tester.tap(find.text('Choose your city'));
       await tester.pumpAndSettle();
       expect(find.text('Show you on public rankings?'), findsOneWidget);
       expect(find.textContaining('never your exact location'), findsOneWidget);
-
       // Cancelling writes nothing.
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(repo.lastOptInArea, isNull);
+      expect(repo.joined, isNull);
 
-      await tester.tap(find.text('Opt in'));
+      await tester.tap(find.text('Choose your city'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Join rankings'));
       await tester.pumpAndSettle();
+      expect(repo.joined, 'in.hyd');
+      expect(find.text('Host a plan'), findsOneWidget);
+    });
+  });
 
-      expect(repo.lastOptInArea, 'in.hyd');
-      expect(find.text('+ Host Plan'), findsOneWidget);
+  group('a shared link', () {
+    test('names a board, or nothing this app knows', () {
+      final link = RankingsBoardLink.parse(const {
+        'scope': 'state',
+        'geo': 'IN-KA',
+        'window': 'month',
+        'category': 'plans',
+      })!;
+      expect(link.scope, RankingScope.state);
+      expect(link.window, RankingWindow.month);
+      expect(link.category, RankingCategory.plans);
+      expect(
+        RankingsBoardLink.parse(const {
+          'scope': 'galaxy',
+          'geo': 'x',
+          'window': 'week',
+          'category': 'all',
+        }),
+        isNull,
+      );
+    });
 
-      await cubit.close();
-    },
-  );
-
-  testWidgets(
-    'RankingsScreen desktop layout shows persistent breakdown panel',
-    (tester) async {
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final repo = _FakeRankingsRepository(optedIn: true);
-      final cubit = RankingsCubit(repository: repo);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appLightTheme,
-          home: BlocProvider<RankingsCubit>.value(
-            value: cubit,
-            child: const RankingsScreen(),
-          ),
+    testWidgets('opens on its board and is called after it', (tester) async {
+      await cubit.load();
+      final router = await open(
+        tester,
+        link: const RankingsBoardLink(
+          scope: RankingScope.state,
+          geoCode: 'IN-KA',
+          window: RankingWindow.month,
+          category: RankingCategory.plans,
         ),
       );
+      expect(repo.scopes.last, RankingScope.state);
+      expect(repo.geoCodes.last, 'IN-KA');
+      expect(repo.windows.last, RankingWindow.month);
+      expect(repo.categories.last, RankingCategory.plans);
+      // The title, and the pill that changes it.
+      expect(find.text('Karnataka'), findsNWidgets(2));
+      expect(find.text('Rankings'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
-
-      // Persistent breakdown panel is visible immediately on desktop without tapping.
-      expect(find.text('SCORE BREAKDOWN'), findsOneWidget);
-      expect(find.text('Join Plan'), findsOneWidget);
-
-      await cubit.close();
-    },
-  );
+      expect(router.state.uri.path, '/rankings');
+    });
+  });
 }

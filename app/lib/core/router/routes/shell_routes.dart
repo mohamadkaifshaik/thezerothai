@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../features/location/presentation/location_rationale_screen.dart';
@@ -30,6 +31,8 @@ import '../../../features/lists/presentation/discover_lists_screen.dart';
 import '../../../features/lists/presentation/list_detail_screen.dart';
 import '../../../features/lists/presentation/list_members_screen.dart';
 import '../../../features/lists/presentation/lists_screen.dart';
+import '../../../features/rankings/domain/ranking_models.dart';
+import '../../../features/rankings/presentation/screens/creator_rank_screen.dart';
 import '../../../features/rankings/presentation/screens/rankings_screen.dart';
 import '../../../features/lists/presentation/user_lists_screen.dart';
 import '../../../features/graph/presentation/follow_requests_screen.dart';
@@ -187,15 +190,19 @@ RouteBase shellRoute({
         ),
         GoRoute(
           path: '${AppRouter.rankingsPath}/creator/:handle',
-          builder: (context, state) => const AuthGate(child: RankingsScreen()),
+          builder: _creatorRank,
         ),
         GoRoute(
           path: '${AppRouter.rankingsPath}/creator/:handle/:window',
-          builder: (context, state) => const AuthGate(child: RankingsScreen()),
+          builder: _creatorRank,
         ),
         GoRoute(
           path: '${AppRouter.rankingsPath}/:scope/:geo/:window/:category',
-          builder: (context, state) => const AuthGate(child: RankingsScreen()),
+          builder: (context, state) => AuthGate(
+            child: RankingsScreen(
+              link: RankingsBoardLink.parse(state.pathParameters),
+            ),
+          ),
         ),
       ],
     ),
@@ -521,4 +528,13 @@ RouteBase shellRoute({
       ],
     ),
   ],
+);
+
+Widget _creatorRank(BuildContext context, GoRouterState state) => AuthGate(
+  child: CreatorRankScreen(
+    // Another person or period is another page.
+    key: ValueKey(state.uri.path),
+    handle: state.pathParameters['handle']!,
+    window: rankingWindowOf(state.pathParameters['window']),
+  ),
 );

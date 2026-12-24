@@ -13,6 +13,13 @@ abstract class RankingsRepository {
     String geoCode = '',
   });
 
+  /// [userId]'s place in their city and what earned it. Not found for anyone
+  /// who does not take part, whom the viewer cannot see, or who is gone.
+  Future<CreatorRank> getCreatorRank({
+    required String userId,
+    required RankingWindow window,
+  });
+
   Future<ViewerRank> setRankingRegion({required String areaId});
 
   Future<ViewerRank> clearRankingRegion();
@@ -62,8 +69,6 @@ class ApiRankingsRepository implements RankingsRepository {
       category: _fromProtoCategory(resp.category),
       entries: [for (final e in resp.entries) _fromProtoEntry(e)],
       viewerRank: _fromProtoViewerRank(resp.viewerRank),
-      snapshotId: resp.snapshotId,
-      scorePolicyVersion: resp.scorePolicyVersion,
       isStale: resp.isStale,
       updatedAt: resp.hasComputedAt()
           ? resp.computedAt.toDateTime(toLocal: true)
@@ -75,6 +80,35 @@ class ApiRankingsRepository implements RankingsRepository {
           : null,
       scoredCreators: resp.scoredCreators,
       minCreators: resp.minCreators,
+    );
+  });
+
+  @override
+  Future<CreatorRank> getCreatorRank({
+    required String userId,
+    required RankingWindow window,
+  }) => guardApiCall(() async {
+    final resp = await _api.rankings.getCreatorBreakdown(
+      pb.GetCreatorBreakdownRequest(
+        creatorUserId: userId,
+        window: _toProtoWindow(window),
+      ),
+    );
+    final user = resp.user;
+    return CreatorRank(
+      userId: user.publicId.isNotEmpty ? user.publicId : user.userId,
+      handle: user.handle,
+      displayName: user.displayName.isNotEmpty ? user.displayName : user.handle,
+      avatarUrl: user.avatarUrl,
+      regionLabel: resp.regionLabel,
+      rank: resp.rank,
+      breakdown: _fromProtoBreakdown(resp.breakdown),
+      activePlan: _fromProtoPlan(resp),
+      weeks: [
+        for (final w in resp.weeks)
+          if (DateTime.tryParse(w.week) case final monday?)
+            (monday: monday, rank: w.rank),
+      ],
     );
   });
 
@@ -164,6 +198,10 @@ class ApiRankingsRepository implements RankingsRepository {
         articlesPoints: b.articlesPoints.toInt(),
         postsPoints: b.postsPoints.toInt(),
         totalPoints: b.totalPoints.toInt(),
+        plansCount: b.plansCount.toInt(),
+        videosCount: b.videosCount.toInt(),
+        articlesCount: b.articlesCount.toInt(),
+        postsCount: b.postsCount.toInt(),
       );
 
   static LeaderboardEntry _fromProtoEntry(pb.LeaderboardEntry e) =>
@@ -176,28 +214,28 @@ class ApiRankingsRepository implements RankingsRepository {
             ? e.user.displayName
             : e.user.handle,
         avatarUrl: e.user.avatarUrl,
-        verified: e.user.verified,
-        subscriptionVerified: e.user.subscriptionVerified,
-        primaryStrength: e.primaryStrength,
         totalPoints: e.totalPoints.toInt(),
-        breakdown: _fromProtoBreakdown(e.breakdown),
-        activePlan: e.hasActivePlan() && e.activePlan.beaconId.isNotEmpty
-            ? ActivePlanPreview(
-                beaconId: e.activePlan.beaconId,
-                title: e.activePlan.title,
-                venue: e.activePlan.venue,
-                startAt: e.activePlan.hasStartAt()
-                    ? e.activePlan.startAt.toDateTime(toLocal: true)
-                    : DateTime.now(),
-              )
-            : null,
       );
+
+  static ActivePlanPreview? _fromProtoPlan(
+    pb.GetCreatorBreakdownResponse resp,
+  ) {
+    final plan = resp.activePlan;
+    if (!resp.hasActivePlan() || plan.beaconId.isEmpty) return null;
+    return ActivePlanPreview(
+      beaconId: plan.beaconId,
+      title: plan.title,
+      venue: plan.venue,
+      startAt: plan.startAt.toDateTime(toLocal: true),
+    );
+  }
 
   static ViewerRank _fromProtoViewerRank(pb.ViewerRank v) => ViewerRank(
     optedIn: v.optedIn,
     rank: v.rank,
     totalPoints: v.totalPoints.toInt(),
-    pointsToTop10: v.pointsToTop10.toInt(),
+    pointsToNext: v.pointsToNext.toInt(),
+    nextRank: v.nextRank,
     geoCode: v.geoCode,
     regionLabel: v.regionLabel,
     suggestedCityId: v.suggestedCityId,
@@ -208,6 +246,5 @@ class ApiRankingsRepository implements RankingsRepository {
     graceUntil: v.hasGraceUntil()
         ? v.graceUntil.toDateTime(toLocal: true)
         : null,
-    breakdown: _fromProtoBreakdown(v.breakdown),
   );
 }
