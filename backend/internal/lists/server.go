@@ -65,7 +65,11 @@ func (s *Server) CreateList(ctx context.Context, req *connect.Request[listsv1.Cr
 	}
 	defer cancel()
 	m := req.Msg
-	v, err := s.svc.CreateList(ctx, uid, CreateInput{Key: m.GetIdempotencyKey(), Name: m.GetName(), Description: m.GetDescription(), IsPrivate: m.IsPrivate})
+	topic, err := topicFromProto(m.GetTopic())
+	if err != nil {
+		return nil, err
+	}
+	v, err := s.svc.CreateList(ctx, uid, CreateInput{Key: m.GetIdempotencyKey(), Name: m.GetName(), Description: m.GetDescription(), IsPrivate: m.IsPrivate, Topic: topic})
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +84,15 @@ func (s *Server) UpdateList(ctx context.Context, req *connect.Request[listsv1.Up
 	}
 	defer cancel()
 	m := req.Msg
-	v, err := s.svc.UpdateList(ctx, uid, UpdateInput{Key: m.GetIdempotencyKey(), ListID: m.GetListId(), Name: m.Name, Description: m.Description, IsPrivate: m.IsPrivate})
+	in := UpdateInput{Key: m.GetIdempotencyKey(), ListID: m.GetListId(), Name: m.Name, Description: m.Description, IsPrivate: m.IsPrivate}
+	if m.Topic != nil {
+		topic, err := topicFromProto(m.GetTopic())
+		if err != nil {
+			return nil, err
+		}
+		in.Topic = &topic
+	}
+	v, err := s.svc.UpdateList(ctx, uid, in)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +121,7 @@ func toListInfo(v View) *listsv1.ListInfo {
 			UserId: p.UserID, Handle: p.Handle, DisplayName: p.DisplayName, AvatarUrl: p.AvatarThumbURL,
 			Verified: p.Verified, IsPrivate: p.IsPrivate,
 		},
-		Name: v.Header.Name, Description: v.Header.Description, IsPrivate: v.Header.IsPrivate,
+		Name: v.Header.Name, Description: v.Header.Description, IsPrivate: v.Header.IsPrivate, Topic: topicToProto(v.Header.Topic),
 		MemberCount:    int32(v.Header.MemberCount), //nolint:gosec // bounded by LIST_MAX_MEMBERS (150)
 		PinnedByViewer: v.PinnedByViewer,
 	}

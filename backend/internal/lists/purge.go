@@ -179,6 +179,7 @@ type ExportedList struct {
 	Name        string           `json:"name"`
 	Description string           `json:"description"`
 	IsPrivate   bool             `json:"isPrivate"`
+	Topic       Topic            `json:"topic,omitempty"`
 	MemberIDs   []string         `json:"-"`
 	Members     []ExportedPerson `json:"members"`
 	CreatedAt   time.Time        `json:"createdAt"`
@@ -231,7 +232,7 @@ func (r *FirestoreRepo) ExportPage(ctx context.Context, uid, after string, limit
 			members = []string{}
 		}
 		out = append(out, ExportedList{
-			ListID: s.Ref.ID, Name: d.Name, Description: d.Description, IsPrivate: d.IsPrivate, MemberIDs: members,
+			ListID: s.Ref.ID, Name: d.Name, Description: d.Description, IsPrivate: d.IsPrivate, Topic: d.Topic, MemberIDs: members,
 			CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(),
 		})
 	}

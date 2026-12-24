@@ -17,8 +17,11 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 import '../../common/v1/common.pb.dart' as $0;
 import '../../graph/v1/graph.pb.dart' as $1;
+import 'lists.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'lists.pbenum.dart';
 
 /// One list as the caller may see it.
 class ListInfo extends $pb.GeneratedMessage {
@@ -32,6 +35,7 @@ class ListInfo extends $pb.GeneratedMessage {
     $core.bool? pinnedByViewer,
     $core.int? followerCount,
     $core.bool? followedByViewer,
+    ListTopic? topic,
   }) {
     final result = ListInfo._();
     if (listId != null) result.listId = listId;
@@ -43,6 +47,7 @@ class ListInfo extends $pb.GeneratedMessage {
     if (pinnedByViewer != null) result.pinnedByViewer = pinnedByViewer;
     if (followerCount != null) result.followerCount = followerCount;
     if (followedByViewer != null) result.followedByViewer = followedByViewer;
+    if (topic != null) result.topic = topic;
     return result;
   }
 
@@ -70,6 +75,8 @@ class ListInfo extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'pinnedByViewer')
     ..aI(8, _omitFieldNames ? '' : 'followerCount')
     ..aOB(9, _omitFieldNames ? '' : 'followedByViewer')
+    ..aE<ListTopic>(10, _omitFieldNames ? '' : 'topic',
+        enumValues: ListTopic.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -181,6 +188,15 @@ class ListInfo extends $pb.GeneratedMessage {
   $core.bool hasFollowedByViewer() => $_has(8);
   @$pb.TagNumber(9)
   void clearFollowedByViewer() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  ListTopic get topic => $_getN(9);
+  @$pb.TagNumber(10)
+  set topic(ListTopic value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTopic() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTopic() => $_clearField(10);
 }
 
 class CreateListRequest extends $pb.GeneratedMessage {
@@ -189,12 +205,14 @@ class CreateListRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.bool? isPrivate,
+    ListTopic? topic,
   }) {
     final result = CreateListRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (isPrivate != null) result.isPrivate = isPrivate;
+    if (topic != null) result.topic = topic;
     return result;
   }
 
@@ -216,6 +234,8 @@ class CreateListRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'description')
     ..aOB(4, _omitFieldNames ? '' : 'isPrivate')
+    ..aE<ListTopic>(5, _omitFieldNames ? '' : 'topic',
+        enumValues: ListTopic.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -278,6 +298,16 @@ class CreateListRequest extends $pb.GeneratedMessage {
   $core.bool hasIsPrivate() => $_has(3);
   @$pb.TagNumber(4)
   void clearIsPrivate() => $_clearField(4);
+
+  /// Absent or UNSPECIFIED => none. An unknown value => VALIDATION "topic".
+  @$pb.TagNumber(5)
+  ListTopic get topic => $_getN(4);
+  @$pb.TagNumber(5)
+  set topic(ListTopic value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTopic() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTopic() => $_clearField(5);
 }
 
 class CreateListResponse extends $pb.GeneratedMessage {
@@ -348,6 +378,7 @@ class UpdateListRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.bool? isPrivate,
+    ListTopic? topic,
   }) {
     final result = UpdateListRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -355,6 +386,7 @@ class UpdateListRequest extends $pb.GeneratedMessage {
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (isPrivate != null) result.isPrivate = isPrivate;
+    if (topic != null) result.topic = topic;
     return result;
   }
 
@@ -377,6 +409,8 @@ class UpdateListRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'name')
     ..aOS(4, _omitFieldNames ? '' : 'description')
     ..aOB(5, _omitFieldNames ? '' : 'isPrivate')
+    ..aE<ListTopic>(6, _omitFieldNames ? '' : 'topic',
+        enumValues: ListTopic.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -447,6 +481,16 @@ class UpdateListRequest extends $pb.GeneratedMessage {
   $core.bool hasIsPrivate() => $_has(4);
   @$pb.TagNumber(5)
   void clearIsPrivate() => $_clearField(5);
+
+  /// UNSPECIFIED takes the topic away.
+  @$pb.TagNumber(6)
+  ListTopic get topic => $_getN(5);
+  @$pb.TagNumber(6)
+  set topic(ListTopic value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTopic() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTopic() => $_clearField(6);
 }
 
 class UpdateListResponse extends $pb.GeneratedMessage {
@@ -1755,10 +1799,12 @@ class DiscoverListsRequest extends $pb.GeneratedMessage {
   factory DiscoverListsRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    ListTopic? topic,
   }) {
     final result = DiscoverListsRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (topic != null) result.topic = topic;
     return result;
   }
 
@@ -1778,6 +1824,8 @@ class DiscoverListsRequest extends $pb.GeneratedMessage {
       createEmptyInstance: DiscoverListsRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aE<ListTopic>(3, _omitFieldNames ? '' : 'topic',
+        enumValues: ListTopic.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1821,6 +1869,17 @@ class DiscoverListsRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// Only lists of this topic; UNSPECIFIED => all of them. A page token is bound to it. The server reads at most 200 lists of
+  /// the ranking per call, so a page may be short or empty while next_page_token is set: keep following it.
+  @$pb.TagNumber(3)
+  ListTopic get topic => $_getN(2);
+  @$pb.TagNumber(3)
+  set topic(ListTopic value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTopic() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTopic() => $_clearField(3);
 }
 
 class DiscoverListsResponse extends $pb.GeneratedMessage {

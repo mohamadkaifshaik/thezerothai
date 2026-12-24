@@ -61,7 +61,7 @@ func (followStubs) ListFollowedLists(context.Context, string, int32, string) (Fo
 	return FollowedListsPage{}, errStubNotUsed
 }
 
-func (followStubs) DiscoverLists(context.Context, string, int32, string) (DiscoverListsPage, error) {
+func (followStubs) DiscoverLists(context.Context, string, Topic, int32, string) (DiscoverListsPage, error) {
 	return DiscoverListsPage{}, errStubNotUsed
 }
 

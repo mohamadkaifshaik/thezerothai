@@ -26,6 +26,7 @@ type List struct {
 	NameLower   string
 	Description string
 	IsPrivate   bool
+	Topic       Topic
 	MemberIDs   []string
 	// Hidden is the platform hide (opsctl): absent in storage means false. The owner still sees a hidden list.
 	Hidden bool
@@ -43,6 +44,7 @@ type Header struct {
 	Name        string
 	Description string
 	IsPrivate   bool
+	Topic       Topic
 	MemberCount int
 	// FollowerCount is the stored follower count. A caller who may not see the count (FEATURE_LIST_FOLLOWS off) is answered 0 by
 	// the handler, never here.
@@ -67,6 +69,7 @@ type CreateInput struct {
 	Name        string
 	Description string
 	IsPrivate   *bool
+	Topic       Topic
 }
 
 // UpdateInput is an UpdateList request: a nil field is unchanged.
@@ -76,6 +79,7 @@ type UpdateInput struct {
 	Name        *string
 	Description *string
 	IsPrivate   *bool
+	Topic       *Topic
 }
 
 // Service is everything the ListService handlers call (seam: handlers call only this): the write path
@@ -113,8 +117,8 @@ type Service interface {
 	UnfollowList(ctx context.Context, uid, key, listID string) error
 	// ListFollowedLists is the viewer's followed lists, newest follow first, skipping the ones the viewer can no longer see.
 	ListFollowedLists(ctx context.Context, viewer string, pageSize int32, pageToken string) (FollowedListsPage, error)
-	// DiscoverLists is public lists by follower count, most followed first.
-	DiscoverLists(ctx context.Context, viewer string, pageSize int32, pageToken string) (DiscoverListsPage, error)
+	// DiscoverLists is public lists by follower count, most followed first; topic narrows them ("" does not).
+	DiscoverLists(ctx context.Context, viewer string, topic Topic, pageSize int32, pageToken string) (DiscoverListsPage, error)
 	// ListSuggestedMembers suggests people for a list the caller owns (FEATURE_LIST_SUGGESTIONS); owner only.
 	ListSuggestedMembers(ctx context.Context, uid, listID string, maxResults int32) ([]identity.Profile, error)
 	// FollowedAmong reports which of listIDs the viewer follows (one batched read).
@@ -168,6 +172,7 @@ type CreateParams struct {
 	UID, ID, IdemKey, RequestHash string
 	Name, Description             string
 	IsPrivate                     bool
+	Topic                         Topic
 	MaxPerUser                    int
 }
 
@@ -183,6 +188,7 @@ type UpdateParams struct {
 	UID, ListID, IdemKey, RequestHash string
 	Name, Description                 *string
 	IsPrivate                         *bool
+	Topic                             *Topic
 }
 
 // UpdateResult is what Repo.Update answers. List is the stored list after the write and is nil on a replay.

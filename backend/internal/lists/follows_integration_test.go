@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -169,7 +170,7 @@ func TestFollowsIntegration_PrivateListHidesFromFollowersAndDiscover(t *testing.
 	id := e.publicList(t)
 	e.follow(t, feViewer, id)
 
-	page, err := e.svc.DiscoverLists(ctx, feViewer2, 20, "")
+	page, err := e.svc.DiscoverLists(ctx, feViewer2, "", 20, "")
 	if err != nil || len(page.Views) != 1 {
 		t.Fatalf("discover before private: %d views, err %v", len(page.Views), err)
 	}
@@ -180,7 +181,7 @@ func TestFollowsIntegration_PrivateListHidesFromFollowersAndDiscover(t *testing.
 	if err != nil || len(followed.Views) != 0 {
 		t.Fatalf("followed lists after private: %d views, err %v", len(followed.Views), err)
 	}
-	page, err = e.svc.DiscoverLists(ctx, feViewer2, 20, "")
+	page, err = e.svc.DiscoverLists(ctx, feViewer2, "", 20, "")
 	if err != nil || len(page.Views) != 0 {
 		t.Fatalf("discover after private: %d views, err %v", len(page.Views), err)
 	}
@@ -486,7 +487,7 @@ func TestFollowsIntegration_RecountWritesMissingFollowerCount(t *testing.T) {
 	if _, err := e.client.Collection(listsCollection).Doc(id).Update(ctx, []firestore.Update{{Path: "followerCount", Value: firestore.Delete}}); err != nil {
 		t.Fatalf("drop followerCount: %v", err)
 	}
-	page, err := e.svc.DiscoverLists(ctx, feViewer, 20, "")
+	page, err := e.svc.DiscoverLists(ctx, feViewer, "", 20, "")
 	if err != nil || len(page.Views) != 0 {
 		t.Fatalf("discover with the field missing: %d views, err %v; want 0", len(page.Views), err)
 	}
@@ -506,7 +507,7 @@ func TestFollowsIntegration_RecountWritesMissingFollowerCount(t *testing.T) {
 	if !res.Missing || !res.Written || res.Counted != 0 {
 		t.Fatalf("write %+v, want Missing and Written with Counted 0", res)
 	}
-	page, err = e.svc.DiscoverLists(ctx, feViewer, 20, "")
+	page, err = e.svc.DiscoverLists(ctx, feViewer, "", 20, "")
 	if err != nil || len(page.Views) != 1 {
 		t.Fatalf("discover after recount: %d views, err %v; want 1", len(page.Views), err)
 	}
@@ -517,5 +518,52 @@ func TestFollowsIntegration_RecountWritesMissingFollowerCount(t *testing.T) {
 	}
 	if again.Missing || !again.InStep() || again.Written {
 		t.Fatalf("second write %+v, want in step and not written", again)
+	}
+}
+
+// A topic is stored with the list, changed and taken away by its owner, narrows DiscoverLists and is in the export.
+func TestFollowsIntegration_Topics(t *testing.T) {
+	e := newFollowEnv(t)
+	ctx := context.Background()
+	plain := e.publicList(t)
+	v, err := e.svc.CreateList(ctx, feOwner, CreateInput{Key: fk(), Name: "Street food", IsPrivate: ptr(false), Topic: TopicFood})
+	if err != nil || v.Header.Topic != TopicFood {
+		t.Fatalf("create = %+v, %v", v.Header, err)
+	}
+	food := v.Header.ID
+	discover := func(topic Topic) []string {
+		t.Helper()
+		page, err := e.svc.DiscoverLists(ctx, feViewer, topic, 20, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, v := range page.Views {
+			got = append(got, v.Header.ID)
+		}
+		slices.Sort(got)
+		return got
+	}
+	if got := discover(TopicFood); !slices.Equal(got, []string{food}) {
+		t.Errorf("food = %v, want %s", got, food)
+	}
+	if got := discover(""); len(got) != 2 {
+		t.Errorf("all = %v, want both", got)
+	}
+	var out strings.Builder
+	if err := NewExporter(e.repo, exportPeople()).ExportUser(ctx, feOwner, &out); err != nil || strings.Count(out.String(), `"topic":"food"`) != 1 {
+		t.Errorf("export = %s, %v", out.String(), err)
+	}
+	if _, err := e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: fk(), ListID: plain, Topic: ptr(TopicArt)}); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: fk(), ListID: food, Topic: ptr(Topic(""))}); err != nil || v.Header.Topic != "" {
+		t.Fatalf("taking it away = %+v, %v", v.Header, err)
+	}
+	if got := discover(TopicFood); len(got) != 0 {
+		t.Errorf("food after = %v", got)
+	}
+	if got := discover(TopicArt); !slices.Equal(got, []string{plain}) {
+		t.Errorf("art = %v, want %s", got, plain)
 	}
 }

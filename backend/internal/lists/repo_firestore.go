@@ -41,6 +41,7 @@ type listDoc struct {
 	NameLower   string   `firestore:"nameLower,omitempty"`
 	Description string   `firestore:"description"`
 	IsPrivate   bool     `firestore:"isPrivate"`
+	Topic       Topic    `firestore:"topic,omitempty"`
 	MemberIDs   []string `firestore:"memberIds"`
 	Hidden      bool     `firestore:"hidden,omitempty"`
 	// FollowerCount is moved only by the follow transactions (Increment) and the recount: writes here never set it.
@@ -51,13 +52,13 @@ type listDoc struct {
 
 func (d listDoc) list(id string) List {
 	return List{
-		ID: id, OwnerID: d.OwnerID, Name: d.Name, NameLower: d.NameLower, Description: d.Description, IsPrivate: d.IsPrivate,
+		ID: id, OwnerID: d.OwnerID, Name: d.Name, NameLower: d.NameLower, Description: d.Description, IsPrivate: d.IsPrivate, Topic: d.Topic,
 		MemberIDs: slices.Clone(d.MemberIDs), Hidden: d.Hidden, FollowerCount: int(d.FollowerCount), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 }
 
 func (l List) header() Header {
-	return Header{ID: l.ID, Name: l.Name, Description: l.Description, IsPrivate: l.IsPrivate, MemberCount: len(l.MemberIDs), FollowerCount: l.FollowerCount}
+	return Header{ID: l.ID, Name: l.Name, Description: l.Description, IsPrivate: l.IsPrivate, Topic: l.Topic, MemberCount: len(l.MemberIDs), FollowerCount: l.FollowerCount}
 }
 
 // FirestoreRepo is the Firestore implementation of Repo, and the page source of the eraser and the exporter.
@@ -219,7 +220,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		quota.Touch(b, r.quotas.Ref(p.UID), qrec) // counts nothing; it makes racing creates conflict (above)
 		now := r.now().UTC()
 		doc := listDoc{
-			OwnerID: p.UID, Name: p.Name, NameLower: namekey.Fold(p.Name), Description: p.Description, IsPrivate: p.IsPrivate,
+			OwnerID: p.UID, Name: p.Name, NameLower: namekey.Fold(p.Name), Description: p.Description, IsPrivate: p.IsPrivate, Topic: p.Topic,
 			MemberIDs: []string{}, FollowerCount: 0, CreatedAt: now, UpdatedAt: now,
 		}
 		l := doc.list(p.ID)
@@ -295,6 +296,10 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		if p.IsPrivate != nil && *p.IsPrivate != d.IsPrivate {
 			updates = append(updates, firestore.Update{Path: "isPrivate", Value: *p.IsPrivate})
 			d.IsPrivate = *p.IsPrivate
+		}
+		if p.Topic != nil && *p.Topic != d.Topic {
+			updates = append(updates, firestore.Update{Path: "topic", Value: *p.Topic})
+			d.Topic = *p.Topic
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		outcome := Unchanged

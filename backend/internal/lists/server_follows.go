@@ -110,7 +110,11 @@ func (s *Server) ListFollowedLists(ctx context.Context, req *connect.Request[lis
 //nolint:dupl // mirrors ListFollowedLists over distinct generated proto types; the shared work is followedPage
 func (s *Server) DiscoverLists(ctx context.Context, req *connect.Request[listsv1.DiscoverListsRequest]) (*connect.Response[listsv1.DiscoverListsResponse], error) {
 	lists, next, err := s.followedPage(ctx, "DiscoverLists", func(ctx context.Context, uid string) ([]View, string, error) {
-		page, err := s.svc.DiscoverLists(ctx, uid, req.Msg.GetPageSize(), req.Msg.GetPageToken())
+		topic, err := topicFromProto(req.Msg.GetTopic())
+		if err != nil {
+			return nil, "", err
+		}
+		page, err := s.svc.DiscoverLists(ctx, uid, topic, req.Msg.GetPageSize(), req.Msg.GetPageToken())
 		return page.Views, page.NextPageToken, err
 	})
 	if err != nil {

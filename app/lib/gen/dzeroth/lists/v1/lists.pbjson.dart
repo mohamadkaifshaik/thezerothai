@@ -21,6 +21,27 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
 import '../../common/v1/common.pbjson.dart' as $0;
 import '../../graph/v1/graph.pbjson.dart' as $1;
 
+@$core.Deprecated('Use listTopicDescriptor instead')
+const ListTopic$json = {
+  '1': 'ListTopic',
+  '2': [
+    {'1': 'LIST_TOPIC_UNSPECIFIED', '2': 0},
+    {'1': 'LIST_TOPIC_FOOD', '2': 1},
+    {'1': 'LIST_TOPIC_OUTDOORS', '2': 2},
+    {'1': 'LIST_TOPIC_SPORTS', '2': 3},
+    {'1': 'LIST_TOPIC_ART', '2': 4},
+    {'1': 'LIST_TOPIC_CITY', '2': 5},
+    {'1': 'LIST_TOPIC_READING', '2': 6},
+  ],
+};
+
+/// Descriptor for `ListTopic`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List listTopicDescriptor = $convert.base64Decode(
+    'CglMaXN0VG9waWMSGgoWTElTVF9UT1BJQ19VTlNQRUNJRklFRBAAEhMKD0xJU1RfVE9QSUNfRk'
+    '9PRBABEhcKE0xJU1RfVE9QSUNfT1VURE9PUlMQAhIVChFMSVNUX1RPUElDX1NQT1JUUxADEhIK'
+    'DkxJU1RfVE9QSUNfQVJUEAQSEwoPTElTVF9UT1BJQ19DSVRZEAUSFgoSTElTVF9UT1BJQ19SRU'
+    'FESU5HEAY=');
+
 @$core.Deprecated('Use listInfoDescriptor instead')
 const ListInfo$json = {
   '1': 'ListInfo',
@@ -47,6 +68,14 @@ const ListInfo$json = {
       '5': 8,
       '10': 'followedByViewer'
     },
+    {
+      '1': 'topic',
+      '3': 10,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.lists.v1.ListTopic',
+      '10': 'topic'
+    },
   ],
 };
 
@@ -58,7 +87,8 @@ final $typed_data.Uint8List listInfoDescriptor = $convert.base64Decode(
     'IJaXNQcml2YXRlEiEKDG1lbWJlcl9jb3VudBgGIAEoBVILbWVtYmVyQ291bnQSKAoQcGlubmVk'
     'X2J5X3ZpZXdlchgHIAEoCFIOcGlubmVkQnlWaWV3ZXISJQoOZm9sbG93ZXJfY291bnQYCCABKA'
     'VSDWZvbGxvd2VyQ291bnQSLAoSZm9sbG93ZWRfYnlfdmlld2VyGAkgASgIUhBmb2xsb3dlZEJ5'
-    'Vmlld2Vy');
+    'Vmlld2VyEjEKBXRvcGljGAogASgOMhsuZHplcm90aC5saXN0cy52MS5MaXN0VG9waWNSBXRvcG'
+    'lj');
 
 @$core.Deprecated('Use createListRequestDescriptor instead')
 const CreateListRequest$json = {
@@ -76,6 +106,14 @@ const CreateListRequest$json = {
       '10': 'isPrivate',
       '17': true
     },
+    {
+      '1': 'topic',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.lists.v1.ListTopic',
+      '10': 'topic'
+    },
   ],
   '8': [
     {'1': '_is_private'},
@@ -86,7 +124,8 @@ const CreateListRequest$json = {
 final $typed_data.Uint8List createListRequestDescriptor = $convert.base64Decode(
     'ChFDcmVhdGVMaXN0UmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW1wb3Rlbm'
     'N5S2V5EhIKBG5hbWUYAiABKAlSBG5hbWUSIAoLZGVzY3JpcHRpb24YAyABKAlSC2Rlc2NyaXB0'
-    'aW9uEiIKCmlzX3ByaXZhdGUYBCABKAhIAFIJaXNQcml2YXRliAEBQg0KC19pc19wcml2YXRl');
+    'aW9uEiIKCmlzX3ByaXZhdGUYBCABKAhIAFIJaXNQcml2YXRliAEBEjEKBXRvcGljGAUgASgOMh'
+    'suZHplcm90aC5saXN0cy52MS5MaXN0VG9waWNSBXRvcGljQg0KC19pc19wcml2YXRl');
 
 @$core.Deprecated('Use createListResponseDescriptor instead')
 const CreateListResponse$json = {
@@ -133,11 +172,22 @@ const UpdateListRequest$json = {
       '10': 'isPrivate',
       '17': true
     },
+    {
+      '1': 'topic',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.lists.v1.ListTopic',
+      '9': 3,
+      '10': 'topic',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_name'},
     {'1': '_description'},
     {'1': '_is_private'},
+    {'1': '_topic'},
   ],
 };
 
@@ -146,8 +196,9 @@ final $typed_data.Uint8List updateListRequestDescriptor = $convert.base64Decode(
     'ChFVcGRhdGVMaXN0UmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW1wb3Rlbm'
     'N5S2V5EhcKB2xpc3RfaWQYAiABKAlSBmxpc3RJZBIXCgRuYW1lGAMgASgJSABSBG5hbWWIAQES'
     'JQoLZGVzY3JpcHRpb24YBCABKAlIAVILZGVzY3JpcHRpb26IAQESIgoKaXNfcHJpdmF0ZRgFIA'
-    'EoCEgCUglpc1ByaXZhdGWIAQFCBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uQg0KC19pc19wcml2'
-    'YXRl');
+    'EoCEgCUglpc1ByaXZhdGWIAQESNgoFdG9waWMYBiABKA4yGy5kemVyb3RoLmxpc3RzLnYxLkxp'
+    'c3RUb3BpY0gDUgV0b3BpY4gBAUIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb25CDQoLX2lzX3ByaX'
+    'ZhdGVCCAoGX3RvcGlj');
 
 @$core.Deprecated('Use updateListResponseDescriptor instead')
 const UpdateListResponse$json = {
@@ -487,13 +538,22 @@ const DiscoverListsRequest$json = {
   '2': [
     {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
     {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+    {
+      '1': 'topic',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.lists.v1.ListTopic',
+      '10': 'topic'
+    },
   ],
 };
 
 /// Descriptor for `DiscoverListsRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List discoverListsRequestDescriptor = $convert.base64Decode(
     'ChREaXNjb3Zlckxpc3RzUmVxdWVzdBIbCglwYWdlX3NpemUYASABKAVSCHBhZ2VTaXplEh0KCn'
-    'BhZ2VfdG9rZW4YAiABKAlSCXBhZ2VUb2tlbg==');
+    'BhZ2VfdG9rZW4YAiABKAlSCXBhZ2VUb2tlbhIxCgV0b3BpYxgDIAEoDjIbLmR6ZXJvdGgubGlz'
+    'dHMudjEuTGlzdFRvcGljUgV0b3BpYw==');
 
 @$core.Deprecated('Use discoverListsResponseDescriptor instead')
 const DiscoverListsResponse$json = {

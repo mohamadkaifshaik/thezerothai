@@ -85,6 +85,69 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// What a list is about, chosen by its owner.
+type ListTopic int32
+
+const (
+	// None chosen.
+	ListTopic_LIST_TOPIC_UNSPECIFIED ListTopic = 0
+	ListTopic_LIST_TOPIC_FOOD        ListTopic = 1
+	ListTopic_LIST_TOPIC_OUTDOORS    ListTopic = 2
+	ListTopic_LIST_TOPIC_SPORTS      ListTopic = 3
+	ListTopic_LIST_TOPIC_ART         ListTopic = 4
+	ListTopic_LIST_TOPIC_CITY        ListTopic = 5
+	ListTopic_LIST_TOPIC_READING     ListTopic = 6
+)
+
+// Enum value maps for ListTopic.
+var (
+	ListTopic_name = map[int32]string{
+		0: "LIST_TOPIC_UNSPECIFIED",
+		1: "LIST_TOPIC_FOOD",
+		2: "LIST_TOPIC_OUTDOORS",
+		3: "LIST_TOPIC_SPORTS",
+		4: "LIST_TOPIC_ART",
+		5: "LIST_TOPIC_CITY",
+		6: "LIST_TOPIC_READING",
+	}
+	ListTopic_value = map[string]int32{
+		"LIST_TOPIC_UNSPECIFIED": 0,
+		"LIST_TOPIC_FOOD":        1,
+		"LIST_TOPIC_OUTDOORS":    2,
+		"LIST_TOPIC_SPORTS":      3,
+		"LIST_TOPIC_ART":         4,
+		"LIST_TOPIC_CITY":        5,
+		"LIST_TOPIC_READING":     6,
+	}
+)
+
+func (x ListTopic) Enum() *ListTopic {
+	p := new(ListTopic)
+	*p = x
+	return p
+}
+
+func (x ListTopic) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ListTopic) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_lists_v1_lists_proto_enumTypes[0].Descriptor()
+}
+
+func (ListTopic) Type() protoreflect.EnumType {
+	return &file_dzeroth_lists_v1_lists_proto_enumTypes[0]
+}
+
+func (x ListTopic) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ListTopic.Descriptor instead.
+func (ListTopic) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_lists_v1_lists_proto_rawDescGZIP(), []int{0}
+}
+
 // One list as the caller may see it.
 type ListInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -103,7 +166,8 @@ type ListInfo struct {
 	// Followers of the list. Set only when FEATURE_LIST_FOLLOWS is on for the caller; 0 otherwise.
 	FollowerCount int32 `protobuf:"varint,8,opt,name=follower_count,json=followerCount,proto3" json:"follower_count,omitempty"`
 	// True when the caller follows this list. Set only when FEATURE_LIST_FOLLOWS is on for the caller; false otherwise.
-	FollowedByViewer bool `protobuf:"varint,9,opt,name=followed_by_viewer,json=followedByViewer,proto3" json:"followed_by_viewer,omitempty"`
+	FollowedByViewer bool      `protobuf:"varint,9,opt,name=followed_by_viewer,json=followedByViewer,proto3" json:"followed_by_viewer,omitempty"`
+	Topic            ListTopic `protobuf:"varint,10,opt,name=topic,proto3,enum=dzeroth.lists.v1.ListTopic" json:"topic,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -201,6 +265,13 @@ func (x *ListInfo) GetFollowedByViewer() bool {
 	return false
 }
 
+func (x *ListInfo) GetTopic() ListTopic {
+	if x != nil {
+		return x.Topic
+	}
+	return ListTopic_LIST_TOPIC_UNSPECIFIED
+}
+
 type CreateListRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -209,7 +280,9 @@ type CreateListRequest struct {
 	// 0-100 code points after NFC and trim.
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Absent => true: the list is private (F3). Send false to create a public list.
-	IsPrivate     *bool `protobuf:"varint,4,opt,name=is_private,json=isPrivate,proto3,oneof" json:"is_private,omitempty"`
+	IsPrivate *bool `protobuf:"varint,4,opt,name=is_private,json=isPrivate,proto3,oneof" json:"is_private,omitempty"`
+	// Absent or UNSPECIFIED => none. An unknown value => VALIDATION "topic".
+	Topic         ListTopic `protobuf:"varint,5,opt,name=topic,proto3,enum=dzeroth.lists.v1.ListTopic" json:"topic,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -272,6 +345,13 @@ func (x *CreateListRequest) GetIsPrivate() bool {
 	return false
 }
 
+func (x *CreateListRequest) GetTopic() ListTopic {
+	if x != nil {
+		return x.Topic
+	}
+	return ListTopic_LIST_TOPIC_UNSPECIFIED
+}
+
 type CreateListResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	List          *ListInfo              `protobuf:"bytes,1,opt,name=list,proto3" json:"list,omitempty"`
@@ -323,8 +403,10 @@ type UpdateListRequest struct {
 	// Only the fields that are set change. name cannot be cleared ("" => VALIDATION "name").
 	Name *string `protobuf:"bytes,3,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// "" clears the description.
-	Description   *string `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	IsPrivate     *bool   `protobuf:"varint,5,opt,name=is_private,json=isPrivate,proto3,oneof" json:"is_private,omitempty"`
+	Description *string `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	IsPrivate   *bool   `protobuf:"varint,5,opt,name=is_private,json=isPrivate,proto3,oneof" json:"is_private,omitempty"`
+	// UNSPECIFIED takes the topic away.
+	Topic         *ListTopic `protobuf:"varint,6,opt,name=topic,proto3,enum=dzeroth.lists.v1.ListTopic,oneof" json:"topic,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -392,6 +474,13 @@ func (x *UpdateListRequest) GetIsPrivate() bool {
 		return *x.IsPrivate
 	}
 	return false
+}
+
+func (x *UpdateListRequest) GetTopic() ListTopic {
+	if x != nil && x.Topic != nil {
+		return *x.Topic
+	}
+	return ListTopic_LIST_TOPIC_UNSPECIFIED
 }
 
 type UpdateListResponse struct {
@@ -1362,8 +1451,11 @@ func (x *ListFollowedListsResponse) GetNextPageToken() string {
 type DiscoverListsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 0 => 20; max 50 (clamped).
-	PageSize      int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Only lists of this topic; UNSPECIFIED => all of them. A page token is bound to it. The server reads at most 200 lists of
+	// the ranking per call, so a page may be short or empty while next_page_token is set: keep following it.
+	Topic         ListTopic `protobuf:"varint,3,opt,name=topic,proto3,enum=dzeroth.lists.v1.ListTopic" json:"topic,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1410,6 +1502,13 @@ func (x *DiscoverListsRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *DiscoverListsRequest) GetTopic() ListTopic {
+	if x != nil {
+		return x.Topic
+	}
+	return ListTopic_LIST_TOPIC_UNSPECIFIED
 }
 
 type DiscoverListsResponse struct {
@@ -1566,7 +1665,7 @@ var File_dzeroth_lists_v1_lists_proto protoreflect.FileDescriptor
 
 const file_dzeroth_lists_v1_lists_proto_rawDesc = "" +
 	"\n" +
-	"\x1cdzeroth/lists/v1/lists.proto\x12\x10dzeroth.lists.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1cdzeroth/graph/v1/graph.proto\"\xd3\x02\n" +
+	"\x1cdzeroth/lists/v1/lists.proto\x12\x10dzeroth.lists.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1cdzeroth/graph/v1/graph.proto\"\x86\x03\n" +
 	"\bListInfo\x12\x17\n" +
 	"\alist_id\x18\x01 \x01(\tR\x06listId\x127\n" +
 	"\x05owner\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x05owner\x12\x12\n" +
@@ -1577,26 +1676,31 @@ const file_dzeroth_lists_v1_lists_proto_rawDesc = "" +
 	"\fmember_count\x18\x06 \x01(\x05R\vmemberCount\x12(\n" +
 	"\x10pinned_by_viewer\x18\a \x01(\bR\x0epinnedByViewer\x12%\n" +
 	"\x0efollower_count\x18\b \x01(\x05R\rfollowerCount\x12,\n" +
-	"\x12followed_by_viewer\x18\t \x01(\bR\x10followedByViewer\"\xa5\x01\n" +
+	"\x12followed_by_viewer\x18\t \x01(\bR\x10followedByViewer\x121\n" +
+	"\x05topic\x18\n" +
+	" \x01(\x0e2\x1b.dzeroth.lists.v1.ListTopicR\x05topic\"\xd8\x01\n" +
 	"\x11CreateListRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\"\n" +
 	"\n" +
-	"is_private\x18\x04 \x01(\bH\x00R\tisPrivate\x88\x01\x01B\r\n" +
+	"is_private\x18\x04 \x01(\bH\x00R\tisPrivate\x88\x01\x01\x121\n" +
+	"\x05topic\x18\x05 \x01(\x0e2\x1b.dzeroth.lists.v1.ListTopicR\x05topicB\r\n" +
 	"\v_is_private\"D\n" +
 	"\x12CreateListResponse\x12.\n" +
-	"\x04list\x18\x01 \x01(\v2\x1a.dzeroth.lists.v1.ListInfoR\x04list\"\xe1\x01\n" +
+	"\x04list\x18\x01 \x01(\v2\x1a.dzeroth.lists.v1.ListInfoR\x04list\"\xa3\x02\n" +
 	"\x11UpdateListRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x17\n" +
 	"\alist_id\x18\x02 \x01(\tR\x06listId\x12\x17\n" +
 	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
 	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"is_private\x18\x05 \x01(\bH\x02R\tisPrivate\x88\x01\x01B\a\n" +
+	"is_private\x18\x05 \x01(\bH\x02R\tisPrivate\x88\x01\x01\x126\n" +
+	"\x05topic\x18\x06 \x01(\x0e2\x1b.dzeroth.lists.v1.ListTopicH\x03R\x05topic\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\r\n" +
-	"\v_is_private\"D\n" +
+	"\v_is_privateB\b\n" +
+	"\x06_topic\"D\n" +
 	"\x12UpdateListResponse\x12.\n" +
 	"\x04list\x18\x01 \x01(\v2\x1a.dzeroth.lists.v1.ListInfoR\x04list\"U\n" +
 	"\x11DeleteListRequest\x12'\n" +
@@ -1652,11 +1756,12 @@ const file_dzeroth_lists_v1_lists_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"u\n" +
 	"\x19ListFollowedListsResponse\x120\n" +
 	"\x05lists\x18\x01 \x03(\v2\x1a.dzeroth.lists.v1.ListInfoR\x05lists\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"R\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x85\x01\n" +
 	"\x14DiscoverListsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"q\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x121\n" +
+	"\x05topic\x18\x03 \x01(\x0e2\x1b.dzeroth.lists.v1.ListTopicR\x05topic\"q\n" +
 	"\x15DiscoverListsResponse\x120\n" +
 	"\x05lists\x18\x01 \x03(\v2\x1a.dzeroth.lists.v1.ListInfoR\x05lists\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"W\n" +
@@ -1665,7 +1770,15 @@ const file_dzeroth_lists_v1_lists_proto_rawDesc = "" +
 	"\vmax_results\x18\x02 \x01(\x05R\n" +
 	"maxResults\"T\n" +
 	"\x1cListSuggestedMembersResponse\x124\n" +
-	"\x05users\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05users2\x9c\n" +
+	"\x05users\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05users*\xad\x01\n" +
+	"\tListTopic\x12\x1a\n" +
+	"\x16LIST_TOPIC_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fLIST_TOPIC_FOOD\x10\x01\x12\x17\n" +
+	"\x13LIST_TOPIC_OUTDOORS\x10\x02\x12\x15\n" +
+	"\x11LIST_TOPIC_SPORTS\x10\x03\x12\x12\n" +
+	"\x0eLIST_TOPIC_ART\x10\x04\x12\x13\n" +
+	"\x0fLIST_TOPIC_CITY\x10\x05\x12\x16\n" +
+	"\x12LIST_TOPIC_READING\x10\x062\x9c\n" +
 	"\n" +
 	"\vListService\x12W\n" +
 	"\n" +
@@ -1698,82 +1811,88 @@ func file_dzeroth_lists_v1_lists_proto_rawDescGZIP() []byte {
 	return file_dzeroth_lists_v1_lists_proto_rawDescData
 }
 
+var file_dzeroth_lists_v1_lists_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_dzeroth_lists_v1_lists_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_dzeroth_lists_v1_lists_proto_goTypes = []any{
-	(*ListInfo)(nil),                     // 0: dzeroth.lists.v1.ListInfo
-	(*CreateListRequest)(nil),            // 1: dzeroth.lists.v1.CreateListRequest
-	(*CreateListResponse)(nil),           // 2: dzeroth.lists.v1.CreateListResponse
-	(*UpdateListRequest)(nil),            // 3: dzeroth.lists.v1.UpdateListRequest
-	(*UpdateListResponse)(nil),           // 4: dzeroth.lists.v1.UpdateListResponse
-	(*DeleteListRequest)(nil),            // 5: dzeroth.lists.v1.DeleteListRequest
-	(*DeleteListResponse)(nil),           // 6: dzeroth.lists.v1.DeleteListResponse
-	(*GetListRequest)(nil),               // 7: dzeroth.lists.v1.GetListRequest
-	(*GetListResponse)(nil),              // 8: dzeroth.lists.v1.GetListResponse
-	(*ListUserListsRequest)(nil),         // 9: dzeroth.lists.v1.ListUserListsRequest
-	(*ListUserListsResponse)(nil),        // 10: dzeroth.lists.v1.ListUserListsResponse
-	(*AddListMemberRequest)(nil),         // 11: dzeroth.lists.v1.AddListMemberRequest
-	(*AddListMemberResponse)(nil),        // 12: dzeroth.lists.v1.AddListMemberResponse
-	(*RemoveListMemberRequest)(nil),      // 13: dzeroth.lists.v1.RemoveListMemberRequest
-	(*RemoveListMemberResponse)(nil),     // 14: dzeroth.lists.v1.RemoveListMemberResponse
-	(*ListListMembersRequest)(nil),       // 15: dzeroth.lists.v1.ListListMembersRequest
-	(*ListListMembersResponse)(nil),      // 16: dzeroth.lists.v1.ListListMembersResponse
-	(*FollowListRequest)(nil),            // 17: dzeroth.lists.v1.FollowListRequest
-	(*FollowListResponse)(nil),           // 18: dzeroth.lists.v1.FollowListResponse
-	(*UnfollowListRequest)(nil),          // 19: dzeroth.lists.v1.UnfollowListRequest
-	(*UnfollowListResponse)(nil),         // 20: dzeroth.lists.v1.UnfollowListResponse
-	(*ListFollowedListsRequest)(nil),     // 21: dzeroth.lists.v1.ListFollowedListsRequest
-	(*ListFollowedListsResponse)(nil),    // 22: dzeroth.lists.v1.ListFollowedListsResponse
-	(*DiscoverListsRequest)(nil),         // 23: dzeroth.lists.v1.DiscoverListsRequest
-	(*DiscoverListsResponse)(nil),        // 24: dzeroth.lists.v1.DiscoverListsResponse
-	(*ListSuggestedMembersRequest)(nil),  // 25: dzeroth.lists.v1.ListSuggestedMembersRequest
-	(*ListSuggestedMembersResponse)(nil), // 26: dzeroth.lists.v1.ListSuggestedMembersResponse
-	(*v1.AuthorSnapshot)(nil),            // 27: dzeroth.common.v1.AuthorSnapshot
-	(*v11.UserListItem)(nil),             // 28: dzeroth.graph.v1.UserListItem
+	(ListTopic)(0),                       // 0: dzeroth.lists.v1.ListTopic
+	(*ListInfo)(nil),                     // 1: dzeroth.lists.v1.ListInfo
+	(*CreateListRequest)(nil),            // 2: dzeroth.lists.v1.CreateListRequest
+	(*CreateListResponse)(nil),           // 3: dzeroth.lists.v1.CreateListResponse
+	(*UpdateListRequest)(nil),            // 4: dzeroth.lists.v1.UpdateListRequest
+	(*UpdateListResponse)(nil),           // 5: dzeroth.lists.v1.UpdateListResponse
+	(*DeleteListRequest)(nil),            // 6: dzeroth.lists.v1.DeleteListRequest
+	(*DeleteListResponse)(nil),           // 7: dzeroth.lists.v1.DeleteListResponse
+	(*GetListRequest)(nil),               // 8: dzeroth.lists.v1.GetListRequest
+	(*GetListResponse)(nil),              // 9: dzeroth.lists.v1.GetListResponse
+	(*ListUserListsRequest)(nil),         // 10: dzeroth.lists.v1.ListUserListsRequest
+	(*ListUserListsResponse)(nil),        // 11: dzeroth.lists.v1.ListUserListsResponse
+	(*AddListMemberRequest)(nil),         // 12: dzeroth.lists.v1.AddListMemberRequest
+	(*AddListMemberResponse)(nil),        // 13: dzeroth.lists.v1.AddListMemberResponse
+	(*RemoveListMemberRequest)(nil),      // 14: dzeroth.lists.v1.RemoveListMemberRequest
+	(*RemoveListMemberResponse)(nil),     // 15: dzeroth.lists.v1.RemoveListMemberResponse
+	(*ListListMembersRequest)(nil),       // 16: dzeroth.lists.v1.ListListMembersRequest
+	(*ListListMembersResponse)(nil),      // 17: dzeroth.lists.v1.ListListMembersResponse
+	(*FollowListRequest)(nil),            // 18: dzeroth.lists.v1.FollowListRequest
+	(*FollowListResponse)(nil),           // 19: dzeroth.lists.v1.FollowListResponse
+	(*UnfollowListRequest)(nil),          // 20: dzeroth.lists.v1.UnfollowListRequest
+	(*UnfollowListResponse)(nil),         // 21: dzeroth.lists.v1.UnfollowListResponse
+	(*ListFollowedListsRequest)(nil),     // 22: dzeroth.lists.v1.ListFollowedListsRequest
+	(*ListFollowedListsResponse)(nil),    // 23: dzeroth.lists.v1.ListFollowedListsResponse
+	(*DiscoverListsRequest)(nil),         // 24: dzeroth.lists.v1.DiscoverListsRequest
+	(*DiscoverListsResponse)(nil),        // 25: dzeroth.lists.v1.DiscoverListsResponse
+	(*ListSuggestedMembersRequest)(nil),  // 26: dzeroth.lists.v1.ListSuggestedMembersRequest
+	(*ListSuggestedMembersResponse)(nil), // 27: dzeroth.lists.v1.ListSuggestedMembersResponse
+	(*v1.AuthorSnapshot)(nil),            // 28: dzeroth.common.v1.AuthorSnapshot
+	(*v11.UserListItem)(nil),             // 29: dzeroth.graph.v1.UserListItem
 }
 var file_dzeroth_lists_v1_lists_proto_depIdxs = []int32{
-	27, // 0: dzeroth.lists.v1.ListInfo.owner:type_name -> dzeroth.common.v1.AuthorSnapshot
-	0,  // 1: dzeroth.lists.v1.CreateListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 2: dzeroth.lists.v1.UpdateListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 3: dzeroth.lists.v1.GetListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 4: dzeroth.lists.v1.ListUserListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 5: dzeroth.lists.v1.AddListMemberResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 6: dzeroth.lists.v1.RemoveListMemberResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	28, // 7: dzeroth.lists.v1.ListListMembersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	0,  // 8: dzeroth.lists.v1.FollowListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 9: dzeroth.lists.v1.ListFollowedListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
-	0,  // 10: dzeroth.lists.v1.DiscoverListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
-	28, // 11: dzeroth.lists.v1.ListSuggestedMembersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	1,  // 12: dzeroth.lists.v1.ListService.CreateList:input_type -> dzeroth.lists.v1.CreateListRequest
-	3,  // 13: dzeroth.lists.v1.ListService.UpdateList:input_type -> dzeroth.lists.v1.UpdateListRequest
-	5,  // 14: dzeroth.lists.v1.ListService.DeleteList:input_type -> dzeroth.lists.v1.DeleteListRequest
-	7,  // 15: dzeroth.lists.v1.ListService.GetList:input_type -> dzeroth.lists.v1.GetListRequest
-	9,  // 16: dzeroth.lists.v1.ListService.ListUserLists:input_type -> dzeroth.lists.v1.ListUserListsRequest
-	11, // 17: dzeroth.lists.v1.ListService.AddListMember:input_type -> dzeroth.lists.v1.AddListMemberRequest
-	13, // 18: dzeroth.lists.v1.ListService.RemoveListMember:input_type -> dzeroth.lists.v1.RemoveListMemberRequest
-	15, // 19: dzeroth.lists.v1.ListService.ListListMembers:input_type -> dzeroth.lists.v1.ListListMembersRequest
-	17, // 20: dzeroth.lists.v1.ListService.FollowList:input_type -> dzeroth.lists.v1.FollowListRequest
-	19, // 21: dzeroth.lists.v1.ListService.UnfollowList:input_type -> dzeroth.lists.v1.UnfollowListRequest
-	21, // 22: dzeroth.lists.v1.ListService.ListFollowedLists:input_type -> dzeroth.lists.v1.ListFollowedListsRequest
-	23, // 23: dzeroth.lists.v1.ListService.DiscoverLists:input_type -> dzeroth.lists.v1.DiscoverListsRequest
-	25, // 24: dzeroth.lists.v1.ListService.ListSuggestedMembers:input_type -> dzeroth.lists.v1.ListSuggestedMembersRequest
-	2,  // 25: dzeroth.lists.v1.ListService.CreateList:output_type -> dzeroth.lists.v1.CreateListResponse
-	4,  // 26: dzeroth.lists.v1.ListService.UpdateList:output_type -> dzeroth.lists.v1.UpdateListResponse
-	6,  // 27: dzeroth.lists.v1.ListService.DeleteList:output_type -> dzeroth.lists.v1.DeleteListResponse
-	8,  // 28: dzeroth.lists.v1.ListService.GetList:output_type -> dzeroth.lists.v1.GetListResponse
-	10, // 29: dzeroth.lists.v1.ListService.ListUserLists:output_type -> dzeroth.lists.v1.ListUserListsResponse
-	12, // 30: dzeroth.lists.v1.ListService.AddListMember:output_type -> dzeroth.lists.v1.AddListMemberResponse
-	14, // 31: dzeroth.lists.v1.ListService.RemoveListMember:output_type -> dzeroth.lists.v1.RemoveListMemberResponse
-	16, // 32: dzeroth.lists.v1.ListService.ListListMembers:output_type -> dzeroth.lists.v1.ListListMembersResponse
-	18, // 33: dzeroth.lists.v1.ListService.FollowList:output_type -> dzeroth.lists.v1.FollowListResponse
-	20, // 34: dzeroth.lists.v1.ListService.UnfollowList:output_type -> dzeroth.lists.v1.UnfollowListResponse
-	22, // 35: dzeroth.lists.v1.ListService.ListFollowedLists:output_type -> dzeroth.lists.v1.ListFollowedListsResponse
-	24, // 36: dzeroth.lists.v1.ListService.DiscoverLists:output_type -> dzeroth.lists.v1.DiscoverListsResponse
-	26, // 37: dzeroth.lists.v1.ListService.ListSuggestedMembers:output_type -> dzeroth.lists.v1.ListSuggestedMembersResponse
-	25, // [25:38] is the sub-list for method output_type
-	12, // [12:25] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	28, // 0: dzeroth.lists.v1.ListInfo.owner:type_name -> dzeroth.common.v1.AuthorSnapshot
+	0,  // 1: dzeroth.lists.v1.ListInfo.topic:type_name -> dzeroth.lists.v1.ListTopic
+	0,  // 2: dzeroth.lists.v1.CreateListRequest.topic:type_name -> dzeroth.lists.v1.ListTopic
+	1,  // 3: dzeroth.lists.v1.CreateListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	0,  // 4: dzeroth.lists.v1.UpdateListRequest.topic:type_name -> dzeroth.lists.v1.ListTopic
+	1,  // 5: dzeroth.lists.v1.UpdateListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	1,  // 6: dzeroth.lists.v1.GetListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	1,  // 7: dzeroth.lists.v1.ListUserListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
+	1,  // 8: dzeroth.lists.v1.AddListMemberResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	1,  // 9: dzeroth.lists.v1.RemoveListMemberResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	29, // 10: dzeroth.lists.v1.ListListMembersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	1,  // 11: dzeroth.lists.v1.FollowListResponse.list:type_name -> dzeroth.lists.v1.ListInfo
+	1,  // 12: dzeroth.lists.v1.ListFollowedListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
+	0,  // 13: dzeroth.lists.v1.DiscoverListsRequest.topic:type_name -> dzeroth.lists.v1.ListTopic
+	1,  // 14: dzeroth.lists.v1.DiscoverListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
+	29, // 15: dzeroth.lists.v1.ListSuggestedMembersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	2,  // 16: dzeroth.lists.v1.ListService.CreateList:input_type -> dzeroth.lists.v1.CreateListRequest
+	4,  // 17: dzeroth.lists.v1.ListService.UpdateList:input_type -> dzeroth.lists.v1.UpdateListRequest
+	6,  // 18: dzeroth.lists.v1.ListService.DeleteList:input_type -> dzeroth.lists.v1.DeleteListRequest
+	8,  // 19: dzeroth.lists.v1.ListService.GetList:input_type -> dzeroth.lists.v1.GetListRequest
+	10, // 20: dzeroth.lists.v1.ListService.ListUserLists:input_type -> dzeroth.lists.v1.ListUserListsRequest
+	12, // 21: dzeroth.lists.v1.ListService.AddListMember:input_type -> dzeroth.lists.v1.AddListMemberRequest
+	14, // 22: dzeroth.lists.v1.ListService.RemoveListMember:input_type -> dzeroth.lists.v1.RemoveListMemberRequest
+	16, // 23: dzeroth.lists.v1.ListService.ListListMembers:input_type -> dzeroth.lists.v1.ListListMembersRequest
+	18, // 24: dzeroth.lists.v1.ListService.FollowList:input_type -> dzeroth.lists.v1.FollowListRequest
+	20, // 25: dzeroth.lists.v1.ListService.UnfollowList:input_type -> dzeroth.lists.v1.UnfollowListRequest
+	22, // 26: dzeroth.lists.v1.ListService.ListFollowedLists:input_type -> dzeroth.lists.v1.ListFollowedListsRequest
+	24, // 27: dzeroth.lists.v1.ListService.DiscoverLists:input_type -> dzeroth.lists.v1.DiscoverListsRequest
+	26, // 28: dzeroth.lists.v1.ListService.ListSuggestedMembers:input_type -> dzeroth.lists.v1.ListSuggestedMembersRequest
+	3,  // 29: dzeroth.lists.v1.ListService.CreateList:output_type -> dzeroth.lists.v1.CreateListResponse
+	5,  // 30: dzeroth.lists.v1.ListService.UpdateList:output_type -> dzeroth.lists.v1.UpdateListResponse
+	7,  // 31: dzeroth.lists.v1.ListService.DeleteList:output_type -> dzeroth.lists.v1.DeleteListResponse
+	9,  // 32: dzeroth.lists.v1.ListService.GetList:output_type -> dzeroth.lists.v1.GetListResponse
+	11, // 33: dzeroth.lists.v1.ListService.ListUserLists:output_type -> dzeroth.lists.v1.ListUserListsResponse
+	13, // 34: dzeroth.lists.v1.ListService.AddListMember:output_type -> dzeroth.lists.v1.AddListMemberResponse
+	15, // 35: dzeroth.lists.v1.ListService.RemoveListMember:output_type -> dzeroth.lists.v1.RemoveListMemberResponse
+	17, // 36: dzeroth.lists.v1.ListService.ListListMembers:output_type -> dzeroth.lists.v1.ListListMembersResponse
+	19, // 37: dzeroth.lists.v1.ListService.FollowList:output_type -> dzeroth.lists.v1.FollowListResponse
+	21, // 38: dzeroth.lists.v1.ListService.UnfollowList:output_type -> dzeroth.lists.v1.UnfollowListResponse
+	23, // 39: dzeroth.lists.v1.ListService.ListFollowedLists:output_type -> dzeroth.lists.v1.ListFollowedListsResponse
+	25, // 40: dzeroth.lists.v1.ListService.DiscoverLists:output_type -> dzeroth.lists.v1.DiscoverListsResponse
+	27, // 41: dzeroth.lists.v1.ListService.ListSuggestedMembers:output_type -> dzeroth.lists.v1.ListSuggestedMembersResponse
+	29, // [29:42] is the sub-list for method output_type
+	16, // [16:29] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_lists_v1_lists_proto_init() }
@@ -1788,13 +1907,14 @@ func file_dzeroth_lists_v1_lists_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_lists_v1_lists_proto_rawDesc), len(file_dzeroth_lists_v1_lists_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_dzeroth_lists_v1_lists_proto_goTypes,
 		DependencyIndexes: file_dzeroth_lists_v1_lists_proto_depIdxs,
+		EnumInfos:         file_dzeroth_lists_v1_lists_proto_enumTypes,
 		MessageInfos:      file_dzeroth_lists_v1_lists_proto_msgTypes,
 	}.Build()
 	File_dzeroth_lists_v1_lists_proto = out.File
