@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/router/app_router.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
@@ -9,6 +10,7 @@ import '../../../domain/search_feature_flags.dart';
 import '../../bloc/trends_cubit.dart';
 import '../../bloc/trends_state.dart';
 import '../../../domain/search_routes.dart';
+import '../explore/explore_trends_section.dart';
 import 'trend_row.dart';
 import 'trends_loader.dart';
 import 'trends_status_views.dart';
@@ -18,7 +20,7 @@ const kWhatsHappeningRows = 5;
 const kWhatsHappeningTabletRows = 3;
 
 /// The side column's "Talked about today" card: the top [rows] trends and
-/// "See all" to Explore. Reads the
+/// "See all" to the whole list. Reads the
 /// shared [TrendsCubit], so it never adds a call of its own.
 ///
 /// Renders nothing unless `search` and `trends` are both on; nothing too while
@@ -61,7 +63,6 @@ class WhatsHappeningCard extends StatelessWidget {
                   TrendRow(
                     key: ValueKey(trend.tag),
                     trend: trend,
-                    last: true,
                     onTap: () =>
                         context.push(searchResultsLocation('#${trend.tag}')),
                   ),
@@ -75,9 +76,9 @@ class WhatsHappeningCard extends StatelessWidget {
   }
 
   Widget _frame(BuildContext context, Widget body) => ContextPaneCard(
-    title: 'Talked about today',
+    title: kTrendsTitle,
     actionLabel: 'See all',
-    onAction: () => context.go(exploreForYouLocation),
+    onAction: () => context.push(AppRouter.exploreTrendingPath),
     child: body,
   );
 }

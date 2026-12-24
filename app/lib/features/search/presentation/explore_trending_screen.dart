@@ -1,29 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import 'bloc/trends_cubit.dart';
 import 'bloc/trends_state.dart';
 import 'widgets/explore/explore_trends_section.dart';
+import 'widgets/trends/just_posted.dart';
 import 'widgets/trends/trends_loader.dart';
 import 'widgets/trends/trends_status_views.dart';
 
-/// `/explore/trending`: Explore's "See all" for Trending, the whole list (up
-/// to [kExploreTrendsMaxRows]) in the same ranked rows. Reads the shared
-/// [TrendsCubit], so it costs no call of its own. Loading, failed (with Retry)
-/// and empty states. A row pushes the hashtag's search results, so Back
+/// `/explore/trending`: the whole list (up to [kExploreTrendsMaxRows]) behind
+/// every "Talked about today", with when it was made, and under it the newest
+/// post with a hashtag. Reads the shared [TrendsCubit]; the post is one call.
+/// Loading, failed (with Retry) and empty states. A row pushes the hashtag's search results, so Back
 /// returns here. The route needs `search` and `trends`.
 class ExploreTrendingScreen extends StatelessWidget {
   const ExploreTrendingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final content = BlocBuilder<TrendsCubit, TrendsState>(builder: _body);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -31,18 +34,43 @@ class ExploreTrendingScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppBackHeader(
-                title: 'Trending',
-                onBack: () => context.canPop()
-                    ? context.pop()
-                    : context.go(AppRouter.explorePath),
+              BlocSelector<TrendsCubit, TrendsState, DateTime?>(
+                selector: (state) => state.computedAt,
+                builder: (context, at) => AppBackHeader(
+                  title: kTrendsTitle,
+                  subtitle: at == null ? null : _updated(at, DateTime.now()),
+                  onBack: () => context.canPop()
+                      ? context.pop()
+                      : context.go(AppRouter.explorePath),
+                ),
               ),
-              Expanded(child: TrendsLoader(child: content)),
+              Expanded(
+                child: TrendsLoader(
+                  child: BlocBuilder<TrendsCubit, TrendsState>(builder: _body),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// "Updated 9:00 AM", "Updated yesterday, 9:00 AM", "Updated Dec 4".
+  static String _updated(DateTime time, DateTime now) {
+    final at = time.toLocal();
+    final today = now.toLocal();
+    final days = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
+    final clock = DateFormat.jm().format(at);
+    return switch (days) {
+      0 => 'Updated $clock',
+      1 => 'Updated yesterday, $clock',
+      _ => 'Updated ${formatDayNear(at, now)}',
+    };
   }
 
   Widget _body(BuildContext context, TrendsState state) {
@@ -93,26 +121,25 @@ class ExploreTrendingScreen extends StatelessWidget {
                     'The newest one is always shown.',
               ),
             )
-          else
-            SliverList.builder(
-              itemCount: trends.length + 1 + (latest == null ? 0 : 1),
-              itemBuilder: (context, i) {
-                if (i == 0) return ExploreTrendsNote(state: state);
-                if (i <= trends.length) {
-                  return exploreTrendRow(
-                    context,
-                    trends[i - 1],
-                    last: i == trends.length && latest == null,
-                  );
-                }
-                // The Latest row closes the list (or is the only row, "Just posted").
-                return exploreLatestRow(
-                  context,
-                  latest!,
-                  kicker: trends.isEmpty ? 'Just posted' : 'Latest',
-                );
-              },
+          else ...[
+            // How old the list is stands in the header.
+            SliverPadding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              sliver: SliverToBoxAdapter(
+                child: state.status == TrendsStatus.failed
+                    ? ExploreTrendsNote(state: state)
+                    : null,
+              ),
             ),
+            SliverList.builder(
+              itemCount: trends.length,
+              itemBuilder: (context, i) => exploreTrendRow(context, trends[i]),
+            ),
+            if (latest != null)
+              SliverToBoxAdapter(
+                child: JustPosted(key: ValueKey(latest.tag), latest: latest),
+              ),
+          ],
           const ShellBottomInsetSliver(),
         ],
       ),

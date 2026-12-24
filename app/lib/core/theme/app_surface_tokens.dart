@@ -489,12 +489,9 @@ abstract final class AppWelcomeLayout {
 /// Blocked / Muted and Edit profile (dzeroth-mobile, tablet and desktop mocks;
 /// the tablet and desktop main columns are the same).
 abstract final class AppExplorePeopleLayout {
-  /// Explore's ranked trend rows: the rank column's least width, its gap to
-  /// the text, and the row's side padding on a phone and from 600 dp.
+  /// A trend's row: the rank column's least width and its gap to the text.
   static const double trendRankWidth = 24;
   static const double trendRankGap = 14;
-  static const double trendPaddingPhone = 20;
-  static const double trendPaddingWide = 16;
 
   static const double sectionGap = 20;
   static const double mediaTileTarget = 150;

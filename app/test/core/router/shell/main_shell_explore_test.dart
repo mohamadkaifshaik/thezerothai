@@ -481,7 +481,7 @@ void main() {
     testWidgets('flag off: no trends section, no call', (tester) async {
       final search = repo(3);
       await pump(tester, search: search, forYou: true);
-      expect(find.text('Trending'), findsNothing);
+      expect(find.text('Talked about today'), findsNothing);
       expect(search.calls, isEmpty);
     });
 
@@ -517,7 +517,7 @@ void main() {
         )
         .opacity;
 
-    testWidgets('For you shows the top 4 trends under a Trending heading', (
+    testWidgets('For you shows the top 3 trends', (
       tester,
     ) async {
       final search = repo(30);
@@ -526,14 +526,13 @@ void main() {
       // The end of the page clears the floating bar, which is still up.
       expect(barOpacity(tester), 1);
       expect(find.text('#tag3'), findsOneWidget);
-      expect(find.text('#tag4'), findsOneWidget);
-      expect(find.text('#tag5', skipOffstage: false), findsNothing);
+      expect(find.text('#tag4', skipOffstage: false), findsNothing);
       expect(find.text('Show more'), findsNothing);
-      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('Talked about today'), findsOneWidget);
       expect(search.calls, ['trends:'], reason: 'one call for all 30');
     });
 
-    testWidgets('See all on the Trending heading pushes the whole list, and '
+    testWidgets('See all beside the trends pushes the whole list, and '
         'Back returns to For you', (tester) async {
       final handle = tester.ensureSemantics();
       final router = await pump(
@@ -542,18 +541,18 @@ void main() {
         search: repo(30),
         forYou: true,
       );
-      final seeAll = find.byKey(const ValueKey('explore-see-all-trending'));
+      final seeAll = find.byKey(const ValueKey('explore-see-all-talked about today'));
       expect(seeAll, findsOneWidget);
       final target = tester.getSize(seeAll);
       expect(target.height, greaterThanOrEqualTo(48));
       expect(target.width, greaterThanOrEqualTo(48));
       final node = tester.getSemantics(
-        find.bySemanticsLabel('See all trending'),
+        find.bySemanticsLabel('See all talked about today'),
       );
       expect(
         node,
         isSemantics(
-          label: 'See all trending',
+          label: 'See all talked about today',
           isButton: true,
           hasTapAction: true,
         ),
@@ -564,14 +563,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/explore/trending');
       expect(find.byType(ExploreTrendingScreen), findsOneWidget);
-      // The whole list: past For you's top 4.
+      // The whole list: past For you's top 3.
       expect(find.text('#tag5'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/explore');
       expect(find.byType(ExploreTrendingScreen), findsNothing);
-      expect(find.text('#tag4'), findsOneWidget);
+      expect(find.text('#tag3'), findsOneWidget);
       expect(seeAll, findsOneWidget);
       handle.dispose();
     });
@@ -680,7 +679,7 @@ void main() {
       expect(find.textContaining('loaded'), findsNothing);
     });
 
-    testWidgets('side column card: top 5, See all goes to Explore', (
+    testWidgets('side column card: top 5, See all opens the whole list', (
       tester,
     ) async {
       final search = repo(8);
@@ -696,12 +695,10 @@ void main() {
       expect(find.text('#tag6'), findsNothing);
       await tester.tap(find.text('See all'));
       await tester.pumpAndSettle();
-      expect(router.state.uri.path, '/explore');
-      // The trends live on For you: the link must open that tab.
-      expect(router.state.uri.queryParameters['tab'], 'for-you');
-      expect(find.byType(ExploreScreen), findsOneWidget);
-      expect(find.text('Trending'), findsOneWidget);
-      expect(find.text('#tag1'), findsOneWidget);
+      expect(router.state.uri.path, '/explore/trending');
+      expect(find.byType(ExploreTrendingScreen), findsOneWidget);
+      expect(find.text('Talked about today'), findsOneWidget);
+      expect(find.text('#tag8'), findsOneWidget);
     });
 
     testWidgets('card flag off: no card, no call', (tester) async {
@@ -728,8 +725,7 @@ void main() {
         search: search,
       );
       // The page lists the trends itself: no second list beside it.
-      expect(find.text("Talked about today"), findsNothing);
-      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('Talked about today'), findsOneWidget);
       expect(search.calls, ['trends:']);
     });
 
