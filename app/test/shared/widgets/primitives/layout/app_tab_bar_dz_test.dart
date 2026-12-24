@@ -138,8 +138,13 @@ void main() {
       expect(moving.left, greaterThan(a.left));
       expect(moving.left, lessThan(c.left));
       await tester.pumpAndSettle();
-      expect(_underline(tester).left, closeTo(c.left, 0.01));
-      expect(_underline(tester).width, closeTo(c.width, 0.01));
+      // The row moved to show the far tab whole.
+      final shown = _label(tester, 'A much longer feed');
+      expect(_underline(tester).left, closeTo(shown.left, 0.01));
+      expect(_underline(tester).width, closeTo(shown.width, 0.01));
+      final row = tester.getRect(find.byType(AppTabBar));
+      expect(shown.left, greaterThanOrEqualTo(row.left));
+      expect(shown.right, lessThanOrEqualTo(row.right));
     });
 
     testWidgets('without a controller it eases to a new selection', (

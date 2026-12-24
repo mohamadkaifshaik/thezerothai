@@ -171,10 +171,7 @@ void main() {
     {
       const shell = true;
       for (final engagement in [false, true]) {
-        final flags = {
-          if (lists) 'lists',
-          if (engagement) 'engagement',
-        };
+        final flags = {if (lists) 'lists', if (engagement) 'engagement'};
         for (final entry in routes.entries) {
           final path = entry.key;
           final (needsLists, needsShell) = entry.value;

@@ -470,10 +470,13 @@ class CommunitiesRepository {
     return out.value!.members.toList();
   }
 
+  /// [reason] (a rule, or the moderator's words) is kept for the owner and
+  /// moderators.
   Future<void> hidePost({
     required String idempotencyKey,
     required String communityId,
     required String postId,
+    String reason = '',
   }) async {
     await _call(
       () => _apiClient.communities.hideCommunityPost(
@@ -481,6 +484,7 @@ class CommunitiesRepository {
           idempotencyKey: idempotencyKey,
           communityId: communityId,
           postId: postId,
+          reason: reason,
         ),
       ),
     );
@@ -530,6 +534,7 @@ class CommunitiesRepository {
     required String communityId,
     required String userId,
     required pb.MemberRoleAction action,
+    String reason = '',
   }) {
     return _call(
       () => _apiClient.communities.setMemberRole(
@@ -538,6 +543,7 @@ class CommunitiesRepository {
           communityId: communityId,
           userId: userId,
           action: action,
+          reason: reason,
         ),
       ),
     );

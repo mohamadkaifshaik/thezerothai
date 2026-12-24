@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -12,8 +13,6 @@ import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_moderation_log_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/edit_community_screen.dart';
@@ -203,10 +202,6 @@ void main() {
     expect(AppRouter.communityPath('a b'), '/communities/a%20b');
     expect(AppRouter.communityMembersPath('12'), '/communities/12/members');
     expect(AppRouter.communityEditPath('12'), '/communities/12/edit');
-    expect(
-      AppRouter.communityModerationLogPath('12'),
-      '/communities/12/moderation-log',
-    );
   });
 
   testWidgets('communities off: every route redirects Home, no RPC', (
@@ -265,13 +260,13 @@ void main() {
       'communities',
     }, '/communities/77/members');
     expect(path, '/communities/77/members');
-    expect(find.byType(CommunityMembersScreen), findsOneWidget);
+    expect(find.byType(CommunityManageScreen), findsOneWidget);
 
     (path, _) = await openAt(tester, const {
       'communities',
     }, '/communities/77/moderation-log');
     expect(path, '/communities/77/moderation-log');
-    expect(find.byType(CommunityModerationLogScreen), findsOneWidget);
+    expect(find.byType(CommunityManageScreen), findsOneWidget);
   });
 
   testWidgets('communities on: /communities/77/edit opened by a link reads '

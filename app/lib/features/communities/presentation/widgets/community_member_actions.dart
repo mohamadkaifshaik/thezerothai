@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../domain/community_role.dart';
 
 /// One moderator action on a member row.
@@ -49,62 +50,60 @@ List<CommunityMemberAction> communityMemberActions({
   };
 }
 
-/// The action a phone row shows as its button: the role change when there
-/// is one, else Ban, else Unban (the rest go in [showCommunityMemberActionSheet]
-/// on a long press). Null when [actions] is empty.
-CommunityMemberAction? phonePrimaryAction(List<CommunityMemberAction> actions) {
-  for (final a in const [
-    CommunityMemberAction.makeModerator,
-    CommunityMemberAction.removeModerator,
-    CommunityMemberAction.ban,
-    CommunityMemberAction.unban,
-  ]) {
-    if (actions.contains(a)) return a;
-  }
-  return actions.isEmpty ? null : actions.first;
-}
-
-/// The phone row's long-press sheet: every action in [actions] as a 48 dp
-/// row, labelled as in the wide menu. Answers the one picked, or null.
-Future<CommunityMemberAction?> showCommunityMemberActionSheet(
-  BuildContext context, {
-  required String handle,
-  required List<CommunityMemberAction> actions,
-}) {
-  return showModalBottomSheet<CommunityMemberAction>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              '@$handle',
-              style: Theme.of(context).textTheme.titleMedium,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          for (final a in actions)
-            ListTile(
-              minTileHeight: 48,
-              leading: Icon(CommunityMemberActionsMenu._icon(a)),
-              title: Text(CommunityMemberActionsMenu.label(a)),
-              textColor: _destructive(a)
-                  ? Theme.of(context).colorScheme.error
-                  : null,
-              iconColor: _destructive(a)
-                  ? Theme.of(context).colorScheme.error
-                  : null,
-              onTap: () => Navigator.of(context).pop(a),
-            ),
-        ],
-      ),
-    ),
-  );
-}
+/// What asks before [action] on @[handle], what the server is told and what is
+/// said when it is done: the title, the message, the button, the wire action
+/// and the snackbar.
+(String, String, String, pb.MemberRoleAction, String) communityMemberActionCopy(
+  CommunityMemberAction action,
+  String handle,
+) => switch (action) {
+  CommunityMemberAction.ban => (
+    'Ban @$handle?',
+    "They can read this community but can't join, post or reply. Their "
+        'earlier posts stay.',
+    'Ban',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_BAN,
+    'Banned @$handle.',
+  ),
+  CommunityMemberAction.unban => (
+    'Unban @$handle?',
+    'They can join this community again.',
+    'Unban',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_UNBAN,
+    'Unbanned @$handle.',
+  ),
+  CommunityMemberAction.makeModerator => (
+    'Make @$handle a moderator?',
+    'Moderators can hide posts, ban and unban members and read the log.',
+    'Make moderator',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_MAKE_MODERATOR,
+    '@$handle is now a moderator.',
+  ),
+  CommunityMemberAction.removeModerator => (
+    'Remove @$handle as moderator?',
+    'They stay a member of this community.',
+    'Remove',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MODERATOR,
+    '@$handle is no longer a moderator.',
+  ),
+  CommunityMemberAction.remove => (
+    'Remove @$handle?',
+    "They leave this community but aren't banned: they can join again. Their "
+        'earlier posts stay.',
+    'Remove',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MEMBER,
+    'Removed @$handle.',
+  ),
+  CommunityMemberAction.makeOwner => (
+    'Make @$handle the owner?',
+    'They get full control of this community, including editing it and '
+        'choosing moderators. You become a moderator and can leave. Only the '
+        'new owner can undo this.',
+    'Make owner',
+    pb.MemberRoleAction.MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
+    '@$handle is now the owner.',
+  ),
+};
 
 bool _destructive(CommunityMemberAction a) =>
     a == CommunityMemberAction.ban || a == CommunityMemberAction.remove;
@@ -127,7 +126,7 @@ class CommunityMemberActionsMenu extends StatelessWidget {
   /// A call for this member is in flight: the menu is disabled.
   final bool busy;
 
-  static String label(CommunityMemberAction a) => switch (a) {
+  static String _label(CommunityMemberAction a) => switch (a) {
     CommunityMemberAction.ban => 'Ban from Community',
     CommunityMemberAction.unban => 'Unban',
     CommunityMemberAction.makeModerator => 'Make moderator',
@@ -149,7 +148,7 @@ class CommunityMemberActionsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<CommunityMemberAction>(
-      tooltip: 'Moderate @$handle',
+      tooltip: 'Actions for @$handle',
       enabled: !busy,
       icon: Icon(
         Icons.more_horiz,
@@ -163,7 +162,7 @@ class CommunityMemberActionsMenu extends StatelessWidget {
             value: a,
             child: AppMenuItemRow(
               icon: _icon(a),
-              label: label(a),
+              label: _label(a),
               destructive: _destructive(a),
             ),
           ),

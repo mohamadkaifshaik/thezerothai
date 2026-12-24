@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
+import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../bloc/community_detail_cubit.dart';
 import '../bloc/community_detail_state.dart';
@@ -27,49 +29,75 @@ class CommunitySideBoxes extends StatelessWidget {
             state.community == null) {
           return const SizedBox.shrink();
         }
-        final people = communityModeratorsOf(state);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ContextPaneCard(
-              title: 'Rules',
-              child: state.rules.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: CommunityNoRules(),
-                    )
-                  : Column(
-                      children: [
-                        for (var i = 0; i < state.rules.length; i++)
-                          CommunityRuleRow(
-                            key: ValueKey('side-rule-$i'),
-                            number: i + 1,
-                            title: state.rules[i].title,
-                            text: state.rules[i].text,
-                          ),
-                      ],
-                    ),
-            ),
-            if (people.isNotEmpty)
-              ContextPaneCard(
-                title: 'Moderators',
-                child: Column(
-                  children: [
-                    for (final (i, person) in people.indexed)
-                      UserListRow(
-                        key: userRowKey(
-                          person.user.userId,
-                          i,
-                          prefix: 'side-mod-',
-                        ),
-                        item: person,
-                      ),
-                  ],
-                ),
-              ),
+            CommunityRulesBox(rules: state.rules),
+            CommunityStaffBox(owner: state.owner, moderators: state.moderators),
           ],
         );
       },
+    );
+  }
+}
+
+/// The rules of a community, beside a page about it.
+class CommunityRulesBox extends StatelessWidget {
+  const CommunityRulesBox({super.key, required this.rules});
+
+  final List<pb.CommunityRule> rules;
+
+  @override
+  Widget build(BuildContext context) => ContextPaneCard(
+    title: 'Rules',
+    child: rules.isEmpty
+        ? const Padding(
+            padding: EdgeInsets.only(bottom: AppSpacing.sm),
+            child: CommunityNoRules(),
+          )
+        : Column(
+            children: [
+              for (final (i, rule) in rules.indexed)
+                CommunityRuleRow(
+                  key: ValueKey('side-rule-$i'),
+                  number: i + 1,
+                  title: rule.title,
+                  text: rule.text,
+                ),
+            ],
+          ),
+  );
+}
+
+/// Who runs a community, beside a page about it: the owner, then the
+/// moderators. Nothing when nobody is known.
+class CommunityStaffBox extends StatelessWidget {
+  const CommunityStaffBox({
+    super.key,
+    required this.owner,
+    required this.moderators,
+  });
+
+  final graph.UserListItem? owner;
+  final List<graph.UserListItem> moderators;
+
+  @override
+  Widget build(BuildContext context) {
+    final people = communityStaff(owner, moderators);
+    if (people.isEmpty) return const SizedBox.shrink();
+    return ContextPaneCard(
+      title: 'Moderators',
+      child: Column(
+        children: [
+          for (final (i, person) in people.indexed)
+            UserListRow(
+              key: userRowKey(person.user.userId, i, prefix: 'side-mod-'),
+              item: person,
+              showDivider: false,
+            ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+      ),
     );
   }
 }

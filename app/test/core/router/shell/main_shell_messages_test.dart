@@ -232,7 +232,6 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path, '/messages');
     });
-
   });
 
   group('badge', () {
@@ -285,7 +284,10 @@ void main() {
 
       /// What the rail item for Messages says aloud (the icon's badge, then
       /// the label: the same shape as the Notifications item).
-      String railSpoken(WidgetTester tester, {Size size = const Size(1200, 900)}) {
+      String railSpoken(
+        WidgetTester tester, {
+        Size size = const Size(1200, 900),
+      }) {
         final rail = railFinder(size);
         final item = size.width >= AppBreakpoints.desktop
             ? find.descendant(of: rail, matching: find.text('Messages'))
@@ -306,10 +308,7 @@ void main() {
           await pump(tester, messagesBadge: badge, size: size);
 
           expect(
-            find.descendant(
-              of: railFinder(size),
-              matching: find.text('3'),
-            ),
+            find.descendant(of: railFinder(size), matching: find.text('3')),
             findsOneWidget,
           );
           final spoken = railSpoken(tester, size: size);
@@ -436,5 +435,4 @@ void main() {
       expect(byNavIcon(Icons.mail), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
   });
-
 }

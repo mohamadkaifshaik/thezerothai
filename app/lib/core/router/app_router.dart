@@ -243,20 +243,12 @@ class AppRouter {
       '/communities/${Uri.encodeComponent(communityId)}';
   static String communityEditPath(String communityId) =>
       '${communityPath(communityId)}/edit';
-  static String communityModerationLogPath(String communityId) =>
-      '${communityPath(communityId)}/moderation-log';
-  static String communityHiddenPostsPath(String communityId) =>
-      '${communityPath(communityId)}/hidden-posts';
-
   static String communityRequestsPath(String communityId) =>
       '${communityPath(communityId)}/requests';
   static String communityPendingPostsPath(String communityId) =>
       '${communityPath(communityId)}/pending';
-  static String communityMembersPath(
-    String communityId, {
-    bool showLog = false,
-  }) =>
-      '${communityPath(communityId)}/members${showLog ? '?tab=moderation-log' : ''}';
+  static String communityMembersPath(String communityId) =>
+      '${communityPath(communityId)}/members';
   // Plans (beacons). With `beacons` off, `/plans` shows the paused state in
   // it and the pages under it redirect there (ADR-0034 section 4).
   // `/plans/new` is matched

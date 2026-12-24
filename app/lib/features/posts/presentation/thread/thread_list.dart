@@ -146,9 +146,9 @@ class _ThreadListState extends State<_ThreadList> {
                 communityId: community.id,
                 communityName: community.name,
                 repliesOnly: true,
-                onHide: (replyId) async {
+                onHide: (replyId, reason) async {
                   cubit.hideReplyLocally(replyId);
-                  final error = await moderation.hide(replyId);
+                  final error = await moderation.hide(replyId, reason);
                   if (error != null) {
                     cubit.showReplyAgain(replyId);
                     throw error;

@@ -267,12 +267,14 @@ void main() {
       tester,
     ) async {
       final chats = FakeGroupChats()..groups.add(aGroup(id: gid, name: 'Trip'));
-      chats.thread = GroupThread(group: aGroup(id: gid), items: const []);
-      final (path, _) = await openAt(
-        tester,
-        const {'messaging', 'groups'},
-        groupChats: chats,
+      chats.thread = GroupThread(
+        group: aGroup(id: gid),
+        items: const [],
       );
+      final (path, _) = await openAt(tester, const {
+        'messaging',
+        'groups',
+      }, groupChats: chats);
       expect(path, AppRouter.messagesPath);
       // New group moved to Message settings: no inline action, the gear is
       // there.

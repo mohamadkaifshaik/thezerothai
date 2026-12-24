@@ -89,8 +89,10 @@ void main() {
     await _reveal(tester, 2);
     expect(_chipOf('a dog'), findsOneWidget);
     // The middle tile has none: a chip per described tile, never an empty one.
-    expect(find.byWidgetPredicate((w) => w is AltTextChip && w.text.isEmpty),
-        findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is AltTextChip && w.text.isEmpty),
+      findsNothing,
+    );
     expect(find.text('ALT'), findsNWidgets(chip.evaluate().length));
   });
 

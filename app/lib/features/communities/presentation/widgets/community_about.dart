@@ -12,13 +12,17 @@ const kCommunityNoRulesText = "This Community hasn't set any rules yet.";
 
 /// The owner, then the moderators who are not the owner: the people the
 /// About tab and the header's avatars show.
-List<graph.UserListItem> communityModeratorsOf(CommunityDetailState state) {
-  final owner = state.owner;
-  return [
-    if (owner != null && owner.user.userId.isNotEmpty) owner,
-    ...state.moderators.where((m) => m.user.userId != owner?.user.userId),
-  ];
-}
+List<graph.UserListItem> communityModeratorsOf(CommunityDetailState state) =>
+    communityStaff(state.owner, state.moderators);
+
+/// [owner], then the [moderators] who are not the owner.
+List<graph.UserListItem> communityStaff(
+  graph.UserListItem? owner,
+  List<graph.UserListItem> moderators,
+) => [
+  if (owner != null && owner.user.userId.isNotEmpty) owner,
+  ...moderators.where((m) => m.user.userId != owner?.user.userId),
+];
 
 /// The About tab of a community page as slivers: the description, the
 /// numbered rules and the owner and moderators (`UserListRow`). Data comes

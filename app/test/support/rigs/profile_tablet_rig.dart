@@ -284,17 +284,13 @@ class ProfileTabletRig {
     });
     when(() => graphRepository.cached(any())).thenReturn(null);
     when(() => graphRepository.followRequestsUnavailable).thenReturn(false);
-    when(() => graphRepository.listSimilar(any())).thenAnswer((
-      invocation,
-    ) async {
-      calls.add('similar:${invocation.positionalArguments.first}');
-      return similar;
-    });
+    when(() => graphRepository.listSimilar(any()))
+        .thenAnswer((invocation) async {
+          calls.add('similar:${invocation.positionalArguments.first}');
+          return similar;
+        });
     when(
-      () => graphRepository.commonGround(
-        any(),
-        hosting: any(named: 'hosting'),
-      ),
+      () => graphRepository.commonGround(any(), hosting: any(named: 'hosting')),
     ).thenAnswer((invocation) async {
       final ids = invocation.positionalArguments.first as List<String>;
       calls.add('common:${ids.join(',')}');
@@ -337,18 +333,17 @@ class ProfileTabletRig {
         );
       });
     }
-    when(
-      () => beaconsRepository.listHosted(any(), past: any(named: 'past')),
-    ).thenAnswer((invocation) async {
-      final past = invocation.namedArguments[#past] as bool;
-      final uid = invocation.positionalArguments.first;
-      calls.add('hosted:$uid${past ? ':past' : ''}');
-      final error = plansError;
-      if (error != null) throw error;
-      return past
-          ? HostedPlans(views: pastPlans)
-          : HostedPlans(views: plans, hosted: plansHosted);
-    });
+    when(() => beaconsRepository.listHosted(any(), past: any(named: 'past')))
+        .thenAnswer((invocation) async {
+          final past = invocation.namedArguments[#past] as bool;
+          final uid = invocation.positionalArguments.first;
+          calls.add('hosted:$uid${past ? ':past' : ''}');
+          final error = plansError;
+          if (error != null) throw error;
+          return past
+              ? HostedPlans(views: pastPlans)
+              : HostedPlans(views: plans, hosted: plansHosted);
+        });
     when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());
     when(() => timeline.rateLimitedFor()).thenReturn(null);
     when(() => timeline.sinceRefresh(any())).thenReturn(null);
@@ -539,9 +534,7 @@ class ProfileTabletRig {
             value: identityRepository,
           ),
           RepositoryProvider<GraphRepository>.value(value: graphRepository),
-          RepositoryProvider<BeaconsRepository>.value(
-            value: beaconsRepository,
-          ),
+          RepositoryProvider<BeaconsRepository>.value(value: beaconsRepository),
           RepositoryProvider<TimelineRepository>.value(value: timeline),
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<SearchRepository>.value(value: search),

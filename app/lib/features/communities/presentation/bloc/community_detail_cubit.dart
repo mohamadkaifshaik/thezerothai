@@ -162,6 +162,29 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     }
   }
 
+  /// How many posts wait for approval: the first page of the queue, for a
+  /// moderator of a community that approves posts. Silent: a failure leaves
+  /// Manage without that number.
+  Future<void> loadToReview() async {
+    final community = state.community;
+    if (community == null ||
+        !community.role.canModerate ||
+        !community.postApprovalOn) {
+      return;
+    }
+    try {
+      final page = await _communities.listPendingPosts(
+        communityId: communityId,
+      );
+      if (isClosed) return;
+      emit(
+        state.copyWith(toReview: page.posts.length, moreToReview: page.hasMore),
+      );
+    } on AppException {
+      // The queue itself reports its errors.
+    }
+  }
+
   /// The timeline said NOT_FOUND: show "unavailable" (one text for every cause).
   void markUnavailable() {
     if (isClosed || state.status == CommunityDetailStatus.unavailable) return;

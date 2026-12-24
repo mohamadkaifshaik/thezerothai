@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -699,8 +700,44 @@ class _DzTabBarState extends State<_DzTabBar>
   /// controller.
   late final AnimationController _own;
 
+  int get _active => widget.controller?.index ?? widget.selectedIndex;
+
   void _onControllerTick() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _reveal();
+  }
+
+  /// The tab last brought into view.
+  int? _revealed;
+
+  /// Brings the chosen tab to the middle of a row that scrolls, when some of
+  /// it is out of view. Only the row moves, not the page around it.
+  void _reveal() {
+    if (widget.spec.equal || _revealed == _active) return;
+    final opening = _revealed == null;
+    _revealed = _active;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _active >= _cellKeys.length) return;
+      final cell = _cellKeys[_active].currentContext;
+      final box = cell?.findRenderObject();
+      if (cell == null || box == null) return;
+      final position = Scrollable.of(cell).position;
+      final viewport = RenderAbstractViewport.of(box);
+      final atStart = viewport.getOffsetToReveal(box, 0).offset;
+      final atEnd = viewport.getOffsetToReveal(box, 1).offset;
+      if (position.pixels <= atStart && position.pixels >= atEnd) return;
+      unawaited(
+        position.ensureVisible(
+          box,
+          alignment: .5,
+          duration: opening || MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : _slide,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    });
   }
 
   @override
@@ -712,6 +749,7 @@ class _DzTabBarState extends State<_DzTabBar>
     );
     widget.controller?.addListener(_onControllerTick);
     _keys();
+    _reveal();
   }
 
   void _keys() {
@@ -722,7 +760,11 @@ class _DzTabBarState extends State<_DzTabBar>
   @override
   void didUpdateWidget(_DzTabBar old) {
     super.didUpdateWidget(old);
-    if (old.tabs.length != widget.tabs.length) _keys();
+    if (old.tabs.length != widget.tabs.length) {
+      _keys();
+      _revealed = null;
+    }
+    _reveal();
     if (old.controller != widget.controller) {
       old.controller?.removeListener(_onControllerTick);
       widget.controller?.addListener(_onControllerTick);

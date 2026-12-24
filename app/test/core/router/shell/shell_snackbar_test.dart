@@ -86,7 +86,10 @@ void main() {
     final snack = tester.getRect(find.byType(SnackBar));
     // The box carries the margin; its text stays above the safe area.
     expect(tester.getRect(find.text('Bookmarked')).bottom, lessThan(900 - 34));
-    expect(snack.overlaps(tester.getRect(find.byType(AppFloatingBottomBar))), isTrue);
+    expect(
+      snack.overlaps(tester.getRect(find.byType(AppFloatingBottomBar))),
+      isTrue,
+    );
   });
 
   testWidgets('a right swipe dismisses a snack bar; a down swipe does not', (

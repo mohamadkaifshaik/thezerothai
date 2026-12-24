@@ -614,7 +614,7 @@ class _PostMenuState extends State<_PostMenu> {
     final control = widget.moderationControl!;
     final messenger = ScaffoldMessenger.of(context);
     final postId = widget.post.postId;
-    final confirmed = await showAppAlertConfirm(
+    final reason = await askModerationReason(
       context,
       title:
           'Remove this ${control.repliesOnly ? 'reply' : 'post'} from '
@@ -627,16 +627,17 @@ class _PostMenuState extends State<_PostMenu> {
                 "on its author's profile. You can restore it from the "
                 'moderation log.',
       confirmLabel: 'Remove',
-      destructive: true,
+      rules: control.rules,
     );
-    if (!confirmed) return;
-    await _runHide(messenger, control, postId);
+    if (reason == null) return;
+    await _runHide(messenger, control, postId, reason);
   }
 
   Future<void> _runHide(
     ScaffoldMessengerState messenger,
     PostModerationControl control,
     String postId,
+    String reason,
   ) async {
     void say(String text, {String? action, VoidCallback? onAction}) {
       messenger.showAppSnack(
@@ -648,7 +649,7 @@ class _PostMenuState extends State<_PostMenu> {
     }
 
     try {
-      await control.onHide(postId);
+      await control.onHide(postId, reason);
       say(
         'Removed from ${control.communityName}.',
         action: 'Undo',
@@ -658,13 +659,13 @@ class _PostMenuState extends State<_PostMenu> {
       say(
         _errorText(control, error),
         action: 'Retry',
-        onAction: () => unawaited(_runHide(messenger, control, postId)),
+        onAction: () => unawaited(_runHide(messenger, control, postId, reason)),
       );
     } catch (_) {
       say(
         "Couldn't remove the post. Please try again.",
         action: 'Retry',
-        onAction: () => unawaited(_runHide(messenger, control, postId)),
+        onAction: () => unawaited(_runHide(messenger, control, postId, reason)),
       );
     }
   }

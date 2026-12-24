@@ -58,9 +58,7 @@ void main() {
 
         for (final entry in routes.entries) {
           final (path, page) = entry.value;
-          shellsTest('$path redirects to /home', (
-            tester,
-          ) async {
+          shellsTest('$path redirects to /home', (tester) async {
             final app = await pumpShellsApp(
               tester,
               flags: flags,

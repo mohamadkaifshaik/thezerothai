@@ -2,15 +2,12 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
-import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_skeleton.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -29,7 +26,6 @@ import '../../../../support/rigs/communities_tablet_rig.dart';
 
 final _community = AppRouter.communityPath(kRigCommunityId);
 final _members = AppRouter.communityMembersPath(kRigCommunityId);
-final _log = AppRouter.communityModerationLogPath(kRigCommunityId);
 
 const _widths = <double>[360, 600, 840, 1024, 1440];
 
@@ -322,49 +318,6 @@ void main() {
   });
 
   group('CommunityMembers', () {
-    for (final w in _widths.where((w) => w >= 600)) {
-      testWidgets('$w: the name under "Members" is 13 w500; badges are the '
-          'teal tint; avatars are 40 dp', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_OWNER;
-        await rig.pump(tester, location: _members, width: w);
-        final sub = _styleOf(tester, _inPage(find.text('Chess club')));
-        expect(sub.fontSize, 13);
-        expect(sub.fontWeight, FontWeight.w500);
-        final pills = tester.widgetList<AppStatusPill>(
-          _inPage(find.byType(AppStatusPill)),
-        );
-        expect(pills, isNotEmpty);
-        for (final p in pills) {
-          expect(p.tone, AppStatusTone.info);
-        }
-        final avatar = _inPage(find.byType(AppAvatar)).first;
-        expect(tester.getSize(avatar), const Size.square(40));
-      });
-    }
-
-    for (final (w, divider) in [
-      (360.0, false),
-      (599.0, false),
-      (600.0, true),
-      (1024.0, true),
-    ]) {
-      testWidgets('$w: the handle is 13 sp; rows have '
-          '${divider ? 'a' : 'no'} hairline', (tester) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(tester, location: _members, width: w);
-        final handle = _styleOf(tester, _inPage(find.text('@member1')));
-        expect(handle.fontSize, 13);
-        final dividers = _inPage(
-          find.descendant(
-            of: find.byType(UserListRow),
-            matching: find.byType(Divider),
-          ),
-        );
-        expect(dividers, divider ? findsWidgets : findsNothing);
-      });
-    }
-
     testWidgets('rows start 16 dp in (RTL: from the right)', (tester) async {
       for (final dir in TextDirection.values) {
         final rig = CommunitiesTabletRig();
@@ -474,119 +427,6 @@ void main() {
       );
       await openRules(tester);
       expect(find.text('Rule 1'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('ModLog', () {
-    Future<CommunitiesTabletRig> openLog(
-      WidgetTester tester, {
-      double width = 360,
-      double textScale = 1,
-      TextDirection dir = TextDirection.ltr,
-    }) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(
-        tester,
-        location: _log,
-        width: width,
-        height: 900,
-        textScale: textScale,
-        textDirection: dir,
-      );
-      return rig;
-    }
-
-    for (final w in _widths) {
-      testWidgets('$w: a 40 dp tile (navy 6 %, radius 12), the sentence with '
-          'its names in bold, a 12 sp time, a hairline', (tester) async {
-        await openLog(tester, width: w);
-        final tile = find.byKey(const ValueKey('moderation-log-tile')).first;
-        expect(tester.getSize(tile), const Size.square(40));
-        final box = tester.widget<Container>(tile).decoration! as BoxDecoration;
-        expect(box.borderRadius, BorderRadius.circular(AppRadius.thumb));
-        final sentence = _inPage(
-          find.byWidgetPredicate(
-            (w) =>
-                w is RichText && w.text.toPlainText() == '@mo banned @member1',
-          ),
-        );
-        expect(sentence, findsOneWidget);
-        final root = tester.widget<RichText>(sentence).text as TextSpan;
-        final bold = <String>[];
-        root.visitChildren((s) {
-          if (s is TextSpan &&
-              s.style?.fontWeight == FontWeight.w700 &&
-              s.text != null) {
-            bold.add(s.text!);
-          }
-          return true;
-        });
-        expect(bold, ['@mo', '@member1']);
-        expect(root.style?.fontSize, 15);
-        expect(root.style?.fontWeight, FontWeight.w500);
-      });
-    }
-
-    testWidgets('the header names the community: "Chess club · Moderators '
-        'only", one GetCommunity', (tester) async {
-      final rig = await openLog(tester);
-      expect(
-        _inPage(find.text('Chess club · Moderators only')),
-        findsOneWidget,
-      );
-      expect(rig.server.count('get:'), 1);
-      expect(rig.server.count('log:'), 1);
-    });
-
-    testWidgets('the subtitle is one line, ellipsized', (tester) async {
-      await openLog(tester, textScale: 2);
-      final p = tester.renderObject<RenderParagraph>(
-        _inPage(find.textContaining('Moderators only')),
-      );
-      expect(p.maxLines, 1);
-    });
-
-    for (final (name, error) in <(String, AppException)>[
-      (
-        'FEATURE_DISABLED (the flag is off)',
-        const FeatureDisabledException('off', feature: 'communities'),
-      ),
-      ('a network failure', const NetworkException('offline')),
-    ]) {
-      testWidgets('GetCommunity fails with $name: the subtitle stays '
-          'reserved and empty, and the log still renders', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-        rig.server.getError = error;
-        await rig.pump(tester, location: _log, width: 360, height: 900);
-        expect(find.textContaining('Moderators only'), findsNothing);
-        expect(find.text('@mo banned @member1'), findsOneWidget);
-        // The line is held: the first row is as low as with a name.
-        final held = tester.getTopLeft(find.byKey(const ValueKey('log-1'))).dy;
-        final named = CommunitiesTabletRig();
-        named.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-        await named.pump(tester, location: _log, width: 360, height: 900);
-        expect(tester.getTopLeft(find.byKey(const ValueKey('log-1'))).dy, held);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
-    testWidgets('a viewer who cannot read the log (FORBIDDEN not_moderator) '
-        'sees the sentence and no "Moderators only" over it', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.logError = CommunityForbiddenException(
-        CommunityForbiddenReason.notModerator,
-      );
-      await rig.pump(tester, location: _log, width: 360);
-      expect(find.text('Only moderators can do that.'), findsOneWidget);
-      expect(find.textContaining('Moderators only'), findsNothing);
-      expect(rig.server.count('get:'), 1);
-    });
-
-    testWidgets('RTL and 2.0 at 360: nothing overflows', (tester) async {
-      await openLog(tester, textScale: 2, dir: TextDirection.rtl);
       expect(tester.takeException(), isNull);
     });
   });

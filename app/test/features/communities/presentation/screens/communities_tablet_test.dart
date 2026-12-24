@@ -2,11 +2,9 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_moderation_log_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
@@ -31,7 +29,7 @@ Finder _fieldNamed(String text) => find.byWidgetPredicate(
 
 String _communityPath = AppRouter.communityPath(kRigCommunityId);
 String _membersPath = AppRouter.communityMembersPath(kRigCommunityId);
-String _logPath = AppRouter.communityModerationLogPath(kRigCommunityId);
+String _logPath = '${AppRouter.communityPath(kRigCommunityId)}/moderation-log';
 
 void main() {
   group('Communities (/communities)', () {
@@ -242,18 +240,13 @@ void main() {
       pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
       pb.CommunityRole.COMMUNITY_ROLE_OWNER,
     ]) {
-      testWidgets('${role.name}: "Moderation log" in the menu opens the log, '
-          'which has no pane', (tester) async {
+      testWidgets('${role.name}: Manage opens the members', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = role;
         await rig.pump(tester, location: _communityPath, width: 1024);
-        expect(find.text('Moderation log'), findsNothing);
-        await tester.tap(find.byTooltip('Community options'));
+        await tester.tap(find.text('Manage'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Moderation log'));
-        await tester.pumpAndSettle();
-        expect(rig.uri.path, _logPath);
-        expect(rig.server.count('log:'), 1);
+        expect(rig.uri.path, _membersPath);
       });
     }
 
@@ -366,8 +359,8 @@ void main() {
     for (final MapEntry(key: mode, value: flags)
         in kCommunitiesFlagModes.entries) {
       for (final w in _widths) {
-        testWidgets('$mode at $w: members alone, no pane; no "Search '
-            'members" (its flag off), the Moderators tab', (tester) async {
+        testWidgets('$mode at $w: a moderator gets the tabs of Manage, on '
+            'the members, and one page of them', (tester) async {
           final rig = CommunitiesTabletRig();
           rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
           await rig.pump(
@@ -377,21 +370,15 @@ void main() {
             flags: flags,
           );
           expect(tester.takeException(), isNull);
-
           expect(inCommunitiesPage(find.text('Member 1')), findsOneWidget);
-          // F36 stays hidden with `community_member_search` off (these
-          // modes); F24's Moderators tab shows to a moderator (R10).
-          expect(find.textContaining('Search members'), findsNothing);
+          // The search stays hidden with its flag off.
           expect(_fieldNamed('Search members'), findsNothing);
           final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
-          final phone = w < AppBreakpoints.mobile;
           expect(
             [for (final t in tabs.tabs) t.label],
-            phone
-                ? ['Members', 'Moderation log']
-                : ['Members', 'Moderators', 'Banned'],
+            ['Hidden', 'Members', 'Log'],
           );
-          expect(rig.server.count('members:'), phone ? 3 : 1);
+          expect(rig.server.count('members:'), 1);
         });
       }
     }
@@ -416,20 +403,18 @@ void main() {
     });
 
     for (final w in <double>[700, 1024]) {
-      testWidgets('at $w the Ban confirm is a D 280-400 on the content area', (
+      testWidgets('at $w Ban asks in a dialog on the content area', (
         tester,
       ) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
         await rig.pump(tester, location: _membersPath, width: w);
-        await tester.tap(find.byTooltip('Moderate @member1'));
+        await tester.tap(find.byTooltip('Actions for @member1'));
         await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('Ban').last);
+        await tester.tap(find.text('Ban from Community'));
         await tester.pumpAndSettle();
-        final dialog = find.byType(AppDialog);
-        expect(dialog, findsOneWidget);
+        expect(find.byType(AppDialog), findsOneWidget);
         final rect = openDialogRect(tester);
-        expect(rect.width, inInclusiveRange(280, 400));
         final content = w - AppSize.railCompact;
         expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
         await tester.tap(find.text('Cancel'));
@@ -437,75 +422,6 @@ void main() {
         expect(rig.server.count('role:'), 0);
       });
     }
-  });
-
-  group('ModLog (/communities/:id/moderation-log)', () {
-    for (final MapEntry(key: mode, value: flags)
-        in kCommunitiesFlagModes.entries) {
-      for (final w in _widths) {
-        // The desktop mock's side box is the shell's side column's; no other
-        // width has it.
-        final desktop = w >= AppBreakpoints.desktop;
-        testWidgets('$mode at $w: About this log '
-            '${desktop ? 'in the side column' : 'not shown'}', (tester) async {
-          final rig = CommunitiesTabletRig();
-          rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-          await rig.pump(tester, location: _logPath, width: w, flags: flags);
-          expect(tester.takeException(), isNull);
-
-          expect(
-            find.text(kModerationLogAboutTitle),
-            desktop ? findsOneWidget : findsNothing,
-          );
-          expect(
-            find.text(kModerationLogAboutText),
-            desktop ? findsOneWidget : findsNothing,
-          );
-          // Beside the page, not in it.
-          expect(
-            inCommunitiesPage(find.text(kModerationLogAboutText)),
-            findsNothing,
-          );
-          // The log itself is unchanged: three entries, one call.
-          expect(find.textContaining('@member1'), findsWidgets);
-          expect(rig.server.count('log:'), 1);
-        });
-      }
-    }
-
-    for (final w in <double>[1200, 1440]) {
-      testWidgets('at $w the box sits in the side column, beside the log', (
-        tester,
-      ) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-        await rig.pump(tester, location: _logPath, width: w);
-        final banner = tester.getRect(find.byType(ModerationLogAbout));
-        final firstEntry = tester.getRect(
-          find.textContaining('@member1').first,
-        );
-        expect(banner.left, greaterThanOrEqualTo(firstEntry.right));
-      });
-    }
-
-    testWidgets('state across 839, 840 and back: the same log, one call', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(tester, location: _logPath, width: 839);
-      final state = tester.state(find.byType(CommunityModerationLogScreen));
-      for (final w in <double>[840, 839, 1199, 1200, 599, 839]) {
-        await rig.resize(tester, w);
-        expect(tester.takeException(), isNull, reason: '$w');
-        expect(
-          tester.state(find.byType(CommunityModerationLogScreen)),
-          same(state),
-        );
-        expect(find.textContaining('@member1'), findsWidgets);
-      }
-      expect(rig.server.count('log:'), 1);
-    });
   });
 
   group('CreateCommunity (/communities/new)', () {

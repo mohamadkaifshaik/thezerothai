@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/features/communities/presentation/manage/log_tab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,7 +46,7 @@ final _pages = <String, String>{
   'communities': AppRouter.communitiesPath,
   'community': AppRouter.communityPath(kRigCommunityId),
   'members': AppRouter.communityMembersPath(kRigCommunityId),
-  'log': AppRouter.communityModerationLogPath(kRigCommunityId),
+  'log': '${AppRouter.communityPath(kRigCommunityId)}/moderation-log',
   'create': AppRouter.communityNewPath,
 };
 
@@ -83,7 +83,6 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final phone = size.width < 600;
-    final desktop = size.width >= 1200;
 
     group('$name (${size.width.toInt()} dp)', () {
       group('Communities', () {
@@ -166,83 +165,36 @@ void main() {
         });
       });
 
-      group('CommunityMembers', () {
-        testWidgets('a moderator can open the moderation log', (tester) async {
-          final rig = await _open(tester, _pages['members']!, size);
-          expect(find.text('Members'), findsWidgets);
-          expect(
-            find.text(phone ? 'MODERATORS' : 'Moderators'),
-            findsOneWidget,
-          );
-          expect(find.text('Olivia'), findsOneWidget);
-          expect(rig.server.count('log:'), 0);
-          await tester.tap(
-            find.text(phone ? 'Moderation log' : 'View moderation log'),
-          );
+      group('Manage', () {
+        testWidgets('from the community to the members, then the log', (
+          tester,
+        ) async {
+          final rig = await _open(tester, _pages['community']!, size);
+          await tester.tap(find.text('Manage'));
           await tester.pumpAndSettle();
-          expect(
-            rig.uri.path,
-            phone
-                ? AppRouter.communityMembersPath(kRigCommunityId)
-                : AppRouter.communityModerationLogPath(kRigCommunityId),
-          );
+          expect(rig.uri.path, AppRouter.communityMembersPath(kRigCommunityId));
+          expect(inCommunitiesPage(find.text('Olivia')), findsOneWidget);
+          expect(rig.server.count('log:'), 0);
+          await tapCommunityTab(tester, 'Log');
           expect(rig.server.count('log:'), 1);
-          if (phone) {
-            expect(
-              find.textContaining('Owners and moderators can see this log'),
-              findsOneWidget,
-            );
-            expect(find.text('Olivia'), findsNothing);
-            expect(find.byType(ModerationLogRow), findsNWidgets(3));
-            await tester.tap(find.text('Members'));
-            await tester.pumpAndSettle();
-            expect(find.text('Olivia'), findsOneWidget);
-          }
+          expect(find.byType(ModerationLogRow), findsNWidgets(3));
+          await tapCommunityTab(tester, 'Members');
+          expect(rig.server.count('members:$kRigCommunityId'), 2);
         });
 
-        if (phone) {
-          testWidgets('the community log shortcut selects the inline log', (
-            tester,
-          ) async {
-            final rig = await _open(tester, _pages['community']!, size);
-            await tester.tap(find.byTooltip('Community options'));
-            await tester.pumpAndSettle();
-            await tester.tap(find.bySemanticsLabel('Moderation log'));
-            await tester.pumpAndSettle();
-            expect(rig.uri.path, _pages['members']);
-            expect(rig.uri.queryParameters['tab'], 'moderation-log');
-            expect(find.byType(ModerationLogRow), findsNWidgets(3));
-            expect(rig.server.count('log:'), 1);
-            await tester.tap(find.text('Members'));
-            await tester.pumpAndSettle();
-            expect(find.text('Olivia'), findsOneWidget);
-          });
-        }
-
-        testWidgets('a member has no log link', (tester) async {
+        testWidgets('a member has neither', (tester) async {
           final rig = CommunitiesTabletRig();
           await rig.pump(
             tester,
-            location: _pages['members']!,
+            location: _pages['community']!,
             width: size.width,
             height: size.height,
           );
-          expect(find.text('View moderation log'), findsNothing);
-          expect(find.text('Moderation log'), findsNothing);
-        });
-      });
-
-      group('ModLog', () {
-        testWidgets('About this log leads the log on desktop only', (
-          tester,
-        ) async {
-          await _open(tester, _pages['log']!, size);
-          expect(find.text('Moderation log'), findsOneWidget);
-          expect(find.textContaining('@member1'), findsWidgets);
-          expect(
-            find.byType(ModerationLogAbout),
-            desktop ? findsOneWidget : findsNothing,
-          );
+          expect(find.text('Manage'), findsNothing);
+          rig.router.go(_pages['members']!);
+          await tester.pumpAndSettle();
+          expect(find.byType(AppTabBar), findsNothing);
+          expect(find.text('Members'), findsOneWidget);
         });
       });
 

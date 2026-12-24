@@ -5,6 +5,7 @@ import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import 'widgets/community_side_boxes.dart';
+import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -58,6 +59,7 @@ import 'bloc/community_moderation_cubit.dart';
 import 'communities_error_messages.dart';
 import 'edit_community_screen.dart';
 import 'widgets/community_about.dart';
+import 'community_manage_screen.dart' show waitingLabel;
 import 'widgets/community_header.dart';
 import 'widgets/community_pinned_section.dart';
 import 'widgets/community_join_control.dart' show CommunityJoinState;
@@ -155,9 +157,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
       communityName: community.name,
       pinnedPostIds: _pinIds,
       onSetPin: _setPin,
-      onHide: (postId) async {
+      rules: [for (final rule in state.rules) rule.title],
+      onHide: (postId, reason) async {
         _timeline.hidePostLocally(postId);
-        final error = await _moderation.hidePost(postId);
+        final error = await _moderation.hidePost(postId, reason: reason);
         if (error != null) {
           _timeline.showPostAgain(postId);
           throw error;
@@ -267,7 +270,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       communityId: widget.communityId,
       communities: context.read<CommunitiesRepository>(),
     );
-    _detail.load().then((_) => _detail.loadRecentMembers());
+    _loadDetail().then((_) => _detail.loadRecentMembers());
     _pinned = _timelineRepository.communityPins(widget.communityId) ?? const [];
     _pinIds = [for (final v in _pinned) v.post.postId];
     _pinsSub = _timelineRepository.communityPinsChanged
@@ -289,30 +292,27 @@ class _CommunityScreenState extends State<CommunityScreen> {
     super.dispose();
   }
 
-  void _openModerationLog() {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    context.push(
-      phone
-          ? AppRouter.communityMembersPath(widget.communityId, showLog: true)
-          : AppRouter.communityModerationLogPath(widget.communityId),
+  /// Opens Manage where something waits, else on the members. Back here,
+  /// what was answered shows: the numbers, and the posts let in.
+  Future<void> _manage() async {
+    final id = widget.communityId;
+    final state = _detail.state;
+    await context.push(
+      (state.community?.pendingRequestCount.toInt() ?? 0) > 0
+          ? AppRouter.communityRequestsPath(id)
+          : state.toReview > 0
+          ? AppRouter.communityPendingPostsPath(id)
+          : AppRouter.communityMembersPath(id),
     );
+    if (!mounted) return;
+    unawaited(_loadDetail());
+    unawaited(_timeline.reloadFromServer());
   }
 
-  void _openHiddenPosts() =>
-      context.push(AppRouter.communityHiddenPostsPath(widget.communityId));
-
-  /// Opens the posts waiting for approval; back here, the feed reloads so an
-  /// approved post shows.
-  Future<void> _openPendingPosts() async {
-    await context.push(AppRouter.communityPendingPostsPath(widget.communityId));
-    if (mounted) unawaited(_timeline.reloadFromServer());
-  }
-
-  /// Opens the join requests; back here, the header is read again so the
-  /// pending count follows the answers.
-  Future<void> _openRequests() async {
-    await context.push(AppRouter.communityRequestsPath(widget.communityId));
-    if (mounted) unawaited(_detail.load());
+  Future<AppException?> _loadDetail() async {
+    final error = await _detail.load();
+    unawaited(_detail.loadToReview());
+    return error;
   }
 
   /// The "Post" entry: the header's own rule plus the caller's flags.
@@ -361,7 +361,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   /// Pull-to-refresh on About: a failure keeps what is shown and says so.
   Future<void> _refreshAbout() async {
-    final error = await _detail.load();
+    final error = await _loadDetail();
     if (error != null && mounted) {
       showAppSnack(context, communitiesErrorMessage(error));
     }
@@ -428,7 +428,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         rules: _detail.state.rules,
       ),
     );
-    if (saved != null && mounted) await _detail.load();
+    if (saved != null && mounted) await _loadDetail();
   }
 
   /// Whether the Edit entry is offered: the owner of a community that is
@@ -645,72 +645,25 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         final canEdit = _canEdit(state);
                         final community = state.community;
                         final canModerate = community?.role.canModerate == true;
-                        // A private community's waiting requests (the server
-                        // sends the count to its owner and moderators only).
-                        final pending = community != null && community.isPrivate
-                            ? community.pendingRequestCount.toInt()
-                            : null;
-                        // Post approval on: the review queue (owner and mods).
-                        final reviewInMenu =
-                            canModerate &&
-                            community != null &&
-                            community.postApprovalOn;
+                        final waiting =
+                            (community?.pendingRequestCount.toInt() ?? 0) +
+                            state.toReview;
                         final banned =
                             CommunityHeader.joinStateOf(state) ==
                             CommunityJoinState.banned;
-                        final actions =
-                            <String, (IconData, String, VoidCallback)>{
-                              if (canModerate) ...{
-                                'log': (
-                                  Icons.shield_outlined,
-                                  'Moderation log',
-                                  _openModerationLog,
-                                ),
-                                if (pending != null)
-                                  'requests': (
-                                    Icons.how_to_reg_outlined,
-                                    pending > 0
-                                        ? 'Join requests ($pending)'
-                                        : 'Join requests',
-                                    _openRequests,
-                                  ),
-                                if (reviewInMenu)
-                                  'review': (
-                                    Icons.fact_check_outlined,
-                                    'Posts to review',
-                                    _openPendingPosts,
-                                  ),
-                                'hidden': (
-                                  Icons.visibility_off_outlined,
-                                  'Hidden posts',
-                                  _openHiddenPosts,
-                                ),
-                              },
-                              if (showReport)
-                                'report': (
-                                  Icons.flag_outlined,
-                                  'Report Community',
-                                  _report,
-                                ),
-                            };
-                        final menu = actions.isEmpty
+                        final menu = !showReport
                             ? null
                             : AppRoundMenu(
                                 tooltip: 'Community options',
-                                onSelected: (id) => actions[id]!.$3(),
-                                itemBuilder: (_) => [
-                                  for (final MapEntry(
-                                        key: id,
-                                        value: (icon, label, _),
-                                      )
-                                      in actions.entries)
-                                    PopupMenuItem(
-                                      value: id,
-                                      child: AppMenuItemRow(
-                                        icon: icon,
-                                        label: label,
-                                      ),
+                                onSelected: (_) => unawaited(_report()),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'report',
+                                    child: AppMenuItemRow(
+                                      icon: Icons.flag_outlined,
+                                      label: 'Report Community',
                                     ),
+                                  ),
                                 ],
                               );
                         const tabStyle = AppTabBarStyle.zExplore;
@@ -740,6 +693,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   ? _composeHere
                                   : null,
                               onEdit: canEdit ? _edit : null,
+                              onManage: canModerate
+                                  ? () => unawaited(_manage())
+                                  : null,
+                              waiting: waitingLabel(
+                                waiting,
+                                more: state.moreToReview,
+                              ),
                               onMembers: () => context.push(
                                 AppRouter.communityMembersPath(
                                   widget.communityId,
@@ -751,15 +711,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                               onRetry: _detail.load,
                             ),
                           ),
-                          // Home's tab bar, pinned at the top once the hero has
-                          // scrolled away.
-                          if (canModerate && pending != null && pending > 0)
-                            SliverToBoxAdapter(
-                              child: CommunityRequestsBanner(
-                                count: pending,
-                                onReview: _openRequests,
-                              ),
-                            ),
                           AppPinnedTabBarSliver(
                             style: tabStyle,
                             child: AppTabBar(

@@ -1,6 +1,6 @@
+import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
@@ -20,7 +20,7 @@ import '../../../../support/helpers/geometry.dart';
 void main() {
   Rect column(WidgetTester tester) => tester.getRect(
     find.descendant(
-      of: find.byType(CommunityMembersScreen),
+      of: find.byType(CommunityManageScreen),
       matching: find.byType(AppMainColumnBleed),
     ),
   );

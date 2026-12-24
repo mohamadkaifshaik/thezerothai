@@ -33,10 +33,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(likes, 1);
-      expect(find.byKey(const ValueKey('double-tap-heart-burst')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('double-tap-heart-burst')),
+        findsOneWidget,
+      );
 
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('double-tap-heart-burst')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('double-tap-heart-burst')),
+        findsNothing,
+      );
     });
   });
 

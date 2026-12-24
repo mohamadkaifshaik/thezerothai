@@ -13,11 +13,7 @@ import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/engagement/domain/saved_view.dart';
 import '../../../features/engagement/presentation/bookmarks_screen.dart';
 import '../../../features/communities/presentation/communities_screen.dart';
-import '../../../features/communities/presentation/community_members_screen.dart';
-import '../../../features/communities/presentation/community_moderation_log_screen.dart';
-import '../../../features/communities/presentation/community_hidden_posts_screen.dart';
-import '../../../features/communities/presentation/community_pending_posts_screen.dart';
-import '../../../features/communities/presentation/community_requests_screen.dart';
+import '../../../features/communities/presentation/community_manage_screen.dart';
 import '../../../features/communities/presentation/community_screen.dart';
 import '../../../features/communities/presentation/create_community_screen.dart';
 import '../../../features/communities/presentation/edit_community_screen.dart';
@@ -316,47 +312,23 @@ RouteBase shellRoute({
             ),
           ),
         ),
-        GoRoute(
-          path: '/communities/:id/members',
-          builder: (context, state) => AuthGate(
-            child: CommunityMembersScreen(
-              communityId: state.pathParameters['id']!,
-              startOnLog: state.uri.queryParameters['tab'] == 'moderation-log',
+        // One page, on the tab of its path.
+        for (final (path, tab) in const [
+          ('members', ManageTab.members),
+          ('moderation-log', ManageTab.log),
+          ('hidden-posts', ManageTab.hidden),
+          ('requests', ManageTab.requests),
+          ('pending', ManageTab.review),
+        ])
+          GoRoute(
+            path: '/communities/:id/$path',
+            builder: (context, state) => AuthGate(
+              child: CommunityManageScreen(
+                communityId: state.pathParameters['id']!,
+                tab: tab,
+              ),
             ),
           ),
-        ),
-        GoRoute(
-          path: '/communities/:id/moderation-log',
-          builder: (context, state) => AuthGate(
-            child: CommunityModerationLogScreen(
-              communityId: state.pathParameters['id']!,
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/communities/:id/hidden-posts',
-          builder: (context, state) => AuthGate(
-            child: CommunityHiddenPostsScreen(
-              communityId: state.pathParameters['id']!,
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/communities/:id/requests',
-          builder: (context, state) => AuthGate(
-            child: CommunityRequestsScreen(
-              communityId: state.pathParameters['id']!,
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/communities/:id/pending',
-          builder: (context, state) => AuthGate(
-            child: CommunityPendingPostsScreen(
-              communityId: state.pathParameters['id']!,
-            ),
-          ),
-        ),
         GoRoute(
           path: '/lists/:id/members',
           builder: (context, state) => AuthGate(

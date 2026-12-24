@@ -1,20 +1,12 @@
-import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
-
 import 'dart:async';
 
-import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
-import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
-    as ts;
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -22,7 +14,6 @@ import '../../../../support/rigs/communities_tablet_rig.dart';
 /// copy). Every item is tablet-only; phones and desktop keep T8a's tests.
 
 final _communityPath = AppRouter.communityPath(kRigCommunityId);
-final _logPath = AppRouter.communityModerationLogPath(kRigCommunityId);
 
 // R10 (F23): Explore is a tab at every tablet width (the tablet layout has no
 // side pane), so the copy says "from Explore".
@@ -34,19 +25,6 @@ List<pb.Community> _directoryOf(int n) => [
       memberCount: Int64(2),
       viewerRole: pb.CommunityRole.COMMUNITY_ROLE_NONE,
     ),
-];
-
-List<pb.ModerationLogEntry> _bans(int n) => [
-  for (var i = 1; i <= n; i++)
-    pb.ModerationLogEntry(
-        seq: Int64(i),
-        action: pb.ModerationLogAction.MODERATION_LOG_ACTION_BAN,
-        actor: common.AuthorSnapshot(userId: 'm1', handle: 'mo'),
-        target: common.AuthorSnapshot(userId: 'p$i', handle: 'member$i'),
-      )
-      ..at = ts.Timestamp.fromDateTime(
-        kRigNow.subtract(Duration(hours: i)).toUtc(),
-      ),
 ];
 
 void main() {
@@ -112,79 +90,6 @@ void main() {
       expect(
         inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
         findsOneWidget,
-      );
-    });
-  });
-
-  group('4. the desktop log box: loaded entries only, in the side column', () {
-    testWidgets('loaded: in the side column, and it stays while the log '
-        'scrolls', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      rig.server.logEntries = _bans(12);
-      await rig.pump(tester, location: _logPath, width: 1440, height: 600);
-      final banner = find.byType(ModerationLogAbout);
-      expect(banner, findsOneWidget);
-      expect(
-        find.ancestor(of: banner, matching: find.byType(AppSideColumn)),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(of: banner, matching: find.byType(ListView)),
-        findsNothing,
-      );
-      final before = tester.getRect(banner).top;
-      await tester.drag(find.byType(ListView), const Offset(0, -80));
-      await tester.pumpAndSettle();
-      expect(tester.getRect(banner).top, closeTo(before, 1));
-    });
-
-    testWidgets('loading: no banner', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      final hold = rig.server.holdLog = Completer<void>();
-      await rig.pump(tester, location: _logPath, width: 1440, settle: false);
-      expect(find.byType(UserListSkeleton), findsOneWidget);
-      expect(find.byType(ModerationLogAbout), findsNothing);
-      hold.complete();
-      await tester.pumpAndSettle();
-      expect(find.byType(ModerationLogAbout), findsOneWidget);
-    });
-
-    testWidgets('empty: no banner', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      rig.server.logEntries = [];
-      await rig.pump(tester, location: _logPath, width: 1440);
-      expect(find.text('Nothing here yet'), findsOneWidget);
-      expect(find.byType(ModerationLogAbout), findsNothing);
-    });
-
-    testWidgets('locked (not a moderator): no banner', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.logError = CommunityForbiddenException(
-        CommunityForbiddenReason.notModerator,
-      );
-      await rig.pump(tester, location: _logPath, width: 1440);
-      expect(find.text('Only moderators can do that.'), findsOneWidget);
-      expect(find.byType(ModerationLogAbout), findsNothing);
-    });
-
-    testWidgets('not found: no banner', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.logError = const NotFoundException('gone');
-      await rig.pump(tester, location: _logPath, width: 1440);
-      expect(find.byType(ModerationLogAbout), findsNothing);
-    });
-  });
-
-  group('the log copy (ruling 6, reviewed)', () {
-    test('names edits and speaks to the moderator', () {
-      expect(
-        kModerationLogAboutText,
-        'Removed posts, bans, role changes and edits in this Community, '
-        'newest first. Only the owner and moderators can see this log. You '
-        'can restore a removed post from its entry.',
       );
     });
   });

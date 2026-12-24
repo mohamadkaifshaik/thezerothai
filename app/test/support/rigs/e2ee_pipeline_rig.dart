@@ -1519,8 +1519,7 @@ class _RigVault implements SecureVault {
   Future<List<String>> messageConversations() => _inner.messageConversations();
 
   @override
-  Future<List<String>> conversationsToIndex() =>
-      _inner.conversationsToIndex();
+  Future<List<String>> conversationsToIndex() => _inner.conversationsToIndex();
 
   @override
   Future<List<int>> searchBlocks(String conversationId) =>

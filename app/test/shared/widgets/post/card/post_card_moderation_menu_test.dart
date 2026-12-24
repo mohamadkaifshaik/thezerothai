@@ -15,13 +15,16 @@ import '../../../../support/fixtures/posts_fixtures.dart';
 void main() {
   late List<String> hidden;
   late List<String> restored;
+  late List<String> reasons;
   Object? hideFails;
 
   PostModerationControl control() => PostModerationControl(
     communityId: '77',
     communityName: 'Chess club',
-    onHide: (id) async {
+    rules: const ['Be kind', 'Stay on topic'],
+    onHide: (id, reason) async {
       hidden.add(id);
+      reasons.add(reason);
       final e = hideFails;
       if (e != null) throw e;
     },
@@ -44,6 +47,7 @@ void main() {
   setUp(() {
     hidden = [];
     restored = [];
+    reasons = [];
     hideFails = null;
   });
 
@@ -127,6 +131,43 @@ void main() {
     expect(find.text('Restored to Chess club.'), findsOneWidget);
   });
 
+  testWidgets('the reason is a rule in a tap, or the moderator\'s own words '
+      'on one line', (tester) async {
+    await open(tester, view(), mod: control());
+    for (final reason in ['Rule 2, Stay on topic', 'Sells things here']) {
+      await openMenu(tester);
+      await tester.tap(find.text('Remove from community'));
+      await tester.pumpAndSettle();
+      if (reason.startsWith('Rule')) {
+        await tester.tap(find.widgetWithText(ChoiceChip, reason));
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          reason,
+        );
+      } else {
+        await tester.enterText(find.byType(TextField), ' Sells  things here ');
+      }
+      await tester.pump();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(reasons.last, reason);
+    }
+  });
+
+  testWidgets('a reason over the limit cannot be sent', (tester) async {
+    await open(tester, view(), mod: control());
+    await openMenu(tester);
+    await tester.tap(find.text('Remove from community'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'x' * 161);
+    await tester.pump();
+    expect(find.text('At most 160 characters.'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(hidden, isEmpty);
+  });
+
   testWidgets('Cancel hides nothing', (tester) async {
     await open(tester, view(), mod: control());
     await openMenu(tester);
@@ -159,7 +200,7 @@ void main() {
         PostModerationControl(
           communityId: '77',
           communityName: 'Chess club',
-          onHide: (id) async => hidden.add(id),
+          onHide: (id, _) async => hidden.add(id),
           onRestore: (id) async => restored.add(id),
           pinnedPostIds: pinned,
           onSetPin: (id, on) async {

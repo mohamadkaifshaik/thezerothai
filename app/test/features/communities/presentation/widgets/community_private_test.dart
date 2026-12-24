@@ -116,29 +116,4 @@ void main() {
       findsNothing,
     );
   });
-
-  testWidgets('the requests banner counts and opens the requests', (
-    tester,
-  ) async {
-    var opened = 0;
-    await pumpThemed(
-      tester,
-      CommunityRequestsBanner(count: 3, onReview: () => opened++),
-      size: const Size(320, 200),
-    );
-    expect(find.text('Requests to join'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('3 people asked to join, review requests'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('community-requests-banner')));
-    expect(opened, 1);
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('community-requests-banner')))
-          .height,
-      greaterThanOrEqualTo(48),
-    );
-  });
 }

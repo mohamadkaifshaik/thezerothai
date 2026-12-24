@@ -25,7 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fakes/fake_search_repository.dart';
-import '../../../support/rigs/search_field_rig.dart' show FakeRecentSearchesStore;
+import '../../../support/rigs/search_field_rig.dart'
+    show FakeRecentSearchesStore;
 import '../../../support/fixtures/posts_fixtures.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>

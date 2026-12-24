@@ -124,13 +124,6 @@ void main() {
       async.flushMicrotasks();
       expect(server.calls, hasLength(1));
 
-      cubit.setScope(MemberSearchScope.moderators);
-      async.flushMicrotasks();
-      expect(cubit.state.status, MemberSearchStatus.local);
-      expect(cubit.state.prefix, 'ab');
-      expect(cubit.state.results, isEmpty);
-      expect(server.calls, hasLength(1));
-
       cubit.setScope(MemberSearchScope.banned);
       async.flushMicrotasks();
       expect(
