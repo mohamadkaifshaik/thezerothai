@@ -256,24 +256,29 @@ func TestCreateList_Params(t *testing.T) {
 // The request hash separates what the idempotency record must tell apart, and an unset optional from its zero value.
 func TestRequestHashes(t *testing.T) {
 	t.Parallel()
-	if createHash("a", "b", nil) == createHash("a", "b", ptr(true)) || createHash("a", "b", ptr(true)) == createHash("a", "b", ptr(false)) {
+	if createHash("a", "b", nil, "") == createHash("a", "b", ptr(true), "") || createHash("a", "b", ptr(true), "") == createHash("a", "b", ptr(false), "") {
 		t.Error("createHash must distinguish is_private unset, true and false")
 	}
-	first, second := createHash("a", "b", nil), createHash("a", "b", nil)
+	first, second := createHash("a", "b", nil, ""), createHash("a", "b", nil, "")
 	if first != second {
 		t.Error("createHash must be deterministic")
 	}
-	if createHash("a|description=b", "", nil) == createHash("a", "b", nil) {
+	if createHash("a|description=b", "", nil, "") == createHash("a", "b", nil, "") {
 		t.Error("createHash must not be fooled by a delimiter inside a field")
 	}
-	if updateHash(testListID, nil, nil, nil) == updateHash(testListID, nil, ptr(""), nil) {
+	if updateHash(testListID, nil, nil, nil, nil) == updateHash(testListID, nil, ptr(""), nil, nil) {
 		t.Error("updateHash must distinguish an unset description from an empty one")
 	}
-	if updateHash(testListID, ptr("x"), nil, nil) == updateHash("0000000000000000043", ptr("x"), nil, nil) {
+	if updateHash(testListID, ptr("x"), nil, nil, nil) == updateHash("0000000000000000043", ptr("x"), nil, nil, nil) {
 		t.Error("updateHash must include the list id")
 	}
 	if deleteHash(testListID) == deleteHash("0000000000000000043") {
 		t.Error("deleteHash must include the list id")
+	}
+	food, none := TopicFood, Topic("")
+	if createHash("a", "b", nil, food) == createHash("a", "b", nil, "") || updateHash(testListID, nil, nil, nil, &food) == updateHash(testListID, nil, nil, nil, &none) ||
+		updateHash(testListID, nil, nil, nil, &none) == updateHash(testListID, nil, nil, nil, nil) {
+		t.Error("the hashes must tell topics, no topic and no change of it apart")
 	}
 }
 

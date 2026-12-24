@@ -107,12 +107,25 @@ func optBool(b *bool) string {
 	return strconv.FormatBool(*b)
 }
 
-func createHash(name, description string, isPrivate *bool) string {
-	return idempotency.HashRequest(fmt.Sprintf("name=%q|description=%q|is_private=%s", name, description, optBool(isPrivate)))
+// topicHash is the part of a request's hash a topic adds: nothing when none was sent, so the hash of such a request is what
+// it was before topics.
+func topicHash(t *Topic) string {
+	if t == nil {
+		return ""
+	}
+	return "|topic=" + string(*t)
 }
 
-func updateHash(listID string, name, description *string, isPrivate *bool) string {
-	return idempotency.HashRequest(fmt.Sprintf("list_id=%s|name=%s|description=%s|is_private=%s", listID, optString(name), optString(description), optBool(isPrivate)))
+func createHash(name, description string, isPrivate *bool, topic Topic) string {
+	var sent *Topic
+	if topic != "" {
+		sent = &topic
+	}
+	return idempotency.HashRequest(fmt.Sprintf("name=%q|description=%q|is_private=%s%s", name, description, optBool(isPrivate), topicHash(sent)))
+}
+
+func updateHash(listID string, name, description *string, isPrivate *bool, topic *Topic) string {
+	return idempotency.HashRequest(fmt.Sprintf("list_id=%s|name=%s|description=%s|is_private=%s%s", listID, optString(name), optString(description), optBool(isPrivate), topicHash(topic)))
 }
 
 func deleteHash(listID string) string { return idempotency.HashRequest("list_id=" + listID) }
@@ -254,7 +267,7 @@ func (s *service) CreateList(ctx context.Context, uid string, in CreateInput) (V
 	}
 	res, err := s.d.Repo.Create(ctx, CreateParams{
 		UID: uid, ID: s.d.IDs.Generate(), IdemKey: idempotency.Key(uid, rpcCreateList, in.Key),
-		RequestHash: createHash(name, description, in.IsPrivate), Name: name, Description: description,
+		RequestHash: createHash(name, description, in.IsPrivate, in.Topic), Name: name, Description: description, Topic: in.Topic,
 		IsPrivate:  in.IsPrivate == nil || *in.IsPrivate, // F3: absent = private, so an old or careless client fails closed
 		MaxPerUser: s.d.Limits.MaxPerUser,
 	})
@@ -297,7 +310,7 @@ func (s *service) UpdateList(ctx context.Context, uid string, in UpdateInput) (V
 	}
 	res, err := s.d.Repo.Update(ctx, UpdateParams{
 		UID: uid, ListID: in.ListID, IdemKey: idempotency.Key(uid, rpcUpdateList, in.Key),
-		RequestHash: updateHash(in.ListID, name, description, in.IsPrivate), Name: name, Description: description, IsPrivate: in.IsPrivate,
+		RequestHash: updateHash(in.ListID, name, description, in.IsPrivate, in.Topic), Name: name, Description: description, IsPrivate: in.IsPrivate, Topic: in.Topic,
 	})
 	if err != nil {
 		return View{}, mapErr(ctx, "update", uid, in.ListID, err)

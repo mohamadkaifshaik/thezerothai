@@ -191,6 +191,18 @@ service ListService {
   }
 }
 
+// What a list is about, chosen by its owner.
+enum ListTopic {
+  // None chosen.
+  LIST_TOPIC_UNSPECIFIED = 0;
+  LIST_TOPIC_FOOD = 1;
+  LIST_TOPIC_OUTDOORS = 2;
+  LIST_TOPIC_SPORTS = 3;
+  LIST_TOPIC_ART = 4;
+  LIST_TOPIC_CITY = 5;
+  LIST_TOPIC_READING = 6;
+}
+
 // One list as the caller may see it.
 message ListInfo {
   // 19-digit Snowflake.
@@ -209,6 +221,7 @@ message ListInfo {
   int32 follower_count = 8;
   // True when the caller follows this list. Set only when FEATURE_LIST_FOLLOWS is on for the caller; false otherwise.
   bool followed_by_viewer = 9;
+  ListTopic topic = 10;
 }
 
 message CreateListRequest {
@@ -219,6 +232,8 @@ message CreateListRequest {
   string description = 3;
   // Absent => true: the list is private (F3). Send false to create a public list.
   optional bool is_private = 4;
+  // Absent or UNSPECIFIED => none. An unknown value => VALIDATION "topic".
+  ListTopic topic = 5;
 }
 
 message CreateListResponse {
@@ -233,6 +248,8 @@ message UpdateListRequest {
   // "" clears the description.
   optional string description = 4;
   optional bool is_private = 5;
+  // UNSPECIFIED takes the topic away.
+  optional ListTopic topic = 6;
 }
 
 message UpdateListResponse {
@@ -337,6 +354,9 @@ message DiscoverListsRequest {
   // 0 => 20; max 50 (clamped).
   int32 page_size = 1;
   string page_token = 2;
+  // Only lists of this topic; UNSPECIFIED => all of them. A page token is bound to it. The server reads at most 200 lists of
+  // the ranking per call, so a page may be short or empty while next_page_token is set: keep following it.
+  ListTopic topic = 3;
 }
 
 message DiscoverListsResponse {

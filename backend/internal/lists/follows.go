@@ -113,8 +113,16 @@ func unfollowHash(listID string) string {
 }
 
 func followedBinding(viewer string) string { return "lists|followed|" + viewer }
-func discoverBinding(viewer string) string { return "lists|discover|" + viewer }
-func followTokenDoc(listID string) string  { return tokenVersion + ":" + listID }
+
+// discoverBinding ties a page token to the viewer and to the topic it was asked with.
+func discoverBinding(viewer string, topic Topic) string {
+	if topic == "" {
+		return "lists|discover|" + viewer
+	}
+	return "lists|discover|" + viewer + "|" + string(topic)
+}
+
+func followTokenDoc(listID string) string { return tokenVersion + ":" + listID }
 func discoverTokenDoc(count int64, id string) string {
 	return tokenVersion + ":" + strconv.FormatInt(count, 10) + ":" + id
 }
@@ -240,17 +248,17 @@ func (s *service) ListFollowedLists(ctx context.Context, viewer string, pageSize
 // DiscoverLists implements Service: public lists by follower count, most followed first (ties by list id). The repository reads
 // the public, not-private rows; resolve drops every list the viewer may not see (hidden, owner not ACTIVE, a block either way,
 // protected owner) and the viewer's own lists. A page may be short while NextPageToken is set.
-func (s *service) DiscoverLists(ctx context.Context, viewer string, pageSize int32, token string) (DiscoverListsPage, error) {
+func (s *service) DiscoverLists(ctx context.Context, viewer string, topic Topic, pageSize int32, token string) (DiscoverListsPage, error) {
 	begin(ctx, "discover")
 	if err := s.sealed(); err != nil {
 		return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)
 	}
-	anchor, err := s.decodeDiscoverAnchor(discoverBinding(viewer), token)
+	anchor, err := s.decodeDiscoverAnchor(discoverBinding(viewer, topic), token)
 	if err != nil {
 		return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)
 	}
 	limit := limits.ClampPageSize(pageSize)
-	rows, err := s.d.Repo.DiscoverPage(ctx, anchor, limit)
+	rows, last, err := s.discoverRows(ctx, topic, anchor, limit)
 	if err != nil {
 		return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)
 	}
@@ -273,11 +281,52 @@ func (s *service) DiscoverLists(ctx context.Context, viewer string, pageSize int
 			page.Views[i].FollowedByViewer = followed[page.Views[i].Header.ID]
 		}
 	}
-	if len(rows) == limit {
-		last := rows[len(rows)-1]
-		page.NextPageToken = s.encodeDiscoverAnchor(discoverBinding(viewer), DiscoverAnchor{FollowerCount: int64(last.FollowerCount), ListID: last.ID})
+	if last != nil {
+		page.NextPageToken = s.encodeDiscoverAnchor(discoverBinding(viewer, topic), *last)
 	}
 	return page, nil
+}
+
+// The ranking is walked in pages of discoverScanPage, at most discoverScanMax lists per call, when a topic is asked for: there
+// is no index by topic.
+const (
+	discoverScanPage = 50
+	discoverScanMax  = 200
+)
+
+// discoverRows is at most limit public lists of topic after anchor, and the position to go on from (nil at the end). It may
+// answer fewer than limit with a position: the bound of the scan was reached.
+func (s *service) discoverRows(ctx context.Context, topic Topic, anchor *DiscoverAnchor, limit int) ([]List, *DiscoverAnchor, error) {
+	at := func(l List) *DiscoverAnchor {
+		return &DiscoverAnchor{FollowerCount: int64(l.FollowerCount), ListID: l.ID}
+	}
+	if topic == "" {
+		rows, err := s.d.Repo.DiscoverPage(ctx, anchor, limit)
+		if err != nil || len(rows) < limit {
+			return rows, nil, err
+		}
+		return rows, at(rows[len(rows)-1]), nil
+	}
+	var out []List
+	for read := 0; read < discoverScanMax; read += discoverScanPage {
+		rows, err := s.d.Repo.DiscoverPage(ctx, anchor, discoverScanPage)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, l := range rows {
+			anchor = at(l)
+			if l.Topic != topic {
+				continue
+			}
+			if out = append(out, l); len(out) == limit {
+				return out, anchor, nil
+			}
+		}
+		if len(rows) < discoverScanPage {
+			return out, nil, nil
+		}
+	}
+	return out, anchor, nil
 }
 
 // ListSuggestedMembers implements Service. Owner only: any other caller gets the one NOT_FOUND. Candidates are the caller's
