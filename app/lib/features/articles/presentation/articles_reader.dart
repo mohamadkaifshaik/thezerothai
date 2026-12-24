@@ -2,90 +2,27 @@
 
 part of 'articles_screen.dart';
 
-/// The reader view for [_ArticlesScreenState]: one layout at every width.
+/// The article as its readers get it, for [_ArticlesScreenState]: the page
+/// under `/articles/:id`, the author's preview, and both without the frame
+/// (focus mode).
 ///
-/// A phone has the article edge to edge under a full-bleed cover. From 600 dp
-/// the article is a centred column of at most [AppSize.readableMax] with the
-/// cover inside it, and its type steps up. The byline, the reading progress,
-/// the floating action pill and the replies are the same everywhere.
+/// One column at every width: the title, the words it was shared with, who
+/// wrote it and when, the cover, the text. The type steps up from 600 dp and
+/// once more in focus mode.
 extension _ArticlesReader on _ArticlesScreenState {
+  /// Focus mode over a published article: text only.
+  bool get _readingFocus => widget.focus && widget.reader;
+
   Widget _reader() {
-    final imagesOn = _imagesEnabled();
     final record = _record!;
+    if (_previewCard && !widget.reader) return _feedCardPreview(record);
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    final words = record.draft.wordCount;
-    final content = Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        wide ? AppSpacing.lg : AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!record.published)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.lg),
-              child: Text('Only you can view this unpublished Article.'),
-            ),
-          if (record.topic.isNotEmpty || words > 0) ...[
-            Text(
-              [
-                if (record.topic.isNotEmpty) record.topic.toUpperCase(),
-                if (words > 0) '${articleReadMinutes(words)} MIN READ',
-              ].join(' · '),
-              style: TextStyle(
-                fontFamily: AppFonts.body,
-                fontSize: AppFontSize.small,
-                height: 16 / 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-                color: context.appColors.accentText,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          ArticleTextDirectionality(
-            text: record.draft.title,
-            child: Text(
-              record.draft.title,
-              style: TextStyle(
-                fontFamily: AppFonts.body,
-                fontSize: wide ? 40 : 28,
-                height: wide ? 48 / 40 : 34 / 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: wide ? -1 : -.6,
-                color: _readerInk(context),
-              ),
-            ),
-          ),
-          if (record.authorName.isNotEmpty ||
-              record.authorHandle.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _byline(record),
-          ],
-          SizedBox(height: wide ? 24 : 14),
-          // The prose: at most [kArticleProseMax] a line, from the start
-          // edge under the title (the column may be wider).
-          LayoutBuilder(
-            builder: (context, constraints) => Padding(
-              padding: EdgeInsetsDirectional.only(
-                end: math.max(0, constraints.maxWidth - kArticleProseMax),
-              ),
-              child: SelectionArea(
-                child: _readerBlocks(record, wide: wide, imagesOn: imagesOn),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    // A published article has its post: the action pill floats over the
-    // page and the replies follow the article's end.
+    // A published article has its post: what to do with it stays in a bar
+    // under the page, and the replies follow the article.
     final conversation =
         record.published &&
         widget.reader &&
+        !widget.focus &&
         context.read<PostsRepository?>() != null &&
         GoRouter.maybeOf(context) != null;
     // Read here, in this screen's build: [page] runs in the conversation's.
@@ -94,82 +31,97 @@ extension _ArticlesReader on _ArticlesScreenState {
         _readerFeature(context, kFeatureEngagement);
     final shareUrl = ShareLinksScope.maybeOf(context)
         ?.articleUrl(record.draft.id);
+    final article = _article(record, wide: wide);
+    final plansOn = conversation && _readerFeature(context, kFeatureBeacons);
+    final authorId = record.draft.authorId;
+    final next =
+        plansOn && authorId != context.read<OnboardingBloc?>()?.state.myUserId
+        ? context.read<BeaconsRepository?>()
+        : null;
     Widget page(PostView? view, {required bool replies, ThreadCubit? thread}) {
-      final pill = view != null && actionsOn
-          ? _ArticleActionPill(
+      final bar = view != null && actionsOn
+          ? _ArticleActionBar(
               view: view,
               shareUrl: shareUrl,
               onReply: () => unawaited(_replyToArticle(view, thread)),
             )
           : null;
-      final article = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return Column(
         children: [
-          if (!wide)
-            _readerCover(record.coverUrl, wide: false)
-          else if (record.coverUrl.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                0,
-              ),
-              child: _readerCover(record.coverUrl, wide: true),
-            ),
-          content,
-          if (conversation) const _ArticleEndMark(),
-        ],
-      );
-      return _ArticleReadingProgress(
-        key: ValueKey(record.draft.id),
-        articleKey: _articleKey,
-        pill: pill,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // The column, centred: the space beside it is still the page,
-            // so a wheel or a drag there scrolls it.
-            final side = EdgeInsets.symmetric(
-              horizontal: math.max(
-                0,
-                (constraints.maxWidth - AppSize.readableMax) / 2,
-              ),
-            );
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: side,
-                  sliver: SliverToBoxAdapter(
-                    child: KeyedSubtree(
-                      key: _articleKey,
-                      // Alone, the article fills the page; with replies they
-                      // follow it at once.
-                      child: conversation
-                          ? article
-                          : ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: constraints.maxHeight,
-                              ),
+          if (widget.reader) _ReadingProgressLine(_progress),
+          if (_readingFocus) _focusBar(record),
+          Expanded(
+            child: _ReadingScroll(
+              key: ValueKey(record.draft.id),
+              articleKey: _articleKey,
+              progress: _progress,
+              onDirection: _readingFocus
+                  ? (on) => _showFocusControls(!on)
+                  : null,
+              onTap: _readingFocus ? () => _showFocusControls(true) : null,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: bar != null || widget.preview,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // The column, centred: the space beside it is still the
+                    // page, so a wheel or a drag there scrolls it.
+                    final column = widget.focus && widget.reader
+                        ? AppArticleReader.focusColumn
+                        : AppArticleReader.column;
+                    final side = EdgeInsets.symmetric(
+                      horizontal: math.max(
+                        wide ? AppSpacing.lg : AppArticleReader.phoneGutter,
+                        (constraints.maxWidth - column) / 2,
+                      ),
+                    );
+                    return CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: side,
+                          sliver: SliverToBoxAdapter(
+                            child: KeyedSubtree(
+                              key: _articleKey,
                               child: article,
                             ),
-                    ),
-                  ),
+                          ),
+                        ),
+                        if (next != null)
+                          SliverPadding(
+                            padding: _bodySide(side),
+                            sliver: SliverToBoxAdapter(
+                              child: _AuthorNextPlan(
+                                key: ValueKey('next-plan-$authorId'),
+                                authorId: authorId,
+                                repository: next,
+                                progress: _progress,
+                              ),
+                            ),
+                          ),
+                        if (replies) ...[
+                          if (next == null)
+                            SliverPadding(
+                              padding: _bodySide(side),
+                              sliver: const SliverToBoxAdapter(
+                                child: Divider(height: 1),
+                              ),
+                            ),
+                          SliverPadding(
+                            padding: _bodySide(side),
+                            sliver: const PostRepliesSliver(),
+                          ),
+                        ],
+                        const ShellBottomInsetSliver(),
+                      ],
+                    );
+                  },
                 ),
-                if (replies)
-                  SliverPadding(
-                    padding: side,
-                    sliver: const PostRepliesSliver(),
-                  ),
-                // Room to scroll the last reply out from under the pill.
-                if (pill != null)
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppArticleReader.pillReserve),
-                  ),
-                const ShellBottomInsetSliver(),
-              ],
-            );
-          },
-        ),
+              ),
+            ),
+          ),
+          ?bar,
+          if (widget.preview && widget.focus) _previewPill(record),
+        ],
       );
     }
 
@@ -182,7 +134,56 @@ extension _ArticlesReader on _ArticlesScreenState {
     );
   }
 
-  /// Reply from the pill: the reply page, then the reply in [thread]'s list.
+  /// The column's sides for rows that bring their own 16 dp (a reply, a
+  /// plan): their words line up with the article's.
+  EdgeInsets _bodySide(EdgeInsets side) =>
+      EdgeInsets.symmetric(horizontal: math.max(0, side.left - AppSpacing.md));
+
+  Widget _article(ArticleRecord record, {required bool wide}) {
+    final theme = Theme.of(context);
+    final gap = wide ? AppArticleReader.gapWide : AppArticleReader.gapPhone;
+    final caption = record.publicationCaption.trim();
+    final title = record.draft.title;
+    return Padding(
+      padding: EdgeInsets.only(
+        top: wide ? AppSpacing.xl : AppArticleReader.gapPhone,
+        bottom: AppSpacing.xl,
+      ),
+      child: SelectionArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
+          children: [
+            ArticleTextDirectionality(
+              text: title,
+              child: Semantics(
+                header: true,
+                child: Text(title, style: _titleStyle(context, wide: wide)),
+              ),
+            ),
+            // Said again by the title when it was shared without words.
+            if (caption.isNotEmpty && caption != title.trim())
+              ArticleTextDirectionality(
+                text: caption,
+                child: Text(
+                  caption,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: wide ? 20 : 18,
+                    height: wide ? 29 / 20 : 26 / 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            _byline(record),
+            if (record.coverUrl.isNotEmpty) _readerCover(record.coverUrl),
+            _readerBlocks(record, wide: wide, imagesOn: _imagesEnabled()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Reply from the bar: the reply page, then the reply in [thread]'s list.
   Future<void> _replyToArticle(PostView view, ThreadCubit? thread) async {
     final created = await context.push<PostView>(
       AppRouter.composeReplyPath(view.post.postId),
@@ -192,49 +193,48 @@ extension _ArticlesReader on _ArticlesScreenState {
     }
   }
 
-  /// The cover: on a phone full bleed and [AppArticleReader.coverHeight]
-  /// tall (the rings when there is none); from 600 dp in the column at the
-  /// editor's 5:2. A cover that fails to load shows the rings too.
-  Widget _readerCover(String url, {required bool wide}) {
-    const fallback = ColoredBox(
-      color: AppArticleReader.ink,
-      child: Center(
-        child: CustomPaint(
-          size: Size.square(160),
-          painter: _ArticleCoverRings(),
+  Widget _readerCover(String url) {
+    final fallback = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    );
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: SizedBox(
+          height: AppArticleReader.coverHeight(MediaQuery.sizeOf(context)),
+          child: LayoutBuilder(
+            builder: (context, constraints) => AppNetworkImage(
+              url,
+              key: const ValueKey('article-reader-cover'),
+              expand: true,
+              decodeWidth:
+                  (constraints.maxWidth *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+              placeholder: fallback,
+              errorBuilder: (_) => fallback,
+            ),
+          ),
         ),
       ),
     );
-    final image = ExcludeSemantics(
-      child: url.isEmpty
-          ? fallback
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final px = constraints.maxWidth.isFinite &&
-                        constraints.maxWidth > 0
-                    ? (constraints.maxWidth *
-                              MediaQuery.devicePixelRatioOf(context))
-                          .round()
-                    : null;
-                return AppNetworkImage(url, key: const ValueKey('article-reader-cover'), decodeWidth: px, placeholder: const ColoredBox(color: AppArticleReader.ink), errorBuilder: (_) => fallback,);
-              },
-            ),
-    );
-    if (!wide) {
-      return SizedBox(height: AppArticleReader.coverHeight, child: image);
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      child: AspectRatio(aspectRatio: 5 / 2, child: image),
-    );
   }
 
-  /// The author (avatar, name, date), which opens their profile, and Follow
-  /// for a viewer who can follow them.
+  /// Who wrote it (which opens their profile), the day and the reading time,
+  /// and Follow for a viewer who can follow them.
   Widget _byline(ArticleRecord record) {
-    final name = record.authorName.isEmpty
-        ? '@${record.authorHandle}'
+    final theme = Theme.of(context);
+    // A draft has no post to name its author: it is the viewer.
+    final me = context.select(
+      (OnboardingBloc? bloc) => record.published ? null : bloc?.state.profile,
+    );
+    final handle = record.authorHandle.isEmpty
+        ? me?.handle ?? ''
+        : record.authorHandle;
+    final shown = record.authorName.isEmpty
+        ? me?.displayName ?? ''
         : record.authorName;
+    final name = shown.isEmpty ? (handle.isEmpty ? '' : '@$handle') : shown;
     final authorId = record.draft.authorId;
     final viewerId = context.select((OnboardingBloc? bloc) {
       final state = bloc?.state;
@@ -243,53 +243,50 @@ extension _ArticlesReader on _ArticlesScreenState {
           : null;
     });
     final graphRepository = context.read<GraphRepository?>();
-    final handle = record.authorHandle;
     final canOpen =
+        record.published &&
         handle.isNotEmpty &&
         !isUnavailableUserId(authorId) &&
         GoRouter.maybeOf(context) != null;
+    final minutes = articleReadMinutes(record.draft.wordCount);
+    final now = DateTime.now();
     final who = Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 12,
       children: [
         AppAvatar(
-          url: record.authorAvatar,
+          url: record.authorAvatar.isEmpty
+              ? me?.avatarThumbUrl ?? ''
+              : record.authorAvatar,
           name: name,
           radius: AppArticleReader.avatarSize / 2,
-          fallbackTint: AppPalette.navyDeep,
         ),
-        const SizedBox(width: 10),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _authorName(
-                record,
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppFonts.body,
-                    fontSize: AppFontSize.label,
-                    height: 17 / 14,
-                    fontWeight: FontWeight.w700,
-                    color: _readerInk(context),
+              if (name.isNotEmpty)
+                _authorName(
+                  record,
+                  Text(
+                    name,
+                    // At large text it wraps before it loses its end.
+                    maxLines: MediaQuery.textScalerOf(context).scale(1) < 1.5
+                        ? 1
+                        : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
                   ),
                 ),
-              ),
               Text(
                 [
-                  formatFullDay(record.publishedAt ?? record.updatedAt),
+                  formatPastDay(record.publishedAt ?? record.updatedAt, now),
                   if (record.editedAt case final edited?)
-                    'Updated ${formatFullDay(edited)}',
-                ].join(' · '),
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: AppFontSize.caption,
-                  height: 15 / 12,
-                  color: _lightReader(context)
-                      ? AppPalette.mutedOnLight
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                    'updated ${formatPastDay(edited, now)}',
+                  '$minutes min read',
+                ].join(', '),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -299,17 +296,15 @@ extension _ArticlesReader on _ArticlesScreenState {
     );
     final padded = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          widthFactor: 1,
-          heightFactor: 1,
-          child: who,
-        ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: who,
       ),
     );
     return Row(
+      spacing: 12,
       children: [
         Expanded(
           child: Align(
@@ -331,18 +326,17 @@ extension _ArticlesReader on _ArticlesScreenState {
           ),
         ),
         if (record.published &&
+            !widget.focus &&
             viewerId != null &&
             authorId.isNotEmpty &&
             !isUnavailableUserId(authorId) &&
             authorId != viewerId &&
-            graphRepository != null) ...[
-          const SizedBox(width: 10),
+            graphRepository != null)
           _ArticleFollow(
             key: ValueKey((viewerId, authorId, graphRepository)),
             authorId: authorId,
             repository: graphRepository,
           ),
-        ],
       ],
     );
   }
@@ -370,6 +364,10 @@ extension _ArticlesReader on _ArticlesScreenState {
     required bool wide,
     required bool imagesOn,
   }) {
+    final gap = wide ? AppArticleReader.gapWide : AppArticleReader.gapPhone;
+    bool listed(ArticleBlockKind? kind) =>
+        kind == ArticleBlockKind.bulletedListItem ||
+        kind == ArticleBlockKind.numberedListItem;
     final children = <Widget>[];
     ArticleBlockKind? previous;
     final numbers = articleListNumbers(record.draft.blocks.map((b) => b.kind));
@@ -377,17 +375,12 @@ extension _ArticlesReader on _ArticlesScreenState {
       final kind = block.kind;
       if (kind == ArticleBlockKind.unknown) continue;
       if (previous != null) {
-        final gap = switch (kind) {
-          ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => 20.0,
-          ArticleBlockKind.quote || ArticleBlockKind.code => 18.0,
-          _
-              when previous == ArticleBlockKind.heading1 ||
-                  previous == ArticleBlockKind.heading2 =>
-            8.0,
-          _ when previous == ArticleBlockKind.code => 18.0,
-          _ => AppSpacing.md,
-        };
-        children.add(SizedBox(height: wide ? gap * 1.25 : gap));
+        children.add(
+          SizedBox(
+            // The items of one list stay together.
+            height: listed(kind) && kind == previous ? AppSpacing.sm : gap,
+          ),
+        );
       }
       children.add(switch (kind) {
         ArticleBlockKind.divider => const Divider(),
@@ -412,7 +405,7 @@ extension _ArticlesReader on _ArticlesScreenState {
     final code = block.kind == ArticleBlockKind.code;
     final text = _ReaderRichText(
       block: block,
-      style: _readerBlockStyle(context, block.kind, wide: wide),
+      style: _textStyle(context, block.kind, wide: wide, focus: _readingFocus),
       prefix: switch (block.kind) {
         ArticleBlockKind.bulletedListItem => '• ',
         ArticleBlockKind.numberedListItem => '$number. ',
@@ -428,15 +421,14 @@ extension _ArticlesReader on _ArticlesScreenState {
       return DecoratedBox(
         key: const ValueKey('article-code-block'),
         decoration: BoxDecoration(
-          color: _readerCodeSurface(context),
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(AppRadius.field),
-          border: Border.all(color: _readerRule(context)),
         ),
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: text,
           ),
         ),
@@ -456,13 +448,13 @@ extension _ArticlesReader on _ArticlesScreenState {
     return ArticleTextDirectionality(
       text: plain,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: BorderDirectional(
-            start: BorderSide(color: AppPalette.teal, width: 3),
+            start: BorderSide(color: context.appColors.accentText, width: 3),
           ),
         ),
         child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(wide ? 23 : 19, 4, 0, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 0, 4),
           child: text,
         ),
       ),
@@ -496,8 +488,11 @@ extension _ArticlesReader on _ArticlesScreenState {
       return;
     }
     final open = await showAppDialog<bool>(
-      context: context, maxWidth: AppSize.alertDialogMax,
-      builder: (context) => AppDialog(title: 'Open this link?', body: Column(
+      context: context,
+      maxWidth: AppSize.alertDialogMax,
+      builder: (context) => AppDialog(
+        title: 'Open this link?',
+        body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -516,7 +511,19 @@ extension _ArticlesReader on _ArticlesScreenState {
               ),
             ),
           ],
-        ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.pop(context, false),), AppPillButton(label: 'Open link', onPressed: () => Navigator.pop(context, true),),],),
+        ),
+        actions: [
+          AppPillButton(
+            label: 'Cancel',
+            variant: AppButtonVariant.outline,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+          AppPillButton(
+            label: 'Open link',
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
     );
     if (open != true || !mounted) return;
     await _launchArticleLink(uri);
@@ -624,318 +631,161 @@ class _ReaderRichTextState extends State<_ReaderRichText> {
   }
 }
 
-bool _lightReader(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.light;
+/// The title of an article, read or written.
+TextStyle _titleStyle(BuildContext context, {required bool wide}) {
+  final size = wide ? 44.0 : 32.0;
+  return Theme.of(context).textTheme.displaySmall!.copyWith(
+    fontSize: size,
+    height: (wide ? 48 : 37) / size,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.03 * size,
+  );
+}
 
-Color _readerInk(BuildContext context) => _lightReader(context)
-    ? AppArticleReader.ink
-    : Theme.of(context).colorScheme.onSurface;
-
-Color _readerRule(BuildContext context) => _lightReader(context)
-    ? AppArticleReader.rule
-    : Theme.of(context).colorScheme.outlineVariant;
-
-Color _readerCodeSurface(BuildContext context) => _lightReader(context)
-    ? AppArticleReader.codeSurface
-    : Theme.of(context).colorScheme.surfaceContainerHighest;
-
-/// The reader's type for a block of [kind]; one step larger from 600 dp
-/// ([wide]).
-TextStyle _readerBlockStyle(
+/// The type of a block of [kind], read or written; a step larger from 600 dp
+/// ([wide]) and one more there in [focus] mode.
+TextStyle _textStyle(
   BuildContext context,
   ArticleBlockKind kind, {
   required bool wide,
+  bool focus = false,
 }) {
-  final ink = _readerInk(context);
+  final theme = Theme.of(context);
+  final ink = theme.colorScheme.onSurface;
+  TextStyle type(
+    double size,
+    double line, {
+    FontWeight? weight,
+    Color? color,
+  }) => theme.textTheme.bodyLarge!.copyWith(
+    fontSize: size,
+    height: line / size,
+    fontWeight: weight,
+    letterSpacing: weight == FontWeight.w800 ? -0.015 * size : null,
+    color: color ?? ink,
+  );
+  final (size, line) = !wide
+      ? (18.0, 29.0)
+      : focus
+      ? (20.0, 33.0)
+      : (19.0, 31.0);
   return switch (kind) {
-    ArticleBlockKind.heading1 => TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: wide ? 26 : 20,
-      height: wide ? 32 / 26 : 24 / 20,
-      fontWeight: FontWeight.w800,
-      color: ink,
-    ),
-    ArticleBlockKind.heading2 => TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: wide ? 22 : 20,
-      height: wide ? 28 / 22 : 24 / 20,
-      fontWeight: FontWeight.w800,
-      color: ink,
-    ),
-    ArticleBlockKind.quote => TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: wide ? 20 : 18,
-      height: wide ? 30 / 20 : 27 / 18,
-      fontWeight: FontWeight.w600,
-      color: ink,
-    ),
-    ArticleBlockKind.code => TextStyle(
-      fontFamily: 'monospace',
-      fontSize: wide ? 15 : 14,
-      height: 22 / 14,
-      color: ink,
-    ),
-    _ => TextStyle(
-      fontFamily: AppFonts.body,
-      fontSize: wide ? 19 : 17,
-      height: wide ? 31 / 19 : 27 / 17,
-      fontWeight: FontWeight.w400,
-      fontVariations: const [
-        FontVariation('opsz', 32),
-        FontVariation('wght', 400),
-      ],
-      letterSpacing: -.1,
-      color: _lightReader(context) ? AppArticleReader.prose : ink,
-    ),
+    ArticleBlockKind.heading1 =>
+      wide
+          ? type(26, 32, weight: FontWeight.w800)
+          : type(23, 29, weight: FontWeight.w800),
+    ArticleBlockKind.heading2 =>
+      wide
+          ? type(22, 28, weight: FontWeight.w800)
+          : type(20, 26, weight: FontWeight.w800),
+    ArticleBlockKind.quote => type(size, line, weight: FontWeight.w600),
+    ArticleBlockKind.code => type(
+      wide ? 15 : 14,
+      wide ? 23 : 22,
+    ).copyWith(fontFamily: 'monospace'),
+    _ => type(size, line, color: context.appColors.text2),
   };
 }
 
-class _ArticleCoverRings extends CustomPainter {
-  const _ArticleCoverRings();
+/// How far the article is read, over the page.
+class _ReadingProgressLine extends StatelessWidget {
+  const _ReadingProgressLine(this.progress);
+
+  final ValueListenable<double> progress;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final paint = Paint()..style = PaintingStyle.stroke;
-    canvas.drawCircle(
-      center,
-      70,
-      paint..color = AppPalette.tealElectric.withValues(alpha: .3),
-    );
-    canvas.drawCircle(
-      center,
-      46,
-      paint..color = AppPalette.tealElectric.withValues(alpha: .5),
-    );
-    canvas.drawCircle(
-      center,
-      10,
-      paint
-        ..color = AppPalette.tealElectric
-        ..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ArticleCoverRings oldDelegate) => false;
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: progress,
+    builder: (context, value, _) => LinearProgressIndicator(
+      value: value,
+      minHeight: AppArticleReader.progressHeight,
+      color: context.appColors.accentText,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.zero,
+      trackGap: 0,
+      stopIndicatorRadius: 0,
+      semanticsLabel: 'Reading progress',
+    ),
+  );
 }
 
-/// The reader's frame: the reading progress over the page and, when
-/// given, the floating [pill] over its bottom.
-///
-/// Both measure the article ([articleKey], cover to end mark), not the
-/// replies below it: the progress is full once the article's end is in view.
-/// The pill slides away while reading down the article and comes back
-/// scrolling up, at the top, and from the article's end on (as the top bar
-/// does, an iOS bounce past the end is not a scroll up).
-class _ArticleReadingProgress extends StatefulWidget {
-  const _ArticleReadingProgress({
+/// Keeps [progress] over the page's scroll: how much of the article
+/// ([articleKey], not the replies below it) is read, full once its end is in
+/// view, at once for one that fits the window.
+class _ReadingScroll extends StatefulWidget {
+  const _ReadingScroll({
     super.key,
     required this.articleKey,
-    this.pill,
+    required this.progress,
     required this.child,
+    this.onDirection,
+    this.onTap,
   });
 
   final GlobalKey articleKey;
-  final Widget? pill;
+  final ValueNotifier<double> progress;
+
+  /// Told of each scroll: true reading on (down), false going back up.
+  final ValueChanged<bool>? onDirection;
+
+  /// A tap anywhere on the page, a word or the space around it.
+  final VoidCallback? onTap;
   final Widget child;
 
   @override
-  State<_ArticleReadingProgress> createState() =>
-      _ArticleReadingProgressState();
+  State<_ReadingScroll> createState() => _ReadingScrollState();
 }
 
-class _ArticleReadingProgressState extends State<_ArticleReadingProgress> {
-  double _progress = 0;
-  bool _pillShown = true;
+class _ReadingScrollState extends State<_ReadingScroll> {
+  Offset? _pressed;
 
-  bool _onScroll(ScrollUpdateNotification event) {
-    final metrics = event.metrics;
-    if (event.depth != 0 ||
-        metrics.axis != Axis.vertical ||
-        metrics.maxScrollExtent <= 0) {
-      return false;
-    }
+  void _measure(ScrollMetrics metrics) {
     final box = widget.articleKey.currentContext?.findRenderObject();
-    final articleHeight = box is RenderBox && box.hasSize
-        ? box.size.height
-        : metrics.maxScrollExtent + metrics.viewportDimension;
+    if (box is! RenderBox || !box.hasSize) return;
     // The scroll offset at which the article's end reaches the bottom.
-    final end = articleHeight - metrics.viewportDimension;
-    final progress = end <= 0 ? 1.0 : (metrics.pixels / end).clamp(0.0, 1.0);
-    final delta = event.scrollDelta ?? 0;
-    var shown = _pillShown;
-    if (metrics.pixels <= metrics.minScrollExtent || metrics.pixels >= end) {
-      shown = true;
-    } else if (metrics.pixels <= metrics.maxScrollExtent) {
-      if (delta > 0) shown = false;
-      if (delta < 0) shown = true;
-    }
-    if (progress != _progress || shown != _pillShown) {
-      setState(() {
-        _progress = progress;
-        _pillShown = shown;
-      });
-    }
-    return false;
+    final end = box.size.height - metrics.viewportDimension;
+    widget.progress.value = end <= 0
+        ? 1.0
+        : (metrics.pixels / end).clamp(0.0, 1.0);
   }
+
+  bool _own(ScrollMetrics metrics, int depth) =>
+      depth == 0 && metrics.axis == Axis.vertical;
 
   @override
-  Widget build(BuildContext context) {
-    final pill = widget.pill;
-    final page = NotificationListener<ScrollUpdateNotification>(
-      onNotification: _onScroll,
-      child: widget.child,
-    );
-    return Column(
-      children: [
-        LinearProgressIndicator(
-          value: _progress,
-          minHeight: AppArticleReader.progressHeight,
-          color: AppPalette.teal,
-          backgroundColor: _readerRule(context),
-          borderRadius: BorderRadius.zero,
-          trackGap: 0,
-          stopIndicatorRadius: 0,
-          semanticsLabel: 'Reading progress',
-        ),
-        // Always a Stack, so the page keeps its scroll position when the
-        // pill arrives (the post loads after the article).
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(child: page),
-              if (pill != null)
-                PositionedDirectional(
-                  start: AppArticleReader.pillMargin,
-                  end: AppArticleReader.pillMargin,
-                  bottom: 0,
-                  child: SafeArea(
-                    top: false,
-                    minimum: const EdgeInsets.only(
-                      bottom: AppArticleReader.pillMargin,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppArticleReader.pillMaxWidth,
-                        ),
-                        child: _SlidingPill(shown: _pillShown, child: pill),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (event) {
+          if (_own(event.metrics, event.depth)) _measure(event.metrics);
+          return false;
+        },
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (event) {
+            if (!_own(event.metrics, event.depth)) return false;
+            _measure(event.metrics);
+            final delta = event.scrollDelta ?? 0;
+            final metrics = event.metrics;
+            // Past an end (an iOS bounce) nobody is reading either way.
+            if (delta != 0 && !metrics.outOfRange) {
+              widget.onDirection?.call(
+                delta > 0 && metrics.pixels > metrics.minScrollExtent,
+              );
+            }
+            return false;
+          },
+          // Not a tap recognizer: the text's own (selection, links) would
+          // win over it.
+          child: Listener(
+            onPointerDown: (event) => _pressed = event.position,
+            onPointerUp: (event) {
+              final from = _pressed;
+              if (from == null) return;
+              if ((event.position - from).distance < kTouchSlop) {
+                widget.onTap?.call();
+              }
+            },
+            child: widget.child,
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// [child] in place while [shown], else slid down off the screen (instantly
-/// under the platform's reduce-motion setting), out of touch and of the
-/// accessibility tree.
-class _SlidingPill extends StatelessWidget {
-  const _SlidingPill({required this.shown, required this.child});
-
-  final bool shown;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220);
-    return IgnorePointer(
-      ignoring: !shown,
-      child: ExcludeSemantics(
-        excluding: !shown,
-        child: AnimatedSlide(
-          offset: shown ? Offset.zero : const Offset(0, 2),
-          duration: duration,
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-            opacity: shown ? 1 : 0,
-            duration: duration,
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The reader's top bar, which scrolls away as the article scrolls
-/// down and comes back as it scrolls up (the [band] behind the status bar
-/// stays). With no [bar], just [child].
-class _ScrollAwayBar extends StatefulWidget {
-  const _ScrollAwayBar({this.band, this.bar, required this.child});
-
-  final PreferredSizeWidget? band;
-  final PreferredSizeWidget? bar;
-  final Widget child;
-
-  @override
-  State<_ScrollAwayBar> createState() => _ScrollAwayBarState();
-}
-
-class _ScrollAwayBarState extends State<_ScrollAwayBar> {
-  /// How much of the bar is scrolled away, 0 to its height.
-  double _hidden = 0;
-
-  bool _onScroll(ScrollUpdateNotification notification) {
-    final bar = widget.bar;
-    final delta = notification.scrollDelta;
-    // The article's own scroll only: not a sideways one or one inside it.
-    if (bar == null ||
-        delta == null ||
-        notification.depth != 0 ||
-        notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    final metrics = notification.metrics;
-    // Past the end (an iOS bounce): the page springing back is not the
-    // reader scrolling up.
-    if (metrics.pixels > metrics.maxScrollExtent) return false;
-    final height = bar.preferredSize.height;
-    final hidden = metrics.pixels <= metrics.minScrollExtent
-        ? 0.0
-        : (_hidden + delta).clamp(0.0, height);
-    if (hidden != _hidden) setState(() => _hidden = hidden);
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bar = widget.bar;
-    if (bar == null) return widget.child;
-    final height = bar.preferredSize.height;
-    return Column(
-      children: [
-        if (widget.band != null) widget.band!,
-        MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: ClipRect(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              heightFactor: 1 - _hidden / height,
-              child: SizedBox(height: height, child: bar),
-            ),
-          ),
-        ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: NotificationListener<ScrollUpdateNotification>(
-              onNotification: _onScroll,
-              child: widget.child,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+      );
 }

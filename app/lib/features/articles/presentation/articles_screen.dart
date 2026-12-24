@@ -9,8 +9,12 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, listEquals;
-import 'package:flutter/gestures.dart' show TapGestureRecognizer;
+    show
+        TargetPlatform,
+        ValueListenable,
+        defaultTargetPlatform,
+        listEquals;
+import 'package:flutter/gestures.dart' show TapGestureRecognizer, kTouchSlop;
 import 'package:flutter/services.dart'
     show
         Clipboard,
@@ -22,6 +26,8 @@ import 'package:flutter/services.dart'
 import 'package:crypto/crypto.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    show Timestamp;
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -31,13 +37,18 @@ import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/text_size_cubit.dart';
+import '../../../core/theme/theme_mode_cubit.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' show BeaconView;
+import '../../../gen/dzeroth/common/v1/common.pb.dart' show AuthorSnapshot;
+import '../../../gen/dzeroth/posts/v1/posts.pb.dart'
+    show ArticlePreview, Post, PostView;
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -45,6 +56,8 @@ import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
+import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../stories/domain/stories_feature_flag.dart';
 import '../../stories/presentation/widgets/story_guards.dart'
     show confirmScamLink;
@@ -74,6 +87,7 @@ import '../../posts/presentation/thread/thread_screen.dart'
 import '../../posts/domain/reply_audience.dart';
 import '../../posts/presentation/post_subscription_policy.dart';
 import '../../premium/presentation/plus_upsell.dart';
+import '../../profile/presentation/widgets/profile_plans.dart' show HostingNext;
 import '../../posts/presentation/post_error_messages.dart'
     show kReplyAudienceUnavailableMessage;
 import '../data/article_local_drafts.dart';
@@ -90,6 +104,8 @@ import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/post/card/post_action_bar.dart';
+import '../../../shared/widgets/post/card/post_card.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
@@ -107,6 +123,7 @@ part 'articles_update.dart';
 part 'articles_block_editors.dart';
 part 'articles_reader.dart';
 part 'articles_reader_actions.dart';
+part 'articles_preview.dart';
 part 'articles_conversation.dart';
 part 'articles_blocks.dart';
 part 'articles_publish_dialog.dart';
@@ -130,13 +147,6 @@ bool articleLibraryShownAt(double width, {required bool tablet}) =>
 /// content area is the window), today's side column elsewhere.
 double articleLibraryWidth(double width, {required bool tablet}) =>
     tablet ? ShellGeometry.listPaneWidthFor(width) : AppSize.sideColumn;
-
-/// The longest line of the reader's prose (its body blocks), in dp. The
-/// reader's column is the readable 680 on the tablet layout; its title,
-/// cover and byline use it all, but body text stops here so a line stays
-/// comfortable to read. On phones and desktop the column is narrower than
-/// this, so nothing changes there.
-const double kArticleProseMax = 600;
 
 /// Band B of the tablet layout: the editor's library pane carries "Publish
 /// settings" (the audience and who can reply), so the publish dialog does
@@ -284,9 +294,18 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// the same element is re-parented, so focus, selection and scroll stay.
   final _bodyKey = GlobalKey(debugLabel: 'article-body');
 
-  /// The reader's article (cover to end mark), whose height the
-  /// reading progress and the pill measure against.
+  /// The reader's article, whose height the reading progress measures
+  /// against.
   final _articleKey = GlobalKey(debugLabel: 'article');
+
+  /// How much of the article is read, 0 to 1.
+  final _progress = ValueNotifier<double>(0);
+
+  /// Focus mode on a phone: its controls show.
+  bool _focusControls = true;
+
+  /// The preview shows the feed's card instead of the page.
+  bool _previewCard = false;
 
   @override
   void initState() {
@@ -414,6 +433,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
     _unloadGuard.dispose();
     _words.dispose();
+    _progress.dispose();
     _title.dispose();
     for (final b in _blocks) {
       b.dispose();
@@ -637,8 +657,13 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         ((_record?.published ?? false) && !_updating) ||
         (_record?.publicationPending ?? false);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // The reader has its own bar, which scrolls away, at every width.
-    final reader = widget.reader;
+    // Reading without the frame: the page brings its own controls.
+    final bare =
+        widget.focus &&
+        !_loading &&
+        _record != null &&
+        !_unavailable &&
+        (widget.reader || widget.preview);
     final body = _loading
         ? widget.articleId == null
               ? const PostListSkeleton(
@@ -668,12 +693,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         if (!didPop) await _back();
       },
       child: Scaffold(
-        backgroundColor: reader && _lightReader(context)
-            ? AppPalette.pearl
-            : null,
-        // The reader's bar is in the body: it scrolls away reading down and
-        // comes back scrolling up.
-        appBar: reader
+        appBar: bare
             ? null
             : AppPageBar(
                 title: 'Articles',
@@ -688,23 +708,37 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                             tooltip: 'Create article',
                             onPressed: _creating ? null : _create,
                           ),
-                        if (_record != null && !_record!.published)
+                        if (widget.reader)
+                          ..._readerActions()
+                        else if (_record != null &&
+                            !_record!.published &&
+                            read)
+                          ..._previewActions()
+                        else if (_record != null && !_record!.published)
                           ..._draftActions(
                             // At large text the pills do not fit beside each
                             // other below a desktop's width either.
                             phone:
                                 phone ||
                                 MediaQuery.textScalerOf(context).scale(1) > 1.5,
-                            read: read,
                           ),
                         if (_updating) ..._updateActions(),
                       ],
               ),
-        body: _ScrollAwayBar(
-          band: reader ? _readerBand() : null,
-          bar: reader ? _readerBar(read: read) : null,
+        body: SafeArea(
+          top: bare,
+          left: bare,
+          right: bare,
+          bottom: false,
           child: Column(
             children: [
+              if (read &&
+                  !widget.reader &&
+                  !widget.focus &&
+                  _record != null &&
+                  !_record!.published &&
+                  !_previewChoiceInHeader(context))
+                _previewChoiceBar(),
               if (_conflict != null)
                 AppSurface(
                   key: const Key('article-conflict'),

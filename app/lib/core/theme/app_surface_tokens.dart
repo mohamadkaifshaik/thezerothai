@@ -324,31 +324,24 @@ abstract final class AppArticlesLayout {
   static const double toolbarPadding = 4;
 }
 
-/// Geometry and light-palette details of the Article reader.
+/// Geometry of the Article reader (dp).
 abstract final class AppArticleReader {
-  static const ink = Color(0xFF0D1528);
-  static const prose = Color(0xFF2A3446);
-  static const rule = Color(0xFFE6EAEE);
+  /// The column of the page, and the wider one of focus mode.
+  static const double column = 640;
+  static const double focusColumn = 680;
+  static const double phoneGutter = 20;
 
-  /// A code block's surface on the light (Pearl) page.
-  static const codeSurface = Color(0xFFF1F3F6);
-  static const double toolbarHeight = 72;
-  static const double toolbarInset = 8;
-  static const double toolbarGap = 6;
-  static const double actionSize = 48;
+  /// Between the parts and the paragraphs of an article.
+  static const double gapPhone = 18;
+  static const double gapWide = 22;
   static const double progressHeight = 3;
-  static const double coverHeight = 210;
-  static const double avatarSize = 36;
-  static const double followHeight = 34;
-  static const double followPadding = 15;
-  static const double followTextSize = 13;
+  static const double avatarSize = 44;
 
-  /// The floating action pill: its widest, its gap to the screen's sides
-  /// and bottom, and the space left under the last reply so the pill never
-  /// covers it.
-  static const double pillMaxWidth = 480;
-  static const double pillMargin = 16;
-  static const double pillReserve = 88;
+  static double coverHeight(Size window) => window.width < AppBreakpoints.mobile
+      ? 150
+      : window.width < AppBreakpoints.desktop
+      ? 230
+      : 260;
 }
 
 /// Geometry of Explore, Bookmarks, Follow requests, Followers / Following,

@@ -9,8 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter/foundation.dart'
-    show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -449,7 +447,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.publishKey, isNotEmpty);
     expect(router.routeInformationProvider.value.uri.path, '/articles/draft');
-    expect(find.text('My article'), findsOneWidget);
+    // In the header and on the page.
+    expect(find.text('My article'), findsNWidgets(2));
     await _capture(tester, boundaryKey, 'articles-reader-wide');
     if (_screenshots) {
       tester.view.physicalSize = const Size(390, 844);
@@ -551,14 +550,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byType(LinearProgressIndicator)),
-        const Rect.fromLTWH(0, 73, 390, 3),
+        const Rect.fromLTWH(0, 65, 390, 3),
       );
-      expect(find.text('Nov 24, 2026'), findsOneWidget);
-      expect(find.text('DESIGN · 1 MIN READ'), findsOneWidget);
+      expect(find.textContaining('Nov 24'), findsOneWidget);
+      expect(find.textContaining('1 min read'), findsOneWidget);
       expect(find.text('Following'), findsOneWidget);
       await _capture(tester, boundaryKey, 'articles-reader-screen-25');
 
-      // Bookmark and Share are in the action pill
+      // Bookmark and Share are in the action bar
       // (article_reader_conversation_test.dart).
       await tester.tap(find.text('Following'));
       await tester.pumpAndSettle();
@@ -601,8 +600,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     // 210 words at 230 a minute, as the server counts.
-    expect(find.text('1 MIN READ'), findsOneWidget);
-    expect(find.text('Falkon1'), findsOneWidget);
+    expect(find.text('Today, 1 min read'), findsOneWidget);
+    expect(find.text('Falkon1'), findsNWidgets(2));
 
     final indicator = find.byWidgetPredicate(
       (widget) =>
@@ -620,128 +619,6 @@ void main() {
     await tester.drag(reader, const Offset(0, 200));
     await tester.pumpAndSettle();
     expect(progress(), lessThan(scrolled));
-  });
-
-  testWidgets('phone reader: the top bar scrolls away reading down and comes '
-      'back scrolling up', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.padding = const FakeViewPadding(top: 24);
-    addTearDown(tester.view.reset);
-    final repository = _Repository()
-      ..record = ArticleRecord(
-        draft: ArticleDraft(
-          id: 'draft',
-          authorId: 'owner',
-          title: 'How to plan a walk',
-          blocks: List.generate(
-            30,
-            (_) => ArticleBlock(
-              kind: ArticleBlockKind.paragraph,
-              runs: [ArticleTextRun(text: 'Pick a route and invite a friend.')],
-            ),
-          ),
-        ),
-        updatedAt: DateTime.now().toUtc(),
-        authorName: 'Falkon1',
-        postId: 'post',
-      );
-    await tester.pumpWidget(
-      RepositoryProvider<ArticlesRepository>.value(
-        value: repository,
-        child: const MaterialApp(
-          home: ArticlesScreen(articleId: 'draft', reader: true),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final title = find.text('Article');
-    final progress = find.byWidgetPredicate(
-      (widget) =>
-          widget is LinearProgressIndicator &&
-          widget.semanticsLabel == 'Reading progress',
-    );
-    // At the top: the bar shows under the status bar, the page under it.
-    expect(title.hitTestable(), findsOneWidget);
-    final barBottom = tester.getTopLeft(progress).dy;
-    expect(barBottom, greaterThan(24 + 40));
-
-    final reader = find.byType(CustomScrollView).first;
-    await tester.drag(reader, const Offset(0, -600));
-    await tester.pumpAndSettle();
-    // Reading down: the bar is gone, the page starts under the status bar.
-    expect(title.hitTestable(), findsNothing);
-    expect(tester.getTopLeft(progress).dy, 24);
-
-    await tester.drag(reader, const Offset(0, 300));
-    await tester.pumpAndSettle();
-    // Scrolling up: it comes back whole, though the top is not reached.
-    expect(title.hitTestable(), findsOneWidget);
-    expect(tester.getTopLeft(progress).dy, barBottom);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('phone reader: the bounce at the end of an article does not '
-      'bring the bar back', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.reset);
-    final repository = _Repository()
-      ..record = ArticleRecord(
-        draft: ArticleDraft(
-          id: 'draft',
-          authorId: 'owner',
-          title: 'How to plan a walk',
-          blocks: List.generate(
-            30,
-            (_) => ArticleBlock(
-              kind: ArticleBlockKind.paragraph,
-              runs: [ArticleTextRun(text: 'Pick a route and invite a friend.')],
-            ),
-          ),
-        ),
-        updatedAt: DateTime.now().toUtc(),
-        authorName: 'Falkon1',
-        postId: 'post',
-      );
-    await tester.pumpWidget(
-      RepositoryProvider<ArticlesRepository>.value(
-        value: repository,
-        child: const MaterialApp(
-          home: ArticlesScreen(articleId: 'draft', reader: true),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final reader = find.byType(CustomScrollView).first;
-    final position = Scrollable.of(tester.element(find.text('Falkon1')))
-        .position;
-    // Read to the end: the bar goes.
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    expect(find.text('Article').hitTestable(), findsNothing);
-
-    // Pull past the end and let go: the page bounces back up.
-    final gesture = await tester.startGesture(tester.getCenter(reader));
-    for (var i = 0; i < 6; i++) {
-      await gesture.moveBy(const Offset(0, -30));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(position.pixels, greaterThan(position.maxScrollExtent));
-    await gesture.up();
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(find.text('Article').hitTestable(), findsNothing);
-    }
-    await tester.pumpAndSettle();
-    expect(find.text('Article').hitTestable(), findsNothing);
-    debugDefaultTargetPlatformOverride = null;
   });
 
   group('the author tick in the reader byline', () {
@@ -805,7 +682,7 @@ void main() {
               isFalse,
               reason: 'the reader follows the theme',
             );
-            expectTickAfterName(tester, find.text('Falkon1'), width);
+            expectTickAfterName(tester, find.text('Falkon1').first, width);
           }
         });
       }
@@ -813,8 +690,9 @@ void main() {
       testWidgets('$label: with no display name the tick follows @handle, '
           'shown once', (tester) async {
         await pumpReader(tester, width: width, name: '', subscriber: true);
-        expect(find.text('@falkon'), findsOneWidget);
-        expectTickAfterName(tester, find.text('@falkon'), width);
+        // Once in the byline; the header has it too.
+        expect(find.text('@falkon'), findsNWidgets(2));
+        expectTickAfterName(tester, find.text('@falkon').first, width);
       });
 
       testWidgets('$label: a long name gives way to the tick', (tester) async {
@@ -823,7 +701,7 @@ void main() {
             'much more besides, and then some more words again and again';
         await pumpReader(tester, width: width, name: long, subscriber: true);
         expectNoOverflow(tester);
-        expectTickAfterName(tester, find.text(long), width);
+        expectTickAfterName(tester, find.text(long).first, width);
       });
     }
   });

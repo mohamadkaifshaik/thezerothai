@@ -6,9 +6,9 @@ bool _readerFeature(BuildContext context, String name) => context.select(
   (OnboardingBloc? bloc) => bloc?.state.enabledFeatures.contains(name) ?? false,
 );
 
-/// The conversation of a published article on the phone reader: the
+/// The conversation of a published article on the reader: the
 /// [ThreadCubit] of its post while replies are on (for the replies after
-/// the article), and the post's [PostView] for the action pill.
+/// the article), and the post's [PostView] for the action bar.
 ///
 /// As on the post page, a reply sent with media in the background is taken
 /// in once it exists, and more replies load near the end of the scroll. With
@@ -119,102 +119,6 @@ class _ArticleConversationState extends State<_ArticleConversation> {
               state.status != ThreadStatus.notFound,
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// The phone reader's floating actions: Reply, Repost, Like (with their
-/// counts), Bookmark and Share, the same [PostEngagementBar] as every post,
-/// in a stadium that floats over the page. Share offers the article's link.
-class _ArticleActionPill extends StatelessWidget {
-  const _ArticleActionPill({
-    required this.view,
-    required this.onReply,
-    this.shareUrl,
-  });
-
-  final PostView view;
-  final VoidCallback onReply;
-  final String? shareUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    const shape = StadiumBorder();
-    return DecoratedBox(
-      key: const ValueKey('article-action-pill'),
-      decoration: ShapeDecoration(
-        shape: shape,
-        shadows: [
-          BoxShadow(
-            color: AppPalette.navyDeep.withValues(alpha: light ? .14 : .4),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: light
-            ? AppPalette.white
-            : theme.colorScheme.surfaceContainerHigh,
-        shape: StadiumBorder(side: BorderSide(color: _readerRule(context))),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          child: PostEngagementBar(
-            view: view,
-            onReply: onReply,
-            shareUrl: shareUrl,
-            // The views stat stays on the post page: five actions fit.
-            focal: true,
-            layout: PostActionBarLayout.spread,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Where the article ends and its replies begin: a teal dot between two
-/// hairlines.
-class _ArticleEndMark extends StatelessWidget {
-  const _ArticleEndMark();
-
-  @override
-  Widget build(BuildContext context) {
-    final rule = Expanded(
-      child: ColoredBox(
-        color: _readerRule(context),
-        child: const SizedBox(height: 1),
-      ),
-    );
-    return Semantics(
-      label: 'End of article',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          0,
-          AppSpacing.lg,
-          AppSpacing.xl,
-        ),
-        child: Row(
-          children: [
-            rule,
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppPalette.teal,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox.square(dimension: 6),
-              ),
-            ),
-            rule,
-          ],
         ),
       ),
     );

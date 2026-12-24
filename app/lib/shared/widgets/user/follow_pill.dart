@@ -38,7 +38,6 @@ class FollowPill extends StatefulWidget {
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
     this.postDetail = false,
-    this.articleReader = false,
     this.primary = false,
   });
 
@@ -53,7 +52,6 @@ class FollowPill extends StatefulWidget {
   final bool homeSuggestion;
   final bool exploreSuggestion;
   final bool postDetail;
-  final bool articleReader;
   final bool busy;
 
   /// X's photo viewer: a filled pill is [AppPhotoPanel.pill] with
@@ -105,7 +103,7 @@ class _FollowPillState extends State<FollowPill> {
             ? AppPhotoPanel.pill
             : dark
             ? AppFollowButton.darkFill
-            : widget.postDetail || widget.articleReader
+            : widget.postDetail
             ? AppPostDetail.inkLight
             : widget.homeSuggestion || widget.exploreSuggestion
             ? AppPalette.navy
@@ -127,21 +125,15 @@ class _FollowPillState extends State<FollowPill> {
           border = AppFollowButton.dangerBorder;
         } else {
           fill =
-              (widget.postDetail ||
-                      widget.articleReader ||
-                      widget.exploreSuggestion) &&
+              (widget.postDetail || widget.exploreSuggestion) &&
                   !dark
               ? AppPalette.white
               : Colors.transparent;
           ink = widget.photoViewer
               ? AppPalette.pearl
-              : widget.articleReader && !dark
-              ? AppPostDetail.inkLight
               : theme.colorScheme.onSurface;
           border = dark
               ? AppFollowButton.darkBorder
-              : widget.articleReader
-              ? AppPostDetail.inkLight
               : widget.postDetail
               ? AppPostDetail.controlBorderLight
               : widget.exploreSuggestion
@@ -150,9 +142,8 @@ class _FollowPillState extends State<FollowPill> {
         }
     }
 
-    final fontSize = widget.articleReader
-        ? AppArticleReader.followTextSize
-        : widget.homeSuggestion || widget.postDetail || widget.exploreSuggestion
+    final fontSize =
+        widget.homeSuggestion || widget.postDetail || widget.exploreSuggestion
         ? 14.0
         : widget.large
         ? AppFollowButton.fontLarge
@@ -162,10 +153,10 @@ class _FollowPillState extends State<FollowPill> {
       text,
       style: theme.textTheme.labelLarge?.copyWith(
         color: ink,
-        fontFamily: widget.articleReader || widget.exploreSuggestion
+        fontFamily: widget.exploreSuggestion
             ? AppFonts.body
             : null,
-        letterSpacing: widget.articleReader || widget.exploreSuggestion
+        letterSpacing: widget.exploreSuggestion
             ? 0
             : null,
         fontSize: fontSize,
@@ -186,10 +177,8 @@ class _FollowPillState extends State<FollowPill> {
 
     final pill = ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: widget.articleReader ? 0 : AppFollowButton.minWidth,
-        minHeight: widget.articleReader
-            ? AppArticleReader.followHeight
-            : widget.large
+        minWidth: AppFollowButton.minWidth,
+        minHeight: widget.large
             ? AppFollowButton.heightLarge
             : AppFollowButton.heightCompact,
       ),
@@ -203,9 +192,7 @@ class _FollowPillState extends State<FollowPill> {
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: widget.articleReader
-                ? AppArticleReader.followPadding
-                : widget.postDetail
+            horizontal: widget.postDetail
                 ? 16
                 : widget.exploreSuggestion
                 ? 17
@@ -249,11 +236,9 @@ class _FollowPillState extends State<FollowPill> {
     );
 
     final target = ConstrainedBox(
-      constraints: BoxConstraints(
+      constraints: const BoxConstraints(
         minWidth: AppSpacing.minTapTarget,
-        minHeight: widget.articleReader
-            ? AppArticleReader.avatarSize
-            : AppSpacing.minTapTarget,
+        minHeight: AppSpacing.minTapTarget,
       ),
       child: Center(widthFactor: 1, heightFactor: 1, child: ringed),
     );

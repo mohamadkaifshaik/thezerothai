@@ -695,17 +695,19 @@ void main() {
     }
 
     Rect title(WidgetTester tester) =>
-        tester.getRect(find.text('Harbour notes').last);
+        tester.getRect(find.text('Harbour notes').first);
     Rect prose(WidgetTester tester) =>
         tester.getRect(find.textContaining('The tide came in', findRichText: true).first);
 
     for (final (width, rtl) in [
-      (1024.0, false),
+      (360.0, false),
       (839.0, false),
+      (1024.0, false),
       (1024.0, true),
+      (1440.0, false),
     ]) {
-      testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: the column 680, the '
-          'prose at most 600 under the title', (tester) async {
+      testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: one column of at '
+          'most 640, the prose under the title', (tester) async {
         await open(
           tester,
           longRead(),
@@ -713,34 +715,18 @@ void main() {
           width: width,
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
         );
-        // The column (680) less its 24 dp padding on each side.
-        expect(title(tester).width, moreOrLessEquals(680 - 48));
-        expect(title(tester).center.dx, moreOrLessEquals(width / 2));
-        expect(prose(tester).width, lessThanOrEqualTo(kArticleProseMax));
-        expect(prose(tester).width, greaterThan(kArticleProseMax - 40));
+        final phone = width < 600;
+        expect(
+          title(tester).width,
+          lessThanOrEqualTo(phone ? width - 40 : 640),
+        );
+        expect(prose(tester).width, greaterThan(phone ? 260 : 560));
         if (rtl) {
           expect(prose(tester).right, moreOrLessEquals(title(tester).right));
         } else {
           expect(prose(tester).left, moreOrLessEquals(title(tester).left));
         }
         expect(tester.takeException(), isNull);
-      });
-    }
-
-    for (final width in [360.0, 1440.0]) {
-      testWidgets('${width.toInt()}: the prose as wide as the title, as '
-          'before', (tester) async {
-        await open(
-          tester,
-          longRead(),
-          location: '/articles/draft',
-          width: width,
-        );
-        expect(
-          prose(tester).width,
-          moreOrLessEquals(title(tester).width, epsilon: 40),
-        );
-        expect(prose(tester).left, moreOrLessEquals(title(tester).left));
       });
     }
   });

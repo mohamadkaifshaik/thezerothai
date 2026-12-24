@@ -49,7 +49,6 @@ class FollowButton extends StatelessWidget {
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
     this.postDetail = false,
-    this.articleReader = false,
     this.primary = false,
   });
 
@@ -58,7 +57,6 @@ class FollowButton extends StatelessWidget {
   final bool homeSuggestion;
   final bool exploreSuggestion;
   final bool postDetail;
-  final bool articleReader;
 
   /// Follow in the brand teal: the one main action of its page (a profile).
   final bool primary;
@@ -150,7 +148,6 @@ class FollowButton extends StatelessWidget {
             homeSuggestion: homeSuggestion,
             exploreSuggestion: exploreSuggestion,
             postDetail: postDetail,
-            articleReader: articleReader,
             primary: primary,
             photoViewer: photoViewer,
             busy: state.isUpdating,
