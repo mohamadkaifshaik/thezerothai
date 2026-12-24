@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"cloud.google.com/go/firestore/apiv1/firestorepb"
 	"connectrpc.com/connect"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -47,6 +48,8 @@ type repository interface {
 	saveDraft(ctx context.Context, id, uid string, fn func(current *record, drafts func() (int, error)) (*record, error)) (*record, error)
 	// list returns uid's articles, newest first (updatedAt, then id, descending), after the cursor when it is set.
 	list(ctx context.Context, uid string, published bool, n int, after *listCursor) ([]*record, error)
+	// count is how many articles uid has, unpublished or published.
+	count(ctx context.Context, uid string, published bool) (int, error)
 }
 type firestoreRepo struct{ client *firestore.Client }
 
@@ -136,6 +139,20 @@ func (r *firestoreRepo) transact(ctx context.Context, id string, fn func(*firest
 var listSelectFields = []string{
 	"authorId", "revision", "title", "excerpt", "coverMediaId", "imageMediaIds",
 	"postId", "published", "updatedAt", "editedAt", "pendingKey", "pendingAt", "caption", "replyPolicy",
+}
+
+// count is one aggregation (an index read per 1,000 articles).
+func (r *firestoreRepo) count(ctx context.Context, uid string, published bool) (int, error) {
+	q := r.client.Collection("articles").Where("authorId", "==", uid).Where("published", "==", published)
+	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+	v, ok := res["count"].(*firestorepb.Value)
+	if !ok {
+		return 0, fmt.Errorf("articles: count returned %T", res["count"])
+	}
+	return int(v.GetIntegerValue()), nil
 }
 
 func (r *firestoreRepo) list(ctx context.Context, uid string, published bool, n int, after *listCursor) ([]*record, error) {

@@ -206,6 +206,32 @@ void main() {
     );
   });
 
+  testWidgets('says the article is live and how much changed; View live is '
+      'over the changes', (tester) async {
+    await _open(
+      tester,
+      _Articles(_published()),
+      location: '/compose/articles/edit/a1/update',
+    );
+    expect(find.text('Editing a live article'), findsOneWidget);
+    expect(find.text('No changes yet'), findsOneWidget);
+    expect(
+      find.textContaining('Readers still see the old version'),
+      findsOneWidget,
+    );
+    await tester.enterText(_title, 'Harbour notes, revised');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 change not published'), findsOneWidget);
+
+    await tester.tap(find.text('View live'));
+    await tester.pumpAndSettle();
+    expect(find.text('Harbour notes'), findsWidgets);
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Harbour notes, revised'), findsOneWidget);
+    expect(find.text('1 change not published'), findsOneWidget);
+  });
+
   testWidgets('Back with changes asks; Keep editing stays, Discard leaves '
       'the published version as it is', (tester) async {
     final articles = _Articles(_published());
@@ -214,14 +240,14 @@ void main() {
     await tester.enterText(_title, 'Half-finished');
     await tester.pump(const Duration(seconds: 1));
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Discard changes?'), findsOneWidget);
     await tester.tap(find.text('Keep editing'));
     await tester.pumpAndSettle();
     expect(_title, findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();

@@ -4,169 +4,197 @@ part of 'articles_screen.dart';
 
 /// The formatting toolbar and block insertion for [_ArticlesScreenState].
 extension _ArticlesToolbar on _ArticlesScreenState {
-  /// The formatting tools. From 600dp a white pill under the header (the
-  /// tablet and desktop mocks); on a phone a bar above the keyboard with a
-  /// hairline over it (the phone mock's chip row). It scrolls sideways.
+  /// The seven tools of every day, centred under the header from 600 dp and
+  /// over the keyboard on a phone. The rest is under the text style menu.
   Widget _toolbar({required bool phone}) {
-    final colors = context.appColors;
-    final tools = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: _tools(),
-    );
-    if (phone) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.hairline)),
-        ),
-        child: SafeArea(top: false, child: tools),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: colors.hairline),
-        ),
+    final line = BorderSide(color: context.appColors.hairline);
+    final images = _imagesEnabled();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: phone ? Border(top: line) : Border(bottom: line),
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: phone,
         child: Padding(
-          padding: const EdgeInsets.all(AppArticlesLayout.toolbarPadding),
-          child: tools,
+          padding: EdgeInsets.symmetric(horizontal: phone ? 6 : 16),
+          child: Center(
+            heightFactor: 1,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: 'Formatting',
+                child: _onActiveBlock(
+                  (active) => _tools(active, phone: phone, images: images),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// The tools, following the block being edited: the style menu names its
-  /// style, and the marks and block buttons on it show as selected.
-  Widget _tools() {
+  /// [build] with the block being edited (null when there is none), again
+  /// whenever its text or its selection changes.
+  Widget _onActiveBlock(Widget Function(_EditableBlock? active) build) {
     final active = _blocks.isEmpty || _active >= _blocks.length
         ? null
         : _blocks[_active];
-    Widget build(BuildContext context) {
-      final kind = active?.kind ?? ArticleBlockKind.paragraph;
-      final marks = active?.controller.selectionMarks ?? const {};
-      Widget mark(String name, IconData icon, ArticleMark value) => _tool(
-        name,
-        icon,
-        () => _mark(value),
-        selected: marks.contains(value),
-      );
-      Widget style(String name, IconData icon, ArticleBlockKind value) =>
-          _tool(name, icon, () => _kind(value), selected: kind == value);
-      return Row(
-        children: [
-          mark('Bold', Icons.format_bold, ArticleMark.bold),
-          mark('Italic', Icons.format_italic, ArticleMark.italic),
-          mark('Underline', Icons.format_underlined, ArticleMark.underline),
-          mark(
-            'Strikethrough',
-            Icons.format_strikethrough,
-            ArticleMark.strikethrough,
+    return active == null
+        ? build(null)
+        : ListenableBuilder(
+            listenable: active.controller,
+            builder: (_, _) => build(active),
+          );
+  }
+
+  Widget _tools(
+    _EditableBlock? active, {
+    required bool phone,
+    required bool images,
+  }) {
+    final kind = active?.kind ?? ArticleBlockKind.paragraph;
+    final marks = active?.controller.selectionMarks ?? const <ArticleMark>{};
+    Widget mark(String name, IconData icon, ArticleMark value) =>
+        _tool(name, icon, () => _mark(value), selected: marks.contains(value));
+    Widget style(String name, IconData icon, ArticleBlockKind value) =>
+        _tool(name, icon, () => _kind(value), selected: kind == value);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!phone) _styleMenu(kind, marks, phone: false),
+        mark('Bold', Icons.format_bold, ArticleMark.bold),
+        mark('Italic', Icons.format_italic, ArticleMark.italic),
+        mark('Underline', Icons.format_underlined, ArticleMark.underline),
+        _tool('Link', Icons.link, _link),
+        style(
+          'Bulleted list',
+          Icons.format_list_bulleted,
+          ArticleBlockKind.bulletedListItem,
+        ),
+        style('Quote', Icons.format_quote, ArticleBlockKind.quote),
+        if (images)
+          _tool(
+            'Add image',
+            Icons.image_outlined,
+            () => _insertBlock(ArticleBlockKind.image),
           ),
-          mark('Inline code', Icons.code, ArticleMark.code),
-          PopupMenuButton<ArticleBlockKind>(
-            tooltip: 'Text style',
-            onSelected: _kind,
-            itemBuilder: (_) => [
-              for (final value in const [
-                ArticleBlockKind.heading1,
-                ArticleBlockKind.heading2,
-                ArticleBlockKind.paragraph,
-              ])
-                PopupMenuItem(
-                  value: value,
-                  child: AppMenuItemRow(
-                    icon: switch (value) {
-                      ArticleBlockKind.heading1 => Icons.title,
-                      ArticleBlockKind.heading2 => Icons.text_fields,
-                      _ => Icons.notes,
-                    },
-                    label: _kindLabel(value),
-                    selected: kind == value,
-                  ),
-                ),
-            ],
-            child: ConstrainedBox(
+        if (phone) ...[
+          _styleMenu(kind, marks, phone: true),
+          _tool(
+            'Hide keyboard',
+            Icons.keyboard_arrow_down,
+            () => FocusManager.instance.primaryFocus?.unfocus(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The style of the block being edited, and every tool that is not in view.
+  Widget _styleMenu(
+    ArticleBlockKind kind,
+    Set<ArticleMark> marks, {
+    required bool phone,
+  }) {
+    PopupMenuItem<VoidCallback> item(
+      String label,
+      IconData icon,
+      VoidCallback action, {
+      bool? selected,
+    }) => PopupMenuItem(
+      value: action,
+      child: AppMenuItemRow(icon: icon, label: label, selected: selected),
+    );
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Text style',
+      onSelected: (action) => action(),
+      icon: phone ? const Icon(Icons.format_size, size: 21) : null,
+      style: phone ? _toolStyle(selected: false) : null,
+      itemBuilder: (_) => [
+        for (final (value, icon) in const [
+          (ArticleBlockKind.paragraph, Icons.notes),
+          (ArticleBlockKind.heading1, Icons.title),
+          (ArticleBlockKind.heading2, Icons.text_fields),
+          (ArticleBlockKind.numberedListItem, Icons.format_list_numbered),
+        ])
+          item(
+            _kindLabel(value),
+            icon,
+            () => _kind(value),
+            selected: kind == value,
+          ),
+        const PopupMenuDivider(),
+        item(
+          'Strikethrough',
+          Icons.format_strikethrough,
+          () => _mark(ArticleMark.strikethrough),
+          selected: marks.contains(ArticleMark.strikethrough),
+        ),
+        item(
+          'Inline code',
+          Icons.code,
+          () => _mark(ArticleMark.code),
+          selected: marks.contains(ArticleMark.code),
+        ),
+        const PopupMenuDivider(),
+        item(
+          'Code block',
+          Icons.data_object,
+          () => _insertBlock(ArticleBlockKind.code),
+        ),
+        item(
+          'Divider',
+          Icons.horizontal_rule,
+          () => _insertBlock(ArticleBlockKind.divider),
+        ),
+        if (phone && !_updating) ...[
+          const PopupMenuDivider(),
+          item('Focus mode', Icons.open_in_full, _openFocus),
+        ],
+      ],
+      child: phone
+          ? null
+          : ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: kMinInteractiveDimension,
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
                   children: [
                     Text(
                       _kindLabel(kind),
                       key: const ValueKey('article-style-label'),
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    const Icon(Icons.arrow_drop_down),
+                    const Icon(Icons.keyboard_arrow_down, size: 16),
                   ],
                 ),
               ),
             ),
-          ),
-          style('Quote', Icons.format_quote, ArticleBlockKind.quote),
-          style(
-            'Bulleted list',
-            Icons.format_list_bulleted,
-            ArticleBlockKind.bulletedListItem,
-          ),
-          style(
-            'Numbered list',
-            Icons.format_list_numbered,
-            ArticleBlockKind.numberedListItem,
-          ),
-          _tool('Link', Icons.link, _link),
-          PopupMenuButton<ArticleBlockKind>(
-            tooltip: 'Insert',
-            onSelected: _insertBlock,
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: ArticleBlockKind.divider,
-                child: AppMenuItemRow(
-                  icon: Icons.horizontal_rule,
-                  label: 'Divider',
-                ),
-              ),
-              PopupMenuItem(
-                value: ArticleBlockKind.code,
-                child: AppMenuItemRow(icon: Icons.code, label: 'Code'),
-              ),
-              if (_imagesEnabled(listen: false))
-                PopupMenuItem(
-                  value: ArticleBlockKind.image,
-                  child: AppMenuItemRow(
-                    icon: Icons.image_outlined,
-                    label: 'Image',
-                  ),
-                ),
-            ],
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: kMinInteractiveDimension,
-              ),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [Text('Insert'), Icon(Icons.arrow_drop_down)],
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    // The selection moves without an edit: follow it.
-    return active == null
-        ? Builder(builder: build)
-        : ListenableBuilder(
-            listenable: active.controller,
-            builder: (c, _) => build(c),
-          );
+    );
   }
+
+  ButtonStyle _toolStyle({required bool selected}) => IconButton.styleFrom(
+    fixedSize: const Size(AppArticlesLayout.tool, kMinInteractiveDimension),
+    minimumSize: Size.zero,
+    padding: EdgeInsets.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.field),
+    ),
+    foregroundColor: selected
+        ? context.appColors.accentText
+        : Theme.of(context).colorScheme.onSurface,
+    backgroundColor: selected ? context.appColors.tealTint : null,
+  );
 
   Widget _tool(
     String name,
@@ -177,16 +205,61 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     tooltip: name,
     onPressed: action,
     isSelected: selected,
-    icon: Icon(icon),
-    selectedIcon: Icon(icon, color: context.appColors.accentText),
-    style: selected == true
-        ? IconButton.styleFrom(
-            backgroundColor: context.appColors.accentText.withValues(
-              alpha: .12,
-            ),
-          )
-        : null,
+    icon: Icon(icon, size: 21),
+    style: _toolStyle(selected: selected == true),
   );
+
+  /// Focus mode's tools: a dark pill that shows while text is selected.
+  Widget _selectionTools() => _onActiveBlock((active) {
+    final selection = active?.controller.selection;
+    if (selection == null || !selection.isValid || selection.isCollapsed) {
+      return const SizedBox.shrink();
+    }
+    final light = Theme.of(context).brightness == Brightness.light;
+    Widget tool(String name, IconData icon, VoidCallback action) => IconButton(
+      tooltip: name,
+      color: AppPalette.pearl,
+      onPressed: action,
+      icon: Icon(icon, size: 21),
+    );
+    return Padding(
+      key: const ValueKey('article-selection-tools'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: light
+              ? AppPalette.navy
+              : Theme.of(context).colorScheme.surfaceContainerHighest,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              tool('Bold', Icons.format_bold, () => _mark(ArticleMark.bold)),
+              tool(
+                'Italic',
+                Icons.format_italic,
+                () => _mark(ArticleMark.italic),
+              ),
+              tool(
+                'Heading',
+                Icons.title,
+                () => _kind(ArticleBlockKind.heading1),
+              ),
+              tool('Link', Icons.link, _link),
+              tool(
+                'Quote',
+                Icons.format_quote,
+                () => _kind(ArticleBlockKind.quote),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
 
   void _mark(ArticleMark mark) {
     if (_blocks.isEmpty || !_blocks[_active].controller.format(mark: mark)) {
@@ -194,7 +267,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     }
   }
 
-  /// Restyles the block being edited as [kind]; a quote or list button on a
+  /// Restyles the block being edited as [kind]; a heading, quote or list on a
   /// block already of that kind turns it back into body text.
   void _kind(ArticleBlockKind kind) {
     if (_blocks.isEmpty) return;
@@ -207,6 +280,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
       return;
     }
     final toggle =
+        kind == ArticleBlockKind.heading1 ||
         kind == ArticleBlockKind.quote ||
         kind == ArticleBlockKind.bulletedListItem ||
         kind == ArticleBlockKind.numberedListItem;
@@ -433,9 +507,25 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     _focusBlock(focus);
   }
 
-  /// "Add paragraph": body text at the end of the article, with the caret.
-  void _append(ArticleBlockKind kind) {
-    final block = _EditableBlock(ArticleBlock(kind: kind), _changed);
+  /// A tap in the space under the text: the caret at its end, in a new
+  /// paragraph when what stands there is not text.
+  void _continueWriting() {
+    final last = _blocks.lastOrNull;
+    if (last != null &&
+        last.kind != ArticleBlockKind.image &&
+        last.kind != ArticleBlockKind.divider &&
+        last.kind != ArticleBlockKind.code &&
+        last.kind != ArticleBlockKind.unknown) {
+      last.controller.selection = TextSelection.collapsed(
+        offset: last.controller.text.length,
+      );
+      last.focus.requestFocus();
+      return;
+    }
+    final block = _EditableBlock(
+      ArticleBlock(kind: ArticleBlockKind.paragraph),
+      _changed,
+    );
     setState(() {
       _blocks.add(block);
       _active = _blocks.length - 1;

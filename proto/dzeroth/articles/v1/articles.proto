@@ -60,7 +60,17 @@ message Article {
 message GetArticleRequest { string article_id = 1; }
 message GetArticleResponse { Article article = 1; dzeroth.posts.v1.PostView post = 2; }
 message ListArticlesRequest { bool published = 1; int32 page_size = 2; string page_token = 3; }
-message ListArticlesResponse { repeated Article articles = 1; string next_page_token = 2; }
+message ListArticlesResponse {
+  repeated Article articles = 1;
+  string next_page_token = 2;
+  // The root posts of the listed published articles, for their cover, day and numbers (the caller is their author, so
+  // view_count is always set where view counts are on). Match one to its article by post_id; an article whose post
+  // could not be read has none. Empty for drafts, whose cover_url is on the article itself.
+  repeated dzeroth.posts.v1.PostView posts = 3;
+  // How many drafts and published articles the caller has. On the first page only, and absent when not known.
+  optional int32 draft_count = 4;
+  optional int32 published_count = 5;
+}
 message SaveArticleRequest { Article article = 1; int64 expected_revision = 2; }
 message SaveArticleResponse { Article article = 1; }
 message DeleteArticleRequest { string article_id = 1; int64 expected_revision = 2; }

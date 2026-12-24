@@ -43,6 +43,7 @@ var privatePostRules = map[string]string{
 	"/dzeroth.messaging.v1.MessagingService/ListEpochMessages": "cards render through ViewableMany (Decide) for the reader",
 	// articles
 	"/dzeroth.articles.v1.ArticleService/GetArticle":     "an article's post is never created into a community (no community_id); read through GetForViewer (viewable)",
+	"/dzeroth.articles.v1.ArticleService/ListArticles":   "the caller's own article posts (checked against author_id), never in a community",
 	"/dzeroth.articles.v1.ArticleService/PublishArticle": "the caller's own article post, never in a community",
 	"/dzeroth.articles.v1.ArticleService/UpdateArticle":  "the caller's own published article post, never in a community; read back through GetForViewer",
 }

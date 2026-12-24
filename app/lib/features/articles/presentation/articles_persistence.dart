@@ -50,13 +50,11 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         _record = record.images.isEmpty && _record != null
             ? record.withImages(_record!.images)
             : record;
-        if (_page != null) {
-          _page = ArticlePage(
-            _page!.articles
-                .map((item) => item.draft.id == record.draft.id ? record : item)
-                .toList(),
-            nextPageToken: _page!.nextPageToken,
-          );
+        if (_pages[false] case final drafts?) {
+          _pages[false] = ArticlePage([
+            for (final item in drafts.articles)
+              item.draft.id == record.draft.id ? record : item,
+          ], nextPageToken: drafts.nextPageToken);
         }
         _dirty = generation != _generation;
         _error = null;
@@ -280,8 +278,6 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           initialPolicy: _publishPolicy(record),
           locked: record.publicationPending || _retryOptions != null,
           canChooseReplyAudience: _repository.canChooseReplyAudience,
-          // Focus mode has no library beside it.
-          libraryBeside: !widget.focus && !widget.reader,
         ),
       );
       if (options == null || !mounted) return;

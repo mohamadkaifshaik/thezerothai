@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import '../../../shared/format/calendar_day.dart';
+import '../../../shared/format/relative_time.dart';
+import '../../../shared/format/view_count.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
 
 import 'dart:convert';
@@ -9,11 +11,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
-    show
-        TargetPlatform,
-        ValueListenable,
-        defaultTargetPlatform,
-        listEquals;
+    show TargetPlatform, ValueListenable, defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer, kTouchSlop;
 import 'package:flutter/services.dart'
     show
@@ -42,7 +40,6 @@ import '../../../core/theme/theme_mode_cubit.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
-import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' show BeaconView;
@@ -51,6 +48,8 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart'
     show ArticlePreview, Post, PostView;
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/display/app_network_image.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -97,7 +96,6 @@ import 'article_text_controller.dart';
 import 'article_text_direction.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -105,7 +103,6 @@ import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../shared/widgets/post/card/post_card.dart';
-import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
@@ -130,31 +127,11 @@ part 'articles_publish_dialog.dart';
 part 'articles_leave.dart';
 part 'articles_link_dialog.dart';
 
-/// Whether the article library shows beside the page in a window [width] wide:
-/// from 840dp on the tablet layout ([tablet]: both flags, 600-1199dp), from
-/// 1200dp everywhere else (today's rule; desktop unchanged, ruling R-1).
 /// A title is one line: a pasted line break becomes a space.
 final _singleLine = FilteringTextInputFormatter.deny(
   RegExp(r'[\r\n]+'),
   replacementString: ' ',
 );
-
-bool articleLibraryShownAt(double width, {required bool tablet}) =>
-    width >= (tablet ? AppBreakpoints.expanded : AppBreakpoints.desktop);
-
-/// The library's width beside the page: the list pane of band B on the
-/// tablet layout (`clamp(0.4 * W, 320, 400)`: the editor has no rail, so its
-/// content area is the window), today's side column elsewhere.
-double articleLibraryWidth(double width, {required bool tablet}) =>
-    tablet ? ShellGeometry.listPaneWidthFor(width) : AppSize.sideColumn;
-
-/// Band B of the tablet layout: the editor's library pane carries "Publish
-/// settings" (the audience and who can reply), so the publish dialog does
-/// not. Band A, phones, desktop and either
-/// flag off keep them in the dialog.
-bool articlePublishSettingsInPaneAt(BuildContext context) =>
-    tabletLayoutAt(context) &&
-    ShellBand.of(MediaQuery.sizeOf(context).width) == ShellBand.expanded;
 
 class ArticlesScreen extends StatefulWidget {
   const ArticlesScreen({
@@ -179,11 +156,8 @@ class ArticlesScreen extends StatefulWidget {
   State<ArticlesScreen> createState() => _ArticlesScreenState();
 }
 
-class _ArticlesScreenState extends State<ArticlesScreen>
-    with SingleTickerProviderStateMixin {
+class _ArticlesScreenState extends State<ArticlesScreen> {
   ArticlesRepository get _repository => context.read<ArticlesRepository>();
-  late final TabController _libraryTabs = TabController(length: 2, vsync: this)
-    ..addListener(_onLibraryTabChanged);
   ArticleRecord? _record;
   final _title = TextEditingController();
   final _blocks = <_EditableBlock>[];
@@ -192,13 +166,13 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// shows it at once while it is read again.
   final _pages = <bool, ArticlePage>{};
   ArticlePage? get _page => _pages[_publishedTab];
-  set _page(ArticlePage? page) {
-    if (page == null) {
-      _pages.remove(_publishedTab);
-    } else {
-      _pages[_publishedTab] = page;
-    }
-  }
+
+  /// How many drafts and published articles there are, as last answered.
+  int? _draftCount;
+  int? _publishedCount;
+
+  /// The words of the draft edited last (the library beside no article).
+  int? _latestWords;
 
   bool _publishedTab = false;
 
@@ -207,7 +181,6 @@ class _ArticlesScreenState extends State<ArticlesScreen>
 
   /// Articles being deleted from the library (their rows show progress).
   final _deleting = <String>{};
-  bool _tabLoading = false;
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
@@ -231,8 +204,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// The content as last seen by [_changed] ([_contentStamp]).
   List<Object?> _contentSnapshot = const [];
 
-  /// The header's word count, counted again after typing pauses.
+  /// The words of the page, counted again after typing pauses.
   final ValueNotifier<int> _words = ValueNotifier<int>(0);
+
+  /// How many parts of a live article differ from its published version.
+  final ValueNotifier<int> _changes = ValueNotifier<int>(0);
   String? _coverMediaId;
   Uint8List? _coverBytes;
   UploadJob? _coverJob;
@@ -272,9 +248,6 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// Asks the browser to confirm closing the tab while changes are unsaved.
   final _unloadGuard = UnloadGuard();
 
-  /// The block under the mouse (its remove button shows), or null.
-  int? _hoveredBlock;
-
   /// The device copy of unsaved edits; null where none is provided (tests).
   /// Read once here, so [dispose] can still write to it.
   ArticleLocalDrafts? _localDrafts;
@@ -284,9 +257,8 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   Timer? _readDwell;
   _PublishOptions? _retryOptions;
 
-  /// Who can reply, as chosen in the library pane's "Publish settings" (band
-  /// B) or in the last publish dialog; null until the author chooses. The
-  /// publish dialog opens on it.
+  /// Who can reply, as chosen in the last publish dialog; null until the
+  /// author chooses. The publish dialog opens on it.
   ReplyAudience? _policyChoice;
 
   /// The page (the editor, the reader, the library list) keeps its state
@@ -322,30 +294,21 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     } on ProviderNotFoundException {
       _localDrafts = null;
     }
-    if (!_sideRequested &&
-        widget.articleId != null &&
-        !widget.reader &&
-        !widget.focus &&
-        articleLibraryShownAt(
-          MediaQuery.sizeOf(context).width,
-          tablet: tabletLayoutAt(context, listen: false),
-        )) {
-      _sideRequested = true;
-      unawaited(_loadSide());
-    }
   }
 
+  /// The library beside an open article, on the tab the article is in.
   Future<void> _loadSide() async {
+    if (widget.articleId == null) return;
     final generation = ++_sideGeneration;
-    setState(() => _sideLoading = true);
+    setState(() {
+      _sideLoading = true;
+      _publishedTab = widget.update;
+    });
     try {
       final published = _publishedTab;
       final page = await _repository.list(published: published);
       if (mounted && generation == _sideGeneration) {
-        setState(() {
-          _pages[published] = page;
-          _listFailed.remove(published);
-        });
+        setState(() => _took(published, page));
       }
     } catch (error) {
       if (mounted && generation == _sideGeneration) {
@@ -367,9 +330,12 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
   }
 
-  void _onLibraryTabChanged() {
-    if (_libraryTabs.indexIsChanging) return;
-    _showTab(_libraryTabs.index == 1);
+  /// The first [page] of a list.
+  void _took(bool published, ArticlePage page) {
+    _pages[published] = page;
+    _listFailed.remove(published);
+    _draftCount = page.draftCount ?? _draftCount;
+    _publishedCount = page.publishedCount ?? _publishedCount;
   }
 
   void _showTab(bool published) {
@@ -395,34 +361,21 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// Reads one tab's list without taking down what is on screen.
   Future<void> _refreshTab(bool published) async {
     final generation = ++_sideGeneration;
-    setState(() {
-      _sideLoading = false;
-      _tabLoading = true;
-    });
+    setState(() => _sideLoading = false);
     try {
       final page = await _repository.list(published: published);
       if (mounted && generation == _sideGeneration) {
-        setState(() {
-          _pages[published] = page;
-          _listFailed.remove(published);
-        });
+        setState(() => _took(published, page));
       }
     } catch (error) {
       if (mounted && generation == _sideGeneration) {
         _listFailure(published, error);
-      }
-    } finally {
-      if (mounted && generation == _sideGeneration) {
-        setState(() => _tabLoading = false);
       }
     }
   }
 
   @override
   void dispose() {
-    _libraryTabs
-      ..removeListener(_onLibraryTabChanged)
-      ..dispose();
     _debounce?.cancel();
     _readDwell?.cancel();
     // A change not yet written to the device is written now: the server may
@@ -433,6 +386,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
     _unloadGuard.dispose();
     _words.dispose();
+    _changes.dispose();
     _progress.dispose();
     _title.dispose();
     for (final b in _blocks) {
@@ -463,10 +417,8 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         final published = _publishedTab;
         final page = await _repository.list(published: published);
         if (!mounted || loadGeneration != _loadGeneration) return;
-        setState(() {
-          _pages[published] = page;
-          _listFailed.remove(published);
-        });
+        setState(() => _took(published, page));
+        if (!published) await _loadRest(loadGeneration);
       } else {
         final record = await _repository.get(widget.articleId!);
         if (!mounted || loadGeneration != _loadGeneration) return;
@@ -513,6 +465,28 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
   }
 
+  /// What the drafts are shown with: the published list under them on a page
+  /// of its own, the words of the last draft beside them in a wide window. The
+  /// drafts are whole without either.
+  Future<void> _loadRest(int loadGeneration) async {
+    final latest = _pages[false]?.articles.firstOrNull;
+    try {
+      if (!_libraryShown(context, listen: false)) {
+        final page = await _repository.list(published: true);
+        if (mounted && loadGeneration == _loadGeneration) {
+          setState(() => _took(true, page));
+        }
+      } else if (latest != null) {
+        final record = await _repository.get(latest.draft.id);
+        if (mounted && loadGeneration == _loadGeneration) {
+          setState(() => _latestWords = record.draft.wordCount);
+        }
+      }
+    } on Object {
+      // Left out.
+    }
+  }
+
   /// Puts [title], [coverMediaId] and [blocks] in the editor without
   /// counting it as an edit (the caller sets the dirty state).
   void _applyContent(
@@ -541,8 +515,14 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       );
     }
     _active = 0;
-    _hoveredBlock = null;
+    _countAgain();
+  }
+
+  void _countAgain() {
     _words.value = _wordCount;
+    _changes.value = _updating && _record != null
+        ? articleChangeCount(_record!.draft, _draft)
+        : 0;
   }
 
   /// The body's words, as [ArticleDraft.wordCount] counts them.
@@ -630,7 +610,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     _localWrite?.cancel();
     _localWrite = Timer(const Duration(milliseconds: 250), () {
       if (!mounted || _record == null) return;
-      _words.value = _wordCount;
+      _countAgain();
       unawaited(_writeLocal());
     });
   }
@@ -657,20 +637,25 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         ((_record?.published ?? false) && !_updating) ||
         (_record?.publicationPending ?? false);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // Reading without the frame: the page brings its own controls.
+    // Without the frame: the page brings its own controls.
     final bare =
         widget.focus &&
         !_loading &&
         _record != null &&
         !_unavailable &&
-        (widget.reader || widget.preview);
-    final body = _loading
+        _blockedDraft == null;
+    final library = _libraryShown(context);
+    // The list itself is beside this page: it stands where an article opens.
+    final start = widget.articleId == null && library;
+    final body = _loading && !start
         ? widget.articleId == null
               ? const PostListSkeleton(
                   mediaEvery: 0,
                   semanticsLabel: 'Loading articles',
                 )
               : const ArticleReaderSkeleton()
+        : start
+        ? _start()
         : widget.articleId == null
         ? _library()
         : _record == null || _unavailable
@@ -678,11 +663,37 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         : read
         ? _reader()
         : _editor();
-    // The tablet layout (both flags, 600-1199dp) moves the library's
-    // threshold and width.
-    final tablet = tabletLayoutAt(context);
-    final sides = tablet ? MediaQuery.paddingOf(context) : EdgeInsets.zero;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final record = _record;
+    final header = bare || start
+        ? null
+        : AppPageBar(
+            title: 'Articles',
+            onBack: () => unawaited(_back()),
+            showBack: widget.articleId != null || phone || !_framed(context),
+            backIcon: _updating ? Icons.close : null,
+            backTooltip: _updating ? 'Close' : 'Back',
+            titleContent: _headerTitle(phone: phone, read: read),
+            actions: _blockedDraft != null
+                ? const []
+                : [
+                    if (widget.articleId == null)
+                      AppPillButton(
+                        label: 'New',
+                        icon: Icons.add,
+                        compact: true,
+                        semanticsLabel: 'New article',
+                        onPressed: _creating ? null : _create,
+                      )
+                    else if (widget.reader)
+                      ..._readerActions()
+                    else if (_updating)
+                      ..._updateActions(phone: phone)
+                    else if (record != null && !record.published)
+                      ...(read
+                          ? _previewActions()
+                          : _draftActions(phone: phone)),
+                  ],
+          );
     _unloadGuard.active = _dirty || _saving;
     return PopScope(
       // Nothing to pop (reached with go from the drawer): take the back
@@ -693,127 +704,102 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         if (!didPop) await _back();
       },
       child: Scaffold(
-        appBar: bare
-            ? null
-            : AppPageBar(
-                title: 'Articles',
-                onBack: () => unawaited(_back()),
-                titleContent: _headerTitle(phone: phone, read: read),
-                actions: _blockedDraft != null
-                    ? const []
-                    : [
-                        if (widget.articleId == null)
-                          AppIconButton(
-                            icon: Icons.edit_note,
-                            tooltip: 'Create article',
-                            onPressed: _creating ? null : _create,
-                          ),
-                        if (widget.reader)
-                          ..._readerActions()
-                        else if (_record != null &&
-                            !_record!.published &&
-                            read)
-                          ..._previewActions()
-                        else if (_record != null && !_record!.published)
-                          ..._draftActions(
-                            // At large text the pills do not fit beside each
-                            // other below a desktop's width either.
-                            phone:
-                                phone ||
-                                MediaQuery.textScalerOf(context).scale(1) > 1.5,
-                          ),
-                        if (_updating) ..._updateActions(),
-                      ],
-              ),
         body: SafeArea(
-          top: bare,
-          left: bare,
-          right: bare,
           bottom: false,
-          child: Column(
-            children: [
-              if (read &&
-                  !widget.reader &&
-                  !widget.focus &&
-                  _record != null &&
-                  !_record!.published &&
-                  !_previewChoiceInHeader(context))
-                _previewChoiceBar(),
-              if (_conflict != null)
-                AppSurface(
-                  key: const Key('article-conflict'),
-                  margin: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    0,
+          child: _frame(
+            header: header,
+            page: Column(
+              children: [
+                if (read &&
+                    !widget.reader &&
+                    !widget.focus &&
+                    _record != null &&
+                    !_record!.published &&
+                    !_previewChoiceInHeader(context))
+                  _previewChoiceBar(),
+                if (_conflict != null)
+                  AppSurface(
+                    key: const Key('article-conflict'),
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Changed elsewhere. This article was edited on another '
+                          'device or tab. Keep your version, or reload the saved one?',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            AppPillButton(
+                              label: 'Reload',
+                              variant: AppButtonVariant.outline,
+                              compact: true,
+                              onPressed: _reloadServer,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            AppPillButton(
+                              label: 'Keep mine',
+                              compact: true,
+                              onPressed: _keepMine,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Changed elsewhere. This article was edited on another '
-                        'device or tab. Keep your version, or reload the saved one?',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          AppPillButton(
-                            label: 'Reload',
-                            variant: AppButtonVariant.outline,
-                            compact: true,
-                            onPressed: _reloadServer,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          AppPillButton(
-                            label: 'Keep mine',
-                            compact: true,
-                            onPressed: _keepMine,
-                          ),
-                        ],
-                      ),
-                    ],
+                if (_error != null)
+                  AppNoticeBanner(
+                    message: _error!,
+                    onRetry:
+                        _error == _draftLimitText ||
+                            _error == articleDraftLimitMessage
+                        ? null
+                        : () => _record != null && _dirty
+                              ? (_updating ? _update() : _save())
+                              : _load(),
+                    actionLabel:
+                        _error == _draftLimitText ||
+                            _error == articleDraftLimitMessage
+                        ? 'Dismiss'
+                        : null,
+                    onAction:
+                        _error == _draftLimitText ||
+                            _error == articleDraftLimitMessage
+                        ? () => setState(() => _error = null)
+                        : null,
                   ),
-                ),
-              if (_error != null)
-                AppNoticeBanner(
-                  message: _error!,
-                  onRetry:
-                      _error == _draftLimitText ||
-                          _error == articleDraftLimitMessage
-                      ? null
-                      : () => _record != null && _dirty
-                            ? (_updating ? _update() : _save())
-                            : _load(),
-                  actionLabel:
-                      _error == _draftLimitText ||
-                          _error == articleDraftLimitMessage
-                      ? 'Dismiss'
-                      : null,
-                  onAction:
-                      _error == _draftLimitText ||
-                          _error == articleDraftLimitMessage
-                      ? () => setState(() => _error = null)
-                      : null,
-                ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => _withLibrary(
-                    constraints,
-                    body,
-                    tablet: tablet,
-                    sides: sides,
-                    rtl: rtl,
-                  ),
-                ),
-              ),
-            ],
+                Expanded(child: body),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Beside the library while no article is open.
+  Widget _start() {
+    final latest = _pages[false]?.articles.firstOrNull;
+    return _pages[false] == null && !_listFailed.contains(false)
+        ? const SizedBox.shrink()
+        : _ArticlesStart(
+            draft: latest,
+            words: _latestWords,
+            onContinue: latest == null
+                ? null
+                : () => unawaited(
+                    _navigate(AppRouter.articleEditPath(latest.draft.id)),
+                  ),
+            onNew: _creating ? null : _create,
+          );
   }
 }
