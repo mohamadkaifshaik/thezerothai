@@ -4,78 +4,105 @@ part of 'articles_screen.dart';
 
 /// The header and the page-with-library layout for [_ArticlesScreenState].
 extension _ArticlesLayout on _ArticlesScreenState {
-  /// The header title. A draft in the editor shows its word count (the
-  /// phone mock: the count alone; tablet and desktop: "Article" over
-  /// "Draft · N words"); every other page keeps its plain title.
+  /// The header's words: what the page is over one quieter line. The library
+  /// keeps its plain title.
   Widget _headerTitle({required bool phone, required bool read}) {
-    if (read || widget.reader || _record == null) {
-      return Text(
-        widget.reader
-            ? 'Article'
-            : widget.preview
-            ? 'Preview'
-            : 'Articles',
-      );
+    final record = _record;
+    if (widget.reader) {
+      final name = record == null
+          ? ''
+          : record.authorName.isNotEmpty
+          ? record.authorName
+          : '@${record.authorHandle}';
+      return _twoLines(record?.draft.title ?? 'Article', name);
     }
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.labelMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    if (record == null) return const Text('Articles');
+    if (read) return _twoLines('Preview', 'Only you can see this');
     return ValueListenableBuilder<int>(
       valueListenable: _words,
-      builder: (context, count, _) {
-        final words = '$count words';
-        if (phone) return Text(words, style: muted, maxLines: 1);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Article'),
-            Text('Draft · $words', style: muted),
-          ],
-        );
-      },
+      builder: (context, count, _) => phone
+          ? Text(
+              '$count words',
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
+          : _twoLines('Article', 'Draft · $count words'),
     );
   }
 
-  /// Preview or Edit, Publish and Focus mode. From 600dp they sit in the
-  /// header as pills and an icon; on a phone only Publish does, and the other
-  /// two go into a menu so the header fits at 320dp with large text.
-  List<Widget> _draftActions({required bool phone, required bool read}) {
+  Widget _twoLines(String title, String under) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall,
+        ),
+        if (under.isNotEmpty)
+          Text(
+            under,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+
+  AppPillButton _publishButton() => AppPillButton(
+    label: 'Publish',
+    compact: true,
+    busy: _publishing,
+    busySemanticsLabel: 'Publishing',
+    // Enabled while something is missing: Publish then says what.
+    onPressed: _saving || _publishing ? null : _publish,
+  );
+
+  /// Of the preview: the page or its card, Focus mode and Publish.
+  List<Widget> _previewActions() => [
+    if (_previewChoiceInHeader(context)) ...[
+      SizedBox(width: 260, child: _previewChoice(cardLabel: 'Feed card')),
+      AppIconButton(
+        icon: Icons.open_in_full,
+        tooltip: 'Focus mode',
+        onPressed: () => unawaited(
+          _navigate(
+            '${AppRouter.articleEditPath(_record!.draft.id)}/preview/focus',
+          ),
+        ),
+      ),
+    ],
+    _publishButton(),
+  ];
+
+  /// Of the editor: Preview, Publish and Focus mode. From 600dp they sit in
+  /// the header as pills and an icon; on a phone only Publish does, and the
+  /// other two go into a menu so the header fits at 320dp with large text.
+  List<Widget> _draftActions({required bool phone}) {
     final id = _record!.draft.id;
-    final preview = !read;
-    final modeLabel = preview
-        ? 'Preview'
-        : _record!.publicationPending
-        ? null
-        : 'Edit';
     // Preview waits for uploads: the page it opens has no editor to take
     // them in.
-    final modeEnabled =
-        !preview ||
+    final canPreview =
         !(_saving ||
             _publishing ||
             _coverUploading ||
             _imageUploads.isNotEmpty);
-    void mode() => unawaited(
-      _navigate(
-        preview
-            ? '${AppRouter.articleEditPath(id)}/preview'
-            : AppRouter.articleEditPath(id),
-      ),
-    );
+    void preview() =>
+        unawaited(_navigate('${AppRouter.articleEditPath(id)}/preview'));
     void focus() => unawaited(
       _navigate(
         '${AppRouter.articleEditPath(id)}${widget.focus ? '' : '/focus'}',
       ),
     );
-    final publish = AppPillButton(
-      label: 'Publish',
-      compact: true,
-      busy: _publishing,
-      busySemanticsLabel: 'Publishing',
-      // Enabled while something is missing: Publish then says what.
-      onPressed: _saving || _publishing ? null : _publish,
-    );
+    final publish = _publishButton();
     if (phone) {
       return [
         // At 200% text the pill wraps rather than push the menu off a 320 dp
@@ -90,16 +117,15 @@ extension _ArticlesLayout on _ArticlesScreenState {
           tooltip: 'More',
           onSelected: (action) => action(),
           itemBuilder: (_) => [
-            if (modeLabel != null)
-              PopupMenuItem(
-                value: mode,
-                enabled: modeEnabled,
-                child: AppMenuItemRow(
-                  icon: Icons.visibility_outlined,
-                  label: modeLabel,
-                  enabled: modeEnabled,
-                ),
+            PopupMenuItem(
+              value: preview,
+              enabled: canPreview,
+              child: AppMenuItemRow(
+                icon: Icons.visibility_outlined,
+                label: 'Preview',
+                enabled: canPreview,
               ),
+            ),
             PopupMenuItem(
               value: focus,
               child: AppMenuItemRow(
@@ -112,13 +138,12 @@ extension _ArticlesLayout on _ArticlesScreenState {
       ];
     }
     return [
-      if (modeLabel != null)
-        AppPillButton(
-          label: modeLabel,
-          compact: true,
-          variant: AppButtonVariant.outline,
-          onPressed: modeEnabled ? mode : null,
-        ),
+      AppPillButton(
+        label: 'Preview',
+        compact: true,
+        variant: AppButtonVariant.outline,
+        onPressed: canPreview ? preview : null,
+      ),
       const SizedBox(width: AppSpacing.sm),
       publish,
       AppIconButton(

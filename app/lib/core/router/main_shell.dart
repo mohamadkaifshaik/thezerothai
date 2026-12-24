@@ -76,10 +76,11 @@ final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
 
 /// The desktop pages that take the side column's room themselves: Plans and its
 /// forms (the area and the next plans, the card of the plan being written) and
-/// the moderators' queue beside its case.
+/// the moderators' queue beside its case. An article has the page to itself.
 bool _fillsSideColumn(String location) =>
     _planPagesWithASide.hasMatch(location) ||
-    location.startsWith(AppRouter.moderationPath);
+    location.startsWith(AppRouter.moderationPath) ||
+    location.startsWith('/articles/');
 
 /// The navigation chrome around the authenticated top-level destinations.
 ///
@@ -285,7 +286,9 @@ class MainShell extends StatelessWidget {
   /// which is not a destination).
   _Tab? _selectedTab({String? ownHandle, String? ownUserId}) {
     if (location.startsWith(AppRouter.explorePath) ||
-        location == AppRouter.searchRoute) {
+        location == AppRouter.searchRoute ||
+        // Where an article to read comes from.
+        location.startsWith('/articles/')) {
       return _Tab.explore;
     }
     if (location.startsWith('/notifications')) return _Tab.notifications;
@@ -316,8 +319,8 @@ class MainShell extends StatelessWidget {
           : null;
     }
     if (location.startsWith('/settings')) return null;
-    // A root page that draws the shell itself (Drafts, Scheduled, articles)
-    // is no destination.
+    // A root page that draws the shell itself (Drafts, Scheduled) is no
+    // destination.
     if (rootPage) return null;
     return _Tab.home;
   }

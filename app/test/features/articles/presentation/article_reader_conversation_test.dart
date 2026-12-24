@@ -6,9 +6,12 @@ import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/theme/text_size_cubit.dart';
+import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
@@ -35,6 +38,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 
 class _Articles extends Fake implements ArticlesRepository {
   _Articles(this.record);
@@ -48,6 +52,24 @@ class _Articles extends Fake implements ArticlesRepository {
 class _Posts extends Mock implements PostsRepository {}
 
 class _Engagement extends Mock implements EngagementRepository {}
+
+class _Plans extends Mock implements BeaconsRepository {}
+
+class _MemoryTheme implements ThemeModeStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async {}
+}
+
+class _MemoryTextSize implements TextSizeStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async {}
+}
 
 class _Moderation extends Mock implements ModerationRepository {}
 
@@ -106,7 +128,7 @@ pb.PostView _reply(int n, String text) => pb.PostView(
   ),
 );
 
-// The phone reader of a published article: the action pill over the page
+// The reader of a published article: the action bar under the page
 // and the article's replies after its end.
 void main() {
   setUpAll(() => registerFallbackValue(pb.ReplySort.REPLY_SORT_UNSPECIFIED));
@@ -143,6 +165,10 @@ void main() {
     Size size = const Size(390, 844),
     ThemeData? theme,
     ModerationRepository? moderation,
+    BeaconsRepository? plans,
+    ThemeModeCubit? mode,
+    TextSizeCubit? textSize,
+    String location = '/articles/$_articleId',
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -160,7 +186,7 @@ void main() {
     final engagement = EngagementCubit(repository: _Engagement());
     addTearDown(engagement.close);
     final router = GoRouter(
-      initialLocation: '/articles/$_articleId',
+      initialLocation: location,
       routes: [
         GoRoute(
           path: '/articles/:id',
@@ -168,6 +194,21 @@ void main() {
             articleId: state.pathParameters['id'],
             reader: true,
           ),
+        ),
+        GoRoute(
+          path: '/articles/:id/focus',
+          builder: (_, state) => ArticlesScreen(
+            articleId: state.pathParameters['id'],
+            reader: true,
+            focus: true,
+          ),
+        ),
+        GoRoute(
+          path: '/plans/:id',
+          builder: (_, state) {
+            pushed = state.uri.path;
+            return const Scaffold(body: Text('plan'));
+          },
         ),
         GoRoute(
           path: '/profile/:handle',
@@ -193,6 +234,8 @@ void main() {
             value: _Articles(record ?? _record()),
           ),
           RepositoryProvider<PostsRepository>.value(value: posts),
+          if (plans != null)
+            RepositoryProvider<BeaconsRepository>.value(value: plans),
           if (moderation != null)
             RepositoryProvider<ModerationRepository>.value(value: moderation),
         ],
@@ -202,6 +245,9 @@ void main() {
             BlocProvider<EngagementCubit>.value(value: engagement),
             if (bookmarks != null)
               BlocProvider<BookmarksCubit>.value(value: bookmarks),
+            if (mode != null) BlocProvider<ThemeModeCubit>.value(value: mode),
+            if (textSize != null)
+              BlocProvider<TextSizeCubit>.value(value: textSize),
           ],
           child: ShareLinksScope(
             links: const ShareLinks(origin: 'https://example.test'),
@@ -222,19 +268,19 @@ void main() {
     }
   }
 
-  final pill = find.byKey(const ValueKey('article-action-pill'));
-  Finder inPill(Finder finder) => find.descendant(of: pill, matching: finder);
+  final bar = find.byKey(const ValueKey('article-action-bar'));
+  Finder inBar(Finder finder) => find.descendant(of: bar, matching: finder);
   final reader = find.byType(CustomScrollView).first;
 
-  testWidgets('the pill carries the post actions; the top bar has Focus '
+  testWidgets('the bar carries the post actions; the header has Focus '
       'mode and no Bookmark or Share', (tester) async {
     await open(tester);
-    expect(pill.hitTestable(), findsOneWidget);
-    expect(inPill(byActionIcon(Icons.chat_bubble_outline)), findsOneWidget);
-    expect(inPill(byActionIcon(Icons.repeat)), findsOneWidget);
-    expect(inPill(byActionIcon(Icons.favorite_border)), findsOneWidget);
-    expect(inPill(byActionIcon(Icons.ios_share)), findsOneWidget);
-    expect(inPill(find.text('12')), findsOneWidget);
+    expect(bar.hitTestable(), findsOneWidget);
+    expect(inBar(byActionIcon(Icons.chat_bubble_outline)), findsOneWidget);
+    expect(inBar(byActionIcon(Icons.repeat)), findsOneWidget);
+    expect(inBar(byActionIcon(Icons.favorite_border)), findsOneWidget);
+    expect(inBar(byActionIcon(Icons.ios_share)), findsOneWidget);
+    expect(inBar(find.text('12')), findsOneWidget);
     expect(find.byTooltip('Focus mode'), findsOneWidget);
     expect(find.byTooltip('Bookmark article'), findsNothing);
     expect(find.byTooltip('Share article'), findsNothing);
@@ -250,24 +296,23 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('End of article'), findsOneWidget);
     expect(find.text('2 replies'), findsOneWidget);
     expect(find.text('Post your reply'), findsOneWidget);
     expect(find.text('Great read'), findsOneWidget);
-    // Past the end, the pill stays.
-    expect(pill.hitTestable(), findsOneWidget);
+    // Past the end, the bar stays.
+    expect(bar.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('the pill slides away reading down and comes back scrolling up', (
+  testWidgets('the header and the bar stay in place while reading', (
     tester,
   ) async {
     await open(tester);
+    final header = find.byTooltip('Back');
+    final before = (tester.getRect(header), tester.getRect(bar));
     await tester.drag(reader, const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(pill.hitTestable(), findsNothing);
-    await tester.drag(reader, const Offset(0, 100));
-    await tester.pumpAndSettle();
-    expect(pill.hitTestable(), findsOneWidget);
+    expect((tester.getRect(header), tester.getRect(bar)), before);
+    expect(bar.hitTestable(), findsOneWidget);
   });
 
   testWidgets('reading progress is full at the end of the article, not of '
@@ -278,25 +323,24 @@ void main() {
           widget is LinearProgressIndicator &&
           widget.semanticsLabel == 'Reading progress',
     );
-    await tester.scrollUntilVisible(
-      find.bySemanticsLabel('End of article'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.drag(reader, const Offset(0, -120));
-    await tester.pumpAndSettle();
-    expect(tester.widget<LinearProgressIndicator>(indicator).value, 1);
     final position = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position;
+    double? progress() =>
+        tester.widget<LinearProgressIndicator>(indicator).value;
+    // Up to the last paragraph, with the replies still below it.
+    while (progress()! < 1) {
+      position.jumpTo(position.pixels + 40);
+      await tester.pump();
+    }
     expect(position.pixels, lessThan(position.maxScrollExtent));
   });
 
-  testWidgets('Reply in the pill opens the reply page for the post', (
+  testWidgets('Reply in the bar opens the reply page for the post', (
     tester,
   ) async {
     await open(tester);
-    await tester.tap(inPill(byActionIcon(Icons.chat_bubble_outline)));
+    await tester.tap(inBar(byActionIcon(Icons.chat_bubble_outline)));
     await tester.pumpAndSettle();
     expect(find.text('reply composer'), findsOneWidget);
     expect(pushed, '/compose/reply/$_postId');
@@ -315,7 +359,7 @@ void main() {
       ),
     ).thenAnswer((_) => thread.future);
     await open(tester, settle: false);
-    expect(pill, findsNothing);
+    expect(bar, findsNothing);
     await tester.drag(reader, const Offset(0, -300));
     await tester.pump(const Duration(seconds: 1));
     ScrollPosition position() =>
@@ -325,11 +369,11 @@ void main() {
 
     thread.complete(pb.GetThreadResponse(focal: _articlePost()));
     await tester.pumpAndSettle();
-    expect(pill, findsOneWidget);
+    expect(bar, findsOneWidget);
     expect(position().pixels, before);
   });
 
-  testWidgets("Share in the pill copies the article's link", (tester) async {
+  testWidgets("Share in the bar copies the article's link", (tester) async {
     String? copied;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -343,14 +387,14 @@ void main() {
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
     await open(tester);
-    await tester.tap(inPill(byActionIcon(Icons.ios_share)));
+    await tester.tap(inBar(byActionIcon(Icons.ios_share)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy link'));
     await tester.pumpAndSettle();
     expect(copied, 'https://example.test/articles/$_articleId');
   });
 
-  testWidgets('Bookmark in the pill saves the article post', (tester) async {
+  testWidgets('Save in the bar saves the article post', (tester) async {
     final repository = BookmarksRepository(
       apiClient: ApiClient.withTransport(
         FakeTransport((procedure, input) async {
@@ -374,12 +418,12 @@ void main() {
       features: const {'posts', 'replies', 'engagement', 'bookmarks'},
       bookmarks: bookmarks,
     );
-    await tester.tap(inPill(byActionIcon(Icons.bookmark_border)));
+    await tester.tap(inBar(byActionIcon(Icons.bookmark_border)));
     await tester.pumpAndSettle();
-    expect(inPill(byActionIcon(Icons.bookmark)), findsOneWidget);
+    expect(inBar(byActionIcon(Icons.bookmark)), findsOneWidget);
   });
 
-  testWidgets('a draft has no pill and no replies', (tester) async {
+  testWidgets('a draft has no bar and no replies', (tester) async {
     final draft = _record();
     await open(
       tester,
@@ -389,7 +433,7 @@ void main() {
         authorName: 'Falkon1',
       ),
     );
-    expect(pill, findsNothing);
+    expect(bar, findsNothing);
     expect(find.text('Post your reply'), findsNothing);
     verifyNever(
       () => posts.getThread(
@@ -405,7 +449,7 @@ void main() {
   for (final size in const [Size(360, 780), Size(768, 1024), Size(1280, 800)]) {
     for (final dark in [false, true]) {
       testWidgets('${size.width.toInt()} dp ${dark ? 'dark' : 'light'}: the '
-          'pill, the byline, the menu and the replies, in a centred column', (
+          'bar, the byline, the menu and the replies, in a centred column', (
         tester,
       ) async {
         await open(
@@ -414,12 +458,13 @@ void main() {
           theme: dark ? appDarkTheme : appLightTheme,
         );
         expect(tester.takeException(), isNull);
-        expect(pill.hitTestable(), findsOneWidget);
-        expect(find.text('Falkon1'), findsOneWidget);
+        expect(bar.hitTestable(), findsOneWidget);
+        // In the header under the title, and in the byline.
+        expect(find.text('Falkon1'), findsNWidgets(2));
         expect(find.byKey(const ValueKey('article-byline')), findsOneWidget);
-        // The column: at most the readable 680, centred.
-        final title = tester.getRect(find.text('How to plan a walk').last);
-        expect(title.width, lessThanOrEqualTo(680));
+        // The column: at most 640, centred.
+        final title = tester.getRect(find.text('How to plan a walk').first);
+        expect(title.width, lessThanOrEqualTo(640));
         expect(title.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         // Every bar action is at least 48 dp square.
         for (final tooltip in ['Back', 'Focus mode', 'More options']) {
@@ -529,5 +574,129 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Open this link?'), findsNothing);
+  });
+
+  group('the author’s next plan', () {
+    const flags = {'posts', 'replies', 'engagement', 'beacons'};
+    late _Plans plans;
+
+    setUp(() {
+      plans = _Plans();
+      when(() => plans.listHosted(any())).thenAnswer(
+        (_) async => HostedPlans(
+          views: [
+            beaconView(
+              title: 'Walk by the harbour',
+              startAt: DateTime.now().add(const Duration(days: 3)),
+            ),
+          ],
+          hosted: 1,
+        ),
+      );
+    });
+
+    testWidgets('closes the article, read once past its middle', (
+      tester,
+    ) async {
+      await open(tester, plans: plans, features: flags);
+      verifyNever(() => plans.listHosted(any()));
+      await tester.scrollUntilVisible(
+        find.text('Walk by the harbour'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      verify(() => plans.listHosted('author')).called(1);
+      expect(find.text('Hosting next'), findsOneWidget);
+      await tester.tap(find.text('Walk by the harbour'));
+      await tester.pumpAndSettle();
+      expect(pushed, startsWith('/plans/'));
+    });
+
+    testWidgets('not under one’s own article, nor in focus mode', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        plans: plans,
+        features: flags,
+        record: _record(authorId: 'me', paragraphs: 1),
+      );
+      expect(find.text('Hosting next'), findsNothing);
+      await open(
+        tester,
+        plans: plans,
+        features: flags,
+        record: _record(paragraphs: 1),
+        location: '/articles/$_articleId/focus',
+      );
+      expect(find.text('Hosting next'), findsNothing);
+      verifyNever(() => plans.listHosted(any()));
+    });
+  });
+
+  group('focus mode', () {
+    const focus = '/articles/$_articleId/focus';
+
+    testWidgets('the text only: no actions, no Follow, no replies', (
+      tester,
+    ) async {
+      await open(tester, location: focus);
+      expect(bar, findsNothing);
+      expect(find.text('Replies'), findsNothing);
+      expect(find.byTooltip('More options'), findsNothing);
+      expect(find.text('1 min left'), findsOneWidget);
+      verifyNever(
+        () => posts.getThread(
+          any(),
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+          sort: any(named: 'sort'),
+        ),
+      );
+    });
+
+    testWidgets('a phone: the controls go reading on, and come back at a tap '
+        'or scrolling up', (tester) async {
+      await open(tester, location: focus);
+      final leave = find.byTooltip('Leave focus mode');
+      expect(leave.hitTestable(), findsOneWidget);
+      await tester.drag(reader, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(leave, findsNothing);
+      await tester.tapAt(const Offset(195, 400));
+      await tester.pumpAndSettle();
+      expect(leave.hitTestable(), findsOneWidget);
+      await tester.drag(reader, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(leave, findsNothing);
+      await tester.drag(reader, const Offset(0, 100));
+      await tester.pumpAndSettle();
+      expect(leave.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('text size and theme are one tap away', (tester) async {
+      final mode = ThemeModeCubit(_MemoryTheme());
+      final size = TextSizeCubit(_MemoryTextSize());
+      addTearDown(mode.close);
+      addTearDown(size.close);
+      await open(tester, location: focus, mode: mode, textSize: size);
+      await tester.tap(find.byTooltip('Dark theme'));
+      await tester.pumpAndSettle();
+      expect(mode.state, ThemeMode.dark);
+      await tester.tap(find.byTooltip('Text size'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('130%'));
+      await tester.pumpAndSettle();
+      expect(size.state, AppTextSize.larger);
+    });
+
+    testWidgets('Leave focus mode is the article', (tester) async {
+      await open(tester, location: focus);
+      await tester.tap(find.byTooltip('Leave focus mode'));
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      expect(find.byTooltip('Focus mode'), findsOneWidget);
+    });
   });
 }
