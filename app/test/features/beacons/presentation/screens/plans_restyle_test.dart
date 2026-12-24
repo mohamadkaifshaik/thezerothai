@@ -458,28 +458,4 @@ void main() {
       expectNoOverflow(tester);
     });
   });
-
-  group('My plans: the phone role chips', () {
-    testWidgets('an organised plan has its role chip', (tester) async {
-      final rig = PlansTabletRig();
-      rig.server.mine.first.viewer = pb.ViewerState(
-        role: pb.ViewerRole.VIEWER_ROLE_ORGANISER,
-        canManage: true,
-      );
-      await rig.pump(tester, location: AppRouter.plansMinePath, width: 360);
-      expect(_inCard('My run', find.text('Organising')), findsOneWidget);
-      expect(_inCard('My lunch', find.text('Organising')), findsNothing);
-    });
-
-    testWidgets('an accepted plan shows the going chip', (tester) async {
-      final rig = PlansTabletRig();
-      rig.server.mine.first.viewer = pb.ViewerState(
-        participantState: pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED,
-        canLeave: true,
-      );
-      await rig.pump(tester, location: AppRouter.plansMinePath, width: 360);
-      expect(_inCard('My run', find.text('Going')), findsOneWidget);
-      expect(find.textContaining("YOU'RE"), findsNothing);
-    });
-  });
 }

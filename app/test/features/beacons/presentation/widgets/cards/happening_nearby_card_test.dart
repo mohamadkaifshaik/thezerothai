@@ -47,7 +47,7 @@ class _MemoryThemeStore implements ThemeModeStore {
 }
 
 const _all = {'posts', 'beacons', 'location', 'search'};
-const _pages = ['/home', '/drafts', '/plans/mine'];
+const _pages = ['/home', '/drafts'];
 
 void main() {
   late FakeBeaconsServer beacons;
@@ -220,7 +220,7 @@ void main() {
     final router = await pump(tester, location: '/home');
     router.go('/drafts');
     await tester.pumpAndSettle();
-    router.go('/plans/mine');
+    router.go('/home');
     await tester.pumpAndSettle();
     expect(card, findsOneWidget);
     expect(nearbyCalls(), 1);

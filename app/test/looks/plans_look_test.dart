@@ -34,6 +34,7 @@ void main() {
     bool forms = false,
     bool walk = false,
     bool asked = false,
+    bool mine = false,
   }) async {
     final rig = PlansTabletRig()..clock = () => DateTime(2099, 6, 4, 11);
     var hour = 9;
@@ -122,6 +123,54 @@ void main() {
         note: 'I can bring a board game.',
       ),
     ];
+    if (mine) {
+      const going = ParticipantState.PARTICIPANT_STATE_ACCEPTED;
+      const requested = ParticipantState.PARTICIPANT_STATE_REQUESTED;
+      rig.server.mine
+        ..clear()
+        ..addAll([
+          for (final (i, title, venue, activity, accepted, state) in const [
+            (
+              0,
+              'Doubles, all levels',
+              'Indiranagar courts',
+              BeaconActivity.BEACON_ACTIVITY_SPORTS,
+              2,
+              going,
+            ),
+            (
+              1,
+              'Weekend loop around Ulsoor Lake',
+              'Ulsoor Lake boat club',
+              BeaconActivity.BEACON_ACTIVITY_WALK,
+              1,
+              requested,
+            ),
+            (
+              2,
+              'Quiet study hour',
+              'State Central Library',
+              BeaconActivity.BEACON_ACTIVITY_STUDY,
+              0,
+              null,
+            ),
+          ])
+            beaconView(
+                startAt: DateTime(2099, 6, 5 + i, 7 + i),
+                id: i == 2 ? id : '9$i',
+                title: title,
+                venue: venue,
+                activity: activity,
+                accepted: accepted,
+                canManage: state == null,
+              )
+              ..viewer = pb.ViewerState(
+                canManage: state == null,
+                canLeave: state == going,
+                participantState: state,
+              ),
+        ]);
+    }
     if (asked) {
       rig.server.public[0] = beaconView(
         startAt: _start(10),
@@ -153,7 +202,7 @@ void main() {
       textScale: look.textScale,
       textDirection: look.direction,
       realForms: forms,
-      flags: walk
+      flags: walk || mine
           ? {...kPlansTabletFlags, kFeatureLocation, kFeatureMessaging}
           : kPlansTabletFlags,
       shareLinks: walk || asked
@@ -180,7 +229,8 @@ void main() {
   }, looks: kOverlayLooks);
   pictureScreen(
     'plans_mine',
-    (tester, look) => open(tester, look, location: '/plans/mine'),
+    (tester, look) => open(tester, look, location: '/plans/mine', mine: true),
+    looks: [...kScreenLooks, kPhoneLargeText],
   );
   pictureScreen(
     'plan',

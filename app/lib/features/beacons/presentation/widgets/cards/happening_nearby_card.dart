@@ -21,18 +21,15 @@ const kHappeningNearbyFlags = {
   kFeatureSearch,
 };
 
-/// The pages whose desktop side column carries the card (the Home feed,
-/// Drafts, Plans and My plans mocks).
+/// The pages whose desktop side column carries the card (the Home feed and
+/// Drafts mocks).
 bool happeningNearbyOnLocation(String location) {
   final path = Uri.parse(location).path;
-  return path == AppRouter.homePath ||
-      path == AppRouter.draftsPath ||
-      path == AppRouter.plansPath ||
-      path == AppRouter.plansMinePath;
+  return path == AppRouter.homePath || path == AppRouter.draftsPath;
 }
 
 /// The desktop side column's "Happening nearby" hero (the desktop Feed,
-/// Drafts, Home and MyPlans mocks): "14 plans tonight." over the viewer's
+/// Drafts and Home mocks): "14 plans tonight." over the viewer's
 /// area, one tap to Explore's Nearby tab.
 ///
 /// Draws nothing, and asks nothing, below 1200 dp, with `location`,

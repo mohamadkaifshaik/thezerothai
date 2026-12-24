@@ -27,6 +27,9 @@ const Map<String, String> _allowlist = {
   'features/beacons/domain/plan_day_test.dart':
       'the window is computed from the now the test passes in; no other clock '
       'is read',
+  'features/beacons/presentation/screens/my_plans_page_test.dart':
+      'the fixed dates are the arguments of nextPlanHeading, a pure function; '
+      'the screen tests count their days from today',
   'features/beacons/presentation/bloc/beacons_cubit_test.dart':
       'the day filter tests give the cubit their own clock, and the answers are '
       'stubs',

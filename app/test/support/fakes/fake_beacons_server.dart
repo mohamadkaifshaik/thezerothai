@@ -213,6 +213,9 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
     );
   }
 
+  /// The last role and window [listMyBeacons] was asked for.
+  (pb.MyBeaconsRole, pb.MyBeaconsWindow)? lastMine;
+
   @override
   Future<BeaconsPage> listMyBeacons({
     pb.MyBeaconsRole role = pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
@@ -221,6 +224,7 @@ class FakeBeaconsServer extends Fake implements BeaconsRepository {
     String pageToken = '',
   }) async {
     mineLimits.add(limit);
+    lastMine = (role, window);
     if (holdList case final hold?) await hold.future;
     if (mineRefusals.isNotEmpty) {
       calls.add('mine');

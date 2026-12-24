@@ -249,9 +249,6 @@ abstract final class AppPlansLayout {
   // The list cards: the phone's 20 dp page gutter, the wide layouts' 16 dp.
   static const double phoneGutter = 20;
   static const double wideGutter = 16;
-
-  // The compact rows of My plans (the tile, then eyebrow, title and time).
-  static const double tileSize = 52;
 }
 
 /// Lists geometry per screen size (dp): the phone mocks' 20 dp page gutter

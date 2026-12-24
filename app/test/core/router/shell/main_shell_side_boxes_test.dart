@@ -187,7 +187,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     group('1440 dp, ${brightness.name}', () {
-      for (final location in ['/explore', '/post/p1', '/plans/mine']) {
+      for (final location in ['/explore', '/post/p1']) {
         testWidgets('$location: Upcoming plans shows with beacons', (
           tester,
         ) async {
