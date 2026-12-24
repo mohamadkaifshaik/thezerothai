@@ -1,5 +1,4 @@
 import 'package:dzeroth/core/widgets/shell/shell_shortcuts.dart';
-import 'package:dzeroth/features/messages/presentation/widgets/inbox_controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -158,22 +157,18 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  testWidgets('/ focuses the inbox search field', (tester) async {
-    final text = TextEditingController();
-    addTearDown(text.dispose);
+  testWidgets('/ opens a search that sits behind a button', (tester) async {
+    var opened = 0;
     await pump(
       tester,
-      body: InboxControls(
-        controller: text,
-        filter: InboxFilter.all,
-        onQueryChanged: (_) {},
-        onFilterChanged: (_) {},
+      body: ShellSearchTarget(
+        onOpen: () => opened++,
+        child: const Icon(Icons.search),
       ),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.slash);
     await tester.pump();
-    final field = tester.widget<EditableText>(find.byType(EditableText));
-    expect(field.focusNode.hasFocus, isTrue);
+    expect(opened, 1);
     expect(calls, isEmpty);
   });
 

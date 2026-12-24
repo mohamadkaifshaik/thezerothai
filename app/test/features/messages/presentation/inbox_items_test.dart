@@ -3,7 +3,6 @@ import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart'
     show GroupMessageLocalState;
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/presentation/inbox_items.dart';
-import 'package:dzeroth/features/messages/presentation/widgets/inbox_controls.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/shared/format/relative_time.dart';

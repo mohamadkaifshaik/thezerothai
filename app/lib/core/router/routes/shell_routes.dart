@@ -233,14 +233,18 @@ RouteBase shellRoute({
         ),
         GoRoute(
           path: AppRouter.messageArchivedPath,
-          builder: (context, state) => AuthGate(
-            child: ConversationsScreen(
-              folder: Folder.FOLDER_ARCHIVED,
-              onOpenConversation: (id) => context.push(
-                AppRouter.messagePath(id),
-                extra: Folder.FOLDER_ARCHIVED,
+          // A filter of the inbox: it changes the list without a slide.
+          pageBuilder: (context, state) => NoTransitionPage<void>(
+            key: state.pageKey,
+            child: AuthGate(
+              child: ConversationsScreen(
+                folder: Folder.FOLDER_ARCHIVED,
+                onOpenConversation: (id) => context.push(
+                  AppRouter.messagePath(id),
+                  extra: Folder.FOLDER_ARCHIVED,
+                ),
+                onNewMessage: () => context.push(AppRouter.messageNewPath),
               ),
-              onNewMessage: () => context.push(AppRouter.messageNewPath),
             ),
           ),
         ),

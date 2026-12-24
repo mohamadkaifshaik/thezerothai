@@ -11,6 +11,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.connect.spec.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../../support/fakes/fake_key_server.dart' show keyServerError;
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../groups/fake_group_chats.dart';
 
@@ -71,7 +73,15 @@ void main() {
 
   Finder chat(int n) => conversationRow(inboxId(n));
   final group = find.widgetWithText(GroupInboxRow, 'Trip');
-  Finder archivedRow() => find.bySemanticsLabel(RegExp(r'^Archived \('));
+  final archived = find.widgetWithText(AppFilterPill, 'Archived');
+  Future<void> choose(WidgetTester tester, String filter) async {
+    final pill = find.widgetWithText(AppFilterPill, filter);
+    await tester.ensureVisible(pill);
+    await tester.pumpAndSettle();
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+  }
+
   Finder marker(Finder row, Key key) =>
       find.descendant(of: row, matching: find.byKey(key));
 
@@ -98,7 +108,7 @@ void main() {
     );
     expect(chat(0), findsOneWidget);
     expect(marker(chat(0), InboxChatRow.pinnedMarkerKey), findsNothing);
-    expect(archivedRow(), findsNothing);
+    expect(archived, findsNothing);
     await tester.longPress(chat(0));
     await tester.pumpAndSettle();
     expect(find.byKey(ChatAction.archive.key), findsNothing);
@@ -111,19 +121,16 @@ void main() {
     tester,
   ) async {
     final (rig, _) = await open(tester);
-    expect(archivedRow(), findsNothing);
     await tester.drag(chat(0), const Offset(-250, 0));
     await tester.pumpAndSettle();
     expect(chat(0), findsNothing);
     expect(rig.server.settingChanges.single.archived, isTrue);
     expect(rig.server.settingChanges.single.hasPinned(), isFalse);
     expect(find.text('Chat archived'), findsOneWidget);
-    expect(find.bySemanticsLabel('Archived (1)'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(chat(0), findsOneWidget);
-    expect(archivedRow(), findsNothing);
     expect(rig.server.settingChanges.last.archived, isFalse);
     await done(tester);
   });
@@ -136,9 +143,9 @@ void main() {
     await pick(tester, group, ChatAction.archive);
     expect(group, findsNothing);
     expect(chats.calls, contains('settings a'));
-    await tester.tap(find.bySemanticsLabel('Archived (2)'));
-    await tester.pumpAndSettle();
-    expect(find.text(kArchivedChatsTitle), findsOneWidget);
+    await choose(tester, 'Archived');
+    expect(rig.stack.last, AppRouter.messageArchivedPath);
+    expect(find.text(kArchivedChatsNote), findsOneWidget);
     expect(chat(0), findsOneWidget);
     expect(group, findsOneWidget);
     expect(chat(1), findsNothing);
@@ -152,8 +159,12 @@ void main() {
     expect(chat(0), findsNothing);
     await pick(tester, group, ChatAction.unarchive);
     expect(find.text('No archived chats'), findsOneWidget);
-    rig.appRouter.router.pop();
-    await tester.pumpAndSettle();
+    // Another filter leaves the archive, and is the one chosen.
+    await choose(tester, 'Groups');
+    expect(rig.path, AppRouter.messagesPath);
+    expect(chat(0), findsNothing);
+    expect(group, findsOneWidget);
+    await choose(tester, 'All');
     expect(chat(0), findsOneWidget);
     expect(group, findsOneWidget);
     await done(tester);
@@ -165,6 +176,8 @@ void main() {
     final (rig, _) = await open(tester);
     final name = rig.server.conversations[inboxId(0)]!.peer;
     await pick(tester, chat(0), ChatAction.archive);
+    await tester.tap(find.byUiTooltip('Search people and groups'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, name.handle);
     await tester.pumpAndSettle();
     expect(chat(0), findsOneWidget);
@@ -184,7 +197,8 @@ void main() {
       },
     );
     expect(find.text('Welcome to your inbox'), findsOneWidget);
-    expect(archivedRow(), findsOneWidget);
+    await choose(tester, 'Archived');
+    expect(chat(0), findsOneWidget);
     await done(tester);
   });
 
@@ -341,7 +355,7 @@ void main() {
         before: (server, _) => server.conversations[inboxId(0)]!.settings =
             pb.ChatSettings(archived: true),
       );
-      expect(archivedRow(), findsOneWidget);
+      expect(archived, findsOneWidget);
       await tester.longPress(group);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ChatAction.mute.key));
@@ -363,7 +377,7 @@ void main() {
     await tester.tap(chat(0));
     await tester.pumpAndSettle();
     expect(rig.path, AppRouter.messagePath(inboxId(0)));
-    expect(find.text(kArchivedChatsTitle), findsOneWidget);
+    expect(find.text(kArchivedChatsNote), findsOneWidget);
     await done(tester);
 
     final (off, _) = await open(

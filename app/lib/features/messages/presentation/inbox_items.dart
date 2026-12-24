@@ -1,7 +1,19 @@
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../groups/presentation/group_copy.dart' show groupActivityTime;
 import 'widgets/conversation_row.dart' show conversationActivityTime;
-import 'widgets/inbox_controls.dart' show InboxFilter;
+
+/// The filter over the inbox. [archived] is a list of its own (the archive
+/// folder); the others narrow the inbox.
+enum InboxFilter {
+  all('All'),
+  unread('Unread'),
+  groups('Groups'),
+  archived('Archived');
+
+  const InboxFilter(this.label);
+
+  final String label;
+}
 
 /// One row of the unified Messages inbox: a one-to-one chat or a group.
 sealed class InboxItem {

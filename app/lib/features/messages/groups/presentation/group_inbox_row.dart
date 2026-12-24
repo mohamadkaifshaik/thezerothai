@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../presentation/widgets/chat_row_actions.dart';
@@ -7,6 +8,7 @@ import '../../presentation/widgets/conversation_row.dart' show ConversationRow;
 import '../../presentation/widgets/inbox_chat_row.dart';
 import '../domain/group_chats.dart' show GroupLocalPreview;
 import 'group_copy.dart';
+import 'group_picture.dart';
 
 /// One group of the Messages inbox: the same [InboxChatRow] a one-to-one
 /// chat uses (same height, avatar, type, time and unread pill), over a
@@ -24,7 +26,6 @@ class GroupInboxRow extends StatelessWidget {
     this.local,
     this.nameOf,
     this.selected = false,
-    this.phoneInbox = false,
     this.menu,
     this.onTap,
   });
@@ -40,7 +41,6 @@ class GroupInboxRow extends StatelessWidget {
   final GroupLocalPreview? local;
   final String? Function(String userId)? nameOf;
   final bool selected;
-  final bool phoneInbox;
   final VoidCallback? onTap;
 
   @override
@@ -54,7 +54,11 @@ class GroupInboxRow extends StatelessWidget {
         : nameOf?.call(sender);
     return InboxChatRow(
       title: group.name,
-      avatarUrl: '',
+      picture: GroupPicture(
+        group: group,
+        ownUserId: ownUserId,
+        size: AppMessagesLayout.avatar,
+      ),
       spokenParts: ['group, ${group.memberCount} members'],
       now: now,
       time: groupActivityTime(group),
@@ -69,7 +73,6 @@ class GroupInboxRow extends StatelessWidget {
       pinned: menu?.settings.pinned ?? false,
       menu: menu,
       selected: selected,
-      phoneInbox: phoneInbox,
       onTap: onTap,
     );
   }

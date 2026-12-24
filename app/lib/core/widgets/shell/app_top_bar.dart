@@ -740,11 +740,16 @@ class _DzBarRow extends StatelessWidget {
           ? const SizedBox.shrink()
           : Semantics(
               header: true,
-              child: Text(
-                title!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.dzScreenTitle(theme),
+              // Large text beside several actions: the title gets a little
+              // smaller before a word is cut.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  title!,
+                  maxLines: 1,
+                  style: AppTextStyles.dzScreenTitle(theme),
+                ),
               ),
             );
     }

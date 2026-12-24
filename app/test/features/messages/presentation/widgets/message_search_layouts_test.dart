@@ -4,6 +4,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_search_pa
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 
@@ -67,10 +68,13 @@ Future<void> _type(WidgetTester tester, String query) async {
 
 void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final searchAction = find.byTooltip(kMessageSearchHint);
-    // The inbox's search field offers message search once it has a query,
-    // at every width.
+    Finder searchAction() =>
+        find.bySemanticsLabel(RegExp('^Search messages for'));
+    // The inbox's search offers the text of messages once it has a query, at
+    // every width.
     Future<void> revealSearch(WidgetTester tester) async {
+      await tester.tap(find.byUiTooltip('Search people and groups'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Peer');
       await tester.pumpAndSettle();
     }
@@ -92,11 +96,11 @@ void main() {
                 );
                 await revealSearch(tester);
                 if (!search) {
-                  expect(searchAction, findsNothing);
+                  expect(searchAction(), findsNothing);
                   expect(tester.takeException(), isNull);
                   return;
                 }
-                await tester.tap(searchAction.first);
+                await tester.tap(searchAction().first);
                 await tester.pumpAndSettle();
                 expect(find.text(kMessageSearchNote), findsOneWidget);
                 await _type(tester, 'NEWER');
@@ -117,7 +121,7 @@ void main() {
       ) async {
         final rig = await _inbox(tester, size, search: true);
         await revealSearch(tester);
-        await tester.tap(searchAction.first);
+        await tester.tap(searchAction().first);
         await tester.pumpAndSettle();
         await _type(tester, 'older in');
         await tester.tap(_hit('older in').first);

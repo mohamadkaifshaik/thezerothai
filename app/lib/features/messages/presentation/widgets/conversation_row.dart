@@ -104,7 +104,6 @@ class ConversationRow extends StatelessWidget {
     required this.now,
     this.onTap,
     this.selected = false,
-    this.phoneInbox = false,
     this.preview,
     this.knownEncrypted = false,
     this.menu,
@@ -119,7 +118,6 @@ class ConversationRow extends StatelessWidget {
   /// With `inbox_organize`: what the person set for this chat, and its menu.
   final ChatRowMenu? menu;
   final pb.Conversation conversation;
-  final bool phoneInbox;
 
   /// The port's preview of an encrypted row (memory only, never cached).
   final ConversationPreview? preview;
@@ -179,7 +177,6 @@ class ConversationRow extends StatelessWidget {
       pinned: menu?.settings.pinned ?? false,
       menu: menu,
       selected: selected,
-      phoneInbox: phoneInbox,
       onTap: onTap,
     );
   }

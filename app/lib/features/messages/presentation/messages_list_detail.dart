@@ -5,9 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../domain/messaging_feature_gate.dart';
 import 'bloc/conversations_cubit.dart';
 import 'bloc/conversations_session.dart';
@@ -225,8 +225,8 @@ class ConversationsListPane extends StatelessWidget {
 }
 
 /// The band B detail of `/messages` and `/messages/requests` when no
-/// conversation is open: icon, "Select a
-/// conversation" and, for a caller who may send, New message.
+/// conversation is open: "Pick a conversation" and, for a caller who may
+/// send, New message.
 class ConversationsDetailPlaceholder extends StatelessWidget {
   const ConversationsDetailPlaceholder({super.key, this.onNewMessage});
 
@@ -237,31 +237,20 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    Icons.mail_outline,
-                    size: AppSpacing.xxl,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                const Text(kSelectAConversation, textAlign: TextAlign.center),
-                if (onNewMessage != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppPillButton(
+          child: AppEmptyView(
+            centered: true,
+            icon: Icons.mail_outline,
+            title: kSelectAConversation,
+            subtitle: onNewMessage == null
+                ? null
+                : 'Or start one with someone you follow.',
+            action: onNewMessage == null
+                ? null
+                : AppPillButton(
                     label: kNewMessageLabel,
-                    icon: Icons.edit_outlined,
-                    stretch: true,
+                    compact: true,
                     onPressed: onNewMessage,
                   ),
-                ],
-              ],
-            ),
           ),
         ),
       ),
@@ -270,7 +259,7 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
 }
 
 /// The placeholder's line.
-const kSelectAConversation = 'Select a conversation';
+const kSelectAConversation = 'Pick a conversation';
 
 /// The placeholder's action, as the inbox's header action is named.
 const kNewMessageLabel = 'New message';
