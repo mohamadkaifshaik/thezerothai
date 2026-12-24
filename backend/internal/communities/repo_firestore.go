@@ -46,6 +46,7 @@ type logDoc struct {
 	Action string    `firestore:"action"`
 	Target string    `firestore:"target,omitempty"`
 	PostID string    `firestore:"postId,omitempty"`
+	Reason string    `firestore:"reason,omitempty"`
 }
 
 // removalDoc is one element of communities/{cid}.recentRemovals.

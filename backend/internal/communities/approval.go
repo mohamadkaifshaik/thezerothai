@@ -72,12 +72,14 @@ type PendingPostsPage struct {
 type DecideInput struct {
 	Key, CommunityID, PostID string
 	Approve                  bool
+	Reason                   string
 }
 
 // DecideParams is one DecideCommunityPost write.
 type DecideParams struct {
 	UID, ID, PostID, IdemKey, RequestHash string
 	Approve                               bool
+	Reason                                string
 	ModlogMax                             int
 }
 
@@ -185,7 +187,7 @@ func (r *FirestoreRepo) DecidePost(ctx context.Context, p DecideParams) (DecideR
 				action = ActionApprovePost
 			}
 			now := r.now().UTC()
-			log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, PostID: p.PostID}, p.ModlogMax)
+			log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, PostID: p.PostID, Reason: p.Reason}, p.ModlogMax)
 			b.Update(r.ref(p.ID), logUpdates(&next, now, log, seq))
 			r.stageModlogged(b, p.UID, p.ID, ms, exists, now)
 			outcome = Written
@@ -204,8 +206,8 @@ func (r *FirestoreRepo) DecidePost(ctx context.Context, p DecideParams) (DecideR
 	return res, err
 }
 
-func decideHash(cid, postID string, approve bool) string {
-	return idempotency.HashRequest("community_id=" + cid + "|post_id=" + postID + "|approve=" + strconv.FormatBool(approve))
+func decideHash(cid, postID string, approve bool, reason string) string {
+	return idempotency.HashRequest("community_id=" + cid + "|post_id=" + postID + "|approve=" + strconv.FormatBool(approve) + reasonHash(reason))
 }
 
 func pendingBinding(uid, cid string) string { return pendingBindingLabel + "|" + uid + "|" + cid }
@@ -307,13 +309,17 @@ func (s *service) DecideCommunityPost(ctx context.Context, uid string, in Decide
 		return mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("post_id", "post_id must be a 19-digit post id"))
 	}
 	logger.SetRequestField(ctx, fieldPostHash, logger.HashPost(in.PostID))
+	reason, err := validateReason(in.Reason, !in.Approve)
+	if err != nil {
+		return mapErr(ctx, op, uid, in.CommunityID, err)
+	}
 	repo, err := s.approvalRepo()
 	if err != nil {
 		return mapErr(ctx, op, uid, in.CommunityID, err)
 	}
 	res, err := repo.DecidePost(ctx, DecideParams{
-		UID: uid, ID: in.CommunityID, PostID: in.PostID, Approve: in.Approve, IdemKey: idempotency.Key(uid, rpcDecideCommunityPost, in.Key),
-		RequestHash: decideHash(in.CommunityID, in.PostID, in.Approve), ModlogMax: s.d.Limits.ModlogMax,
+		UID: uid, ID: in.CommunityID, PostID: in.PostID, Approve: in.Approve, Reason: reason, IdemKey: idempotency.Key(uid, rpcDecideCommunityPost, in.Key),
+		RequestHash: decideHash(in.CommunityID, in.PostID, in.Approve, reason), ModlogMax: s.d.Limits.ModlogMax,
 	})
 	if err != nil {
 		return mapErr(ctx, op, uid, in.CommunityID, err)
@@ -365,7 +371,7 @@ func (s *Server) DecideCommunityPost(ctx context.Context, req *connect.Request[c
 	}
 	defer cancel()
 	m := req.Msg
-	if err := s.svc.DecideCommunityPost(ctx, uid, DecideInput{Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), PostID: m.GetPostId(), Approve: m.GetApprove()}); err != nil {
+	if err := s.svc.DecideCommunityPost(ctx, uid, DecideInput{Key: m.GetIdempotencyKey(), CommunityID: m.GetCommunityId(), PostID: m.GetPostId(), Approve: m.GetApprove(), Reason: m.GetReason()}); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&communitiesv1.DecideCommunityPostResponse{}), nil

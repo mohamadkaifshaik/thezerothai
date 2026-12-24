@@ -125,6 +125,8 @@ type LogEntry struct {
 	Action string
 	Target string
 	PostID string
+	// Reason is the actor's text (reason.go); it leaves with the account of either person.
+	Reason string
 }
 
 // Removal is one communities/{cid}.recentRemovals element (a hide, A3). Written from then on.

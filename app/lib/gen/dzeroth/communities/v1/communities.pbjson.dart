@@ -407,6 +407,7 @@ const ModerationLogEntry$json = {
     },
     {'1': 'target_deleted', '3': 7, '4': 1, '5': 8, '10': 'targetDeleted'},
     {'1': 'post_id', '3': 8, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'reason', '3': 9, '4': 1, '5': 9, '10': 'reason'},
   ],
 };
 
@@ -418,7 +419,8 @@ final $typed_data.Uint8List moderationLogEntryDescriptor = $convert.base64Decode
     'IhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvclNuYXBzaG90UgVhY3RvchIjCg1hY3Rvcl9kZWxl'
     'dGVkGAUgASgIUgxhY3RvckRlbGV0ZWQSOQoGdGFyZ2V0GAYgASgLMiEuZHplcm90aC5jb21tb2'
     '4udjEuQXV0aG9yU25hcHNob3RSBnRhcmdldBIlCg50YXJnZXRfZGVsZXRlZBgHIAEoCFINdGFy'
-    'Z2V0RGVsZXRlZBIXCgdwb3N0X2lkGAggASgJUgZwb3N0SWQ=');
+    'Z2V0RGVsZXRlZBIXCgdwb3N0X2lkGAggASgJUgZwb3N0SWQSFgoGcmVhc29uGAkgASgJUgZyZW'
+    'Fzb24=');
 
 @$core.Deprecated('Use createCommunityRequestDescriptor instead')
 const CreateCommunityRequest$json = {
@@ -917,6 +919,7 @@ const HideCommunityPostRequest$json = {
     {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
     {'1': 'community_id', '3': 2, '4': 1, '5': 9, '10': 'communityId'},
     {'1': 'post_id', '3': 3, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'reason', '3': 4, '4': 1, '5': 9, '10': 'reason'},
   ],
 };
 
@@ -924,7 +927,7 @@ const HideCommunityPostRequest$json = {
 final $typed_data.Uint8List hideCommunityPostRequestDescriptor = $convert.base64Decode(
     'ChhIaWRlQ29tbXVuaXR5UG9zdFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZG'
     'VtcG90ZW5jeUtleRIhCgxjb21tdW5pdHlfaWQYAiABKAlSC2NvbW11bml0eUlkEhcKB3Bvc3Rf'
-    'aWQYAyABKAlSBnBvc3RJZA==');
+    'aWQYAyABKAlSBnBvc3RJZBIWCgZyZWFzb24YBCABKAlSBnJlYXNvbg==');
 
 @$core.Deprecated('Use hideCommunityPostResponseDescriptor instead')
 const HideCommunityPostResponse$json = {
@@ -976,6 +979,7 @@ const SetMemberRoleRequest$json = {
       '6': '.dzeroth.communities.v1.MemberRoleAction',
       '10': 'action'
     },
+    {'1': 'reason', '3': 5, '4': 1, '5': 9, '10': 'reason'},
   ],
 };
 
@@ -984,7 +988,7 @@ final $typed_data.Uint8List setMemberRoleRequestDescriptor = $convert.base64Deco
     'ChRTZXRNZW1iZXJSb2xlUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW1wb3'
     'RlbmN5S2V5EiEKDGNvbW11bml0eV9pZBgCIAEoCVILY29tbXVuaXR5SWQSHQoHdXNlcl9pZBgD'
     'IAEoCUIE6OAYAVIGdXNlcklkEkAKBmFjdGlvbhgEIAEoDjIoLmR6ZXJvdGguY29tbXVuaXRpZX'
-    'MudjEuTWVtYmVyUm9sZUFjdGlvblIGYWN0aW9u');
+    'MudjEuTWVtYmVyUm9sZUFjdGlvblIGYWN0aW9uEhYKBnJlYXNvbhgFIAEoCVIGcmVhc29u');
 
 @$core.Deprecated('Use setMemberRoleResponseDescriptor instead')
 const SetMemberRoleResponse$json = {
@@ -1084,6 +1088,16 @@ const HiddenCommunityPost$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'hiddenAt'
     },
+    {
+      '1': 'hidden_by',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'hiddenBy'
+    },
+    {'1': 'hidden_by_deleted', '3': 5, '4': 1, '5': 8, '10': 'hiddenByDeleted'},
+    {'1': 'reason', '3': 6, '4': 1, '5': 9, '10': 'reason'},
   ],
 };
 
@@ -1091,7 +1105,9 @@ const HiddenCommunityPost$json = {
 final $typed_data.Uint8List hiddenCommunityPostDescriptor = $convert.base64Decode(
     'ChNIaWRkZW5Db21tdW5pdHlQb3N0EhcKB3Bvc3RfaWQYASABKAlSBnBvc3RJZBIZCghpc19yZX'
     'BseRgCIAEoCFIHaXNSZXBseRI3CgloaWRkZW5fYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYu'
-    'VGltZXN0YW1wUghoaWRkZW5BdA==');
+    'VGltZXN0YW1wUghoaWRkZW5BdBI+CgloaWRkZW5fYnkYBCABKAsyIS5kemVyb3RoLmNvbW1vbi'
+    '52MS5BdXRob3JTbmFwc2hvdFIIaGlkZGVuQnkSKgoRaGlkZGVuX2J5X2RlbGV0ZWQYBSABKAhS'
+    'D2hpZGRlbkJ5RGVsZXRlZBIWCgZyZWFzb24YBiABKAlSBnJlYXNvbg==');
 
 @$core.Deprecated('Use listHiddenCommunityPostsResponseDescriptor instead')
 const ListHiddenCommunityPostsResponse$json = {
@@ -1199,15 +1215,16 @@ const DecideCommunityPostRequest$json = {
     {'1': 'community_id', '3': 2, '4': 1, '5': 9, '10': 'communityId'},
     {'1': 'post_id', '3': 3, '4': 1, '5': 9, '10': 'postId'},
     {'1': 'approve', '3': 4, '4': 1, '5': 8, '10': 'approve'},
+    {'1': 'reason', '3': 5, '4': 1, '5': 9, '10': 'reason'},
   ],
 };
 
 /// Descriptor for `DecideCommunityPostRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List decideCommunityPostRequestDescriptor =
-    $convert.base64Decode(
-        'ChpEZWNpZGVDb21tdW5pdHlQb3N0UmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDm'
-        'lkZW1wb3RlbmN5S2V5EiEKDGNvbW11bml0eV9pZBgCIAEoCVILY29tbXVuaXR5SWQSFwoHcG9z'
-        'dF9pZBgDIAEoCVIGcG9zdElkEhgKB2FwcHJvdmUYBCABKAhSB2FwcHJvdmU=');
+final $typed_data.Uint8List decideCommunityPostRequestDescriptor = $convert.base64Decode(
+    'ChpEZWNpZGVDb21tdW5pdHlQb3N0UmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDm'
+    'lkZW1wb3RlbmN5S2V5EiEKDGNvbW11bml0eV9pZBgCIAEoCVILY29tbXVuaXR5SWQSFwoHcG9z'
+    'dF9pZBgDIAEoCVIGcG9zdElkEhgKB2FwcHJvdmUYBCABKAhSB2FwcHJvdmUSFgoGcmVhc29uGA'
+    'UgASgJUgZyZWFzb24=');
 
 @$core.Deprecated('Use decideCommunityPostResponseDescriptor instead')
 const DecideCommunityPostResponse$json = {
