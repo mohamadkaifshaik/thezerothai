@@ -1087,7 +1087,10 @@ extension type MessagingServiceClient (connect.Transport _transport) {
 
   /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
-  /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  /// own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
+  /// who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
+  /// "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
+  /// PLAN_CHANGED. A field already at its value writes nothing. Members
   /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   /// limit: "messages_mutation_daily".
   Future<dzerothmessagingv1messaging.UpdateGroupSettingsResponse> updateGroupSettings(

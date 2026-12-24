@@ -156,6 +156,16 @@ void main() {
         groupInboxSnippet(g, ownUserId: kOwnId, senderName: 'Ada'),
         'Ada changed the group settings',
       );
+      expect(
+        line(GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED),
+        "Ada changed the group's plan",
+      );
+      g.lastEvent = GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED;
+      expect(
+        groupInboxSnippet(g, ownUserId: kOwnId, senderName: 'Ada'),
+        'Ada changed the plan',
+      );
+      expect(groupInboxSnippet(g, ownUserId: kOwnId), 'Plan changed');
     });
   });
 

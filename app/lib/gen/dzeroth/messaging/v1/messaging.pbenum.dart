@@ -415,6 +415,10 @@ class GroupEventKind extends $pb.ProtobufEnum {
       GroupEventKind._(
           12, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_ENCRYPTION_RESET');
 
+  /// The group's plan was chosen, changed or taken off (Group.beacon_id says which it is now).
+  static const GroupEventKind GROUP_EVENT_KIND_PLAN_CHANGED = GroupEventKind._(
+      13, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_PLAN_CHANGED');
+
   static const $core.List<GroupEventKind> values = <GroupEventKind>[
     GROUP_EVENT_KIND_UNSPECIFIED,
     GROUP_EVENT_KIND_TEXT,
@@ -429,10 +433,11 @@ class GroupEventKind extends $pb.ProtobufEnum {
     GROUP_EVENT_KIND_INFO_LOCKED,
     GROUP_EVENT_KIND_INFO_UNLOCKED,
     GROUP_EVENT_KIND_ENCRYPTION_RESET,
+    GROUP_EVENT_KIND_PLAN_CHANGED,
   ];
 
   static final $core.List<GroupEventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 12);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static GroupEventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

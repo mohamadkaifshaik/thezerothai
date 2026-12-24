@@ -5673,6 +5673,8 @@ class Group extends $pb.GeneratedMessage {
     $core.bool? infoAdminsOnly,
     $core.bool? callerMuted,
     ChatSettings? settings,
+    $core.String? beaconId,
+    $core.Iterable<$1.AuthorSnapshot>? faces,
   }) {
     final result = Group._();
     if (id != null) result.id = id;
@@ -5696,6 +5698,8 @@ class Group extends $pb.GeneratedMessage {
     if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
     if (callerMuted != null) result.callerMuted = callerMuted;
     if (settings != null) result.settings = settings;
+    if (beaconId != null) result.beaconId = beaconId;
+    if (faces != null) result.faces.addAll(faces);
     return result;
   }
 
@@ -5744,6 +5748,9 @@ class Group extends $pb.GeneratedMessage {
     ..aOB(19, _omitFieldNames ? '' : 'callerMuted')
     ..aOM<ChatSettings>(20, _omitFieldNames ? '' : 'settings',
         subBuilder: ChatSettings.$_createMessage)
+    ..aOS(21, _omitFieldNames ? '' : 'beaconId')
+    ..pPM<$1.AuthorSnapshot>(22, _omitFieldNames ? '' : 'faces',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5952,6 +5959,24 @@ class Group extends $pb.GeneratedMessage {
   void clearSettings() => $_clearField(20);
   @$pb.TagNumber(20)
   ChatSettings ensureSettings() => $_ensure(19);
+
+  /// The plan this group is about, "" for none. Like the name it is stored by the server (not end-to-end encrypted) and
+  /// only members ever receive it. It is an id and nothing more: a client loads the plan as its own reader (beacons.v1
+  /// GetBeacon), so a member who may not see the plan does not see it here either, and a plan that is over or deleted
+  /// simply no longer loads.
+  @$pb.TagNumber(21)
+  $core.String get beaconId => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set beaconId($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasBeaconId() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearBeaconId() => $_clearField(21);
+
+  /// ListGroups only: up to 2 other members in join order, for the group's picture (live profiles, 60 s). A member who
+  /// deleted the account is left out.
+  @$pb.TagNumber(22)
+  $pb.PbList<$1.AuthorSnapshot> get faces => $_getList(21);
 }
 
 class GroupMessage extends $pb.GeneratedMessage {
@@ -6271,12 +6296,14 @@ class CreateGroupRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.Iterable<$core.String>? memberIds,
     GroupMlsChange? mlsInit,
+    $core.String? beaconId,
   }) {
     final result = CreateGroupRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (name != null) result.name = name;
     if (memberIds != null) result.memberIds.addAll(memberIds);
     if (mlsInit != null) result.mlsInit = mlsInit;
+    if (beaconId != null) result.beaconId = beaconId;
     return result;
   }
 
@@ -6299,6 +6326,7 @@ class CreateGroupRequest extends $pb.GeneratedMessage {
     ..pPS(3, _omitFieldNames ? '' : 'memberIds')
     ..aOM<GroupMlsChange>(4, _omitFieldNames ? '' : 'mlsInit',
         subBuilder: GroupMlsChange.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'beaconId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6358,6 +6386,16 @@ class CreateGroupRequest extends $pb.GeneratedMessage {
   void clearMlsInit() => $_clearField(4);
   @$pb.TagNumber(4)
   GroupMlsChange ensureMlsInit() => $_ensure(3);
+
+  /// The plan the group is about, "" for none: the same rule as UpdateGroupSettings.beacon_id.
+  @$pb.TagNumber(5)
+  $core.String get beaconId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set beaconId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBeaconId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBeaconId() => $_clearField(5);
 }
 
 class CreateGroupResponse extends $pb.GeneratedMessage {
@@ -7053,6 +7091,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     $core.String? description,
     $core.bool? infoAdminsOnly,
     $core.bool? muted,
+    $core.String? beaconId,
   }) {
     final result = UpdateGroupSettingsRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -7060,6 +7099,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     if (description != null) result.description = description;
     if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
     if (muted != null) result.muted = muted;
+    if (beaconId != null) result.beaconId = beaconId;
     return result;
   }
 
@@ -7082,6 +7122,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'description')
     ..aOB(4, _omitFieldNames ? '' : 'infoAdminsOnly')
     ..aOB(5, _omitFieldNames ? '' : 'muted')
+    ..aOS(6, _omitFieldNames ? '' : 'beaconId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7155,6 +7196,15 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
   $core.bool hasMuted() => $_has(4);
   @$pb.TagNumber(5)
   void clearMuted() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get beaconId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set beaconId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBeaconId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBeaconId() => $_clearField(6);
 }
 
 class UpdateGroupSettingsResponse extends $pb.GeneratedMessage {
@@ -12431,7 +12481,10 @@ class MessagingServiceApi {
 
   /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
-  /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  /// own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
+  /// who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
+  /// "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
+  /// PLAN_CHANGED. A field already at its value writes nothing. Members
   /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   /// limit: "messages_mutation_daily".
   $async.Future<UpdateGroupSettingsResponse> updateGroupSettings(

@@ -80,7 +80,7 @@ func registerBeacons(routes *routeTable, reports *apimoderation.LateBeaconLookup
 	}
 	mates, ok := svc.(planCoParticipants)
 	if !ok {
-		return nil, errors.New("beacons service does not implement RecentCoParticipants")
+		return nil, errors.New("beacons service does not implement RecentCoParticipants and InLivePlan")
 	}
 	reports.R = reporter
 	suggestions.src = mates

@@ -195,6 +195,8 @@ String groupSystemLine(
       '$actor allowed all members to edit group info',
     GroupEventKind.GROUP_EVENT_KIND_ENCRYPTION_RESET =>
       '$actor reset this group\'s encryption. New messages use new keys.',
+    GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED =>
+      '$actor changed the group\'s plan',
     _ => '',
   };
 }
@@ -249,6 +251,8 @@ String groupInboxSnippet(
       return actor == null
           ? 'Encryption reset'
           : '$actor reset the group\'s encryption';
+    case GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED:
+      return actor == null ? 'Plan changed' : '$actor changed the plan';
     case GroupEventKind.GROUP_EVENT_KIND_TEXT:
       break;
     default:

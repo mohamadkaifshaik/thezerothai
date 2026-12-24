@@ -75,6 +75,8 @@ type Deps struct {
 	Shares    ShareRecorder
 	// Suggestions wires ListMessageSuggestions (F30); without Follows that RPC is an internal error for an enabled caller.
 	Suggestions SuggestionDeps
+	// Plans says whether someone is in a plan, for the plan of a group; nil makes setting one an internal error.
+	Plans LivePlans
 	// Devices answers the welcome-device check of an mls_init (the key directory); required for a send carrying mls_init
 	// (without it such a send is an internal error), unused otherwise.
 	Devices Devices

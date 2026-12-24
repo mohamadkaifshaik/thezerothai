@@ -263,6 +263,7 @@ func registerMessaging(routes *routeTable, cfg config.Config, log *slog.Logger, 
 		Shares:    engagementMod,
 		// F30: follow-back answers from graph's batched edge lookup; plans and communities late-bound.
 		Suggestions: messaging.SuggestionDeps{Follows: graphSvc, Plans: suggestPlans, Communities: suggestCommunities},
+		Plans:       suggestPlans,
 		Devices:     keyDevices,
 		// The commit caps start fresh after a session cut (lane D PR 5): keyed by identity's cached cut, 0 extra reads.
 		SessionCuts: identitySvc,

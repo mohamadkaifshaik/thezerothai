@@ -198,6 +198,9 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkGroupPlan(ctx, uid, req.GetBeaconId()); err != nil {
+		return nil, err
+	}
 	key := req.GetIdempotencyKey()
 	gid := GroupID(uid, key)
 	var mls *groupMLS
@@ -238,7 +241,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 		}
 		all := append([]string{uid}, members...)
 		*g = GroupDoc{Name: name, Members: all, Admins: []string{uid}, JoinedAt: map[string]time.Time{}, Unread: map[string]int64{},
-			CreatedBy: uid, CreatedAt: now}
+			CreatedBy: uid, CreatedAt: now, BeaconID: req.GetBeaconId()}
 		for _, m := range all {
 			g.JoinedAt[m] = now
 			g.Unread[m] = 0

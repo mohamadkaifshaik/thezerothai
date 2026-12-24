@@ -52,6 +52,7 @@ const (
 	groupEvInfoLocked   = "info_locked"
 	groupEvInfoUnlocked = "info_unlocked"
 	groupEvReset        = "enc_reset"
+	groupEvPlan         = "plan"
 )
 
 // Operation names of the group key digests (keyDigest).
@@ -100,7 +101,9 @@ type GroupDoc struct {
 	Rejoin map[string][]string `firestore:"rejoin,omitempty"`
 	// Settings (UpdateGroupSettings): the description, whether only admins may change the name and description, and
 	// the members who muted the group (no push for them; leaving drops the entry).
-	Description    string   `firestore:"description,omitempty"`
+	Description string `firestore:"description,omitempty"`
+	// BeaconID is the plan the group is about (groups_plan.go), an id that is never followed here.
+	BeaconID       string   `firestore:"beaconId,omitempty"`
 	InfoAdminsOnly bool     `firestore:"infoAdminsOnly,omitempty"`
 	Muted          []string `firestore:"muted,omitempty"`
 	// Each member's own settings (UpdateChatSettings, chat_settings.go), dropped when they leave. MutedUntil is a mute with

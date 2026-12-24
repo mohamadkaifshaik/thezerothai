@@ -435,3 +435,28 @@ func TestGroupReadPositions_Integration(t *testing.T) {
 		t.Fatalf("%d read documents, want 1", len(docs))
 	}
 }
+
+// The plan of a group is stored with it, read by its members and taken off again.
+func TestGroupPlan_Firestore(t *testing.T) {
+	e, svc := groupIT(t)
+	svc.flags = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On}, flags.Spec{Name: beaconsFlagName, Mode: flags.On})
+	svc.d.Plans = &fakeLivePlans{in: map[string]bool{alice + "|" + gPlan: true}}
+	ctx := verifiedCtx()
+	created, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Doubles", MemberIds: []string{bob}, BeaconId: gPlan})
+	if err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	gid := created.GetGroup().GetId()
+	list, err := svc.ListGroups(context.Background(), bob, &messagingv1.ListGroupsRequest{})
+	if err != nil || len(list.GetGroups()) != 1 || list.GetGroups()[0].GetBeaconId() != gPlan || len(list.GetGroups()[0].GetFaces()) != 1 {
+		t.Fatalf("bob's list = %+v, %v", list.GetGroups(), err)
+	}
+	e.tick(time.Second)
+	if _, err := svc.UpdateGroupSettings(ctx, bob, planReq(gid, "")); err != nil {
+		t.Fatalf("take off: %v", err)
+	}
+	g, _, err := e.repo.GetGroup(context.Background(), gid)
+	if err != nil || g.BeaconID != "" || g.Last.Event != groupEvPlan {
+		t.Errorf("stored = %q %q, %v", g.BeaconID, g.Last.Event, err)
+	}
+}

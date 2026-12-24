@@ -840,7 +840,10 @@ service MessagingService {
   rpc ResetGroupEncryption(ResetGroupEncryptionRequest) returns (ResetGroupEncryptionResponse);
   // Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
   // "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
-  // own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  // own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
+  // who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
+  // "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
+  // PLAN_CHANGED. A field already at its value writes nothing. Members
   // only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   // limit: "messages_mutation_daily".
   rpc UpdateGroupSettings(UpdateGroupSettingsRequest) returns (UpdateGroupSettingsResponse);
@@ -1680,6 +1683,8 @@ enum GroupEventKind {
   GROUP_EVENT_KIND_INFO_UNLOCKED = 11;
   // An admin reset the group's encryption (ResetGroupEncryption): messages after this line use new keys.
   GROUP_EVENT_KIND_ENCRYPTION_RESET = 12;
+  // The group's plan was chosen, changed or taken off (Group.beacon_id says which it is now).
+  GROUP_EVENT_KIND_PLAN_CHANGED = 13;
 }
 
 enum GroupEncryption {
@@ -1752,6 +1757,14 @@ message Group {
   // The caller muted the group: its messages arrive without a push; the unread count still grows.
   bool caller_muted = 19;
   ChatSettings settings = 20;
+  // The plan this group is about, "" for none. Like the name it is stored by the server (not end-to-end encrypted) and
+  // only members ever receive it. It is an id and nothing more: a client loads the plan as its own reader (beacons.v1
+  // GetBeacon), so a member who may not see the plan does not see it here either, and a plan that is over or deleted
+  // simply no longer loads.
+  string beacon_id = 21;
+  // ListGroups only: up to 2 other members in join order, for the group's picture (live profiles, 60 s). A member who
+  // deleted the account is left out.
+  repeated dzeroth.common.v1.AuthorSnapshot faces = 22;
 }
 
 message GroupMessage {
@@ -1801,6 +1814,8 @@ message CreateGroupRequest {
   // (CANNOT_MESSAGE otherwise). The MLS group id the client uses is the group id (GroupID: the first 32 hex characters
   // of SHA-256(caller uid || "|CreateGroup|" || idempotency_key)).
   GroupMlsChange mls_init = 4;
+  // The plan the group is about, "" for none: the same rule as UpdateGroupSettings.beacon_id.
+  string beacon_id = 5;
 }
 
 message CreateGroupResponse {
@@ -1863,6 +1878,7 @@ message UpdateGroupSettingsRequest {
   optional string description = 3;
   optional bool info_admins_only = 4;
   optional bool muted = 5;
+  optional string beacon_id = 6;
 }
 
 message UpdateGroupSettingsResponse {
