@@ -150,8 +150,11 @@ RouteBase shellRoute({
         ),
         GoRoute(
           path: AppRouter.planNewPath,
-          builder: (context, state) =>
-              const AuthGate(child: CreateBeaconScreen()),
+          builder: (context, state) => AuthGate(
+            child: CreateBeaconScreen(
+              communityId: state.uri.queryParameters['community'],
+            ),
+          ),
         ),
         GoRoute(
           path: AppRouter.plansMinePath,

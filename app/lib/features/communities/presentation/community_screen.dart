@@ -65,9 +65,20 @@ import 'widgets/community_private_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/session/user_ids.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
+import '../../beacons/presentation/bloc/community_plans_cubit.dart';
+import '../../beacons/presentation/widgets/cards/beacon_row.dart';
+import 'widgets/community_plans.dart';
 
-/// `/communities/:id`: the navy hero (the List page's design), then Posts
-/// and About tabs.
+/// The tabs of the page.
+enum _Section { posts, plans, about }
+
+/// `/communities/:id`: the navy hero (the List page's design), then Posts,
+/// Plans and About tabs.
 ///
 /// - The hero scrolls with the page; the Posts / About bar (Home's tab bar)
 ///   pins at the top. On a phone Back and the options menu ride on the hero;
@@ -79,6 +90,8 @@ import '../../../core/session/user_ids.dart';
 ///   refreshes, "new posts" pill, `removed_ids`); no polling. About shows the
 ///   description, the numbered rules and the moderators from the one
 ///   `GetCommunity` of the open.
+/// - Plans is for members, with `beacons` on: the server lists a community's
+///   plans to them only. The next one also stands on top of Posts.
 /// - Join and Leave are optimistic with a rollback snackbar; Pin / Unpin is
 ///   one `SetHomeTabs`.
 /// - NOT_FOUND from either RPC replaces the screen with "This Community is
@@ -212,8 +225,41 @@ class _CommunityScreenState extends State<CommunityScreen> {
     unawaited(_timeline.refresh());
   }
 
-  /// 0 = Posts, 1 = About (ephemeral UI state).
-  int _tab = 0;
+  _Section _section = _Section.posts;
+
+  /// The community's plans; null until the viewer is known to be a member
+  /// and while plans are off.
+  CommunityPlansCubit? _plans;
+
+  /// Starts or drops [_plans] as the viewer joins and leaves.
+  void _checkPlans() {
+    final wanted =
+        (_detail.state.community?.role.isMember ?? false) &&
+        featureEnabledSnapshot(context, kFeatureBeacons);
+    if (wanted == (_plans != null)) return;
+    final repository = context.read<BeaconsRepository?>();
+    if (wanted && repository == null) return;
+    setState(() {
+      unawaited(_plans?.close());
+      _plans = wanted
+          ? (CommunityPlansCubit(repository!, widget.communityId)..load())
+          : null;
+      if (!wanted && _section == _Section.plans) _section = _Section.posts;
+    });
+  }
+
+  /// Opens a page of a plan and reads the plans again: it may have changed.
+  Future<void> _openPlans(String path) async {
+    await context.push(path);
+    if (mounted) unawaited(_plans?.load());
+  }
+
+  void _newPlan() => unawaited(
+    _openPlans(AppRouter.communityPlanNewPath(widget.communityId)),
+  );
+
+  void _openPlan(beacons.BeaconView view) =>
+      unawaited(_openPlans(AppRouter.planPath(view.beacon.beaconId)));
 
   @override
   void initState() {
@@ -236,6 +282,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override
   void dispose() {
     _sideColumn.dispose();
+    unawaited(_plans?.close());
     unawaited(_pinsSub?.cancel());
     _moderation.close();
     _timeline.close();
@@ -406,6 +453,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (error != null && mounted) showAppSnack(context, communitiesErrorMessage(error));
   }
 
+  Widget _withPlans(
+    BuildContext context,
+    Widget Function(BuildContext context, CommunityPlansState?) builder,
+  ) =>
+      switch (_plans) {
+        final cubit? => BlocBuilder<CommunityPlansCubit, CommunityPlansState>(
+          bloc: cubit,
+          builder: builder,
+        ),
+        null => builder(context, null),
+      };
+
   /// The desktop Community mock's Rules and Moderators boxes, in the shell's
   /// side column.
   final _sideColumn = ShellSideColumnLease();
@@ -440,6 +499,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 before.refreshing != after.refreshing,
             listener: (context, _) => _checkReplyStamps(),
           ),
+          BlocListener<CommunityDetailCubit, CommunityDetailState>(
+            listenWhen: (before, after) =>
+                before.community?.viewerRole != after.community?.viewerRole,
+            listener: (context, _) => _checkPlans(),
+          ),
           // A private community's feed was refused until the viewer became
           // a member (an approval seen on a refresh): read it again.
           BlocListener<CommunityDetailCubit, CommunityDetailState>(
@@ -457,7 +521,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             listener: (context, _) => _checkReplyStamps(),
           ),
         ],
-        // The phone's floating button posts into this community.
+        // The phone's floating button posts into this community, or makes a
+        // plan for it on the Plans tab.
         child: Builder(
           builder: (context) {
             final postsEnabled = isFeatureEnabled(context, kFeaturePosts);
@@ -478,7 +543,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 name: state.community?.name ?? 'this Community',
               ),
               builder: (context, fab) => ShellFab(
-            action: fab.canCompose
+            action: _section == _Section.plans
+                ? ShellFabAction(
+                    tooltip: 'New plan',
+                    icon: Icons.add,
+                    dzIcon: DzIcons.planAdd,
+                    dzIconSize: 26,
+                    onPressed: _newPlan,
+                  )
+                : fab.canCompose
                 ? ShellFabAction(
                     tooltip: 'Post in ${fab.name}',
                     icon: Icons.edit_outlined,
@@ -491,7 +564,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 // behind it and ends with the bar's inset.
                 bottom: false,
                 child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
-                  builder: (context, state) {
+                  builder: (context, state) => _withPlans(context, (context, plans) {
                     if (state.status == CommunityDetailStatus.unavailable) {
                       return SafeArea(
                         bottom: false,
@@ -685,6 +758,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                           )
                         : null;
                     const tabStyle = AppTabBarStyle.zExplore;
+                    final sections = [
+                      _Section.posts,
+                      if (plans != null) _Section.plans,
+                      _Section.about,
+                    ];
                     final headerSlivers = <Widget>[
                       if (wide)
                         SliverToBoxAdapter(
@@ -730,18 +808,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         child: AppTabBar(
                           autoWidth: true,
                           style: tabStyle,
-                          tabs: const [
-                            AppTab(label: 'Posts'),
-                            AppTab(label: 'About'),
+                          tabs: [
+                            for (final section in sections)
+                              AppTab(
+                                label: switch (section) {
+                                  _Section.posts => 'Posts',
+                                  _Section.plans => switch (plans?.count) {
+                                    final count? => 'Plans, $count',
+                                    null => 'Plans',
+                                  },
+                                  _Section.about => 'About',
+                                },
+                              ),
                           ],
-                          selectedIndex: _tab,
+                          selectedIndex: sections.indexOf(_section),
                           semanticLabel: 'Community sections',
-                          onChanged: (i) => setState(() => _tab = i),
+                          onChanged: (i) =>
+                              setState(() => _section = sections[i]),
                         ),
                       ),
                     ];
                     final Widget page;
-                    if (_tab == 1) {
+                    if (_section != _Section.posts) {
+                      final onPlans = _section == _Section.plans && plans != null;
                       page = AppMainColumn(
                         // On the tablet layout the scroll view spans the pane,
                         // as on the Posts tab (`TimelineFeedView`): a drag, a
@@ -767,16 +856,39 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                     ),
                                   );
                             return RefreshIndicator(
-                              onRefresh: _refreshAbout,
-                              child: CustomScrollView(
+                              onRefresh: onPlans
+                                  ? () async => _plans?.load()
+                                  : _refreshAbout,
+                              child: ScrollPrefetchListener(
+                                enabled:
+                                    onPlans &&
+                                    plans.hasMore &&
+                                    !plans.loadingMore,
+                                onPrefetch: () =>
+                                    unawaited(_plans?.loadMore()),
+                                child: CustomScrollView(
                                 slivers: [
                                   for (final sliver in [
                                     ...headerSlivers,
-                                    ...communityAboutSlivers(context, state),
+                                    if (onPlans)
+                                      ...communityPlansSlivers(
+                                        state: plans,
+                                        communityName:
+                                            community?.name ?? 'this community',
+                                        onOpen: _openPlan,
+                                        onRetry: () =>
+                                            unawaited(_plans?.load()),
+                                        onLoadMore: () =>
+                                            unawaited(_plans?.loadMore()),
+                                        onNewPlan: _newPlan,
+                                      )
+                                    else
+                                      ...communityAboutSlivers(context, state),
                                   ])
                                     centred(sliver),
                                   const ShellBottomInsetSliver(),
                                 ],
+                              ),
                               ),
                             );
                           },
@@ -841,6 +953,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         unavailableView: const CommunityUnavailableView(),
                         headerSlivers: [
                           ...headerSlivers,
+                          if (plans?.views.firstOrNull case final next?)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: BeaconRow(
+                                  view: next,
+                                  scope: community?.name,
+                                  onTap: () => _openPlan(next),
+                                  onJoined: () => unawaited(_plans?.load()),
+                                ),
+                              ),
+                            ),
                           if (_pinned.isNotEmpty)
                             SliverToBoxAdapter(
                               child: CommunityPinnedSection(
@@ -866,7 +990,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       );
                     }
                     return page;
-                  },
+                  }),
                 ),
               ),
             ),
