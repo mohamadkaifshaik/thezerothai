@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -167,7 +168,8 @@ void main() {
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
       expect(find.text('Create a List'), findsOneWidget);
-      expectMinTarget(tester, find.byType(Switch));
+      // The row carries the tap, its switch is only a picture.
+      expectMinTarget(tester, find.byType(SettingsRow));
 
       // A software keyboard of 300 dp: the sheet scrolls, nothing overflows.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
