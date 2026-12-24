@@ -161,7 +161,7 @@ class _Loading extends StatelessWidget {
         children: [
           for (var i = 0; i < 3; i++)
             const SizedBox(
-              width: SmallPlanCard.width,
+              width: SmallPlanCard.defaultWidth,
               height: 170,
               child: AppSkeletonBlock(radius: AppRadius.card),
             ),

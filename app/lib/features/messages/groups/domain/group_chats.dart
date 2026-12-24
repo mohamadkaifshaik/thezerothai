@@ -1881,6 +1881,7 @@ class GroupChats {
     String? description,
     bool? infoAdminsOnly,
     bool? muted,
+    String? beaconId,
   }) async {
     final request = pb.UpdateGroupSettingsRequest(
       idempotencyKey: await _newKey(),
@@ -1889,6 +1890,7 @@ class GroupChats {
     if (description != null) request.description = description;
     if (infoAdminsOnly != null) request.infoAdminsOnly = infoAdminsOnly;
     if (muted != null) request.muted = muted;
+    if (beaconId != null) request.beaconId = beaconId;
     return _repo.updateSettings(request);
   }
 

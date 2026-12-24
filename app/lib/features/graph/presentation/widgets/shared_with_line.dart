@@ -71,9 +71,12 @@ class _SharedWithLineState extends State<SharedWithLine> {
 
 /// What says what the viewer shares with people, for a page that owns it; null
 /// with `graph` off.
-CommonGroundCubit? commonGroundOf(BuildContext context) {
+CommonGroundCubit? commonGroundOf(
+  BuildContext context, {
+  bool hosting = false,
+}) {
   final repository = context.read<GraphRepository?>();
   return repository != null && graphEnabledSnapshot(context)
-      ? CommonGroundCubit(repository)
+      ? CommonGroundCubit(repository, hosting: hosting)
       : null;
 }

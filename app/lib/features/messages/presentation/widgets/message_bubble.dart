@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -17,6 +18,10 @@ import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guar
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../../../core/network/app_exception.dart';
+import '../../../beacons/presentation/widgets/cards/plan_view_builder.dart'
+    show plansOn;
+import '../../domain/plan_link.dart';
+import 'plan_message_card.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_replies.dart' show kReplyLabel;
 import '../../domain/message_controls.dart';
@@ -439,9 +444,25 @@ class MessageBubble extends StatelessWidget {
     final own = data.own;
     final tombstone = data.tombstone;
     final shared = data.shared;
+    // A link to a plan shows the plan. Not where links are off (a request from
+    // someone you don't know): nothing is asked for on their word.
+    final link =
+        tombstone ||
+            data.hasCard ||
+            this.attachment != null ||
+            !linksEnabled ||
+            !plansOn(context)
+        ? null
+        : planLinkIn(
+            data.text,
+            origin: ShareLinksScope.maybeOf(context)?.origin,
+          );
+    final attachment = link == null
+        ? this.attachment
+        : planAttachment(context, link.beaconId);
     // With a card the bubble's text is the caption: empty when the sender
     // typed none and the text is the post's link (hidden behind the card).
-    final text = data.text;
+    final text = link?.words ?? data.text;
     final at = data.at;
     final spoken = at == null ? '' : formatRelativeTimeSpoken(at, now);
     final clock = at == null
@@ -457,7 +478,7 @@ class MessageBubble extends StatelessWidget {
           ].join(', ')
         : attachment != null && !tombstone
         ? [
-            '${own ? 'You' : peerName} sent ${attachment!.said}',
+            '${own ? 'You' : peerName} sent ${attachment.said}',
             if (text.isNotEmpty) text,
             if (!own && spoken.isNotEmpty) spoken,
           ].join(', ')
@@ -641,7 +662,7 @@ class MessageBubble extends StatelessWidget {
                         ?openPost,
                     if (!tombstone && attachment?.onAction != null)
                       CustomSemanticsAction(label: attachment!.actionLabel):
-                          attachment!.onAction!,
+                          attachment.onAction!,
                     const CustomSemanticsAction(label: kReplyLabel): ?onReply,
                     if (report != null)
                       const CustomSemanticsAction(
@@ -813,7 +834,7 @@ Widget _withHeader(
           padding: const EdgeInsets.only(bottom: 2),
           child: Text(
             senderLabel,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
               color: accent,

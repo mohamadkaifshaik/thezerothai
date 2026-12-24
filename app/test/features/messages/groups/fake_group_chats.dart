@@ -378,13 +378,16 @@ class FakeGroupChats implements GroupChats {
     String? description,
     bool? infoAdminsOnly,
     bool? muted,
+    String? beaconId,
   }) => _do('settings${description == null ? '' : ' description=$description'}'
       '${infoAdminsOnly == null ? '' : ' adminsOnly=$infoAdminsOnly'}'
-      '${muted == null ? '' : ' muted=$muted'}', () {
+      '${muted == null ? '' : ' muted=$muted'}'
+      '${beaconId == null ? '' : ' plan=$beaconId'}', () {
     final g = group.deepCopy();
     if (description != null) g.description = description;
     if (infoAdminsOnly != null) g.infoAdminsOnly = infoAdminsOnly;
     if (muted != null) g.callerMuted = muted;
+    if (beaconId != null) g.beaconId = beaconId;
     thread = thread?.withGroup(g);
     return g;
   });

@@ -55,7 +55,6 @@ import '../../presentation/thread/thread_title.dart';
 import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
-import '../../presentation/widgets/inbox_chat_row.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
 import '../../presentation/widgets/message_reactions.dart';
@@ -68,6 +67,8 @@ import '../groups_feature_flag.dart' show kFeatureGroupsReset;
 import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_feed_items.dart';
+import 'group_picture.dart';
+import 'group_plan.dart';
 import 'group_sender_colors.dart';
 import 'group_side_boxes.dart';
 
@@ -95,10 +96,14 @@ class GroupThreadScreen extends StatefulWidget {
     required this.onBack,
     this.now = DateTime.now,
     this.goTo,
+    this.onSearch,
   });
 
   final String ownUserId;
   final VoidCallback onOpenInfo;
+
+  /// Searches this group's messages; null leaves the button out.
+  final VoidCallback? onSearch;
   final VoidCallback onBack;
   final DateTime Function() now;
 
@@ -617,10 +622,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                     find: _selected,
                     header: _GroupHeader(
                       thread: thread,
+                      ownUserId: widget.ownUserId,
                       onBack: widget.onBack,
                       onOpenInfo: widget.onOpenInfo,
+                      onSearch: widget.onSearch,
                     ),
                   ),
+                  if (thread != null)
+                    GroupPlanStrip(beaconId: thread.group.beaconId),
                   Expanded(
                     child: Builder(
                       builder: (context) {
@@ -1102,40 +1111,50 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     required this.thread,
+    required this.ownUserId,
     required this.onBack,
     required this.onOpenInfo,
+    required this.onSearch,
   });
 
   final GroupThread? thread;
+  final String ownUserId;
   final VoidCallback onBack;
   final VoidCallback onOpenInfo;
+
+  /// Null: its messages cannot be searched.
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
     final thread = this.thread;
     if (thread == null) return AppBackHeader(title: 'Group', onBack: onBack);
     final group = thread.group;
-    final members =
-        '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'}';
+    final people = groupPeople(group.memberCount);
     return AppBackHeader(
       title: group.name,
       onBack: onBack,
       verticalPadding: thread.encrypted ? 5.5 : AppSpacing.sm,
       titleContent: ThreadTitle(
         name: group.name,
-        avatarUrl: '',
-        avatarTint: InboxChatRow.avatarTint(context, group.name),
-        line: thread.encrypted ? '$members · encrypted' : members,
+        picture: GroupPicture(group: group, ownUserId: ownUserId, size: 40),
+        line: thread.encrypted ? '$people, encrypted' : people,
         encrypted: thread.encrypted,
         semanticLabel: [
           group.name,
-          members,
+          people,
           if (thread.encrypted) 'End-to-end encrypted',
           kGroupInfoTitle,
         ].join(', '),
         onTap: onOpenInfo,
       ),
       actions: [
+        if (onSearch != null && thread.encrypted && thread.joined)
+          AppIconButton(
+            icon: Icons.search,
+            tooltip: kGroupSearchTooltip,
+            onPressed: onSearch,
+          ),
         AppIconButton(
           icon: Icons.info_outline,
           tooltip: kGroupInfoTitle,

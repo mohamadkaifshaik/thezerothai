@@ -66,8 +66,8 @@ class GroupSideBoxes extends StatelessWidget {
                 ],
                 Expanded(
                   child: Text(
-                    '${group.memberCount} members'
-                    '${encrypted ? ' · encrypted' : ''}',
+                    '${groupPeople(group.memberCount)}'
+                    '${encrypted ? ', encrypted' : ''}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

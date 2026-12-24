@@ -1,6 +1,8 @@
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -8,9 +10,13 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../features/messages/groups/fake_group_chats.dart';
+import '../support/fakes/fake_beacons_server.dart';
+import '../support/fixtures/beacons_fixtures.dart';
 import '../support/fixtures/messages_tablet_fixtures.dart';
+import '../support/fixtures/messaging_fixtures.dart' show msg;
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/helpers/ui_tooltip_finder.dart';
@@ -149,6 +155,58 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'sh');
     await tester.pumpAndSettle();
   }, looks: const [kPhoneLight, kTabletLight]);
+  // A plan shared in a chat, on both sides.
+  pictureScreen('chat_plan', (tester, look) async {
+    final day = DateTime.utc(2024, 3, 5, 9);
+    final server = tabletServer(now: day);
+    final chat = server.conversations[inboxId(0)]!
+      ..peer = common.AuthorSnapshot(
+        userId: 'u-priya',
+        handle: 'priya',
+        displayName: 'Priya Suresh',
+      );
+    const link = 'https://dzeroth.com/plans/$kBeaconIdA';
+    server.messages[chat.id] = [
+      for (final (i, (text, own)) in const [
+        ('One spot left, telling Tara now', false),
+        (link, true),
+        ('Yes! See you at the court at 7', true),
+        ('Are we still on for this? $link', false),
+      ].indexed)
+        msg(i + 1, conversationId: chat.id, text: text, fromSelf: own)
+          ..createdAt = Timestamp.fromDateTime(
+            day.subtract(Duration(minutes: 20 * i)),
+          ),
+    ];
+    final rig = MessagingFlowRig(
+      server: server,
+      flags: {...kMessagesTabletFlags, 'beacons'},
+    );
+    await rig.pump(
+      tester,
+      location: AppRouter.messagePath(chat.id),
+      hoisted: true,
+      size: Size(look.width, look.height),
+      brightness: look.brightness,
+      textScale: look.textScale,
+      textDirection: look.direction,
+      extraProviders: [
+        RepositoryProvider<BeaconsRepository>.value(
+          value: FakeBeaconsServer()
+            ..public.add(
+              beaconView(
+                title: 'Doubles, all levels',
+                activity: BeaconActivity.BEACON_ACTIVITY_SPORTS,
+                startAt: DateTime(2099, 12, 26, 7),
+                accepted: 2,
+              ),
+            ),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
+
   pictureScreen(
     'message_requests',
     open,
@@ -166,6 +224,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Say hello to Ananya Rao'), findsOneWidget);
+    expect(find.text('How do you like Quiet Readers?'), findsOneWidget);
   });
 
   // Who a new message can go to, and a group as it forms.

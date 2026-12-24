@@ -256,4 +256,27 @@ void main() {
     expect(list.isClosed, isTrue);
     expect(mine.isClosed, isTrue);
   });
+
+  test('view: one read a minute per plan, a refusal kept as long, forgotten '
+      'with the account', () async {
+    final server = FakeBeaconsServer()
+      ..public.add(
+        beaconView(startAt: DateTime.now().add(const Duration(days: 1))),
+      );
+    final plans = PlansSession(repository: server);
+    addTearDown(plans.dispose);
+    int asked() => server.calls.where((c) => c == 'get').length;
+    final first = await plans.view(kBeaconIdA);
+    expect(await plans.view(kBeaconIdA), same(first));
+    expect(asked(), 1);
+    await expectLater(plans.view('999'), throwsA(anything));
+    await expectLater(plans.view('999'), throwsA(anything));
+    expect(asked(), 2);
+    plans.reset();
+    await plans.view(kBeaconIdA);
+    expect(asked(), 3);
+    plans.refreshAfterWrite();
+    await plans.view(kBeaconIdA);
+    expect(asked(), 4);
+  });
 }

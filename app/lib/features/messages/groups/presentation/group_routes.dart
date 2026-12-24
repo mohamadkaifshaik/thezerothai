@@ -196,6 +196,11 @@ class _GroupPageState extends State<_GroupPage> {
     if (mounted && found != null) _goTo.value = found;
   }
 
+  Future<void> _searchHere() async {
+    final found = await searchGroupMessages(context, widget.groupId);
+    if (mounted && found != null) _goTo.value = found;
+  }
+
   void _found(String messageId) => context.canPop()
       ? context.pop(messageId)
       : context.go(
@@ -218,6 +223,7 @@ class _GroupPageState extends State<_GroupPage> {
       );
     }
     final ownUserId = _ownUserId(context);
+    final canSearch = isFeatureEnabled(context, kFeatureMessageSearch);
     return BlocProvider(
       create: (context) => GroupThreadCubit(
         context.read<GroupChats>(),
@@ -235,20 +241,17 @@ class _GroupPageState extends State<_GroupPage> {
             ? GroupInfoScreen(
                 ownUserId: ownUserId,
                 pickPeople: peoplePickerOver(_following(context)),
+                pickPlan: isFeatureEnabled(context, kFeatureBeacons)
+                    ? pickGroupPlan
+                    : null,
                 onBack: () => _backTo(context, AppRouter.groupPath(groupId)),
                 onLeft: () => context.go(AppRouter.messagesPath),
-                onFound:
-                    context.select(
-                      (OnboardingBloc b) => b.state.enabledFeatures.contains(
-                        kFeatureMessageSearch,
-                      ),
-                    )
-                    ? _found
-                    : null,
+                onFound: canSearch ? _found : null,
               )
             : GroupThreadScreen(
                 ownUserId: ownUserId,
                 goTo: _goTo,
+                onSearch: canSearch ? () => unawaited(_searchHere()) : null,
                 onOpenInfo: () => unawaited(_openInfo()),
                 onBack: () => _backTo(context, AppRouter.messagesPath),
               ),

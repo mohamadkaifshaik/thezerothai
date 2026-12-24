@@ -41,6 +41,9 @@ const Map<String, String> _allowlist = {
       'a plan far ahead, so its card names the whole date',
   'looks/messages_look_test.dart':
       'the rows show the whole date, years from any real day',
+  'looks/group_look_test.dart':
+      'the chat is given its own clock; its plan starts in 2099 and only its '
+      'day and time are printed',
   'looks/notifications_look_test.dart':
       'the page is given its own clock, so days, ages and the times of the '
       'plans are fixed too',
