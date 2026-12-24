@@ -1,8 +1,19 @@
+function newClientId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    return window.crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 const state = {
   data: null,
   accounts: [],
   attachedMedia: [], // [{mediaId, filename}]
   coverMedia: null,  // {mediaId, filename}
+  postClientId: newClientId(),
+  articleClientId: newClientId(),
+  postInFlight: false,
+  articleInFlight: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -523,15 +534,22 @@ $("btnUploadPostMedia").addEventListener("click", async () => {
 });
 
 $("btnPublishPost").addEventListener("click", async () => {
+  if (state.postInFlight) return;
   const accountKey = $("postAccountSelect").value;
   if (!accountKey) return showToast("Select a persona first", true);
   const postType = $("postTypeSelect").value;
   const sched = $("postScheduleAt").value;
+  const btn = $("btnPublishPost");
+  const origLabel = btn.textContent;
+  state.postInFlight = true;
+  btn.disabled = true;
+  btn.textContent = "Publishing…";
   try {
     const res = await api("/api/compose/post", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        clientId: state.postClientId,
         accountKey,
         communityKey: $("postCommunitySelect").value,
         postType,
@@ -544,6 +562,8 @@ $("btnPublishPost").addEventListener("click", async () => {
         mode: sched ? "auto_schedule" : "now",
       }),
     });
+    // Rotate clientId only after success so manual retries after a network failure reuse the same ID.
+    state.postClientId = newClientId();
     $("postText").value = "";
     $("postCharCount").textContent = "(0 / 280)";
     state.attachedMedia = [];
@@ -552,6 +572,10 @@ $("btnPublishPost").addEventListener("click", async () => {
     showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
   } catch (e) {
     showToast(e.message, true);
+  } finally {
+    state.postInFlight = false;
+    btn.disabled = false;
+    btn.textContent = origLabel;
   }
 });
 
@@ -596,14 +620,21 @@ $("artInlineImgInput").addEventListener("change", async (ev) => {
 });
 
 $("btnPublishArticle").addEventListener("click", async () => {
+  if (state.articleInFlight) return;
   const accountKey = $("artAccountSelect").value;
   if (!accountKey) return showToast("Select author persona first", true);
   const sched = $("artScheduleAt").value;
+  const btn = $("btnPublishArticle");
+  const origLabel = btn.textContent;
+  state.articleInFlight = true;
+  btn.disabled = true;
+  btn.textContent = "Publishing…";
   try {
     const res = await api("/api/compose/article", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        clientId: state.articleClientId,
         accountKey,
         title: $("artTitle").value.trim(),
         coverMediaId: state.coverMedia?.mediaId || "",
@@ -612,6 +643,8 @@ $("btnPublishArticle").addEventListener("click", async () => {
         scheduledAt: sched ? new Date(sched).toISOString() : "",
       }),
     });
+    // Rotate clientId only after success so manual retries after a network failure reuse the same ID.
+    state.articleClientId = newClientId();
     $("artTitle").value = "";
     $("artBody").value = "";
     $("artCaption").value = "";
@@ -621,6 +654,10 @@ $("btnPublishArticle").addEventListener("click", async () => {
     showToast(`Article ${res.status}: ${res.articleId || res.message}`);
   } catch (e) {
     showToast(e.message, true);
+  } finally {
+    state.articleInFlight = false;
+    btn.disabled = false;
+    btn.textContent = origLabel;
   }
 });
 

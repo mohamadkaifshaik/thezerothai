@@ -90,11 +90,11 @@ func (q *DripQueue) Enqueue(item QueueItem) (QueueItem, error) {
 	if item.ID == "" {
 		item.ID = fmt.Sprintf("q_%d", time.Now().UnixNano())
 	}
-	// Deduplicate by (env, kind, sourceRowID) if already pending/done.
+	// Deduplicate by (env, kind, sourceRowID) if already pending/running/done.
 	if item.SourceRowID != "" {
 		for _, existing := range q.data.Items {
 			if existing.Env == item.Env && existing.Kind == item.Kind && existing.SourceRowID == item.SourceRowID &&
-				(existing.Status == "pending" || existing.Status == "done") {
+				(existing.Status == "pending" || existing.Status == "running" || existing.Status == "done") {
 				return existing, nil
 			}
 		}

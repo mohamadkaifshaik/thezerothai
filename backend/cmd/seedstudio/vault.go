@@ -61,13 +61,14 @@ func OpenVault(dir string) (*Vault, error) {
 	v := &Vault{
 		path: filepath.Join(dir, "vault.json"),
 		data: VaultFile{
-			ActiveEnv:   EnvEmulator,
-			Profiles:    DefaultProfiles(),
-			Accounts:    map[EnvName]map[string]VaultAccount{},
-			Communities: map[EnvName]map[string]string{},
-			Lists:       map[EnvName]map[string]string{},
-			Posts:       map[EnvName]map[string]string{},
-			Articles:    map[EnvName]map[string]string{},
+			ActiveEnv:      EnvEmulator,
+			Profiles:       DefaultProfiles(),
+			Accounts:       map[EnvName]map[string]VaultAccount{},
+			Communities:    map[EnvName]map[string]string{},
+			Lists:          map[EnvName]map[string]string{},
+			Posts:          map[EnvName]map[string]string{},
+			ScheduledPosts: map[EnvName]map[string]string{},
+			Articles:       map[EnvName]map[string]string{},
 		},
 	}
 	raw, err := os.ReadFile(v.path)
@@ -111,6 +112,9 @@ func (v *Vault) ensureMapsLocked() {
 	}
 	if v.data.Posts == nil {
 		v.data.Posts = map[EnvName]map[string]string{}
+	}
+	if v.data.ScheduledPosts == nil {
+		v.data.ScheduledPosts = map[EnvName]map[string]string{}
 	}
 	if v.data.Articles == nil {
 		v.data.Articles = map[EnvName]map[string]string{}
@@ -226,6 +230,7 @@ func (v *Vault) ResetEnv(env EnvName) error {
 	delete(v.data.Communities, env)
 	delete(v.data.Lists, env)
 	delete(v.data.Posts, env)
+	delete(v.data.ScheduledPosts, env)
 	delete(v.data.Articles, env)
 	return v.saveLocked()
 }
@@ -315,6 +320,22 @@ func (v *Vault) GetPostID(env EnvName, rowID string) string {
 	return v.data.Posts[env][rowID]
 }
 
+func (v *Vault) SetScheduledPostID(env EnvName, rowID, scheduledID string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.data.ScheduledPosts[env] == nil {
+		v.data.ScheduledPosts[env] = map[string]string{}
+	}
+	v.data.ScheduledPosts[env][rowID] = scheduledID
+	return v.saveLocked()
+}
+
+func (v *Vault) GetScheduledPostID(env EnvName, rowID string) string {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.data.ScheduledPosts[env][rowID]
+}
+
 func (v *Vault) SetArticleID(env EnvName, rowID, articleID string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -323,6 +344,12 @@ func (v *Vault) SetArticleID(env EnvName, rowID, articleID string) error {
 	}
 	v.data.Articles[env][rowID] = articleID
 	return v.saveLocked()
+}
+
+func (v *Vault) GetArticleID(env EnvName, rowID string) string {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.data.Articles[env][rowID]
 }
 
 func (v *Vault) Stats(env EnvName) map[string]int {
@@ -339,12 +366,13 @@ func (v *Vault) Stats(env EnvName) map[string]int {
 		}
 	}
 	return map[string]int{
-		"accounts":    provisioned,
-		"paused":      paused,
-		"communities": len(v.data.Communities[env]),
-		"lists":       len(v.data.Lists[env]),
-		"posts":       len(v.data.Posts[env]),
-		"articles":    len(v.data.Articles[env]),
+		"accounts":       provisioned,
+		"paused":         paused,
+		"communities":    len(v.data.Communities[env]),
+		"lists":          len(v.data.Lists[env]),
+		"posts":          len(v.data.Posts[env]),
+		"scheduledPosts": len(v.data.ScheduledPosts[env]),
+		"articles":       len(v.data.Articles[env]),
 	}
 }
 

@@ -151,9 +151,29 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	if opts.Posts {
 		for i := range wb.Posts {
 			p := &wb.Posts[i]
-			if p.Status == "published" || p.Status == "scheduled" || p.Status == "queued" {
-				logEvt(sheetPosts, p.RowID, "skipped", "already "+p.Status)
+			if p.Status == "published" || p.Status == "already published" || p.Status == "scheduled" || p.Status == "already scheduled" || p.Status == "queued" {
+				logEvt(sheetPosts, p.RowID, "skipped", "already "+strings.TrimPrefix(p.Status, "already "))
 				continue
+			}
+			if p.RowID != "" {
+				if existingID := r.vault.GetPostID(prof.Name, p.RowID); existingID != "" {
+					if !opts.DryRun {
+						p.PostID = existingID
+						p.Status = "already published"
+						p.LastError = ""
+					}
+					logEvt(sheetPosts, p.RowID, "skipped", fmt.Sprintf("already published (post %s)", existingID))
+					continue
+				}
+				if existingSchedID := r.vault.GetScheduledPostID(prof.Name, p.RowID); existingSchedID != "" {
+					if !opts.DryRun {
+						p.ScheduledID = existingSchedID
+						p.Status = "already scheduled"
+						p.LastError = ""
+					}
+					logEvt(sheetPosts, p.RowID, "skipped", fmt.Sprintf("already scheduled (scheduled %s)", existingSchedID))
+					continue
+				}
 			}
 			if opts.DryRun {
 				logEvt(sheetPosts, p.RowID, "info", fmt.Sprintf("would process %s post by %s (mode=%s)", p.PostType, p.AccountKey, p.Mode))
@@ -167,7 +187,11 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			} else {
 				p.Status = status
 				p.LastError = ""
-				logEvt(sheetPosts, p.RowID, status, msg)
+				evtStatus := status
+				if status == "already published" || status == "already scheduled" {
+					evtStatus = "skipped"
+				}
+				logEvt(sheetPosts, p.RowID, evtStatus, msg)
 			}
 			r.pace(prof)
 		}
@@ -177,9 +201,23 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	if opts.Articles {
 		for i := range wb.Articles {
 			a := &wb.Articles[i]
-			if a.Status == "published" || a.Status == "queued" {
-				logEvt(sheetArticles, a.RowID, "skipped", "already "+a.Status)
+			if a.Status == "published" || a.Status == "already published" || a.Status == "queued" {
+				logEvt(sheetArticles, a.RowID, "skipped", "already "+strings.TrimPrefix(a.Status, "already "))
 				continue
+			}
+			if a.RowID != "" {
+				if existingArtID := r.vault.GetArticleID(prof.Name, a.RowID); existingArtID != "" {
+					if !opts.DryRun {
+						a.ArticleID = existingArtID
+						if pid := r.vault.GetPostID(prof.Name, a.RowID); pid != "" {
+							a.PostID = pid
+						}
+						a.Status = "already published"
+						a.LastError = ""
+					}
+					logEvt(sheetArticles, a.RowID, "skipped", fmt.Sprintf("already published (article %s)", existingArtID))
+					continue
+				}
 			}
 			if opts.DryRun {
 				logEvt(sheetArticles, a.RowID, "info", fmt.Sprintf("would publish article %q by %s", a.Title, a.AccountKey))
@@ -193,7 +231,11 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			} else {
 				a.Status = status
 				a.LastError = ""
-				logEvt(sheetArticles, a.RowID, status, msg)
+				evtStatus := status
+				if status == "already published" {
+					evtStatus = "skipped"
+				}
+				logEvt(sheetArticles, a.RowID, evtStatus, msg)
 			}
 			r.pace(prof)
 		}
@@ -496,6 +538,17 @@ func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) erro
 }
 
 func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string) (string, string, error) {
+	if p.RowID != "" {
+		if existingID := r.vault.GetPostID(prof.Name, p.RowID); existingID != "" {
+			p.PostID = existingID
+			return "already published", fmt.Sprintf("already published (post %s)", existingID), nil
+		}
+		if existingSchedID := r.vault.GetScheduledPostID(prof.Name, p.RowID); existingSchedID != "" {
+			p.ScheduledID = existingSchedID
+			return "already scheduled", fmt.Sprintf("already scheduled (scheduled %s)", existingSchedID), nil
+		}
+	}
+
 	// Decide whether to publish immediately, use native SchedulePost, or enqueue into the local drip queue.
 	if p.ScheduledAt != "" && p.Mode != "now" {
 		due, err := parseScheduleTime(p.ScheduledAt)
@@ -551,6 +604,14 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 }
 
 func (r *Runner) schedulePostNative(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string, publishAt time.Time) (string, error) {
+	if p.RowID != "" {
+		if existingID := r.vault.GetPostID(prof.Name, p.RowID); existingID != "" {
+			return "", fmt.Errorf("row %s is already published (post %s)", p.RowID, existingID)
+		}
+		if existingSchedID := r.vault.GetScheduledPostID(prof.Name, p.RowID); existingSchedID != "" {
+			return existingSchedID, nil
+		}
+	}
 	pc, err := r.auth.ClientFor(ctx, prof, p.AccountKey)
 	if err != nil {
 		return "", err
@@ -572,11 +633,23 @@ func (r *Runner) schedulePostNative(ctx context.Context, prof EnvProfile, p *Pos
 	if err != nil {
 		return "", fmt.Errorf("SchedulePost %s: %w", p.RowID, err)
 	}
-	return resp.Msg.ScheduledPost.ScheduledId, nil
+	schedID := resp.Msg.ScheduledPost.ScheduledId
+	if p.RowID != "" && schedID != "" {
+		_ = r.vault.SetScheduledPostID(prof.Name, p.RowID, schedID)
+	}
+	return schedID, nil
 }
 
 // publishPostNow publishes a post immediately; preUploadedMediaIDs is optional (used by Quick Composer browser uploads).
 func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string, preUploadedMediaIDs []string) (string, error) {
+	if p.RowID != "" {
+		if existingID := r.vault.GetPostID(prof.Name, p.RowID); existingID != "" {
+			return existingID, nil
+		}
+		if existingSchedID := r.vault.GetScheduledPostID(prof.Name, p.RowID); existingSchedID != "" {
+			return "", fmt.Errorf("row %s is already scheduled natively (scheduled %s)", p.RowID, existingSchedID)
+		}
+	}
 	pc, err := r.auth.ClientFor(ctx, prof, p.AccountKey)
 	if err != nil {
 		return "", err
@@ -667,6 +740,15 @@ func (r *Runner) uploadPostMediaFiles(ctx context.Context, prof EnvProfile, pc *
 }
 
 func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow, mediaRoot string) (string, string, error) {
+	if a.RowID != "" {
+		if existingArtID := r.vault.GetArticleID(prof.Name, a.RowID); existingArtID != "" {
+			a.ArticleID = existingArtID
+			if pid := r.vault.GetPostID(prof.Name, a.RowID); pid != "" {
+				a.PostID = pid
+			}
+			return "already published", fmt.Sprintf("already published (article %s)", existingArtID), nil
+		}
+	}
 	if a.ScheduledAt != "" {
 		due, err := parseScheduleTime(a.ScheduledAt)
 		if err != nil {
@@ -703,6 +785,11 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 }
 
 func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *ArticleRow, mediaRoot, preUploadedCoverID string) (string, string, error) {
+	if a.RowID != "" {
+		if existingArtID := r.vault.GetArticleID(prof.Name, a.RowID); existingArtID != "" {
+			return existingArtID, r.vault.GetPostID(prof.Name, a.RowID), nil
+		}
+	}
 	pc, err := r.auth.ClientFor(ctx, prof, a.AccountKey)
 	if err != nil {
 		return "", "", err
@@ -756,18 +843,47 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 		}
 	}
 
+	// ArticleService.SaveArticle requires a client-generated ArticleId matching ^[A-Za-z0-9_-]{16,64}$.
+	articleID := deterministicArticleID(prof.Name, a.RowID)
+	draft := &articlesv1.Article{
+		ArticleId:    articleID,
+		Title:        a.Title,
+		BodyJson:     bodyJSON,
+		CoverMediaId: coverID,
+	}
 	saveResp, err := pc.Articles.SaveArticle(ctx, connect.NewRequest(&articlesv1.SaveArticleRequest{
-		Article: &articlesv1.Article{
-			Title:        a.Title,
-			BodyJson:     bodyJSON,
-			CoverMediaId: coverID,
-		},
+		Article:          draft,
 		ExpectedRevision: 0,
 	}))
+	var saved *articlesv1.Article
 	if err != nil {
-		return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, err)
+		// If a prior attempt already saved this deterministic draft (or published it before the vault wrote),
+		// recover via GetArticle instead of creating a second article.
+		if code := connect.CodeOf(err); code == connect.CodeFailedPrecondition || code == connect.CodeAborted {
+			if getResp, gerr := pc.Articles.GetArticle(ctx, connect.NewRequest(&articlesv1.GetArticleRequest{ArticleId: articleID})); gerr == nil && getResp.Msg.GetArticle() != nil {
+				existing := getResp.Msg.GetArticle()
+				if existing.GetPostId() != "" {
+					_ = r.vault.SetArticleID(prof.Name, a.RowID, existing.GetArticleId())
+					_ = r.vault.SetPostID(prof.Name, a.RowID, existing.GetPostId())
+					return existing.GetArticleId(), existing.GetPostId(), nil
+				}
+				retryResp, rerr := pc.Articles.SaveArticle(ctx, connect.NewRequest(&articlesv1.SaveArticleRequest{
+					Article:          draft,
+					ExpectedRevision: existing.GetRevision(),
+				}))
+				if rerr != nil {
+					return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, rerr)
+				}
+				saved = retryResp.Msg.Article
+			} else {
+				return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, err)
+			}
+		} else {
+			return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, err)
+		}
+	} else {
+		saved = saveResp.Msg.Article
 	}
-	saved := saveResp.Msg.Article
 
 	pubResp, err := pc.Articles.PublishArticle(ctx, connect.NewRequest(&articlesv1.PublishArticleRequest{
 		ArticleId:        saved.ArticleId,

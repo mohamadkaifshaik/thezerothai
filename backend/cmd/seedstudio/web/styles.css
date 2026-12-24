@@ -114,6 +114,7 @@ input[type="text"], input[type="number"], input[type="datetime-local"], select, 
 .btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
 .btn-ghost:hover { color: var(--text); }
 .btn-danger { background: var(--danger); color: white; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .upload-zone {
   border: 2px dashed var(--border);

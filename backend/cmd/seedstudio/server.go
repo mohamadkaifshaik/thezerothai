@@ -19,6 +19,12 @@ import (
 //go:embed web/*
 var webAssets embed.FS
 
+// keyedLock serializes concurrent requests sharing one (env, kind, clientId) key.
+type keyedLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
 // Server hosts the local-only Admin Dashboard API and embedded web UI.
 type Server struct {
 	vault  *Vault
@@ -32,14 +38,49 @@ type Server struct {
 	lastWorkbook  *Workbook
 	lastIssues    []ValidationIssue
 	job           *syncJob // the latest Excel sync, running or finished
+
+	composeMu    sync.Mutex
+	composeLocks map[string]*keyedLock
 }
 
 func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner) *Server {
 	return &Server{
-		vault:  vault,
-		auth:   auth,
-		queue:  queue,
-		runner: runner,
+		vault:        vault,
+		auth:         auth,
+		queue:        queue,
+		runner:       runner,
+		composeLocks: map[string]*keyedLock{},
+	}
+}
+
+// lockCompose serializes concurrent in-flight Quick Composer requests sharing the same (env, kind, clientId)
+// so a double-click cannot race past the vault check before the first call records its published/scheduled ID.
+func (s *Server) lockCompose(env EnvName, kind, clientID string) func() {
+	if clientID == "" {
+		return func() {}
+	}
+	key := string(env) + "|" + kind + "|" + clientID
+	s.composeMu.Lock()
+	if s.composeLocks == nil {
+		s.composeLocks = map[string]*keyedLock{}
+	}
+	kl := s.composeLocks[key]
+	if kl == nil {
+		kl = &keyedLock{}
+		s.composeLocks[key] = kl
+	}
+	kl.refs++
+	s.composeMu.Unlock()
+
+	kl.mu.Lock()
+	return func() {
+		kl.mu.Unlock()
+		s.composeMu.Lock()
+		kl.refs--
+		if kl.refs == 0 {
+			delete(s.composeLocks, key)
+		}
+		s.composeMu.Unlock()
 	}
 }
 
@@ -418,6 +459,7 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		ClientID         string   `json:"clientId"`
 		AccountKey       string   `json:"accountKey"`
 		CommunityKey     string   `json:"communityKey"`
 		PostType         string   `json:"postType"`
@@ -434,8 +476,16 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
+	clientID := strings.TrimSpace(body.ClientID)
+	unlock := s.lockCompose(prof.Name, "post", clientID)
+	defer unlock()
+
+	rowID := fmt.Sprintf("quick_%d", time.Now().UnixNano())
+	if clientID != "" {
+		rowID = "quick_" + clientID
+	}
 	row := PostRow{
-		RowID:            fmt.Sprintf("quick_%d", time.Now().UnixNano()),
+		RowID:            rowID,
 		AccountKey:       body.AccountKey,
 		CommunityKey:     body.CommunityKey,
 		PostType:         body.PostType,
@@ -464,6 +514,23 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if existingID := s.vault.GetPostID(prof.Name, row.RowID); existingID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":  "already published",
+			"message": fmt.Sprintf("already published (post %s)", existingID),
+			"postId":  existingID,
+		})
+		return
+	}
+	if existingSchedID := s.vault.GetScheduledPostID(prof.Name, row.RowID); existingSchedID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":      "already scheduled",
+			"message":     fmt.Sprintf("already scheduled (scheduled %s)", existingSchedID),
+			"scheduledId": existingSchedID,
+		})
+		return
+	}
+
 	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", nil)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -478,6 +545,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
+		ClientID     string `json:"clientId"`
 		AccountKey   string `json:"accountKey"`
 		Title        string `json:"title"`
 		CoverMediaID string `json:"coverMediaId"`
@@ -489,8 +557,16 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
+	clientID := strings.TrimSpace(body.ClientID)
+	unlock := s.lockCompose(prof.Name, "article", clientID)
+	defer unlock()
+
+	rowID := fmt.Sprintf("quick_art_%d", time.Now().UnixNano())
+	if clientID != "" {
+		rowID = "quick_art_" + clientID
+	}
 	row := ArticleRow{
-		RowID:        fmt.Sprintf("quick_art_%d", time.Now().UnixNano()),
+		RowID:        rowID,
 		AccountKey:   body.AccountKey,
 		Title:        body.Title,
 		BodyMarkdown: body.BodyMarkdown,
@@ -504,9 +580,20 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg})
+		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "articleId": row.ArticleID, "postId": row.PostID})
 		return
 	}
+
+	if existingArtID := s.vault.GetArticleID(prof.Name, row.RowID); existingArtID != "" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"status":    "already published",
+			"message":   fmt.Sprintf("already published (article %s)", existingArtID),
+			"articleId": existingArtID,
+			"postId":    s.vault.GetPostID(prof.Name, row.RowID),
+		})
+		return
+	}
+
 	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", "")
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})

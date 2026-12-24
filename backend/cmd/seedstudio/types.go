@@ -65,14 +65,15 @@ type VaultAccount struct {
 
 // VaultFile is the root structure of .seedstudio/vault.json.
 type VaultFile struct {
-	ActiveEnv    EnvName                             `json:"activeEnv"`
-	Profiles     map[EnvName]EnvProfile              `json:"profiles"`
-	Accounts     map[EnvName]map[string]VaultAccount `json:"accounts"`
-	Communities  map[EnvName]map[string]string       `json:"communities"` // community_key -> community_id
-	Lists        map[EnvName]map[string]string       `json:"lists"`       // list_key -> list_id
-	Posts        map[EnvName]map[string]string       `json:"posts"`       // row_id -> post_id
-	Articles     map[EnvName]map[string]string       `json:"articles"`    // row_id -> article_id
-	MediaRootDir string                              `json:"mediaRootDir,omitempty"`
+	ActiveEnv      EnvName                             `json:"activeEnv"`
+	Profiles       map[EnvName]EnvProfile              `json:"profiles"`
+	Accounts       map[EnvName]map[string]VaultAccount `json:"accounts"`
+	Communities    map[EnvName]map[string]string       `json:"communities"`              // community_key -> community_id
+	Lists          map[EnvName]map[string]string       `json:"lists"`                    // list_key -> list_id
+	Posts          map[EnvName]map[string]string       `json:"posts"`                    // row_id -> post_id
+	ScheduledPosts map[EnvName]map[string]string       `json:"scheduledPosts,omitempty"` // row_id -> scheduled_id
+	Articles       map[EnvName]map[string]string       `json:"articles"`                 // row_id -> article_id
+	MediaRootDir   string                              `json:"mediaRootDir,omitempty"`
 }
 
 // AccountRow represents one row in the Excel "Accounts" sheet.
@@ -246,4 +247,11 @@ type SyncEvent struct {
 func deterministicIdempotencyKey(env EnvName, scope, id string) string {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("seedstudio|%s|%s|%s", env, scope, strings.TrimSpace(id))))
 	return "ss_" + hex.EncodeToString(sum[:16])
+}
+
+// deterministicArticleID produces a valid client-generated Article.ArticleId (36 chars of [A-Za-z0-9_-],
+// matching backend/internal/articles's ^[A-Za-z0-9_-]{16,64}$ rule).
+func deterministicArticleID(env EnvName, rowID string) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("seedstudio|article_id|%s|%s", env, strings.TrimSpace(rowID))))
+	return "art_" + hex.EncodeToString(sum[:16])
 }
