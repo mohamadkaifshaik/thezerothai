@@ -3,8 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../features/account/presentation/account_deleted_screen.dart';
 import '../../../features/account/presentation/delete_account_screen.dart';
-import '../../../features/auth/presentation/sign_in_screen.dart';
-import '../../../features/auth/presentation/sign_up_screen.dart';
+import '../../../features/auth/presentation/auth_screen.dart';
 import '../../../features/auth/presentation/welcome_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/onboarding/presentation/create_profile_screen.dart';
@@ -22,14 +21,16 @@ List<RouteBase> authRoutes() => [
     path: AppRouter.welcomePath,
     builder: (context, state) => const WelcomeScreen(),
   ),
-  GoRoute(
-    path: AppRouter.signInPath,
-    builder: (context, state) => const SignInScreen(),
-  ),
-  GoRoute(
-    path: AppRouter.signUpPath,
-    builder: (context, state) => const SignUpScreen(),
-  ),
+  // One page under two addresses: switching between them keeps what was typed.
+  for (final signUp in [false, true])
+    GoRoute(
+      path: signUp ? AppRouter.signUpPath : AppRouter.signInPath,
+      pageBuilder: (context, state) => MaterialPage<void>(
+        key: const ValueKey('auth'),
+        name: state.uri.path,
+        child: AuthScreen(signUp: signUp),
+      ),
+    ),
   GoRoute(
     path: AppRouter.onboardingPath,
     builder: (context, state) => const AuthGate(child: CreateProfileScreen()),

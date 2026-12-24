@@ -13,6 +13,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/create_profile_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/entry_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -208,12 +209,12 @@ void main() {
     );
   });
 
-  testWidgets('desktop: the hero beside the form, Sign out under Continue', (
+  testWidgets('desktop: the panel beside the form, Sign out under Continue', (
     tester,
   ) async {
     await open(tester, size: desktop);
-    expect(find.textContaining('Pick a handle.'), findsOneWidget);
-    expect(tester.getRect(cont(desktop)).left, greaterThan(desktop.width * .6));
+    expect(find.byType(EntryPanel), findsOneWidget);
+    expect(tester.getRect(cont(desktop)).left, greaterThan(desktop.width * .5));
     expect(
       tester.getRect(find.widgetWithText(AppPillButton, 'Sign out')).top,
       greaterThan(tester.getRect(cont(desktop)).bottom),

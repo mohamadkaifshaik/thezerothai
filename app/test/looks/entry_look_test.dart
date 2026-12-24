@@ -1,20 +1,42 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/presentation/auth_screen.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/session_error_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/not_found_rig.dart';
 import '../support/rigs/search_field_rig.dart';
 
-// How the app opens, and how the pages look when it cannot go on.
+class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
+    implements AuthBloc {}
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _NoThemeStore implements ThemeModeStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async {}
+}
+
+// How the app opens, how people get in, and how the pages look when it cannot go on.
 void main() {
   setUpAll(loadScreenFonts);
 
@@ -23,23 +45,27 @@ void main() {
     ScreenLook look,
     Widget page, {
     bool still = false,
+    List<BlocProvider<dynamic>> providers = const [],
   }) async {
     tester.view.physicalSize = look.size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(brightness: look.brightness),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(look.textScale),
-            disableAnimations: still,
-          ),
-          child: child!,
+    final app = MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(brightness: look.brightness),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(look.textScale),
+          disableAnimations: still,
         ),
-        home: page,
+        child: child!,
       ),
+      home: page,
+    );
+    await tester.pumpWidget(
+      providers.isEmpty
+          ? app
+          : MultiBlocProvider(providers: providers, child: app),
     );
   }
 
@@ -78,4 +104,73 @@ void main() {
       textScale: look.textScale,
     );
   }, looks: const [...kScreenLooks, kPhoneLargeText]);
+
+  Future<void> openAuth(
+    WidgetTester tester,
+    ScreenLook look,
+    Widget page,
+  ) async {
+    // Where Apple is offered too.
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final bloc = _MockAuthBloc();
+    whenListen(
+      bloc,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+    final appearance = ThemeModeCubit(_NoThemeStore());
+    addTearDown(appearance.close);
+    await open(
+      tester,
+      look,
+      RepositoryProvider<AuthRepository>.value(
+        value: _MockAuthRepository(),
+        child: page,
+      ),
+      providers: [
+        BlocProvider<AuthBloc>.value(value: bloc),
+        BlocProvider<ThemeModeCubit>.value(value: appearance),
+      ],
+    );
+    await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride = null;
+  }
+
+  const looks = [
+    ...kScreenLooks,
+    kPhoneLargeText,
+    ScreenLook('tablet_wide_light', Size(1024, 768), Brightness.light),
+  ];
+
+  pictureScreen(
+    'welcome',
+    (tester, look) => openAuth(tester, look, const WelcomeScreen()),
+    looks: looks,
+  );
+
+  pictureScreen('sign_in', (tester, look) async {
+    await openAuth(tester, look, const AuthScreen(signUp: false));
+    await tester.enterText(find.byType(TextField).first, 'ira@example.com');
+    await tester.pumpAndSettle();
+  }, looks: looks);
+
+  pictureScreen('sign_up', (tester, look) async {
+    await openAuth(tester, look, const AuthScreen(signUp: true));
+    for (final (i, text) in const [
+      'ira@example.com',
+      'sunrise-walk',
+      'sunrise-walk',
+    ].indexed) {
+      await tester.enterText(find.byType(TextField).at(i), text);
+    }
+    await tester.pumpAndSettle();
+  }, looks: looks);
+
+  pictureScreen('password_reset', (tester, look) async {
+    await openAuth(tester, look, const AuthScreen(signUp: false));
+    await tester.enterText(find.byType(TextField).first, 'ira@example.com');
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+  }, looks: const [kPhoneLight, kPhoneDark, kDesktopDark]);
 }

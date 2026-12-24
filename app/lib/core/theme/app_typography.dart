@@ -249,9 +249,6 @@ abstract final class AppTextStyles {
   static const _h = AppFonts.heading;
   static const _b = AppFonts.body;
 
-  /// Welcome headline (ZWelcome): Inter 38/800, -1.2, 42.
-  static TextStyle dzHeadlineXl(ThemeData t) =>
-      _dz(t, _b, 38, FontWeight.w800, line: 42, spacing: -1.2);
 
   /// Page headline (ZArea, ZCreateProfile, ZSignIn): Inter 30/800, -0.8, 36.
   static TextStyle dzHeadlineL(ThemeData t) =>

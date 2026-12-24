@@ -5,8 +5,7 @@ import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
-import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
+import 'package:dzeroth/features/auth/presentation/auth_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_gate.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,8 +29,14 @@ void main() {
     final router = GoRouter(
       initialLocation: '/sign-up',
       routes: [
-        GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
-        GoRoute(path: '/sign-up', builder: (_, _) => const SignUpScreen()),
+        GoRoute(
+          path: '/sign-in',
+          builder: (_, _) => const AuthScreen(signUp: false),
+        ),
+        GoRoute(
+          path: '/sign-up',
+          builder: (_, _) => const AuthScreen(signUp: true),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -73,7 +78,9 @@ void main() {
     await tester.pumpWidget(
       BlocProvider<AuthBloc>.value(
         value: authBloc,
-        child: const MaterialApp(home: AuthGate(child: SignUpScreen())),
+        child: const MaterialApp(
+          home: AuthGate(child: AuthScreen(signUp: true)),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,7 +129,9 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password2');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.ensureVisible(
+        find.widgetWithText(AppPillButton, 'Create account'),
+      );
       await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pump();
 
@@ -154,7 +163,9 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password1');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.ensureVisible(
+        find.widgetWithText(AppPillButton, 'Create account'),
+      );
       await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pumpAndSettle();
 
@@ -186,7 +197,9 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password1');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.ensureVisible(
+        find.widgetWithText(AppPillButton, 'Create account'),
+      );
       await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pumpAndSettle();
 
@@ -198,18 +211,18 @@ void main() {
       await tester.ensureVisible(logIn);
       await tester.tap(logIn);
       await tester.pumpAndSettle();
-      expect(find.text('Good to see you.'), findsOneWidget);
+      expect(find.text('Good to see you again'), findsOneWidget);
     });
 
     testWidgets('navigates back to sign-in', (tester) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      final signInLink = find.widgetWithText(AppPillButton, 'Sign in');
+      final signInLink = find.widgetWithText(TextButton, 'Sign in');
       await tester.ensureVisible(signInLink);
       await tester.tap(signInLink);
       await tester.pumpAndSettle();
 
-      expect(find.text('Good to see you.'), findsOneWidget);
+      expect(find.text('Good to see you again'), findsOneWidget);
     });
 
     testWidgets('shows the 13+/privacy notice with a Privacy Policy link', (
@@ -217,16 +230,15 @@ void main() {
     ) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      // One consent line: 13+, with the Terms of Service and Privacy
-      // Policy as inline links.
-      final consent = find.textContaining(
-        "By creating an account, you confirm you're 13 or older and agree to "
-        'our Terms of Service and Privacy Policy.',
-        findRichText: true,
+      // One consent line, with the Terms and the Privacy Policy as links.
+      expect(
+        find.textContaining(
+          "By creating an account you confirm you're 13 or older and agree to "
+          'our Terms and Privacy Policy.',
+          findRichText: true,
+        ),
+        findsOneWidget,
       );
-      expect(consent, findsOneWidget);
-      // The tablet footer (the default 800x600 view) links the policy too.
-      expect(find.text('Privacy Policy'), findsOneWidget);
     });
   });
 

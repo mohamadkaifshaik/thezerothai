@@ -4,8 +4,7 @@ import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
-import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
+import 'package:dzeroth/features/auth/presentation/auth_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,8 +27,14 @@ void main() {
     final router = GoRouter(
       initialLocation: '/sign-in',
       routes: [
-        GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
-        GoRoute(path: '/sign-up', builder: (_, _) => const SignUpScreen()),
+        GoRoute(
+          path: '/sign-in',
+          builder: (_, _) => const AuthScreen(signUp: false),
+        ),
+        GoRoute(
+          path: '/sign-up',
+          builder: (_, _) => const AuthScreen(signUp: true),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -111,21 +116,23 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
 
       await tester.ensureVisible(
-        find.widgetWithText(AppPillButton, 'Create an account'),
+        find.widgetWithText(TextButton, 'Create account'),
       );
-      await tester.tap(find.widgetWithText(AppPillButton, 'Create an account'));
+      await tester.tap(find.widgetWithText(TextButton, 'Create account'));
       await tester.pumpAndSettle();
 
-      expect(find.text('A plan starts here.'), findsOneWidget);
+      expect(find.text('Create an account'), findsOneWidget);
     });
 
-    testWidgets('shows just the Privacy Policy link, no sentence', (
+    testWidgets('asks for no consent: that belongs to creating an account', (
       tester,
     ) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('13 or older'), findsNothing);
+      expect(
+        find.textContaining('13 or older', findRichText: true),
+        findsNothing,
+      );
     });
   });
 

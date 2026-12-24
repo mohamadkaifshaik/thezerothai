@@ -123,9 +123,6 @@ class _PhotoStepView extends StatelessWidget {
           eyebrow: 'Welcome to Dzeroth',
           headline: 'Add a profile ',
           accent: 'photo',
-          heroEyebrow: 'Good things start with a plan',
-          heroHeadline: 'Put a face\nto the ',
-          heroAccent: 'name',
           phoneAction: skip,
           actions: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

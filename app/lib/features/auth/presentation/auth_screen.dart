@@ -3,19 +3,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
 import 'bloc/auth_state.dart';
-import 'widgets/auth_page_layout.dart';
 import 'widgets/email_password_form.dart';
+import 'widgets/entry_help.dart';
+import 'widgets/entry_page.dart';
 import 'widgets/link_pending_notice.dart';
 import 'widgets/session_ended_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
-/// Sign-in and sign-up (one screen, two modes) on the real auth BLoC. The
-/// phone, tablet and desktop looks share the form, providers and routes.
+/// Sign in and Create account: one form with a switch at the top, on the real
+/// auth BLoC.
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.signUp});
   final bool signUp;
@@ -25,10 +28,6 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  // One form state across the three looks, so typed input survives a
-  // window resize that moves the form to another subtree.
-  final _formKey = GlobalKey(debugLabel: 'auth-email-form');
-
   // "An account with this email already exists": shown inline, with a way
   // to sign in, instead of a snackbar that is gone before it is read. Cleared
   // by the next submit.
@@ -50,8 +49,26 @@ class _AuthScreenState extends State<AuthScreen> {
 
   bool get signUp => widget.signUp;
 
-  void _switchMode(BuildContext context) =>
-      context.go(signUp ? AppRouter.signInPath : AppRouter.signUpPath);
+  void _switchMode(bool signUp) {
+    if (signUp == widget.signUp) return;
+    context.go(signUp ? AppRouter.signUpPath : AppRouter.signInPath);
+  }
+
+  void _provider(AuthEvent event) {
+    _clearErrors();
+    context.read<AuthBloc>().add(event);
+  }
+
+  // The two routes share this state, so what was typed is still there after a
+  // switch; what the last request said is not.
+  @override
+  void didUpdateWidget(AuthScreen old) {
+    super.didUpdateWidget(old);
+    if (old.signUp != widget.signUp) {
+      _accountExists = false;
+      _formError = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => BlocConsumer<AuthBloc, AuthState>(
@@ -73,82 +90,126 @@ class _AuthScreenState extends State<AuthScreen> {
       context.read<AuthBloc>().add(const AuthFailureDismissed());
     },
     builder: (context, state) {
-      final copy = signUp ? AuthCopy.signUp : AuthCopy.signIn;
       final bloc = context.read<AuthBloc>();
-      return AuthPageLayout(
-        copy: copy,
-        signUp: signUp,
-        onSwitchMode: state.isSubmitting ? null : () => _switchMode(context),
-        onBack: state.isSubmitting
-            ? null
-            : () => context.go(AppRouter.welcomePath),
-        form: ({required fieldIcons, required dense, required builder}) =>
-            EmailPasswordForm(
-              key: _formKey,
-              submitLabel: dense && !signUp ? 'Sign in' : copy.submitLabel,
-              isSubmitting: state.isSubmitting,
-              showSubmitSpinner:
-                  state.submittingAction == null ||
-                  state.submittingAction == AuthSubmitAction.email,
-              confirmPassword: signUp,
-              fieldIcons: fieldIcons,
-              dense: dense,
-              builder: builder,
-              formError: _formError,
-              notice: state.linkPending
-                  ? LinkPendingNotice(
-                      onSignIn: signUp && !state.isSubmitting
-                          ? () => _switchMode(context)
-                          : null,
-                      onDismiss: state.isSubmitting
-                          ? null
-                          : () => bloc.add(const AuthPendingLinkDismissed()),
-                    )
-                  : signUp && _accountExists
-                  ? _AccountExistsNotice(
-                      onSignIn: state.isSubmitting
-                          ? null
-                          : () => _switchMode(context),
-                    )
-                  : !signUp && state.showsSessionEndNotice
-                  ? SessionEndedNotice.of(state)
-                  : null,
-              onSubmit: (email, password) {
-                _clearErrors();
-                bloc.add(
-                  signUp
-                      ? AuthEmailSignUpRequested(
-                          email: email,
-                          password: password,
-                        )
-                      : AuthEmailSignInRequested(
-                          email: email,
-                          password: password,
-                        ),
-                );
-              },
-            ),
-        social: ({required phoneSignIn}) => SocialSignInButtons(
-          phoneSignIn: phoneSignIn,
-          isSubmitting: state.isSubmitting,
-          googleBusy:
-              state.isSubmitting &&
-              state.submittingAction == AuthSubmitAction.google,
-          appleBusy:
-              state.isSubmitting &&
-              state.submittingAction == AuthSubmitAction.apple,
-          onGoogleTap: () {
-            _clearErrors();
-            bloc.add(const AuthGoogleSignInRequested());
-          },
-          onAppleTap: () {
-            _clearErrors();
-            bloc.add(const AuthAppleSignInRequested());
-          },
-        ),
+      final busy = state.isSubmitting;
+      return EmailPasswordForm(
+        submitLabel: signUp ? 'Create account' : 'Sign in',
+        isSubmitting: busy,
+        showSubmitSpinner:
+            state.submittingAction == null ||
+            state.submittingAction == AuthSubmitAction.email,
+        confirmPassword: signUp,
+        builder: (context, fields, submit) =>
+            _page(context, state, fields: fields, submit: submit),
+        formError: _formError,
+        notice: state.linkPending
+            ? LinkPendingNotice(
+                onSignIn: signUp && !busy ? () => _switchMode(false) : null,
+                onDismiss: busy
+                    ? null
+                    : () => bloc.add(const AuthPendingLinkDismissed()),
+              )
+            : signUp && _accountExists
+            ? _AccountExistsNotice(
+                onSignIn: busy ? null : () => _switchMode(false),
+              )
+            : !signUp && state.showsSessionEndNotice
+            ? SessionEndedNotice.of(state)
+            : null,
+        onSubmit: (email, password) {
+          _clearErrors();
+          bloc.add(
+            signUp
+                ? AuthEmailSignUpRequested(email: email, password: password)
+                : AuthEmailSignInRequested(email: email, password: password),
+          );
+        },
       );
     },
   );
+
+  Widget _page(
+    BuildContext context,
+    AuthState state, {
+    required Widget fields,
+    required Widget submit,
+  }) {
+    final theme = Theme.of(context);
+    final busy = state.isSubmitting;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final providers = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AuthOrDivider(),
+        SocialSignInButtons(
+          isSubmitting: busy,
+          googleBusy: busy && state.submittingAction == AuthSubmitAction.google,
+          appleBusy: busy && state.submittingAction == AuthSubmitAction.apple,
+          onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
+          onAppleTap: () => _provider(const AuthAppleSignInRequested()),
+        ),
+      ],
+    );
+    return EntryPage(
+      showBack: true,
+      onBack: busy ? null : () => context.go(AppRouter.welcomePath),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              signUp ? 'Create an account' : 'Good to see you again',
+              style: theme.textTheme.displaySmall,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            signUp
+                ? 'Meet people nearby through real plans.'
+                : 'Sign in with the email you used to join.',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 20),
+          AppSegmentedChoice<bool>(
+            label: 'Sign in or create an account',
+            choices: const [(false, 'Sign in'), (true, 'Create account')],
+            selected: signUp,
+            onChanged: busy ? null : (value) => _switchMode(value),
+          ),
+          const SizedBox(height: 20),
+          fields,
+          // On a phone the button is pinned under the page, so the other ways
+          // in come before it.
+          if (phone) providers,
+        ],
+      ),
+      actions: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (signUp && phone) ...[
+            const SizedBox(height: 12),
+            const EntryLegalLine.signUp(),
+          ],
+          submit,
+        ],
+      ),
+      after: phone
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                providers,
+                if (signUp) ...[
+                  const SizedBox(height: 20),
+                  const EntryLegalLine.signUp(),
+                ],
+              ],
+            ),
+    );
+  }
 }
 
 /// The sign-up note for an address that already has an account.

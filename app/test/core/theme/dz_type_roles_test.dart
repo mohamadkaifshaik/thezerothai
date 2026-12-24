@@ -21,14 +21,6 @@ void main() {
         )
       >{
         // Z* artboards are Inter throughout.
-        'headlineXl (ZWelcome)': (
-          AppTextStyles.dzHeadlineXl,
-          'Inter',
-          38,
-          FontWeight.w800,
-          -1.2,
-          42,
-        ),
         'headlineL (ZArea)': (
           AppTextStyles.dzHeadlineL,
           'Inter',
