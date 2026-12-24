@@ -101,7 +101,9 @@ type Deps struct {
 	Hidden HiddenRowsReader
 	// Events hears about each committed role change (ban, unban, moderator added or removed); nil tells nobody.
 	Events Events
-	Limits Limits
+	// Activity counts the new posts and the coming plans of a community; nil leaves both 0.
+	Activity ActivitySource
+	Limits   Limits
 }
 
 type service struct {

@@ -51,6 +51,14 @@ type fakeService struct {
 	hidden   HiddenPostsPage
 	pending  PendingPostsPage
 	decides  []DecideInput
+	seen     []map[string]string // WithActivity calls
+}
+
+func (s *fakeService) WithActivity(_ context.Context, _ string, views []View, seen map[string]string) {
+	s.seen = append(s.seen, seen)
+	for i := range views {
+		views[i].Activity = Activity{NewPosts: 6, PlansThisWeek: 2}
+	}
 }
 
 func (s *fakeService) JoinCommunity(_ context.Context, uid string, in MembershipInput) (View, error) {

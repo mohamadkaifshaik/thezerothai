@@ -174,6 +174,8 @@ class Community extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? pinnedPostIds,
     $fixnum.Int64? pendingRequestCount,
     CommunityPostApproval? postApproval,
+    $core.int? newPostCount,
+    $core.int? plansThisWeek,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -191,6 +193,8 @@ class Community extends $pb.GeneratedMessage {
     if (pendingRequestCount != null)
       result.pendingRequestCount = pendingRequestCount;
     if (postApproval != null) result.postApproval = postApproval;
+    if (newPostCount != null) result.newPostCount = newPostCount;
+    if (plansThisWeek != null) result.plansThisWeek = plansThisWeek;
     return result;
   }
 
@@ -228,6 +232,8 @@ class Community extends $pb.GeneratedMessage {
     ..aInt64(13, _omitFieldNames ? '' : 'pendingRequestCount')
     ..aE<CommunityPostApproval>(14, _omitFieldNames ? '' : 'postApproval',
         enumValues: CommunityPostApproval.values)
+    ..aI(15, _omitFieldNames ? '' : 'newPostCount')
+    ..aI(16, _omitFieldNames ? '' : 'plansThisWeek')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -386,6 +392,100 @@ class Community extends $pb.GeneratedMessage {
   $core.bool hasPostApproval() => $_has(13);
   @$pb.TagNumber(14)
   void clearPostApproval() => $_clearField(14);
+
+  /// Posts in the feed newer than the one the caller last saw there (CommunitySeen), at most 100; 0 without one.
+  /// ListMyCommunities with include_activity only. It may count a post the caller's feed leaves out (a blocked author's).
+  @$pb.TagNumber(15)
+  $core.int get newPostCount => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set newPostCount($core.int value) => $_setSignedInt32(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasNewPostCount() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearNewPostCount() => $_clearField(15);
+
+  /// Its plans that are still open or full and start within 7 days, at most 20; up to 5 min stale. With include_activity
+  /// only. 0 for a PRIVATE community the caller is not in, and when the caller does not have plans (FEATURE_BEACONS).
+  @$pb.TagNumber(16)
+  $core.int get plansThisWeek => $_getIZ(15);
+  @$pb.TagNumber(16)
+  set plansThisWeek($core.int value) => $_setSignedInt32(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasPlansThisWeek() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearPlansThisWeek() => $_clearField(16);
+}
+
+/// The newest post the caller has seen in a community's feed. The client keeps it; the server never stores it.
+class CommunitySeen extends $pb.GeneratedMessage {
+  factory CommunitySeen({
+    $core.String? communityId,
+    $core.String? postId,
+  }) {
+    final result = CommunitySeen._();
+    if (communityId != null) result.communityId = communityId;
+    if (postId != null) result.postId = postId;
+    return result;
+  }
+
+  CommunitySeen._();
+
+  factory CommunitySeen.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommunitySeen()..mergeFromBuffer(data, registry);
+  factory CommunitySeen.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommunitySeen()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommunitySeen',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: CommunitySeen.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'communityId')
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommunitySeen clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommunitySeen copyWith(void Function(CommunitySeen) updates) =>
+      super.copyWith((message) => updates(message as CommunitySeen))
+          as CommunitySeen;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommunitySeen() / CommunitySeen.new instead')
+  static CommunitySeen create() => CommunitySeen._();
+  static $pb.GeneratedMessage $_createMessage() => CommunitySeen._();
+  @$core.override
+  CommunitySeen createEmptyInstance() => CommunitySeen._();
+  @$core.pragma('dart2js:noInline')
+  static CommunitySeen getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommunitySeen>(
+          CommunitySeen.$_createMessage);
+  static CommunitySeen? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get communityId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set communityId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunityId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunityId() => $_clearField(1);
+
+  /// 19-digit post id.
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
 }
 
 /// One row of a community's member page.
@@ -1228,12 +1328,14 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
     $core.String? pageToken,
     CommunityDirectorySort? sort,
     CommunityCategory? category,
+    $core.bool? includeActivity,
   }) {
     final result = ListCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
     if (sort != null) result.sort = sort;
     if (category != null) result.category = category;
+    if (includeActivity != null) result.includeActivity = includeActivity;
     return result;
   }
 
@@ -1257,6 +1359,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
         enumValues: CommunityDirectorySort.values)
     ..aE<CommunityCategory>(4, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
+    ..aOB(5, _omitFieldNames ? '' : 'includeActivity')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1323,6 +1426,16 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(3);
   @$pb.TagNumber(4)
   void clearCategory() => $_clearField(4);
+
+  /// Fills Community.plans_this_week.
+  @$pb.TagNumber(5)
+  $core.bool get includeActivity => $_getBF(4);
+  @$pb.TagNumber(5)
+  set includeActivity($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIncludeActivity() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIncludeActivity() => $_clearField(5);
 }
 
 class ListCommunitiesResponse extends $pb.GeneratedMessage {
@@ -1397,10 +1510,14 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
   factory ListMyCommunitiesRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    $core.bool? includeActivity,
+    $core.Iterable<CommunitySeen>? seen,
   }) {
     final result = ListMyCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (includeActivity != null) result.includeActivity = includeActivity;
+    if (seen != null) result.seen.addAll(seen);
     return result;
   }
 
@@ -1420,6 +1537,9 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListMyCommunitiesRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aOB(3, _omitFieldNames ? '' : 'includeActivity')
+    ..pPM<CommunitySeen>(4, _omitFieldNames ? '' : 'seen',
+        subBuilder: CommunitySeen.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1466,6 +1586,21 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// Fills Community.new_post_count (for the communities in seen) and Community.plans_this_week. Neither ever fails the call:
+  /// a number that cannot be read is 0.
+  @$pb.TagNumber(3)
+  $core.bool get includeActivity => $_getBF(2);
+  @$pb.TagNumber(3)
+  set includeActivity($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIncludeActivity() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIncludeActivity() => $_clearField(3);
+
+  /// At most one per community; an entry with a malformed id or a community the caller is not in is ignored.
+  @$pb.TagNumber(4)
+  $pb.PbList<CommunitySeen> get seen => $_getList(3);
 }
 
 class ListMyCommunitiesResponse extends $pb.GeneratedMessage {

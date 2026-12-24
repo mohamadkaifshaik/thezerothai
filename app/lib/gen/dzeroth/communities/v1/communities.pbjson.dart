@@ -318,6 +318,8 @@ const Community$json = {
       '6': '.dzeroth.communities.v1.CommunityPostApproval',
       '10': 'postApproval'
     },
+    {'1': 'new_post_count', '3': 15, '4': 1, '5': 5, '10': 'newPostCount'},
+    {'1': 'plans_this_week', '3': 16, '4': 1, '5': 5, '10': 'plansThisWeek'},
   ],
 };
 
@@ -336,7 +338,22 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'D3Bpbm5lZF9wb3N0X2lkcxgMIAMoCVINcGlubmVkUG9zdElkcxIyChVwZW5kaW5nX3JlcXVlc3'
     'RfY291bnQYDSABKANSE3BlbmRpbmdSZXF1ZXN0Q291bnQSUgoNcG9zdF9hcHByb3ZhbBgOIAEo'
     'DjItLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5UG9zdEFwcHJvdmFsUgxwb3N0QX'
-    'Bwcm92YWw=');
+    'Bwcm92YWwSJAoObmV3X3Bvc3RfY291bnQYDyABKAVSDG5ld1Bvc3RDb3VudBImCg9wbGFuc190'
+    'aGlzX3dlZWsYECABKAVSDXBsYW5zVGhpc1dlZWs=');
+
+@$core.Deprecated('Use communitySeenDescriptor instead')
+const CommunitySeen$json = {
+  '1': 'CommunitySeen',
+  '2': [
+    {'1': 'community_id', '3': 1, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'post_id', '3': 2, '4': 1, '5': 9, '10': 'postId'},
+  ],
+};
+
+/// Descriptor for `CommunitySeen`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List communitySeenDescriptor = $convert.base64Decode(
+    'Cg1Db21tdW5pdHlTZWVuEiEKDGNvbW11bml0eV9pZBgBIAEoCVILY29tbXVuaXR5SWQSFwoHcG'
+    '9zdF9pZBgCIAEoCVIGcG9zdElk');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {
@@ -677,6 +694,7 @@ const ListCommunitiesRequest$json = {
       '6': '.dzeroth.communities.v1.CommunityCategory',
       '10': 'category'
     },
+    {'1': 'include_activity', '3': 5, '4': 1, '5': 8, '10': 'includeActivity'},
   ],
 };
 
@@ -686,7 +704,7 @@ final $typed_data.Uint8List listCommunitiesRequestDescriptor = $convert.base64De
     'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2VuEkIKBHNvcnQYAyABKA4yLi5kemVyb3RoLmNv'
     'bW11bml0aWVzLnYxLkNvbW11bml0eURpcmVjdG9yeVNvcnRSBHNvcnQSRQoIY2F0ZWdvcnkYBC'
     'ABKA4yKS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bml0eUNhdGVnb3J5UghjYXRlZ29y'
-    'eQ==');
+    'eRIpChBpbmNsdWRlX2FjdGl2aXR5GAUgASgIUg9pbmNsdWRlQWN0aXZpdHk=');
 
 @$core.Deprecated('Use listCommunitiesResponseDescriptor instead')
 const ListCommunitiesResponse$json = {
@@ -716,14 +734,24 @@ const ListMyCommunitiesRequest$json = {
   '2': [
     {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
     {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+    {'1': 'include_activity', '3': 3, '4': 1, '5': 8, '10': 'includeActivity'},
+    {
+      '1': 'seen',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.communities.v1.CommunitySeen',
+      '10': 'seen'
+    },
   ],
 };
 
 /// Descriptor for `ListMyCommunitiesRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listMyCommunitiesRequestDescriptor =
-    $convert.base64Decode(
-        'ChhMaXN0TXlDb21tdW5pdGllc1JlcXVlc3QSGwoJcGFnZV9zaXplGAEgASgFUghwYWdlU2l6ZR'
-        'IdCgpwYWdlX3Rva2VuGAIgASgJUglwYWdlVG9rZW4=');
+final $typed_data.Uint8List listMyCommunitiesRequestDescriptor = $convert.base64Decode(
+    'ChhMaXN0TXlDb21tdW5pdGllc1JlcXVlc3QSGwoJcGFnZV9zaXplGAEgASgFUghwYWdlU2l6ZR'
+    'IdCgpwYWdlX3Rva2VuGAIgASgJUglwYWdlVG9rZW4SKQoQaW5jbHVkZV9hY3Rpdml0eRgDIAEo'
+    'CFIPaW5jbHVkZUFjdGl2aXR5EjkKBHNlZW4YBCADKAsyJS5kemVyb3RoLmNvbW11bml0aWVzLn'
+    'YxLkNvbW11bml0eVNlZW5SBHNlZW4=');
 
 @$core.Deprecated('Use listMyCommunitiesResponseDescriptor instead')
 const ListMyCommunitiesResponse$json = {
@@ -1395,6 +1423,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       ListCommunitiesResponse$json,
   '.dzeroth.communities.v1.ListMyCommunitiesRequest':
       ListMyCommunitiesRequest$json,
+  '.dzeroth.communities.v1.CommunitySeen': CommunitySeen$json,
   '.dzeroth.communities.v1.ListMyCommunitiesResponse':
       ListMyCommunitiesResponse$json,
   '.dzeroth.communities.v1.JoinCommunityRequest': JoinCommunityRequest$json,

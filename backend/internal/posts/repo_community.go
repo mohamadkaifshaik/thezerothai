@@ -38,3 +38,21 @@ func (r *FirestoreRepo) ByCommunity(ctx context.Context, cid string, w Window, l
 	}
 	return out, nil
 }
+
+// CountCommunityPostsAfter counts the posts listed in community cid whose id is above after, at most limit: one count aggregation
+// over ByCommunity's equality with an id bound, so it needs no index of its own.
+func (r *FirestoreRepo) CountCommunityPostsAfter(ctx context.Context, cid, after string, limit int) (int, error) {
+	q := r.client.Collection(postsCollection).Where("communityId", "==", cid).OrderBy(firestore.DocumentID, firestore.Desc).
+		EndBefore(r.ref(after)).Limit(limit)
+	res, err := q.NewAggregationQuery().WithCount("n").Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("posts: community count: %w", err)
+	}
+	var out struct {
+		N int `firestore:"n"`
+	}
+	if err := res.DataTo(&out); err != nil {
+		return 0, fmt.Errorf("posts: community count decode: %w", err)
+	}
+	return out.N, nil
+}
