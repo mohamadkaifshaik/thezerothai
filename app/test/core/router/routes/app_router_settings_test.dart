@@ -278,16 +278,16 @@ void main() {
           row.title,
       ];
       final page = find.byType(SettingsScreen);
-      expect(titles(page), ['Blocked & Muted Accounts']);
+      expect(titles(page), ['Blocked and muted accounts']);
       if (width >= 840) {
         expect(
           tester
-              .widget<SettingsRow>(
+              .widget<SettingsPaneRow>(
                 find.descendant(
                   of: find.byType(SettingsCategoriesPane),
                   matching: find.widgetWithText(
-                    SettingsRow,
-                    'Privacy & safety',
+                    SettingsPaneRow,
+                    'Privacy and safety',
                   ),
                 ),
               )
@@ -301,10 +301,9 @@ void main() {
       if (width < 840) {
         expect(titles(page), [
           'Your account',
-          'Privacy & safety',
-          'Display',
-          'About',
-          'Sign out',
+          'Privacy and safety',
+          'Display and data',
+          'About and support',
         ]);
       } else {
         expect(

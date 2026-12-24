@@ -1,23 +1,19 @@
-/// The Settings categories of the tablet layout.
+/// The Settings categories, the same at every size.
 ///
-/// The URL is the source of truth: `/settings` is the categories list (band
-/// A) or the placeholder (band B), and the open category is the `c` query
+/// The URL is the source of truth: `/settings` is the list of categories (or,
+/// beside the list, the placeholder), and the open category is the `c` query
 /// parameter (`/settings?c=account`), so no route is added (ADR-0034 section
 /// 6). A leaf page (`/settings/<leaf>`) belongs to the category of
 /// [settingsCategoryOfLeaf].
 ///
 /// Only the categories whose rows exist are listed. Notifications (F6, the
 /// push switches) shows with `notifications` and `notification_prefs` on.
-/// The design's Creator tools, Calls and Advertise categories are More-menu
-/// pages, not Settings rows, so they stay out. "Scheduled posts" sits between Display and About in the list but is
-/// not a category: it opens the root `/scheduled` route full screen and never
-/// becomes a selection. Sign out ends the list.
 enum SettingsCategory {
   account('account', 'Your account'),
-  privacy('privacy', 'Privacy & safety'),
+  privacy('privacy', 'Privacy and safety'),
   notifications('notifications', 'Notifications'),
-  display('display', 'Display'),
-  about('about', 'About');
+  display('display', 'Display and data'),
+  about('about', 'About and support');
 
   const SettingsCategory(this.id, this.label);
 

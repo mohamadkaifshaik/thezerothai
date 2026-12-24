@@ -31,92 +31,16 @@ import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// Every row of the flat list with all the rig's flags on, as origin/main
-/// showed them (phones, either flag off), with the Settings cleanup's two
-/// change (one Blocked & Muted Accounts row), with Appearance as it is now:
-/// kept to prove the regrouped list below shows exactly the same rows.
-const _legacyFlatRows = [
-  'Email',
-  'Edit profile',
-  'Change handle',
-  'Scheduled posts',
-  'Appearance',
-  kProtectPostsTitle,
-  'Blocked & Muted Accounts',
-  'Download my data',
-  // Help & feedback: on every layout since the layout parity change.
-  'Help & feedback',
-  'Community rules',
-  'Privacy Policy',
-  'Delete account',
-  'Sign out',
-];
-
-/// The same rows in the flat list's order now: Your account, Privacy &
-/// safety, App, Data, Session.
-const _flatRows = [
-  'Edit profile',
-  'Change handle',
-  'Email',
-  'Blocked & Muted Accounts',
-  kProtectPostsTitle,
-  'Appearance',
-  'Scheduled posts',
-  'Download my data',
-  'Help & feedback',
-  'Privacy Policy',
-  'Community rules',
-  kAccountStatusTitle,
-  'Delete account',
-  'Sign out',
-];
-
-/// The phone list's order: Your account, Privacy & safety, Posting & content,
-/// Preferences, Data, About & support (Sign out sits in the footer).
-const _phoneRows = [
-  'Edit profile',
-  'Change handle',
-  'Email',
-  kProtectPostsTitle,
-  'Blocked & Muted Accounts',
-  'Scheduled posts',
-  'Appearance',
-  'Download my data',
-  'Delete account',
-  'Help & feedback',
-  'Community rules',
-  kAccountStatusTitle,
-  'Privacy Policy',
-];
-
-/// The phone list's group labels (uppercase), in order.
-const _phoneLabels = [
-  'YOUR ACCOUNT',
-  'PRIVACY & SAFETY',
-  'POSTING & CONTENT',
-  'PREFERENCES',
-  'DATA',
-  'ABOUT & SUPPORT',
-];
-
-/// The flat list's group labels (uppercase), in order.
-const _flatLabels = [
-  'YOUR ACCOUNT',
-  'PRIVACY & SAFETY',
-  'APP',
-  'DATA',
-  'SESSION',
-];
-
-/// The tablet categories list, in order, Sign out last.
+/// The categories list, in order.
 const _categoryList = [
   'Your account',
-  'Privacy & safety',
-  'Display',
-  'Scheduled posts',
-  'About',
-  'Sign out',
+  'Privacy and safety',
+  'Display and data',
+  'About and support',
 ];
+
+/// The home (phones and narrow tablets): the list, then the quick settings.
+const _homeRows = [..._categoryList, kProtectPostsTitle];
 
 /// Each category's page, with all the rig's flags on.
 const _categoryRows = <SettingsCategory, List<String>>{
@@ -124,15 +48,16 @@ const _categoryRows = <SettingsCategory, List<String>>{
     'Edit profile',
     'Change handle',
     'Email',
+    'Scheduled posts',
     'Download my data',
     'Delete account',
   ],
-  SettingsCategory.privacy: [kProtectPostsTitle, 'Blocked & Muted Accounts'],
+  SettingsCategory.privacy: [kProtectPostsTitle, 'Blocked and muted accounts'],
   SettingsCategory.display: ['Appearance'],
   SettingsCategory.about: [
-    'Help & feedback',
-    'Community rules',
     kAccountStatusTitle,
+    'Help and feedback',
+    'Community rules',
     'Privacy Policy',
   ],
 };
@@ -149,7 +74,7 @@ final _rigCategories = [
 RegExp _labelled(String title) => RegExp('^${RegExp.escape(title)}(\n|\$)');
 
 /// Each leaf: its row title, path and category, and the tab of the leaf's
-/// page that leads to it (Muted is the second tab of the one Blocked & Muted
+/// page that leads to it (Muted is the second tab of the one Blocked and muted
 /// Accounts row).
 const _leaves = <(String, String, SettingsCategory, String?)>[
   ('Edit profile', AppRouter.editProfilePath, SettingsCategory.account, null),
@@ -167,13 +92,13 @@ const _leaves = <(String, String, SettingsCategory, String?)>[
     null,
   ),
   (
-    'Blocked & Muted Accounts',
+    'Blocked and muted accounts',
     AppRouter.blockedAccountsPath,
     SettingsCategory.privacy,
     null,
   ),
   (
-    'Blocked & Muted Accounts',
+    'Blocked and muted accounts',
     AppRouter.mutedAccountsPath,
     SettingsCategory.privacy,
     'Muted',
@@ -202,11 +127,6 @@ List<String> _titles(WidgetTester tester, Finder scope) =>
 
 /// The onstage page of `/settings` (the pushed one in band A).
 Finder _page() => find.byType(SettingsScreen);
-
-SettingsRow _paneRow(WidgetTester tester, String title) =>
-    tester.widget<SettingsRow>(
-      inCategoriesPane(find.widgetWithText(SettingsRow, title)),
-    );
 
 String? _selectedInPane(WidgetTester tester) =>
     selectedInCategoriesPane(tester);
@@ -241,7 +161,6 @@ void main() {
     for (final MapEntry(key: mode, value: flags)
         in kSettingsFlagModes.entries) {
       for (final width in _widths) {
-        final tablet = width >= 600 && width < 1200;
         final desktopSplit = width >= 1200;
         testWidgets('$mode at ${width.toInt()}dp', (tester) async {
           final rig = SettingsTabletRig();
@@ -249,8 +168,7 @@ void main() {
 
           expect(tester.takeException(), isNull);
           if (desktopSplit) {
-            // The desktop mock: the categories beside Your account's page.
-            expect(find.byType(SettingsList), findsNothing);
+            // The categories beside Your account's page.
             expect(_titles(tester, findCategoriesPane()), _categoryList);
             expect(_selectedInPane(tester), 'Your account');
             expect(
@@ -260,42 +178,14 @@ void main() {
             expect(find.text('Select a setting'), findsNothing);
             return;
           }
-          if (!tablet) {
-            // Today's Settings, row for row: the flat groups, no category.
-            expect(findCategoriesPane(), findsNothing);
-            expect(find.byType(SettingsList), findsOneWidget);
-            final shown = _titles(tester, find.byType(SettingsList));
-            if (width < AppBreakpoints.mobile) {
-              expect(shown, _phoneRows);
-              expect(
-                find.widgetWithText(AppPillButton, 'Sign out'),
-                findsOneWidget,
-              );
-            } else {
-              expect(shown, _flatRows);
-              expect([...shown]..sort(), [..._legacyFlatRows]..sort());
-            }
-            final expectedLabels = width < AppBreakpoints.mobile
-                ? _phoneLabels
-                : _flatLabels;
-            expect([
-              for (final label in expectedLabels)
-                if (find.text(label).evaluate().isNotEmpty) label,
-            ], expectedLabels);
-            expect(find.text('Select a setting'), findsNothing);
-            // The legacy column: at most 600 dp.
-            expect(
-              tester.getSize(find.byType(SettingsList)).width,
-              lessThanOrEqualTo(AppBreakpoints.mobile),
-            );
-            return;
-          }
-          expect(find.byType(SettingsList), findsNothing);
-          expect(find.text('YOUR ACCOUNT'), findsNothing);
           if (width < AppBreakpoints.expanded) {
-            // Band A: the categories list is the page.
+            // Phones and band A: the home is the page.
             expect(findCategoriesPane(), findsNothing);
-            expect(_titles(tester, _page()), _categoryList);
+            expect(_titles(tester, _page()), _homeRows);
+            expect(
+              find.widgetWithText(AppPillButton, 'Sign out'),
+              findsOneWidget,
+            );
             expect(find.text('Select a setting'), findsNothing);
           } else {
             // Band B: the categories beside the placeholder.
@@ -337,11 +227,11 @@ void main() {
         expect(page.left, AppSize.railCompact + list + 1);
         expect(page.width, detail);
         expect(AppSize.railCompact + list + 1 + detail, width);
-        // The reading column of the detail: at most 680, centred.
+        // The reading column of the detail: at most 640, centred.
         final column = tester.getRect(
           find.descendant(of: _page(), matching: find.byType(ListView)),
         );
-        expect(column.width, detail.clamp(0, AppSize.readableMax));
+        expect(column.width, detail.clamp(0, 640));
         expect(column.center.dx, closeTo(page.center.dx, 0.5));
       });
     }
@@ -360,13 +250,15 @@ void main() {
     });
   });
 
-  group('band A (600-839): categories list, then push', () {
-    for (final category in _rigCategories) {
-      testWidgets('${category.label}: pushed page, back to the list', (
-        tester,
-      ) async {
+  group('phones and band A (to 839): the home, then push', () {
+    for (final (category, width) in [
+      for (final category in _rigCategories)
+        for (final width in [390.0, 744.0]) (category, width),
+    ]) {
+      testWidgets('${width.toInt()} ${category.label}: pushed page, back to '
+          'the home', (tester) async {
         final rig = SettingsTabletRig();
-        await rig.pump(tester, width: 744);
+        await rig.pump(tester, width: width);
 
         await _tapText(tester, find.text(category.label));
 
@@ -377,7 +269,7 @@ void main() {
         expect(find.byTooltip('Back'), findsOneWidget);
         await _tapText(tester, find.byTooltip('Back'));
         expect(rig.uri.toString(), AppRouter.settingsPath);
-        expect(_titles(tester, _page()), _categoryList);
+        expect(_titles(tester, _page()), _homeRows);
       });
     }
 
@@ -399,7 +291,7 @@ void main() {
 
         await _systemBack(tester);
         expect(rig.uri.toString(), AppRouter.settingsPath);
-        expect(_titles(tester, _page()), _categoryList);
+        expect(_titles(tester, _page()), _homeRows);
       });
     }
 
@@ -409,14 +301,14 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 744);
 
+      await _tapText(tester, find.text('Your account'));
       await _tapText(tester, find.text('Scheduled posts'));
       expect(rig.uri.path, AppRouter.scheduledPostsPath);
       expect(find.text('Scheduled stub'), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing, reason: 'no rail');
 
       await _systemBack(tester);
-      expect(rig.uri.toString(), AppRouter.settingsPath);
-      expect(_titles(tester, _page()), _categoryList);
+      expect(rig.uri.toString(), '/settings?c=account');
     });
   });
 
@@ -481,9 +373,9 @@ void main() {
     ) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: AppRouter.blockedAccountsPath);
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
 
-      await _tapText(tester, inCategoriesPane(find.text('Display')));
+      await _tapText(tester, inCategoriesPane(find.text('Display and data')));
       expect(rig.uri.toString(), '/settings?c=display');
       expect(_titles(tester, _page()), ['Appearance']);
     });
@@ -495,7 +387,7 @@ void main() {
       await rig.pump(tester, location: '/settings?c=account');
       expect(_selectedInPane(tester), 'Your account');
 
-      await _tapText(tester, inCategoriesPane(find.text('Scheduled posts')));
+      await _tapText(tester, inSettingsPage(find.text('Scheduled posts')));
       expect(rig.uri.path, AppRouter.scheduledPostsPath);
       expect(find.text('Scheduled stub'), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing, reason: 'full screen');
@@ -504,7 +396,6 @@ void main() {
       await _systemBack(tester);
       expect(rig.uri.toString(), '/settings?c=account');
       expect(_selectedInPane(tester), 'Your account');
-      expect(_paneRow(tester, 'Scheduled posts').selected, isFalse);
       expect(_titles(tester, _page()), _categoryRows[SettingsCategory.account]);
     });
   });
@@ -515,11 +406,11 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 700, location: '/settings?c=privacy');
 
-      expect(_barTitle('Privacy & safety'), findsOneWidget);
+      expect(_barTitle('Privacy and safety'), findsOneWidget);
       expect(_titles(tester, _page()), _categoryRows[SettingsCategory.privacy]);
       await _tapText(tester, find.byTooltip('Back'));
       expect(rig.uri.toString(), AppRouter.settingsPath);
-      expect(_titles(tester, _page()), _categoryList);
+      expect(_titles(tester, _page()), _homeRows);
     });
 
     testWidgets('typed /settings?c=privacy in band B: selected, its detail', (
@@ -528,7 +419,7 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: '/settings?c=privacy');
 
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
       expect(_titles(tester, _page()), _categoryRows[SettingsCategory.privacy]);
     });
 
@@ -541,7 +432,7 @@ void main() {
 
           expect(tester.takeException(), isNull);
           if (width < 840) {
-            expect(_titles(tester, _page()), _categoryList);
+            expect(_titles(tester, _page()), _homeRows);
           } else {
             expect(inSettingsPage(find.text('Select a setting')), findsOne);
             expect(_selectedInPane(tester), isNull);
@@ -566,7 +457,10 @@ void main() {
         );
 
         final list = width < 840 ? _page() : findCategoriesPane();
-        expect(_titles(tester, list), ['Display', 'About', 'Sign out']);
+        expect(_titles(tester, list), [
+          'Display and data',
+          'About and support',
+        ]);
         if (width >= 840) {
           expect(inSettingsPage(find.text('Select a setting')), findsOne);
         }
@@ -584,10 +478,9 @@ void main() {
         location: '/settings?c=privacy',
       );
 
-      expect(find.byType(SettingsList), findsNothing);
       expect(find.text('Select a setting'), findsNothing);
       expect(_titles(tester, findCategoriesPane()), _categoryList);
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
       expect(
         _titles(tester, find.byType(SettingsDesktopDetail)),
         _categoryRows[SettingsCategory.privacy],
@@ -637,8 +530,7 @@ void main() {
           height: 1600,
           location: '/settings?c=display',
         );
-        Finder scoped(Finder finder) =>
-            width < 600 ? finder : inSettingsPage(finder);
+        Finder scoped(Finder finder) => inSettingsPage(finder);
         final row = scoped(find.byType(SettingsChoiceRow<ThemeMode>));
         expect(row, findsOneWidget);
         Finder pill(String label) => find.descendant(
@@ -674,7 +566,7 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: '/settings?c=about');
 
-      await _tapText(tester, inSettingsPage(find.text('Help & feedback')));
+      await _tapText(tester, inSettingsPage(find.text('Help and feedback')));
       await _tapText(tester, inSettingsPage(find.text('Community rules')));
       await _tapText(tester, inSettingsPage(find.text('Privacy Policy')));
       expect(rig.launcher.launched, hasLength(3));
@@ -682,29 +574,32 @@ void main() {
       expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(3));
     });
 
-    for (final width in [700.0, 1024.0]) {
-      testWidgets('Sign out is last and on its own at ${width.toInt()}', (
+    for (final width in [390.0, 700.0, 1024.0, 1440.0]) {
+      testWidgets('Sign out is under the categories at ${width.toInt()}', (
         tester,
       ) async {
         final rig = SettingsTabletRig();
         await rig.pump(tester, width: width);
         final list = width < 840 ? _page() : findCategoriesPane();
-
-        expect(_titles(tester, list).last, 'Sign out');
-        final groups = tester
-            .widgetList<SettingsGroup>(
-              find.descendant(of: list, matching: find.byType(SettingsGroup)),
-            )
-            .toList();
-        // The categories are flat rows (no card): Sign out is the only group.
-        expect(groups, hasLength(1));
-        expect(groups.single.style, SettingsGroupStyle.flat);
-        expect(groups.single.rows, hasLength(1));
-
-        await _tapText(
-          tester,
-          find.descendant(of: list, matching: find.text('Sign out')),
+        final signOut = find.descendant(
+          of: list,
+          matching: find.widgetWithText(AppPillButton, 'Sign out'),
         );
+
+        expect(
+          tester.getTopLeft(signOut).dy,
+          greaterThan(
+            tester
+                .getBottomLeft(
+                  find.descendant(
+                    of: list,
+                    matching: find.text('About and support'),
+                  ),
+                )
+                .dy,
+          ),
+        );
+        await _tapText(tester, signOut);
         verify(() => rig.auth.add(const AuthSignOutRequested(uid: 'u-alice')))
             .called(1);
       });
@@ -726,7 +621,10 @@ void main() {
         ..._categoryRows[SettingsCategory.privacy]!,
         'Messages',
       ]);
-      await _tapText(tester, inSettingsPage(find.text('Messages')));
+      await _tapText(
+        tester,
+        inSettingsPage(find.widgetWithText(SettingsRow, 'Messages')),
+      );
       expect(find.text('inbox body'), findsOneWidget);
     });
 
@@ -754,8 +652,8 @@ void main() {
     );
 
     for (final width in [700.0, 1024.0]) {
-      testWidgets('${width.toInt()}: after Download my data, before Delete '
-          'account; it asks first', (tester) async {
+      testWidgets('${width.toInt()}: with the scheduled posts; it asks '
+          'first', (tester) async {
         final rig = SettingsTabletRig();
         await rig.pump(
           tester,
@@ -768,8 +666,9 @@ void main() {
           'Edit profile',
           'Change handle',
           'Email',
-          'Download my data',
+          'Scheduled posts',
           kUnsentPostsRowTitle,
+          'Download my data',
           'Delete account',
         ]);
         await _tapText(tester, inSettingsPage(find.text(kUnsentPostsRowTitle)));
@@ -794,9 +693,8 @@ void main() {
         if (width >= 840) {
           expect(_titles(tester, findCategoriesPane()), [
             'Your account',
-            'Display',
-            'About',
-            'Sign out',
+            'Display and data',
+            'About and support',
           ]);
           expect(_selectedInPane(tester), 'Your account');
         }
@@ -847,7 +745,7 @@ void main() {
       await _systemBack(tester);
       expect(rig.uri.toString(), '/settings?c=account');
       await _systemBack(tester);
-      expect(_titles(tester, _page()), _categoryList);
+      expect(_titles(tester, _page()), _homeRows);
     });
 
     testWidgets('a pushed category becomes the detail and back again', (
@@ -855,18 +753,18 @@ void main() {
     ) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 839);
-      await _tapText(tester, find.text('Privacy & safety'));
+      await _tapText(tester, find.text('Privacy and safety'));
 
       await rig.resize(tester, 840);
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
       expect(_titles(tester, _page()), _categoryRows[SettingsCategory.privacy]);
       expect(inSettingsPage(find.byTooltip('Back')), findsNothing);
 
       await rig.resize(tester, 839);
       expect(findCategoriesPane(), findsNothing);
-      expect(_barTitle('Privacy & safety'), findsOneWidget);
+      expect(_barTitle('Privacy and safety'), findsOneWidget);
       await _tapText(tester, find.byTooltip('Back'));
-      expect(_titles(tester, _page()), _categoryList);
+      expect(_titles(tester, _page()), _homeRows);
     });
 
     testWidgets('a band B leaf goes up to its category in band A', (
@@ -876,14 +774,14 @@ void main() {
       await rig.pump(tester, width: 840, location: '/settings?c=privacy');
       await _tapText(
         tester,
-        inSettingsPage(find.text('Blocked & Muted Accounts')),
+        inSettingsPage(find.text('Blocked and muted accounts')),
       );
 
       await rig.resize(tester, 839);
       expect(_barTitle('Blocked accounts'), findsOneWidget);
       await _tapText(tester, find.byTooltip('Back'));
       expect(rig.uri.toString(), '/settings?c=privacy');
-      expect(_barTitle('Privacy & safety'), findsOneWidget);
+      expect(_barTitle('Privacy and safety'), findsOneWidget);
     });
 
     testWidgets('the selection survives 1199 <-> 1200 through the URL', (
@@ -895,75 +793,60 @@ void main() {
         width: 1199,
         location: AppRouter.mutedAccountsPath,
       );
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
 
       await rig.resize(tester, 1200);
       // Desktop: the same categories master, the leaf's category selected.
       expect(findCategoriesPane(), findsOneWidget);
-      expect(find.byType(SettingsList), findsNothing);
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
 
       await rig.resize(tester, 1199);
-      expect(_selectedInPane(tester), 'Privacy & safety');
+      expect(_selectedInPane(tester), 'Privacy and safety');
     });
   });
 
   group(
     'leaves typed with nothing to pop (real Blocked and Change handle)',
     () {
-      // Only the tablet layout gains an up button / a category exit; phones
-      // and desktop keep today's: no back arrow on the first page, and Cancel
-      // goes to /settings.
-      final cases = <(String, double, Set<String>, bool)>[
-        ('phone', 390, kSettingsTabletFlags, false),
-        ('tablet A', 700, kSettingsTabletFlags, true),
-        ('tablet B', 1024, kSettingsTabletFlags, true),
-        ('tablet at 834', 834, kSettingsTabletFlags, true),
-        ('desktop', 1200, kSettingsTabletFlags, false),
-      ];
-      for (final (name, width, flags, tablet) in cases) {
-        testWidgets(
-          '$name: Blocked accounts '
-          '${tablet ? 'goes up to Privacy & safety' : 'goes up to Settings'}',
-          (tester) async {
-            final rig = SettingsTabletRig();
-            await rig.pump(
-              tester,
-              width: width,
-              flags: flags,
-              location: AppRouter.blockedAccountsPath,
-            );
-
-            // The back header always has Back: up to Privacy & safety on the
-            // tablet layout, to Settings elsewhere.
-            final up = find.descendant(
-              of: find.byType(AppBackHeader),
-              matching: find.byTooltip('Back'),
-            );
-            expect(up, findsOneWidget);
-            await _tapText(tester, up);
-            expect(
-              rig.uri.toString(),
-              tablet ? '/settings?c=privacy' : AppRouter.settingsPath,
-            );
-          },
-        );
-
-        testWidgets('$name: Change handle Cancel goes to '
-            '${tablet ? 'Your account' : '/settings'}', (tester) async {
+      // The same at every size: up to the category the page is in.
+      for (final (name, width) in const [
+        ('phone', 390.0),
+        ('tablet A', 700.0),
+        ('tablet at 834', 834.0),
+        ('tablet B', 1024.0),
+        ('desktop', 1200.0),
+      ]) {
+        testWidgets('$name: Blocked accounts goes up to Privacy and safety', (
+          tester,
+        ) async {
           final rig = SettingsTabletRig();
           await rig.pump(
             tester,
             width: width,
-            flags: flags,
+            location: AppRouter.blockedAccountsPath,
+          );
+
+          final up = find.descendant(
+            of: find.byType(AppBackHeader),
+            matching: find.byTooltip('Back'),
+          );
+          expect(up, findsOneWidget);
+          await _tapText(tester, up);
+          expect(rig.uri.toString(), '/settings?c=privacy');
+        });
+
+        testWidgets('$name: Change handle Cancel goes to Your account', (
+          tester,
+        ) async {
+          final rig = SettingsTabletRig();
+          await rig.pump(
+            tester,
+            width: width,
             location: AppRouter.changeHandlePath,
           );
 
           await _tapText(tester, find.text('Cancel'));
-          expect(
-            rig.uri.toString(),
-            tablet ? '/settings?c=account' : AppRouter.settingsPath,
-          );
+          expect(rig.uri.toString(), '/settings?c=account');
         });
       }
     },

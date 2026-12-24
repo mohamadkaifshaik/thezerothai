@@ -51,7 +51,10 @@ void main() {
     );
     final router = GoRouter(
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const SettingsScreen(categoryId: 'account'),
+        ),
         GoRoute(
           path: AppRouter.scheduledPostsPath,
           builder: (_, _) => const Scaffold(body: Text('scheduled list')),
@@ -88,16 +91,14 @@ void main() {
   });
 
   testWidgets(
-    'shown with both flags, in the Posting & content group, and opens the list',
+    'shown with both flags, in the Posts card of Your account, and opens the list',
     (tester) async {
       await open(tester, {kFeaturePosts, kFeatureScheduledPosts});
 
-      // The row sits in the Posting & content group on phones.
-      expect(find.text('POSTING & CONTENT'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byWidgetPredicate(
-            (w) => w is SettingsGroup && w.title == 'Posting & content',
+            (w) => w is SettingsGroup && w.title == 'Posts',
           ),
           matching: find.text('Scheduled posts'),
         ),

@@ -132,7 +132,6 @@ class ReadReceiptsRow extends StatelessWidget {
       title: kReadReceiptsTitle,
       subtitle: kReadReceiptsSubtitle,
       // The explanation is the point of the row: never cut at large text.
-      subtitleMaxLines: null,
       toggled: confirmed.readReceipts,
       busy: state.savingReceipts != null,
       onTap: state.busy

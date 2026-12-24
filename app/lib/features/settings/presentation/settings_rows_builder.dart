@@ -77,13 +77,11 @@ class _EncryptionRow extends StatelessWidget {
   const _EncryptionRow({
     required this.statusLine,
     required this.port,
-    required this.selected,
     required this.onTap,
   });
 
   final String? statusLine;
   final EncryptedMessaging? port;
-  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -93,7 +91,6 @@ class _EncryptionRow extends StatelessWidget {
       icon: Icons.lock_outline,
       title: kEncryptionSettingsTitle,
       subtitle: subtitle,
-      selected: selected,
       onTap: onTap,
     );
     if (port == null || statusLine != null) return row(statusLine);
@@ -143,8 +140,7 @@ class _SettingsRows {
     required this.communityRules,
     required this.privacyPolicy,
     required this.deleteAccount,
-    required this.signOut,
-    required this.plansOn,
+    required this.dataSaver,
     required this.help,
   });
 
@@ -175,7 +171,7 @@ class _SettingsRows {
   final Widget? encryption;
   final Widget? location;
   final Widget? readReceipts;
-  final Widget? notifications;
+  final bool notifications;
   final Widget? export;
 
   /// Account status: the caller's moderation decisions and their appeal.
@@ -188,194 +184,101 @@ class _SettingsRows {
   final Widget communityRules;
   final Widget privacyPolicy;
   final Widget? deleteAccount;
-  final SettingsRow signOut;
 
-  /// Help & feedback: on every layout (phones under About & support, the
-  /// About category, and the flat list's Data group).
+  /// Among the quick settings, also on the data usage page.
+  final Widget? dataSaver;
+
   final Widget help;
 
-  /// `beacons` is on: the Notifications summary names Plans.
-  final bool plansOn;
+  /// The categories that have rows, in the design's order.
+  List<SettingsCategory> get categories => [
+    for (final category in SettingsCategory.values)
+      if (shows(category)) category,
+  ];
+
+  bool shows(SettingsCategory category) =>
+      category == SettingsCategory.notifications
+      ? notifications
+      : of(category).isNotEmpty;
 
   /// The rows of [category]'s page, in order.
-  List<Widget> of(SettingsCategory category) => switch (category) {
-    SettingsCategory.account => [
-      ?email,
-      ?editProfile,
-      ?changeHandle,
-      ?signInMethods,
-      ?subscription,
-      ?export,
-      ?unsent,
-      ?deleteAccount,
-    ],
-    SettingsCategory.privacy => [
-      ?protect,
-      ?blockedAndMuted,
-      ?messageSettings,
-      ?encryption,
-      ?location,
-      ?readReceipts,
-      ...telemetry,
-      ?messages,
-    ],
-    // Only decides whether the category shows: its page is the push
-    // switches themselves (`NotificationSettingsBody`).
-    SettingsCategory.notifications => [?notifications],
-    SettingsCategory.display => [appearance, ?textSize, ?dataUsage, ?undoSend],
-    SettingsCategory.about => [
-      help,
-      communityRules,
-      accountStatus,
-      ?moderation,
-      privacyPolicy,
-    ],
-  };
+  List<Widget> of(SettingsCategory category) => [
+    for (final (_, rows) in groupsOf(category)) ...rows,
+  ];
 
-  /// [category]'s page as labelled boxes (the tablet / desktop mocks' "Your
-  /// account": Profile, then Data). The same rows as [of], in the mocks'
-  /// order.
-  List<(String?, List<Widget>)> groupsOf(SettingsCategory category) =>
-      switch (category) {
-        SettingsCategory.account => [
-          ('Profile', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
-          if (subscription case final row?) ('Subscription', [row]),
-          ('Data', [?export, ?unsent, ?deleteAccount]),
-        ],
-        _ => [(category.label, of(category))],
-      };
-
-  /// Settings landing groups. On phones, rows are grouped by intent with
-  /// session actions below the cards; non-phone flat layouts keep the legacy
-  /// grouping until tablet/desktop reordering is planned.
-  List<(String?, List<Widget>)> landingGroups({required bool phone}) {
-    if (phone) {
-      return [
-        (
-          'Your account',
-          [?editProfile, ?changeHandle, ?email, ?signInMethods, ?subscription],
-        ),
-        (
-          'Privacy & safety',
-          [
-            ?protect,
-            ?blockedAndMuted,
-            ?messageSettings,
-            ?readReceipts,
-            ?encryption,
-            ?messages,
-            ?location,
-            ...telemetry,
-          ],
-        ),
-        ('Posting & content', [?scheduled, ?undoSend]),
-        ('Preferences', [?notifications, appearance, ?textSize, ?dataUsage]),
-        ('Data', [?export, ?unsent, ?deleteAccount]),
-        (
-          'About & support',
-          [help, communityRules, accountStatus, ?moderation, privacyPolicy],
-        ),
-      ];
-    }
-    return [
-      (
-        'Your account',
-        [?editProfile, ?changeHandle, ?email, ?signInMethods, ?subscription],
-      ),
-      (
-        'Privacy & safety',
-        [
-          ?blockedAndMuted,
-          ?messageSettings,
-          ?encryption,
-          ?location,
-          ?readReceipts,
-          ?protect,
-          ...telemetry,
-          ?messages,
-        ],
-      ),
-      (
-        'App',
-        [
-          appearance,
-          ?textSize,
-          ?dataUsage,
-          ?undoSend,
-          ?notifications,
-          ?scheduled,
-        ],
-      ),
-      (
-        'Data',
-        [
-          ?export,
-          ?unsent,
-          help,
-          privacyPolicy,
-          communityRules,
-          accountStatus,
-          ?moderation,
-          ?deleteAccount,
-        ],
-      ),
-      ('Session', [signOut]),
-    ];
-  }
+  /// [category]'s page as titled cards. A card whose rows are all gated off is
+  /// not drawn.
+  List<(String?, List<Widget>)> groupsOf(SettingsCategory category) => [
+    for (final group in switch (category) {
+      SettingsCategory.account => [
+        ('Profile', [?editProfile, ?changeHandle]),
+        ('Sign-in', [?signInMethods, ?email]),
+        ('Posts', [?scheduled, ?unsent]),
+        ('Plan and data', [?subscription, ?export]),
+        // On its own at the end, away from everything else.
+        (null, [?deleteAccount]),
+      ],
+      SettingsCategory.privacy => [
+        ('Who sees you', [?protect, ?blockedAndMuted]),
+        ('Messages', [?messageSettings, ?readReceipts, ?encryption, ?messages]),
+        ('Your area', [?location]),
+        ('This app', telemetry),
+      ],
+      // Its page is the push switches themselves (`NotificationSettingsBody`).
+      SettingsCategory.notifications => const [],
+      SettingsCategory.display => [
+        ('Look', [appearance, ?textSize]),
+        ('Data', [?dataUsage]),
+        ('Posting', [?undoSend]),
+      ],
+      SettingsCategory.about => [
+        ('Your account', [accountStatus, ?moderation]),
+        ('Help and rules', [help, communityRules, privacyPolicy]),
+      ],
+    })
+      if (group.$2.isNotEmpty) group,
+  ];
 
   /// The categories list's subtitle for [category]: what its page holds,
-  /// named only from the rows the caller sees (at most three).
+  /// named only from the rows the caller sees (at most four).
   String summary(SettingsCategory category) {
     final parts = switch (category) {
       SettingsCategory.account => [
-        if (editProfile != null) 'edit profile',
+        if (editProfile != null) 'profile',
         if (changeHandle != null) 'handle',
-        if (email != null) 'email',
-        if (signInMethods != null) 'sign-in methods',
-        if (subscription != null) 'subscription',
-        if (export != null || unsent != null || deleteAccount != null)
-          'your data',
+        if (signInMethods != null || email != null) 'sign-in',
+        if (export != null || unsent != null || deleteAccount != null) 'data',
       ],
       SettingsCategory.privacy => [
-        if (blockedAndMuted != null) 'blocked and muted accounts',
+        if (blockedAndMuted != null) 'blocks',
         if (messageSettings != null || messages != null) 'messages',
-        if (encryption != null) 'encrypted messages',
-        if (protect != null) 'protect your posts',
-        if (location != null) 'location',
-        if (readReceipts != null) 'read receipts',
+        if (encryption != null) 'encryption',
+        if (location != null) 'area',
+        if (protect != null) 'who sees your posts',
         if (telemetry.isNotEmpty) 'usage data',
       ],
-      SettingsCategory.notifications => [
-        if (plansOn) 'plans',
-        'mentions',
-        'followers',
-      ],
+      SettingsCategory.notifications => ['push', 'previews', 'quiet hours'],
       SettingsCategory.display => [
-        'appearance',
+        'theme',
         if (textSize != null) 'text size',
-        if (dataUsage != null) 'data usage',
+        if (dataUsage != null) 'data saver',
         if (undoSend != null) 'undo send',
       ],
-      SettingsCategory.about => ['Help', 'Privacy Policy', 'Community rules'],
+      SettingsCategory.about => ['account status', 'help', 'rules'],
     };
-    final shown = parts.take(3).join(', ');
+    final shown = parts.take(4).join(', ');
     if (shown.isEmpty) return shown;
     return shown[0].toUpperCase() + shown.substring(1);
   }
 }
 
-/// Builds the rows the caller may see. [open] navigates to a leaf page;
-/// [selected] marks the row of the open page (the desktop master-detail).
+/// Builds the rows the caller may see. [open] navigates to a leaf page.
 _SettingsRows _rowsFor(
   BuildContext context, {
   required bool showProtect,
   required MessagingAccess messaging,
   required void Function(String path) open,
-  bool Function(String path)? selected,
-  bool phone = false,
 }) {
-  bool isSelected(String path) => selected?.call(path) ?? false;
-
   final user = context.select((AuthBloc bloc) => bloc.state.user);
   final handle = context.select(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
@@ -397,7 +300,6 @@ _SettingsRows _rowsFor(
   final signInMethodsNeedReview = context.select(
     (OnboardingBloc bloc) => bloc.state.signInMethodsNeedReview,
   );
-  final plansOn = isFeatureEnabled(context, kFeatureBeacons);
   // 0 without the cubit (no repository, nobody signed in).
   final unsentPosts = context.select<UnsentPostsCubit?, int>(
     (cubit) => cubit?.state ?? 0,
@@ -436,6 +338,17 @@ _SettingsRows _rowsFor(
   final dataUsageReady = context.select<DataUsageCubit?, bool>(
     (cubit) => cubit != null,
   );
+  final dataSaver = context.select<DataUsageCubit?, bool?>(
+    (cubit) => cubit?.state.dataSaver,
+  );
+  // Known on the device; 0 when it is not.
+  final linked = signInMethodsEnabled
+      ? context.read<AuthRepository?>()?.linkedSignInProviders.length ?? 0
+      : 0;
+  // Null while the plan is not known for certain: then nothing is claimed.
+  final tier = context.select<SubscriptionCubit?, SubscriptionTier?>(
+    (cubit) => cubit?.state.access?.effectiveTier(DateTime.now()),
+  );
   // Undo send: device level, no flag; absent without the cubit.
   final undoSendOn = context.select<UndoSendCubit?, bool?>(
     (cubit) => cubit?.state,
@@ -468,7 +381,6 @@ _SettingsRows _rowsFor(
               ? kEncryptionSettingsUnavailableTitle
               : encryptionStatusLine,
           port: context.read<EncryptedMessaging?>(),
-          selected: isSelected(AppRouter.encryptionSettingsPath),
           onTap: () => open(AppRouter.encryptionSettingsPath),
         )
       : null;
@@ -499,14 +411,14 @@ _SettingsRows _rowsFor(
             icon: Icons.email_outlined,
             title: 'Email',
             // Masked on every layout: Settings is often on a shared screen.
-            subtitle: _maskedEmail(user!.email!),
+            value: Text(_maskedEmail(user!.email!)),
           )
         : null,
     editProfile: profileEnabled
         ? SettingsRow(
             icon: Icons.person_outline,
             title: 'Edit profile',
-            selected: isSelected(AppRouter.editProfilePath),
+            subtitle: 'Name, photo, bio, links',
             onTap: () => open(AppRouter.editProfilePath),
           )
         : null,
@@ -514,8 +426,7 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.alternate_email,
             title: 'Change handle',
-            subtitle: handle.isEmpty ? null : '@$handle',
-            selected: isSelected(AppRouter.changeHandlePath),
+            value: handle.isEmpty ? null : Text('@$handle'),
             onTap: () => open(AppRouter.changeHandlePath),
           )
         : null,
@@ -526,7 +437,7 @@ _SettingsRows _rowsFor(
             subtitle: signInMethodsNeedReview
                 ? 'Review your sign-in methods'
                 : null,
-            selected: isSelected(AppRouter.signInMethodsPath),
+            value: linked == 0 ? null : Text('$linked linked'),
             onTap: () => open(AppRouter.signInMethodsPath),
           )
         : null,
@@ -537,6 +448,12 @@ _SettingsRows _rowsFor(
             icon: Icons.workspace_premium_outlined,
             title: kSubscriptionRowTitle,
             subtitle: kSubscriptionRowSubtitle,
+            value: switch (tier) {
+              SubscriptionTier.free => const Text('Free'),
+              SubscriptionTier.plus => const Text('Plus'),
+              SubscriptionTier.premium => const Text('Premium'),
+              SubscriptionTier.unknown || null => null,
+            },
             onTap: () => context.push(
               AppRouter.premiumPath,
               extra: kUpsellPushExtra,
@@ -563,19 +480,11 @@ _SettingsRows _rowsFor(
       ],
       onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
     ),
-    // Phones keep the mock's plain row; elsewhere it is an external link
-    // like its About neighbours.
-    help: phone
-        ? SettingsRow(
-            icon: Icons.help_outline,
-            title: 'Help & feedback',
-            onTap: () => unawaited(launchHelpPage(context)),
-          )
-        : external(
-            Icons.help_outline,
-            'Help & feedback',
-            () => unawaited(launchHelpPage(context)),
-          ),
+    help: external(
+      Icons.help_outline,
+      'Help and feedback',
+      () => unawaited(launchHelpPage(context)),
+    ),
     // F7: device level, no flag. Absent without the cubit (a test harness).
     textSize: textSize == null
         ? null
@@ -601,7 +510,6 @@ _SettingsRows _rowsFor(
             icon: Icons.data_usage_outlined,
             title: kDataUsageTitle,
             subtitle: kDataUsageRowSubtitle,
-            selected: isSelected(AppRouter.dataUsagePath),
             onTap: () => open(AppRouter.dataUsagePath),
           )
         : null,
@@ -611,7 +519,6 @@ _SettingsRows _rowsFor(
             icon: Icons.undo,
             title: kUndoSendTitle,
             subtitle: kUndoSendSubtitle,
-            subtitleMaxLines: 3,
             toggled: undoSendOn,
             onTap: () => context.read<UndoSendCubit>().set(!undoSendOn),
           ),
@@ -624,10 +531,7 @@ _SettingsRows _rowsFor(
     blockedAndMuted: graphEnabled
         ? SettingsRow(
             icon: Icons.block_outlined,
-            title: 'Blocked & Muted Accounts',
-            selected:
-                isSelected(AppRouter.blockedAccountsPath) ||
-                isSelected(AppRouter.mutedAccountsPath),
+            title: 'Blocked and muted accounts',
             onTap: () => open(AppRouter.blockedAccountsPath),
           )
         : null,
@@ -635,8 +539,10 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.forum_outlined,
             title: kMessageSettingsTitle,
-            subtitle: whoCanMessage?.label,
-            selected: isSelected(AppRouter.messageSettingsPath),
+            value: switch (whoCanMessage) {
+              final who? => Text(who.label),
+              null => null,
+            },
             onTap: () => open(AppRouter.messageSettingsPath),
           )
         : null,
@@ -645,28 +551,16 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.place_outlined,
             title: kLocationSettingsTitle,
-            subtitle: locationState?.label ?? kLocationNotSet,
-            selected: isSelected(AppRouter.locationSettingsPath),
+            value: Text(locationState?.name ?? kLocationNotSet),
             onTap: () => open(AppRouter.locationSettingsPath),
           )
         : null,
     readReceipts: privacy.readReceipts ? const ReadReceiptsRow() : null,
-    notifications: notificationPrefsEnabled(context)
-        ? SettingsRow(
-            icon: Icons.notifications_none,
-            title: phone ? 'Push notifications' : kNotificationSettingsRowTitle,
-            subtitle: plansOn
-                ? 'Plans, mentions, followers'
-                : 'Mentions, followers',
-            selected: isSelected(AppRouter.notificationSettingsPath),
-            onTap: () => open(AppRouter.notificationSettingsPath),
-          )
-        : null,
+    notifications: notificationPrefsEnabled(context),
     export: lifecycleEnabled
         ? SettingsRow(
             icon: Icons.download_outlined,
             title: 'Download my data',
-            selected: isSelected(AppRouter.exportDataPath),
             onTap: () => open(AppRouter.exportDataPath),
           )
         : null,
@@ -674,7 +568,6 @@ _SettingsRows _rowsFor(
       icon: Icons.gpp_maybe_outlined,
       title: kAccountStatusTitle,
       subtitle: kAccountStatusSubtitle,
-      selected: isSelected(AppRouter.accountStatusPath),
       onTap: () => open(AppRouter.accountStatusPath),
     ),
     // Opens full screen (never a detail page): the console has its own
@@ -704,17 +597,19 @@ _SettingsRows _rowsFor(
             icon: Icons.delete_forever_outlined,
             title: 'Delete account',
             destructive: true,
-            selected: isSelected(AppRouter.deleteAccountPath),
             onTap: () => open(AppRouter.deleteAccountPath),
           )
         : null,
-    signOut: SettingsRow(
-      icon: Icons.logout,
-      title: 'Sign out',
-      showChevron: false,
-      onTap: () => unawaited(requestSignOut(context)),
-    ),
-    plansOn: plansOn,
+    dataSaver: dataSaver == null
+        ? null
+        : SettingsRow(
+            icon: Icons.data_saver_on_outlined,
+            title: 'Data saver',
+            subtitle: 'Smaller images, nothing loaded ahead',
+            toggled: dataSaver,
+            onTap: () =>
+                context.read<DataUsageCubit>().setDataSaver(!dataSaver),
+          ),
   );
 }
 

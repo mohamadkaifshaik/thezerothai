@@ -8,6 +8,7 @@ import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/layout/app_page_bar.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../media/domain/image_size_plan.dart';
 import '../../data/device_storage_usage.dart';
@@ -168,7 +169,7 @@ class _DataSaverCard extends StatelessWidget {
                 child: InkWell(
                   onTap: onPressed,
                   borderRadius: BorderRadius.circular(AppRadius.card),
-                  child: SettingsPhoneSwitch(
+                  child: SettingsSwitch(
                     value: value,
                     enabled: onPressed != null,
                   ),

@@ -1,7 +1,6 @@
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
+import 'dart:math' as math;
+
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/icons/dz_icon.dart';
-import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -15,12 +14,13 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/moderation/presentation/account_status_screen.dart'
     show kAccountStatusSubtitle, kAccountStatusTitle;
 
+import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,8 +69,8 @@ class _FakeUrlLauncherPlatform extends UrlLauncherPlatform {
 
 /// The visible rows (title, and the email in parentheses) of every flag
 /// combination, captured from origin/main before the restyle (the old
-/// `ListTile` screen). The phone list must show exactly the same rows; their
-/// order is the new group order ([_phoneOrder]), the set is unchanged but for
+/// `ListTile` screen). The category pages must show exactly the same rows;
+/// their order is the new one ([_pagesOrder]), the set is unchanged but for
 /// the Settings cleanup: Blocked accounts and Muted accounts are one row
 /// ([_merged]).
 const _beforeRows = <(Set<String>, bool, List<String>)>[
@@ -270,27 +270,27 @@ const _beforeRows = <(Set<String>, bool, List<String>)>[
 
 /// The one row that replaced Blocked accounts and Muted accounts; its page
 /// has a Blocked and a Muted tab.
-const _merged = 'Blocked & Muted Accounts';
+const _merged = 'Blocked and muted accounts';
 
 const _email = 'maya.lindqvist@example.com';
 const _maskedEmail = 'm•••••t@example.com';
 
-/// The phone list's row order now: Your account, Privacy & safety, App,
-/// Data, followed by the logout button.
-const _phoneOrder = <String>[
+/// The rows of the categories, in order: Your account, Privacy and safety,
+/// About and support. Sign out is a button of the home.
+const _pagesOrder = <String>[
   'Edit profile',
   'Change handle',
   'Email ($_email)',
-  _merged,
   'Download my data',
   'Delete account',
-  'Community rules',
+  _merged,
   _accountStatus,
+  'Community rules',
   'Privacy Policy',
   'Sign out',
 ];
 
-/// [before] (an origin/main row list) in the phone list's new order.
+/// [before] (an origin/main row list) in the order of the category pages.
 List<String> _regrouped(List<String> origin) {
   // Blocked accounts and Muted accounts are now one row.
   final before = [
@@ -303,7 +303,7 @@ List<String> _regrouped(List<String> origin) {
     _accountStatus,
   ];
   final out = [
-    for (final row in _phoneOrder)
+    for (final row in _pagesOrder)
       if (before.contains(row)) row,
   ];
   // All existing entries remain reachable, with masked account data and a
@@ -343,6 +343,7 @@ void main() {
     Brightness brightness = Brightness.dark,
     Size size = const Size(390, 1500),
     double textScale = 1,
+    String location = '/',
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -375,8 +376,14 @@ void main() {
       initialState: OnboardingState(enabledFeatures: flags, profile: profile),
     );
     final router = GoRouter(
+      initialLocation: location,
       routes: [
         GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
+        GoRoute(
+          path: AppRouter.settingsPath,
+          builder: (_, state) =>
+              SettingsScreen(categoryId: state.uri.queryParameters['c']),
+        ),
         GoRoute(
           path: AppRouter.homePath,
           builder: (_, _) => const Scaffold(body: Text('Home page')),
@@ -416,130 +423,88 @@ void main() {
     return router;
   }
 
-  /// The existing account and privacy rows covered by the parity table.
-  List<String> rows(WidgetTester tester) => [
-    for (final row in tester.widgetList<SettingsRow>(find.byType(SettingsRow)))
-      if (row.title != 'Help & feedback')
-        [row.title, if (row.subtitle != null) '(${row.subtitle})'].join(' '),
-  ];
-
-  // Phone card labels render in uppercase.
-  const groupTitles = [
-    'Your account',
-    'Privacy & safety',
-    'Preferences',
-    'Data',
-    'About & support',
-  ];
+  /// The rows of every category page, one after the other, without the ones
+  /// the table does not have.
+  Future<List<String>> rows(WidgetTester tester, GoRouter router) async {
+    final out = <String>[];
+    for (final category in SettingsCategory.values) {
+      router.go(settingsCategoryLocation(category));
+      await tester.pumpAndSettle();
+      final home = find.text('Search settings').evaluate().isNotEmpty;
+      // A category with no rows is the home: nothing to collect.
+      if (home) continue;
+      for (final row in tester.widgetList<SettingsRow>(
+        find.byType(SettingsRow),
+      )) {
+        if (row.title == 'Help and feedback') continue;
+        final detail = switch (row) {
+          SettingsRow(title: 'Email', value: Text(:final data)) => data,
+          SettingsRow(title: 'Edit profile') => null,
+          _ => row.subtitle,
+        };
+        out.add([row.title, if (detail != null) '($detail)'].join(' '));
+      }
+      // A card shows only with at least one row in it.
+      for (final group in tester.widgetList<SettingsGroup>(
+        find.byType(SettingsGroup),
+      )) {
+        expect(group.rows, isNotEmpty);
+      }
+    }
+    return out;
+  }
 
   group('rows per flag combination (same as origin/main)', () {
     for (final (flags, withEmail, expected) in _beforeRows) {
       final name = '${flags.toList()..sort()} email=$withEmail';
       testWidgets(name, (tester) async {
-        await open(tester, flags: flags, email: withEmail ? _email : null);
-
-        expect(rows(tester), _regrouped(expected));
-        expect(find.widgetWithText(AppPillButton, 'Sign out'), findsOneWidget);
-        // A group header shows only with at least one row in its card.
-        final headers = [
-          for (final t in groupTitles)
-            if (find.text(t.toUpperCase()).evaluate().isNotEmpty) t,
-        ];
-        expect(
-          headers.length,
-          tester.widgetList(find.byType(SettingsGroup)).length,
+        final router = await open(
+          tester,
+          flags: flags,
+          email: withEmail ? _email : null,
         );
+        expect(find.widgetWithText(AppPillButton, 'Sign out'), findsOneWidget);
+
+        expect(await rows(tester, router), _regrouped(expected));
       });
     }
   });
 
-  testWidgets(
-    'everything gated off: only Preferences and About & support cards show',
-    (tester) async {
-      await open(tester, email: null);
-
-      for (final shown in ['PREFERENCES', 'ABOUT & SUPPORT']) {
-        expect(find.text(shown), findsOneWidget);
-      }
-      for (final hidden in [
-        'YOUR ACCOUNT',
-        'PRIVACY & SAFETY',
-        'POSTING & CONTENT',
-        'DATA',
-        'SESSION',
-      ]) {
-        expect(find.text(hidden), findsNothing);
-      }
-      expect(find.byType(SettingsGroup), findsNWidgets(2));
-    },
-  );
-
-  testWidgets('everything on: the five cards, in order, with their rows', (
+  testWidgets('everything gated off: only Display and About show', (
     tester,
   ) async {
-    await open(
-      tester,
-      flags: {'profile_snapshot', 'graph', 'account_lifecycle'},
-    );
+    await open(tester, email: null);
 
-    final tops = [
-      for (final t in groupTitles)
-        tester.getTopLeft(find.text(t.toUpperCase())).dy,
-    ];
-    expect([...tops]..sort(), tops);
-    expect(find.byType(SettingsGroup), findsNWidgets(5));
+    expect(
+      [
+        for (final row in tester.widgetList<SettingsRow>(
+          find.byType(SettingsRow),
+        ))
+          row.title,
+      ],
+      ['Display and data', 'About and support'],
+    );
   });
 
-  testWidgets('phone follows the reference card, header, and footer styling', (
-    tester,
-  ) async {
+  testWidgets('the home ends with Sign out and the version', (tester) async {
     await open(
       tester,
       flags: {'profile_snapshot', 'graph'},
-      brightness: Brightness.light,
       size: const Size(390, 844),
     );
 
-    expect(tester.getSize(find.byType(AppBackHeader)).height, 65);
-    final title = find.text('Settings');
-    expect(tester.getTopLeft(title).dx, 56);
-    expect(tester.widget<Text>(title).style?.fontFamily, AppFonts.heading);
-
-    final account = find.byWidgetPredicate(
-      (widget) => widget is SettingsGroup && widget.title == 'Your account',
-    );
-    final card = find.descendant(
-      of: account,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox &&
-            widget.decoration is BoxDecoration &&
-            (widget.decoration as BoxDecoration).borderRadius ==
-                BorderRadius.circular(AppRadius.card),
-      ),
-    );
-    expect(tester.getRect(card), const Rect.fromLTWH(16, 112, 358, 224));
-    expect(
-      (tester.widget<DecoratedBox>(card).decoration as BoxDecoration).color,
-      Colors.white,
-    );
-    expect(
-      tester.getRect(
-        find.descendant(
-          of: account,
-          matching: find.byType(SettingsPhoneIconTile).first,
-        ),
-      ),
-      const Rect.fromLTWH(30, 132, 40, 40),
-    );
-
-    final logout = find.widgetWithText(AppPillButton, 'Sign out');
-    await tester.scrollUntilVisible(logout, 200);
+    final signOut = find.widgetWithText(AppPillButton, 'Sign out');
+    await tester.scrollUntilVisible(find.text('Version 1.2.3'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    final button = tester.widget<AppPillButton>(logout);
-    expect(tester.getSize(logout), const Size(358, 52));
-    expect(button.variant, AppButtonVariant.dangerText);
-    expect(find.text('dzeroth · version 1.2.3'), findsOneWidget);
+    expect(tester.getSize(signOut).width, 358);
+    expect(
+      tester.widget<AppPillButton>(signOut).variant,
+      AppButtonVariant.outline,
+    );
+    expect(
+      tester.getTopLeft(find.text('Version 1.2.3')).dy,
+      greaterThan(tester.getBottomLeft(signOut).dy),
+    );
   });
 
   group('taps do what they did before', () {
@@ -557,6 +522,9 @@ void main() {
         await open(
           tester,
           flags: {'profile_snapshot', 'graph', 'account_lifecycle'},
+          location: entry.key == _merged
+              ? '/settings?c=privacy'
+              : '/settings?c=account',
         );
 
         await tester.ensureVisible(find.text(entry.key));
@@ -607,7 +575,7 @@ void main() {
     testWidgets('Privacy Policy still goes through the launcher', (
       tester,
     ) async {
-      await open(tester);
+      await open(tester, location: '/settings?c=about');
 
       await tester.tap(find.text('Privacy Policy'));
       await tester.pump();
@@ -616,13 +584,15 @@ void main() {
       expect(launcher.lastUrl, contains('privacy'));
       expect(
         find.byIcon(Icons.open_in_new),
-        findsNWidgets(2),
-      ); // Privacy Policy and Community rules
+        findsNWidgets(3),
+      ); // Help, Community rules, Privacy Policy
     });
 
-    testWidgets('Help & feedback opens the existing help page', (tester) async {
-      await open(tester);
-      await tester.tap(find.text('Help & feedback'));
+    testWidgets('Help and feedback opens the existing help page', (
+      tester,
+    ) async {
+      await open(tester, location: '/settings?c=about');
+      await tester.tap(find.text('Help and feedback'));
       await tester.pump();
 
       expect(launcher.launchCount, 1);
@@ -631,7 +601,11 @@ void main() {
 
     testWidgets('Appearance offers System, Light and Dark and applies the '
         'pick at once', (tester) async {
-      await open(tester, brightness: Brightness.light);
+      await open(
+        tester,
+        brightness: Brightness.light,
+        location: '/settings?c=display',
+      );
       final row = find.byType(SettingsChoiceRow<ThemeMode>);
       expect(row, findsOneWidget);
       expect(
@@ -673,7 +647,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      await open(tester);
+      await open(tester, location: '/settings?c=account');
 
       expect(
         find.ancestor(of: find.text('Email'), matching: find.byType(InkWell)),
@@ -681,51 +655,35 @@ void main() {
       );
       expect(
         tester.getSemantics(find.text('Email')),
-        matchesSemantics(label: 'Email\n$_maskedEmail'),
+        matchesSemantics(label: 'Email, $_maskedEmail'),
       );
       expect(find.text(_email), findsNothing);
       handle.dispose();
     });
   });
 
-  testWidgets('the destructive row uses the error color, its icon pearl on '
-      'the error tile', (tester) async {
-    await open(tester, flags: {'account_lifecycle'});
+  testWidgets('Delete account is red on a red tile, and nothing else is', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      flags: {'account_lifecycle'},
+      location: '/settings?c=account',
+    );
 
-    final error = Theme.of(tester.element(find.text('Settings')))
-        .colorScheme
-        .error;
+    final scheme = Theme.of(tester.element(find.text('Delete account')))
+        .colorScheme;
     Color? colorOf(String label) =>
         tester.widget<Text>(find.text(label)).style?.color;
-    expect(colorOf('Delete account'), error);
-    final logout = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'Sign out'),
-    );
-    expect(logout.variant, AppButtonVariant.dangerText);
-    expect(colorOf('Sign out'), error);
-    final icon = tester.widget<DzIcon>(
+    expect(colorOf('Delete account'), scheme.error);
+    expect(colorOf('Download my data'), isNot(scheme.error));
+    final tile = tester.widget<AppTileIcon>(
       find.descendant(
-        of: find.widgetWithText(InkWell, 'Delete account'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is DzIcon && widget.data == DzIcons.trash,
-        ),
+        of: find.widgetWithText(SettingsRow, 'Delete account'),
+        matching: find.byType(AppTileIcon),
       ),
     );
-    // The Settings cleanup: the trash glyph is pearl on the error tile.
-    expect(icon.color, AppPalette.pearl);
-    final tile = tester.widget<Container>(
-      find
-          .ancestor(of: find.byWidget(icon), matching: find.byType(Container))
-          .first,
-    );
-    expect(
-      (tile.decoration as BoxDecoration?)?.color,
-      Theme.of(tester.element(find.text('Settings')))
-          .colorScheme
-          .errorContainer,
-    );
-    // Others keep their own ink.
-    expect(colorOf('Privacy Policy'), isNot(error));
+    expect(tile.destructive, isTrue);
   });
 
   group('semantics', () {
@@ -735,35 +693,23 @@ void main() {
       final handle = tester.ensureSemantics();
       await open(
         tester,
-        flags: {'profile_snapshot', 'graph', 'account_lifecycle'},
+        flags: {'profile_snapshot', 'account_lifecycle'},
+        location: '/settings?c=account',
       );
 
-      for (final title in groupTitles) {
-        expect(
-          tester.getSemantics(find.text(title.toUpperCase())),
-          // The uppercase label is visual; the header reads the title.
-          matchesSemantics(label: title, isHeader: true),
-        );
-      }
-      for (final label in [
-        'Edit profile',
-        'Change handle',
-        _merged,
-        'Download my data',
-        'Community rules',
-        'Privacy Policy',
-        'Delete account',
-        'Help & feedback',
+      expect(
+        tester.getSemantics(find.text('Plan and data')),
+        matchesSemantics(label: 'Plan and data', isHeader: true),
+      );
+      for (final (label, spoken) in [
+        ('Edit profile', 'Edit profile\nName, photo, bio, links'),
+        ('Change handle', 'Change handle'),
+        ('Download my data', 'Download my data'),
+        ('Delete account', 'Delete account'),
       ]) {
-        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
         expect(
           tester.getSemantics(find.text(label)),
-          matchesSemantics(
-            label: label,
-            isButton: true,
-            hasEnabledState: false,
-            hasTapAction: true,
-          ),
+          matchesSemantics(label: spoken, isButton: true, hasTapAction: true),
           reason: label,
         );
       }
@@ -777,7 +723,7 @@ void main() {
         for (final scale in const [1.0, 1.3, 2.0]) {
           testWidgets(
             '${brightness.name} ${width.toInt()}dp x$scale: no overflow, '
-            'column <= 600dp',
+            'column <= 640dp',
             (tester) async {
               await open(
                 tester,
@@ -790,7 +736,7 @@ void main() {
               expect(tester.takeException(), isNull);
               expect(
                 tester.getSize(find.byType(ListView)).width,
-                lessThanOrEqualTo(AppBreakpoints.mobile),
+                lessThanOrEqualTo(640),
               );
             },
           );
@@ -815,12 +761,7 @@ void main() {
 
             expect(tester.takeException(), isNull);
             final width = tester.getSize(find.byType(ListView)).width;
-            expect(
-              width,
-              size.width >= AppBreakpoints.mobile
-                  ? AppBreakpoints.mobile
-                  : size.width,
-            );
+            expect(width, math.min(size.width, 640));
             // Every row is at least the 48 dp target tall.
             for (final row in tester.widgetList(find.byType(SettingsRow))) {
               final height = tester.getSize(find.byWidget(row)).height;

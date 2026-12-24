@@ -457,18 +457,24 @@ List<String> settingsRowTitles(WidgetTester tester, Finder scope) => [
     find.descendant(
       of: scope,
       matching: find.byWidgetPredicate(
-        (w) => w is SettingsRow || w is SettingsChoiceRow,
+        (w) =>
+            w is SettingsRow || w is SettingsPaneRow || w is SettingsChoiceRow,
       ),
     ),
   ))
-    row is SettingsRow ? row.title : (row as SettingsChoiceRow).title,
+    switch (row) {
+      SettingsRow(:final title) ||
+      SettingsPaneRow(:final title) ||
+      SettingsChoiceRow(:final title) => title,
+      _ => throw StateError('$row'),
+    },
 ];
 
 /// The title of the selected row of the categories pane (band B and the
 /// desktop master), or null.
 String? selectedInCategoriesPane(WidgetTester tester) {
-  for (final row in tester.widgetList<SettingsRow>(
-    inCategoriesPane(find.byType(SettingsRow)),
+  for (final row in tester.widgetList<SettingsPaneRow>(
+    inCategoriesPane(find.byType(SettingsPaneRow)),
   )) {
     if (row.selected) return row.title;
   }

@@ -208,7 +208,6 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                           : _private
                           ? 'Only you can see this List.'
                           : 'Anyone can see this List and who is in it.',
-                      subtitleMaxLines: null,
                       toggled: _private,
                       onTap: busy
                           ? null

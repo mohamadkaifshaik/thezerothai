@@ -273,6 +273,7 @@ void main() {
       tester,
       width: 390,
       height: 1800,
+      location: '/settings?c=privacy',
       flags: flagOn
           ? {...kSettingsTabletFlags, kFeatureE2eeDm}
           : kSettingsTabletFlags,

@@ -70,7 +70,10 @@ void main() {
     );
     final router = GoRouter(
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const SettingsScreen(categoryId: 'privacy'),
+        ),
         GoRoute(
           path: AppRouter.messagesPath,
           builder: (_, _) => const Scaffold(body: Text('inbox page')),
@@ -121,7 +124,8 @@ void main() {
       await open(tester, flags);
       expect(find.text('Messages'), findsNothing, reason: '$flags');
       expect(find.text('Messaging'), findsNothing, reason: '$flags');
-      expect(find.text('PRIVACY & SAFETY'), findsNothing, reason: '$flags');
+      // Nothing to show in Privacy and safety: the home instead.
+      expect(find.text('Search settings'), findsOneWidget, reason: '$flags');
     }
   });
 
@@ -141,8 +145,8 @@ void main() {
     tester,
   ) async {
     await open(tester, const {}, gate: await readOnlyGate());
-    expect(find.text('Messages'), findsOneWidget);
-    await tester.tap(find.text('Messages'));
+    expect(find.widgetWithText(SettingsRow, 'Messages'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SettingsRow, 'Messages'));
     await tester.pumpAndSettle();
     expect(find.text('inbox page'), findsOneWidget);
   });
@@ -157,24 +161,20 @@ void main() {
     expect(find.text('Messages'), findsNothing);
   });
 
-  testWidgets('read-only: in the Privacy & safety group, and opens the '
-      'inbox', (tester) async {
+  testWidgets('read-only: in the Messages card of Privacy and safety, and '
+      'opens the inbox', (tester) async {
     await open(tester, const {}, gate: await readOnlyGate());
 
-    // The row sits in the Privacy & safety group (a raised phone group).
-    expect(find.text('PRIVACY & SAFETY'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byWidgetPredicate(
-          (w) => w is SettingsGroup && w.title == 'Privacy & safety',
-        ),
-        matching: find.text('Messages'),
+    final row = find.descendant(
+      of: find.byWidgetPredicate(
+        (w) => w is SettingsGroup && w.title == 'Messages',
       ),
-      findsOneWidget,
+      matching: find.widgetWithText(SettingsRow, 'Messages'),
     );
+    expect(row, findsOneWidget);
     expect(find.byIcon(Icons.mail_outline), findsOneWidget);
 
-    await tester.tap(find.text('Messages'));
+    await tester.tap(find.widgetWithText(SettingsRow, 'Messages'));
     await tester.pumpAndSettle();
     expect(find.text('inbox page'), findsOneWidget);
   });
@@ -192,7 +192,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Messages'), findsOneWidget);
+      expect(find.widgetWithText(SettingsRow, 'Messages'), findsOneWidget);
     },
     textScales: kMatrixTextScalesLarge,
     height: 1400,

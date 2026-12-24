@@ -27,15 +27,9 @@ const kNotificationPauseChoices = <(String, Duration)>[
 ///   start and an end row that open the time picker. The window is saved in
 ///   the device's current UTC offset ([fixedOffsetZone]).
 class NotificationScheduleSection extends StatelessWidget {
-  const NotificationScheduleSection({
-    super.key,
-    required this.state,
-    required this.phoneArtboard,
-    this.now,
-  });
+  const NotificationScheduleSection({super.key, required this.state, this.now});
 
   final NotificationPrefsState state;
-  final bool phoneArtboard;
 
   /// The clock, for tests.
   final DateTime Function()? now;
@@ -77,21 +71,19 @@ class NotificationScheduleSection extends StatelessWidget {
 
     final rows = <Widget>[
       SettingsRow(
-        icon: phoneArtboard ? null : Icons.notifications_paused_outlined,
+        icon: Icons.notifications_paused_outlined,
         title: kPauseNotificationsTitle,
         subtitle: paused
             ? pausedUntilLabel(context, prefs.pausedUntil!, at)
             : kPauseNotificationsOff,
-        subtitleMaxLines: null,
         onTap: enabled
             ? () => unawaited(_choosePause(context, cubit, paused: paused))
             : null,
       ),
       SettingsRow(
-        icon: phoneArtboard ? null : Icons.bedtime_outlined,
+        icon: Icons.bedtime_outlined,
         title: kQuietHoursTitle,
         subtitle: kQuietHoursSubtitle,
-        subtitleMaxLines: null,
         toggled: quiet != null,
         onTap: enabled
             ? () => unawaited(
@@ -105,26 +97,20 @@ class NotificationScheduleSection extends StatelessWidget {
       ),
       if (quiet != null) ...[
         SettingsRow(
-          icon: phoneArtboard ? null : Icons.schedule,
+          icon: Icons.schedule,
           title: kQuietHoursStarts,
           subtitle: time(quiet.startMinute),
           onTap: enabled ? () => unawaited(pickTime(start: true)) : null,
         ),
         SettingsRow(
-          icon: phoneArtboard ? null : Icons.schedule,
+          icon: Icons.schedule,
           title: kQuietHoursEnds,
           subtitle: time(quiet.endMinute),
           onTap: enabled ? () => unawaited(pickTime(start: false)) : null,
         ),
       ],
     ];
-    return SettingsGroup(
-      title: kScheduleHeader,
-      style: phoneArtboard
-          ? SettingsGroupStyle.phone
-          : SettingsGroupStyle.plain,
-      rows: rows,
-    );
+    return SettingsGroup(title: kScheduleHeader, rows: rows);
   }
 
   Future<void> _choosePause(

@@ -1,5 +1,6 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,19 +47,29 @@ void main() {
       final colors = env.isDark ? AppColors.dark : AppColors.light;
       final scheme = buildAppTheme(brightness: env.brightness).colorScheme;
 
-      // The card is the .box surface with the cardSmall radius.
-      final clip = tester.widget<ClipRRect>(
-        find.descendant(
-          of: find.byType(AppSurface),
-          matching: find.byType(ClipRRect),
-        ),
+      // The card, with a hairline around it.
+      final card = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SettingsGroup),
+              matching: find.byType(Material),
+            )
+            .first,
       );
-      expect(clip.borderRadius, BorderRadius.circular(AppRadius.card));
+      final shape = card.shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppRadius.card));
+      expect(shape.side.color, colors.hairline);
 
       // Leading tile and muted chevron.
       expect(find.byType(AppTileIcon), findsNWidgets(2));
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.chevron_right)).color,
+        tester
+            .widget<DzIcon>(
+              find.byWidgetPredicate(
+                (w) => w is DzIcon && w.data == DzIcons.chevronRight,
+              ),
+            )
+            .color,
         scheme.onSurfaceVariant,
       );
       expect(

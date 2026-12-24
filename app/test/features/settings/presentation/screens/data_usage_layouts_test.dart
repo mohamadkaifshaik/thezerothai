@@ -86,12 +86,18 @@ void main() {
   });
 
   group('phone (390dp)', () {
-    testWidgets('the App group opens the page with two quality controls', (
+    testWidgets('Display and data opens the page with two quality controls', (
       tester,
     ) async {
       final cubit = _cubit();
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600, dataUsage: cubit);
+      await rig.pump(
+        tester,
+        width: 390,
+        height: 2600,
+        location: '/settings?c=display',
+        dataUsage: cubit,
+      );
       await tester.tap(find.widgetWithText(SettingsRow, kDataUsageTitle));
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.dataUsagePath);

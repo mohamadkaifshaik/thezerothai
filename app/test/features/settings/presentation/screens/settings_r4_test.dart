@@ -20,7 +20,6 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,10 +52,6 @@ const _allWidths = [
   1200.0,
   1440.0,
 ];
-
-/// Phones: the flat list (no categories). From 600dp the rig's flags draw the
-/// categories (list or master) and a category page; desktop included.
-bool _flat(double width) => width < 600;
 
 const _prefsFlags = {kFeatureNotifications, kFeatureNotificationPrefs};
 const _privacyFlags = {
@@ -97,6 +92,19 @@ Finder _row(String title) => find.byWidgetPredicate(
       (w is SettingsRow && w.title == title) ||
       (w is SettingsChoiceRow && w.title == title),
 );
+
+/// A category: a row of the home, or of the list beside an open page.
+Finder _category(String title) => find.byWidgetPredicate(
+  (w) =>
+      (w is SettingsRow && w.title == title) ||
+      (w is SettingsPaneRow && w.title == title),
+);
+
+String? _summaryOf(Widget row) => switch (row) {
+  SettingsRow(:final subtitle) => subtitle,
+  SettingsPaneRow(:final subtitle) => subtitle,
+  _ => throw StateError('$row'),
+};
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -149,35 +157,19 @@ void main() {
             flags: {...kSettingsTabletFlags, ...extra},
             notifications: notifications,
           );
-          final entry = _row(
-            width < 600 ? 'Push notifications' : 'Notifications',
-          );
+          final entry = _category('Notifications');
           expect(entry, shown ? findsOneWidget : findsNothing);
           if (shown) {
-            final row = tester.widget<SettingsRow>(entry);
-            // The flat row and the tablet category say the same.
-            expect(row.subtitle, 'Mentions, followers');
+            expect(
+              _summaryOf(tester.widget(entry)),
+              'Push, previews, quiet hours',
+            );
           }
           // Opening Settings sends nothing; the page loads its own.
           verifyNever(() => notifications.getPushPrefs());
         });
       }
     }
-
-    testWidgets('the subtitle names Plans with beacons on', (tester) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 360,
-        height: 2000,
-        flags: {...kSettingsTabletFlags, ..._prefsFlags, kFeatureBeacons},
-        notifications: notifications,
-      );
-      expect(
-        tester.widget<SettingsRow>(_row('Push notifications')).subtitle,
-        'Plans, mentions, followers',
-      );
-    });
 
     testWidgets('phone: the row opens the page with the server values', (
       tester,
@@ -195,9 +187,8 @@ void main() {
         },
         notifications: notifications,
       );
-      await _tap(tester, _row('Push notifications'));
-      expect(rig.uri.path, AppRouter.notificationSettingsPath);
-      expect(find.text('Notification settings'), findsOneWidget);
+      await _tap(tester, _category('Notifications'));
+      expect(rig.uri.toString(), '/settings?c=notifications');
       final switches = {
         for (final row in tester.widgetList<SettingsRow>(
           find.byType(SettingsRow),
@@ -229,15 +220,7 @@ void main() {
             flags: {...kSettingsTabletFlags, ..._prefsFlags},
             notifications: notifications,
           );
-          final category = find.byWidgetPredicate(
-            (w) => w is SettingsRow && w.title == 'Notifications',
-          );
-          // Your account, Privacy & safety, Notifications, Display, ...
-          expect(category, findsOneWidget);
-          expect(
-            tester.widget<SettingsRow>(category).subtitle,
-            'Mentions, followers',
-          );
+          final category = _category('Notifications');
           await _tap(tester, category);
           expect(rig.uri.toString(), '/settings?c=notifications');
           // Plans needs beacons, Messages needs messaging: hidden here.
@@ -282,11 +265,11 @@ void main() {
         find.bySemanticsLabel('Loading notification settings'),
         findsOneWidget,
       );
-      expect(find.byType(SettingsPhoneSwitch), findsNothing);
+      expect(find.byType(SettingsSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
       // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsNWidgets(4));
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -305,10 +288,10 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      expect(find.byType(SettingsPhoneSwitch), findsNothing);
+      expect(find.byType(SettingsSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
       // Three groups and the quiet-hours switch.
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
+      expect(find.byType(SettingsSwitch), findsNWidgets(4));
     });
 
     testWidgets('a switch shows the server value while saving and after a '
@@ -507,7 +490,7 @@ void main() {
           tester,
           width: width,
           height: 2000,
-          location: _flat(width) ? '/settings' : '/settings?c=privacy',
+          location: '/settings?c=privacy',
           flags: {...kSettingsTabletFlags, ..._privacyFlags},
           ownPrivacy: _store(
             policy: identity.DmPolicy.DM_POLICY_FOLLOWING_ONLY,
@@ -515,11 +498,14 @@ void main() {
         );
         final titles = _titles(tester);
         final i = titles.indexOf(kMessageSettingsTitle);
-        expect(i, greaterThan(titles.indexOf('Blocked & Muted Accounts')));
+        expect(i, greaterThan(titles.indexOf('Blocked and muted accounts')));
         expect(titles[i + 1], kReadReceiptsTitle);
         expect(
-          tester.widget<SettingsRow>(_row(kMessageSettingsTitle)).subtitle,
-          'People you follow',
+          find.descendant(
+            of: _row(kMessageSettingsTitle),
+            matching: find.text('People you follow'),
+          ),
+          findsOneWidget,
         );
         expect(
           tester.widget<SettingsRow>(_row(kReadReceiptsTitle)).toggled,
@@ -573,6 +559,7 @@ void main() {
           tester,
           width: 360,
           height: 2000,
+          location: '/settings?c=privacy',
           flags: {...kSettingsTabletFlags, ...flags},
           ownPrivacy: store ?? OwnPrivacyStore(),
         );
@@ -598,6 +585,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: store,
       );
@@ -632,6 +620,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(receipts: true),
       );
@@ -657,6 +646,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(),
       );
@@ -679,6 +669,7 @@ void main() {
         tester,
         width: 360,
         height: 2000,
+        location: '/settings?c=privacy',
         flags: {...kSettingsTabletFlags, ..._privacyFlags},
         ownPrivacy: _store(),
       );
@@ -737,30 +728,22 @@ void main() {
       expect(find.text(kMessageSettingsUnavailableTitle), findsOneWidget);
     });
 
-    testWidgets('tablet band B: Message settings is a Privacy & safety leaf', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 1024,
-        location: '/settings?c=privacy',
-        flags: {...kSettingsTabletFlags, ..._privacyFlags},
-        ownPrivacy: _store(),
-      );
-      await _tap(tester, inSettingsPage(_row(kMessageSettingsTitle)));
-      expect(rig.uri.path, AppRouter.messageSettingsPath);
-      final pane = tester.widgetList<SettingsRow>(
-        inCategoriesPane(find.byType(SettingsRow)),
-      );
-      expect(
-        [
-          for (final r in pane)
-            if (r.selected) r.title,
-        ],
-        ['Privacy & safety'],
-      );
-    });
+    testWidgets(
+      'tablet band B: Message settings is a Privacy and safety leaf',
+      (tester) async {
+        final rig = SettingsTabletRig();
+        await rig.pump(
+          tester,
+          width: 1024,
+          location: '/settings?c=privacy',
+          flags: {...kSettingsTabletFlags, ..._privacyFlags},
+          ownPrivacy: _store(),
+        );
+        await _tap(tester, inSettingsPage(_row(kMessageSettingsTitle)));
+        expect(rig.uri.path, AppRouter.messageSettingsPath);
+        expect(selectedInCategoriesPane(tester), 'Privacy and safety');
+      },
+    );
   });
 
   group('F7 text size', () {
@@ -776,7 +759,7 @@ void main() {
           tester,
           width: width,
           height: 2400,
-          location: _flat(width) ? '/settings' : '/settings?c=display',
+          location: '/settings?c=display',
           textSize: cubit,
         );
         final titles = _titles(tester);
@@ -798,8 +781,10 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 1024, textSize: cubit);
       expect(
-        tester.widget<SettingsRow>(inCategoriesPane(_row('Display'))).subtitle,
-        'Appearance, text size',
+        _summaryOf(
+          tester.widget(inCategoriesPane(_category('Display and data'))),
+        ),
+        'Theme, text size',
       );
     });
   });
@@ -846,7 +831,12 @@ void main() {
           ),
         );
         final rig = SettingsTabletRig();
-        await rig.pump(tester, width: 360, height: 2000, posts: postsRepo);
+        await rig.pump(
+          tester,
+          width: 360,
+          location: '/settings?c=account',
+          posts: postsRepo,
+        );
         expect(
           tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
           subtitle,
@@ -863,17 +853,22 @@ void main() {
         ),
       ).thenThrow(const NetworkException('offline'));
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 1024, posts: postsRepo);
+      await rig.pump(
+        tester,
+        width: 1024,
+        location: '/settings?c=account',
+        posts: postsRepo,
+      );
       expect(
-        tester
-            .widget<SettingsRow>(inCategoriesPane(_row('Scheduled posts')))
-            .subtitle,
+        tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
         isNull,
       );
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('band B: one call for the pane and the detail', (tester) async {
+    testWidgets('band B: the list beside the page adds no call', (
+      tester,
+    ) async {
       when(
         () => postsRepo.listScheduledPosts(
           pageSize: any(named: 'pageSize'),
@@ -917,7 +912,7 @@ void main() {
             height: height,
             textScale: 2,
             textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-            location: _flat(width) ? '/settings' : '/settings?c=privacy',
+            location: '/settings?c=privacy',
             flags: {...kSettingsTabletFlags, ..._prefsFlags, ..._privacyFlags},
             ownPrivacy: _store(),
             textSize: cubit,
@@ -961,21 +956,15 @@ void main() {
           notifications: notifications,
         );
         Finder inMaster(Finder f) => inCategoriesPane(f);
-        String? selected() => [
-          for (final r in tester.widgetList<SettingsRow>(
-            inMaster(find.byType(SettingsRow)),
-          ))
-            if (r.selected) r.title,
-        ].singleOrNull;
+        String? selected() => selectedInCategoriesPane(tester);
         Finder inDetail(Finder f) => find.descendant(
           of: find.byType(SettingsDesktopDetail),
           matching: f,
         );
 
         // The Notifications category: its page is the push switches.
-        await _tap(tester, inMaster(_row('Notifications')));
+        await _tap(tester, inMaster(_category('Notifications')));
         expect(rig.uri.toString(), '/settings?c=notifications');
-        expect(find.byType(SettingsList), findsNothing);
         expect(selected(), 'Notifications');
         expect(
           [
@@ -995,12 +984,12 @@ void main() {
           ],
         );
 
-        // A leaf of Privacy & safety opens in the detail; its category stays.
-        await _tap(tester, inMaster(_row('Privacy & safety')));
+        // A leaf of Privacy and safety opens in the detail; its category stays.
+        await _tap(tester, inMaster(_category('Privacy and safety')));
         await _tap(tester, inDetail(_row(kMessageSettingsTitle)));
         expect(rig.uri.path, AppRouter.messageSettingsPath);
         expect(findCategoriesPane(), findsOneWidget);
-        expect(selected(), 'Privacy & safety');
+        expect(selected(), 'Privacy and safety');
         expect(find.widgetWithText(AppFilterPill, 'Everyone'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -1016,13 +1005,7 @@ void main() {
           flags: {...kSettingsTabletFlags, ..._prefsFlags},
           notifications: notifications,
         );
-        final selected = [
-          for (final r in tester.widgetList<SettingsRow>(
-            inCategoriesPane(find.byType(SettingsRow)),
-          ))
-            if (r.selected) r.title,
-        ];
-        expect(selected, ['Notifications']);
+        expect(selectedInCategoriesPane(tester), 'Notifications');
         expect(find.text('Notification settings'), findsOneWidget);
       });
     }
@@ -1049,7 +1032,12 @@ void main() {
         ),
       );
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 360, height: 2000, posts: postsRepo);
+      await rig.pump(
+        tester,
+        width: 360,
+        location: '/settings?c=account',
+        posts: postsRepo,
+      );
       expect(
         tester.widget<SettingsRow>(_row('Scheduled posts')).subtitle,
         '1 post waiting',
@@ -1076,6 +1064,7 @@ void main() {
           tester,
           width: 360,
           height: 3000,
+          location: '/settings?c=display',
           textScale: scale,
           textSize: cubit,
         );
@@ -1085,20 +1074,5 @@ void main() {
         );
       });
     }
-
-    testWidgets('UX 11: no "Notifications" header over the lone row', (
-      tester,
-    ) async {
-      final rig = SettingsTabletRig();
-      await rig.pump(
-        tester,
-        width: 360,
-        height: 2400,
-        flags: {...kSettingsTabletFlags, ..._prefsFlags},
-        notifications: notifications,
-      );
-      expect(find.text('NOTIFICATIONS'), findsNothing);
-      expect(_row('Push notifications'), findsOneWidget);
-    });
   });
 }

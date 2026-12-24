@@ -1,7 +1,9 @@
+import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/settings/data/device_storage_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
+import 'package:dzeroth/features/settings/presentation/bloc/undo_send_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fakes/fake_location_repository.dart';
@@ -18,6 +20,14 @@ class _Store implements DataUsageStore {
 
   @override
   Future<void> write(String key, String value) async {}
+}
+
+class _TextSizes implements TextSizeStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async {}
 }
 
 class _Storage implements DeviceStorageUsage {
@@ -44,6 +54,10 @@ void main() {
     );
     addTearDown(dataUsage.close);
     await dataUsage.load();
+    final textSize = TextSizeCubit(_TextSizes());
+    addTearDown(textSize.close);
+    final undoSend = UndoSendCubit(_Store());
+    addTearDown(undoSend.close);
     await SettingsTabletRig().pump(
       tester,
       location: location,
@@ -53,10 +67,23 @@ void main() {
       textScale: look.textScale,
       textDirection: look.direction,
       dataUsage: dataUsage,
+      textSize: textSize,
+      undoSend: undoSend,
+      flags: {...kSettingsTabletFlags, 'sign_in_methods', kFeatureLocation},
+      locationRepo: FakeLocationRepository(),
     );
   }
 
   pictureScreen('settings', open, looks: [...kScreenLooks, kPhoneLargeText]);
+  for (final category in ['account', 'privacy', 'display', 'about']) {
+    pictureScreen(
+      'settings_$category',
+      (tester, look) => open(tester, look, location: '/settings?c=$category'),
+      looks: category == 'account'
+          ? const [...kScreenLooks, kPhoneLargeText]
+          : const [kPhoneLight, kDesktopDark],
+    );
+  }
   pictureScreen(
     'settings_blocked',
     (tester, look) => open(tester, look, location: '/settings/blocked'),
