@@ -115,8 +115,8 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
-    forEachThemeAndWidth('owner: long, emoji and RTL names keep Remove and '
-        'Follow reachable', (tester, env) async {
+    forEachThemeAndWidth('owner: long, emoji and RTL names keep their menu '
+        'and Follow reachable', (tester, env) async {
       membersCall().thenAnswer(
         (_) async => ListMembersPage(
           users: [
@@ -128,7 +128,7 @@ void main() {
       );
       await openMembers(tester, env);
       expectNoOverflow(tester);
-      expect(find.text('Remove'), findsNWidgets(3));
+      expect(find.byTooltip(RegExp('Options for @')), findsNWidgets(3));
     }, textScales: kMatrixTextScalesLarge);
   });
 }

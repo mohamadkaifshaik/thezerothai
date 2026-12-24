@@ -36,10 +36,10 @@ void main() {
     return ListDetailCubit(listId: '77', lists: lists, tabs: tabs);
   }
 
-  test('asks for one page of three and keeps them in order', () async {
+  test('asks for one page of four and keeps them in order', () async {
     final cubit = make();
     addTearDown(cubit.close);
-    when(() => lists.listMembers(listId: '77', pageSize: 3)).thenAnswer(
+    when(() => lists.listMembers(listId: '77', pageSize: 4)).thenAnswer(
       (_) async => ListMembersPage(users: [_u('a'), _u('b'), _u('c')]),
     );
 
@@ -50,13 +50,13 @@ void main() {
       'b',
       'c',
     ]);
-    verify(() => lists.listMembers(listId: '77', pageSize: 3)).called(1);
+    verify(() => lists.listMembers(listId: '77', pageSize: 4)).called(1);
   });
 
   test('a failure is silent: no faces, nothing else moves', () async {
     final cubit = make();
     addTearDown(cubit.close);
-    when(() => lists.listMembers(listId: '77', pageSize: 3))
+    when(() => lists.listMembers(listId: '77', pageSize: 4))
         .thenThrow(const NetworkException('off'));
 
     await cubit.loadRecentMembers();

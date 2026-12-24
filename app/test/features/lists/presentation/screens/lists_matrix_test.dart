@@ -356,6 +356,11 @@ void main() {
           tester,
           SingleChildScrollView(
             child: ListDetailHeader(
+              listId: '77',
+              topInset: 0,
+              onBack: () {},
+              onShare: (_) {},
+              onToggleFollow: () {},
               state: entry.value.$1,
               isOwner: entry.value.$2,
               onMembers: () {},

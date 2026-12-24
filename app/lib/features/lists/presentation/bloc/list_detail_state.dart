@@ -44,7 +44,7 @@ class ListDetailState {
   /// A FollowList / UnfollowList is in flight.
   final bool followBusy;
 
-  /// The most recently added members (at most three), for the header's
+  /// The most recently added members (at most four), for the header's
   /// facepile. Empty until they arrive, and when the call fails.
   final List<graph.UserListItem> recentMembers;
 

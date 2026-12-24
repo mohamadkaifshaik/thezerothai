@@ -564,7 +564,10 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Follow'), findsOneWidget);
-      expect(find.text('42 Followers', findRichText: true), findsOneWidget);
+      expect(
+        find.textContaining('42 followers', findRichText: true),
+        findsOneWidget,
+      );
     },
     widths: _widths,
     textScales: _scales,
@@ -578,7 +581,7 @@ void main() {
       expectNoOverflow(tester);
       expect(find.text('Follow'), findsNothing);
       expect(
-        find.textContaining('Followers', findRichText: true),
+        find.textContaining('followers', findRichText: true),
         findsNothing,
       );
       verifyNoFollowRpcs();
@@ -592,7 +595,10 @@ void main() {
   ) async {
     await openDetail(tester, _on, detail(owner: kListsViewerId));
 
-    expect(find.text('42 Followers', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('42 followers', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Follow'), findsNothing);
     expect(find.text('Following'), findsNothing);
   });
@@ -633,7 +639,10 @@ void main() {
     await tester.tap(find.text('Follow'));
     await tester.pumpAndSettle();
     expect(find.text('Following'), findsOneWidget);
-    expect(find.text('43 Followers', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('43 followers', findRichText: true),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Following'));
     await tester.pumpAndSettle();

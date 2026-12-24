@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
 import 'package:dzeroth/features/lists/presentation/list_detail_screen.dart';
+import 'package:dzeroth/features/lists/presentation/widgets/list_detail_header.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -19,11 +21,11 @@ import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
@@ -123,7 +125,10 @@ void main() {
       ],
       child: BlocProvider<OnboardingBloc>.value(
         value: onboarding,
-        child: const ListDetailScreen(listId: '77'),
+        child: ShareLinksScope(
+          links: const ShareLinks(origin: 'https://dzeroth.test'),
+          child: const ListDetailScreen(listId: '77'),
+        ),
       ),
     ),
     brightness: env?.brightness ?? Brightness.light,
@@ -141,22 +146,13 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Friends', findRichText: true), findsOneWidget);
-      if (env.size.width < 600) {
-        const metadata = 'People I like to read By @olivia · Public';
-        expect(find.text(metadata), findsOneWidget);
-        expect(find.bySemanticsLabel(metadata), findsOneWidget);
-        expect(find.text('Olivia'), findsNothing);
-      } else {
-        expect(find.text('LIST · PUBLIC'), findsOneWidget);
-        expect(find.text('People I like to read'), findsOneWidget);
-        expect(find.text('Olivia'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel('List by Olivia, @olivia'),
-          findsOneWidget,
-        );
-      }
-      expect(find.text('61 Followers', findRichText: true), findsOneWidget);
-      expect(find.text('3 Members', findRichText: true), findsOneWidget);
+      expect(find.text('People I like to read'), findsOneWidget);
+      expect(find.text('By Olivia'), findsOneWidget);
+      expect(find.bySemanticsLabel('List by Olivia, @olivia'), findsOneWidget);
+      expect(
+        find.text('3 people, 61 followers, public', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Pin to Home'), findsOneWidget);
       expect(find.text('Edit List'), findsNothing);
       expect(find.text('No posts yet'), findsOneWidget);
@@ -175,13 +171,11 @@ void main() {
       expectNoOverflow(tester);
       expect(find.text('Edit List'), findsOneWidget);
       expect(
-        find.text(
-          env.size.width < 600
-              ? 'People I like to read By @olivia · Private'
-              : 'LIST · PRIVATE',
-        ),
+        find.textContaining('followers, private', findRichText: true),
         findsOneWidget,
       );
+      // Their own List: it is not by someone.
+      expect(find.text('By Olivia'), findsNothing);
     },
     widths: const [360, 1200],
     textScales: kMatrixTextScalesLarge,
@@ -195,56 +189,38 @@ void main() {
     verifyNever(() => lists.getList(any()));
   });
 
-  testWidgets(
-    'phone uses equal pills and the hero scrolls away with the rows',
-    (tester) async {
-      when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
-      when(() => timeline.refresh(feed)).thenAnswer(
-        (_) async => snapshotOf([for (var id = 30; id >= 1; id--) id]),
-      );
-      await open(
-        tester,
-        env: const MatrixEnv(
-          brightness: Brightness.light,
-          size: Size(390, 844),
-          textScale: 1,
-        ),
-      );
+  testWidgets('the posts follow the header and scroll with it', (tester) async {
+    when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
+    when(() => timeline.refresh(feed)).thenAnswer(
+      (_) async => snapshotOf([for (var id = 30; id >= 1; id--) id]),
+    );
+    await open(
+      tester,
+      env: const MatrixEnv(
+        brightness: Brightness.light,
+        size: Size(390, 844),
+        textScale: 1,
+      ),
+    );
 
-      final hero = find.byKey(const ValueKey('list-hero'));
-      final pin = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Pin to Home'),
-      );
-      final edit = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Edit List'),
-      );
-      expect(pin.width, 174);
-      expect(pin.height, greaterThanOrEqualTo(48));
-      expect(edit.width, pin.width);
-      expect(edit.left - pin.right, 10);
+    final header = find.byType(ListDetailHeader);
+    final first = find.byKey(const ValueKey('row-0000000000000000030'));
+    final avatar = find.descendant(of: first, matching: find.byType(AppAvatar));
+    final headerRect = tester.getRect(header);
+    // The Home feed's rows (the shell's reference style).
+    expect(tester.getRect(avatar).size, const Size.square(40));
+    expect(tester.getTopLeft(avatar).dy, greaterThan(headerRect.bottom));
+    final card = tester.widget<PostCard>(
+      find.descendant(of: first, matching: find.byType(PostCard)),
+    );
+    expect(card.listReferenceStyle, isFalse);
+    expect(card.communityReferenceStyle, isFalse);
 
-      final first = find.byKey(const ValueKey('row-0000000000000000030'));
-      final avatar = find.descendant(
-        of: first,
-        matching: find.byType(AppAvatar),
-      );
-      final heroRect = tester.getRect(hero);
-      // The Home feed's rows (the shell's reference style).
-      expect(tester.getRect(avatar).size, const Size.square(40));
-      expect(tester.getTopLeft(avatar).dy, greaterThan(heroRect.bottom));
-      final card = tester.widget<PostCard>(
-        find.descendant(of: first, matching: find.byType(PostCard)),
-      );
-      expect(card.listReferenceStyle, isFalse);
-      expect(card.communityReferenceStyle, isFalse);
-
-      // The navy hero scrolls with the feed, as the Community page's does.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
-      await tester.pumpAndSettle();
-      expect(hero.hitTestable(), findsNothing);
-      expect(first.hitTestable(), findsNothing);
-    },
-  );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(header.hitTestable(), findsNothing);
+    expect(first.hitTestable(), findsNothing);
+  });
 
   testWidgets('no header yet: one GetList brings it', (tester) async {
     when(() => lists.header('77')).thenReturn(null);
@@ -254,7 +230,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => lists.getList('77')).called(1);
-    expect(find.text('3 Members', findRichText: true), findsOneWidget);
+    expect(find.textContaining('3 people', findRichText: true), findsOneWidget);
   });
 
   testWidgets('no header and GetList fails: a Retry, never silent', (
@@ -277,7 +253,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => tabs.pin(HomeTabKind.list, '77', title: 'Friends')).called(1);
-    expect(find.text('Pinned to Home'), findsOneWidget);
+    expect(find.text('Unpin from Home'), findsOneWidget);
   });
 
   testWidgets('5 pinned: Pin is disabled with the hint', (tester) async {
@@ -340,8 +316,51 @@ void main() {
     );
     await open(tester);
 
-    expect(find.text('3 Members', findRichText: true), findsOneWidget);
+    expect(find.textContaining('3 people', findRichText: true), findsOneWidget);
     expect(find.text("This timeline isn't available yet"), findsOneWidget);
     expect(find.text('This List is unavailable'), findsNothing);
   });
+
+  testWidgets('nobody on the List: its owner is offered Add people, anyone '
+      'else is told', (tester) async {
+    pb.ListInfo empty(String owner) =>
+        _header(ownerId: owner).deepCopy()..memberCount = 0;
+    when(() => lists.header('77')).thenReturn(empty('viewer'));
+    await open(tester);
+    expect(find.text('No one is on this List yet'), findsOneWidget);
+    expect(find.text('Add people'), findsOneWidget);
+
+    when(() => lists.header('77')).thenReturn(empty('o1'));
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(find.text('No one is on this List yet'), findsOneWidget);
+    expect(find.text('Add people'), findsNothing);
+  });
+
+  testWidgets(
+    'Share copies the link of a public List; a private one has none',
+    (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      await open(tester);
+      await tester.tap(find.byUiTooltip('Share List'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy link'));
+      await tester.pumpAndSettle();
+      expect(copied, 'https://dzeroth.test/lists/77');
+
+      when(() => lists.header('77')).thenReturn(_header(isPrivate: true));
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(find.byUiTooltip('Share List'), findsNothing);
+    },
+  );
 }

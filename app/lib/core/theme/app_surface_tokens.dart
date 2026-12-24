@@ -257,8 +257,6 @@ abstract final class AppPlansLayout {
 /// [AppGradients], shadows from [AppShadows].
 abstract final class AppListsLayout {
   // Rows.
-  static const double phoneGutter = 20;
-  static const double wideGutter = 16;
   static const double tileSize = 56;
   static const double tileRadius = 16;
   static const double rowPaddingV = 10;
@@ -267,7 +265,11 @@ abstract final class AppListsLayout {
   static const double tabTileSize = 36;
   static const double tabTileRadius = 10;
 
-  // The List page's hero.
+  // The drawing on top of a List's page.
+  static const double coverPhone = 110;
+  static const double coverWide = 130;
+
+  // The navy hero of a community's page.
   static const double heroGutter = 24;
   static const double heroWideTop = 22;
   static const double heroWideBottom = 26;
