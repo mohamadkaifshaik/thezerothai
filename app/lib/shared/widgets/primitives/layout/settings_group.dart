@@ -25,14 +25,7 @@ class SettingsGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title case final title?) SettingsGroupTitle(title),
-        _GroupCard(
-          children: [
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) const _RowDivider(),
-              row,
-            ],
-          ],
-        ),
+        SettingsCard(rows: rows),
       ],
     ),
   );
@@ -63,10 +56,11 @@ class SettingsGroupTitle extends StatelessWidget {
   }
 }
 
-class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.children});
+/// The card of a [SettingsGroup] alone, for a place that has margins.
+class SettingsCard extends StatelessWidget {
+  const SettingsCard({super.key, required this.rows});
 
-  final List<Widget> children;
+  final List<Widget> rows;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -76,7 +70,14 @@ class _GroupCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.card),
       side: BorderSide(color: context.appColors.hairline),
     ),
-    child: Column(children: children),
+    child: Column(
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const _RowDivider(),
+          row,
+        ],
+      ],
+    ),
   );
 }
 

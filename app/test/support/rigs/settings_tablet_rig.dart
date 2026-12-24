@@ -176,6 +176,11 @@ class SettingsTabletRig {
     PostsRepository? posts,
     LocationRepository? locationRepo,
     AccountRepository? accounts,
+
+    /// Real pages in place of [kStubLeaves], with what they read.
+    Map<String, Widget> leaves = const {},
+    List<RepositoryProvider<Object?>> providers = const [],
+    identity.Profile? profile,
     Widget? draftsPage,
 
     /// Encrypted messages (Task 11): all absent by default, which is the app
@@ -192,11 +197,13 @@ class SettingsTabletRig {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         enabledFeatures: flags,
-        profile: identity.Profile(
-          userId: 'u-alice',
-          handle: 'alice',
-          displayName: 'Alice A',
-        ),
+        profile:
+            profile ??
+            identity.Profile(
+              userId: 'u-alice',
+              handle: 'alice',
+              displayName: 'Alice A',
+            ),
       ),
     );
     auth = _MockAuthBloc();
@@ -305,7 +312,10 @@ class SettingsTabletRig {
               builder: (context, state) => const ChangeHandleScreen(),
             ),
             for (final path in kStubLeaves)
-              GoRoute(path: path, builder: (context, state) => stubLeaf(path)),
+              GoRoute(
+                path: path,
+                builder: (context, state) => leaves[path] ?? stubLeaf(path),
+              ),
             GoRoute(
               path: AppRouter.signInMethodsPath,
               builder: (context, state) => const SignInMethodsScreen(),
@@ -404,6 +414,7 @@ class SettingsTabletRig {
             RepositoryProvider<LocationRepository>.value(value: locationRepo),
           if (accounts != null)
             RepositoryProvider<AccountRepository>.value(value: accounts),
+          ...providers,
         ],
         child: MaterialApp.router(
           theme: buildAppTheme(brightness: brightness),

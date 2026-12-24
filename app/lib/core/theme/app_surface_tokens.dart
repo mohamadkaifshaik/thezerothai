@@ -364,21 +364,6 @@ abstract final class AppArticleReader {
   static const double pillReserve = 88;
 }
 
-/// Account pages (Change handle, Download my data, Delete account) and the
-/// Premium and Reset password dialogs: the mocks' padded page with a display
-/// headline and its actions, pinned to the bottom on the phone and inline
-/// from 600 dp. Sizes are dp; headline sizes are [AppTypeTokens.displaySizes].
-abstract final class AppAccountLayout {
-  static const double pagePaddingH = 24;
-  static const double pagePaddingTop = 20;
-  static const double pagePaddingBottom = 32;
-  static const double phoneHeadline = 36;
-  static const double wideHeadline = 48;
-  static const double sectionGap = 16;
-  static const double actionsGap = 10;
-  static const double actionsTop = 22;
-}
-
 /// Geometry of Explore, Bookmarks, Follow requests, Followers / Following,
 /// Blocked / Muted and Edit profile (dzeroth-mobile, tablet and desktop mocks;
 /// the tablet and desktop main columns are the same).
@@ -404,7 +389,6 @@ abstract final class AppAuthLayout {
 
   /// The reserved request-error line above an auth submit button.
   static const double formErrorSlot = 32;
-  static const double actionsGap = 14;
   static const double socialGap = 10;
   static const double socialHeight = 52;
   static const double socialMarkSize = 18;

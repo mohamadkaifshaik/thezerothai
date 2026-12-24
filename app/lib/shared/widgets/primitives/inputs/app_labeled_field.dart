@@ -32,6 +32,7 @@ class AppLabeledField extends StatelessWidget {
     this.plainText = false,
     this.readOnly = false,
     this.autofocus = false,
+    this.obscureText = false,
     this.suffixIcon,
     this.prefixIcon,
     this.fieldName,
@@ -61,6 +62,7 @@ class AppLabeledField extends StatelessWidget {
   final bool plainText;
   final bool readOnly;
   final bool autofocus;
+  final bool obscureText;
   final Widget? suffixIcon;
 
   /// A muted glyph before the text.
@@ -139,6 +141,7 @@ class AppLabeledField extends StatelessWidget {
               enabled: enabled,
               readOnly: readOnly,
               autofocus: autofocus,
+              obscureText: obscureText,
               minLines: minLines,
               maxLines: maxLines,
               textInputAction: textInputAction,

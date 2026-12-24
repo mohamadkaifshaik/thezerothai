@@ -53,13 +53,14 @@ List<RouteBase> authRoutes() => [
   // swap in the verification prompt).
   GoRoute(
     path: AppRouter.onboardingDeletePath,
-    // The page adds the bottom inset of the shell's floating bar; out of
-    // the shell there is no bar, so the inset (the home indicator) is
-    // dropped and the page keeps its own padding.
+    // In the shell the bottom inset is the floating bar's; out here it is
+    // the home indicator, which the setup page asks for by itself.
     builder: (context, state) => MediaQuery.removePadding(
       context: context,
       removeBottom: true,
-      child: const DeleteAccountScreen(),
+      child: DeleteAccountScreen(
+        homeIndicator: MediaQuery.paddingOf(context).bottom,
+      ),
     ),
   ),
 ];

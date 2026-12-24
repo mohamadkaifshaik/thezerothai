@@ -201,27 +201,28 @@ void main() {
     ) async {
       await pump(tester, screen, size: phone);
       final delete = tester.getRect(pill('Delete my account'));
-      expect(delete.width, phone.width - 40);
+      expect(delete.width, phone.width - 32);
       expect(delete.bottom, greaterThan(phone.height - 120));
-      final cancel = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Cancel'),
-      );
-      expect(cancel.width, delete.width);
-      expect(cancel.top - delete.bottom, 8);
+      final export = tester.getRect(pill('Download my data first'));
+      expect(export.width, delete.width);
+      expect(export.top, greaterThanOrEqualTo(delete.bottom));
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
     });
 
     for (final size in [tablet, desktop]) {
-      testWidgets('${size.width.toInt()}: the actions follow the content, '
-          'Cancel then the danger pill', (tester) async {
+      testWidgets('${size.width.toInt()}: the actions follow the content, the '
+          'danger pill then the export', (tester) async {
         await pump(tester, screen, size: size);
-        final cancel = tester.getRect(pill('Cancel'));
+        final export = tester.getRect(pill('Download my data first'));
         final delete = tester.getRect(pill('Delete my account'));
-        expect(cancel.top, delete.top);
-        expect(cancel.right, lessThan(delete.left));
-        expect(delete.bottom, lessThan(size.height - 120));
+        // Beside it, or under it where the two do not fit (the test font is
+        // wide).
         expect(
-          tester.widget<AppPillButton>(pill('Cancel')).variant,
+          delete.right < export.left || delete.bottom < export.top,
+          isTrue,
+        );
+        expect(
+          tester.widget<AppPillButton>(pill('Download my data first')).variant,
           AppButtonVariant.outline,
         );
       });
@@ -328,28 +329,17 @@ void main() {
     });
 
     for (final size in [phone, tablet, desktop]) {
-      testWidgets('${size.width.toInt()}: the headline and the request '
+      testWidgets('${size.width.toInt()}: where it stands and the request '
           'action', (tester) async {
         await pump(tester, screen, size: size);
-        expect(
-          find.text('YOUR ARCHIVE'),
-          size == phone ? findsNothing : findsOneWidget,
-        );
-        expect(
-          find.text(
-            size == phone
-                ? 'Your data, your copy.'
-                : 'Get a copy of your data.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('A copy of your data'), findsOneWidget);
         final request = tester.getRect(
           size == phone
               ? find.widgetWithText(AppPillButton, 'Request export')
               : pill('Request export'),
         );
         if (size == phone) {
-          expect(request.width, size.width - 40);
+          expect(request.width, size.width - 32);
           expect(request.bottom, greaterThan(size.height - 120));
         } else {
           expect(request.bottom, lessThan(size.height - 120));
@@ -370,7 +360,10 @@ void main() {
         'a phone', (tester) async {
       await pump(tester, screen, size: phone);
       expect(find.text('Your account is being deleted'), findsOneWidget);
-      expect(tester.getRect(pill('Back to the start')).bottom, greaterThan(700));
+      expect(
+        tester.getRect(pill('Back to the start')).bottom,
+        greaterThan(700),
+      );
     });
 
     testWidgets('one centred column on wider windows', (tester) async {

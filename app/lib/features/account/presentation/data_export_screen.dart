@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/session_wiring.dart';
@@ -11,10 +10,9 @@ import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../shared/widgets/primitives/inputs/app_form_page.dart';
-import '../../../shared/widgets/primitives/layout/app_surface.dart';
-import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../shared/widgets/primitives/layout/app_status_card.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_failure.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -23,10 +21,9 @@ import '../data/account_repository.dart';
 import 'account_feature_flags.dart';
 import 'bloc/account_cubit.dart';
 import 'bloc/data_export_cubit.dart';
-import 'widgets/data_export_phone.dart';
 import 'widgets/password_prompt_dialog.dart';
 
-/// Settings -> Download my data (`/settings/export`, only reachable with the
+/// Settings -> Export data (`/settings/export`, only reachable with the
 /// account-lifecycle flag on; see `AppRouter`). Request, bounded polling,
 /// then open the signed link with `url_launcher` (never logged). A pending
 /// export survives leaving the screen (saved id, see `AppDatabase`).
@@ -87,287 +84,189 @@ class _DataExportScreenState extends State<DataExportScreen> {
     }
   }
 
+  /// The server makes ZIP files for this caller (else JSON).
+  bool _zip = false;
+
+  void _request() => _export.request(
+    promptPassword: () => showPasswordPromptDialog(context),
+    zip: _zip,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    _zip = isExportZipEnabled(context);
     return BlocBuilder<DataExportCubit, DataExportState>(
       bloc: _export,
       builder: (context, state) {
-        final zipOn = isExportZipEnabled(context);
-        final warning = state.unsaved
-            ? Semantics(
-                liveRegion: true,
-                child: Column(
-                  children: [
-                    const Text(
-                      'Your export is still available here. You may lose access if you restart the app.',
-                    ),
-                    AppPillButton(
-                      label: 'Retry saving',
-                      variant: AppButtonVariant.text,
-                      onPressed: _export.retrySaving,
-                    ),
-                  ],
-                ),
-              )
-            : null;
-        if (phone) {
-          final request = zipOn ? _requestZip : _request;
-          return DataExportPhone(
-            state: state,
-            zipEnabled: zipOn,
-            warning: warning,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRouter.settingsPath),
-            onRequest: request,
-            onDownload: _download,
-            onResume: _export.resume,
-            failure: state.phase == DataExportPhase.failed
-                ? _failure(state, request: request)
-                : null,
-            onRetry: state.jobFailed || state.error != null
-                ? null
-                : (_export.canResume ? _export.resume : request),
-          );
-        }
-        final (lead, accent) = _headline(state);
-        final status = _status(context, state);
-        final (primary, secondary) = _actions(state, zipOn: zipOn);
+        final (primary, secondary) = _actions(state);
         return AppFormPage(
-          title: 'Download my data',
+          title: 'Export data',
           onBack: () => leaveSettingsLeaf(context, AppRouter.exportDataPath),
-          eyebrow: 'Your archive'.toUpperCase(),
-          headlineLead: lead,
-          headlineAccent: accent,
-
           primary: primary,
-          secondary: secondary,
+          wideSecondary: secondary,
           children: [
-            ?warning,
-            Text(
-              'A copy of the data we hold about you: your profile, posts, '
-              'plans, messages and the accounts you follow, as a JSON file. '
-              'You can run one export at a time, and each export stays '
-              'available for 7 days.',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            AppFormInset(
+              top: AppSpacing.md,
+              bottom: 18,
+              child: _status(context, state),
+            ),
+            if (state.unsaved)
+              AppFormInset(
+                bottom: 18,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Your export is still available here. You may lose '
+                        'access if you restart the app.',
+                      ),
+                      AppPillButton(
+                        label: 'Retry saving',
+                        variant: AppButtonVariant.text,
+                        onPressed: _export.retrySaving,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            SettingsGroup(
+              title: "What's inside",
+              rows: const [
+                SettingsRow(
+                  icon: Icons.person_outline,
+                  title: 'Profile and accounts you follow',
+                ),
+                SettingsRow(
+                  icon: Icons.description_outlined,
+                  title: 'Posts, articles and photos',
+                ),
+                SettingsRow(
+                  icon: Icons.event_outlined,
+                  title: 'Plans you hosted or joined',
+                ),
+                SettingsRow(
+                  icon: Icons.mail_outline,
+                  title: 'Messages',
+                  subtitle:
+                      'Not the encrypted ones: only your devices can read them',
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                "You can run one export at a time. We may ask you to confirm "
+                "it's you before the download.",
+                style: SettingsRow.valueStyle(context),
               ),
             ),
-            if (state.phase == DataExportPhase.ready || status != null)
-              AppSurface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (state.phase == DataExportPhase.ready)
-                      _ArchiveRow(expiresAt: state.export?.expiresAt),
-                    if (state.phase == DataExportPhase.ready && status != null)
-                      const SizedBox(height: AppSpacing.md),
-                    ?status,
-                  ],
-                ),
-              ),
           ],
         );
       },
     );
   }
 
-  /// The page's heading for each phase (the design: "Your data, ready."),
-  /// as its lead and accented word.
-  static (String, String) _headline(DataExportState state) =>
-      switch (state.phase) {
-        DataExportPhase.idle => ('Get a copy of your ', 'data'),
-        DataExportPhase.requesting ||
-        DataExportPhase.waiting ||
-        DataExportPhase.checkBackLater => ('Preparing your ', 'data'),
-        DataExportPhase.ready => ('Your data, ', 'ready'),
-        DataExportPhase.expired => ('Get a new copy of your ', 'data'),
-        DataExportPhase.failed => ("Your data isn't ", 'ready'),
-      };
-
-  void _request() =>
-      _export.request(promptPassword: () => showPasswordPromptDialog(context));
-
-  void _requestZip() => _export.request(
-    promptPassword: () => showPasswordPromptDialog(context),
-    zip: true,
-  );
-
-  /// What the page offers in each phase: the call to action and, while the
-  /// export is late, "Check again". Each goes straight to its handler (the
+  /// The actions of each phase. Each goes straight to its handler (the
   /// re-authentication must start inside the tap).
-  (AppFormAction?, AppFormAction?) _actions(
-    DataExportState state, {
-    required bool zipOn,
-  }) => switch (state.phase) {
-    DataExportPhase.idle => (
-      AppFormAction(label: 'Request export', onPressed: _request),
-      zipOn
-          ? AppFormAction(label: 'Download as ZIP', onPressed: _requestZip)
-          : null,
-    ),
-    DataExportPhase.requesting || DataExportPhase.waiting => (null, null),
-    DataExportPhase.ready => (
-      AppFormAction(
-        label: 'Download',
-        onPressed: _download,
-        icon: Icons.download_outlined,
-        busy: state.refreshing,
-        busySemanticsLabel: 'Getting a fresh link',
+  (AppFormAction?, AppFormAction?) _actions(DataExportState state) {
+    final again = AppFormAction(
+      label: 'Request a new export',
+      onPressed: _request,
+    );
+    return switch (state.phase) {
+      DataExportPhase.idle => (
+        AppFormAction(label: 'Request export', onPressed: _request),
+        null,
       ),
-      null,
-    ),
-    DataExportPhase.checkBackLater => (
-      null,
-      AppFormAction(label: 'Check again', onPressed: _export.resume),
-    ),
-    DataExportPhase.expired => (
-      AppFormAction(label: 'Request a new export', onPressed: _request),
-      zipOn
-          ? AppFormAction(label: 'Download as ZIP', onPressed: _requestZip)
-          : null,
-    ),
-    // A failed job or a mapped error shows its own retry (or none).
-    DataExportPhase.failed =>
-      state.jobFailed || state.error != null
-          ? (null, null)
-          : (
-              AppFormAction(
-                label: 'Try again',
-                onPressed: _export.canResume ? _export.resume : _request,
-              ),
-              null,
-            ),
-  };
-
-  /// The status of the phase, shown in the card; null where the page has
-  /// nothing to say beside its action.
-  Widget? _status(BuildContext context, DataExportState state) {
-    switch (state.phase) {
-      case DataExportPhase.idle:
-        return null;
-      case DataExportPhase.requesting:
-      case DataExportPhase.waiting:
-        return Semantics(
-          liveRegion: true,
-          child: Column(
-            children: [
-              const AppSpinner(size: AppIconSize.xl),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.phase == DataExportPhase.requesting
-                    ? 'Requesting your export...'
-                    : 'Preparing your export. This page updates by itself.',
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        );
-      case DataExportPhase.ready:
-        return Semantics(
-          liveRegion: true,
-          child: Column(
-            children: [
-              Text(
-                state.linkRefreshed
-                    ? 'Link refreshed, tap Download.'
-                    : 'Your export is ready.',
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                "You may be asked to confirm it's you before the download.",
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        );
-      case DataExportPhase.checkBackLater:
-        return Semantics(
-          liveRegion: true,
-          child: const Text(
-            'Your export is taking longer than expected. Please check '
-            'back later; you can also reopen this page.',
-          ),
-        );
-      case DataExportPhase.expired:
-        return Semantics(
-          liveRegion: true,
-          child: const Text('This export has expired.'),
-        );
-      case DataExportPhase.failed:
-        return _failure(state, request: _request);
-    }
+      DataExportPhase.requesting || DataExportPhase.waiting => (
+        const AppFormAction(label: 'Preparing…', onPressed: null),
+        null,
+      ),
+      DataExportPhase.ready => (
+        AppFormAction(
+          label: state.export?.isZip ?? false ? 'Download ZIP' : 'Download',
+          icon: Icons.download_outlined,
+          busy: state.refreshing,
+          busySemanticsLabel: 'Getting a fresh link',
+          onPressed: _download,
+        ),
+        again,
+      ),
+      DataExportPhase.checkBackLater => (
+        AppFormAction(label: 'Check again', onPressed: _export.resume),
+        null,
+      ),
+      DataExportPhase.expired => (again, null),
+      // A mapped error shows its own retry (or none).
+      DataExportPhase.failed when state.error != null => (null, null),
+      DataExportPhase.failed when state.jobFailed => (again, null),
+      DataExportPhase.failed => (
+        AppFormAction(
+          label: 'Try again',
+          onPressed: _export.canResume ? _export.resume : _request,
+        ),
+        null,
+      ),
+    };
   }
 
-  Widget _failure(DataExportState state, {required VoidCallback request}) {
-    final error = state.error;
-    if (state.jobFailed) {
-      return Semantics(
-        liveRegion: true,
-        child: const Text(
-          'We could not prepare your export. Please try again.',
-        ),
-      );
-    }
-    if (error != null) {
+  /// The one part of the page that changes from phase to phase.
+  Widget _status(BuildContext context, DataExportState state) {
+    if (state.error case final error?) {
       return AppErrorView(
         error: error,
-        onRetry: _export.canResume ? _export.resume : request,
+        onRetry: _export.canResume ? _export.resume : _request,
       );
     }
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        state.authFailure?.message ?? 'Something went wrong. Please try again.',
+    final (title, line) = switch (state.phase) {
+      DataExportPhase.idle => (
+        'A copy of your data',
+        'One ${_zip ? 'ZIP' : 'JSON'} file, available '
+            'for 7 days',
       ),
-    );
-  }
-}
-
-/// The ready archive (F27): what it is and until when it can be fetched.
-/// The date is the archive's `expires_at` (7 days after the request); the
-/// download link itself is signed for 15 minutes on each tap, so it is never
-/// the date shown. No date known: the line just says Ready.
-class _ArchiveRow extends StatelessWidget {
-  const _ArchiveRow({required this.expiresAt});
-
-  final DateTime? expiresAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final until = expiresAt;
-    final status = until == null
-        ? 'Ready'
-        : 'Ready · Available until '
-              '${formatScheduledTime(until, use24Hour: MediaQuery.alwaysUse24HourFormatOf(context))}';
-    return MergeSemantics(
-      child: Row(
-        children: [
-          const AppTileIcon(
-            icon: Icons.description_outlined,
-            size: AppSpacing.xl + AppSpacing.sm,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Your data export', style: theme.textTheme.bodyLarge),
-                Text(
-                  status,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      DataExportPhase.requesting => ('Requesting your export', ''),
+      DataExportPhase.waiting => (
+        'Preparing your export',
+        'This page updates by itself',
       ),
+      DataExportPhase.checkBackLater => (
+        'Still preparing your export',
+        'It is taking longer than expected. Please check back later; you can '
+            'also reopen this page.',
+      ),
+      DataExportPhase.ready => (
+        'Your export is ready',
+        state.linkRefreshed
+            ? 'Link refreshed, tap Download again'
+            : switch (state.export?.expiresAt) {
+                final until? =>
+                  'Available until ${formatScheduledTime(until, use24Hour: MediaQuery.alwaysUse24HourFormatOf(context))}',
+                null => '',
+              },
+      ),
+      DataExportPhase.expired => (
+        'This export has expired',
+        'Request a new one to download your data',
+      ),
+      DataExportPhase.failed => (
+        "Your export isn't ready",
+        state.jobFailed
+            ? 'We could not prepare it. Please try again.'
+            : state.authFailure?.message ??
+                  'Something went wrong. Please try again.',
+      ),
+    };
+    return AppStatusCard(
+      icon: state.phase == DataExportPhase.failed
+          ? Icons.error_outline
+          : Icons.download_outlined,
+      title: title,
+      message: line,
+      busy:
+          state.phase == DataExportPhase.requesting ||
+          state.phase == DataExportPhase.waiting,
+      failed: state.phase == DataExportPhase.failed,
     );
   }
 }

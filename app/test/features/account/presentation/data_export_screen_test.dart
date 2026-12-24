@@ -1,4 +1,3 @@
-import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
@@ -22,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_status_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:url_launcher_platform_interface/link.dart';
@@ -204,7 +204,16 @@ void main() {
   ) async {
     await pump(tester);
 
-    expect(find.text('Download my data'), findsOneWidget);
+    expect(find.text('Export data'), findsOneWidget);
+    for (final inside in [
+      'Profile and accounts you follow',
+      'Posts, articles and photos',
+      'Plans you hosted or joined',
+      'Messages',
+      'Not the encrypted ones: only your devices can read them',
+    ]) {
+      expect(find.text(inside), findsOneWidget, reason: inside);
+    }
     expect(action('Request export'), findsOneWidget);
     verifyNever(
       () =>
@@ -225,7 +234,7 @@ void main() {
     await pump(tester);
 
     await tapRequest(tester);
-    expect(find.textContaining('Preparing your export'), findsOneWidget);
+    expect(find.text('Preparing your export'), findsOneWidget);
     expect(action('Download'), findsNothing);
 
     await tester.pump(const Duration(seconds: 10));
@@ -340,7 +349,7 @@ void main() {
     expect(find.textContaining('limited mode'), findsOneWidget);
   });
 
-  testWidgets('a failed export job says to try again, no retry button', (
+  testWidgets('a failed export job says so and offers a new one', (
     tester,
   ) async {
     when(() => accounts.getExport(exportId: 'exp-1'))
@@ -351,18 +360,16 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('We could not prepare your export. Please try again.'),
+      find.text('We could not prepare it. Please try again.'),
       findsOneWidget,
     );
     expect(find.textContaining('tomorrow'), findsNothing);
     expect(find.text('Retry'), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(action('Request a new export'), findsOneWidget);
   });
 
   testWidgets('2x text scale has no overflow', (tester) async {
     await pump(tester, textScale: 2);
-    await tester.scrollUntilVisible(action('Request export'), 100);
-
     expect(action('Request export'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -376,7 +383,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
 
-    expect(find.text('This export has expired.'), findsOneWidget);
+    expect(find.text('This export has expired'), findsOneWidget);
     expect(find.text('Request a new export'), findsOneWidget);
   });
 
@@ -580,10 +587,9 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pump();
 
-      expect(find.text('Your data, your copy.'), findsOneWidget);
-      expect(find.text('dzeroth-export.json'), findsOneWidget);
+      expect(find.text('Your export is ready'), findsOneWidget);
       expect(
-        find.text('Ready · available until ${formatDay(until)}'),
+        find.text('Available until ${formatScheduledTime(until)}'),
         findsOneWidget,
       );
       expect(find.textContaining('15 min'), findsNothing);
@@ -606,14 +612,14 @@ void main() {
       await tester.pump();
       expect(
         find.text(
-          'Ready · Available until '
+          'Available until '
           '${formatScheduledTime(until, use24Hour: true)}',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('READY without expires_at just says Ready', (tester) async {
+    testWidgets('READY without expires_at just says so', (tester) async {
       when(() => accounts.getExport(exportId: 'exp-1')).thenAnswer(
         (_) async =>
             _export(ExportStatus.EXPORT_STATUS_READY, url: _downloadUrl),
@@ -622,20 +628,22 @@ void main() {
       await tapRequest(tester);
       await tester.pump(const Duration(seconds: 10));
       await tester.pump();
-      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Your export is ready'), findsOneWidget);
       expect(
         find.textContaining(RegExp('available until', caseSensitive: false)),
         findsNothing,
       );
     });
 
-    testWidgets('idle and waiting draw no archive line', (tester) async {
+    testWidgets('one card says where it stands, in every phase', (
+      tester,
+    ) async {
       await pump(tester);
-      expect(find.text('Your data, your copy.'), findsOneWidget);
-      expect(find.text('dzeroth-export.json'), findsNothing);
+      expect(find.byType(AppStatusCard), findsOneWidget);
+      expect(find.text('A copy of your data'), findsOneWidget);
       await tapRequest(tester);
-      expect(find.textContaining('Preparing your export'), findsOneWidget);
-      expect(find.text('dzeroth-export.json'), findsNothing);
+      expect(find.byType(AppStatusCard), findsOneWidget);
+      expect(find.text('This page updates by itself'), findsOneWidget);
     });
 
     for (final (width, scale) in [(360.0, 2.0), (600.0, 2.0), (1024.0, 1.0)]) {
@@ -651,8 +659,7 @@ void main() {
           ),
         );
         await pump(tester, width: width, textScale: scale);
-        // Large text pushes the button below the fold.
-        await tester.scrollUntilVisible(action('Request export'), 200);
+        // Large text can push the button below the fold.
         await tester.ensureVisible(action('Request export'));
         await tester.pump();
         await tapRequest(tester);
@@ -667,9 +674,7 @@ void main() {
     }
   });
 
-  testWidgets('screen 31 pins one 54dp action through the ZIP flow', (
-    tester,
-  ) async {
+  testWidgets('a phone pins one action through the ZIP flow', (tester) async {
     when(
       () => accounts.requestExport(
         idempotencyKey: any(named: 'idempotencyKey'),
@@ -695,7 +700,7 @@ void main() {
     void expectFooter(String label, Color color) {
       final finder = action(label);
       expect(find.byType(AppPillButton), findsOneWidget);
-      expect(tester.getRect(finder), const Rect.fromLTWH(20, 772, 350, 52));
+      expect(tester.getRect(finder), const Rect.fromLTWH(16, 778, 358, 52));
       final fill = tester.widget<Ink>(
         find.descendant(of: finder, matching: find.byType(Ink)),
       );
@@ -703,11 +708,6 @@ void main() {
     }
 
     expectFooter('Request export', AppPalette.tealElectric);
-    expect(find.bySemanticsLabel('Export progress'), findsOneWidget);
-    expect(
-      find.textContaining('Encrypted messages are not included'),
-      findsOneWidget,
-    );
     await tapRequest(tester);
     expectFooter('Preparing…', AppPalette.lightContainerHighest);
     expect(
@@ -717,18 +717,16 @@ void main() {
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
-    expectFooter('Download as ZIP', AppPalette.tealElectric);
-    expect(find.text('dzeroth-export.zip'), findsOneWidget);
-    await tester.tap(action('Download as ZIP'));
+    expectFooter('Download ZIP', AppPalette.tealElectric);
+    await tester.tap(action('Download ZIP'));
     await tester.pump();
     expect(launcher.launched, [_downloadUrl]);
   });
 
   group('export_zip flag', () {
-    testWidgets('off: no Download as ZIP option', (tester) async {
+    testWidgets('off: a JSON file', (tester) async {
       await pump(tester);
-      expect(find.text('Download as ZIP'), findsNothing);
-      expect(action('Request export'), findsOneWidget);
+      expect(find.textContaining('One JSON file'), findsOneWidget);
     });
 
     for (final width in [400.0, 800.0, 1400.0]) {
@@ -736,7 +734,7 @@ void main() {
         for (final dark in [false, true]) {
           testWidgets(
             'on at ${width.toInt()} x$scale ${dark ? 'dark' : 'light'}: '
-            'offers ZIP with no overflow',
+            'a ZIP file, no overflow',
             (tester) async {
               await pump(
                 tester,
@@ -745,13 +743,8 @@ void main() {
                 dark: dark,
                 flags: const {'export_zip'},
               );
-              if (width < AppBreakpoints.mobile) {
-                expect(action('Request export'), findsOneWidget);
-                expect(find.textContaining('one ZIP file'), findsOneWidget);
-                expect(find.text('Download as ZIP'), findsNothing);
-              } else {
-                expect(action('Download as ZIP'), findsOneWidget);
-              }
+              expect(find.textContaining('One ZIP file'), findsOneWidget);
+              expect(action('Request export'), findsOneWidget);
               expect(tester.takeException(), isNull);
             },
           );
@@ -759,36 +752,25 @@ void main() {
       }
     }
 
-    testWidgets('phone: Request export asks for ZIP when enabled', (
-      tester,
-    ) async {
-      await pump(tester, flags: const {'export_zip'});
-      await tapRequest(tester);
-      verify(
-        () => accounts.requestExport(
-          idempotencyKey: any(named: 'idempotencyKey'),
-          zip: true,
-        ),
-      ).called(1);
-      verifyNever(
-        () => accounts.requestExport(
-          idempotencyKey: any(named: 'idempotencyKey'),
-          zip: false,
-        ),
-      );
-    });
-
-    testWidgets('wide: Request export still sends the JSON default', (
-      tester,
-    ) async {
-      await pump(tester, width: 800, flags: const {'export_zip'});
-      await tapRequest(tester);
-      verify(
-        () => accounts.requestExport(
-          idempotencyKey: any(named: 'idempotencyKey'),
-          zip: false,
-        ),
-      ).called(1);
-    });
+    for (final width in [400.0, 800.0]) {
+      testWidgets('at ${width.toInt()} the request asks for a ZIP', (
+        tester,
+      ) async {
+        await pump(tester, width: width, flags: const {'export_zip'});
+        await tapRequest(tester);
+        verify(
+          () => accounts.requestExport(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            zip: true,
+          ),
+        ).called(1);
+        verifyNever(
+          () => accounts.requestExport(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            zip: false,
+          ),
+        );
+      });
+    }
   });
 }
