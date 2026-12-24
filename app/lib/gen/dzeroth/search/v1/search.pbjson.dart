@@ -16,12 +16,12 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
-    as $2;
+    as $3;
 
-import '../../common/v1/common.pbjson.dart' as $5;
-import '../../communities/v1/communities.pbjson.dart' as $4;
+import '../../common/v1/common.pbjson.dart' as $2;
+import '../../communities/v1/communities.pbjson.dart' as $5;
 import '../../graph/v1/graph.pbjson.dart' as $0;
-import '../../lists/v1/lists.pbjson.dart' as $3;
+import '../../lists/v1/lists.pbjson.dart' as $4;
 import '../../posts/v1/posts.pbjson.dart' as $1;
 import '../../stories/v1/stories.pbjson.dart' as $6;
 
@@ -337,13 +337,35 @@ const Trend$json = {
     {'1': 'tag', '3': 1, '4': 1, '5': 9, '10': 'tag'},
     {'1': 'post_count', '3': 2, '4': 1, '5': 3, '10': 'postCount'},
     {'1': 'rank', '3': 3, '4': 1, '5': 5, '10': 'rank'},
+    {
+      '1': 'previous_rank',
+      '3': 4,
+      '4': 1,
+      '5': 5,
+      '9': 0,
+      '10': 'previousRank',
+      '17': true
+    },
+    {
+      '1': 'people',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'people'
+    },
+  ],
+  '8': [
+    {'1': '_previous_rank'},
   ],
 };
 
 /// Descriptor for `Trend`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List trendDescriptor = $convert.base64Decode(
     'CgVUcmVuZBIQCgN0YWcYASABKAlSA3RhZxIdCgpwb3N0X2NvdW50GAIgASgDUglwb3N0Q291bn'
-    'QSEgoEcmFuaxgDIAEoBVIEcmFuaw==');
+    'QSEgoEcmFuaxgDIAEoBVIEcmFuaxIoCg1wcmV2aW91c19yYW5rGAQgASgFSABSDHByZXZpb3Vz'
+    'UmFua4gBARI5CgZwZW9wbGUYBSADKAsyIS5kemVyb3RoLmNvbW1vbi52MS5BdXRob3JTbmFwc2'
+    'hvdFIGcGVvcGxlQhAKDl9wcmV2aW91c19yYW5r');
 
 @$core.Deprecated('Use getTrendsResponseDescriptor instead')
 const GetTrendsResponse$json = {
@@ -523,14 +545,14 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.search.v1.SearchPeopleRequest': SearchPeopleRequest$json,
   '.dzeroth.search.v1.SearchPeopleResponse': SearchPeopleResponse$json,
   '.dzeroth.graph.v1.UserListItem': $0.UserListItem$json,
-  '.dzeroth.common.v1.AuthorSnapshot': $5.AuthorSnapshot$json,
-  '.google.protobuf.Timestamp': $2.Timestamp$json,
+  '.dzeroth.common.v1.AuthorSnapshot': $2.AuthorSnapshot$json,
+  '.google.protobuf.Timestamp': $3.Timestamp$json,
   '.dzeroth.graph.v1.Relationship': $0.Relationship$json,
   '.dzeroth.search.v1.SearchPostsRequest': SearchPostsRequest$json,
   '.dzeroth.search.v1.SearchPostsResponse': SearchPostsResponse$json,
   '.dzeroth.posts.v1.PostView': $1.PostView$json,
   '.dzeroth.posts.v1.Post': $1.Post$json,
-  '.dzeroth.common.v1.MediaRef': $5.MediaRef$json,
+  '.dzeroth.common.v1.MediaRef': $2.MediaRef$json,
   '.dzeroth.posts.v1.EmbeddedPost': $1.EmbeddedPost$json,
   '.dzeroth.posts.v1.Poll': $1.Poll$json,
   '.dzeroth.posts.v1.PollChoice': $1.PollChoice$json,
@@ -544,11 +566,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.search.v1.Trend': Trend$json,
   '.dzeroth.search.v1.SearchListsRequest': SearchListsRequest$json,
   '.dzeroth.search.v1.SearchListsResponse': SearchListsResponse$json,
-  '.dzeroth.lists.v1.ListInfo': $3.ListInfo$json,
+  '.dzeroth.lists.v1.ListInfo': $4.ListInfo$json,
   '.dzeroth.search.v1.SearchCommunitiesRequest': SearchCommunitiesRequest$json,
   '.dzeroth.search.v1.SearchCommunitiesResponse':
       SearchCommunitiesResponse$json,
-  '.dzeroth.communities.v1.Community': $4.Community$json,
+  '.dzeroth.communities.v1.Community': $5.Community$json,
   '.dzeroth.search.v1.ExploreMediaRequest': ExploreMediaRequest$json,
   '.dzeroth.search.v1.ExploreMediaResponse': ExploreMediaResponse$json,
   '.dzeroth.search.v1.ExplorePostsRequest': ExplorePostsRequest$json,

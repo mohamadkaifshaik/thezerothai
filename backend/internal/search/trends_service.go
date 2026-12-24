@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 	"golang.org/x/text/unicode/norm"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
@@ -40,6 +41,9 @@ type trendsServed struct {
 	// Latest is the newest hashtag (the Latest row), nil when there is none to show. It is read at load time, not by the
 	// daily sweep, so a tag shows within one copy TTL of its post.
 	Latest *TrendItem
+	// HasBefore is TrendsDoc.HasBefore. People is who used each of the first tags, for every viewer (trendPeople filters).
+	HasBefore bool
+	People    map[string][]identity.Profile
 }
 
 // LatestSource is the newest-first scan the Latest row reads (posts.RecentReader satisfies it).
@@ -81,7 +85,7 @@ func (c *trendsCache) latestTag(ctx context.Context, hidden []string) *TrendItem
 	var cands []candidate
 	var uids []string
 	for _, p := range recent {
-		if !p.Visible() || (p.IsReply && p.CommunityHidden) || p.PrivateCommunityID != "" || p.HeldByCommunity() || p.Kind == posts.KindRepost || prot.Has(p.AuthorID) {
+		if !countsForTrends(p) || prot.Has(p.AuthorID) {
 			continue
 		}
 		for _, t := range p.Hashtags {
@@ -117,7 +121,7 @@ func serve(doc *TrendsDoc, hidden []string, deny map[string]struct{}) *trendsSer
 		return nil
 	}
 	hide := trendKeySet(hidden)
-	out := &trendsServed{ComputedAt: doc.ComputedAt, Items: make([]TrendItem, 0, len(doc.Items))}
+	out := &trendsServed{ComputedAt: doc.ComputedAt, HasBefore: doc.HasBefore, Items: make([]TrendItem, 0, len(doc.Items))}
 	for _, it := range doc.Items {
 		k := TrendKey(it.Tag)
 		if k == "" {
@@ -147,6 +151,9 @@ type trendsCache struct {
 	deny map[string]struct{}
 	// latest is the Latest row's rule (set once by New; nil leaves the row out).
 	latest *latestRule
+	// people is the wiring of the people beside each trend; authors is used by the load only.
+	people  TrendsPeopleDeps
+	authors trendAuthors
 
 	mu       sync.Mutex
 	list     *trendsServed // nil = no list yet
@@ -186,6 +193,7 @@ func (c *trendsCache) get(ctx context.Context) (list *trendsServed, hit bool, er
 			l = &trendsServed{}
 		}
 		l.Latest = c.latestTag(ctx, hidden)
+		c.loadPeople(ctx, l)
 		c.mu.Lock()
 		c.list, c.loadedAt, c.loaded = l, c.now(), true
 		c.mu.Unlock()
@@ -246,6 +254,10 @@ func (s *service) Trends(ctx context.Context, uid string, limit int32, prefix st
 	if pfx == "" && list.Latest != nil {
 		out.Latest = &searchv1.Trend{Tag: list.Latest.Tag}
 	}
+	var viewer trendPeople
+	if pfx == "" {
+		viewer = s.trendPeopleFor(ctx, uid, list)
+	}
 	// Ranks are positions in the whole served list (hidden tags are already gone, so none leaves a gap), so a prefix keeps
 	// its gaps (proto Trend.rank).
 	for i, it := range list.Items {
@@ -255,7 +267,11 @@ func (s *service) Trends(ctx context.Context, uid string, limit int32, prefix st
 		if pfx != "" && !strings.HasPrefix(it.Tag, pfx) {
 			continue
 		}
-		out.Trends = append(out.Trends, &searchv1.Trend{Tag: it.Tag, PostCount: it.Posts, Rank: int32(i + 1)})
+		tr := &searchv1.Trend{Tag: it.Tag, PostCount: it.Posts, Rank: int32(i + 1), People: viewer.of(list.People[it.Tag])}
+		if list.HasBefore {
+			tr.PreviousRank = proto.Int32(it.Before)
+		}
+		out.Trends = append(out.Trends, tr)
 	}
 	age := int64(-1)
 	if !list.ComputedAt.IsZero() {

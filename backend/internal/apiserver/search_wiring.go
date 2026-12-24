@@ -74,6 +74,7 @@ func registerSearch(routes *routeTable, cfg config.Config, log *slog.Logger, d s
 		search.WithTrends(trendsStore, nil),
 		// The Latest row: the newest-first posts scan, the same protected set as the sweep and the ACTIVE check.
 		search.WithTrendsLatest(postsSvc.(posts.RecentReader), protectedAuthors, searchAuthors),
+		search.WithTrendsPeople(search.TrendsPeopleDeps{Posts: postsSvc, Protected: protectedAuthors, Authors: searchAuthors, Graph: graphSvc}),
 		// F20/F21: SearchLists and SearchCommunities read through the two modules' search methods (their visibility rules).
 		search.WithDirectory(search.DirectoryDeps{Lists: listsSvc, Communities: communitiesSvc}),
 		// The denylist also applies at serve time, so a deploy takes effect within the 10 min copy.

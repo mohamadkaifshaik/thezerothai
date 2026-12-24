@@ -37,6 +37,8 @@ type TrendItem struct {
 	Tag     string `firestore:"tag"`
 	Posts   int64  `firestore:"posts"`
 	Authors int64  `firestore:"authors"`
+	// Before is the tag's 1-based place in the list before this one, 0 when it was not on it (TrendsDoc.HasBefore).
+	Before int32 `firestore:"before,omitempty"`
 }
 
 // TrendsDoc is trends/current. Items are in rank order. The window is [WindowStart, Watermark.CreatedAt]:
@@ -51,6 +53,8 @@ type TrendsDoc struct {
 	PostsScanned int       `firestore:"postsScanned"`
 	// Backlog is true when the run stopped at TRENDS_MAX_POSTS_PER_RUN with posts left; the next run resumes at once.
 	Backlog bool `firestore:"backlog"`
+	// HasBefore is true when there was a whole list of the last two days to compare with: only then does Before say anything.
+	HasBefore bool `firestore:"hasBefore,omitempty"`
 }
 
 // Watermark is the stored form of a posts.Position.

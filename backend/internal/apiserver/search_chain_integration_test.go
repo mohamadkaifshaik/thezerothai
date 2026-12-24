@@ -821,6 +821,50 @@ func TestSearchChain_TrendsRefreshEndToEnd(t *testing.T) {
 	}
 }
 
+// A trend through the whole chain: its place in the list before, and who used it, newest first, without a suspended account.
+func TestSearchChain_TrendsPeopleAndPlaceBefore(t *testing.T) {
+	ctx := context.Background()
+	setup := newSearchChain(t, nil)
+	a, b, c, caller := setup.user(t), setup.user(t), setup.user(t), setup.user(t)
+	tag, other := uniqueTag(), uniqueTag()
+	seedAuthorsOnTag(t, setup.fs, tag, a.uid, b.uid, c.uid)
+	if _, err := setup.fs.Collection("users").Doc(b.uid).Update(ctx, []firestore.Update{{Path: "status", Value: "SUSPENDED"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := search.NewTrendsRepo(setup.fs).Put(ctx, &search.TrendsDoc{
+		Items:      []search.TrendItem{{Tag: tag, Posts: 3, Authors: 3, Before: 9}, {Tag: other, Posts: 2, Authors: 2}},
+		ComputedAt: time.Now(), Watermark: search.Watermark{At: time.Now()}, HasBefore: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := newSearchChain(t, nil).trends(caller, 10, "")
+	if err != nil || len(r.GetTrends()) != 2 {
+		t.Fatalf("trends = %v, %v", r.GetTrends(), err)
+	}
+	first, second := r.GetTrends()[0], r.GetTrends()[1]
+	if first.PreviousRank == nil || first.GetPreviousRank() != 9 || second.PreviousRank == nil || second.GetPreviousRank() != 0 {
+		t.Errorf("places before = %v, %v, want 9 and 0", first.PreviousRank, second.PreviousRank)
+	}
+	if n := len(first.GetPeople()); n != 2 || len(second.GetPeople()) != 0 {
+		t.Fatalf("people = %d and %d, want 2 and 0", n, len(second.GetPeople()))
+	}
+	for i, u := range []sUser{c, a} {
+		if got := first.GetPeople()[i]; got.GetHandle() == "" || got.GetHandle() != handleOf(t, setup.fs, u.uid) {
+			t.Errorf("person %d = %q", i, got.GetHandle())
+		}
+	}
+}
+
+func handleOf(t *testing.T, fs *firestore.Client, uid string) string {
+	t.Helper()
+	snap, err := fs.Collection("users").Doc(uid).Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := snap.Data()["handle"].(string)
+	return h
+}
+
 func TestSearchChain_TrendsRefreshSwitches(t *testing.T) {
 	setup := newSearchChain(t, refreshCfg)
 	const path = "/internal/cron/trends-refresh"
