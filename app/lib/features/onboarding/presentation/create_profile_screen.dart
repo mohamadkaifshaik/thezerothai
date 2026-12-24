@@ -165,9 +165,6 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           eyebrow: 'Welcome to Dzeroth',
           headline: 'Create your ',
           accent: 'profile',
-          heroEyebrow: 'Good things start with a plan',
-          heroHeadline: 'Pick a handle.\nSay ',
-          heroAccent: 'hello',
           actions: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

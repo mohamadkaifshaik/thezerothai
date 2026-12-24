@@ -150,9 +150,6 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         eyebrow: 'One more step',
         headline: 'Check your ',
         accent: 'inbox',
-        heroEyebrow: 'Good things start with a plan',
-        heroHeadline: 'Your plans\ndeserve ',
-        heroAccent: 'company',
         phoneAction: AppIconButton(
           icon: Icons.logout,
           tooltip: 'Sign out',

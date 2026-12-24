@@ -2,7 +2,6 @@ part of 'app_theme.dart';
 
 /// The sign-in providers' own colours, and the border of their buttons.
 abstract final class AppAuthPalette {
-  static const providerBorder = Color(0xFFDCE0D8);
   static const googleBlue = Color(0xFF4285F4);
   static const googleGreen = Color(0xFF34A853);
   static const googleYellow = Color(0xFFFBBC05);
@@ -181,15 +180,6 @@ abstract final class AppPalette {
   static const Color drawerGlowMintDark = Color(0xFF14544F);
 
   // Reference colors for the redesigned phone screens.
-  static const Color welcomeBody = Color(0xFFA4ACBA);
-  static const Color welcomeEyebrow = Color(0xFFBEC8C7);
-  static const Color welcomePlanGreen = Color(0xFFDDF0DA);
-  static const Color welcomePlanSlate = Color(0xFF263042);
-  static const Color welcomePlanShadow = Color(0x80060B17);
-  static const Color welcomePlanMeta = Color(0xFFAEB8C7);
-  static const Color welcomeParticipantRose = Color(0xFFC8AFA2);
-  static const Color welcomeParticipantSlate = Color(0xFF465267);
-  static const Color welcomeParticipantSage = Color(0xFFC6D0B1);
   static const Color attachmentCountScrim = Color(0xCC0B0F14);
   static const Color phoneSecondaryInk = Color(0xFF334155);
   static const Color settingsSignOutBorder = Color(0xFFFECDD3);

@@ -1,6 +1,3 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart'
     show SessionEndedException;
@@ -12,17 +9,14 @@ import 'package:dzeroth/core/widgets/states/privacy_policy_link.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
-import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
+import 'package:dzeroth/features/auth/presentation/auth_screen.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/session_ended_notice.dart';
-import 'package:dzeroth/features/auth/presentation/widgets/auth_page_layout.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/entry_help.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/entry_page.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/display/app_brand_mark.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -57,14 +51,11 @@ class _Stub extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(body: Text(text));
 }
 
-const _screenshots = bool.fromEnvironment('WELCOME_SCREENSHOTS');
-final _captureKey = GlobalKey();
-
 /// Welcome (Main) at phone, tablet and desktop widths: the same actions at
 /// each, the desktop's brand hero beside the panel.
 void main() {
   const phone = Size(390, 844);
-  // Portrait tablet: the centred column (the split starts at 840 dp).
+  // Portrait tablet: one column (the split starts at 840 dp).
   const tablet = Size(768, 1024);
   const desktop = Size(1440, 900);
 
@@ -72,27 +63,8 @@ void main() {
   late _FakeLauncher launcher;
   late GoRouter router;
 
-  setUpAll(() async {
+  setUpAll(() {
     registerFallbackValue(const AuthGoogleSignInRequested());
-    if (!_screenshots) return;
-    for (final family in ['Inter']) {
-      const font = 'Inter';
-      await (FontLoader(
-        family,
-      )..addFont(rootBundle.load('assets/fonts/$font.ttf'))).load();
-    }
-    var sdk = File(Platform.resolvedExecutable).parent;
-    while (!File(
-      '${sdk.path}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-    ).existsSync()) {
-      sdk = sdk.parent;
-    }
-    await (FontLoader('MaterialIcons')..addFont(
-          File(
-            '${sdk.path}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-          ).readAsBytes().then(ByteData.sublistView),
-        ))
-        .load();
   });
 
   setUp(() {
@@ -123,13 +95,15 @@ void main() {
         ),
         GoRoute(
           path: AppRouter.signInPath,
-          builder: (_, _) =>
-              realForms ? const SignInScreen() : const _Stub('sign in stub'),
+          builder: (_, _) => realForms
+              ? const AuthScreen(signUp: false)
+              : const _Stub('sign in stub'),
         ),
         GoRoute(
           path: AppRouter.signUpPath,
-          builder: (_, _) =>
-              realForms ? const SignUpScreen() : const _Stub('sign up stub'),
+          builder: (_, _) => realForms
+              ? const AuthScreen(signUp: true)
+              : const _Stub('sign up stub'),
         ),
       ],
     );
@@ -137,19 +111,16 @@ void main() {
     await tester.pumpWidget(
       BlocProvider<AuthBloc>.value(
         value: bloc,
-        child: RepaintBoundary(
-          key: _captureKey,
-          child: MaterialApp.router(
-            routerConfig: router,
-            debugShowCheckedModeBanner: false,
-            theme: buildAppTheme(brightness: brightness),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-                disableAnimations: true,
-              ),
-              child: child!,
+        child: MaterialApp.router(
+          routerConfig: router,
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(brightness: brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: true,
             ),
+            child: child!,
           ),
         ),
       ),
@@ -167,10 +138,9 @@ void main() {
     }
   }
 
-  Finder heroHeadline() =>
-      find.text('Your plans\ndeserve company.', findRichText: true);
-  Finder panelHeadline() =>
-      find.text('Make nearby happen.', findRichText: true);
+  Finder heroHeadline() => find.text('Your plans\ndeserve company.');
+  Finder panelHeadline() => find.text('Welcome to DZEROTH');
+  Finder email() => find.widgetWithText(AppPillButton, 'Continue with email');
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
@@ -178,97 +148,50 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('the three looks', () {
-    testWidgets('phone: brand, sample plans, then sign-in actions', (
+  group('one page at every size', () {
+    for (final size in [const Size(360, 640), phone, tablet]) {
+      testWidgets('${size.width.toInt()}: the plan, the headline, then the '
+          'ways in', (tester) async {
+        await pump(tester, size: size);
+        expect(find.text('DZEROTH'), findsOneWidget);
+        expect(panelHeadline(), findsNothing);
+        final plan = tester.getRect(find.byType(EntryPlanCard));
+        final headline = tester.getRect(heroHeadline());
+        final google = tester.getRect(
+          find.bySemanticsLabel('Continue with Google'),
+        );
+        expect(plan.bottom, lessThan(headline.top));
+        expect(headline.bottom, lessThan(google.top));
+        expect(google.bottom, lessThan(tester.getRect(email()).top));
+        expect(find.byType(EntryLegalLine), findsOneWidget);
+      });
+    }
+
+    for (final size in [const Size(1024, 768), desktop]) {
+      testWidgets('${size.width.toInt()}: the panel beside the ways in', (
+        tester,
+      ) async {
+        await pump(tester, size: size);
+        final panel = tester.getRect(find.byType(EntryPanel));
+        expect(tester.getRect(heroHeadline()).right, lessThan(panel.right));
+        expect(find.text('DZEROTH'), findsOneWidget);
+        expect(panelHeadline(), findsOneWidget);
+        expect(
+          find.text('No ads. Private messages are end-to-end encrypted.'),
+          findsOneWidget,
+        );
+        expect(tester.getRect(email()).left, greaterThan(panel.right));
+        expect(find.byType(EntryLegalLine), findsOneWidget);
+      });
+    }
+
+    testWidgets('the plan is a drawing: a screen reader is not told of it', (
       tester,
     ) async {
       await pump(tester);
-      expect(find.text('DZEROTH'), findsOneWidget);
-      expect(find.text('ZERO DISTANCE'), findsOneWidget);
-      expect(heroHeadline(), findsOneWidget);
-      expect(find.text('Founder coffee & teardown'), findsOneWidget);
-      expect(find.text('Weekend build sprint'), findsOneWidget);
-      expect(
-        find.text(
-          'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Create account'), findsOneWidget);
-      expect(find.text('Sign in'), findsOneWidget);
-      expect(find.bySemanticsLabel('Continue with Google'), findsOneWidget);
-      expect(
-        find.text('Private messages are end-to-end encrypted.'),
-        findsOneWidget,
-      );
-      expect(find.text('Privacy Policy'), findsOneWidget);
-
-      expect(find.text('D0'), findsNothing);
-      final wordmark = tester.getRect(find.text('DZEROTH'));
-      final headline = tester.getRect(heroHeadline());
-      expect(wordmark.left, greaterThanOrEqualTo(24));
-      expect(wordmark.bottom, lessThan(headline.top));
-      // The actions are pinned to the bottom of the page.
-      final last = tester.getRect(find.text('Privacy Policy'));
-      expect(last.bottom, greaterThan(phone.height - 100));
-    });
-
-    testWidgets('tablet: one centred column with the feature chips', (
-      tester,
-    ) async {
-      await pump(tester, size: tablet);
-      expect(heroHeadline(), findsNothing);
-      expect(panelHeadline(), findsOneWidget);
-      final mark = tester.getRect(find.byType(AppBrandMark));
-      expect(mark.size.width, AppWelcomeLayout.markWide);
-      final create = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Create account'),
-      );
-      expect(create.width, AppAuthLayout.tabletFormWidth);
-      expect(create.center.dx, closeTo(tablet.width / 2, 1));
-      for (final (_, title, _) in AuthShowcase.items) {
-        expect(find.text(title), findsOneWidget);
-      }
-      expect(find.text('Help'), findsOneWidget);
-    });
-
-    testWidgets('landscape tablet: the brand panel beside the actions', (
-      tester,
-    ) async {
-      const landscape = Size(1024, 768);
-      await pump(tester, size: landscape);
-      expect(heroHeadline(), findsOneWidget);
-      final create = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Create account'),
-      );
-      // The even split keeps the form panel wide enough.
-      expect(create.left, greaterThanOrEqualTo(landscape.width / 2));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('desktop: the hero holds the mark, the panel the actions', (
-      tester,
-    ) async {
-      await pump(tester, size: desktop);
-      expect(heroHeadline(), findsOneWidget);
-      expect(find.text('WELCOME TO DZEROTH'), findsOneWidget);
-      expect(find.text('ZERO DISTANCE'), findsOneWidget);
-      // The hero names the real features, encryption included.
-      for (final (_, title, _) in AuthShowcase.items) {
-        expect(find.text(title), findsOneWidget);
-      }
-      final mark = tester.getRect(find.byType(AppBrandMark));
-      final panel = tester.getRect(panelHeadline());
-      expect(mark.right, lessThan(panel.left));
-      final create = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Create account'),
-      );
-      expect(create.left, greaterThan(desktop.width / 2));
-      // Create account leads; Sign in follows.
-      final signIn = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Sign in'),
-      );
-      expect(signIn.top, greaterThan(create.bottom));
+      expect(find.text('Filter coffee and sketching'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('coffee')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Ask to join')), findsNothing);
     });
   });
 
@@ -303,15 +226,17 @@ void main() {
         expect(find.text('sign in stub'), findsOneWidget);
       });
 
-      testWidgets('$at: Create account opens sign-up', (tester) async {
+      testWidgets('$at: Continue with email opens sign-up', (tester) async {
         await pump(tester, size: size);
-        await tapVisible(tester, find.text('Create account'));
+        await tapVisible(tester, email());
         expect(find.text('sign up stub'), findsOneWidget);
       });
 
       testWidgets('$at: Privacy Policy opens the policy page', (tester) async {
         await pump(tester, size: size);
-        await tapVisible(tester, find.text('Privacy Policy').first);
+        await tester.ensureVisible(find.byType(EntryLegalLine));
+        await tester.pumpAndSettle();
+        await tester.tapOnText(find.textRange.ofSubstring('Privacy Policy'));
         expect(launcher.launched, [privacyPolicyUrl]);
       });
     }
@@ -326,7 +251,7 @@ void main() {
     testWidgets('while a request is in flight no action fires', (tester) async {
       await pump(tester, state: const AuthState(isSubmitting: true));
       await tapVisible(tester, find.bySemanticsLabel('Continue with Google'));
-      for (final label in ['Create account', 'Sign in']) {
+      for (final label in ['Continue with email', 'Sign in']) {
         await tapVisible(tester, find.text(label));
       }
       verifyNever(() => bloc.add(any()));
@@ -339,17 +264,15 @@ void main() {
     testWidgets('phone: the back button returns to welcome', (tester) async {
       await pump(tester, realForms: true);
       await tapVisible(tester, find.text('Sign in'));
-      expect(find.text('Good to see you again.'), findsOneWidget);
+      expect(find.text('Good to see you again'), findsOneWidget);
       await tapVisible(tester, find.byTooltip('All sign-in options'));
       expect(heroHeadline(), findsOneWidget);
     });
 
-    testWidgets('desktop: "All sign-in options" returns to welcome', (
-      tester,
-    ) async {
+    testWidgets('desktop: the back button returns to welcome', (tester) async {
       await pump(tester, size: desktop, realForms: true);
-      await tapVisible(tester, find.text('Create account'));
-      await tapVisible(tester, find.text('All sign-in options'));
+      await tapVisible(tester, email());
+      await tapVisible(tester, find.byTooltip('All sign-in options'));
       expect(panelHeadline(), findsOneWidget);
     });
   });
@@ -523,36 +446,4 @@ void main() {
       expect(find.text('sign in stub'), findsOneWidget);
     });
   });
-
-  group('screenshots', () {
-    for (final brightness in Brightness.values) {
-      for (final (name, size) in [
-        ('phone', phone),
-        ('tablet', tablet),
-        ('desktop', desktop),
-      ]) {
-        testWidgets(
-          '${name}_${brightness.name}',
-          (tester) => asMac(() async {
-            await pump(tester, size: size, brightness: brightness);
-            final boundary =
-                _captureKey.currentContext!.findRenderObject()!
-                    as RenderRepaintBoundary;
-            await tester.runAsync(() async {
-              final image = await boundary.toImage();
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final file = File(
-                'build/artifacts/welcome/${name}_${brightness.name}.png',
-              );
-              await file.parent.create(recursive: true);
-              await file.writeAsBytes(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
-          }),
-        );
-      }
-    }
-  }, skip: !_screenshots);
 }

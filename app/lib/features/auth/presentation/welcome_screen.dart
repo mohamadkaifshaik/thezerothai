@@ -1,27 +1,25 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/states/privacy_policy_link.dart';
-import '../../../shared/widgets/primitives/display/app_brand_mark.dart';
-import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
 import 'bloc/auth_state.dart';
-import 'widgets/auth_page_layout.dart';
 import 'widgets/email_password_form.dart';
+import 'widgets/entry_help.dart';
+import 'widgets/entry_page.dart';
 import 'widgets/session_ended_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
-/// The signed-out front door. Create account is the primary action and
-/// Sign in the secondary one; Google and Apple follow as quicker routes.
-/// Phones get one dark column with sample plans; narrow tablets a centred
-/// column with the feature chips; wider screens the brand panel (features
-/// and the encryption note) beside the action panel.
+/// The signed-out front door: a plan that says what the app is for, one
+/// headline and one way in at a time. From [AppBreakpoints.expanded] up the
+/// plan and the headline are on the dark panel beside the ways in; below that
+/// the whole page is that panel, with the ways in at its foot.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -30,7 +28,7 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  // A provider sign-in error, inline above the provider buttons.
+  // A provider sign-in error, inline above the ways in.
   String? _error;
 
   void _provider(AuthEvent event) {
@@ -47,503 +45,144 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       setState(() => _error = failure.message);
       context.read<AuthBloc>().add(const AuthFailureDismissed());
     },
-    builder: (context, state) {
-      final theme = Theme.of(context);
-      final look = AuthLook.of(MediaQuery.sizeOf(context).width);
-      final actions = _WelcomeActions(
-        state: state,
-        error: _error,
-        onProvider: _provider,
-        onDark: look == AuthLook.phone,
-      );
-      if (look == AuthLook.phone) {
-        return _PhoneWelcome(state: state, actions: actions);
-      }
-      return AuthFrame(
-        eyebrow: 'Welcome to DZEROTH',
-        headline: 'Make ',
-        accent: 'nearby',
-        headlineTail: ' happen.',
-        heroEyebrow: 'Zero distance',
-        heroHeadline: 'Your plans\ndeserve ',
-        heroAccent: 'company',
-        mark: const AppBrandMark(
-          size: AppWelcomeLayout.markWide,
-          radius: AppWelcomeLayout.markRadiusWide,
-        ),
-        // The page footer carries Privacy, Terms, About and Help.
-        actions: actions,
+    builder: (context, state) =>
+        EntryPage.isSplit(context) ? _split(context, state) : _single(state),
+  );
+
+  /// Google, Apple where it is offered, then email.
+  Widget _ways(AuthState state, {required bool onDark}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      SocialSignInButtons(
+        stacked: true,
+        onDark: onDark,
+        isSubmitting: state.isSubmitting,
+        googleBusy:
+            state.isSubmitting &&
+            state.submittingAction == AuthSubmitAction.google,
+        appleBusy:
+            state.isSubmitting &&
+            state.submittingAction == AuthSubmitAction.apple,
+        onGoogleTap: () => _provider(const AuthGoogleSignInRequested()),
+        onAppleTap: () => _provider(const AuthAppleSignInRequested()),
+      ),
+      AppPillButton(
+        label: 'Continue with email',
+        icon: Icons.mail_outline,
+        variant: onDark ? AppButtonVariant.outline : AppButtonVariant.primary,
+        size: AppButtonSize.large,
+        onDark: onDark,
+        onPressed: state.isSubmitting
+            ? null
+            : () => context.go(AppRouter.signUpPath),
+      ),
+    ],
+  );
+
+  VoidCallback? _signIn(AuthState state) =>
+      state.isSubmitting ? null : () => context.go(AppRouter.signInPath);
+
+  Widget _split(BuildContext context, AuthState state) {
+    final theme = Theme.of(context);
+    return EntryPage(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.showsSessionEndNotice) SessionEndedNotice.of(state),
+          Semantics(
+            header: true,
+            child: Text(
+              'Welcome to DZEROTH',
+              style: theme.textTheme.displaySmall,
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
-            'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
+            'No ads. Private messages are end-to-end encrypted.',
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          if (look == AuthLook.tablet) ...[
-            const SizedBox(height: AppSpacing.xs),
-            const AuthShowcase(compact: true),
+          if (state.showsSessionEndNotice) ...[
+            const SizedBox(height: 16),
+            SessionEndedNotice.of(state),
           ],
-        ],
-      );
-    },
-  );
-}
-
-/// Create account, Sign in, the provider row and the encryption note: the
-/// same actions in every look ([onDark] for the phone's navy page).
-class _WelcomeActions extends StatelessWidget {
-  const _WelcomeActions({
-    required this.state,
-    required this.error,
-    required this.onProvider,
-    required this.onDark,
-  });
-
-  final AuthState state;
-  final String? error;
-  final void Function(AuthEvent event) onProvider;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final busy = state.isSubmitting;
-    final theme = Theme.of(context);
-    final muted = onDark
-        ? AppPalette.mutedOnDark
-        : theme.colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppPillButton(
-          label: 'Create account',
-          size: AppButtonSize.large,
-          onPressed: busy ? null : () => context.go(AppRouter.signUpPath),
-        ),
-        const SizedBox(height: AppWelcomeLayout.providerGap),
-        onDark
-            ? AppPillButton(
-                label: 'Sign in',
-                variant: AppButtonVariant.outline,
-                size: AppButtonSize.large,
-                onDark: true,
-                stretch: true,
-                onPressed: busy ? null : () => context.go(AppRouter.signInPath),
-              )
-            : AppPillButton(
-                label: 'Sign in',
-                variant: AppButtonVariant.outline,
-                size: AppButtonSize.large,
-                onPressed: busy ? null : () => context.go(AppRouter.signInPath),
-              ),
-        const AuthOrDivider(label: 'or continue with'),
-        SocialSignInButtons(
-          welcomeStyle: onDark,
-          isSubmitting: busy,
-          googleBusy: busy && state.submittingAction == AuthSubmitAction.google,
-          appleBusy: busy && state.submittingAction == AuthSubmitAction.apple,
-          onGoogleTap: () => onProvider(const AuthGoogleSignInRequested()),
-          onAppleTap: () => onProvider(const AuthAppleSignInRequested()),
-        ),
-        // The reserved error line doubles as the gap before the note.
-        AuthFormError(message: error),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            _WelcomeTrustPill(label: 'No ads', onDark: onDark),
-            _WelcomeTrustPill(label: 'Your own tabs', onDark: onDark),
-            _WelcomeTrustPill(label: 'E2EE DMs', onDark: onDark),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        MergeSemantics(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.lock_outline, size: AppIconSize.sm, color: muted),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  'Private messages are end-to-end encrypted.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WelcomeTrustPill extends StatelessWidget {
-  const _WelcomeTrustPill({required this.label, required this.onDark});
-
-  final String label;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: onDark
-            ? AppPalette.white.withValues(alpha: 0.08)
-            : colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: onDark
-              ? AppPalette.white.withValues(alpha: 0.14)
-              : colors.outlineVariant,
-        ),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: onDark ? AppPalette.welcomeBody : colors.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-const _navy = AppPalette.navy;
-const _teal = AppPalette.tealElectric;
-const _muted = AppPalette.welcomeBody;
-
-class _PhoneWelcome extends StatelessWidget {
-  const _PhoneWelcome({required this.state, required this.actions});
-
-  final AuthState state;
-  final Widget actions;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget link(String label, VoidCallback? onTap, TextStyle style) =>
-        Semantics(
-          link: true,
-          child: InkWell(
-            onTap: onTap,
-            child: Text(label, style: style),
-          ),
-        );
-
-    const legal = TextStyle(
-      fontSize: AppFontSize.caption,
-      color: AppPalette.mutedOnDark,
-    );
-    const legalLink = TextStyle(
-      color: AppPalette.white,
-      decoration: TextDecoration.underline,
-      decorationColor: AppPalette.white,
-    );
-    final darkTheme = buildAppTheme(brightness: Brightness.dark);
-    return Theme(
-      data: darkTheme,
-      child: Scaffold(
-        backgroundColor: _navy,
-        body: Stack(
-          children: [
-            const PositionedDirectional(
-              top: -150,
-              start: -65,
-              child: CustomPaint(size: Size.square(520), painter: _Rings()),
-            ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: (constraints.maxHeight - 44).clamp(
-                        0.0,
-                        double.infinity,
-                      ),
-                    ),
-                    child: DefaultTextStyle(
-                      style: TextStyle(
-                        fontFamily: AppFonts.body,
-                        color: AppPalette.white,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Column(
-                            children: [
-                              _WelcomeWordmark(),
-                              SizedBox(height: 18),
-                              _PlanPreview(),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (state.showsSessionEndNotice) ...[
-                                SessionEndedNotice.of(state),
-                                const SizedBox(height: 8),
-                              ],
-                              Text(
-                                'ZERO DISTANCE',
-                                style: AppTextStyles.eyebrow(darkTheme)
-                                    .copyWith(
-                                      color: AppPalette.welcomeEyebrow,
-                                      fontSize: AppFontSize.small,
-                                    ),
-                              ),
-                              const SizedBox(height: 8),
-                              Semantics(
-                                header: true,
-                                child: Text.rich(
-                                  const TextSpan(
-                                    text: 'Your plans\ndeserve ',
-                                    children: [
-                                      TextSpan(
-                                        text: 'company.',
-                                        style: TextStyle(color: _teal),
-                                      ),
-                                    ],
-                                  ),
-                                  style: AppTextStyles.dzHeadlineXl(darkTheme)
-                                      .copyWith(color: AppPalette.white),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
-                                style: darkTheme.textTheme.bodyLarge?.copyWith(
-                                  color: _muted,
-                                  fontSize: AppFontSize.row,
-                                  height: 23 / 16,
-                                ),
-                              ),
-                              const SizedBox(height: 22),
-                              actions,
-                              const SizedBox(height: 12),
-                              DefaultTextStyle.merge(
-                                style: legal,
-                                textAlign: TextAlign.center,
-                                child: Wrap(
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    const Text(
-                                      'By continuing you agree to the ',
-                                    ),
-                                    link(
-                                      'Terms',
-                                      () => launchTerms(context),
-                                      legalLink,
-                                    ),
-                                    const Text(' and '),
-                                    link(
-                                      'Privacy Policy',
-                                      () => launchPrivacyPolicy(context),
-                                      legalLink,
-                                    ),
-                                    const Text('.'),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WelcomeWordmark extends StatelessWidget {
-  const _WelcomeWordmark();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      const DzMark(size: 28),
-      const SizedBox(width: AppSpacing.sm),
-      Text(
-        'DZEROTH',
-        style: AppTextStyles.wordmark(Theme.of(context)).copyWith(
-          color: AppPalette.white,
-          fontSize: AppFontSize.label,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 5,
-        ),
-      ),
-    ],
-  );
-}
-
-class _Rings extends CustomPainter {
-  const _Rings();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final center = size.center(Offset.zero);
-    canvas.drawCircle(center, 110, paint..color = _teal.withValues(alpha: .22));
-    canvas.drawCircle(center, 180, paint..color = _teal.withValues(alpha: .14));
-    canvas.drawCircle(center, 250, paint..color = _teal.withValues(alpha: .08));
-  }
-
-  @override
-  bool shouldRepaint(_Rings oldDelegate) => false;
-}
-
-class _PlanPreview extends StatelessWidget {
-  const _PlanPreview();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      height: 270,
-      width: double.infinity,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 6,
-              top: 20,
-              width: (constraints.maxWidth - 6).clamp(0.0, 230.0),
-              child: Transform.rotate(
-                angle: -.069813,
-                child: const _PlanCard(coffee: true),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              top: 130,
-              width: constraints.maxWidth.clamp(0.0, 220.0),
-              child: Transform.rotate(
-                angle: .052360,
-                child: const _PlanCard(coffee: false),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.coffee});
-
-  static const _green = AppPalette.welcomePlanGreen;
-  final bool coffee;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.2,
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: coffee ? AppPalette.welcomePlanSlate : _green,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: const [
-          BoxShadow(
-            color: AppPalette.welcomePlanShadow,
-            blurRadius: 30,
-            offset: Offset(0, 12),
-          ),
+          AuthFormError(message: _error),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      actions: _ways(state, onDark: false),
+      after: Column(
         children: [
-          Row(
+          const SizedBox(height: 24),
+          const EntryLegalLine(),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (coffee) ...[
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: _teal,
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(dimension: 8),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  coffee
-                      ? 'Coffee \u00b7 Today 5:30 PM'
-                      : 'Coworking \u00b7 Sat 10 AM',
-                  style: TextStyle(
-                    fontSize: AppFontSize.caption,
-                    fontWeight: coffee ? FontWeight.w400 : FontWeight.w600,
-                    color: coffee
-                        ? AppPalette.welcomePlanMeta
-                        : AppPalette.text2,
-                  ),
-                ),
+              Text(
+                'Already have an account?',
+                style: theme.textTheme.bodyMedium,
+              ),
+              AppPillButton(
+                label: 'Sign in',
+                variant: AppButtonVariant.text,
+                onPressed: _signIn(state),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            coffee ? 'Founder coffee & teardown' : 'Weekend build sprint',
-            style: TextStyle(
-              color: coffee ? AppPalette.white : _navy,
-              fontSize: AppFontSize.row,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (coffee) ...[
-            const SizedBox(height: 4),
-            const Text(
-              'Indiranagar \u00b7 2 spots left',
-              style: TextStyle(
-                color: AppPalette.welcomePlanMeta,
-                fontSize: AppFontSize.small,
-              ),
-            ),
-          ] else ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: 62,
-              height: 26,
-              child: Stack(
+        ],
+      ),
+    );
+  }
+
+  Widget _single(AuthState state) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Theme(
+      data: appDarkTheme,
+      child: Scaffold(
+        backgroundColor: AppPalette.navy,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: EntryFill(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                 children: [
-                  for (final (index, color) in const [
-                    AppPalette.welcomeParticipantRose,
-                    AppPalette.welcomeParticipantSlate,
-                    AppPalette.welcomeParticipantSage,
-                  ].indexed)
-                    Positioned(
-                      left: index * 18.0,
-                      child: Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
-                          border: Border.all(color: _green, width: 2),
-                        ),
+                  Row(
+                    children: [
+                      const Expanded(child: EntryBrand(onDark: true)),
+                      AppPillButton(
+                        label: 'Sign in',
+                        variant: AppButtonVariant.text,
+                        onDark: true,
+                        onPressed: _signIn(state),
                       ),
-                    ),
+                    ],
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: EntryPlanCard(coverHeight: 150),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const EntryPitch(size: 40),
+                      if (state.showsSessionEndNotice) ...[
+                        const SizedBox(height: 16),
+                        SessionEndedNotice.of(state),
+                      ],
+                      AuthFormError(message: _error),
+                      _ways(state, onDark: true),
+                      const SizedBox(height: 16),
+                      const EntryLegalLine(),
+                    ],
+                  ),
                 ],
               ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     ),
   );

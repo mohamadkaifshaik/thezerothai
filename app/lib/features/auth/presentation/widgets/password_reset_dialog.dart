@@ -4,20 +4,32 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/auth_repository.dart';
 import '../bloc/password_reset_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/display/app_accent_headline.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
+/// Asks for the email and sends a link to choose a new password: a sheet on a
+/// phone, a dialog on wider windows. It never says whether an account uses the
+/// address.
 Future<void> showPasswordResetDialog(BuildContext context, String email) {
   final repository = context.read<AuthRepository>();
-  return showAppDialog<void>(
-    context: context,
-    maxWidth: AppSize.alertDialogMax,
-    builder: (_) => BlocProvider(
-      create: (_) => PasswordResetCubit(repository),
-      child: _PasswordResetDialog(email: email),
-    ),
+  Widget content(BuildContext _) => BlocProvider(
+    create: (_) => PasswordResetCubit(repository),
+    child: _PasswordResetDialog(email: email),
   );
+  if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+    return showAppSheet<void>(
+      context: context,
+      semanticLabel: 'Reset your password',
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: content(context),
+      ),
+    );
+  }
+  return showAppDialog<void>(context: context, maxWidth: 480, builder: content);
 }
 
 class _PasswordResetDialog extends StatefulWidget {
@@ -46,24 +58,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
   Widget build(BuildContext context) =>
       BlocBuilder<PasswordResetCubit, PasswordResetState>(
         builder: (context, state) => AppDialog(
-          title: 'Find your way back',
-          // PasswordReset.html: the accent eyebrow over the display headline.
-          titleContent: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Account access'.toUpperCase(),
-                style: AppTextStyles.eyebrow(Theme.of(context))
-                    .copyWith(color: context.appColors.accentText),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const AppAccentHeadline(
-                lead: 'Find your ',
-                accent: 'way back',
-                size: AppAccountLayout.dialogHeadline,
-              ),
-            ],
-          ),
+          title: state.sent ? 'Check your email' : 'Reset your password',
           body: state.sent
               ? const Text(
                   'If an account uses that email, you’ll receive a password reset link. Check your inbox and spam folder.',
@@ -74,9 +69,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Enter your email to request a password reset link.',
-                      ),
+                      const Text('We’ll email a link to choose a new one.'),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _email,

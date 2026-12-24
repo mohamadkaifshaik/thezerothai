@@ -385,33 +385,9 @@ abstract final class AppAccountLayout {
   static const double pagePaddingBottom = 32;
   static const double phoneHeadline = 36;
   static const double wideHeadline = 48;
-  static const double dialogHeadline = 32;
   static const double sectionGap = 16;
   static const double actionsGap = 10;
   static const double actionsTop = 22;
-}
-
-/// Welcome (Main) geometry per screen size (dp), from the dzeroth-mobile,
-/// tablet and desktop Main mocks: the brand mark and its spacing.
-abstract final class AppWelcomeLayout {
-  static const double markWide = 96;
-  static const double markRadiusWide = 26;
-
-  /// Gap from the wordmark to the mark on the phone page.
-  static const double phoneMarkTop = 72;
-  static const double phoneHeadlineSize = 38;
-  static const List<(double, double)> phoneRings = [
-    (110, .22),
-    (180, .14),
-    (250, .08),
-  ];
-  static const Offset phoneRingsCentre = Offset(195, 110);
-
-  /// Gap from the mark to the eyebrow on tablet and in the desktop hero.
-  static const double wideMarkGap = 24;
-
-  /// Gap between stacked provider pills.
-  static const double providerGap = 12;
 }
 
 /// Geometry of Explore, Bookmarks, Follow requests, Followers / Following,
@@ -510,10 +486,7 @@ abstract final class AppAuthLayout {
   static const double tabletPaddingV = 48;
   static const double tabletFormWidth = 540;
 
-  // Desktop split: hero 1.6 : form 1.
-  static const int desktopHeroFlex = 16;
-  static const int desktopFormFlex = 10;
-  static const double desktopHeroPaddingH = 72;
+  // Desktop: the panel beside the form.
   static const double desktopHeroPaddingV = 56;
   static const double desktopFormPaddingH = 64;
 
@@ -521,15 +494,7 @@ abstract final class AppAuthLayout {
   /// small laptops).
   static const double splitFormPaddingH = 40;
 
-  /// The square behind each feature glyph in `AuthShowcase`'s rows.
-  static const double showcaseGlyph = 40;
-
-  /// Below this window height the showcase rows drop their detail line.
-  static const double showcaseDetailMinHeight = 860;
   static const double desktopFormWidth = 470;
-  static const double heroDisplayMax = 76;
-  static const double heroDisplayMin = 56;
-  static const double heroBodyWidth = 520;
 
   /// Form headline on tablet and desktop.
   static const double wideDisplaySize = 52;
@@ -537,13 +502,11 @@ abstract final class AppAuthLayout {
   // Shared form rhythm.
   static const double eyebrowGap = 14;
   static const double fieldsTop = 32;
-  static const double fieldGap = 16;
   static const double fieldLabelGap = 6;
 
   /// The reserved request-error line above an auth submit button.
   static const double formErrorSlot = 32;
   static const double actionsGap = 14;
-  static const double dividerGap = 22;
   static const double socialGap = 10;
   static const double socialHeight = 52;
   static const double socialMarkSize = 18;
@@ -553,8 +516,6 @@ abstract final class AppAuthLayout {
   // native splash to the first Flutter frame does not move or blink.
   static const double splashMark = 112;
 
-  /// The teal halo round `AppBrandMark`.
-  static const double brandMarkHalo = 10;
   static const double splashWordmarkPhone = 18;
   static const double splashWordmarkWide = 22;
 

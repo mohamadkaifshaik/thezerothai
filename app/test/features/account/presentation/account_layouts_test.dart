@@ -384,12 +384,12 @@ void main() {
       expect(find.textContaining('Privacy Policy'), findsOneWidget);
     });
 
-    testWidgets('desktop: the hero beside the form', (tester) async {
+    testWidgets('desktop: the panel beside the form', (tester) async {
       await pump(tester, screen, size: desktop);
       expect(find.textContaining('company'), findsOneWidget);
       expect(
         tester.getRect(pill('Back to log in')).left,
-        greaterThan(desktop.width * .6),
+        greaterThan(desktop.width * .5),
       );
     });
 

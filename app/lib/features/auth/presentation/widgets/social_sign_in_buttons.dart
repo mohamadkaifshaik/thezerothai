@@ -7,7 +7,8 @@ import '../../../../app/app_config.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 
 /// Google + Apple sign-in buttons. Apple is available on macOS, configured
-/// web builds, and iOS builds with [AppConfig.appleSignInIosEnabled].
+/// web builds, and iOS builds with [AppConfig.appleSignInIosEnabled]; where it
+/// is not, only Google is offered.
 class SocialSignInButtons extends StatelessWidget {
   const SocialSignInButtons({
     super.key,
@@ -17,9 +18,7 @@ class SocialSignInButtons extends StatelessWidget {
     this.googleBusy = false,
     this.appleBusy = false,
     this.stacked = false,
-    this.highlightGoogle = false,
-    this.welcomeStyle = false,
-    this.phoneSignIn = false,
+    this.onDark = false,
     this.appleOnIosEnabled = AppConfig.appleSignInIosEnabled,
   });
 
@@ -29,12 +28,12 @@ class SocialSignInButtons extends StatelessWidget {
   final bool googleBusy;
   final bool appleBusy;
 
-  /// The welcome page's full-width "Continue with ..." pills, one under the
-  /// other, instead of the forms' two-up row.
+  /// Welcome's full-width "Continue with ..." pills, one under the other,
+  /// instead of the forms' two side by side.
   final bool stacked;
-  final bool highlightGoogle;
-  final bool welcomeStyle;
-  final bool phoneSignIn;
+
+  /// On Welcome's navy page: Google is the white pill.
+  final bool onDark;
 
   /// Defaults to [AppConfig.appleSignInIosEnabled]; overridable in tests.
   final bool appleOnIosEnabled;
@@ -50,60 +49,38 @@ class SocialSignInButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appleAvailable = _appleAvailable;
-    final google = _SocialPill(
-      label: stacked ? 'Continue with Google' : 'Google',
-      semanticsLabel: 'Continue with Google',
-      onPressed: isSubmitting ? null : onGoogleTap,
-      busy: googleBusy,
-      mark: phoneSignIn ? null : const CustomPaint(painter: _GoogleMark()),
-      lightFill: highlightGoogle,
-      welcomeStyle: welcomeStyle,
-      phoneSignIn: phoneSignIn,
-    );
-    final apple = appleAvailable || phoneSignIn
-        ? _SocialPill(
-            welcomeStyle: welcomeStyle,
-            phoneSignIn: phoneSignIn,
-            label: stacked ? 'Continue with Apple' : 'Apple',
-            semanticsLabel: 'Continue with Apple',
-            onPressed: isSubmitting || !appleAvailable ? null : onAppleTap,
-            busy: appleBusy,
-            mark: phoneSignIn
-                ? null
-                : const Icon(Icons.apple, size: AppAuthLayout.socialMarkSize),
-            unavailableReason: appleAvailable
-                ? null
-                : 'Apple sign-in is unavailable on this device',
+    final pills = [
+      _SocialPill(
+        label: stacked ? 'Continue with Google' : 'Google',
+        semanticsLabel: 'Continue with Google',
+        onPressed: isSubmitting ? null : onGoogleTap,
+        busy: googleBusy,
+        mark: const CustomPaint(painter: _GoogleMark()),
+        white: onDark,
+      ),
+      if (_appleAvailable)
+        _SocialPill(
+          label: stacked ? 'Continue with Apple' : 'Apple',
+          semanticsLabel: 'Continue with Apple',
+          onPressed: isSubmitting ? null : onAppleTap,
+          busy: appleBusy,
+          mark: const Icon(Icons.apple, size: AppAuthLayout.socialMarkSize + 2),
+        ),
+    ];
+    return stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppAuthLayout.socialGap,
+            children: pills,
           )
-        : null;
-    if (stacked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          google,
-          if (apple != null) ...[
-            SizedBox(height: welcomeStyle ? 10 : AppWelcomeLayout.providerGap),
-            apple,
-          ],
-        ],
-      );
-    }
-    // The mocks' two-up row; without Apple, Google spans the row alone.
-    return Row(
-      children: [
-        Expanded(child: google),
-        if (apple != null) ...[
-          SizedBox(width: phoneSignIn ? 10 : AppAuthLayout.socialGap),
-          Expanded(child: apple),
-        ],
-      ],
-    );
+        : Row(
+            spacing: AppAuthLayout.socialGap,
+            children: [for (final pill in pills) Expanded(child: pill)],
+          );
   }
 }
 
-/// The mocks' outline provider pill (`.btn.outline.on-dark`): a 1.5dp
-/// boundary, the provider mark and a short label.
+/// An outline pill with the provider's mark, or the [white] one.
 class _SocialPill extends StatelessWidget {
   const _SocialPill({
     required this.label,
@@ -111,35 +88,22 @@ class _SocialPill extends StatelessWidget {
     required this.onPressed,
     required this.mark,
     this.busy = false,
-    this.lightFill = false,
-    required this.welcomeStyle,
-    required this.phoneSignIn,
-    this.unavailableReason,
+    this.white = false,
   });
 
   final String label;
   final String semanticsLabel;
   final VoidCallback? onPressed;
-  final Widget? mark;
+  final Widget mark;
   final bool busy;
-  final bool lightFill;
-  final bool welcomeStyle;
-  final bool phoneSignIn;
-  final String? unavailableReason;
+  final bool white;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final spinnerColor = lightFill
-        ? AppPalette.navy
-        : welcomeStyle
-        ? AppPalette.white
-        : colors.onSurfaceVariant;
-    final leading = busy
-        ? AppSpinner(size: AppIconSize.xl, color: spinnerColor)
-        : mark;
-    final button = Semantics(
+    final ink = white ? AppPalette.navy : colors.onSurface;
+    return Semantics(
       button: true,
       enabled: onPressed != null,
       liveRegion: busy,
@@ -149,61 +113,33 @@ class _SocialPill extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          minimumSize: Size.fromHeight(
-            phoneSignIn ? 50 : (welcomeStyle ? 54 : AppAuthLayout.socialHeight),
-          ),
+          minimumSize: const Size.fromHeight(AppAuthLayout.socialHeight),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          foregroundColor: lightFill ? AppPalette.navy : colors.onSurface,
-          disabledForegroundColor: phoneSignIn ? colors.onSurfaceVariant : null,
-          disabledBackgroundColor: phoneSignIn ? colors.surfaceContainer : null,
-          backgroundColor: lightFill
-              ? AppPalette.white
-              : phoneSignIn
-              ? colors.surfaceContainer
-              : welcomeStyle
-              ? AppPalette.navyDeep
+          foregroundColor: ink,
+          backgroundColor: white ? AppPalette.white : null,
+          disabledForegroundColor: white ? ink : null,
+          disabledBackgroundColor: white
+              ? AppPalette.white.withValues(alpha: .7)
               : null,
-          side: phoneSignIn
-              ? BorderSide(
-                  color: theme.brightness == Brightness.light
-                      ? AppAuthPalette.providerBorder
-                      : colors.outline,
-                )
-              : lightFill && onPressed != null
+          side: white
               ? BorderSide.none
-              : welcomeStyle
-              ? const BorderSide(color: AppPalette.uiBorderOnDark)
               : BorderSide(color: colors.outline, width: 1.5),
           shape: const StadiumBorder(),
-          textStyle: phoneSignIn
-              ? theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                )
-              : welcomeStyle
-              ? const TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: AppFontSize.row,
-                  fontWeight: FontWeight.w700,
-                )
-              : theme.textTheme.labelLarge,
+          textStyle: theme.textTheme.labelLarge,
         ),
-        child: leading == null
-            ? Text(label, textAlign: TextAlign.center)
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox.square(
-                    dimension: welcomeStyle ? 20 : AppAuthLayout.socialMarkSize,
-                    child: leading,
-                  ),
-                  SizedBox(width: welcomeStyle ? 10 : AppSpacing.smd),
-                  Flexible(child: Text(label, textAlign: TextAlign.center)),
-                ],
-              ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: AppSpacing.smd,
+          children: [
+            SizedBox.square(
+              dimension: AppAuthLayout.socialMarkSize + 2,
+              child: busy ? AppSpinner(color: ink) : mark,
+            ),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
       ),
     );
-    final reason = unavailableReason;
-    return reason == null ? button : Tooltip(message: reason, child: button);
   }
 }
 

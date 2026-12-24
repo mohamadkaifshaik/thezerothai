@@ -25,9 +25,6 @@ class AccountDeletedScreen extends StatelessWidget {
       eyebrow: 'Account status',
       headline: 'A fresh ',
       accent: 'start',
-      heroEyebrow: 'Good things start with a plan',
-      heroHeadline: 'Your plans\ndeserve ',
-      heroAccent: 'company',
 
       actions: AppPillButton(
         label: 'Back to log in',
