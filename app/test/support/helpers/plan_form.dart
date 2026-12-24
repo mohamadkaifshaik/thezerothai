@@ -1,4 +1,4 @@
-import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_choice_field.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +8,7 @@ Finder planPill(String label) => find.widgetWithText(AppFilterPill, label);
 
 /// The field, or the phone's row, that answers [label] ("Cost").
 Finder planChoice(String label) =>
-    find.byWidgetPredicate((w) => w is PlanChoiceField && w.label == label);
+    find.byWidgetPredicate((w) => w is AppChoiceField && w.label == label);
 
 /// [answer] as [label] shows it.
 Finder planAnswer(String label, String answer) =>

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
 import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../domain/ranking_models.dart';
@@ -123,7 +124,7 @@ class _WindowPill extends StatelessWidget {
   final ValueChanged<RankingWindow> onChanged;
 
   @override
-  Widget build(BuildContext context) => _MenuPill<RankingWindow>(
+  Widget build(BuildContext context) => AppMenuPill<RankingWindow>(
     label: rankingWindowLabel(window),
     spoken: 'Period, ${rankingWindowLabel(window)}',
     onSelected: onChanged,
@@ -168,7 +169,7 @@ class RankingRegionPill extends StatelessWidget {
   static const _ownCity = '#own-city';
 
   @override
-  Widget build(BuildContext context) => _MenuPill<String>(
+  Widget build(BuildContext context) => AppMenuPill<String>(
     label: label,
     spoken: 'Region, $label',
     icon: Icons.place_outlined,
@@ -208,46 +209,5 @@ class RankingRegionPill extends StatelessWidget {
         ),
       ),
     ],
-  );
-}
-
-/// An [AppFilterPill] that opens a menu under itself.
-class _MenuPill<T> extends StatelessWidget {
-  const _MenuPill({
-    required this.label,
-    required this.spoken,
-    required this.items,
-    required this.onSelected,
-    this.icon,
-  });
-
-  final String label;
-  final String spoken;
-  final IconData? icon;
-  final PopupMenuItemBuilder<T> items;
-  final ValueChanged<T> onSelected;
-
-  @override
-  Widget build(BuildContext context) => AppFilterPill(
-    label: label,
-    semanticsLabel: spoken,
-    icon: icon,
-    opens: true,
-    selected: false,
-    onPressed: () async {
-      final pill = context.findRenderObject()! as RenderBox;
-      final overlay =
-          Overlay.of(context).context.findRenderObject()! as RenderBox;
-      final chosen = await showMenu<T>(
-        context: context,
-        position: RelativeRect.fromRect(
-          pill.localToGlobal(Offset(0, pill.size.height), ancestor: overlay) &
-              Size(pill.size.width, 0),
-          Offset.zero & overlay.size,
-        ),
-        items: items(context),
-      );
-      if (chosen != null && context.mounted) onSelected(chosen);
-    },
   );
 }

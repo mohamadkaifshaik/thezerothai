@@ -16,7 +16,7 @@ import '../../../domain/beacon_text_rules.dart';
 import '../../../domain/beacons_feature_flag.dart';
 import '../../../domain/plan_quick_start.dart';
 import '../../../domain/plan_title_suggestions.dart';
-import 'plan_choice_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'plan_form_fields.dart';
 
 /// The day, time and length of a [PlanForm]; none once a plan has started.
@@ -267,7 +267,7 @@ class PlanForm extends StatelessWidget {
   }
 
   Widget _length(PlanFormWhen when, {required bool row}) =>
-      PlanChoiceField<int>(
+      AppChoiceField<int>(
         label: 'Length',
         icon: Icons.timelapse_outlined,
         values: when.lengths,

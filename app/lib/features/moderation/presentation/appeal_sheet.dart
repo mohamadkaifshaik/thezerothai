@@ -12,6 +12,7 @@ import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
 import '../data/moderation_repository.dart';
+import '../domain/community_rules.dart';
 import '../domain/enforcement_copy.dart';
 import 'appeal_error_messages.dart';
 import 'bloc/appeal_cubit.dart';

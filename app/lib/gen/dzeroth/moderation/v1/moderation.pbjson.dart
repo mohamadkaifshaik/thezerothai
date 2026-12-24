@@ -136,13 +136,15 @@ const CaseAction$json = {
     {'1': 'CASE_ACTION_UNSPECIFIED', '2': 0},
     {'1': 'CASE_ACTION_DISMISS', '2': 1},
     {'1': 'CASE_ACTION_TAKEDOWN_CONTENT', '2': 2},
+    {'1': 'CASE_ACTION_ACCOUNT_ENFORCED', '2': 3},
   ],
 };
 
 /// Descriptor for `CaseAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List caseActionDescriptor = $convert.base64Decode(
     'CgpDYXNlQWN0aW9uEhsKF0NBU0VfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTQ0FTRV9BQ1RJT0'
-    '5fRElTTUlTUxABEiAKHENBU0VfQUNUSU9OX1RBS0VET1dOX0NPTlRFTlQQAg==');
+    '5fRElTTUlTUxABEiAKHENBU0VfQUNUSU9OX1RBS0VET1dOX0NPTlRFTlQQAhIgChxDQVNFX0FD'
+    'VElPTl9BQ0NPVU5UX0VORk9SQ0VEEAM=');
 
 @$core.Deprecated('Use reporterAgeDescriptor instead')
 const ReporterAge$json = {

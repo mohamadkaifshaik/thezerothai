@@ -127,10 +127,3 @@ DateTime? enforcementEnd(pb.Enforcement e) =>
     e.hasExpiresAt() && e.expiresAt.seconds > Int64.ZERO
     ? e.expiresAt.toDateTime()
     : null;
-
-/// Display label of a moderation rule code (`SPAM_LINKS` -> `Spam links`).
-String ruleCodeLabel(String code) {
-  if (code.isEmpty) return '';
-  final words = code.toLowerCase().replaceAll('_', ' ').trim();
-  return words[0].toUpperCase() + words.substring(1);
-}

@@ -56,15 +56,23 @@ type CaseAction string
 const (
 	CaseActionDismiss  CaseAction = "DISMISS"
 	CaseActionTakedown CaseAction = "TAKEDOWN_CONTENT"
+	// CaseActionEnforced closes a case whose account was warned or restricted under it.
+	CaseActionEnforced CaseAction = "ACCOUNT_ENFORCED"
 )
 
 // Resolution is the report resolution an action gives every open report of the case.
 func (a CaseAction) Resolution() Resolution {
-	if a == CaseActionTakedown {
+	switch a {
+	case CaseActionTakedown:
 		return ResolutionTakedown
+	case CaseActionEnforced:
+		return ResolutionEnforced
 	}
 	return ResolutionDismissed
 }
+
+// Upheld reports whether an action agrees with the reporters: a rule was broken.
+func (a CaseAction) Upheld() bool { return a == CaseActionTakedown || a == CaseActionEnforced }
 
 // ReporterAge buckets a reporter's account age at report time; it is all a moderator learns about a reporter.
 type ReporterAge string
@@ -330,7 +338,7 @@ func (c Case) resolve(actor Actor, action CaseAction, rule, key string, now time
 		return c, ErrCaseState
 	}
 	c.State = CaseStateDismissed
-	if action == CaseActionTakedown {
+	if action.Upheld() {
 		c.State = CaseStateActioned
 	}
 	c.Resolution, c.RuleCode, c.ResolvedAt, c.ResolvedBy, c.LastIdempotencyKey = action, rule, now, actor.UID, key
