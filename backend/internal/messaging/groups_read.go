@@ -12,6 +12,7 @@ import (
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
@@ -128,7 +129,55 @@ func (s *service) ListGroups(ctx context.Context, uid string, req *messagingv1.L
 	return resp, nil
 }
 
-// groupProtos is rows as the list shows them, without members.
+// groupFaces is how many other members a list row shows in the group's picture.
+const groupFaces = 2
+
+// facesOf is the first groupFaces members of g besides uid.
+func facesOf(g GroupDoc, uid string) []string {
+	var out []string
+	for _, m := range g.Members {
+		if m != uid && len(out) < groupFaces {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// groupSnapshot is a member as a client shows them.
+func groupSnapshot(uid string, p identity.Profile) *commonv1.AuthorSnapshot {
+	pd := peerDocOf(p)
+	return &commonv1.AuthorSnapshot{UserId: uid, Handle: pd.Handle, DisplayName: pd.DisplayName, AvatarUrl: pd.AvatarThumbURL, Verified: pd.Verified}
+}
+
+// addFaces fills the faces of out, the list rows of rows: one batched read of cached profiles for the page. The pictures are
+// not worth the list, so a failed read leaves them out.
+func (s *service) addFaces(ctx context.Context, uid string, rows []GroupRow, out []*messagingv1.Group) {
+	var all []string
+	for _, r := range rows {
+		for _, m := range facesOf(r.GroupDoc, uid) {
+			if !slices.Contains(all, m) {
+				all = append(all, m)
+			}
+		}
+	}
+	if len(all) == 0 || s.d.Profiles == nil {
+		return
+	}
+	profiles, err := s.profilesOf(ctx, all)
+	if err != nil {
+		logger.SetRequestField(ctx, "group_faces", "failed")
+		return
+	}
+	for i, r := range rows {
+		for _, m := range facesOf(r.GroupDoc, uid) {
+			if p, ok := profiles[m]; ok {
+				out[i].Faces = append(out[i].Faces, groupSnapshot(m, p))
+			}
+		}
+	}
+}
+
+// groupProtos is rows as the list shows them: faces, not members.
 func (s *service) groupProtos(ctx context.Context, uid string, rows []GroupRow) ([]*messagingv1.Group, error) {
 	marks, err := s.groupMarks(ctx, uid, rows...)
 	if err != nil {
@@ -142,6 +191,7 @@ func (s *service) groupProtos(ctx context.Context, uid string, rows []GroupRow) 
 		}
 		out = append(out, g)
 	}
+	s.addFaces(ctx, uid, rows, out)
 	return out, nil
 }
 
@@ -299,6 +349,7 @@ func (s *service) groupProtoMarked(ctx context.Context, uid, gid string, g Group
 		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.unreadAfter(uid, mark),
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
 		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: g.mutedFor(uid, s.d.Now(), s.organizes(uid)),
+		BeaconId: g.BeaconID,
 	}
 	if s.organizes(uid) {
 		out.Settings = groupSettings(g, uid, s.d.Now())
@@ -328,8 +379,7 @@ func (s *service) groupProtoMarked(ctx context.Context, uid, gid string, g Group
 	for _, m := range g.Members {
 		snap := &commonv1.AuthorSnapshot{UserId: m, DisplayName: DeletedAccountName}
 		if p, ok := profiles[m]; ok {
-			pd := peerDocOf(p)
-			snap = &commonv1.AuthorSnapshot{UserId: m, Handle: pd.Handle, DisplayName: pd.DisplayName, AvatarUrl: pd.AvatarThumbURL, Verified: pd.Verified}
+			snap = groupSnapshot(m, p)
 		}
 		member := &messagingv1.GroupMember{User: snap, Admin: g.isAdmin(m)}
 		if g.Enc == groupEncMLS {
@@ -412,6 +462,8 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_INFO_UNLOCKED
 	case groupEvReset:
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ENCRYPTION_RESET
+	case groupEvPlan:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_PLAN_CHANGED
 	}
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
 }

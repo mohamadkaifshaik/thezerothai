@@ -907,6 +907,8 @@ const (
 	GroupEventKind_GROUP_EVENT_KIND_INFO_UNLOCKED GroupEventKind = 11
 	// An admin reset the group's encryption (ResetGroupEncryption): messages after this line use new keys.
 	GroupEventKind_GROUP_EVENT_KIND_ENCRYPTION_RESET GroupEventKind = 12
+	// The group's plan was chosen, changed or taken off (Group.beacon_id says which it is now).
+	GroupEventKind_GROUP_EVENT_KIND_PLAN_CHANGED GroupEventKind = 13
 )
 
 // Enum value maps for GroupEventKind.
@@ -925,6 +927,7 @@ var (
 		10: "GROUP_EVENT_KIND_INFO_LOCKED",
 		11: "GROUP_EVENT_KIND_INFO_UNLOCKED",
 		12: "GROUP_EVENT_KIND_ENCRYPTION_RESET",
+		13: "GROUP_EVENT_KIND_PLAN_CHANGED",
 	}
 	GroupEventKind_value = map[string]int32{
 		"GROUP_EVENT_KIND_UNSPECIFIED":         0,
@@ -940,6 +943,7 @@ var (
 		"GROUP_EVENT_KIND_INFO_LOCKED":         10,
 		"GROUP_EVENT_KIND_INFO_UNLOCKED":       11,
 		"GROUP_EVENT_KIND_ENCRYPTION_RESET":    12,
+		"GROUP_EVENT_KIND_PLAN_CHANGED":        13,
 	}
 )
 
@@ -5098,8 +5102,16 @@ type Group struct {
 	// Only admins may rename the group or change its description (UpdateGroupSettings).
 	InfoAdminsOnly bool `protobuf:"varint,18,opt,name=info_admins_only,json=infoAdminsOnly,proto3" json:"info_admins_only,omitempty"`
 	// The caller muted the group: its messages arrive without a push; the unread count still grows.
-	CallerMuted   bool          `protobuf:"varint,19,opt,name=caller_muted,json=callerMuted,proto3" json:"caller_muted,omitempty"`
-	Settings      *ChatSettings `protobuf:"bytes,20,opt,name=settings,proto3" json:"settings,omitempty"`
+	CallerMuted bool          `protobuf:"varint,19,opt,name=caller_muted,json=callerMuted,proto3" json:"caller_muted,omitempty"`
+	Settings    *ChatSettings `protobuf:"bytes,20,opt,name=settings,proto3" json:"settings,omitempty"`
+	// The plan this group is about, "" for none. Like the name it is stored by the server (not end-to-end encrypted) and
+	// only members ever receive it. It is an id and nothing more: a client loads the plan as its own reader (beacons.v1
+	// GetBeacon), so a member who may not see the plan does not see it here either, and a plan that is over or deleted
+	// simply no longer loads.
+	BeaconId string `protobuf:"bytes,21,opt,name=beacon_id,json=beaconId,proto3" json:"beacon_id,omitempty"`
+	// ListGroups only: up to 2 other members in join order, for the group's picture (live profiles, 60 s). A member who
+	// deleted the account is left out.
+	Faces         []*v1.AuthorSnapshot `protobuf:"bytes,22,rep,name=faces,proto3" json:"faces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5270,6 +5282,20 @@ func (x *Group) GetCallerMuted() bool {
 func (x *Group) GetSettings() *ChatSettings {
 	if x != nil {
 		return x.Settings
+	}
+	return nil
+}
+
+func (x *Group) GetBeaconId() string {
+	if x != nil {
+		return x.BeaconId
+	}
+	return ""
+}
+
+func (x *Group) GetFaces() []*v1.AuthorSnapshot {
+	if x != nil {
+		return x.Faces
 	}
 	return nil
 }
@@ -5494,7 +5520,9 @@ type CreateGroupRequest struct {
 	// device created (epoch 0), and its welcome. Needs FEATURE_E2EE_DM on for the caller and every member
 	// (CANNOT_MESSAGE otherwise). The MLS group id the client uses is the group id (GroupID: the first 32 hex characters
 	// of SHA-256(caller uid || "|CreateGroup|" || idempotency_key)).
-	MlsInit       *GroupMlsChange `protobuf:"bytes,4,opt,name=mls_init,json=mlsInit,proto3" json:"mls_init,omitempty"`
+	MlsInit *GroupMlsChange `protobuf:"bytes,4,opt,name=mls_init,json=mlsInit,proto3" json:"mls_init,omitempty"`
+	// The plan the group is about, "" for none: the same rule as UpdateGroupSettings.beacon_id.
+	BeaconId      string `protobuf:"bytes,5,opt,name=beacon_id,json=beaconId,proto3" json:"beacon_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5555,6 +5583,13 @@ func (x *CreateGroupRequest) GetMlsInit() *GroupMlsChange {
 		return x.MlsInit
 	}
 	return nil
+}
+
+func (x *CreateGroupRequest) GetBeaconId() string {
+	if x != nil {
+		return x.BeaconId
+	}
+	return ""
 }
 
 type CreateGroupResponse struct {
@@ -6062,6 +6097,7 @@ type UpdateGroupSettingsRequest struct {
 	Description    *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
 	InfoAdminsOnly *bool                  `protobuf:"varint,4,opt,name=info_admins_only,json=infoAdminsOnly,proto3,oneof" json:"info_admins_only,omitempty"`
 	Muted          *bool                  `protobuf:"varint,5,opt,name=muted,proto3,oneof" json:"muted,omitempty"`
+	BeaconId       *string                `protobuf:"bytes,6,opt,name=beacon_id,json=beaconId,proto3,oneof" json:"beacon_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -6129,6 +6165,13 @@ func (x *UpdateGroupSettingsRequest) GetMuted() bool {
 		return *x.Muted
 	}
 	return false
+}
+
+func (x *UpdateGroupSettingsRequest) GetBeaconId() string {
+	if x != nil && x.BeaconId != nil {
+		return *x.BeaconId
+	}
+	return ""
 }
 
 type UpdateGroupSettingsResponse struct {
@@ -9721,7 +9764,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12\x1d\n" +
 	"\n" +
 	"device_ids\x18\x04 \x03(\tR\tdeviceIds\x12*\n" +
-	"\x11rejoin_device_ids\x18\x05 \x03(\tR\x0frejoinDeviceIds\"\x9b\a\n" +
+	"\x11rejoin_device_ids\x18\x05 \x03(\tR\x0frejoinDeviceIds\"\xf1\a\n" +
 	"\x05Group\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
@@ -9748,7 +9791,9 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\vdescription\x18\x11 \x01(\tR\vdescription\x12(\n" +
 	"\x10info_admins_only\x18\x12 \x01(\bR\x0einfoAdminsOnly\x12!\n" +
 	"\fcaller_muted\x18\x13 \x01(\bR\vcallerMuted\x12>\n" +
-	"\bsettings\x18\x14 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\"\xfe\x05\n" +
+	"\bsettings\x18\x14 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\x12\x1b\n" +
+	"\tbeacon_id\x18\x15 \x01(\tR\bbeaconId\x127\n" +
+	"\x05faces\x18\x16 \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x05faces\"\xfe\x05\n" +
 	"\fGroupMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12!\n" +
@@ -9775,13 +9820,14 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\tencrypted\x18\x11 \x01(\bR\tencrypted\x12'\n" +
 	"\x0fcontrol_message\x18\x12 \x01(\bR\x0econtrolMessage\x12-\n" +
 	"\x12ciphertext_removed\x18\x13 \x01(\bR\x11ciphertextRemoved\x12\x18\n" +
-	"\aremoved\x18\x14 \x01(\bR\aremoved\"\xb7\x01\n" +
+	"\aremoved\x18\x14 \x01(\bR\aremoved\"\xd4\x01\n" +
 	"\x12CreateGroupRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
 	"\n" +
 	"member_ids\x18\x03 \x03(\tB\x04\xe8\xe0\x18\x01R\tmemberIds\x12?\n" +
-	"\bmls_init\x18\x04 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\amlsInit\"H\n" +
+	"\bmls_init\x18\x04 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\amlsInit\x12\x1b\n" +
+	"\tbeacon_id\x18\x05 \x01(\tR\bbeaconId\"H\n" +
 	"\x13CreateGroupResponse\x121\n" +
 	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\",\n" +
 	"\x0fGetGroupRequest\x12\x19\n" +
@@ -9814,16 +9860,19 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\a_pinnedB\v\n" +
 	"\t_archived\"\\\n" +
 	"\x1aUpdateChatSettingsResponse\x12>\n" +
-	"\bsettings\x18\x01 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\"\x80\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2\".dzeroth.messaging.v1.ChatSettingsR\bsettings\"\xb0\x02\n" +
 	"\x1aUpdateGroupSettingsRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x00R\vdescription\x88\x01\x01\x12-\n" +
 	"\x10info_admins_only\x18\x04 \x01(\bH\x01R\x0einfoAdminsOnly\x88\x01\x01\x12\x19\n" +
-	"\x05muted\x18\x05 \x01(\bH\x02R\x05muted\x88\x01\x01B\x0e\n" +
+	"\x05muted\x18\x05 \x01(\bH\x02R\x05muted\x88\x01\x01\x12 \n" +
+	"\tbeacon_id\x18\x06 \x01(\tH\x03R\bbeaconId\x88\x01\x01B\x0e\n" +
 	"\f_descriptionB\x13\n" +
 	"\x11_info_admins_onlyB\b\n" +
-	"\x06_muted\"P\n" +
+	"\x06_mutedB\f\n" +
+	"\n" +
+	"_beacon_id\"P\n" +
 	"\x1bUpdateGroupSettingsResponse\x121\n" +
 	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\xcb\x01\n" +
 	"\x1cCreateChatMediaUploadRequest\x12'\n" +
@@ -10138,7 +10187,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"*MESSAGE_SUGGESTION_REASON_COMMUNITY_MEMBER\x10\x04*\\\n" +
 	"\x11EpochMessageOrder\x12#\n" +
 	"\x1fEPOCH_MESSAGE_ORDER_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x01*\xd3\x03\n" +
+	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x01*\xf6\x03\n" +
 	"\x0eGroupEventKind\x12 \n" +
 	"\x1cGROUP_EVENT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15GROUP_EVENT_KIND_TEXT\x10\x01\x12\x1c\n" +
@@ -10153,7 +10202,8 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x1cGROUP_EVENT_KIND_INFO_LOCKED\x10\n" +
 	"\x12\"\n" +
 	"\x1eGROUP_EVENT_KIND_INFO_UNLOCKED\x10\v\x12%\n" +
-	"!GROUP_EVENT_KIND_ENCRYPTION_RESET\x10\f*h\n" +
+	"!GROUP_EVENT_KIND_ENCRYPTION_RESET\x10\f\x12!\n" +
+	"\x1dGROUP_EVENT_KIND_PLAN_CHANGED\x10\r*h\n" +
 	"\x0fGroupEncryption\x12 \n" +
 	"\x1cGROUP_ENCRYPTION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15GROUP_ENCRYPTION_NONE\x10\x01\x12\x18\n" +
@@ -10427,146 +10477,147 @@ var file_dzeroth_messaging_v1_messaging_proto_depIdxs = []int32{
 	11,  // 58: dzeroth.messaging.v1.Group.last_event:type_name -> dzeroth.messaging.v1.GroupEventKind
 	12,  // 59: dzeroth.messaging.v1.Group.encryption:type_name -> dzeroth.messaging.v1.GroupEncryption
 	13,  // 60: dzeroth.messaging.v1.Group.settings:type_name -> dzeroth.messaging.v1.ChatSettings
-	137, // 61: dzeroth.messaging.v1.GroupMessage.created_at:type_name -> google.protobuf.Timestamp
-	137, // 62: dzeroth.messaging.v1.GroupMessage.edited_at:type_name -> google.protobuf.Timestamp
-	11,  // 63: dzeroth.messaging.v1.GroupMessage.event:type_name -> dzeroth.messaging.v1.GroupEventKind
-	137, // 64: dzeroth.messaging.v1.GroupMessage.updated_at:type_name -> google.protobuf.Timestamp
-	67,  // 65: dzeroth.messaging.v1.CreateGroupRequest.mls_init:type_name -> dzeroth.messaging.v1.GroupMlsChange
-	69,  // 66: dzeroth.messaging.v1.CreateGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
-	69,  // 67: dzeroth.messaging.v1.GetGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
-	69,  // 68: dzeroth.messaging.v1.ListGroupsResponse.groups:type_name -> dzeroth.messaging.v1.Group
-	69,  // 69: dzeroth.messaging.v1.ListGroupsResponse.pinned:type_name -> dzeroth.messaging.v1.Group
-	69,  // 70: dzeroth.messaging.v1.RenameGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
-	3,   // 71: dzeroth.messaging.v1.UpdateChatSettingsRequest.mute:type_name -> dzeroth.messaging.v1.ChatMute
-	13,  // 72: dzeroth.messaging.v1.UpdateChatSettingsResponse.settings:type_name -> dzeroth.messaging.v1.ChatSettings
-	69,  // 73: dzeroth.messaging.v1.UpdateGroupSettingsResponse.group:type_name -> dzeroth.messaging.v1.Group
-	135, // 74: dzeroth.messaging.v1.CreateChatMediaUploadResponse.upload_headers:type_name -> dzeroth.messaging.v1.CreateChatMediaUploadResponse.UploadHeadersEntry
-	137, // 75: dzeroth.messaging.v1.CreateChatMediaUploadResponse.delete_after:type_name -> google.protobuf.Timestamp
-	136, // 76: dzeroth.messaging.v1.CreateArchiveUploadResponse.upload_headers:type_name -> dzeroth.messaging.v1.CreateArchiveUploadResponse.UploadHeadersEntry
-	93,  // 77: dzeroth.messaging.v1.ListArchivesResponse.archives:type_name -> dzeroth.messaging.v1.Archive
-	137, // 78: dzeroth.messaging.v1.Archive.created_at:type_name -> google.protobuf.Timestamp
-	137, // 79: dzeroth.messaging.v1.Archive.expires_at:type_name -> google.protobuf.Timestamp
-	137, // 80: dzeroth.messaging.v1.PutBackupResponse.expires_at:type_name -> google.protobuf.Timestamp
-	102, // 81: dzeroth.messaging.v1.ListBackupsResponse.backups:type_name -> dzeroth.messaging.v1.Backup
-	137, // 82: dzeroth.messaging.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
-	137, // 83: dzeroth.messaging.v1.Backup.expires_at:type_name -> google.protobuf.Timestamp
-	67,  // 84: dzeroth.messaging.v1.AddGroupMembersRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
-	69,  // 85: dzeroth.messaging.v1.AddGroupMembersResponse.group:type_name -> dzeroth.messaging.v1.Group
-	67,  // 86: dzeroth.messaging.v1.RemoveGroupMemberRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
-	69,  // 87: dzeroth.messaging.v1.RemoveGroupMemberResponse.group:type_name -> dzeroth.messaging.v1.Group
-	69,  // 88: dzeroth.messaging.v1.SetGroupAdminResponse.group:type_name -> dzeroth.messaging.v1.Group
-	70,  // 89: dzeroth.messaging.v1.SendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
-	70,  // 90: dzeroth.messaging.v1.ListGroupMessagesResponse.messages:type_name -> dzeroth.messaging.v1.GroupMessage
-	69,  // 91: dzeroth.messaging.v1.ListGroupMessagesResponse.group:type_name -> dzeroth.messaging.v1.Group
-	70,  // 92: dzeroth.messaging.v1.EditGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
-	70,  // 93: dzeroth.messaging.v1.UnsendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
-	67,  // 94: dzeroth.messaging.v1.CommitGroupRequest.change:type_name -> dzeroth.messaging.v1.GroupMlsChange
-	137, // 95: dzeroth.messaging.v1.GroupCommit.created_at:type_name -> google.protobuf.Timestamp
-	123, // 96: dzeroth.messaging.v1.ListGroupCommitsResponse.commits:type_name -> dzeroth.messaging.v1.GroupCommit
-	137, // 97: dzeroth.messaging.v1.GroupWelcome.created_at:type_name -> google.protobuf.Timestamp
-	126, // 98: dzeroth.messaging.v1.ListGroupWelcomesResponse.welcomes:type_name -> dzeroth.messaging.v1.GroupWelcome
-	69,  // 99: dzeroth.messaging.v1.RejoinGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
-	67,  // 100: dzeroth.messaging.v1.ResetGroupEncryptionRequest.change:type_name -> dzeroth.messaging.v1.GroupMlsChange
-	69,  // 101: dzeroth.messaging.v1.ResetGroupEncryptionResponse.group:type_name -> dzeroth.messaging.v1.Group
-	26,  // 102: dzeroth.messaging.v1.MessagingService.SendMessage:input_type -> dzeroth.messaging.v1.SendMessageRequest
-	37,  // 103: dzeroth.messaging.v1.MessagingService.CheckPostShare:input_type -> dzeroth.messaging.v1.CheckPostShareRequest
-	39,  // 104: dzeroth.messaging.v1.MessagingService.ListConversations:input_type -> dzeroth.messaging.v1.ListConversationsRequest
-	41,  // 105: dzeroth.messaging.v1.MessagingService.ListMessages:input_type -> dzeroth.messaging.v1.ListMessagesRequest
-	43,  // 106: dzeroth.messaging.v1.MessagingService.MarkConversationRead:input_type -> dzeroth.messaging.v1.MarkConversationReadRequest
-	45,  // 107: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:input_type -> dzeroth.messaging.v1.AcceptMessageRequestRequest
-	47,  // 108: dzeroth.messaging.v1.MessagingService.DeleteConversation:input_type -> dzeroth.messaging.v1.DeleteConversationRequest
-	49,  // 109: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:input_type -> dzeroth.messaging.v1.ListMessageSuggestionsRequest
-	52,  // 110: dzeroth.messaging.v1.MessagingService.CommitConversation:input_type -> dzeroth.messaging.v1.CommitConversationRequest
-	55,  // 111: dzeroth.messaging.v1.MessagingService.ListConversationCommits:input_type -> dzeroth.messaging.v1.ListConversationCommitsRequest
-	57,  // 112: dzeroth.messaging.v1.MessagingService.ListEpochMessages:input_type -> dzeroth.messaging.v1.ListEpochMessagesRequest
-	63,  // 113: dzeroth.messaging.v1.MessagingService.ListWelcomes:input_type -> dzeroth.messaging.v1.ListWelcomesRequest
-	65,  // 114: dzeroth.messaging.v1.MessagingService.AckWelcomes:input_type -> dzeroth.messaging.v1.AckWelcomesRequest
-	59,  // 115: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:input_type -> dzeroth.messaging.v1.ListMessageTombstonesRequest
-	31,  // 116: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:input_type -> dzeroth.messaging.v1.TombstoneOwnMessageRequest
-	33,  // 117: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:input_type -> dzeroth.messaging.v1.CreateRealtimeTicketRequest
-	27,  // 118: dzeroth.messaging.v1.MessagingService.EditMessage:input_type -> dzeroth.messaging.v1.EditMessageRequest
-	29,  // 119: dzeroth.messaging.v1.MessagingService.SetMessageTimer:input_type -> dzeroth.messaging.v1.SetMessageTimerRequest
-	79,  // 120: dzeroth.messaging.v1.MessagingService.UpdateChatSettings:input_type -> dzeroth.messaging.v1.UpdateChatSettingsRequest
-	71,  // 121: dzeroth.messaging.v1.MessagingService.CreateGroup:input_type -> dzeroth.messaging.v1.CreateGroupRequest
-	73,  // 122: dzeroth.messaging.v1.MessagingService.GetGroup:input_type -> dzeroth.messaging.v1.GetGroupRequest
-	75,  // 123: dzeroth.messaging.v1.MessagingService.ListGroups:input_type -> dzeroth.messaging.v1.ListGroupsRequest
-	77,  // 124: dzeroth.messaging.v1.MessagingService.RenameGroup:input_type -> dzeroth.messaging.v1.RenameGroupRequest
-	105, // 125: dzeroth.messaging.v1.MessagingService.AddGroupMembers:input_type -> dzeroth.messaging.v1.AddGroupMembersRequest
-	107, // 126: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:input_type -> dzeroth.messaging.v1.RemoveGroupMemberRequest
-	109, // 127: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:input_type -> dzeroth.messaging.v1.SetGroupAdminRequest
-	111, // 128: dzeroth.messaging.v1.MessagingService.SendGroupMessage:input_type -> dzeroth.messaging.v1.SendGroupMessageRequest
-	113, // 129: dzeroth.messaging.v1.MessagingService.ListGroupMessages:input_type -> dzeroth.messaging.v1.ListGroupMessagesRequest
-	115, // 130: dzeroth.messaging.v1.MessagingService.MarkGroupRead:input_type -> dzeroth.messaging.v1.MarkGroupReadRequest
-	117, // 131: dzeroth.messaging.v1.MessagingService.EditGroupMessage:input_type -> dzeroth.messaging.v1.EditGroupMessageRequest
-	119, // 132: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:input_type -> dzeroth.messaging.v1.UnsendGroupMessageRequest
-	121, // 133: dzeroth.messaging.v1.MessagingService.CommitGroup:input_type -> dzeroth.messaging.v1.CommitGroupRequest
-	124, // 134: dzeroth.messaging.v1.MessagingService.ListGroupCommits:input_type -> dzeroth.messaging.v1.ListGroupCommitsRequest
-	127, // 135: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:input_type -> dzeroth.messaging.v1.ListGroupWelcomesRequest
-	129, // 136: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:input_type -> dzeroth.messaging.v1.AckGroupWelcomesRequest
-	131, // 137: dzeroth.messaging.v1.MessagingService.RejoinGroup:input_type -> dzeroth.messaging.v1.RejoinGroupRequest
-	133, // 138: dzeroth.messaging.v1.MessagingService.ResetGroupEncryption:input_type -> dzeroth.messaging.v1.ResetGroupEncryptionRequest
-	81,  // 139: dzeroth.messaging.v1.MessagingService.UpdateGroupSettings:input_type -> dzeroth.messaging.v1.UpdateGroupSettingsRequest
-	83,  // 140: dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload:input_type -> dzeroth.messaging.v1.CreateChatMediaUploadRequest
-	85,  // 141: dzeroth.messaging.v1.MessagingService.GetChatMediaDownload:input_type -> dzeroth.messaging.v1.GetChatMediaDownloadRequest
-	87,  // 142: dzeroth.messaging.v1.MessagingService.CreateArchiveUpload:input_type -> dzeroth.messaging.v1.CreateArchiveUploadRequest
-	89,  // 143: dzeroth.messaging.v1.MessagingService.OfferArchive:input_type -> dzeroth.messaging.v1.OfferArchiveRequest
-	91,  // 144: dzeroth.messaging.v1.MessagingService.ListArchives:input_type -> dzeroth.messaging.v1.ListArchivesRequest
-	94,  // 145: dzeroth.messaging.v1.MessagingService.GetArchiveDownload:input_type -> dzeroth.messaging.v1.GetArchiveDownloadRequest
-	96,  // 146: dzeroth.messaging.v1.MessagingService.DeleteArchive:input_type -> dzeroth.messaging.v1.DeleteArchiveRequest
-	98,  // 147: dzeroth.messaging.v1.MessagingService.PutBackup:input_type -> dzeroth.messaging.v1.PutBackupRequest
-	100, // 148: dzeroth.messaging.v1.MessagingService.ListBackups:input_type -> dzeroth.messaging.v1.ListBackupsRequest
-	36,  // 149: dzeroth.messaging.v1.MessagingService.SendMessage:output_type -> dzeroth.messaging.v1.SendMessageResponse
-	38,  // 150: dzeroth.messaging.v1.MessagingService.CheckPostShare:output_type -> dzeroth.messaging.v1.CheckPostShareResponse
-	40,  // 151: dzeroth.messaging.v1.MessagingService.ListConversations:output_type -> dzeroth.messaging.v1.ListConversationsResponse
-	42,  // 152: dzeroth.messaging.v1.MessagingService.ListMessages:output_type -> dzeroth.messaging.v1.ListMessagesResponse
-	44,  // 153: dzeroth.messaging.v1.MessagingService.MarkConversationRead:output_type -> dzeroth.messaging.v1.MarkConversationReadResponse
-	46,  // 154: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:output_type -> dzeroth.messaging.v1.AcceptMessageRequestResponse
-	48,  // 155: dzeroth.messaging.v1.MessagingService.DeleteConversation:output_type -> dzeroth.messaging.v1.DeleteConversationResponse
-	51,  // 156: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:output_type -> dzeroth.messaging.v1.ListMessageSuggestionsResponse
-	53,  // 157: dzeroth.messaging.v1.MessagingService.CommitConversation:output_type -> dzeroth.messaging.v1.CommitConversationResponse
-	56,  // 158: dzeroth.messaging.v1.MessagingService.ListConversationCommits:output_type -> dzeroth.messaging.v1.ListConversationCommitsResponse
-	58,  // 159: dzeroth.messaging.v1.MessagingService.ListEpochMessages:output_type -> dzeroth.messaging.v1.ListEpochMessagesResponse
-	64,  // 160: dzeroth.messaging.v1.MessagingService.ListWelcomes:output_type -> dzeroth.messaging.v1.ListWelcomesResponse
-	66,  // 161: dzeroth.messaging.v1.MessagingService.AckWelcomes:output_type -> dzeroth.messaging.v1.AckWelcomesResponse
-	61,  // 162: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:output_type -> dzeroth.messaging.v1.ListMessageTombstonesResponse
-	32,  // 163: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:output_type -> dzeroth.messaging.v1.TombstoneOwnMessageResponse
-	34,  // 164: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:output_type -> dzeroth.messaging.v1.CreateRealtimeTicketResponse
-	28,  // 165: dzeroth.messaging.v1.MessagingService.EditMessage:output_type -> dzeroth.messaging.v1.EditMessageResponse
-	30,  // 166: dzeroth.messaging.v1.MessagingService.SetMessageTimer:output_type -> dzeroth.messaging.v1.SetMessageTimerResponse
-	80,  // 167: dzeroth.messaging.v1.MessagingService.UpdateChatSettings:output_type -> dzeroth.messaging.v1.UpdateChatSettingsResponse
-	72,  // 168: dzeroth.messaging.v1.MessagingService.CreateGroup:output_type -> dzeroth.messaging.v1.CreateGroupResponse
-	74,  // 169: dzeroth.messaging.v1.MessagingService.GetGroup:output_type -> dzeroth.messaging.v1.GetGroupResponse
-	76,  // 170: dzeroth.messaging.v1.MessagingService.ListGroups:output_type -> dzeroth.messaging.v1.ListGroupsResponse
-	78,  // 171: dzeroth.messaging.v1.MessagingService.RenameGroup:output_type -> dzeroth.messaging.v1.RenameGroupResponse
-	106, // 172: dzeroth.messaging.v1.MessagingService.AddGroupMembers:output_type -> dzeroth.messaging.v1.AddGroupMembersResponse
-	108, // 173: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:output_type -> dzeroth.messaging.v1.RemoveGroupMemberResponse
-	110, // 174: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:output_type -> dzeroth.messaging.v1.SetGroupAdminResponse
-	112, // 175: dzeroth.messaging.v1.MessagingService.SendGroupMessage:output_type -> dzeroth.messaging.v1.SendGroupMessageResponse
-	114, // 176: dzeroth.messaging.v1.MessagingService.ListGroupMessages:output_type -> dzeroth.messaging.v1.ListGroupMessagesResponse
-	116, // 177: dzeroth.messaging.v1.MessagingService.MarkGroupRead:output_type -> dzeroth.messaging.v1.MarkGroupReadResponse
-	118, // 178: dzeroth.messaging.v1.MessagingService.EditGroupMessage:output_type -> dzeroth.messaging.v1.EditGroupMessageResponse
-	120, // 179: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:output_type -> dzeroth.messaging.v1.UnsendGroupMessageResponse
-	122, // 180: dzeroth.messaging.v1.MessagingService.CommitGroup:output_type -> dzeroth.messaging.v1.CommitGroupResponse
-	125, // 181: dzeroth.messaging.v1.MessagingService.ListGroupCommits:output_type -> dzeroth.messaging.v1.ListGroupCommitsResponse
-	128, // 182: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:output_type -> dzeroth.messaging.v1.ListGroupWelcomesResponse
-	130, // 183: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:output_type -> dzeroth.messaging.v1.AckGroupWelcomesResponse
-	132, // 184: dzeroth.messaging.v1.MessagingService.RejoinGroup:output_type -> dzeroth.messaging.v1.RejoinGroupResponse
-	134, // 185: dzeroth.messaging.v1.MessagingService.ResetGroupEncryption:output_type -> dzeroth.messaging.v1.ResetGroupEncryptionResponse
-	82,  // 186: dzeroth.messaging.v1.MessagingService.UpdateGroupSettings:output_type -> dzeroth.messaging.v1.UpdateGroupSettingsResponse
-	84,  // 187: dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload:output_type -> dzeroth.messaging.v1.CreateChatMediaUploadResponse
-	86,  // 188: dzeroth.messaging.v1.MessagingService.GetChatMediaDownload:output_type -> dzeroth.messaging.v1.GetChatMediaDownloadResponse
-	88,  // 189: dzeroth.messaging.v1.MessagingService.CreateArchiveUpload:output_type -> dzeroth.messaging.v1.CreateArchiveUploadResponse
-	90,  // 190: dzeroth.messaging.v1.MessagingService.OfferArchive:output_type -> dzeroth.messaging.v1.OfferArchiveResponse
-	92,  // 191: dzeroth.messaging.v1.MessagingService.ListArchives:output_type -> dzeroth.messaging.v1.ListArchivesResponse
-	95,  // 192: dzeroth.messaging.v1.MessagingService.GetArchiveDownload:output_type -> dzeroth.messaging.v1.GetArchiveDownloadResponse
-	97,  // 193: dzeroth.messaging.v1.MessagingService.DeleteArchive:output_type -> dzeroth.messaging.v1.DeleteArchiveResponse
-	99,  // 194: dzeroth.messaging.v1.MessagingService.PutBackup:output_type -> dzeroth.messaging.v1.PutBackupResponse
-	101, // 195: dzeroth.messaging.v1.MessagingService.ListBackups:output_type -> dzeroth.messaging.v1.ListBackupsResponse
-	149, // [149:196] is the sub-list for method output_type
-	102, // [102:149] is the sub-list for method input_type
-	102, // [102:102] is the sub-list for extension type_name
-	102, // [102:102] is the sub-list for extension extendee
-	0,   // [0:102] is the sub-list for field type_name
+	138, // 61: dzeroth.messaging.v1.Group.faces:type_name -> dzeroth.common.v1.AuthorSnapshot
+	137, // 62: dzeroth.messaging.v1.GroupMessage.created_at:type_name -> google.protobuf.Timestamp
+	137, // 63: dzeroth.messaging.v1.GroupMessage.edited_at:type_name -> google.protobuf.Timestamp
+	11,  // 64: dzeroth.messaging.v1.GroupMessage.event:type_name -> dzeroth.messaging.v1.GroupEventKind
+	137, // 65: dzeroth.messaging.v1.GroupMessage.updated_at:type_name -> google.protobuf.Timestamp
+	67,  // 66: dzeroth.messaging.v1.CreateGroupRequest.mls_init:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	69,  // 67: dzeroth.messaging.v1.CreateGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	69,  // 68: dzeroth.messaging.v1.GetGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	69,  // 69: dzeroth.messaging.v1.ListGroupsResponse.groups:type_name -> dzeroth.messaging.v1.Group
+	69,  // 70: dzeroth.messaging.v1.ListGroupsResponse.pinned:type_name -> dzeroth.messaging.v1.Group
+	69,  // 71: dzeroth.messaging.v1.RenameGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	3,   // 72: dzeroth.messaging.v1.UpdateChatSettingsRequest.mute:type_name -> dzeroth.messaging.v1.ChatMute
+	13,  // 73: dzeroth.messaging.v1.UpdateChatSettingsResponse.settings:type_name -> dzeroth.messaging.v1.ChatSettings
+	69,  // 74: dzeroth.messaging.v1.UpdateGroupSettingsResponse.group:type_name -> dzeroth.messaging.v1.Group
+	135, // 75: dzeroth.messaging.v1.CreateChatMediaUploadResponse.upload_headers:type_name -> dzeroth.messaging.v1.CreateChatMediaUploadResponse.UploadHeadersEntry
+	137, // 76: dzeroth.messaging.v1.CreateChatMediaUploadResponse.delete_after:type_name -> google.protobuf.Timestamp
+	136, // 77: dzeroth.messaging.v1.CreateArchiveUploadResponse.upload_headers:type_name -> dzeroth.messaging.v1.CreateArchiveUploadResponse.UploadHeadersEntry
+	93,  // 78: dzeroth.messaging.v1.ListArchivesResponse.archives:type_name -> dzeroth.messaging.v1.Archive
+	137, // 79: dzeroth.messaging.v1.Archive.created_at:type_name -> google.protobuf.Timestamp
+	137, // 80: dzeroth.messaging.v1.Archive.expires_at:type_name -> google.protobuf.Timestamp
+	137, // 81: dzeroth.messaging.v1.PutBackupResponse.expires_at:type_name -> google.protobuf.Timestamp
+	102, // 82: dzeroth.messaging.v1.ListBackupsResponse.backups:type_name -> dzeroth.messaging.v1.Backup
+	137, // 83: dzeroth.messaging.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
+	137, // 84: dzeroth.messaging.v1.Backup.expires_at:type_name -> google.protobuf.Timestamp
+	67,  // 85: dzeroth.messaging.v1.AddGroupMembersRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	69,  // 86: dzeroth.messaging.v1.AddGroupMembersResponse.group:type_name -> dzeroth.messaging.v1.Group
+	67,  // 87: dzeroth.messaging.v1.RemoveGroupMemberRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	69,  // 88: dzeroth.messaging.v1.RemoveGroupMemberResponse.group:type_name -> dzeroth.messaging.v1.Group
+	69,  // 89: dzeroth.messaging.v1.SetGroupAdminResponse.group:type_name -> dzeroth.messaging.v1.Group
+	70,  // 90: dzeroth.messaging.v1.SendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	70,  // 91: dzeroth.messaging.v1.ListGroupMessagesResponse.messages:type_name -> dzeroth.messaging.v1.GroupMessage
+	69,  // 92: dzeroth.messaging.v1.ListGroupMessagesResponse.group:type_name -> dzeroth.messaging.v1.Group
+	70,  // 93: dzeroth.messaging.v1.EditGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	70,  // 94: dzeroth.messaging.v1.UnsendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	67,  // 95: dzeroth.messaging.v1.CommitGroupRequest.change:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	137, // 96: dzeroth.messaging.v1.GroupCommit.created_at:type_name -> google.protobuf.Timestamp
+	123, // 97: dzeroth.messaging.v1.ListGroupCommitsResponse.commits:type_name -> dzeroth.messaging.v1.GroupCommit
+	137, // 98: dzeroth.messaging.v1.GroupWelcome.created_at:type_name -> google.protobuf.Timestamp
+	126, // 99: dzeroth.messaging.v1.ListGroupWelcomesResponse.welcomes:type_name -> dzeroth.messaging.v1.GroupWelcome
+	69,  // 100: dzeroth.messaging.v1.RejoinGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	67,  // 101: dzeroth.messaging.v1.ResetGroupEncryptionRequest.change:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	69,  // 102: dzeroth.messaging.v1.ResetGroupEncryptionResponse.group:type_name -> dzeroth.messaging.v1.Group
+	26,  // 103: dzeroth.messaging.v1.MessagingService.SendMessage:input_type -> dzeroth.messaging.v1.SendMessageRequest
+	37,  // 104: dzeroth.messaging.v1.MessagingService.CheckPostShare:input_type -> dzeroth.messaging.v1.CheckPostShareRequest
+	39,  // 105: dzeroth.messaging.v1.MessagingService.ListConversations:input_type -> dzeroth.messaging.v1.ListConversationsRequest
+	41,  // 106: dzeroth.messaging.v1.MessagingService.ListMessages:input_type -> dzeroth.messaging.v1.ListMessagesRequest
+	43,  // 107: dzeroth.messaging.v1.MessagingService.MarkConversationRead:input_type -> dzeroth.messaging.v1.MarkConversationReadRequest
+	45,  // 108: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:input_type -> dzeroth.messaging.v1.AcceptMessageRequestRequest
+	47,  // 109: dzeroth.messaging.v1.MessagingService.DeleteConversation:input_type -> dzeroth.messaging.v1.DeleteConversationRequest
+	49,  // 110: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:input_type -> dzeroth.messaging.v1.ListMessageSuggestionsRequest
+	52,  // 111: dzeroth.messaging.v1.MessagingService.CommitConversation:input_type -> dzeroth.messaging.v1.CommitConversationRequest
+	55,  // 112: dzeroth.messaging.v1.MessagingService.ListConversationCommits:input_type -> dzeroth.messaging.v1.ListConversationCommitsRequest
+	57,  // 113: dzeroth.messaging.v1.MessagingService.ListEpochMessages:input_type -> dzeroth.messaging.v1.ListEpochMessagesRequest
+	63,  // 114: dzeroth.messaging.v1.MessagingService.ListWelcomes:input_type -> dzeroth.messaging.v1.ListWelcomesRequest
+	65,  // 115: dzeroth.messaging.v1.MessagingService.AckWelcomes:input_type -> dzeroth.messaging.v1.AckWelcomesRequest
+	59,  // 116: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:input_type -> dzeroth.messaging.v1.ListMessageTombstonesRequest
+	31,  // 117: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:input_type -> dzeroth.messaging.v1.TombstoneOwnMessageRequest
+	33,  // 118: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:input_type -> dzeroth.messaging.v1.CreateRealtimeTicketRequest
+	27,  // 119: dzeroth.messaging.v1.MessagingService.EditMessage:input_type -> dzeroth.messaging.v1.EditMessageRequest
+	29,  // 120: dzeroth.messaging.v1.MessagingService.SetMessageTimer:input_type -> dzeroth.messaging.v1.SetMessageTimerRequest
+	79,  // 121: dzeroth.messaging.v1.MessagingService.UpdateChatSettings:input_type -> dzeroth.messaging.v1.UpdateChatSettingsRequest
+	71,  // 122: dzeroth.messaging.v1.MessagingService.CreateGroup:input_type -> dzeroth.messaging.v1.CreateGroupRequest
+	73,  // 123: dzeroth.messaging.v1.MessagingService.GetGroup:input_type -> dzeroth.messaging.v1.GetGroupRequest
+	75,  // 124: dzeroth.messaging.v1.MessagingService.ListGroups:input_type -> dzeroth.messaging.v1.ListGroupsRequest
+	77,  // 125: dzeroth.messaging.v1.MessagingService.RenameGroup:input_type -> dzeroth.messaging.v1.RenameGroupRequest
+	105, // 126: dzeroth.messaging.v1.MessagingService.AddGroupMembers:input_type -> dzeroth.messaging.v1.AddGroupMembersRequest
+	107, // 127: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:input_type -> dzeroth.messaging.v1.RemoveGroupMemberRequest
+	109, // 128: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:input_type -> dzeroth.messaging.v1.SetGroupAdminRequest
+	111, // 129: dzeroth.messaging.v1.MessagingService.SendGroupMessage:input_type -> dzeroth.messaging.v1.SendGroupMessageRequest
+	113, // 130: dzeroth.messaging.v1.MessagingService.ListGroupMessages:input_type -> dzeroth.messaging.v1.ListGroupMessagesRequest
+	115, // 131: dzeroth.messaging.v1.MessagingService.MarkGroupRead:input_type -> dzeroth.messaging.v1.MarkGroupReadRequest
+	117, // 132: dzeroth.messaging.v1.MessagingService.EditGroupMessage:input_type -> dzeroth.messaging.v1.EditGroupMessageRequest
+	119, // 133: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:input_type -> dzeroth.messaging.v1.UnsendGroupMessageRequest
+	121, // 134: dzeroth.messaging.v1.MessagingService.CommitGroup:input_type -> dzeroth.messaging.v1.CommitGroupRequest
+	124, // 135: dzeroth.messaging.v1.MessagingService.ListGroupCommits:input_type -> dzeroth.messaging.v1.ListGroupCommitsRequest
+	127, // 136: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:input_type -> dzeroth.messaging.v1.ListGroupWelcomesRequest
+	129, // 137: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:input_type -> dzeroth.messaging.v1.AckGroupWelcomesRequest
+	131, // 138: dzeroth.messaging.v1.MessagingService.RejoinGroup:input_type -> dzeroth.messaging.v1.RejoinGroupRequest
+	133, // 139: dzeroth.messaging.v1.MessagingService.ResetGroupEncryption:input_type -> dzeroth.messaging.v1.ResetGroupEncryptionRequest
+	81,  // 140: dzeroth.messaging.v1.MessagingService.UpdateGroupSettings:input_type -> dzeroth.messaging.v1.UpdateGroupSettingsRequest
+	83,  // 141: dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload:input_type -> dzeroth.messaging.v1.CreateChatMediaUploadRequest
+	85,  // 142: dzeroth.messaging.v1.MessagingService.GetChatMediaDownload:input_type -> dzeroth.messaging.v1.GetChatMediaDownloadRequest
+	87,  // 143: dzeroth.messaging.v1.MessagingService.CreateArchiveUpload:input_type -> dzeroth.messaging.v1.CreateArchiveUploadRequest
+	89,  // 144: dzeroth.messaging.v1.MessagingService.OfferArchive:input_type -> dzeroth.messaging.v1.OfferArchiveRequest
+	91,  // 145: dzeroth.messaging.v1.MessagingService.ListArchives:input_type -> dzeroth.messaging.v1.ListArchivesRequest
+	94,  // 146: dzeroth.messaging.v1.MessagingService.GetArchiveDownload:input_type -> dzeroth.messaging.v1.GetArchiveDownloadRequest
+	96,  // 147: dzeroth.messaging.v1.MessagingService.DeleteArchive:input_type -> dzeroth.messaging.v1.DeleteArchiveRequest
+	98,  // 148: dzeroth.messaging.v1.MessagingService.PutBackup:input_type -> dzeroth.messaging.v1.PutBackupRequest
+	100, // 149: dzeroth.messaging.v1.MessagingService.ListBackups:input_type -> dzeroth.messaging.v1.ListBackupsRequest
+	36,  // 150: dzeroth.messaging.v1.MessagingService.SendMessage:output_type -> dzeroth.messaging.v1.SendMessageResponse
+	38,  // 151: dzeroth.messaging.v1.MessagingService.CheckPostShare:output_type -> dzeroth.messaging.v1.CheckPostShareResponse
+	40,  // 152: dzeroth.messaging.v1.MessagingService.ListConversations:output_type -> dzeroth.messaging.v1.ListConversationsResponse
+	42,  // 153: dzeroth.messaging.v1.MessagingService.ListMessages:output_type -> dzeroth.messaging.v1.ListMessagesResponse
+	44,  // 154: dzeroth.messaging.v1.MessagingService.MarkConversationRead:output_type -> dzeroth.messaging.v1.MarkConversationReadResponse
+	46,  // 155: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:output_type -> dzeroth.messaging.v1.AcceptMessageRequestResponse
+	48,  // 156: dzeroth.messaging.v1.MessagingService.DeleteConversation:output_type -> dzeroth.messaging.v1.DeleteConversationResponse
+	51,  // 157: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:output_type -> dzeroth.messaging.v1.ListMessageSuggestionsResponse
+	53,  // 158: dzeroth.messaging.v1.MessagingService.CommitConversation:output_type -> dzeroth.messaging.v1.CommitConversationResponse
+	56,  // 159: dzeroth.messaging.v1.MessagingService.ListConversationCommits:output_type -> dzeroth.messaging.v1.ListConversationCommitsResponse
+	58,  // 160: dzeroth.messaging.v1.MessagingService.ListEpochMessages:output_type -> dzeroth.messaging.v1.ListEpochMessagesResponse
+	64,  // 161: dzeroth.messaging.v1.MessagingService.ListWelcomes:output_type -> dzeroth.messaging.v1.ListWelcomesResponse
+	66,  // 162: dzeroth.messaging.v1.MessagingService.AckWelcomes:output_type -> dzeroth.messaging.v1.AckWelcomesResponse
+	61,  // 163: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:output_type -> dzeroth.messaging.v1.ListMessageTombstonesResponse
+	32,  // 164: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:output_type -> dzeroth.messaging.v1.TombstoneOwnMessageResponse
+	34,  // 165: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:output_type -> dzeroth.messaging.v1.CreateRealtimeTicketResponse
+	28,  // 166: dzeroth.messaging.v1.MessagingService.EditMessage:output_type -> dzeroth.messaging.v1.EditMessageResponse
+	30,  // 167: dzeroth.messaging.v1.MessagingService.SetMessageTimer:output_type -> dzeroth.messaging.v1.SetMessageTimerResponse
+	80,  // 168: dzeroth.messaging.v1.MessagingService.UpdateChatSettings:output_type -> dzeroth.messaging.v1.UpdateChatSettingsResponse
+	72,  // 169: dzeroth.messaging.v1.MessagingService.CreateGroup:output_type -> dzeroth.messaging.v1.CreateGroupResponse
+	74,  // 170: dzeroth.messaging.v1.MessagingService.GetGroup:output_type -> dzeroth.messaging.v1.GetGroupResponse
+	76,  // 171: dzeroth.messaging.v1.MessagingService.ListGroups:output_type -> dzeroth.messaging.v1.ListGroupsResponse
+	78,  // 172: dzeroth.messaging.v1.MessagingService.RenameGroup:output_type -> dzeroth.messaging.v1.RenameGroupResponse
+	106, // 173: dzeroth.messaging.v1.MessagingService.AddGroupMembers:output_type -> dzeroth.messaging.v1.AddGroupMembersResponse
+	108, // 174: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:output_type -> dzeroth.messaging.v1.RemoveGroupMemberResponse
+	110, // 175: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:output_type -> dzeroth.messaging.v1.SetGroupAdminResponse
+	112, // 176: dzeroth.messaging.v1.MessagingService.SendGroupMessage:output_type -> dzeroth.messaging.v1.SendGroupMessageResponse
+	114, // 177: dzeroth.messaging.v1.MessagingService.ListGroupMessages:output_type -> dzeroth.messaging.v1.ListGroupMessagesResponse
+	116, // 178: dzeroth.messaging.v1.MessagingService.MarkGroupRead:output_type -> dzeroth.messaging.v1.MarkGroupReadResponse
+	118, // 179: dzeroth.messaging.v1.MessagingService.EditGroupMessage:output_type -> dzeroth.messaging.v1.EditGroupMessageResponse
+	120, // 180: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:output_type -> dzeroth.messaging.v1.UnsendGroupMessageResponse
+	122, // 181: dzeroth.messaging.v1.MessagingService.CommitGroup:output_type -> dzeroth.messaging.v1.CommitGroupResponse
+	125, // 182: dzeroth.messaging.v1.MessagingService.ListGroupCommits:output_type -> dzeroth.messaging.v1.ListGroupCommitsResponse
+	128, // 183: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:output_type -> dzeroth.messaging.v1.ListGroupWelcomesResponse
+	130, // 184: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:output_type -> dzeroth.messaging.v1.AckGroupWelcomesResponse
+	132, // 185: dzeroth.messaging.v1.MessagingService.RejoinGroup:output_type -> dzeroth.messaging.v1.RejoinGroupResponse
+	134, // 186: dzeroth.messaging.v1.MessagingService.ResetGroupEncryption:output_type -> dzeroth.messaging.v1.ResetGroupEncryptionResponse
+	82,  // 187: dzeroth.messaging.v1.MessagingService.UpdateGroupSettings:output_type -> dzeroth.messaging.v1.UpdateGroupSettingsResponse
+	84,  // 188: dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload:output_type -> dzeroth.messaging.v1.CreateChatMediaUploadResponse
+	86,  // 189: dzeroth.messaging.v1.MessagingService.GetChatMediaDownload:output_type -> dzeroth.messaging.v1.GetChatMediaDownloadResponse
+	88,  // 190: dzeroth.messaging.v1.MessagingService.CreateArchiveUpload:output_type -> dzeroth.messaging.v1.CreateArchiveUploadResponse
+	90,  // 191: dzeroth.messaging.v1.MessagingService.OfferArchive:output_type -> dzeroth.messaging.v1.OfferArchiveResponse
+	92,  // 192: dzeroth.messaging.v1.MessagingService.ListArchives:output_type -> dzeroth.messaging.v1.ListArchivesResponse
+	95,  // 193: dzeroth.messaging.v1.MessagingService.GetArchiveDownload:output_type -> dzeroth.messaging.v1.GetArchiveDownloadResponse
+	97,  // 194: dzeroth.messaging.v1.MessagingService.DeleteArchive:output_type -> dzeroth.messaging.v1.DeleteArchiveResponse
+	99,  // 195: dzeroth.messaging.v1.MessagingService.PutBackup:output_type -> dzeroth.messaging.v1.PutBackupResponse
+	101, // 196: dzeroth.messaging.v1.MessagingService.ListBackups:output_type -> dzeroth.messaging.v1.ListBackupsResponse
+	150, // [150:197] is the sub-list for method output_type
+	103, // [103:150] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_messaging_v1_messaging_proto_init() }

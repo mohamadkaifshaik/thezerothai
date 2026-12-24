@@ -232,6 +232,7 @@ const GroupEventKind$json = {
     {'1': 'GROUP_EVENT_KIND_INFO_LOCKED', '2': 10},
     {'1': 'GROUP_EVENT_KIND_INFO_UNLOCKED', '2': 11},
     {'1': 'GROUP_EVENT_KIND_ENCRYPTION_RESET', '2': 12},
+    {'1': 'GROUP_EVENT_KIND_PLAN_CHANGED', '2': 13},
   ],
 };
 
@@ -245,7 +246,8 @@ final $typed_data.Uint8List groupEventKindDescriptor = $convert.base64Decode(
     'QQBxIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX1JFVk9LRUQQCBIoCiRHUk9VUF9FVkVOVF9L'
     'SU5EX0RFU0NSSVBUSU9OX0NIQU5HRUQQCRIgChxHUk9VUF9FVkVOVF9LSU5EX0lORk9fTE9DS0'
     'VEEAoSIgoeR1JPVVBfRVZFTlRfS0lORF9JTkZPX1VOTE9DS0VEEAsSJQohR1JPVVBfRVZFTlRf'
-    'S0lORF9FTkNSWVBUSU9OX1JFU0VUEAw=');
+    'S0lORF9FTkNSWVBUSU9OX1JFU0VUEAwSIQodR1JPVVBfRVZFTlRfS0lORF9QTEFOX0NIQU5HRU'
+    'QQDQ==');
 
 @$core.Deprecated('Use groupEncryptionDescriptor instead')
 const GroupEncryption$json = {
@@ -1785,6 +1787,15 @@ const Group$json = {
       '6': '.dzeroth.messaging.v1.ChatSettings',
       '10': 'settings'
     },
+    {'1': 'beacon_id', '3': 21, '4': 1, '5': 9, '10': 'beaconId'},
+    {
+      '1': 'faces',
+      '3': 22,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'faces'
+    },
   ],
 };
 
@@ -1806,7 +1817,9 @@ final $typed_data.Uint8List groupDescriptor = $convert.base64Decode(
     'gJUhdwZW5kaW5nUmVtb3ZhbERldmljZUlkcxIgCgtkZXNjcmlwdGlvbhgRIAEoCVILZGVzY3Jp'
     'cHRpb24SKAoQaW5mb19hZG1pbnNfb25seRgSIAEoCFIOaW5mb0FkbWluc09ubHkSIQoMY2FsbG'
     'VyX211dGVkGBMgASgIUgtjYWxsZXJNdXRlZBI+CghzZXR0aW5ncxgUIAEoCzIiLmR6ZXJvdGgu'
-    'bWVzc2FnaW5nLnYxLkNoYXRTZXR0aW5nc1IIc2V0dGluZ3M=');
+    'bWVzc2FnaW5nLnYxLkNoYXRTZXR0aW5nc1IIc2V0dGluZ3MSGwoJYmVhY29uX2lkGBUgASgJUg'
+    'hiZWFjb25JZBI3CgVmYWNlcxgWIAMoCzIhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvclNuYXBz'
+    'aG90UgVmYWNlcw==');
 
 @$core.Deprecated('Use groupMessageDescriptor instead')
 const GroupMessage$json = {
@@ -1914,6 +1927,7 @@ const CreateGroupRequest$json = {
       '6': '.dzeroth.messaging.v1.GroupMlsChange',
       '10': 'mlsInit'
     },
+    {'1': 'beacon_id', '3': 5, '4': 1, '5': 9, '10': 'beaconId'},
   ],
 };
 
@@ -1922,7 +1936,7 @@ final $typed_data.Uint8List createGroupRequestDescriptor = $convert.base64Decode
     'ChJDcmVhdGVHcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
     '5jeUtleRISCgRuYW1lGAIgASgJUgRuYW1lEiMKCm1lbWJlcl9pZHMYAyADKAlCBOjgGAFSCW1l'
     'bWJlcklkcxI/CghtbHNfaW5pdBgEIAEoCzIkLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwTW'
-    'xzQ2hhbmdlUgdtbHNJbml0');
+    'xzQ2hhbmdlUgdtbHNJbml0EhsKCWJlYWNvbl9pZBgFIAEoCVIIYmVhY29uSWQ=');
 
 @$core.Deprecated('Use createGroupResponseDescriptor instead')
 const CreateGroupResponse$json = {
@@ -2145,11 +2159,21 @@ const UpdateGroupSettingsRequest$json = {
       '17': true
     },
     {'1': 'muted', '3': 5, '4': 1, '5': 8, '9': 2, '10': 'muted', '17': true},
+    {
+      '1': 'beacon_id',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'beaconId',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_description'},
     {'1': '_info_admins_only'},
     {'1': '_muted'},
+    {'1': '_beacon_id'},
   ],
 };
 
@@ -2158,8 +2182,9 @@ final $typed_data.Uint8List updateGroupSettingsRequestDescriptor = $convert.base
     'ChpVcGRhdGVHcm91cFNldHRpbmdzUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDm'
     'lkZW1wb3RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEiUKC2Rlc2NyaXB0aW9u'
     'GAMgASgJSABSC2Rlc2NyaXB0aW9uiAEBEi0KEGluZm9fYWRtaW5zX29ubHkYBCABKAhIAVIOaW'
-    '5mb0FkbWluc09ubHmIAQESGQoFbXV0ZWQYBSABKAhIAlIFbXV0ZWSIAQFCDgoMX2Rlc2NyaXB0'
-    'aW9uQhMKEV9pbmZvX2FkbWluc19vbmx5QggKBl9tdXRlZA==');
+    '5mb0FkbWluc09ubHmIAQESGQoFbXV0ZWQYBSABKAhIAlIFbXV0ZWSIAQESIAoJYmVhY29uX2lk'
+    'GAYgASgJSANSCGJlYWNvbklkiAEBQg4KDF9kZXNjcmlwdGlvbkITChFfaW5mb19hZG1pbnNfb2'
+    '5seUIICgZfbXV0ZWRCDAoKX2JlYWNvbl9pZA==');
 
 @$core.Deprecated('Use updateGroupSettingsResponseDescriptor instead')
 const UpdateGroupSettingsResponse$json = {

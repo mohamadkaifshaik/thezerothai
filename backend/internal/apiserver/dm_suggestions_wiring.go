@@ -14,9 +14,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 )
 
-// planCoParticipants is the method beacons' service exposes for the plan source.
+// planCoParticipants is what beacons' service exposes for the plan source and the plan of a group.
 type planCoParticipants interface {
 	RecentCoParticipants(ctx context.Context, uid string, since time.Time, maxPlans, perPlan int) ([]beacons.CoParticipant, error)
+	InLivePlan(ctx context.Context, uid, beaconID string) (bool, error)
 }
 
 // communityCoMembers is the method communities' service exposes for the community source.
@@ -26,7 +27,7 @@ type communityCoMembers interface {
 
 var errSuggestionSourceUnbound = errors.New("message suggestion source is not wired")
 
-// latePlanMates is messaging.PlanSource over beacons, bound after beacons is built.
+// latePlanMates is messaging.PlanSource and messaging.LivePlans over beacons, bound after beacons is built.
 type latePlanMates struct{ src planCoParticipants }
 
 var _ messaging.PlanSource = (*latePlanMates)(nil)
@@ -44,6 +45,16 @@ func (l *latePlanMates) RecentCoParticipants(ctx context.Context, uid string, si
 		out[i] = messaging.PlanMate{UID: r.UID, Activity: beacons.PreviewActivityProto(r.Activity)}
 	}
 	return out, nil
+}
+
+var _ messaging.LivePlans = (*latePlanMates)(nil)
+
+// InLivePlan is messaging.LivePlans, for the plan of a group chat.
+func (l *latePlanMates) InLivePlan(ctx context.Context, uid, beaconID string) (bool, error) {
+	if l.src == nil {
+		return false, errSuggestionSourceUnbound
+	}
+	return l.src.InLivePlan(ctx, uid, beaconID)
 }
 
 // lateCommunityMates is messaging.CommunitySource over communities, bound after communities is built.
