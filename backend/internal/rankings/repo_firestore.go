@@ -874,7 +874,7 @@ func (r *FirestoreRepo) ExportUser(ctx context.Context, uid string, w io.Writer)
 	payload := map[string]any{
 		"profile":     prof,
 		"dailyScores": daily,
-		"weekPlaces":  weeks,
+		"weekPlaces":  append([]WeekPlace{}, weeks...),
 	}
 	enc := json.NewEncoder(w)
 	return enc.Encode(payload)
