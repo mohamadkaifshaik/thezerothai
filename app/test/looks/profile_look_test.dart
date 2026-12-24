@@ -2,8 +2,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as ts;
 
 import '../support/fakes/failing_image_cache.dart';
 import '../support/fixtures/beacons_fixtures.dart';
@@ -32,6 +35,23 @@ pb.BeaconView _plan(int n, String title, DateTime startAt) => beaconView(
   startAt: startAt,
 );
 
+/// What the viewer shares with the people of the lists: a plan in 2099, a
+/// community and people they follow.
+final _common = <String, graph.CommonGround>{
+  'f1': graph.CommonGround(
+    userId: 'f1',
+    plan: graph.CommonPlan(
+      beaconId: '1',
+      title: 'Doubles',
+      startAt: ts.Timestamp.fromDateTime(DateTime(2099, 6, 6, 7).toUtc()),
+    ),
+  ),
+  'f2': graph.CommonGround(
+    userId: 'f2',
+    community: graph.CommonCommunity(communityId: '1', name: 'Quiet Readers'),
+  ),
+};
+
 void main() {
   setUpAll(() async {
     await loadScreenFonts();
@@ -48,6 +68,7 @@ void main() {
     // Only formatted, as "Joined March 2026".
     final rig = ProfileTabletRig()
       ..joinedAt = DateTime.utc(2026, 3, 14)
+      ..commonGround.addAll(_common)
       ..followedBy = true
       ..plansHosted = 14
       ..plans = [
@@ -95,7 +116,11 @@ void main() {
   }, looks: kOverlayLooks);
   pictureScreen(
     'followers',
-    (tester, look) => open(tester, look, location: '$_other/followers'),
+    (tester, look) => open(
+      tester,
+      look,
+      location: '/profile/$kRigOwnHandle/followers',
+    ),
     looks: [...kScreenLooks, kPhoneLargeText],
   );
 }

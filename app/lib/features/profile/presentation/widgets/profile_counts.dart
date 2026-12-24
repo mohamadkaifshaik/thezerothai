@@ -25,6 +25,8 @@ class _ProfileCounts extends StatelessWidget {
               displayName: profile.displayName,
               verified: profile.verified,
               subscriptionVerified: profile.subscriptionVerified,
+              followersCount: profile.followersCount.toInt(),
+              followingCount: profile.followingCount.toInt(),
             ),
           )
         : null;

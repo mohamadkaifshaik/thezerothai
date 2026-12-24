@@ -127,6 +127,8 @@ void main() {
             tester,
           ) async {
             final repo = _MockGraph();
+            when(() => repo.commonGround(any(), hosting: any(named: 'hosting')))
+                .thenAnswer((_) async => const []);
             when(
               () => repo.listBlockedUsers(
                 pageSize: any(named: 'pageSize'),
@@ -161,6 +163,8 @@ void main() {
             tester,
           ) async {
             final repo = _MockGraph();
+            when(() => repo.commonGround(any(), hosting: any(named: 'hosting')))
+                .thenAnswer((_) async => const []);
             const empty = GraphPage(items: [], nextPageToken: '');
             when(
               () => repo.listFollowers(

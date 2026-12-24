@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
+import 'package:dzeroth/shared/widgets/user/person_row.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart';
@@ -48,6 +48,8 @@ void main() {
 
   setUp(() {
     graphRepo = _MockGraph();
+    when(() => graphRepo.commonGround(any(), hosting: any(named: 'hosting')))
+        .thenAnswer((_) async => const []);
     onboarding = _MockOnboarding();
     whenListen(
       onboarding,
@@ -232,7 +234,7 @@ void main() {
     textScale: 1,
   );
 
-  testWidgets('Accept removes the row at once, then offers Follow back', (
+  testWidgets('Accept waits in place, then the row offers Follow back', (
     tester,
   ) async {
     stubList([
@@ -252,13 +254,16 @@ void main() {
       find.bySemanticsLabel('Accept follow request from @user1'),
     );
     await tester.pump();
-    // Optimistic: gone before the server answered.
-    expect(find.text('@user1'), findsNothing);
+    expect(
+      tester.widget<Semantics>(answer('Accept').first).properties.enabled,
+      isFalse,
+    );
+    expect(find.text('Follow back'), findsNothing);
     expect(find.text('@user2'), findsOneWidget);
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(find.text('@user1 can now see your posts.'), findsOneWidget);
+    expect(find.text('@user1'), findsOneWidget);
     // No undo (founder answer B3).
     expect(find.text('Undo'), findsNothing);
     verify(
@@ -285,11 +290,11 @@ void main() {
     await open(tester, env: wide);
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
-    expect(find.text('Accepted @user1.'), findsOneWidget);
+    expect(find.text('Following'), findsOneWidget);
     expect(find.text('Follow back'), findsNothing);
   });
 
-  testWidgets('Decline removes the row, says so, has no undo', (tester) async {
+  testWidgets('Decline says so in the row, with no undo', (tester) async {
     stubList([
       page([request(1)]),
     ]);
@@ -297,8 +302,9 @@ void main() {
     await open(tester, env: wide);
     await tester.tap(answer('Decline'));
     await tester.pumpAndSettle();
-    expect(find.text('@user1'), findsNothing);
-    expect(find.text('Declined @user1.'), findsOneWidget);
+    expect(find.text('@user1'), findsOneWidget);
+    expect(find.text('Declined'), findsOneWidget);
+    expect(answer('Accept'), findsNothing);
     expect(find.text('Undo'), findsNothing);
     verify(
       () => graphRepo.respondToFollowRequest(
@@ -342,7 +348,7 @@ void main() {
     ).captured;
     expect(keys, hasLength(2));
     expect(keys[0], keys[1]);
-    expect(find.text('@user1'), findsNothing);
+    expect(find.text('Follow back'), findsOneWidget);
   });
 
   testWidgets('a requester over the following cap explains, row returns', (
@@ -369,7 +375,7 @@ void main() {
     await open(tester, env: wide);
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
-    expect(find.text('@user1'), findsNothing);
+    expect(find.text('Follow back'), findsOneWidget);
     verifyNever(
       () => graphRepo.listFollowRequests(pageSize: 20, pageToken: 'x'),
     );
@@ -403,18 +409,44 @@ void main() {
 
       expect(find.text(notice), findsOneWidget);
       expect(find.text('2 pending'), findsOneWidget);
-      expect(find.text('@user1 · Profile context'), findsOneWidget);
+      expect(find.text('@user1'), findsOneWidget);
+      expect(find.text('Profile context'), findsOneWidget);
       expect(find.text('@user2'), findsOneWidget);
       expect(tester.getTopLeft(find.byType(ListView)).dy, 65);
       final avatar = tester.getRect(find.byType(AppAvatar).first);
       expect(avatar.left, 16);
       expect(avatar.size, const Size.square(40));
+      // The line about the person is under their handle.
       expect(
-        tester.getTopLeft(find.byType(AppAvatar).at(1)).dy - avatar.top,
-        73,
+        tester.getTopLeft(find.text('Profile context')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('@user1')).dy),
       );
       expect(tester.getTopLeft(find.text('User 1')).dx, 68);
-      expect(find.byType(Divider), findsNWidgets(3));
+      expect(find.byType(Divider), findsOneWidget); // under the header
+    });
+
+    testWidgets('what you share stands in place of the bio', (tester) async {
+      when(() => graphRepo.commonGround(any(), hosting: any(named: 'hosting')))
+          .thenAnswer(
+            (_) async => [
+              graph.CommonGround(
+                userId: 'u1',
+                community: graph.CommonCommunity(
+                  communityId: '1',
+                  name: 'Quiet Readers',
+                ),
+              ),
+            ],
+          );
+      stubList([
+        page([request(1)..bio = 'Profile context', request(2)..bio = 'Hello']),
+      ]);
+      await open(tester, env: reference);
+      expect(find.text('In Quiet Readers with you'), findsOneWidget);
+      expect(find.text('Profile context'), findsNothing);
+      expect(find.text('Hello'), findsOneWidget);
+      verify(() => graphRepo.commonGround(['u1', 'u2'], hosting: false))
+          .called(1);
     });
 
     testWidgets('keeps the notice off for a public profile', (tester) async {
@@ -539,7 +571,7 @@ void main() {
           for (final label in ['Accept', 'Decline']) {
             final pill = answer(label);
             expectMinTarget(tester, pill);
-            if (width < 600 && label == 'Decline') continue;
+            if (label == 'Decline') continue; // a cross
             final text = tester.renderObject<RenderParagraph>(
               find.descendant(of: pill, matching: find.text(label)),
             );
@@ -600,7 +632,7 @@ void main() {
         final avatars = find.byType(AppAvatar);
         final first = tester.getRect(avatars.at(0));
         expect(first.size, const Size.square(40));
-        final column = tester.getRect(find.byType(UserListRow).first);
+        final column = tester.getRect(find.byType(PersonRow).first);
         expect(first.left - column.left, AppSpacing.md);
         // Centred on the 48 dp pills: 12 dp plus the 4 dp the pills add.
         expect(first.top - column.top, closeTo(16, 0.5));
@@ -610,12 +642,12 @@ void main() {
         );
         // The two rows touch: no hairline between them.
         expect(
-          tester.getRect(find.byType(UserListRow).at(1)).top,
-          closeTo(tester.getRect(find.byType(UserListRow).first).bottom, 0.5),
+          tester.getRect(find.byType(PersonRow).at(1)).top,
+          closeTo(tester.getRect(find.byType(PersonRow).first).bottom, 0.5),
         );
         expect(
           find.descendant(
-            of: find.byType(UserListRow),
+            of: find.byType(PersonRow),
             matching: find.byType(Divider),
           ),
           findsNothing,

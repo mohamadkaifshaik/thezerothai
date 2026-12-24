@@ -599,6 +599,15 @@ class MainShell extends StatelessWidget {
     // The slots through which a page lends the context pane sections built
     // over its own state (T8a). Present at every width and in every mode, so
     // the tree around the shell navigator keeps its shape.
+    // The viewer's own Followers and Following: requests and people to follow
+    // stand beside them.
+    final ownPeople =
+        _isPeopleOfProfile(sidePaneLocation) &&
+        _isOwnProfileLocation(
+          sidePaneLocation,
+          ownHandle,
+          ownIdentity.userId,
+        );
     // The search pill: `search` on, except on Explore and
     // the search results, where the pill is in the centre header (desktop
     // SearchResults has none in the side column).
@@ -710,7 +719,8 @@ class MainShell extends StatelessWidget {
               !refreshFailed,
           drawer: const AppDrawer(),
           accountChipBuilder: (extended) => AppAccountChip(extended: extended),
-          sideColumnOnTablet: _tabletSideColumn(sidePaneLocation),
+          sideColumnOnTablet:
+              _tabletSideColumn(sidePaneLocation) || ownPeople,
           sideColumn: ShellSideColumnView(
             location: sidePaneLocation,
             links: sideLinks,
@@ -735,6 +745,9 @@ class MainShell extends StatelessWidget {
                     maintainState: true,
                     child: const FollowRequestsSideCard(),
                   ),
+                // Beside the viewer's own Followers and Following too.
+                if (ownPeople && followRequestsCardAllowed(context))
+                  const FollowRequestsSideCard(),
                 // "Your next plans", on Home, under the requests on
                 // Notifications and beside the viewer's own profile.
                 if ((_showsNextPlans(sidePaneLocation) ||
@@ -761,9 +774,11 @@ class MainShell extends StatelessWidget {
                 // "Talked about today": the top 5 trends; draws nothing unless
                 // `search` + `trends` are on and the shared list has rows.
                 // Not beside Explore and its See all pages: they list the
-                // trends themselves. Not beside a post or a profile either.
+                // trends themselves. Not beside a post, a profile or
+                // the viewer's own people either.
                 if (exploreEntry &&
                     !postPage &&
+                    !ownPeople &&
                     !_isProfileHomeLocation(sidePaneLocation) &&
                     !sidePaneLocation.startsWith(AppRouter.explorePath))
                   WhatsHappeningCard(
@@ -784,7 +799,7 @@ class MainShell extends StatelessWidget {
                   ),
                 if (sidePaneLocation == AppRouter.rankingsPath)
                   const ContextPaneSlot(location: AppRouter.rankingsPath),
-                if (!tabletLayout &&
+                if ((!tabletLayout || ownPeople) &&
                     !postPage &&
                     isFollowSuggestionsEnabled(context))
                   const WhoToFollowCard(
@@ -939,6 +954,12 @@ bool _isProfileHomeLocation(String location) {
     _ => false,
   };
 }
+
+/// Followers or Following of someone.
+bool _isPeopleOfProfile(String location) => switch (_segments(location)) {
+  ['profile', _, 'followers' || 'following'] => true,
+  _ => false,
+};
 
 /// The second key of each page's `g` shortcut ([ShellShortcuts]).
 const _goKeys = <_Tab, String>{

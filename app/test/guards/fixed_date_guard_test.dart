@@ -38,6 +38,8 @@ const Map<String, String> _allowlist = {
   'looks/notifications_look_test.dart':
       'the page is given its own clock, so days, ages and the times of the '
       'plans are fixed too',
+  'features/graph/domain/common_ground_line_test.dart':
+      'the line and the plans are given the same fixed now',
   'features/notifications/presentation/notification_row_test.dart':
       'the moved plan and the row are given the same fixed now',
   'features/notifications/domain/notification_lines_test.dart':

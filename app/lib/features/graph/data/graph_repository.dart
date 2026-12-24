@@ -510,6 +510,24 @@ class GraphRepository {
     );
   }
 
+  /// What the caller shares with each of [userIds] (at most 50): only those
+  /// with something to say come back. With [hosting], also the plan each of
+  /// them hosts next.
+  Future<List<graph.CommonGround>> commonGround(
+    List<String> userIds, {
+    bool hosting = false,
+  }) async {
+    final response = await guardApiCall(
+      () => _apiClient.graph.listCommonGround(
+        graph.ListCommonGroundRequest(
+          userIds: userIds,
+          includeHosting: hosting,
+        ),
+      ),
+    );
+    return response.people;
+  }
+
   /// The caller's own blocked accounts, newest first. A user who also
   /// blocked the caller comes back as an `unavailable` row (only `user_id`
   /// set): it can still be unblocked, but shows no profile.
