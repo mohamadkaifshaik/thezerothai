@@ -29,7 +29,7 @@ class ExploreSettingsScreen extends StatelessWidget {
             children: [
               AppBackHeader(
                 title: kExploreSettingsTitle,
-                wholeTitle: true,
+                titleMaxLines: null,
                 onBack: () => context.canPop()
                     ? context.pop()
                     : context.go(AppRouter.explorePath),

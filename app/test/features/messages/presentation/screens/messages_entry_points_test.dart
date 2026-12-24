@@ -272,7 +272,7 @@ void main() {
         final rig = await open(tester, width: width);
         rig.appRouter.router.push(AppRouter.messageNewPath);
         await tester.pumpAndSettle();
-        expect(find.byType(RecipientPickerDialog), findsOneWidget);
+        expect(find.byType(RecipientPicker), findsOneWidget);
         rig.appRouter.router.push(AppRouter.messagePath(inboxId(3)));
         await tester.pumpAndSettle();
         expect(rig.stack, [
@@ -446,7 +446,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(
-            of: find.byType(RecipientPickerDialog),
+            of: find.byType(RecipientPicker),
             matching: find.text('Sam Rivera'),
           ),
         );

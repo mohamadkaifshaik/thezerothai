@@ -101,6 +101,15 @@ class FakeMessagingServer {
   final List<pb.UpdateChatSettingsRequest> settingChanges = [];
   final List<graph.BlockRequest> blocks = [];
 
+  /// The people the caller follows.
+  final List<common.AuthorSnapshot> following = [
+    common.AuthorSnapshot(
+      userId: 'u-sam',
+      handle: 'sam',
+      displayName: 'Sam Rivera',
+    ),
+  ];
+
   /// What the caller shares with people.
   final List<graph.CommonGround> commonGround = [];
   final List<moderation.ReportContentRequest> reports = [];
@@ -253,14 +262,17 @@ class FakeMessagingServer {
     if (procedure == '/${GraphService.name}/ListFollowing') {
       // The caller follows Sam only.
       return graph.ListFollowingResponse(
+        users: [for (final p in following) graph.UserListItem(user: p)],
+      );
+    }
+    if (procedure == '/${GraphService.name}/SearchFollowing') {
+      final query = (input as graph.SearchFollowingRequest).query.toLowerCase();
+      return graph.SearchFollowingResponse(
         users: [
-          graph.UserListItem(
-            user: common.AuthorSnapshot(
-              userId: 'u-sam',
-              handle: 'sam',
-              displayName: 'Sam Rivera',
-            ),
-          ),
+          for (final p in following)
+            if (p.displayName.toLowerCase().contains(query) ||
+                p.handle.contains(query))
+              graph.UserListItem(user: p),
         ],
       );
     }

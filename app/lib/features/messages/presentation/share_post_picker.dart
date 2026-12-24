@@ -11,6 +11,7 @@ import '../data/messaging_repository.dart';
 import '../domain/messaging_feature_flag.dart';
 import '../domain/people_source.dart';
 import '../domain/share_post_target.dart';
+import 'message_dialog.dart';
 import 'recipient_picker_screen.dart';
 
 /// Whether the caller may send a post in a message: `messaging` and
@@ -57,7 +58,10 @@ Future<void> showSharePostPicker(
           RepositoryProvider<IdentityRepository>.value(value: identity),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: reporter),
         ],
-        child: RecipientPickerDialog(share: target, host: host, source: source),
+        child: MessageDialog(
+          host: host,
+          builder: (_) => RecipientPicker(share: target, source: source),
+        ),
       );
       return host == null
           ? dialog

@@ -8,7 +8,6 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,11 +15,8 @@ import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 
-// RecipientPicker from the dzeroth-mobile, tablet and desktop mocks: one
-// picker, the same rows and actions. The phone is full screen with the
-// raised pill and the "Suggested" title; the tablet and desktop card has the
-// flat "To:" pill, the uppercase label and divided rows. Every row carries
-// the outlined Message pill.
+// The one picker of Messages: the whole screen on a phone, a card from 600 dp,
+// with the same rows in both.
 
 const _screenshots = bool.fromEnvironment('PICKER_SCREENSHOTS');
 
@@ -54,13 +50,17 @@ Future<MessagingFlowRig> _open(
   await rig.pump(tester, size: size, brightness: brightness, hoisted: true);
   rig.appRouter.router.push(AppRouter.messageNewPath);
   await tester.pumpAndSettle();
-  expect(find.byType(RecipientPickerDialog), findsOneWidget);
+  expect(find.byType(RecipientPicker), findsOneWidget);
   return rig;
 }
 
-Finder get _samRow => find.byType(UserListRow);
+Finder get _samRow => find.widgetWithText(UserListRow, 'Sam Rivera');
 
-Finder get _message => find.widgetWithText(AppPillButton, 'Message');
+/// Down to a row: who was written to last stands over the people followed.
+Finder get _rows => find.descendant(
+  of: find.byType(RecipientPicker),
+  matching: find.byType(Scrollable),
+);
 
 void main() {
   setUpAll(() async {
@@ -68,22 +68,14 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final phone = size.width < 600;
-
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('the look', (tester) async {
         await _open(tester, size);
-        expect(
-          tester.widget<RecipientPicker>(find.byType(RecipientPicker)).dialog,
-          !phone,
-        );
-        expect(find.text(phone ? 'Suggested' : 'SUGGESTED'), findsOneWidget);
+        expect(find.text('People you follow'), findsOneWidget);
         expect(find.text('Sam Rivera'), findsOneWidget);
-        expect(_message, findsOneWidget);
-        // Divided rows in the dialog (dz.css `.row`), open on a phone.
         expect(
           find.descendant(of: _samRow, matching: find.byType(Divider)),
-          phone ? findsNothing : findsOneWidget,
+          findsNothing,
         );
         final avatar = tester.getRect(
           find.descendant(of: _samRow, matching: find.byType(CircleAvatar)),
@@ -93,21 +85,17 @@ void main() {
         expect(avatar.left - picker.left, 16);
         // The section title sits between the pill and the first row.
         final field = tester.getRect(find.byKey(kRecipientFieldKey));
-        final title = tester.getRect(
-          find.text(phone ? 'Suggested' : 'SUGGESTED'),
-        );
+        final title = tester.getRect(find.text('People you follow'));
         expect(title.top, greaterThan(field.bottom));
         expect(title.bottom, lessThanOrEqualTo(avatar.top));
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Message opens the conversation, as the row does', (
-        tester,
-      ) async {
+      testWidgets('a row opens the conversation', (tester) async {
         final rig = await _open(tester, size);
-        await tester.tap(_message);
+        await tester.tap(find.text('Sam Rivera'));
         await tester.pumpAndSettle();
-        expect(find.byType(RecipientPickerDialog), findsNothing);
+        expect(find.byType(RecipientPicker), findsNothing);
         expect(rig.stack.last, startsWith('/messages/'));
         expect(rig.stack.last, isNot(AppRouter.messageNewPath));
       });
@@ -125,7 +113,7 @@ void main() {
         expect(find.text(kRecipientNoMatchText), findsOneWidget);
         expect(find.byKey(kRecipientHandleRowKey), findsOneWidget);
         // No section title over an empty answer.
-        expect(find.text(phone ? 'Suggested' : 'SUGGESTED'), findsNothing);
+        expect(find.text('People you follow'), findsNothing);
         await tester.tap(find.byTooltip('Clear search'));
         await tester.pump();
         expect(find.text('Sam Rivera'), findsOneWidget);
@@ -140,7 +128,12 @@ void main() {
         rig.appRouter.router.push(AppRouter.messageNewPath);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(_message, findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Sam Rivera'),
+          200,
+          scrollable: _rows.last,
+        );
+        expect(tester.takeException(), isNull);
       });
     });
   }
@@ -189,12 +182,17 @@ void main() {
             );
             rig.appRouter.router.push(AppRouter.messageNewPath);
             await tester.pumpAndSettle();
-            expect(find.text('Zed Person'), findsOneWidget);
-            expect(
-              find.text('In A community with a rather long name'),
-              findsOneWidget,
-            );
-            expect(find.text('Sam Rivera'), findsOneWidget);
+            for (final text in const [
+              'Zed Person',
+              'In A community with a rather long name',
+              'Sam Rivera',
+            ]) {
+              await tester.scrollUntilVisible(
+                find.text(text),
+                200,
+                scrollable: _rows.last,
+              );
+            }
             expect(
               server.count('/${MessagingService.name}/ListMessageSuggestions'),
               1,

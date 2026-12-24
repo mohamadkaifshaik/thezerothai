@@ -39,6 +39,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// Source file (relative to `lib/`, '/'-separated) -> why its scroll views
 /// never sit under the shell's bottom bar.
 const Map<String, String> _exempt = {
+  'features/messages/groups/presentation/group_people_list.dart':
+      'New group and Add people are dialogs on the root navigator, over the '
+      'shell; no bottom bar',
   'features/messages/presentation/thread/thread_list.dart':
       'a conversation, one-to-one or a group, is a root route outside the '
       'ShellRoute (after it on purpose, see AppRouter.messagesPath); no bottom '

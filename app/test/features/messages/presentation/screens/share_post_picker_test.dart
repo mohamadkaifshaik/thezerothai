@@ -349,7 +349,7 @@ void main() {
       await rig.open(tester);
 
       expect(find.text('Recent'), findsOneWidget);
-      expect(find.text('Suggested'), findsOneWidget);
+      expect(find.text('People you follow'), findsOneWidget);
       expect(find.text('Peer a'), findsOneWidget);
       expect(find.text('Peer b'), findsOneWidget);
       await tester.tap(find.text('Peer a'));
@@ -403,13 +403,18 @@ void main() {
               brightness: brightness,
             );
             expect(tester.takeException(), isNull);
-            // The phone's title case; the card's uppercase section label.
-            expect(
-              find.text(width < 600 ? 'Recent' : 'RECENT'),
-              findsOneWidget,
-            );
+            expect(find.text('Recent'), findsOneWidget);
             final row = find.widgetWithText(UserListRow, 'User 1');
-            await tester.ensureVisible(row);
+            await tester.scrollUntilVisible(
+              row,
+              100,
+              scrollable: find
+                  .ancestor(
+                    of: find.text('Recent'),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
             await tester.pumpAndSettle();
             await tester.tap(row.hitTestable());
             await tester.pump();

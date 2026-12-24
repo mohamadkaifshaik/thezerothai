@@ -161,10 +161,7 @@ void main() {
             );
 
             expect(find.text('New message'), findsOneWidget);
-            expect(
-              find.text(width < 600 ? 'Suggested' : 'SUGGESTED'),
-              findsOne,
-            );
+            expect(find.text('People you follow'), findsOne);
             expect(find.text('User 1'), findsOneWidget);
             expect(find.byType(UserListRow), findsNWidgets(3));
             expect(find.byType(FollowButton), findsNothing);
@@ -178,8 +175,8 @@ void main() {
               expect(dialog.width, width);
               expect(dialog.height, 800);
             } else {
-              // A card at most 600 dp wide above.
-              expect(dialog.width, lessThanOrEqualTo(600));
+              // A card at most 480 dp wide above.
+              expect(dialog.width, lessThanOrEqualTo(480));
               expect(dialog.height, 640);
             }
           });
@@ -475,14 +472,10 @@ void main() {
             await tester.pump(const Duration(seconds: 1));
             await tester.pumpAndSettle();
             expect(source.searchCalls.length, search ? 1 : 0);
-            // Typeahead results replace the handle row; without them a
-            // valid handle can always be typed.
+            // A valid handle can always be typed: it finds anyone.
             await rig.type(tester, 'abc');
             await tester.pumpAndSettle();
-            expect(
-              find.byKey(kRecipientHandleRowKey),
-              search ? findsNothing : findsOneWidget,
-            );
+            expect(find.byKey(kRecipientHandleRowKey), findsOneWidget);
           });
         }
       }

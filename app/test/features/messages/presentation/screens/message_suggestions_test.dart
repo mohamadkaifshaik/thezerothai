@@ -112,7 +112,6 @@ class _Rig {
             home: Scaffold(
               body: RecipientPicker(
                 source: source,
-                dialog: size.width >= 600,
                 onPicked: (context, peer) => picked.add(peer.userId),
               ),
             ),
@@ -201,8 +200,8 @@ void main() {
       await rig.open(tester, features: const {'messaging', 'graph'});
       expect(rig.repo.suggestionLimits, isEmpty);
       expect(find.text('Person 9'), findsNothing);
-      expect(find.text('Suggested'), findsOneWidget);
-      expect(find.text('Following'), findsNothing);
+      expect(find.text('Suggested'), findsNothing);
+      expect(find.text('People you follow'), findsOneWidget);
       expect(find.text('User 1'), findsOneWidget);
     });
 
@@ -218,7 +217,7 @@ void main() {
       await rig.open(tester);
       expect(rig.repo.suggestionLimits, [kMessageSuggestionsLimit]);
       expect(find.text('Suggested'), findsOneWidget);
-      expect(find.text('Following'), findsOneWidget);
+      expect(find.text('People you follow'), findsOneWidget);
       expect(find.text('Recent conversation'), findsOneWidget);
       expect(find.text('Met on a coffee plan'), findsOneWidget);
       expect(find.text('In Runners'), findsOneWidget);
@@ -245,7 +244,7 @@ void main() {
       await rig.open(tester);
       expect(find.text('Person 9'), findsOneWidget);
       expect(find.text('Recent conversation'), findsOneWidget);
-      expect(find.text('Following'), findsNothing);
+      expect(find.text('People you follow'), findsNothing);
     });
 
     testWidgets('the Following list failing: the suggestions still show', (
@@ -265,13 +264,12 @@ void main() {
     ) async {
       final empty = _Rig();
       await empty.open(tester);
-      expect(find.text('Following'), findsNothing);
-      expect(find.text('Suggested'), findsOneWidget);
+      expect(find.text('Suggested'), findsNothing);
 
       final failing = _Rig();
       failing.repo.suggestionsError = const NetworkException('offline');
       await failing.open(tester);
-      expect(find.text('Following'), findsNothing);
+      expect(find.text('Suggested'), findsNothing);
       expect(find.text('User 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -298,15 +296,8 @@ void main() {
               textScale: scale,
             );
             expect(find.text('Recent conversation'), findsOneWidget);
-            final dialog = size.width >= 600;
-            expect(
-              find.text(dialog ? 'SUGGESTED' : 'Suggested'),
-              findsOneWidget,
-            );
-            expect(
-              find.text(dialog ? 'FOLLOWING' : 'Following'),
-              findsOneWidget,
-            );
+            expect(find.text('Suggested'), findsOneWidget);
+            expect(find.text('People you follow'), findsOneWidget);
             expect(tester.takeException(), isNull);
           });
         }

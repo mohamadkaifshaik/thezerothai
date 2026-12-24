@@ -28,6 +28,7 @@ import '../../../../core/router/close_routes_above.dart';
 import '../../../../core/storage/app_database.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
+import '../../../../gen/dzeroth/beacons/v1/beacons.pbenum.dart' as beacons;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -68,7 +69,8 @@ import 'audience_sheet.dart';
 import 'composer_extras_buttons.dart';
 import 'composer_frame.dart';
 import 'composer_panel.dart';
-import 'plan_picker.dart';
+import '../../../beacons/presentation/widgets/plan_picker.dart';
+import 'draft_plan.dart';
 import 'composer_poll_builder.dart';
 import '../drafts/draft_dialogs.dart';
 import '../drafts/draft_problem_hint.dart';
@@ -865,12 +867,28 @@ class _ComposerViewState extends State<_ComposerView>
   /// The viewer's own plans; picking one shares it on the post.
   Future<void> _choosePlan(BuildContext context, BuildContext anchor) async {
     final cubit = context.read<ComposerCubit>();
-    final picked = await showPlanPicker(
+    // The server takes only a plan the author hosts; a community's plan can
+    // only go in a post to that community.
+    final view = await showPlanPicker(
       context,
       anchor: anchor,
-      communities: cubit.canChooseCommunity,
+      role: beacons.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER,
+      offered: (view) =>
+          view.viewer.canManage &&
+          (cubit.canChooseCommunity || view.beacon.communityId.isEmpty),
+      empty: 'You have no plans coming up. Plans you host can be shared here.',
     );
-    if (picked != null && !cubit.isClosed) cubit.planAdded(picked);
+    if (view == null || cubit.isClosed) return;
+    final plan = view.beacon;
+    cubit.planAdded(
+      DraftPlan(
+        id: plan.beaconId,
+        title: plan.title,
+        activity: plan.activity.value,
+        startAt: plan.startAt.toDateTime(),
+        communityId: plan.communityId,
+      ),
+    );
   }
 
   bool _promptOpen = false;

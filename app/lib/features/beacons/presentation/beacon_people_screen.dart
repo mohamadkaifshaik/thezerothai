@@ -236,7 +236,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             children: [
               AppBackHeader(
                 title: plan?.title ?? 'People',
-                wholeTitle: true,
+                titleMaxLines: null,
                 subtitle: plan == null
                     ? null
                     : planWhenText(

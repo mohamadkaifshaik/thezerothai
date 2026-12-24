@@ -56,6 +56,8 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: false,
       child: AppBackHeader(
         title: title,
+        // At large text a title wraps before it loses its end.
+        titleMaxLines: 2,
         namesRoute: true,
         showBack: showBack && back != null,
         onBack: busy ? null : back,

@@ -99,8 +99,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('1024: New group (from Message settings) opens beside the '
-      'list', (tester) async {
+  testWidgets('1024: New group is a dialog over the inbox', (tester) async {
     final (rig, _) = await open(tester, location: AppRouter.messagesPath);
     // No inline New group in the inbox any more.
     expect(inMessagesPane(find.text(kNewGroupTitle)), findsNothing);
@@ -108,8 +107,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupNewPath]);
-    expect(shellAround(NewGroupScreen), findsOneWidget);
+    expect(shellAround(NewGroupScreen), findsNothing);
+    expect(find.byType(Dialog), findsOneWidget);
     expect(findMessagesPane(), findsOneWidget);
+    await done(tester);
+  });
+
+  testWidgets('New message, Make a group, Create: the new group is open', (
+    tester,
+  ) async {
+    final (rig, chats) = await open(tester, location: AppRouter.messagesPath);
+    unawaited(rig.appRouter.router.push(AppRouter.messageNewPath));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make a group'));
+    await tester.pumpAndSettle();
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupNewPath]);
+    await tester.enterText(find.byType(TextField).first, 'Riders');
+    await tester.tap(find.text('Sam Rivera'));
+    await tester.pump();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(chats.calls, contains('create Riders u-sam'));
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupPath(kGroupId)]);
     await done(tester);
   });
 
