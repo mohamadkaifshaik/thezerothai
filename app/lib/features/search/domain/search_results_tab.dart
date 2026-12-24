@@ -3,20 +3,28 @@ import 'search_query.dart';
 /// The tabs of the results screen `/search`, in display order.
 enum SearchResultsTab {
   top('Top'),
-  latest('Latest'),
-  people('People'),
-  media('Media'),
   plans('Plans'),
+  people('People'),
 
-  /// Lists by name prefix (`search_lists` and `lists`).
-  lists('Lists'),
+  /// Posts, newest first.
+  latest('Posts'),
+
+  /// The posts with photos or videos: a filter of [latest], not a tab of its
+  /// own on the bar.
+  media('Posts'),
 
   /// Communities by name prefix (`search_lists` and `communities`).
-  communities('Communities');
+  communities('Communities'),
+
+  /// Lists by name prefix (`search_lists` and `lists`).
+  lists('Lists');
 
   const SearchResultsTab(this.label);
 
   final String label;
+
+  /// The tab of the bar this belongs to.
+  SearchResultsTab get onBar => this == media ? latest : this;
 
   /// The `tab=` value of the URL.
   String get queryValue => name;

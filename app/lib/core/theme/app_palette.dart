@@ -19,8 +19,6 @@ abstract final class AppPalette {
   static const avatarMagenta = Color(0xFFAA356B);
   static const avatarTeal = Color(0xFF007A70);
 
-  static const searchFilterOutline = Color(0xFF7A8392);
-
   /// Group feed sender names on the light theme: each at least 5.7:1 on the
   /// white incoming bubble (teal ink, sky, violet, amber, rose, green, blue,
   /// magenta).

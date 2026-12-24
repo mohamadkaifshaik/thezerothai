@@ -11,7 +11,7 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_filter_views.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
@@ -158,21 +158,22 @@ void main() {
       await open(tester);
 
       expect(search.calls, ['posts:#go:SEARCH_TAB_TOP']);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
+      expect(find.byType(PostCard), findsNWidgets(2));
       expect(find.text('Top'), findsOneWidget);
-      expect(find.text('Latest'), findsOneWidget);
       expect(find.text('People'), findsOneWidget);
-      expect(find.text('Media'), findsOneWidget);
+      // The tab, and the heading over Top's posts.
+      expect(find.text('Posts'), findsNWidgets(2));
+      expect(find.text('Media'), findsNothing);
       expect(find.text('#go'), findsOneWidget);
     });
 
-    testWidgets('Top ends with "See latest", which opens Latest', (
+    testWidgets('"See latest" over the posts of Top opens Posts', (
       tester,
     ) async {
       search.postsResult = page([1]);
       await open(tester, size: const Size(768, 1024));
 
-      await tester.tap(find.text(kSeeLatestLabel));
+      await tester.tap(find.text('See latest'));
       await tester.pumpAndSettle();
 
       expect(search.calls, [
@@ -188,10 +189,14 @@ void main() {
       await open(tester);
       expect(search.calls, hasLength(1));
 
-      await tapTab(tester, 'Latest');
-      await tapTab(tester, 'Media');
+      await tapTab(tester, 'Posts');
+      await tester.tap(find.text(kSearchMediaLabel));
+      await tester.pumpAndSettle();
       await tapTab(tester, 'Top');
-      await tapTab(tester, 'Latest');
+      await tapTab(tester, 'Posts');
+      // Back on all posts.
+      await tester.tap(find.text(kSearchMediaLabel));
+      await tester.pumpAndSettle();
 
       expect(search.calls, [
         'posts:#go:SEARCH_TAB_TOP',
@@ -224,7 +229,7 @@ void main() {
 
       expect(search.calls, isEmpty);
       expect(find.text(kSearchPostsHintTitle), findsOneWidget);
-      expect(find.byType(SearchResultsPhonePost), findsNothing);
+      expect(find.byType(PostCard), findsNothing);
     });
 
     testWidgets('a phrase still has no People call, only the same hint', (
@@ -252,7 +257,7 @@ void main() {
       await open(tester, query: 'a');
 
       expect(search.calls, ['posts:#a:SEARCH_TAB_TOP']);
-      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
+      expect(find.byType(PostCard), findsOneWidget);
     });
 
     testWidgets('a server unsupported_query answer shows the same hint', (
@@ -292,7 +297,7 @@ void main() {
 
       search.postsGate!.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
+      expect(find.byType(PostCard), findsOneWidget);
     });
 
     testWidgets('no posts: "No results for ..."', (tester) async {
@@ -334,7 +339,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(search.calls, hasLength(2));
-      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
+      expect(find.byType(PostCard), findsOneWidget);
     });
 
     testWidgets('a daily rate limit offers no Try again', (tester) async {
@@ -381,7 +386,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(search.postsPageTokens, [null, 't1', 't2']);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(4));
+      expect(find.byType(PostCard), findsNWidgets(4));
     });
 
     testWidgets('Latest stops when the token is empty', (tester) async {
@@ -389,7 +394,7 @@ void main() {
       await open(tester, tab: SearchResultsTab.latest);
 
       expect(search.calls, ['posts:#go:SEARCH_TAB_LATEST']);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(3));
+      expect(find.byType(PostCard), findsNWidgets(3));
     });
 
     testWidgets('Top never pages even if a token came back', (tester) async {
@@ -425,7 +430,7 @@ void main() {
       await open(tester, tab: SearchResultsTab.latest);
       await tester.pumpAndSettle();
 
-      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
+      expect(find.byType(PostCard), findsOneWidget);
       expect(find.text("Couldn't refresh the results."), findsOneWidget);
       // Automatic paging stopped: one failed try, not a loop.
       expect(search.postsPageTokens, [null, 't1']);
@@ -476,7 +481,7 @@ void main() {
       // Never three empty pages in a row: followed to the end on its own.
       expect(search.postsPageTokens, [null, 't1', 't2', 't3', 't4', 't5']);
       expect(find.text('Show more results'), findsNothing);
-      expect(find.byType(SearchResultsPhonePost), findsNWidgets(3));
+      expect(find.byType(PostCard), findsNWidgets(3));
     });
   });
 
@@ -588,7 +593,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(
-          find.byType(env.size.width < 600 ? SearchResultsPhonePost : PostCard),
+          find.byType(PostCard),
           findsWidgets,
         );
       },
