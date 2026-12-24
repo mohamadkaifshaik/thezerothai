@@ -45,11 +45,12 @@ type keyedLock struct {
 
 // Server hosts the local-only Admin Dashboard API and embedded web UI.
 type Server struct {
-	vault        *Vault
-	auth         *AuthManager
-	queue        *DripQueue
-	runner       *Runner
-	sessionToken string
+	vault            *Vault
+	auth             *AuthManager
+	queue            *DripQueue
+	runner           *Runner
+	sessionToken     string
+	ephemeralSecrets bool
 
 	mu            sync.RWMutex
 	prodConfirmed string // project ID typed by founder to unlock prod writes
@@ -71,6 +72,12 @@ func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner
 		sessionToken: generateSessionToken(),
 		composeLocks: map[string]*keyedLock{},
 	}
+}
+
+// SetEphemeralSecretStore marks this server as running with an ephemeral in-memory secret store
+// (-secret-store=memory), which disables switching to, unlocking, or writing to production.
+func (s *Server) SetEphemeralSecretStore(ephemeral bool) {
+	s.ephemeralSecrets = ephemeral
 }
 
 // SessionToken returns the random per-run token required in X-SeedStudio-Token on every /api/* call.
@@ -205,11 +212,25 @@ func (s *Server) requireWriteUnlocked(w http.ResponseWriter) (EnvProfile, bool) 
 	return prof, s.requireWriteUnlockedFor(w, prof)
 }
 
+// rejectEphemeralProd refuses production operations when running with -secret-store=memory.
+func (s *Server) rejectEphemeralProd(w http.ResponseWriter) bool {
+	if !s.ephemeralSecrets {
+		return false
+	}
+	writeJSON(w, http.StatusForbidden, map[string]any{
+		"error": "Production is disabled when running with -secret-store=memory. Restart Seed Studio with the default OS keychain (-secret-store=os) to use prod.",
+	})
+	return true
+}
+
 // requireWriteUnlockedFor is the prod lock of a write to prof, whichever environment is active: a prod profile is
 // writable only once the founder typed its project ID in this session. Otherwise it writes the 403 and returns false.
 func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile) bool {
 	if prof.Name != EnvProd {
 		return true
+	}
+	if s.rejectEphemeralProd(w) {
+		return false
 	}
 	if !s.prodUnlocked(prof) {
 		writeJSON(w, http.StatusForbidden, map[string]any{
@@ -222,6 +243,9 @@ func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile)
 
 // prodUnlocked reports whether prod writes to prof are unlocked: the confirmed project ID is prof's (and not empty).
 func (s *Server) prodUnlocked(prof EnvProfile) bool {
+	if s.ephemeralSecrets {
+		return false
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return prof.ProjectID != "" && s.prodConfirmed == prof.ProjectID
@@ -284,15 +308,16 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 
 // setEnvProfileInput accepts optional secret values from POST /api/env (unlike EnvProfile, whose secret fields are json:"-").
 type setEnvProfileInput struct {
-	Name               EnvName `json:"name"`
-	APIURL             string  `json:"apiUrl"`
-	ProjectID          string  `json:"projectId"`
-	WebAPIKey          string  `json:"webApiKey"`
-	AppCheckAppID      string  `json:"appCheckAppId"`
-	AppCheckDebugToken string  `json:"appCheckDebugToken"`
-	AuthEmulatorURL    string  `json:"authEmulatorUrl"`
-	ClientHeader       string  `json:"clientHeader"`
-	PaceMillis         int     `json:"paceMillis"`
+	Name                    EnvName `json:"name"`
+	APIURL                  string  `json:"apiUrl"`
+	ProjectID               string  `json:"projectId"`
+	WebAPIKey               string  `json:"webApiKey"`
+	AppCheckAppID           string  `json:"appCheckAppId"`
+	AppCheckDebugToken      string  `json:"appCheckDebugToken"`
+	ClearAppCheckDebugToken bool    `json:"clearAppCheckDebugToken,omitempty"`
+	AuthEmulatorURL         string  `json:"authEmulatorUrl"`
+	ClientHeader            string  `json:"clientHeader"`
+	PaceMillis              int     `json:"paceMillis"`
 }
 
 func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
@@ -305,8 +330,18 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
+	if body.ActiveEnv == EnvProd || (body.Profile != nil && body.Profile.Name == EnvProd) {
+		if s.rejectEphemeralProd(w) {
+			return
+		}
+	}
 	var prof *EnvProfile
+	clearDebugEnv := EnvName("")
 	if body.Profile != nil {
+		if body.Profile.ClearAppCheckDebugToken && strings.TrimSpace(body.Profile.AppCheckDebugToken) != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "cannot set and clear appCheckDebugToken in the same request"})
+			return
+		}
 		p := EnvProfile{
 			Name:               body.Profile.Name,
 			APIURL:             body.Profile.APIURL,
@@ -318,11 +353,21 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 			ClientHeader:       body.Profile.ClientHeader,
 			PaceMillis:         body.Profile.PaceMillis,
 		}
+		if body.Profile.ClearAppCheckDebugToken {
+			p.AppCheckDebugToken = ""
+			clearDebugEnv = body.Profile.Name
+		}
 		prof = &p
 	}
 	if err := s.vault.SetEnv(body.ActiveEnv, prof, body.MediaRootDir); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
+	}
+	if clearDebugEnv != "" {
+		if err := s.vault.ClearAppCheckDebugToken(clearDebugEnv); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
 	}
 	// Reset prod unlock whenever switching environments.
 	if body.ActiveEnv != "" && body.ActiveEnv != EnvProd {
@@ -334,6 +379,9 @@ func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleConfirmProd(w http.ResponseWriter, r *http.Request) {
+	if s.rejectEphemeralProd(w) {
+		return
+	}
 	var body struct {
 		ProjectID string `json:"projectId"`
 	}

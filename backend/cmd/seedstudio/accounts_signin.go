@@ -54,9 +54,19 @@ func (s *Server) handleSignInDetails(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	acc, found := s.vault.GetAccount(prof.Name, body.AccountKey)
+	acc, found, secErr := s.vault.GetAccountWithSecret(prof.Name, body.AccountKey)
+	if secErr != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": secErr.Error()})
+		return
+	}
 	if !found {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("account %q not found in %s", body.AccountKey, prof.Name)})
+		return
+	}
+	if acc.Password == "" && acc.PasswordStored {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": fmt.Sprintf("password for %q is missing from this machine's OS keychain; restore keychain access or use Set password", body.AccountKey),
+		})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"accountKey": acc.AccountKey, "email": acc.Email, "password": acc.Password})

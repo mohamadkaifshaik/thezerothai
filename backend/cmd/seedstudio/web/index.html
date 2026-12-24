@@ -302,6 +302,12 @@
       <div class="form-row"><label>Firebase Web API Key (required for dev/prod):</label><input id="cfgWebApiKey" type="password" autocomplete="off" placeholder="AIza..." /></div>
       <div class="form-row"><label>Firebase App Check App ID (for dev/prod):</label><input id="cfgAppCheckId" type="text" placeholder="1:123456:web:abcdef" /></div>
       <div class="form-row"><label>Firebase App Check Debug Token (stored in OS keychain):</label><input id="cfgAppCheckDebug" type="password" autocomplete="off" placeholder="UUID debug token (stored in OS keychain)" /></div>
+      <div id="clearAppCheckRow" class="form-row hidden">
+        <label class="inline-check">
+          <input id="chkClearAppCheckDebug" type="checkbox" />
+          Clear stored App Check debug token from OS keychain
+        </label>
+      </div>
       <div class="form-row"><label>Auth Emulator URL (emulator only):</label><input id="cfgAuthEmu" type="text" /></div>
       <div class="form-row"><label>Client Header:</label><input id="cfgClientHeader" type="text" /></div>
       <div class="form-row"><label>Request Pacing (ms between calls):</label><input id="cfgPaceMs" type="number" /></div>

@@ -151,6 +151,7 @@ func (v *Vault) migrateLegacySecretsLocked(legacy legacyVaultFile) error {
 			}
 			if cur, ok := v.data.Accounts[env][key]; ok {
 				cur.Password = a.Password
+				cur.PasswordStored = true
 				v.data.Accounts[env][key] = cur
 			}
 			needsRewrite = true
@@ -301,22 +302,52 @@ func (v *Vault) SetEnv(active EnvName, profile *EnvProfile, mediaRootDir string)
 	return v.saveLocked()
 }
 
+// ClearAppCheckDebugToken removes the stored App Check debug token for env from the OS keychain and memory.
+func (v *Vault) ClearAppCheckDebugToken(env EnvName) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !knownEnv(env) {
+		return fmt.Errorf("unknown env %q", env)
+	}
+	if err := v.secrets.Delete(keyringService, appCheckTokenKey(env)); err != nil && !errors.Is(err, ErrSecretNotFound) {
+		return fmt.Errorf("delete App Check debug token for %s from keychain: %w", env, err)
+	}
+	if p, ok := v.data.Profiles[env]; ok {
+		p.AppCheckDebugToken = ""
+		v.data.Profiles[env] = p
+	}
+	return v.saveLocked()
+}
+
 // knownEnv reports one of the three environments Seed Studio knows (emulator, dev, prod).
 func knownEnv(e EnvName) bool { return e == EnvEmulator || e == EnvDev || e == EnvProd }
 
-func (v *Vault) GetAccount(env EnvName, key string) (VaultAccount, bool) {
+// GetAccountWithSecret loads account metadata plus its password from the OS keychain, returning any
+// backend keychain error instead of silently returning an empty password.
+func (v *Vault) GetAccountWithSecret(env EnvName, key string) (VaultAccount, bool, error) {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
 	acc, ok := v.data.Accounts[env][key]
 	if !ok {
-		return VaultAccount{}, false
+		return VaultAccount{}, false, nil
 	}
 	if acc.Password == "" {
-		if pw, err := v.secrets.Get(keyringService, accountPasswordKey(env, key)); err == nil {
+		pw, err := v.secrets.Get(keyringService, accountPasswordKey(env, key))
+		switch {
+		case err == nil:
 			acc.Password = pw
+		case errors.Is(err, ErrSecretNotFound):
+			// No keychain entry; caller checks acc.PasswordStored to distinguish a brand-new account from a missing secret.
+		default:
+			return acc, true, fmt.Errorf("read password for %s/%s from OS keychain: %w", env, key, err)
 		}
 	}
-	return acc, true
+	return acc, true, nil
+}
+
+func (v *Vault) GetAccount(env EnvName, key string) (VaultAccount, bool) {
+	acc, ok, _ := v.GetAccountWithSecret(env, key)
+	return acc, ok
 }
 
 func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
@@ -325,7 +356,7 @@ func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
 	m := v.data.Accounts[env]
 	out := make([]VaultAccount, 0, len(m))
 	for _, a := range m {
-		// Never leak passwords or tokens in list responses; callers needing them use GetAccount.
+		// Never leak passwords or tokens in list responses; callers needing them use GetAccountWithSecret.
 		a.Password = ""
 		a.IDToken = ""
 		out = append(out, a)
@@ -337,11 +368,15 @@ func (v *Vault) ListAccounts(env EnvName) []VaultAccount {
 func (v *Vault) UpsertAccount(env EnvName, acc VaultAccount) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if existing, ok := v.data.Accounts[env][acc.AccountKey]; ok && existing.PasswordStored {
+		acc.PasswordStored = true
+	}
 	if acc.Password != "" {
 		if err := v.secrets.Set(keyringService, accountPasswordKey(env, acc.AccountKey), acc.Password); err != nil {
 			return fmt.Errorf("save password for %s/%s in keychain: %w", env, acc.AccountKey, err)
 		}
-	} else {
+		acc.PasswordStored = true
+	} else if !acc.PasswordStored {
 		if err := v.secrets.Delete(keyringService, accountPasswordKey(env, acc.AccountKey)); err != nil && !errors.Is(err, ErrSecretNotFound) {
 			return fmt.Errorf("delete password for %s/%s from keychain: %w", env, acc.AccountKey, err)
 		}

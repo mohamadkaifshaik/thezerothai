@@ -38,12 +38,14 @@ func main() {
 		}
 	}
 
+	ephemeralSecrets := false
 	var secrets SecretStore
 	switch *secretStoreMode {
 	case "os":
 		secrets = NewOSKeyringStore()
 	case "memory":
-		log.Println("WARNING: using ephemeral in-memory secret store; secrets will not persist across restarts")
+		ephemeralSecrets = true
+		log.Println("WARNING: using ephemeral in-memory secret store; secrets will not persist across restarts (prod is disabled; never use with dev or prod accounts)")
 		secrets = NewMemorySecretStore()
 	default:
 		log.Fatalf("unknown -secret-store %q (want os or memory)", *secretStoreMode)
@@ -53,6 +55,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("open vault: %v", err)
 	}
+	if ephemeralSecrets && vault.ActiveEnv() == EnvProd {
+		log.Fatalf("seedstudio refuses -secret-store=memory while active environment is prod; restart with -secret-store=os (default)")
+	}
 	queue, err := OpenDripQueue(dir)
 	if err != nil {
 		log.Fatalf("open queue: %v", err)
@@ -61,6 +66,9 @@ func main() {
 	authMgr := NewAuthManager(vault)
 	runner := NewRunner(vault, authMgr, queue)
 	srv := NewServer(vault, authMgr, queue, runner)
+	if ephemeralSecrets {
+		srv.SetEphemeralSecretStore(true)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -85,7 +93,11 @@ func main() {
 	}()
 
 	fmt.Printf("Dzeroth Seed Studio running at http://%s/#token=%s\n", *addr, srv.SessionToken())
-	fmt.Printf("Local state directory: %s (git-ignored; passwords & App Check debug tokens stored in OS keychain)\n", dir)
+	if ephemeralSecrets {
+		fmt.Printf("Local state directory: %s (ephemeral in-memory secret store; prod disabled)\n", dir)
+	} else {
+		fmt.Printf("Local state directory: %s (git-ignored; passwords & App Check debug tokens stored in OS keychain)\n", dir)
+	}
 	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("server error: %v", err)
 	}

@@ -341,13 +341,18 @@ $("btnRefreshAccounts").addEventListener("click", loadAccountsAndAllowlist);
 
 // Environment switching & settings modal
 $("envSelect").addEventListener("change", async () => {
-  await api("/api/env", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ activeEnv: $("envSelect").value }),
-  });
-  await refreshState();
-  showToast("Switched environment to " + $("envSelect").value.toUpperCase());
+  try {
+    await api("/api/env", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeEnv: $("envSelect").value }),
+    });
+    await refreshState();
+    showToast("Switched environment to " + $("envSelect").value.toUpperCase());
+  } catch (e) {
+    await refreshState();
+    showToast(e.message, true);
+  }
 });
 
 $("btnConfirmProd").addEventListener("click", async () => {
@@ -365,6 +370,12 @@ $("btnConfirmProd").addEventListener("click", async () => {
   }
 });
 
+$("chkClearAppCheckDebug").addEventListener("change", () => {
+  const clearing = $("chkClearAppCheckDebug").checked;
+  $("cfgAppCheckDebug").disabled = clearing;
+  if (clearing) $("cfgAppCheckDebug").value = "";
+});
+
 $("btnEnvSettings").addEventListener("click", () => {
   const env = state.data.activeEnv;
   const p = state.data.profiles[env];
@@ -375,9 +386,12 @@ $("btnEnvSettings").addEventListener("click", () => {
   $("cfgWebApiKey").placeholder = p.hasWebApiKey ? "Stored (leave blank to keep)" : "AIza...";
   $("cfgAppCheckId").value = p.appCheckAppId || "";
   $("cfgAppCheckDebug").value = "";
+  $("cfgAppCheckDebug").disabled = false;
   $("cfgAppCheckDebug").placeholder = p.hasAppCheckDebugToken
     ? "Stored in OS keychain (leave blank to keep)"
     : "UUID debug token (stored in OS keychain)";
+  $("chkClearAppCheckDebug").checked = false;
+  $("clearAppCheckRow").classList.toggle("hidden", !p.hasAppCheckDebugToken);
   $("cfgAuthEmu").value = p.authEmulatorUrl || "";
   $("cfgClientHeader").value = p.clientHeader || "web/1";
   $("cfgPaceMs").value = p.paceMillis ?? 300;
@@ -388,6 +402,7 @@ $("btnCloseModal").addEventListener("click", () => $("envModal").classList.add("
 
 $("btnSaveEnvCfg").addEventListener("click", async () => {
   const env = state.data.activeEnv;
+  const clearDebug = $("chkClearAppCheckDebug").checked;
   try {
     await api("/api/env", {
       method: "POST",
@@ -400,7 +415,8 @@ $("btnSaveEnvCfg").addEventListener("click", async () => {
           projectId: $("cfgProjectId").value.trim(),
           webApiKey: $("cfgWebApiKey").value.trim(),
           appCheckAppId: $("cfgAppCheckId").value.trim(),
-          appCheckDebugToken: $("cfgAppCheckDebug").value.trim(),
+          appCheckDebugToken: clearDebug ? "" : $("cfgAppCheckDebug").value.trim(),
+          clearAppCheckDebugToken: clearDebug,
           authEmulatorUrl: $("cfgAuthEmu").value.trim(),
           clientHeader: $("cfgClientHeader").value.trim() || "web/1",
           paceMillis: parseInt($("cfgPaceMs").value, 10) || 200,
@@ -409,6 +425,8 @@ $("btnSaveEnvCfg").addEventListener("click", async () => {
     });
     $("cfgWebApiKey").value = "";
     $("cfgAppCheckDebug").value = "";
+    $("cfgAppCheckDebug").disabled = false;
+    $("chkClearAppCheckDebug").checked = false;
     $("envModal").classList.add("hidden");
     await refreshState();
     showToast("Saved settings for " + env.toUpperCase());

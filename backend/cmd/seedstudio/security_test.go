@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -372,5 +373,253 @@ func TestStateRedactsKeysAndSetEnvPreservesBlankSecrets(t *testing.T) {
 	}
 	if prof.AppCheckDebugToken != "uuid-debug-token-secret" {
 		t.Fatalf("blank appCheckDebugToken overwrote stored token: got %q", prof.AppCheckDebugToken)
+	}
+}
+
+type failingReadSecretStore struct {
+	inner SecretStore
+	err   error
+}
+
+func (f failingReadSecretStore) Get(_, _ string) (string, error) { return "", f.err }
+func (f failingReadSecretStore) Set(svc, user, val string) error { return f.inner.Set(svc, user, val) }
+func (f failingReadSecretStore) Delete(svc, user string) error   { return f.inner.Delete(svc, user) }
+
+func TestKeychainReadFailureHaltsSyncWithoutResettingPassword(t *testing.T) {
+	f := newFakeFirebase(t)
+	f.addUser("u1", "a@example.com", "real-prod-password")
+
+	dir := t.TempDir()
+	store := NewMemorySecretStore()
+	v1, err := OpenVaultWithSecrets(dir, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, profiles, _ := v1.Profiles()
+	emu := profiles[EnvEmulator]
+	emu.AuthEmulatorURL = f.URL()
+	if err := v1.SetEnv(EnvEmulator, &emu, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1.UpsertAccount(EnvEmulator, VaultAccount{
+		AccountKey: "acc01",
+		Email:      "a@example.com",
+		Password:   "real-prod-password",
+		UID:        "u1",
+		Handle:     "h",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopen the vault against a keychain that errors on Get (e.g., locked OS keychain).
+	vLocked, err := OpenVaultWithSecrets(dir, failingReadSecretStore{
+		inner: store,
+		err:   errors.New("keychain is locked"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := NewAuthManager(vLocked)
+
+	if _, err := auth.EnsureFirebaseUser(context.Background(), vLocked.ActiveProfile(), AccountRow{
+		AccountKey:  "acc01",
+		Email:       "a@example.com",
+		Handle:      "h",
+		DisplayName: "D",
+	}); err == nil || !strings.Contains(err.Error(), "keychain") {
+		t.Fatalf("EnsureFirebaseUser err = %v, want keychain error", err)
+	}
+	if len(f.updates) != 0 {
+		t.Fatalf("EnsureFirebaseUser pushed %d Firebase updates despite unreadable keychain: %v", len(f.updates), f.updates)
+	}
+
+	if _, _, err := auth.GetIDToken(context.Background(), vLocked.ActiveProfile(), "acc01"); err == nil || !strings.Contains(err.Error(), "keychain") {
+		t.Fatalf("GetIDToken err = %v, want keychain error", err)
+	}
+
+	_, h := newServerWithVault(t, vLocked)
+	rec := postJSON(t, h, "/api/accounts/signin", `{"accountKey":"acc01"}`)
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "keychain") {
+		t.Fatalf("signin with locked keychain = %d %s, want 500 mentioning keychain", rec.Code, rec.Body.String())
+	}
+}
+
+func TestMissingStoredPasswordHaltsSyncWithoutResettingPassword(t *testing.T) {
+	f := newFakeFirebase(t)
+	f.addUser("u1", "a@example.com", "real-prod-password")
+
+	dir := t.TempDir()
+	store := NewMemorySecretStore()
+	v1, err := OpenVaultWithSecrets(dir, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, profiles, _ := v1.Profiles()
+	emu := profiles[EnvEmulator]
+	emu.AuthEmulatorURL = f.URL()
+	if err := v1.SetEnv(EnvEmulator, &emu, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1.UpsertAccount(EnvEmulator, VaultAccount{
+		AccountKey: "acc01",
+		Email:      "a@example.com",
+		Password:   "real-prod-password",
+		UID:        "u1",
+		Handle:     "h",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopen vault.json against an empty keychain (e.g., copied vault.json onto another machine):
+	// PasswordStored is true, so ErrSecretNotFound must halt sync instead of pushing a new password.
+	vMissing, err := OpenVaultWithSecrets(dir, NewMemorySecretStore())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := NewAuthManager(vMissing)
+
+	if _, err := auth.EnsureFirebaseUser(context.Background(), vMissing.ActiveProfile(), AccountRow{
+		AccountKey:  "acc01",
+		Email:       "a@example.com",
+		Handle:      "h",
+		DisplayName: "D",
+	}); err == nil || !strings.Contains(err.Error(), "refusing to reset") {
+		t.Fatalf("EnsureFirebaseUser err = %v, want refusing-to-reset error", err)
+	}
+	if len(f.updates) != 0 {
+		t.Fatalf("EnsureFirebaseUser pushed %d Firebase updates when stored password was missing: %v", len(f.updates), f.updates)
+	}
+
+	if _, _, err := auth.GetIDToken(context.Background(), vMissing.ActiveProfile(), "acc01"); err == nil || !strings.Contains(err.Error(), "missing from this machine's OS keychain") {
+		t.Fatalf("GetIDToken err = %v, want missing keychain secret error", err)
+	}
+
+	_, h := newServerWithVault(t, vMissing)
+	rec := postJSON(t, h, "/api/accounts/signin", `{"accountKey":"acc01"}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Set password") {
+		t.Fatalf("signin with missing stored password = %d %s, want 409 mentioning Set password", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEphemeralSecretStoreRefusesProd(t *testing.T) {
+	srv, v, _, h := newTestServer(t)
+	srv.SetEphemeralSecretStore(true)
+	tok := srv.SessionToken()
+
+	// Switching to prod is refused.
+	rec := postJSONWithToken(t, h, tok, "/api/env", `{"activeEnv":"prod"}`)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "-secret-store=memory") {
+		t.Fatalf("switch to prod under memory store = %d %s, want 403", rec.Code, rec.Body.String())
+	}
+	if v.ActiveEnv() == EnvProd {
+		t.Fatal("vault switched to prod despite ephemeral secret store refusal")
+	}
+
+	// Editing the prod profile is refused.
+	rec = postJSONWithToken(t, h, tok, "/api/env", `{"profile":{"name":"prod","projectId":"dzeroth-prod","apiUrl":"https://dzeroth.com/api"}}`)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("edit prod profile under memory store = %d %s, want 403", rec.Code, rec.Body.String())
+	}
+
+	// Unlocking prod is refused.
+	rec = postJSONWithToken(t, h, tok, "/api/prod/confirm", `{"projectId":"dzeroth-prod"}`)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("confirm prod under memory store = %d %s, want 403", rec.Code, rec.Body.String())
+	}
+
+	// Even if a pre-existing vault had prod active, prod write endpoints are refused.
+	if err := v.SetEnv(EnvProd, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	rec = postJSONWithToken(t, h, tok, "/api/accounts/signin", `{"accountKey":"acc01"}`)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "-secret-store=memory") {
+		t.Fatalf("prod signin under memory store = %d %s, want 403", rec.Code, rec.Body.String())
+	}
+
+	// Non-prod environments remain usable.
+	rec = postJSONWithToken(t, h, tok, "/api/env", `{"activeEnv":"emulator"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("switch to emulator under memory store = %d %s, want 200", rec.Code, rec.Body.String())
+	}
+}
+
+func TestClearAppCheckDebugTokenRemovesFromKeychain(t *testing.T) {
+	srv, v, _, h := newTestServer(t)
+	tok := srv.SessionToken()
+
+	rec := postJSONWithToken(t, h, tok, "/api/env", `{
+		"activeEnv": "dev",
+		"profile": {
+			"name": "dev",
+			"apiUrl": "https://dev.dzeroth.com/api",
+			"projectId": "dzeroth-dev",
+			"webApiKey": "AIzaDevWebKey",
+			"appCheckAppId": "1:111:web:222",
+			"appCheckDebugToken": "revoked-debug-token",
+			"clientHeader": "web/1",
+			"paceMillis": 350
+		}
+	}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("save dev profile = %d %s", rec.Code, rec.Body.String())
+	}
+	if got, err := v.GetAppCheckDebugToken(EnvDev); err != nil || got != "revoked-debug-token" {
+		t.Fatalf("stored token = %q err=%v, want revoked-debug-token", got, err)
+	}
+
+	// Setting and clearing in the same request is rejected with 400.
+	recBad := postJSONWithToken(t, h, tok, "/api/env", `{
+		"activeEnv": "dev",
+		"profile": {
+			"name": "dev",
+			"apiUrl": "https://dev.dzeroth.com/api",
+			"projectId": "dzeroth-dev",
+			"appCheckDebugToken": "new-token",
+			"clearAppCheckDebugToken": true
+		}
+	}`)
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("set+clear simultaneously = %d %s, want 400", recBad.Code, recBad.Body.String())
+	}
+
+	// Clearing removes the token from keychain and flips hasAppCheckDebugToken to false while preserving webApiKey.
+	recClear := postJSONWithToken(t, h, tok, "/api/env", `{
+		"activeEnv": "dev",
+		"profile": {
+			"name": "dev",
+			"apiUrl": "https://dev.dzeroth.com/api",
+			"projectId": "dzeroth-dev",
+			"webApiKey": "",
+			"appCheckAppId": "1:111:web:222",
+			"appCheckDebugToken": "",
+			"clearAppCheckDebugToken": true,
+			"clientHeader": "web/1",
+			"paceMillis": 350
+		}
+	}`)
+	if recClear.Code != http.StatusOK {
+		t.Fatalf("clear debug token = %d %s", recClear.Code, recClear.Body.String())
+	}
+	if got, err := v.GetAppCheckDebugToken(EnvDev); err != nil || got != "" {
+		t.Fatalf("after clear, GetAppCheckDebugToken = %q err=%v, want empty", got, err)
+	}
+	prof := v.ActiveProfile()
+	if prof.AppCheckDebugToken != "" {
+		t.Fatalf("after clear, ActiveProfile.AppCheckDebugToken = %q, want empty", prof.AppCheckDebugToken)
+	}
+	if prof.WebAPIKey != "AIzaDevWebKey" {
+		t.Fatalf("clearing debug token wiped WebAPIKey: got %q", prof.WebAPIKey)
+	}
+	var parsed struct {
+		Profiles map[string]struct {
+			HasWebAPIKey          bool `json:"hasWebApiKey"`
+			HasAppCheckDebugToken bool `json:"hasAppCheckDebugToken"`
+		} `json:"profiles"`
+	}
+	if err := json.Unmarshal(recClear.Body.Bytes(), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if !parsed.Profiles["dev"].HasWebAPIKey || parsed.Profiles["dev"].HasAppCheckDebugToken {
+		t.Fatalf("after clear, state flags = %+v, want hasWebApiKey=true, hasAppCheckDebugToken=false", parsed.Profiles["dev"])
 	}
 }

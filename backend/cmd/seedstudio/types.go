@@ -59,7 +59,11 @@ type VaultAccount struct {
 	// ProfilePending: Seed Studio created this account in Firebase and has not yet written its profile from the
 	// sheet. A sync fills the profile of such an account; any other account's profile is the founder's, edited in the
 	// app. Older vaults have no such field: their accounts read as filled.
-	ProfilePending bool      `json:"profilePending,omitempty"`
+	ProfilePending bool `json:"profilePending,omitempty"`
+	// PasswordStored records that this account already has a password stored in the OS keychain (or migrated from
+	// a legacy vault). If the keychain cannot be read or is missing the entry on another machine, sync refuses to
+	// generate and push a replacement password onto the real Firebase account.
+	PasswordStored bool      `json:"passwordStored,omitempty"`
 	IDToken        string    `json:"-"`
 	TokenExpiry    time.Time `json:"-"`
 	LastSyncAt     time.Time `json:"lastSyncAt,omitempty"`
