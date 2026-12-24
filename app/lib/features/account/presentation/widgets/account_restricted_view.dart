@@ -11,6 +11,7 @@ import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../auth/presentation/request_sign_out.dart';
 import '../../../auth/presentation/widgets/entry_gate.dart';
 import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/domain/community_rules.dart';
 import '../../../moderation/domain/enforcement_copy.dart';
 import '../../../moderation/presentation/account_status_screen.dart';
 import '../../../moderation/presentation/bloc/account_status_cubit.dart';

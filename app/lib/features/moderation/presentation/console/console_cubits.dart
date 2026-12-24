@@ -5,6 +5,8 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../data/moderation_admin_repository.dart';
+import '../../domain/case_decision.dart';
+import '../../domain/community_rules.dart';
 
 /// The caller's staff role: null until read, `STAFF_ROLE_UNSPECIFIED` after
 /// a failed read (shown as "couldn't check", never as staff).
@@ -171,9 +173,13 @@ class CaseQueueCubit extends Cubit<CaseQueueState> {
   }
 
   /// A case changed in the detail view: it replaces its row while it still
-  /// matches the selected state, and leaves the list otherwise.
+  /// matches the selected state (an open one also while somebody reviews it),
+  /// and leaves the list otherwise.
   void caseChanged(pb.ModerationCase c) {
-    final keep = c.state == state.filter.state;
+    final keep =
+        c.state == state.filter.state ||
+        (state.filter.state == pb.CaseState.CASE_STATE_PENDING &&
+            c.state == pb.CaseState.CASE_STATE_IN_REVIEW);
     emit(
       _copy(
         state,
@@ -201,7 +207,14 @@ class CaseQueueCubit extends Cubit<CaseQueueState> {
 }
 
 /// What a moderator just did, for the detail view's snackbar.
-enum CaseNotice { claimed, released, resolved, enforced }
+enum CaseNotice {
+  claimed,
+  released,
+  decided,
+
+  /// The account was acted on but the case is still open: apply it again.
+  halfDecided,
+}
 
 @immutable
 class CaseDetailState {
@@ -211,7 +224,6 @@ class CaseDetailState {
     this.busy = false,
     this.error,
     this.notice,
-    this.lastEnforcement,
   });
 
   final pb.GetCaseResponse? detail;
@@ -224,12 +236,11 @@ class CaseDetailState {
   /// already triggered a reload.
   final AppException? error;
   final CaseNotice? notice;
-  final pb.StaffEnforcement? lastEnforcement;
 
   pb.ModerationCase? get moderationCase => detail?.case_1;
 }
 
-/// One case: read, claim, release, resolve and enforce. Every write sends
+/// One case: read, claim, release and decide. Every write sends
 /// the version last read; a conflict reloads the case so the moderator sees
 /// what changed before trying again. Idempotency keys are one per intent
 /// (the same action with the same fields reuses its key on retry).
@@ -251,14 +262,21 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
 
   String _key(String intent) => _keys[intent] ??= _uuid.v4();
 
-  Future<void> load({AppException? keepError}) async {
+  Future<void> load({AppException? keepError, CaseNotice? notice}) async {
     emit(
       CaseDetailState(detail: state.detail, loading: true, error: keepError),
     );
     try {
       final detail = await _repository.getCase(caseId);
       if (isClosed) return;
-      emit(CaseDetailState(detail: detail, loading: false, error: keepError));
+      emit(
+        CaseDetailState(
+          detail: detail,
+          loading: false,
+          error: keepError,
+          notice: notice,
+        ),
+      );
       onCaseChanged?.call(detail.case_1);
     } on AppException catch (error) {
       if (isClosed) return;
@@ -273,78 +291,81 @@ class CaseDetailCubit extends Cubit<CaseDetailState> {
   }
 
   Future<void> _write(
-    Future<pb.StaffEnforcement?> Function(pb.ModerationCase c) call,
-    CaseNotice notice,
-  ) async {
+    Future<void> Function(pb.ModerationCase c) call,
+    CaseNotice notice, {
+    CaseNotice? Function()? onError,
+  }) async {
     final c = state.moderationCase;
     if (c == null || state.busy) return;
     emit(CaseDetailState(detail: state.detail, loading: false, busy: true));
     try {
-      final enforcement = await call(c);
+      await call(c);
       if (isClosed) return;
       final detail = await _repository.getCase(caseId);
       if (isClosed) return;
-      emit(
-        CaseDetailState(
-          detail: detail,
-          loading: false,
-          notice: notice,
-          lastEnforcement: enforcement,
-        ),
-      );
+      emit(CaseDetailState(detail: detail, loading: false, notice: notice));
       onCaseChanged?.call(detail.case_1);
     } on ModerationConflictException catch (error) {
       if (isClosed) return;
-      await load(keepError: error);
+      await load(keepError: error, notice: onError?.call());
     } on AppException catch (error) {
       if (isClosed) return;
-      emit(CaseDetailState(detail: state.detail, loading: false, error: error));
+      emit(
+        CaseDetailState(
+          detail: state.detail,
+          loading: false,
+          error: error,
+          notice: onError?.call(),
+        ),
+      );
     }
   }
 
-  Future<void> claim() => _write((c) async {
-    await _repository.claim(c);
-    return null;
-  }, CaseNotice.claimed);
+  Future<void> claim() => _write(_repository.claim, CaseNotice.claimed);
 
-  Future<void> release() => _write((c) async {
-    await _repository.release(c);
-    return null;
-  }, CaseNotice.released);
+  Future<void> release() => _write(_repository.release, CaseNotice.released);
 
-  Future<void> resolve({
-    required pb.CaseAction action,
+  /// Settles the case: first what happens to the account ([message] is what
+  /// the person reads, [note] stays with the moderators), then the content and
+  /// the reports. Trying the same decision again after a failure repeats
+  /// neither step.
+  Future<void> decide(
+    CaseDecision decision, {
     required String ruleCode,
     required String note,
-  }) => _write((c) async {
-    await _repository.resolve(
-      c,
-      action: action,
-      ruleCode: ruleCode,
-      note: note,
-      idempotencyKey: _key('resolve|${action.value}|$ruleCode|$note'),
+    required String message,
+  }) {
+    var enforced = false;
+    return _write(
+      (c) async {
+        final rule = decision.breaksNoRule ? kNoRuleBroken : ruleCode;
+        final what =
+            '${decision.action.value}|${decision.kind?.value}|${decision.days}'
+            '|$rule|$note|$message';
+        if (decision.kind case final kind?) {
+          await _repository.enforce(
+            c.caseId,
+            kind: kind,
+            durationDays: decision.days,
+            ruleCode: rule,
+            note: note,
+            message: message,
+            idempotencyKey: _key('enforce|$what'),
+          );
+          enforced = true;
+        }
+        await _repository.resolve(
+          c,
+          action: decision.action,
+          ruleCode: rule,
+          note: note,
+          idempotencyKey: _key('resolve|$what'),
+        );
+      },
+      CaseNotice.decided,
+      onError: () => enforced ? CaseNotice.halfDecided : null,
     );
-    return null;
-  }, CaseNotice.resolved);
-
-  Future<void> enforce({
-    required pb.EnforcementKind kind,
-    required int durationDays,
-    required String ruleCode,
-    required String note,
-  }) => _write(
-    (c) => _repository.enforce(
-      c.caseId,
-      kind: kind,
-      durationDays: durationDays,
-      ruleCode: ruleCode,
-      note: note,
-      idempotencyKey: _key(
-        'enforce|${kind.value}|$durationDays|$ruleCode|$note',
-      ),
-    ),
-    CaseNotice.enforced,
-  );
+  }
 }
 
 @immutable

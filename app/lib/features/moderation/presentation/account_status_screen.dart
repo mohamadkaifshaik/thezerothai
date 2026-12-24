@@ -24,6 +24,7 @@ import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet_form.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../data/moderation_repository.dart';
+import '../domain/community_rules.dart';
 import '../domain/enforcement_copy.dart';
 import 'appeal_sheet.dart';
 import 'bloc/account_status_cubit.dart';

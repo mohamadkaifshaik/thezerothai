@@ -20,7 +20,7 @@ import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../beacons/presentation/widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
@@ -510,7 +510,7 @@ class CommunityCategoryPicker extends StatelessWidget {
     children: [
       Semantics(
         header: true,
-        child: Text('Category', style: planFieldLabelStyle(Theme.of(context))),
+        child: Text('Category', style: appFieldLabelStyle(Theme.of(context))),
       ),
       Wrap(
         spacing: AppSpacing.sm,

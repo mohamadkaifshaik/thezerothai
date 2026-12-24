@@ -74,6 +74,13 @@ import 'page_below.dart';
 /// its people, New plan and Edit plan.
 final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
 
+/// The desktop pages that take the side column's room themselves: Plans and its
+/// forms (the area and the next plans, the card of the plan being written) and
+/// the moderators' queue beside its case.
+bool _fillsSideColumn(String location) =>
+    _planPagesWithASide.hasMatch(location) ||
+    location.startsWith(AppRouter.moderationPath);
+
 /// The navigation chrome around the authenticated top-level destinations.
 ///
 /// ADR-0034: Home, Explore, Plans, Notifications and Messages (each behind
@@ -297,7 +304,8 @@ class MainShell extends StatelessWidget {
     if (location.startsWith(AppRouter.rankingsPath)) return _Tab.rankings;
     // The shell pages belong to the rail's More item. (Premium is a dialog on
     // the root navigator: the page under it keeps its own tab.)
-    if (location == AppRouter.creatorStudioPath) {
+    if (location == AppRouter.creatorStudioPath ||
+        location.startsWith(AppRouter.moderationPath)) {
       return _Tab.more;
     }
     if (location.startsWith('/profile') || location.startsWith('/u/')) {
@@ -677,9 +685,7 @@ class MainShell extends StatelessWidget {
           // The thread lends the peer's boxes to the side column; keep it
           // beside the Messages list where the window fits both.
           sideBesideMaster: messagesMaster != null,
-          // Plans and its forms fill the side column's room themselves: the
-          // area and the next plans, the card of the plan being written.
-          widePage: _planPagesWithASide.hasMatch(sidePaneLocation),
+          widePage: _fillsSideColumn(sidePaneLocation),
           masterPane: masterDetail
               // The desktop mock: the categories beside the open one (Your
               // account when none is chosen) or its leaf page.

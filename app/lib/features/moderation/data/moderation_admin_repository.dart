@@ -125,6 +125,7 @@ class ModerationAdminRepository {
     required int durationDays,
     required String ruleCode,
     required String note,
+    required String message,
     required String idempotencyKey,
   }) async {
     final r = await _call(
@@ -135,6 +136,7 @@ class ModerationAdminRepository {
           durationDays: durationDays,
           ruleCode: ruleCode,
           note: note,
+          messageToAuthor: message,
           idempotencyKey: idempotencyKey,
         ),
       ),

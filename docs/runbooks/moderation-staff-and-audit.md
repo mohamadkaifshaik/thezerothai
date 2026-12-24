@@ -135,6 +135,9 @@ Two texts, never mixed: `note` is the moderators' own (audit log and staff view)
 what the account reads with the decision (`Enforcement.message`). Neither is ever filled from the other, and the message
 is not written to the audit log.
 
+A case whose account was warned or restricted under it is closed with `ACCOUNT_ENFORCED` (ACTIONED, reports `ENFORCED`),
+refused while no enforcement under it stands. `DISMISS` stays for "no rule broken".
+
 `GetCase` also says what was decided about the account before (`account_history`, at most 20, newest first): its
 enforcements and its other dismissed cases. Another moderator is not named there, only whether it was the caller.
 

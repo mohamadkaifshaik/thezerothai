@@ -383,7 +383,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 		if updater, ok := s.d.Cases.(interface {
 			UpdateReporterOutcome(context.Context, string, bool, time.Time) error
 		}); ok {
-			upheld := action == CaseActionTakedown
+			upheld := action.Upheld()
 			for _, rep := range d.Reports {
 				if rep.ReporterID != "" {
 					_ = updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now)
@@ -581,6 +581,8 @@ func caseActionFromProto(a moderationv1.CaseAction) CaseAction {
 		return CaseActionDismiss
 	case moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT:
 		return CaseActionTakedown
+	case moderationv1.CaseAction_CASE_ACTION_ACCOUNT_ENFORCED:
+		return CaseActionEnforced
 	}
 	return ""
 }
@@ -591,6 +593,8 @@ func caseActionToProto(a CaseAction) moderationv1.CaseAction {
 		return moderationv1.CaseAction_CASE_ACTION_DISMISS
 	case CaseActionTakedown:
 		return moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT
+	case CaseActionEnforced:
+		return moderationv1.CaseAction_CASE_ACTION_ACCOUNT_ENFORCED
 	}
 	return moderationv1.CaseAction_CASE_ACTION_UNSPECIFIED
 }

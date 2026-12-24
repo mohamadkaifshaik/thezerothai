@@ -23,7 +23,7 @@ import 'create_beacon_screen.dart'
     show platformPickPlanDate, platformPickPlanTime;
 import 'widgets/shared/area_label.dart';
 import 'widgets/form/discard_plan_dialog.dart';
-import 'widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'widgets/form/plan_form.dart';
 import 'widgets/form/plan_form_fields.dart';
 import 'widgets/form/plan_form_page.dart';
@@ -508,7 +508,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       choices: [
         // F28b: only the plan's audience and wider ones.
         if (_audienceOpen)
-          ({required row}) => PlanChoiceField<bool>(
+          ({required row}) => AppChoiceField<bool>(
             label: 'Who can see it',
             icon: Icons.visibility_outlined,
             values: community ? const [false, true] : const [true],
@@ -522,7 +522,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
             note: kPlanAudienceWidenNote,
           ),
         if (schedule)
-          ({required row}) => PlanChoiceField<pb.BeaconCost>(
+          ({required row}) => AppChoiceField<pb.BeaconCost>(
             label: 'Cost',
             icon: Icons.payments_outlined,
             values: kPlanCosts,

@@ -7,7 +7,7 @@ import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../location/domain/location_models.dart';
-import 'plan_choice_field.dart';
+import '../../../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
@@ -80,7 +80,7 @@ class PlanWhenField extends StatelessWidget {
       label: '$label, $value',
       onTap: onTap,
       excludeSemantics: true,
-      child: PlanFieldBox(label: label, value: value, icon: icon, onTap: onTap),
+      child: AppFieldButton(label: label, value: value, icon: icon, onTap: onTap),
     ),
   );
 }
@@ -256,7 +256,7 @@ class PlanAreaField extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.md, bottom: 6),
-          child: Text(kPlanAreaTitle, style: planFieldLabelStyle(theme)),
+          child: Text(kPlanAreaTitle, style: appFieldLabelStyle(theme)),
         ),
         body,
       ],

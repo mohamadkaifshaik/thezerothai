@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,15 +6,15 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
-import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_menu_pill.dart';
 import '../../../../shared/widgets/primitives/feedback/app_loading_view.dart';
 import 'console_copy.dart';
 import 'console_cubits.dart';
 import 'console_widgets.dart';
 
-/// The case queue: state tabs, type and severity filters, the server's order
-/// (priority, then oldest), and "Load more" for the next page.
+/// The case queue: which cases, narrowed by severity and type, in the
+/// server's order (priority, then oldest), and "Load more" for the next page.
+/// Up, Down and Enter move through the cases.
 class CaseQueuePane extends StatelessWidget {
   const CaseQueuePane({
     super.key,
@@ -35,51 +36,81 @@ class CaseQueuePane extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppFilterPillRow(
-              label: 'Case state',
-              pills: [
-                for (final s in kCaseStates)
-                  AppFilterPill(
-                    key: ValueKey('case-state-${s.value}'),
-                    label: caseStateLabel(s),
-                    selected: f.state == s,
-                    onPressed: () => cubit.load(f.copyWith(state: s)),
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  _FilterMenu<pb.ReportTargetType>(
-                    key: const ValueKey('case-filter-type'),
-                    label: 'Type',
-                    value: f.targetType,
-                    values: kCaseTargetTypes,
-                    labelOf: targetTypeLabel,
-                    onChanged: (t) =>
-                        cubit.load(f.copyWith(targetType: () => t)),
-                  ),
-                  _FilterMenu<pb.CaseSeverity>(
-                    key: const ValueKey('case-filter-severity'),
-                    label: 'Severity',
-                    value: f.severity,
-                    values: kCaseSeverities,
-                    labelOf: severityLabel,
-                    onChanged: (s) => cubit.load(f.copyWith(severity: () => s)),
-                  ),
-                ],
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: 'Filters',
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Row(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    AppMenuPill<pb.CaseState>(
+                      key: const ValueKey('case-filter-state'),
+                      label: caseStateLabel(f.state),
+                      spoken: 'Cases: ${caseStateLabel(f.state)}',
+                      selected: true,
+                      items: (_) => [
+                        for (final s in kCaseStates)
+                          PopupMenuItem(
+                            value: s,
+                            child: Text(caseStateLabel(s)),
+                          ),
+                      ],
+                      onSelected: (s) => cubit.load(f.copyWith(state: s)),
+                    ),
+                    _narrow<pb.CaseSeverity>(
+                      key: 'case-filter-severity',
+                      label: 'Severity',
+                      value: f.severity,
+                      values: kCaseSeverities,
+                      labelOf: severityLabel,
+                      onChanged: (s) =>
+                          cubit.load(f.copyWith(severity: () => s)),
+                    ),
+                    _narrow<pb.ReportTargetType>(
+                      key: 'case-filter-type',
+                      label: 'Type',
+                      value: f.targetType,
+                      values: kCaseTargetTypes,
+                      labelOf: targetTypeLabel,
+                      onChanged: (t) =>
+                          cubit.load(f.copyWith(targetType: () => t)),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 6),
+            Divider(height: 1, color: context.appColors.hairline),
             Expanded(child: _list(context, cubit, state)),
           ],
         );
       },
     );
   }
+
+  /// A filter that starts at "any": its name until one is picked.
+  Widget _narrow<T extends Object>({
+    required String key,
+    required String label,
+    required T? value,
+    required List<T> values,
+    required String Function(T) labelOf,
+    required ValueChanged<T?> onChanged,
+  }) => AppMenuPill<(T?,)>(
+    key: ValueKey(key),
+    label: value == null ? label : labelOf(value),
+    spoken: '$label: ${value == null ? 'any' : labelOf(value)}',
+    selected: value != null,
+    items: (_) => [
+      const PopupMenuItem(value: (null,), child: Text('Any')),
+      for (final option in values)
+        PopupMenuItem(value: (option,), child: Text(labelOf(option))),
+    ],
+    onSelected: (picked) => onChanged(picked.$1),
+  );
 
   Widget _list(BuildContext context, CaseQueueCubit cubit, CaseQueueState s) {
     if (s.loading) return const AppLoadingView(label: 'Loading cases');
@@ -94,76 +125,43 @@ class CaseQueuePane extends StatelessWidget {
     }
     return RefreshIndicator(
       onRefresh: cubit.load,
-      child: ListView.builder(
-        itemCount: s.items.length + 1,
-        itemBuilder: (context, i) {
-          if (i == s.items.length) {
-            return ConsoleListFooter(
-              hasMore: s.hasMore,
-              loadingMore: s.loadingMore,
-              error: s.error,
-              onMore: cubit.loadMore,
-            );
-          }
-          final c = s.items[i];
-          return CaseTile(
-            key: ValueKey('case-${c.caseId}'),
-            moderationCase: c,
-            selected: c.caseId == selectedCaseId,
-            now: now(),
-            onTap: () => onOpen(c),
-          );
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowDown): NextFocusIntent(),
+          SingleActivator(LogicalKeyboardKey.arrowUp): PreviousFocusIntent(),
         },
-      ),
-    );
-  }
-}
-
-/// A filter as a menu chip: "Type: Any" until one is picked.
-class _FilterMenu<T> extends StatelessWidget {
-  const _FilterMenu({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.values,
-    required this.labelOf,
-    required this.onChanged,
-  });
-
-  final String label;
-  final T? value;
-  final List<T> values;
-  final String Function(T) labelOf;
-  final ValueChanged<T?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = value;
-    return MenuAnchor(
-      menuChildren: [
-        MenuItemButton(
-          onPressed: () => onChanged(null),
-          child: const Text('Any'),
-        ),
-        for (final option in values)
-          MenuItemButton(
-            onPressed: () => onChanged(option),
-            child: Text(labelOf(option)),
+        child: ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
           ),
-      ],
-      builder: (context, controller, _) => InputChip(
-        label: Text('$label: ${v == null ? 'Any' : labelOf(v)}'),
-        selected: v != null,
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        deleteIcon: v == null ? null : const Icon(Icons.close, size: 18),
-        onDeleted: v == null ? null : () => onChanged(null),
+          itemCount: s.items.length + 1,
+          itemBuilder: (context, i) {
+            if (i == s.items.length) {
+              return ConsoleListFooter(
+                hasMore: s.hasMore,
+                loadingMore: s.loadingMore,
+                error: s.error,
+                onMore: cubit.loadMore,
+              );
+            }
+            final c = s.items[i];
+            return CaseTile(
+              key: ValueKey('case-${c.caseId}'),
+              moderationCase: c,
+              selected: c.caseId == selectedCaseId,
+              now: now(),
+              onTap: () => onOpen(c),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-/// One queue row: severity, type, reasons, reporters and age.
+/// One queue row: what it is about, what was reported and by how many, its
+/// severity and its age.
 class CaseTile extends StatelessWidget {
   const CaseTile({
     super.key,
@@ -181,50 +179,62 @@ class CaseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.appColors;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final c = moderationCase;
-    final reasons = [...c.reasons]..sort((a, b) => b.count.compareTo(a.count));
-    final reasonText = reasons
-        .take(3)
-        .map((r) => '${reasonShortLabel(r.reason)} ${r.count}')
-        .join(' · ');
-    final last = c.hasLastReportedAt()
-        ? formatRelativeTime(c.lastReportedAt.toDateTime(), now)
-        : '';
-    return ListTile(
+    final title = caseTitle(c);
+    final line = '${targetTypeLabel(c.targetType)}, ${caseReports(c)}';
+    final age = caseAge(c, now);
+    return Semantics(
+      button: true,
       selected: selected,
-      selectedTileColor: context.appColors.selectedRow,
+      label: [
+        title,
+        line,
+        '${severityLabel(c.severity)} severity',
+        if (age.isNotEmpty) age,
+      ].join(', '),
+      excludeSemantics: true,
       onTap: onTap,
-      minVerticalPadding: AppSpacing.sm,
-      title: Row(
-        children: [
-          SeverityBadge(severity: c.severity),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              targetTypeLabel(c.targetType),
-              style: theme.textTheme.titleSmall,
+      child: Material(
+        color: selected ? colors.selectedRow : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 12,
+            ),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.hairline)),
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleSmall),
+                      Text(line, style: muted),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    SeverityBadge(severity: c.severity),
+                    if (age.isNotEmpty) Text(age, style: muted),
+                  ],
+                ),
+              ],
             ),
           ),
-          if (c.preservationHold)
-            const Padding(
-              padding: EdgeInsetsDirectional.only(start: AppSpacing.xs),
-              child: Icon(Icons.lock_clock_outlined, size: AppIconSize.md),
-            ),
-          if (c.linkFlags.isNotEmpty)
-            const Padding(
-              padding: EdgeInsetsDirectional.only(start: AppSpacing.xs),
-              child: Icon(Icons.link_off, size: AppIconSize.md),
-            ),
-        ],
+        ),
       ),
-      subtitle: Text(
-        [
-          if (reasonText.isNotEmpty) reasonText,
-          '${c.reporterCount} reporter${c.reporterCount == 1 ? '' : 's'}',
-          if (last.isNotEmpty) last,
-        ].join('\n'),
-      ),
-      isThreeLine: reasonText.isNotEmpty,
     );
   }
 }

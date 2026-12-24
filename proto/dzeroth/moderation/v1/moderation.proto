@@ -269,6 +269,9 @@ enum CaseAction {
   CASE_ACTION_DISMISS = 1;
   // Take the content down (POST only for now): reports resolved TAKEDOWN.
   CASE_ACTION_TAKEDOWN_CONTENT = 2;
+  // The account was acted on instead: every open report is resolved ENFORCED. Refused (MODERATION_CONFLICT, state) while
+  // no enforcement was issued under this case, or every one was lifted.
+  CASE_ACTION_ACCOUNT_ENFORCED = 3;
 }
 
 // The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.

@@ -27,7 +27,7 @@ import 'bloc/create_beacon_cubit.dart';
 import 'widgets/shared/area_label.dart';
 import 'widgets/form/discard_plan_dialog.dart';
 import 'widgets/form/plan_form_fields.dart';
-import 'widgets/form/plan_choice_field.dart';
+import '../../../shared/widgets/primitives/inputs/app_choice_field.dart';
 import 'widgets/form/plan_form.dart';
 import 'widgets/form/plan_form_page.dart';
 
@@ -513,7 +513,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       onSpots: (n) => _update(() => _openSpots = n),
       host: _draft.value?.organiser,
       choices: [
-        ({required row}) => PlanChoiceField<BeaconsAudience>(
+        ({required row}) => AppChoiceField<BeaconsAudience>(
           label: 'Who can see it',
           icon: Icons.visibility_outlined,
           values: _audiences,
@@ -523,7 +523,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           onSelected: (a) => _update(() => _audience = a),
           row: row,
         ),
-        ({required row}) => PlanChoiceField<pb.BeaconCost>(
+        ({required row}) => AppChoiceField<pb.BeaconCost>(
           label: 'Cost',
           icon: Icons.payments_outlined,
           values: kPlanCosts,
@@ -533,7 +533,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           onSelected: (c) => _update(() => _cost = c),
           row: row,
         ),
-        ({required row}) => PlanChoiceField<pb.ChatPreference>(
+        ({required row}) => AppChoiceField<pb.ChatPreference>(
           label: 'Chat',
           icon: Icons.chat_bubble_outline,
           values: const [

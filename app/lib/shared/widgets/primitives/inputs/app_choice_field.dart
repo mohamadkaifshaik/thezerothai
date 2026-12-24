@@ -1,18 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../overlays/app_sheet.dart';
+import '../overlays/sheet_option_row.dart';
 
-/// One of a few answers on the plan forms (who can see it, the cost, the
-/// length): the answer on a row of a group on a phone ([row]), in a field
-/// under its label elsewhere. A tap opens the answers; with a single one
+/// One of a few answers on a form (who can see a plan, the rule a decision
+/// cites): the answer in a field under its label, or on a row of a group on a
+/// phone ([row]). A tap opens the answers; with a single one
 /// there is nothing to open and no chevron.
-class PlanChoiceField<T extends Object> extends StatelessWidget {
-  const PlanChoiceField({
+class AppChoiceField<T extends Object> extends StatelessWidget {
+  const AppChoiceField({
     super.key,
     required this.label,
-    required this.icon,
+    this.icon,
     required this.values,
     required this.selected,
     required this.text,
@@ -24,8 +24,8 @@ class PlanChoiceField<T extends Object> extends StatelessWidget {
 
   final String label;
 
-  /// Leads the phone's row.
-  final IconData icon;
+  /// Leads the [row].
+  final IconData? icon;
   final List<T> values;
   final T selected;
   final String Function(T) text;
@@ -77,8 +77,10 @@ class PlanChoiceField<T extends Object> extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(icon, size: AppIconSize.md, color: muted),
-                      const SizedBox(width: AppSpacing.smd),
+                      if (icon case final icon?) ...[
+                        Icon(icon, size: AppIconSize.md, color: muted),
+                        const SizedBox(width: AppSpacing.smd),
+                      ],
                       Expanded(
                         // At large text the answer goes under the label.
                         child: Wrap(
@@ -110,7 +112,7 @@ class PlanChoiceField<T extends Object> extends StatelessWidget {
                 ),
               ),
             )
-          : PlanFieldBox(
+          : AppFieldButton(
               label: label,
               value: text(selected),
               onTap: onTap,
@@ -192,8 +194,8 @@ Future<T?> chooseAnswer<T extends Object>(
 
 /// A field that is a button: [label] over an outlined box with its [value].
 /// Its semantics are the caller's.
-class PlanFieldBox extends StatelessWidget {
-  const PlanFieldBox({
+class AppFieldButton extends StatelessWidget {
+  const AppFieldButton({
     super.key,
     required this.label,
     required this.value,
@@ -217,7 +219,7 @@ class PlanFieldBox extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: planFieldLabelStyle(theme)),
+        Text(label, style: appFieldLabelStyle(theme)),
         const SizedBox(height: 6),
         Material(
           color: theme.brightness == Brightness.light
@@ -261,6 +263,6 @@ class PlanFieldBox extends StatelessWidget {
   }
 }
 
-/// The label over a field of the plan forms.
-TextStyle? planFieldLabelStyle(ThemeData theme) =>
+/// The label over a field of a form.
+TextStyle? appFieldLabelStyle(ThemeData theme) =>
     theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);

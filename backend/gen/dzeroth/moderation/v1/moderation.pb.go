@@ -396,6 +396,9 @@ const (
 	CaseAction_CASE_ACTION_DISMISS CaseAction = 1
 	// Take the content down (POST only for now): reports resolved TAKEDOWN.
 	CaseAction_CASE_ACTION_TAKEDOWN_CONTENT CaseAction = 2
+	// The account was acted on instead: every open report is resolved ENFORCED. Refused (MODERATION_CONFLICT, state) while
+	// no enforcement was issued under this case, or every one was lifted.
+	CaseAction_CASE_ACTION_ACCOUNT_ENFORCED CaseAction = 3
 )
 
 // Enum value maps for CaseAction.
@@ -404,11 +407,13 @@ var (
 		0: "CASE_ACTION_UNSPECIFIED",
 		1: "CASE_ACTION_DISMISS",
 		2: "CASE_ACTION_TAKEDOWN_CONTENT",
+		3: "CASE_ACTION_ACCOUNT_ENFORCED",
 	}
 	CaseAction_value = map[string]int32{
 		"CASE_ACTION_UNSPECIFIED":      0,
 		"CASE_ACTION_DISMISS":          1,
 		"CASE_ACTION_TAKEDOWN_CONTENT": 2,
+		"CASE_ACTION_ACCOUNT_ENFORCED": 3,
 	}
 )
 
@@ -3552,12 +3557,13 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x19CASE_SEVERITY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CASE_SEVERITY_NORMAL\x10\x01\x12\x16\n" +
 	"\x12CASE_SEVERITY_HIGH\x10\x02\x12\x18\n" +
-	"\x14CASE_SEVERITY_URGENT\x10\x03*d\n" +
+	"\x14CASE_SEVERITY_URGENT\x10\x03*\x86\x01\n" +
 	"\n" +
 	"CaseAction\x12\x1b\n" +
 	"\x17CASE_ACTION_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CASE_ACTION_DISMISS\x10\x01\x12 \n" +
-	"\x1cCASE_ACTION_TAKEDOWN_CONTENT\x10\x02*\x80\x01\n" +
+	"\x1cCASE_ACTION_TAKEDOWN_CONTENT\x10\x02\x12 \n" +
+	"\x1cCASE_ACTION_ACCOUNT_ENFORCED\x10\x03*\x80\x01\n" +
 	"\vReporterAge\x12\x1c\n" +
 	"\x18REPORTER_AGE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18REPORTER_AGE_UNDER_1_DAY\x10\x01\x12\x1d\n" +
