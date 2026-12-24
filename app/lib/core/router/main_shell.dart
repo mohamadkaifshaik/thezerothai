@@ -735,9 +735,15 @@ class MainShell extends StatelessWidget {
                     maintainState: true,
                     child: const FollowRequestsSideCard(),
                   ),
-                // "Your next plans", on Home and under the requests on
-                // Notifications.
-                if (_showsNextPlans(sidePaneLocation) &&
+                // "Your next plans", on Home, under the requests on
+                // Notifications and beside the viewer's own profile.
+                if ((_showsNextPlans(sidePaneLocation) ||
+                        (_isProfileHomeLocation(sidePaneLocation) &&
+                            _isOwnProfileLocation(
+                              sidePaneLocation,
+                              ownHandle,
+                              ownIdentity.userId,
+                            ))) &&
                     isFeatureEnabled(context, kFeatureBeacons))
                   if (context.read<PlansSession?>() case final session?)
                     NextPlansCard(session: session),
@@ -755,25 +761,26 @@ class MainShell extends StatelessWidget {
                 // "Talked about today": the top 5 trends; draws nothing unless
                 // `search` + `trends` are on and the shared list has rows.
                 // Not beside Explore and its See all pages: they list the
-                // trends themselves. Not beside a post either.
+                // trends themselves. Not beside a post or a profile either.
                 if (exploreEntry &&
                     !postPage &&
+                    !_isProfileHomeLocation(sidePaneLocation) &&
                     !sidePaneLocation.startsWith(AppRouter.explorePath))
                   WhatsHappeningCard(
                     rows: tabletLayout
                         ? kWhatsHappeningTabletRows
                         : kWhatsHappeningRows,
                   ),
-                // The profile's latest images (the desktop Profile mock's Media
-                // grid): the page lends the strip over its own Media tab feed,
-                // through a slot. Only on a profile, with `posts` and
-                // `profile_tabs` on.
+                // The next plan of someone else, then the profile's latest
+                // images: the page lends both over its own state, through a
+                // slot. Only on a profile, with `posts` on.
                 if (isFeatureEnabled(context, kFeaturePosts) &&
-                    isFeatureEnabled(context, kFeatureProfileTabs) &&
                     _isProfileHomeLocation(sidePaneLocation))
                   ContextPaneSlot(
                     location: sidePaneLocation,
-                    placeholder: const ProfileMediaStripPlaceholder(),
+                    placeholder: isFeatureEnabled(context, kFeatureProfileTabs)
+                        ? const ProfileMediaStripPlaceholder()
+                        : const SizedBox.shrink(),
                   ),
                 if (sidePaneLocation == AppRouter.rankingsPath)
                   const ContextPaneSlot(location: AppRouter.rankingsPath),
@@ -869,7 +876,9 @@ String? _shellTopLocation(BuildContext context) {
 /// The pages that share a wide tablet with the side column. The others keep
 /// the whole width.
 bool _tabletSideColumn(String location) =>
-    _showsNextPlans(location) || _isPostPage(location);
+    _showsNextPlans(location) ||
+    _isPostPage(location) ||
+    _isProfileHomeLocation(location);
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>

@@ -33,6 +33,7 @@ import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -160,6 +161,13 @@ class ProfileTabletRig {
 
   /// Plans each person has hosted (asked for with `beacons` on).
   int plansHosted = 0;
+
+  /// The plans a profile lists, to come and over (`hosted:<uid>[:past]`).
+  List<beacons.BeaconView> plans = const [];
+  List<beacons.BeaconView> pastPlans = const [];
+
+  /// Non-null: reading plans fails with it.
+  AppException? plansError;
   final timeline = MockTimelineRepository();
   final posts = MockPostsRepository();
   final search = FakeSearchRepository()
@@ -298,9 +306,18 @@ class ProfileTabletRig {
         );
       });
     }
-    when(() => beaconsRepository.listHosted(any())).thenAnswer(
-      (_) async => HostedPlans(views: const [], hosted: plansHosted),
-    );
+    when(
+      () => beaconsRepository.listHosted(any(), past: any(named: 'past')),
+    ).thenAnswer((invocation) async {
+      final past = invocation.namedArguments[#past] as bool;
+      final uid = invocation.positionalArguments.first;
+      calls.add('hosted:$uid${past ? ':past' : ''}');
+      final error = plansError;
+      if (error != null) throw error;
+      return past
+          ? HostedPlans(views: pastPlans)
+          : HostedPlans(views: plans, hosted: plansHosted);
+    });
     when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());
     when(() => timeline.rateLimitedFor()).thenReturn(null);
     when(() => timeline.sinceRefresh(any())).thenReturn(null);
@@ -437,6 +454,11 @@ class ProfileTabletRig {
               path: '/profile/:handle',
               builder: (context, state) =>
                   ProfileScreen(handle: state.pathParameters['handle']!),
+            ),
+            GoRoute(
+              path: '/plans/:id',
+              builder: (context, state) =>
+                  stub('Plan ${state.pathParameters['id']}'),
             ),
             GoRoute(
               path: '/u/:userId',

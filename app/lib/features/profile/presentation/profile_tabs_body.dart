@@ -7,6 +7,9 @@ const _postsTabId = 'posts';
 /// The id of the Media tab, whose feed band B's media strip shows (T8c).
 const _mediaTabId = 'media';
 
+/// The id of the Plans tab, the one that is not a feed of posts.
+const _plansTabId = 'plans';
+
 /// One tab of the profile: everything the scroll scaffold needs to show it.
 /// The tab list is data, so another tab is one more entry in
 /// [_profileTabSpecs], with no change to the scroll structure (added
@@ -25,13 +28,26 @@ class _ProfileTabSpec {
     this.fillViewport = false,
   });
 
+  const _ProfileTabSpec.plans()
+    : id = _plansTabId,
+      label = 'Plans',
+      feedFor = null,
+      emptyTitle = null,
+      emptySubtitle = null,
+      ownPosts = false,
+      showsPinned = false,
+      requiresProfileTabs = false,
+      fillViewport = false;
+
   /// Stable id: keys the tab's cubit, its scroll offset and its widgets.
   final String id;
   final String label;
 
-  /// The cached feed this tab shows for a profile's user id.
-  final FeedKey Function(String userId) feedFor;
-  final String Function({required bool own, required String handle}) emptyTitle;
+  /// The cached feed this tab shows for a profile's user id; null for Plans,
+  /// which shows none.
+  final FeedKey Function(String userId)? feedFor;
+  final String Function({required bool own, required String handle})?
+  emptyTitle;
 
   /// One line of guidance under [emptyTitle]; null for none.
   final String Function({required bool own, required String handle})?
@@ -56,9 +72,12 @@ class _ProfileTabSpec {
 }
 
 /// The tabs for the enabled sub-features, in display order: Posts,
-/// Reposts and Media (`profile_tabs`),
+/// Plans (`beacons`), Reposts and Media (`profile_tabs`),
 /// then Articles (the base `posts` capability).
-List<_ProfileTabSpec> _profileTabSpecs({required bool showProfileTabs}) => [
+List<_ProfileTabSpec> _profileTabSpecs({
+  required bool showProfileTabs,
+  required bool showPlans,
+}) => [
   _ProfileTabSpec(
     id: _postsTabId,
     label: 'Posts',
@@ -68,6 +87,7 @@ List<_ProfileTabSpec> _profileTabSpecs({required bool showProfileTabs}) => [
     ownPosts: true,
     showsPinned: true,
   ),
+  if (showPlans) const _ProfileTabSpec.plans(),
   if (showProfileTabs) ...[
     _ProfileTabSpec(
       id: 'reposts',
@@ -109,8 +129,8 @@ List<_ProfileTabSpec> _profileTabSpecs({required bool showProfileTabs}) => [
   ),
 ];
 
-/// Header + Posts, Reposts, Media and Articles. Reposts and Media require
-/// `profile_tabs`. Each tab is its own cached
+/// Header + Posts, Plans, Reposts, Media and Articles. Plans needs `beacons`,
+/// Reposts and Media `profile_tabs`. Each tab of posts is its own cached
 /// feed (`FeedKey.user(uid, tab: ...)`) with its own cursor and tokens, so a
 /// token never travels to another tab. When the
 /// viewer blocks the author the feed is not even requested: a banner offers
@@ -152,8 +172,40 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   /// tab's feed together, so neither is left stale by the other.
   Future<void> _refreshAll(TimelineCubit feed) async {
     final profile = context.read<ProfileCubit>();
-    await Future.wait([profile.refresh(), feed.refresh()]);
+    await Future.wait([
+      profile.refresh(),
+      if (_tabId == _plansTabId) ?_past?.load() else feed.refresh(),
+    ]);
   }
+
+  /// The plans that are over, read when the Plans tab is first opened; the
+  /// ones to come arrive with the profile.
+  PastPlansCubit? _past;
+
+  PastPlansCubit _pastFor(BuildContext context, identity.Profile profile) =>
+      _past ??= PastPlansCubit(
+        context.read<BeaconsRepository>(),
+        profile.userId,
+      )..load();
+
+  void _reloadPlans() {
+    if (!mounted) return;
+    unawaited(_profileCubit.loadHosted());
+    unawaited(_past?.load());
+  }
+
+  /// Opens a page of plans and reads them again: they may have changed.
+  Future<void> _openPlans(String path) async {
+    await context.push(path);
+    _reloadPlans();
+  }
+
+  void _openPlan(beacons.BeaconView view) =>
+      unawaited(_openPlans(AppRouter.planPath(view.beacon.beaconId)));
+
+  /// The next plan of someone else, for above their posts or beside them.
+  static beacons.BeaconView? _hostingNext(ProfileState state) =>
+      state.isOwnProfile ? null : state.hosted?.views.firstOrNull;
 
   /// The selected tab, by [_ProfileTabSpec.id] and not by position: the tab
   /// list changes length with the flags, and a missing id falls back to the
@@ -202,8 +254,29 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _profileCubit = context.read<ProfileCubit>();
-    _paneLease.attach(context, widget.location, _mediaStrip);
+    _paneLease.attach(context, widget.location, _pane);
   }
+
+  /// What the side column shows of the profile: their next plan, then their
+  /// photos.
+  Widget _pane(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      BlocBuilder<ProfileCubit, ProfileState>(
+        bloc: _profileCubit,
+        builder: (context, state) => switch (_hostingNext(state)) {
+          final view? when mounted => HostingNextCard(
+            view: view,
+            onOpen: () => _openPlan(view),
+            onJoined: _reloadPlans,
+          ),
+          _ => const SizedBox.shrink(),
+        },
+      ),
+      _mediaStrip(context),
+    ],
+  );
 
   /// The strip, or nothing when it cannot show: Reposts and Media off or
   /// refused, the posts hidden behind the blocked banner, or (another
@@ -249,7 +322,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
   Widget _strip(identity.Profile profile) {
     final media = _cubitFor(
       context,
-      _profileTabSpecs(showProfileTabs: true)
+      _profileTabSpecs(showProfileTabs: true, showPlans: false)
           .firstWhere((spec) => spec.id == _mediaTabId),
       userId: profile.userId,
       viewerUserId: context.read<OnboardingBloc>().state.myUserId,
@@ -298,6 +371,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     unawaited(_pinnedSub?.cancel());
     unawaited(_pinned?.close());
     unawaited(_postPin?.close());
+    unawaited(_past?.close());
     super.dispose();
   }
 
@@ -356,7 +430,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
       spec.id,
       () =>
           TimelineCubit(
-              feed: spec.feedFor(userId),
+              feed: spec.feedFor!(userId),
               timeline: context.read<TimelineRepository>(),
               posts: context.read<PostsRepository>(),
               viewerUserId: viewerUserId,
@@ -383,12 +457,19 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     final state = widget.state;
     final profile = state.profile!;
     final viewerUserId = context.read<OnboardingBloc>().state.myUserId;
-    final header = _header(context, state, nameKey: widget.nameKey);
     final blocked = state.relationship?.blocking ?? false;
+    final showPlans = !blocked && isFeatureEnabled(context, kFeatureBeacons);
+    final header = _header(
+      context,
+      state,
+      nameKey: widget.nameKey,
+      onPlansHosted: showPlans ? () => _selectTab(_plansTabId) : null,
+    );
     final specs = _profileTabSpecs(
       showProfileTabs:
           isFeatureEnabled(context, kFeatureProfileTabs) &&
           !_profileTabsRefused,
+      showPlans: showPlans,
     );
     final tab = math.max(0, specs.indexWhere((s) => s.id == _tabId));
     final spec = specs[tab];
@@ -404,7 +485,8 @@ class _ProfilePostsState extends State<_ProfilePosts> {
       outer: widget.outer,
       header: header,
       onChanged: _selectTab,
-      hasOpened: _cubits.containsKey,
+      hasOpened: (id) =>
+          id == _plansTabId ? _past != null : _cubits.containsKey(id),
       bodyBuilder: bodyBuilder,
       onRefresh: onRefresh,
     );
@@ -432,9 +514,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
       );
     }
 
+    // On Plans the Posts feed still says whether the account is protected.
     final cubit = _cubitFor(
       context,
-      spec,
+      spec.feedFor == null ? specs.first : spec,
       userId: profile.userId,
       viewerUserId: viewerUserId,
     );
@@ -459,6 +542,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
         child: pager(
           onRefresh: () => _refreshAll(cubit),
           bodyBuilder: (context, page) {
+            if (page.feedFor == null) return _plansPage(context, state);
             final pageCubit = _cubitFor(
               context,
               page,
@@ -511,6 +595,16 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                     endLabel: FeedEndMarker.profileEnd,
                     viewerUserId: viewerUserId,
                     headerSlivers: [
+                      if (page.id == _postsTabId &&
+                          !shellSideColumnBeside(context))
+                        if (_hostingNext(state) case final view?)
+                          SliverToBoxAdapter(
+                            child: HostingNext(
+                              view: view,
+                              onOpen: () => _openPlan(view),
+                              onJoined: _reloadPlans,
+                            ),
+                          ),
                       if (page.showsPinned)
                         SliverToBoxAdapter(
                           child: PinnedPostSection(
@@ -521,7 +615,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                           ),
                         ),
                     ],
-                    emptyTitle: page.emptyTitle(
+                    emptyTitle: page.emptyTitle!(
                       own: state.isOwnProfile,
                       handle: profile.handle,
                     ),
@@ -587,6 +681,41 @@ class _ProfilePostsState extends State<_ProfilePosts> {
           ),
         );
       },
+    );
+  }
+
+  Widget _plansPage(BuildContext context, ProfileState state) {
+    final profile = state.profile!;
+    final past = _pastFor(context, profile);
+    return CustomScrollView(
+      key: PageStorageKey<String>('profile-${profile.userId}-$_plansTabId'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverOverlapInjector(
+          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) => SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: ShellGeometry.readableInset(
+                context,
+                constraints.crossAxisExtent,
+              ),
+            ),
+            sliver: ProfilePlansSliver(
+              upcoming: state.hosted?.views,
+              upcomingError: state.hostedError,
+              past: past,
+              own: state.isOwnProfile,
+              handle: profile.handle,
+              onRetry: _reloadPlans,
+              onOpen: _openPlan,
+              onNewPlan: () => unawaited(_openPlans(AppRouter.planNewPath)),
+            ),
+          ),
+        ),
+        const ShellBottomInsetSliver(),
+      ],
     );
   }
 

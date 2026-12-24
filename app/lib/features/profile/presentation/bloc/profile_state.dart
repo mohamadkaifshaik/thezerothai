@@ -43,6 +43,8 @@ abstract class ProfileState with _$ProfileState {
     // The public plans they host, read after the profile. Null until then,
     // when that fails, or with plans off.
     HostedPlans? hosted,
+    // Why the last read of [hosted] failed; only the Plans tab says so.
+    AppException? hostedError,
     // The profile on screen is the saved copy from an earlier visit (the
     // network failed): shown with [ProfileNotice.showingSaved].
     @Default(false) bool stale,

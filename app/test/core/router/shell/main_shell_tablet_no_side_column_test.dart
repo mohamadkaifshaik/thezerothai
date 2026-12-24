@@ -205,8 +205,6 @@ void main() {
       '/search',
       '/follow-requests',
       '/profile/alice/followers',
-      '/profile/alice',
-      '/u/u1',
       '/messages',
       '/plans',
       '/plans/b1',

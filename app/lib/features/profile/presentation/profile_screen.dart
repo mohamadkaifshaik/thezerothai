@@ -23,6 +23,9 @@ import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../beacons/data/beacons_repository.dart';
+import '../../beacons/presentation/bloc/past_plans_cubit.dart';
+import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
+import 'widgets/profile_plans.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../domain/profile_scene.dart';
 import '../../../shared/format/error_message_mapper.dart';
@@ -540,8 +543,14 @@ Widget _header(
   BuildContext context,
   ProfileState state, {
   required Key nameKey,
+  VoidCallback? onPlansHosted,
 }) {
-  final header = _profileHeader(context, state, nameKey: nameKey);
+  final header = _profileHeader(
+    context,
+    state,
+    nameKey: nameKey,
+    onPlansHosted: onPlansHosted,
+  );
   final notice = state.notice;
   final error = state.error;
   if (notice == null || error == null) return header;
@@ -580,6 +589,7 @@ ProfileHeader _profileHeader(
   BuildContext context,
   ProfileState state, {
   required Key nameKey,
+  required VoidCallback? onPlansHosted,
 }) {
   return ProfileHeader(
     profile: state.profile!,
@@ -588,6 +598,7 @@ ProfileHeader _profileHeader(
     relationship: state.relationship,
     followedBy: state.followedBy,
     plansHosted: state.hosted?.hosted,
+    onPlansHosted: onPlansHosted,
     nameKey: nameKey,
     // From the top of the screen, under the status bar and the clear bar.
     topInset: _ProfileChrome.of(context).topInset,
