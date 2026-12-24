@@ -12,9 +12,25 @@ const state = {
   coverMedia: null,  // {mediaId, filename}
   postClientId: newClientId(),
   articleClientId: newClientId(),
+  postClientIdAttempted: false,
+  articleClientIdAttempted: false,
   postInFlight: false,
   articleInFlight: false,
 };
+
+function rotatePostClientIdIfAttempted() {
+  if (state.postClientIdAttempted) {
+    state.postClientId = newClientId();
+    state.postClientIdAttempted = false;
+  }
+}
+
+function rotateArticleClientIdIfAttempted() {
+  if (state.articleClientIdAttempted) {
+    state.articleClientId = newClientId();
+    state.articleClientIdAttempted = false;
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,7 +54,11 @@ async function api(path, opts = {}) {
   const text = await res.text();
   let json = {};
   try { json = JSON.parse(text); } catch { json = { error: text }; }
-  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(json.error || `HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
   return json;
 }
 
@@ -504,6 +524,7 @@ function renderAttachedMedia() {
     chip.innerHTML = `${esc(m.filename)} (<code>${esc(m.mediaId.slice(0, 8))}…</code>) <button type="button">&times;</button>`;
     chip.querySelector("button").addEventListener("click", () => {
       state.attachedMedia.splice(idx, 1);
+      rotatePostClientIdIfAttempted();
       renderAttachedMedia();
     });
     el.appendChild(chip);
@@ -524,6 +545,7 @@ $("btnUploadPostMedia").addEventListener("click", async () => {
       showToast(`Uploading ${file.name}...`);
       const res = await api("/api/media/upload", { method: "POST", body: fd });
       state.attachedMedia.push(res);
+      rotatePostClientIdIfAttempted();
       renderAttachedMedia();
       showToast(`Uploaded ${file.name} (READY)`);
     } catch (e) {
@@ -532,6 +554,11 @@ $("btnUploadPostMedia").addEventListener("click", async () => {
   }
   $("postMediaInput").value = "";
 });
+
+for (const id of ["postAccountSelect", "postCommunitySelect", "postTypeSelect", "postText", "pollChoices", "pollDuration", "parentPostId", "postScheduleAt"]) {
+  $(id).addEventListener("input", rotatePostClientIdIfAttempted);
+  $(id).addEventListener("change", rotatePostClientIdIfAttempted);
+}
 
 $("btnPublishPost").addEventListener("click", async () => {
   if (state.postInFlight) return;
@@ -542,6 +569,7 @@ $("btnPublishPost").addEventListener("click", async () => {
   const btn = $("btnPublishPost");
   const origLabel = btn.textContent;
   state.postInFlight = true;
+  state.postClientIdAttempted = true;
   btn.disabled = true;
   btn.textContent = "Publishing…";
   try {
@@ -562,8 +590,9 @@ $("btnPublishPost").addEventListener("click", async () => {
         mode: sched ? "auto_schedule" : "now",
       }),
     });
-    // Rotate clientId only after success so manual retries after a network failure reuse the same ID.
+    // Rotate clientId after success; unchanged retries after a network/5xx failure reuse the same ID.
     state.postClientId = newClientId();
+    state.postClientIdAttempted = false;
     $("postText").value = "";
     $("postCharCount").textContent = "(0 / 280)";
     state.attachedMedia = [];
@@ -571,6 +600,11 @@ $("btnPublishPost").addEventListener("click", async () => {
     await refreshState();
     showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
   } catch (e) {
+    // Non-network 4xx rejection: rotate clientId so an edited or corrected retry gets a fresh idempotency key.
+    if (e && e.httpStatus >= 400 && e.httpStatus < 500) {
+      state.postClientId = newClientId();
+      state.postClientIdAttempted = false;
+    }
     showToast(e.message, true);
   } finally {
     state.postInFlight = false;
@@ -592,6 +626,7 @@ $("btnUploadCover").addEventListener("click", async () => {
     showToast("Uploading cover image...");
     const res = await api("/api/media/upload", { method: "POST", body: fd });
     state.coverMedia = res;
+    rotateArticleClientIdIfAttempted();
     $("artCoverChip").innerHTML = `<span class="chip">${esc(res.filename)} (<code>${esc(res.mediaId.slice(0, 8))}…</code>)</span>`;
     showToast("Cover uploaded (READY)");
   } catch (e) {
@@ -612,12 +647,18 @@ $("artInlineImgInput").addEventListener("change", async (ev) => {
     const res = await api("/api/media/upload", { method: "POST", body: fd });
     const ta = $("artBody");
     ta.value += `\n\n![${file.name}](${res.mediaId})\n`;
+    rotateArticleClientIdIfAttempted();
     showToast("Inline image uploaded & inserted into Markdown");
   } catch (e) {
     showToast(e.message, true);
   }
   ev.target.value = "";
 });
+
+for (const id of ["artAccountSelect", "artTitle", "artBody", "artCaption", "artScheduleAt"]) {
+  $(id).addEventListener("input", rotateArticleClientIdIfAttempted);
+  $(id).addEventListener("change", rotateArticleClientIdIfAttempted);
+}
 
 $("btnPublishArticle").addEventListener("click", async () => {
   if (state.articleInFlight) return;
@@ -627,6 +668,7 @@ $("btnPublishArticle").addEventListener("click", async () => {
   const btn = $("btnPublishArticle");
   const origLabel = btn.textContent;
   state.articleInFlight = true;
+  state.articleClientIdAttempted = true;
   btn.disabled = true;
   btn.textContent = "Publishing…";
   try {
@@ -643,8 +685,9 @@ $("btnPublishArticle").addEventListener("click", async () => {
         scheduledAt: sched ? new Date(sched).toISOString() : "",
       }),
     });
-    // Rotate clientId only after success so manual retries after a network failure reuse the same ID.
+    // Rotate clientId after success; unchanged retries after a network/5xx failure reuse the same ID.
     state.articleClientId = newClientId();
+    state.articleClientIdAttempted = false;
     $("artTitle").value = "";
     $("artBody").value = "";
     $("artCaption").value = "";
@@ -653,6 +696,11 @@ $("btnPublishArticle").addEventListener("click", async () => {
     await refreshState();
     showToast(`Article ${res.status}: ${res.articleId || res.message}`);
   } catch (e) {
+    // Non-network 4xx rejection: rotate clientId so an edited or corrected retry gets a fresh idempotency key.
+    if (e && e.httpStatus >= 400 && e.httpStatus < 500) {
+      state.articleClientId = newClientId();
+      state.articleClientIdAttempted = false;
+    }
     showToast(e.message, true);
   } finally {
     state.articleInFlight = false;

@@ -537,3 +537,21 @@ func TestResolveMediaPathRejectsLeadingSlashOrBackslash(t *testing.T) {
 		}
 	}
 }
+
+func TestQuickComposerUIRotatesClientIDOnEditOrClientError(t *testing.T) {
+	jsBytes, err := webAssets.ReadFile("web/app.js")
+	if err != nil {
+		t.Fatalf("read web/app.js: %v", err)
+	}
+	js := string(jsBytes)
+	for _, marker := range []string{
+		"rotatePostClientIdIfAttempted",
+		"rotateArticleClientIdIfAttempted",
+		"err.httpStatus = res.status",
+		"e.httpStatus >= 400 && e.httpStatus < 500",
+	} {
+		if !strings.Contains(js, marker) {
+			t.Errorf("web/app.js missing %q", marker)
+		}
+	}
+}
