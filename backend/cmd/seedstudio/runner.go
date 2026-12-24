@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	articlesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
 	engagementv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1"
 	graphv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
@@ -1075,8 +1076,25 @@ func canUseNativeSchedulePost(p *PostRow, due, now time.Time) bool {
 		due.Before(now.Add(nativeScheduleHorizon))
 }
 
+// apierrFeatureOf returns the "feature" metadata field carried on an ErrorDetail, if any.
+func apierrFeatureOf(err *connect.Error) string {
+	if err == nil {
+		return ""
+	}
+	for _, d := range err.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			continue
+		}
+		if detail, ok := v.(*commonv1.ErrorDetail); ok {
+			return detail.GetMetadata()["feature"]
+		}
+	}
+	return ""
+}
+
 // nativeScheduleFallbackReason returns a human-readable reason when a SchedulePost error should gracefully
-// fall back to the local drip queue (FEATURE_DISABLED, LIMIT_REACHED, or server GIF rejection).
+// fall back to the local drip queue (FEATURE_DISABLED for scheduled_posts, LIMIT_REACHED, or server GIF rejection).
 func nativeScheduleFallbackReason(err error) string {
 	var cerr *connect.Error
 	if !errors.As(err, &cerr) {
@@ -1084,7 +1102,12 @@ func nativeScheduleFallbackReason(err error) string {
 	}
 	switch apierr.ReasonOf(cerr) {
 	case "FEATURE_DISABLED":
-		return "server scheduled_posts feature disabled"
+		// Only fall back when scheduled_posts itself is disabled; other disabled flags
+		// (e.g. "media", "posts", "reply_audience", "content_disclosure", "content_labels")
+		// would fail in the local drip queue too and should surface as errors immediately.
+		if apierrFeatureOf(cerr) == "scheduled_posts" {
+			return "server scheduled_posts feature disabled"
+		}
 	case "LIMIT_REACHED":
 		return "server scheduled-post limit reached"
 	case "VALIDATION":
@@ -1138,7 +1161,7 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 					uploaded = p.MediaUploadedAt.UTC()
 				}
 				if due.After(uploaded.Add(maxPreUploadedQueueDelay)) {
-					return "", "", errPreUploadedTooFar
+					return "", "", wrapValidationError(errPreUploadedTooFar)
 				}
 				mediaUploadedAt = &uploaded
 			}
@@ -1333,7 +1356,7 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 					uploaded = a.CoverUploadedAt.UTC()
 				}
 				if due.After(uploaded.Add(maxPreUploadedQueueDelay)) {
-					return "", "", errPreUploadedTooFar
+					return "", "", wrapValidationError(errPreUploadedTooFar)
 				}
 				mediaUploadedAt = &uploaded
 			}

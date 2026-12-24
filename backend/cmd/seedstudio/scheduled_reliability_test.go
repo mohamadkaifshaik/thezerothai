@@ -121,14 +121,14 @@ func TestScheduledPostRoutingAndGracefulFallback(t *testing.T) {
 		t.Fatalf("HasGIF upload should not call native SchedulePost")
 	}
 
-	// 3. Graceful fallback when SchedulePost returns FEATURE_DISABLED, LIMIT_REACHED, or GIF rejection.
+	// 3. Graceful fallback when SchedulePost returns FEATURE_DISABLED(scheduled_posts), LIMIT_REACHED, or GIF rejection.
 	fallbacks := []struct {
 		name string
 		err  error
 	}{
 		{
-			name: "feature_disabled",
-			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "scheduled_posts disabled")),
+			name: "feature_disabled_scheduled_posts",
+			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "scheduled_posts disabled").WithMeta("feature", "scheduled_posts")),
 		},
 		{
 			name: "limit_reached",
@@ -164,14 +164,40 @@ func TestScheduledPostRoutingAndGracefulFallback(t *testing.T) {
 		})
 	}
 
-	// 4. Non-fallback errors (e.g. UNAUTHENTICATED) are NOT swallowed into the drip queue.
-	api.onSchedulePost = func(_ *postsv1.SchedulePostRequest) (*postsv1.SchedulePostResponse, error) {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("bad token"))
+	// 4. Non-fallback errors (UNAUTHENTICATED and FEATURE_DISABLED for non-scheduled_posts flags like media/posts)
+	// are NOT swallowed into the drip queue.
+	nonFallbacks := []struct {
+		name string
+		err  error
+	}{
+		{
+			name: "unauthenticated",
+			err:  connect.NewError(connect.CodeUnauthenticated, errors.New("bad token")),
+		},
+		{
+			name: "feature_disabled_media",
+			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "media disabled").WithMeta("feature", "media")),
+		},
+		{
+			name: "feature_disabled_posts",
+			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "posts disabled").WithMeta("feature", "posts")),
+		},
+		{
+			name: "feature_disabled_no_meta",
+			err:  apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "unknown feature disabled")),
+		},
 	}
-	t.Cleanup(func() { api.onSchedulePost = nil })
-	errRow := PostRow{RowID: "no_fb_auth", AccountKey: "acc01", PostType: "text", Text: "auth fail", ScheduledAt: due, Mode: "auto_schedule"}
-	if _, _, err := runner.syncPost(context.Background(), prof, &errRow, ""); err == nil {
-		t.Fatal("expected unauthenticated SchedulePost error to propagate instead of falling back")
+	for _, nf := range nonFallbacks {
+		t.Run("no_fallback_"+nf.name, func(t *testing.T) {
+			api.onSchedulePost = func(_ *postsv1.SchedulePostRequest) (*postsv1.SchedulePostResponse, error) {
+				return nil, nf.err
+			}
+			t.Cleanup(func() { api.onSchedulePost = nil })
+			errRow := PostRow{RowID: "no_fb_" + nf.name, AccountKey: "acc01", PostType: "text", Text: "must fail", ScheduledAt: due, Mode: "auto_schedule"}
+			if _, _, err := runner.syncPost(context.Background(), prof, &errRow, ""); err == nil {
+				t.Fatalf("expected %s SchedulePost error to propagate instead of falling back", nf.name)
+			}
+		})
 	}
 
 	// Verify queued items were persisted in the drip queue.
