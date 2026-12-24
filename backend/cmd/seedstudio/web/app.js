@@ -188,6 +188,7 @@ async function refreshState() {
     $("statQueue").textContent = s.queuePending || 0;
     $("queueBadge").textContent = s.queuePending || 0;
     $("btnToggleQueue").textContent = s.queuePaused ? "Resume Worker" : "Pause Worker";
+    $("btnTestAppCheckSync").classList.toggle("hidden", s.activeEnv === "emulator");
     if (s.mediaRootDir && !$("excelMediaRoot").value) {
       $("excelMediaRoot").value = s.mediaRootDir;
     }
@@ -424,10 +425,58 @@ $("btnEnvSettings").addEventListener("click", () => {
   $("cfgAuthEmu").value = p.authEmulatorUrl || "";
   $("cfgClientHeader").value = p.clientHeader || "web/1";
   $("cfgPaceMs").value = p.paceMillis ?? 300;
+  $("appCheckTestResult").classList.add("hidden");
+  $("appCheckTestResult").textContent = "";
+  $("btnTestAppCheck").classList.toggle("hidden", env === "emulator");
   $("envModal").classList.remove("hidden");
 });
 
 $("btnCloseModal").addEventListener("click", () => $("envModal").classList.add("hidden"));
+
+async function runAppCheckTest(resultEl) {
+  const env = state.data?.activeEnv;
+  if (!env || env === "emulator") {
+    showToast("App Check is only used in dev and prod environments", true);
+    return;
+  }
+  if (resultEl) {
+    resultEl.className = "issue-item";
+    resultEl.style.borderLeft = "3px solid #38bdf8";
+    resultEl.textContent = `Testing App Check debug token exchange for ${env.toUpperCase()}…`;
+    resultEl.classList.remove("hidden");
+  }
+  try {
+    const res = await api("/api/appcheck/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ env }),
+    });
+    const msg = `App Check OK for ${String(res.env || env).toUpperCase()} (TTL ${res.ttl}, expires ${res.expiresAt}).`;
+    if (resultEl) {
+      resultEl.className = "issue-item";
+      resultEl.style.borderLeft = "3px solid #22c55e";
+      resultEl.textContent = msg;
+    }
+    showToast(msg);
+  } catch (e) {
+    if (resultEl) {
+      resultEl.className = "issue-item issue-error";
+      resultEl.style.borderLeft = "";
+      resultEl.textContent = e.message;
+    }
+    showToast(e.message, true);
+  }
+}
+
+$("btnTestAppCheck").addEventListener("click", async () => {
+  if ($("cfgAppCheckDebug").value.trim() || $("cfgWebApiKey").value.trim()) {
+    showToast("Click Save Settings first so the newly entered key/token is saved before testing", true);
+    return;
+  }
+  await runAppCheckTest($("appCheckTestResult"));
+});
+
+$("btnTestAppCheckSync").addEventListener("click", () => runAppCheckTest(null));
 
 $("btnSaveEnvCfg").addEventListener("click", async () => {
   const env = state.data.activeEnv;

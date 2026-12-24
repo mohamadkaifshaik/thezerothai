@@ -129,6 +129,7 @@
         <div class="btn-group" style="margin-top: 14px;">
           <button id="btnDryRun" class="btn btn-secondary">Dry Run Preview</button>
           <button id="btnSyncRun" class="btn btn-primary">Sync Selected Now</button>
+          <button id="btnTestAppCheckSync" type="button" class="btn btn-ghost hidden">Test App Check</button>
           <button id="btnSyncCancel" class="btn btn-ghost hidden">Cancel Sync</button>
         </div>
         <p class="muted">A sync keeps running in the background if you close this tab; reopen the tab to see its progress.</p>
@@ -332,7 +333,11 @@
       <div class="form-row"><label>Auth Emulator URL (emulator only):</label><input id="cfgAuthEmu" type="text" /></div>
       <div class="form-row"><label>Client Header:</label><input id="cfgClientHeader" type="text" /></div>
       <div class="form-row"><label>Request Pacing (ms between calls):</label><input id="cfgPaceMs" type="number" /></div>
-      <button id="btnSaveEnvCfg" class="btn btn-primary">Save Settings</button>
+      <div class="btn-group">
+        <button id="btnSaveEnvCfg" class="btn btn-primary" type="button">Save Settings</button>
+        <button id="btnTestAppCheck" class="btn btn-secondary" type="button">Test App Check</button>
+      </div>
+      <div id="appCheckTestResult" class="issue-item hidden" style="margin-top: 10px;"></div>
     </div>
   </div>
 

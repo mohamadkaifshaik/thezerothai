@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -27,11 +28,22 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1/listsv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1/mediav1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 )
 
 // errPasswordChanged is GetIDToken's error when Firebase refuses the vault's password: it was changed outside Seed
 // Studio (in the app, or by a password reset), and Set password in the Accounts tab puts one both know.
 var errPasswordChanged = errors.New("the password saved in Seed Studio no longer works")
+
+// AppCheckTestResult summarizes a live exchangeDebugToken check without exposing any token value.
+type AppCheckTestResult struct {
+	Env           EnvName   `json:"env"`
+	ProjectID     string    `json:"projectId"`
+	AppCheckAppID string    `json:"appCheckAppId"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+	TTL           string    `json:"ttl"`
+}
 
 // PersonaClient bundles authenticated Connect-RPC clients for one persona.
 type PersonaClient struct {
@@ -53,6 +65,10 @@ type AuthManager struct {
 	vault      *Vault
 	httpClient *http.Client
 
+	// Test-only endpoint overrides (default to Google's production endpoints when empty).
+	identityToolkitBaseURL string
+	appCheckBaseURL        string
+
 	// fbMu serializes building Firebase Admin Auth clients: the emulator host is a process environment variable
 	// (FIREBASE_AUTH_EMULATOR_HOST) that auth.NewClient reads once, so two environments provisioning at the same time
 	// could otherwise build a client against the other one's backend.
@@ -62,6 +78,7 @@ type AuthManager struct {
 	appCheckToken string
 	appCheckExp   time.Time
 	appCheckEnv   EnvName
+	appCheckKey   string
 }
 
 func NewAuthManager(vault *Vault) *AuthManager {
@@ -220,6 +237,8 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 
 // GetIDToken returns a valid Firebase ID token (sign_in_provider = "password", email_verified = true)
 // for the given account, refreshing via Firebase Auth REST API as needed.
+// On non-emulator environments, attaches X-Firebase-AppCheck when configured and refreshes it once
+// if Identity Toolkit rejects the App Check token.
 func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKey string) (string, VaultAccount, error) {
 	acc, ok, secErr := a.vault.GetAccountWithSecret(prof.Name, accountKey)
 	if secErr != nil {
@@ -238,7 +257,7 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 		return "", VaultAccount{}, fmt.Errorf("account %q missing email/password in vault", accountKey)
 	}
 
-	endpoint := fmt.Sprintf("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=%s", prof.WebAPIKey)
+	var endpoint string
 	if prof.Name == EnvEmulator {
 		base := strings.TrimRight(prof.AuthEmulatorURL, "/")
 		if base == "" {
@@ -248,9 +267,16 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 		if key == "" {
 			key = "fake-emulator-api-key"
 		}
-		endpoint = fmt.Sprintf("%s/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=%s", base, key)
-	} else if prof.WebAPIKey == "" {
-		return "", VaultAccount{}, fmt.Errorf("webApiKey is required for %s environment (set it in Environment Settings)", prof.Name)
+		endpoint = fmt.Sprintf("%s/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=%s", base, url.QueryEscape(key))
+	} else {
+		if prof.WebAPIKey == "" {
+			return "", VaultAccount{}, fmt.Errorf("webApiKey is required for %s environment (set it in Environment Settings)", prof.Name)
+		}
+		idBase := strings.TrimRight(a.identityToolkitBaseURL, "/")
+		if idBase == "" {
+			idBase = "https://identitytoolkit.googleapis.com"
+		}
+		endpoint = fmt.Sprintf("%s/v1/accounts:signInWithPassword?key=%s", idBase, url.QueryEscape(prof.WebAPIKey))
 	}
 
 	payload, _ := json.Marshal(map[string]any{
@@ -258,23 +284,47 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 		"password":          acc.Password,
 		"returnSecureToken": true,
 	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return "", VaultAccount{}, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := a.httpClient.Do(req)
-	if err != nil {
-		return "", VaultAccount{}, fmt.Errorf("signInWithPassword request: %w", err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
+
+	var body []byte
+	for attempt := range 2 {
+		appCheckTok, err := a.GetAppCheckToken(ctx, prof)
+		if err != nil {
+			return "", VaultAccount{}, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		if err != nil {
+			return "", VaultAccount{}, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if appCheckTok != "" {
+			req.Header.Set(authn.AppCheckHeader, appCheckTok)
+		}
+		resp, err := a.httpClient.Do(req)
+		if err != nil {
+			return "", VaultAccount{}, fmt.Errorf("signInWithPassword request: %w", err)
+		}
+		body, _ = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+
+		if resp.StatusCode == http.StatusOK {
+			break
+		}
+		if appCheckRefusedAuth(body) {
+			if prof.Name != EnvEmulator && (strings.TrimSpace(prof.AppCheckAppID) == "" || strings.TrimSpace(prof.AppCheckDebugToken) == "") {
+				return "", VaultAccount{}, fmt.Errorf("signInWithPassword requires App Check in %s: set App Check App ID and Debug Token in Environment Settings (see docs/runbooks/seedstudio-app-check.md)", prof.Name)
+			}
+			if attempt == 0 && prof.Name != EnvEmulator {
+				a.DropAppCheckToken(prof.Name, appCheckTok)
+				continue
+			}
+			return "", VaultAccount{}, fmt.Errorf("signInWithPassword rejected the App Check token for %s after refresh: verify the debug token is registered in Firebase Console and run Test App Check in Environment Settings", prof.Name)
+		}
 		if passwordRefused(body) {
 			return "", VaultAccount{}, fmt.Errorf("%w: %s's password was changed outside Seed Studio (in the app?). Use Set password in the Accounts tab to set one both know", errPasswordChanged, acc.Email)
 		}
 		return "", VaultAccount{}, fmt.Errorf("signInWithPassword HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
+
 	var parsed struct {
 		IDToken   string `json:"idToken"`
 		ExpiresIn string `json:"expiresIn"`
@@ -313,60 +363,185 @@ func passwordRefused(body []byte) bool {
 	return strings.HasPrefix(m, "INVALID_PASSWORD") || strings.HasPrefix(m, "INVALID_LOGIN_CREDENTIALS")
 }
 
-// GetAppCheckToken exchanges a Firebase Console App Check debug token for a real signed
-// Firebase App Check JWT when AppCheckAppID and AppCheckDebugToken are configured (dev/prod).
-func (a *AuthManager) GetAppCheckToken(ctx context.Context, prof EnvProfile) (string, error) {
-	if prof.Name == EnvEmulator || prof.AppCheckAppID == "" || prof.AppCheckDebugToken == "" {
-		return "", nil
+// appCheckRefusedAuth reports an Identity Toolkit error body caused by missing or rejected App Check attestation.
+func appCheckRefusedAuth(body []byte) bool {
+	var parsed struct {
+		Error struct {
+			Message string `json:"message"`
+			Errors  []struct {
+				Message string `json:"message"`
+				Reason  string `json:"reason"`
+			} `json:"errors"`
+		} `json:"error"`
 	}
+	if json.Unmarshal(body, &parsed) != nil {
+		return false
+	}
+	if strings.Contains(strings.ToUpper(parsed.Error.Message), "APP_CHECK") {
+		return true
+	}
+	for _, e := range parsed.Error.Errors {
+		if strings.Contains(strings.ToUpper(e.Message), "APP_CHECK") || strings.Contains(strings.ToUpper(e.Reason), "APP_CHECK") {
+			return true
+		}
+	}
+	return false
+}
+
+func appCheckCacheKey(prof EnvProfile) string {
+	return string(prof.Name) + "|" + prof.ProjectID + "|" + prof.AppCheckAppID + "|" + prof.WebAPIKey + "|" + prof.AppCheckDebugToken
+}
+
+// DropAppCheckToken clears the cached App Check JWT if it belongs to env and matches refusedToken (or if refusedToken is empty).
+func (a *AuthManager) DropAppCheckToken(env EnvName, refusedToken string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.appCheckEnv == prof.Name && a.appCheckToken != "" && time.Now().Add(5*time.Minute).Before(a.appCheckExp) {
-		return a.appCheckToken, nil
+	if a.appCheckEnv == env && (refusedToken == "" || a.appCheckToken == refusedToken) {
+		a.appCheckToken = ""
+		a.appCheckExp = time.Time{}
+		a.appCheckKey = ""
+	}
+}
+
+// ClearAppCheckCache drops any cached App Check JWT (e.g. after Settings changes or debug token rotation).
+func (a *AuthManager) ClearAppCheckCache() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.appCheckToken = ""
+	a.appCheckExp = time.Time{}
+	a.appCheckEnv = ""
+	a.appCheckKey = ""
+}
+
+// exchangeAppCheckDebugToken exchanges the keychain-stored App Check debug token for a signed Firebase App Check JWT.
+func (a *AuthManager) exchangeAppCheckDebugToken(ctx context.Context, prof EnvProfile, forceRefresh bool) (string, time.Time, time.Duration, error) {
+	key := appCheckCacheKey(prof)
+	a.mu.Lock()
+	if !forceRefresh && a.appCheckEnv == prof.Name && a.appCheckKey == key && a.appCheckToken != "" && time.Now().Add(5*time.Minute).Before(a.appCheckExp) {
+		tok, exp := a.appCheckToken, a.appCheckExp
+		a.mu.Unlock()
+		return tok, exp, time.Until(exp), nil
+	}
+	a.mu.Unlock()
+
+	acBase := strings.TrimRight(a.appCheckBaseURL, "/")
+	if acBase == "" {
+		acBase = "https://firebaseappcheck.googleapis.com"
 	}
 	endpoint := fmt.Sprintf(
-		"https://firebaseappcheck.googleapis.com/v1/projects/%s/apps/%s:exchangeDebugToken?key=%s",
-		prof.ProjectID, prof.AppCheckAppID, prof.WebAPIKey,
+		"%s/v1/projects/%s/apps/%s:exchangeDebugToken?key=%s",
+		acBase,
+		url.PathEscape(prof.ProjectID),
+		url.PathEscape(prof.AppCheckAppID),
+		url.QueryEscape(prof.WebAPIKey),
 	)
 	payload, _ := json.Marshal(map[string]any{"debugToken": prof.AppCheckDebugToken})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return "", err
+		return "", time.Time{}, 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := a.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("exchangeDebugToken request: %w", err)
+		return "", time.Time{}, 0, fmt.Errorf("exchangeDebugToken request: %w", err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("exchangeDebugToken HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return "", time.Time{}, 0, fmt.Errorf("exchangeDebugToken HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var parsed struct {
 		Token string `json:"token"`
 		TTL   string `json:"ttl"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return "", fmt.Errorf("parse exchangeDebugToken: %w", err)
+		return "", time.Time{}, 0, fmt.Errorf("parse exchangeDebugToken: %w", err)
+	}
+	if strings.TrimSpace(parsed.Token) == "" {
+		return "", time.Time{}, 0, fmt.Errorf("exchangeDebugToken returned an empty token")
 	}
 	ttl := time.Hour
 	if d, err := time.ParseDuration(parsed.TTL); err == nil && d > 0 {
 		ttl = d
 	}
+	exp := time.Now().UTC().Add(ttl)
+
+	a.mu.Lock()
 	a.appCheckToken = parsed.Token
-	a.appCheckExp = time.Now().Add(ttl)
+	a.appCheckExp = exp
 	a.appCheckEnv = prof.Name
-	return parsed.Token, nil
+	a.appCheckKey = key
+	a.mu.Unlock()
+	return parsed.Token, exp, ttl, nil
 }
 
-// ClientFor builds a PersonaClient with valid Authorization, X-Firebase-AppCheck, and x-dz-client headers.
+// GetAppCheckToken exchanges a Firebase Console App Check debug token for a real signed
+// Firebase App Check JWT when AppCheckAppID and AppCheckDebugToken are configured (dev/prod).
+func (a *AuthManager) GetAppCheckToken(ctx context.Context, prof EnvProfile) (string, error) {
+	if prof.Name == EnvEmulator {
+		return "", nil
+	}
+	hasAppID := strings.TrimSpace(prof.AppCheckAppID) != ""
+	hasDebug := strings.TrimSpace(prof.AppCheckDebugToken) != ""
+	if !hasAppID && !hasDebug {
+		return "", nil
+	}
+	if !hasAppID || !hasDebug {
+		return "", fmt.Errorf("app check is partially configured for %s: set both App Check App ID and Debug Token in Environment Settings", prof.Name)
+	}
+	if strings.TrimSpace(prof.ProjectID) == "" || strings.TrimSpace(prof.WebAPIKey) == "" {
+		return "", fmt.Errorf("app check requires Project ID and Firebase Web API Key for %s (set them in Environment Settings)", prof.Name)
+	}
+	tok, _, _, err := a.exchangeAppCheckDebugToken(ctx, prof, false)
+	return tok, err
+}
+
+// TestAppCheck performs a live (uncached) exchangeDebugToken call for prof and returns token expiry metadata.
+func (a *AuthManager) TestAppCheck(ctx context.Context, prof EnvProfile) (AppCheckTestResult, error) {
+	if prof.Name == EnvEmulator {
+		return AppCheckTestResult{}, fmt.Errorf("app check is not used on the local emulator environment")
+	}
+	var missing []string
+	if strings.TrimSpace(prof.ProjectID) == "" {
+		missing = append(missing, "Firebase Project ID")
+	}
+	if strings.TrimSpace(prof.WebAPIKey) == "" {
+		missing = append(missing, "Firebase Web API Key")
+	}
+	if strings.TrimSpace(prof.AppCheckAppID) == "" {
+		missing = append(missing, "App Check App ID")
+	}
+	if strings.TrimSpace(prof.AppCheckDebugToken) == "" {
+		missing = append(missing, "App Check Debug Token (OS keychain)")
+	}
+	if len(missing) > 0 {
+		return AppCheckTestResult{}, fmt.Errorf("app check is not configured for %s — missing: %s (configure in Environment Settings; see docs/runbooks/seedstudio-app-check.md)", prof.Name, strings.Join(missing, ", "))
+	}
+	_, exp, ttl, err := a.exchangeAppCheckDebugToken(ctx, prof, true)
+	if err != nil {
+		return AppCheckTestResult{}, err
+	}
+	return AppCheckTestResult{
+		Env:           prof.Name,
+		ProjectID:     prof.ProjectID,
+		AppCheckAppID: prof.AppCheckAppID,
+		ExpiresAt:     exp,
+		TTL:           ttl.Truncate(time.Second).String(),
+	}, nil
+}
+
+// isAppCheckRequiredErr reports whether err is Connect UNAUTHENTICATED with ERROR_REASON_APP_CHECK_REQUIRED.
+func isAppCheckRequiredErr(err error) bool {
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) {
+		return false
+	}
+	return cerr.Code() == connect.CodeUnauthenticated && apierr.ReasonOf(cerr) == "APP_CHECK_REQUIRED"
+}
+
+// ClientFor builds a PersonaClient with Authorization, x-dz-client, and dynamically refreshed X-Firebase-AppCheck headers.
 func (a *AuthManager) ClientFor(ctx context.Context, prof EnvProfile, accountKey string) (*PersonaClient, error) {
 	idToken, acc, err := a.GetIDToken(ctx, prof, accountKey)
-	if err != nil {
-		return nil, err
-	}
-	appCheckTok, err := a.GetAppCheckToken(ctx, prof)
 	if err != nil {
 		return nil, err
 	}
@@ -378,14 +553,53 @@ func (a *AuthManager) ClientFor(ctx context.Context, prof EnvProfile, accountKey
 
 	interceptor := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			appCheckTok, err := a.GetAppCheckToken(ctx, prof)
+			if err != nil {
+				return nil, err
+			}
 			req.Header().Set("Authorization", "Bearer "+idToken)
 			req.Header().Set("x-dz-client", clientHeader)
 			if appCheckTok != "" {
-				req.Header().Set("X-Firebase-AppCheck", appCheckTok)
+				req.Header().Set(authn.AppCheckHeader, appCheckTok)
+			} else {
+				req.Header().Del(authn.AppCheckHeader)
 			}
+
 			resp, err := next(ctx, req)
+			if err == nil {
+				return resp, nil
+			}
+			if isAppCheckRequiredErr(err) {
+				// Distinct from password-changed UNAUTHENTICATED: keep the cached Firebase ID token,
+				// refresh the App Check token once, and retry the RPC once.
+				if prof.Name != EnvEmulator && (strings.TrimSpace(prof.AppCheckAppID) == "" || strings.TrimSpace(prof.AppCheckDebugToken) == "") {
+					return nil, fmt.Errorf("API enforces App Check in %s, but App Check App ID / Debug Token is not configured in Environment Settings (see docs/runbooks/seedstudio-app-check.md): %w", prof.Name, err)
+				}
+				if prof.Name == EnvEmulator {
+					return nil, err
+				}
+				a.DropAppCheckToken(prof.Name, appCheckTok)
+				freshTok, ferr := a.GetAppCheckToken(ctx, prof)
+				if ferr != nil {
+					return nil, fmt.Errorf("refresh App Check token after rejection: %w", ferr)
+				}
+				if freshTok != "" {
+					req.Header().Set(authn.AppCheckHeader, freshTok)
+				}
+				retryResp, retryErr := next(ctx, req)
+				if retryErr == nil {
+					return retryResp, nil
+				}
+				if isAppCheckRequiredErr(retryErr) {
+					return nil, fmt.Errorf("API rejected the refreshed App Check token for %s (ERROR_REASON_APP_CHECK_REQUIRED): verify the debug token in Firebase Console and click Test App Check in Environment Settings: %w", prof.Name, retryErr)
+				}
+				if connect.CodeOf(retryErr) == connect.CodeUnauthenticated {
+					_ = a.vault.DropAccountToken(prof.Name, accountKey, idToken)
+				}
+				return retryResp, retryErr
+			}
 			if connect.CodeOf(err) == connect.CodeUnauthenticated {
-				// The API refused this token: most likely the app changed the password, which ends the account's
+				// The API refused this ID token: most likely the app changed the password, which ends the account's
 				// other sessions. Drop it, so the next call signs in again (and explains a changed password).
 				_ = a.vault.DropAccountToken(prof.Name, accountKey, idToken)
 			}
