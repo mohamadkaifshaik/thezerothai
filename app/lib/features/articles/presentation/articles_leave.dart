@@ -202,7 +202,6 @@ extension _ArticlesLeave on _ArticlesScreenState {
     final removed = _blocks.removeAt(index);
     setState(() {
       _active = math.max(0, math.min(index, _blocks.length - 1));
-      _hoveredBlock = null;
     });
     _changed();
     final messenger = ScaffoldMessenger.maybeOf(context);

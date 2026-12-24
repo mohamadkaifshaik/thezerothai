@@ -420,10 +420,7 @@ extension _ArticlesReader on _ArticlesScreenState {
       // reads left to right whatever the page's direction.
       return DecoratedBox(
         key: const ValueKey('article-code-block'),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(AppRadius.field),
-        ),
+        decoration: _codeSurface(context),
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: SingleChildScrollView(
@@ -445,21 +442,21 @@ extension _ArticlesReader on _ArticlesScreenState {
     if (block.kind != ArticleBlockKind.quote) {
       return ArticleTextDirectionality(text: plain, child: text);
     }
-    return ArticleTextDirectionality(
-      text: plain,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: BorderDirectional(
-            start: BorderSide(color: context.appColors.accentText, width: 3),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 0, 4),
-          child: text,
-        ),
-      ),
-    );
+    return ArticleTextDirectionality(text: plain, child: _quoted(text));
   }
+
+  /// A quote's line at the start of [text].
+  Widget _quoted(Widget text) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: BorderDirectional(
+        start: BorderSide(color: context.appColors.accentText, width: 3),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 0, 4),
+      child: text,
+    ),
+  );
 
   /// Opens [link] from the article after the reader agrees to leave the
   /// app for it (where it goes is shown in full first).
@@ -686,6 +683,11 @@ TextStyle _textStyle(
     _ => type(size, line, color: context.appColors.text2),
   };
 }
+
+BoxDecoration _codeSurface(BuildContext context) => BoxDecoration(
+  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+  borderRadius: BorderRadius.circular(AppRadius.field),
+);
 
 /// How far the article is read, over the page.
 class _ReadingProgressLine extends StatelessWidget {

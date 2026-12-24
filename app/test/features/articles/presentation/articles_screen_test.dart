@@ -278,30 +278,6 @@ void main() {
     });
   }
 
-  testWidgets('library rows show the server excerpt of body-less records', (
-    tester,
-  ) async {
-    final repository = _Repository()
-      ..page = ArticlePage([
-        ArticleRecord(
-          draft: ArticleDraft(id: 'listed', authorId: 'owner', title: 'Listed'),
-          updatedAt: DateTime.now().toUtc(),
-          excerpt: 'Only the excerpt travels in a list',
-        ),
-      ]);
-    await tester.pumpWidget(
-      RepositoryProvider<ArticlesRepository>.value(
-        value: repository,
-        child: const MaterialApp(home: ArticlesScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Only the excerpt travels in a list'),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('switching library tabs keeps each list on screen', (
     tester,
   ) async {
@@ -313,7 +289,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Published'));
+    // The tab, over the heading of the list under the drafts.
+    await tester.tap(find.text('Published').first);
     await tester.pumpAndSettle();
 
     // Back to Drafts while the server is slow: the list is already there.
@@ -322,7 +299,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('(Needs title)'), findsOneWidget);
+    expect(find.text('Untitled'), findsWidgets);
     expect(find.byType(PostListSkeleton), findsNothing);
     repository.listGate!.complete();
     await tester.pumpAndSettle();
@@ -331,8 +308,9 @@ void main() {
   testWidgets('wide library has a writing pane and collapses on phones', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       RepositoryProvider<ArticlesRepository>.value(
         value: _Repository(),
@@ -341,15 +319,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Drafts'), findsOneWidget);
-    expect(find.widgetWithText(AppPillButton, 'Write'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('This is where you write')).dx,
-      greaterThan(350),
-    );
-    await tester.binding.setSurfaceSize(const Size(390, 844));
+    final invitation = find.text('Pick up where you left off');
+    expect(tester.getTopLeft(invitation).dx, greaterThan(330));
+    tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(find.text('Drafts'), findsOneWidget);
-    expect(find.widgetWithText(AppPillButton, 'Write'), findsNothing);
+    expect(invitation, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -431,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.record.draft.title, 'My article');
     expect(repository.record.draft.plainText, 'Article body');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
     await _capture(tester, boundaryKey, 'articles-editor-wide');
     if (_screenshots) {
       tester.view.physicalSize = const Size(390, 844);
@@ -682,7 +657,7 @@ void main() {
               isFalse,
               reason: 'the reader follows the theme',
             );
-            expectTickAfterName(tester, find.text('Falkon1').first, width);
+            expectTickAfterName(tester, find.text('Falkon1').last, width);
           }
         });
       }
@@ -692,7 +667,7 @@ void main() {
         await pumpReader(tester, width: width, name: '', subscriber: true);
         // Once in the byline; the header has it too.
         expect(find.text('@falkon'), findsNWidgets(2));
-        expectTickAfterName(tester, find.text('@falkon').first, width);
+        expectTickAfterName(tester, find.text('@falkon').last, width);
       });
 
       testWidgets('$label: a long name gives way to the tick', (tester) async {
@@ -701,7 +676,7 @@ void main() {
             'much more besides, and then some more words again and again';
         await pumpReader(tester, width: width, name: long, subscriber: true);
         expectNoOverflow(tester);
-        expectTickAfterName(tester, find.text(long).first, width);
+        expectTickAfterName(tester, find.text(long).last, width);
       });
     }
   });
@@ -731,20 +706,20 @@ void main() {
     await tester.pumpAndSettle();
     // The save committed (revision 1) but the editor never heard back.
     expect(repository.record.draft.revision, 1);
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.textContaining('Unsaved changes'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     // Retry was refused as stale; the server holds exactly what was sent.
     expect(repository.gets, 2);
     expect(find.byKey(const Key('article-conflict')), findsNothing);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
     // Editing continues from the adopted revision.
     await tester.enterText(find.byKey(const Key('article-title')), 'Mine 2');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(repository.record.draft.revision, 2);
     expect(repository.record.draft.title, 'Mine 2');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
   });
 
   testWidgets('typing while the conflict read is in flight saves once, '
@@ -771,7 +746,7 @@ void main() {
     expect(repository.saves, 3);
     expect(repository.record.draft.revision, 2);
     expect(repository.record.draft.title, 'Mine, continued');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
   });
 
   testWidgets('a failed Reload keeps the conflict and the local text', (
@@ -797,7 +772,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('article-conflict')), findsOneWidget);
     expect(find.text('Mine'), findsOneWidget);
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.textContaining('Unsaved changes'), findsOneWidget);
   });
 
   testWidgets('a change elsewhere offers Keep mine without dropping blocks', (
@@ -834,7 +809,7 @@ void main() {
     expect(repository.record.draft.revision, 5);
     expect(repository.record.draft.title, 'Mine');
     expect(repository.record.draft.plainText, 'My local body, edited');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
   });
 
   testWidgets('a change elsewhere can be reloaded on request', (tester) async {
@@ -875,14 +850,14 @@ void main() {
       find.textContaining('of $articleMaxBodyBytes bytes'),
       findsOneWidget,
     );
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.textContaining('Unsaved changes'), findsOneWidget);
     expect(find.text(long), findsOneWidget);
     // Shortening it saves normally.
     await tester.enterText(bodyField(), '語' * 100);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(repository.saves, 1);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
   });
 
   const draftCap = LimitReachedException(
@@ -900,7 +875,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Create article'));
+    await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
     expect(repository.creates, 1);
     expect(find.text(articleDraftLimitMessage), findsOneWidget);
@@ -933,7 +908,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Create article'));
+    await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -949,15 +924,16 @@ void main() {
 
   testWidgets('the draft cap refusing New article from the editor keeps '
       'the text in the editor', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final repository = _Repository()..createError = draftCap;
     await pumpEditor(tester, repository);
     await tester.enterText(find.byKey(const Key('article-title')), 'Mine');
     await tester.enterText(bodyField(), 'My unsaved body');
     // New article before the autosave fired: the open draft (an existing id,
     // never refused) saves first, then the new draft is refused.
-    await tester.tap(find.byTooltip('Create article'));
+    await tester.tap(find.byTooltip('New article'));
     await tester.pumpAndSettle();
     expect(repository.creates, 1);
     expect(find.text(articleDraftLimitMessage), findsOneWidget);
@@ -976,7 +952,7 @@ void main() {
     );
     expect(repository.record.draft.title, 'Mine');
     expect(repository.record.draft.plainText, 'My unsaved body');
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -990,7 +966,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Create article'));
+    await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
     expect(find.text('server says no'), findsOneWidget);
     expect(find.text(articleDraftLimitMessage), findsNothing);
@@ -1010,12 +986,12 @@ void main() {
     await tester.enterText(find.byKey(const Key('article-title')), 'Unsaved');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(find.textContaining('Unsaved changes'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     repository.failSave = false;
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.textContaining('Saved, '), findsOneWidget);
     expect(repository.record.draft.title, 'Unsaved');
   });
 

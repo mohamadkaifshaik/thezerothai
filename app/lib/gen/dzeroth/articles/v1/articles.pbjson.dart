@@ -168,6 +168,36 @@ const ListArticlesResponse$json = {
       '10': 'articles'
     },
     {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+    {
+      '1': 'posts',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'posts'
+    },
+    {
+      '1': 'draft_count',
+      '3': 4,
+      '4': 1,
+      '5': 5,
+      '9': 0,
+      '10': 'draftCount',
+      '17': true
+    },
+    {
+      '1': 'published_count',
+      '3': 5,
+      '4': 1,
+      '5': 5,
+      '9': 1,
+      '10': 'publishedCount',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_draft_count'},
+    {'1': '_published_count'},
   ],
 };
 
@@ -175,7 +205,10 @@ const ListArticlesResponse$json = {
 final $typed_data.Uint8List listArticlesResponseDescriptor = $convert.base64Decode(
     'ChRMaXN0QXJ0aWNsZXNSZXNwb25zZRI4CghhcnRpY2xlcxgBIAMoCzIcLmR6ZXJvdGguYXJ0aW'
     'NsZXMudjEuQXJ0aWNsZVIIYXJ0aWNsZXMSJgoPbmV4dF9wYWdlX3Rva2VuGAIgASgJUg1uZXh0'
-    'UGFnZVRva2Vu');
+    'UGFnZVRva2VuEjAKBXBvc3RzGAMgAygLMhouZHplcm90aC5wb3N0cy52MS5Qb3N0Vmlld1IFcG'
+    '9zdHMSJAoLZHJhZnRfY291bnQYBCABKAVIAFIKZHJhZnRDb3VudIgBARIsCg9wdWJsaXNoZWRf'
+    'Y291bnQYBSABKAVIAVIOcHVibGlzaGVkQ291bnSIAQFCDgoMX2RyYWZ0X2NvdW50QhIKEF9wdW'
+    'JsaXNoZWRfY291bnQ=');
 
 @$core.Deprecated('Use saveArticleRequestDescriptor instead')
 const SaveArticleRequest$json = {

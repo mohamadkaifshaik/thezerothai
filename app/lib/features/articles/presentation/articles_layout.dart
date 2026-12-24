@@ -8,29 +8,45 @@ extension _ArticlesLayout on _ArticlesScreenState {
   /// keeps its plain title.
   Widget _headerTitle({required bool phone, required bool read}) {
     final record = _record;
-    if (widget.reader) {
+    if (widget.reader || (record?.published ?? false) && !_updating) {
       final name = record == null
           ? ''
           : record.authorName.isNotEmpty
           ? record.authorName
+          : record.authorHandle.isEmpty
+          ? ''
           : '@${record.authorHandle}';
       return _twoLines(record?.draft.title ?? 'Article', name);
     }
     if (record == null) return const Text('Articles');
     if (read) return _twoLines('Preview', 'Only you can see this');
+    if (_updating) {
+      return ValueListenableBuilder<int>(
+        valueListenable: _changes,
+        builder: (context, count, _) => _twoLines(
+          'Editing a live article',
+          count == 0
+              ? 'No changes yet'
+              : '${_changesText(count)} not published',
+        ),
+      );
+    }
     return ValueListenableBuilder<int>(
       valueListenable: _words,
-      builder: (context, count, _) => phone
-          ? Text(
-              '$count words',
-              maxLines: 1,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            )
-          : _twoLines('Article', 'Draft · $count words'),
+      builder: (context, count, _) => _twoLines(
+        'Draft',
+        phone ? _saveState : '$_saveState, ${_wordsText(count)}',
+      ),
     );
   }
+
+  String get _saveState => _saving
+      ? 'Saving…'
+      : _dirty
+      ? 'Unsaved changes'
+      : 'Saved';
+
+  String _wordsText(int count) => '$count ${count == 1 ? 'word' : 'words'}';
 
   Widget _twoLines(String title, String under) {
     final theme = Theme.of(context);
@@ -83,9 +99,8 @@ extension _ArticlesLayout on _ArticlesScreenState {
     _publishButton(),
   ];
 
-  /// Of the editor: Preview, Publish and Focus mode. From 600dp they sit in
-  /// the header as pills and an icon; on a phone only Publish does, and the
-  /// other two go into a menu so the header fits at 320dp with large text.
+  /// Of the editor: Focus mode where there is room for it (a phone has it
+  /// under its text style menu), Preview and Publish.
   List<Widget> _draftActions({required bool phone}) {
     final id = _record!.draft.id;
     // Preview waits for uploads: the page it opens has no editor to take
@@ -95,169 +110,86 @@ extension _ArticlesLayout on _ArticlesScreenState {
             _publishing ||
             _coverUploading ||
             _imageUploads.isNotEmpty);
-    void preview() =>
-        unawaited(_navigate('${AppRouter.articleEditPath(id)}/preview'));
-    void focus() => unawaited(
-      _navigate(
-        '${AppRouter.articleEditPath(id)}${widget.focus ? '' : '/focus'}',
-      ),
-    );
-    final publish = _publishButton();
-    if (phone) {
-      return [
-        // At 200% text the pill wraps rather than push the menu off a 320 dp
-        // screen: Back, the menu and the bar's padding take the other 108.
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width - 108,
-          ),
-          child: publish,
-        ),
-        PopupMenuButton<VoidCallback>(
-          tooltip: 'More',
-          onSelected: (action) => action(),
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: preview,
-              enabled: canPreview,
-              child: AppMenuItemRow(
-                icon: Icons.visibility_outlined,
-                label: 'Preview',
-                enabled: canPreview,
-              ),
-            ),
-            PopupMenuItem(
-              value: focus,
-              child: AppMenuItemRow(
-                icon: Icons.fullscreen,
-                label: 'Focus mode',
-              ),
-            ),
-          ],
-        ),
-      ];
-    }
     return [
-      AppPillButton(
-        label: 'Preview',
-        compact: true,
-        variant: AppButtonVariant.outline,
-        onPressed: canPreview ? preview : null,
-      ),
-      const SizedBox(width: AppSpacing.sm),
-      publish,
+      if (!phone)
+        AppIconButton(
+          icon: Icons.open_in_full,
+          tooltip: 'Focus mode',
+          onPressed: _openFocus,
+        ),
       AppIconButton(
-        icon: widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
-        tooltip: 'Focus mode',
-        onPressed: focus,
+        icon: Icons.visibility_outlined,
+        tooltip: 'Preview',
+        onPressed: canPreview
+            ? () => unawaited(
+                _navigate('${AppRouter.articleEditPath(id)}/preview'),
+              )
+            : null,
       ),
-      const SizedBox(width: AppSpacing.sm),
+      // At 200% text the pill wraps rather than leave a 320 dp screen: Back,
+      // Preview and the bar's padding take the other 108.
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width - 108,
+        ),
+        child: _publishButton(),
+      ),
     ];
   }
 
-  /// [sides]: the window's safe-area insets on the tablet layout (zero
-  /// elsewhere). There the library sits at the leading edge and the page at
-  /// the trailing edge of the window, so each pads by its side's inset (a
-  /// landscape phone's notch), and the library is the list pane of
-  /// `C = W - insets`.
-  Widget _withLibrary(
-    BoxConstraints constraints,
-    Widget page, {
-    required bool tablet,
-    required EdgeInsets sides,
-    required bool rtl,
-  }) {
-    final body = KeyedSubtree(key: _bodyKey, child: page);
-    final wide = articleLibraryShownAt(constraints.maxWidth, tablet: tablet);
-    final libraryWidth = articleLibraryWidth(
-      constraints.maxWidth - sides.horizontal,
-      tablet: tablet,
-    );
-    final leadingInset = EdgeInsets.only(
-      left: rtl ? 0 : sides.left,
-      right: rtl ? sides.right : 0,
-    );
-    final trailingInset = EdgeInsets.only(
-      left: rtl ? sides.left : 0,
-      right: rtl ? 0 : sides.right,
-    );
-    Widget pad(EdgeInsets insets, Widget child) => insets == EdgeInsets.zero
-        ? child
-        : Padding(padding: insets, child: child);
-    if (widget.articleId == null && wide && !_loading) {
-      return Row(
+  void _openFocus() => unawaited(
+    _navigate('${AppRouter.articleEditPath(_record!.draft.id)}/focus'),
+  );
+
+  /// [page] under its [header], with the author's library beside it in a
+  /// window wide enough for both. The page is the same element with and
+  /// without the library, so its focus, selection and scroll stay.
+  Widget _frame({required Widget? header, required Widget page}) {
+    final detail = KeyedSubtree(
+      key: _bodyKey,
+      child: Column(
         children: [
-          pad(leadingInset, SizedBox(width: libraryWidth, child: body)),
-          const VerticalDivider(width: 1),
-          Expanded(child: pad(trailingInset, _writingWelcome())),
+          ?header,
+          Expanded(child: page),
         ],
-      );
-    }
-    final showLibrary =
-        widget.articleId != null && !widget.reader && !widget.focus && wide;
-    // Band B of the tablet layout: "Publish settings" above the library,
-    // for a draft that can still be published.
-    final record = _record;
-    final settings =
-        showLibrary &&
-        tablet &&
-        ShellBand.of(constraints.maxWidth) == ShellBand.expanded &&
-        record != null &&
-        !record.published;
-    if (showLibrary && !_sideRequested) {
+      ),
+    );
+    if (!_libraryShown(context)) return detail;
+    final tablet = MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
+    if (!_sideRequested) {
       _sideRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_loadSide());
       });
     }
-    final library = _sideLoading
-        ? const PostListSkeleton(
-            mediaEvery: 0,
-            semanticsLabel: 'Loading articles',
-          )
-        : _library();
-    return showLibrary
-        ? Row(
-            children: [
-              pad(
-                leadingInset,
-                SizedBox(
-                  width: libraryWidth,
-                  child: settings
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // At most a third of the pane (a landscape phone
-                            // at large text): the settings scroll, the
-                            // library keeps the rest.
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: constraints.maxHeight / 3,
-                              ),
-                              child: SingleChildScrollView(
-                                child: _PublishSettings(
-                                  policy: _publishPolicy(record),
-                                  locked:
-                                      record.publicationPending ||
-                                      _retryOptions != null,
-                                  canChooseReplyAudience:
-                                      _repository.canChooseReplyAudience,
-                                  onChanged: (value) =>
-                                      setState(() => _policyChoice = value),
-                                ),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            Expanded(child: library),
-                          ],
-                        )
-                      : library,
-                ),
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(child: pad(trailingInset, body)),
-            ],
-          )
-        : body;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: tablet
+              ? AppArticlesLayout.libraryTablet
+              : AppArticlesLayout.libraryDesktop,
+          child: _libraryPane(),
+        ),
+        VerticalDivider(width: 1, color: context.appColors.hairline),
+        Expanded(child: detail),
+      ],
+    );
   }
+
+  /// The app's rail is beside the page. Not over the composer, where the only
+  /// way out is Back.
+  bool _framed(BuildContext context) => ShellGeometry.maybeOf(context) != null;
+
+  bool _libraryShown(BuildContext context, {bool listen = true}) =>
+      !widget.reader &&
+      !widget.focus &&
+      (listen
+              ? MediaQuery.sizeOf(context).width
+              : context
+                    .getInheritedWidgetOfExactType<MediaQuery>()!
+                    .data
+                    .size
+                    .width) >=
+          AppBreakpoints.expanded;
 }

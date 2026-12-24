@@ -312,16 +312,22 @@ abstract final class AppStudioLayout {
 /// mocks): the dashed cover drop, the display title and the toolbar pill.
 /// Colours come from the theme, shadows from [AppShadows].
 abstract final class AppArticlesLayout {
-  static const double gutter = 20;
-  static const double phoneCoverHeight = 170;
-  static const double wideCoverHeight = 220;
+  /// The author's library beside the page.
+  static const double libraryTablet = 320;
+  static const double libraryDesktop = 330;
+
+  /// The width of a tool: eight and the text styles fit a 390 dp phone.
+  static const double tool = 42;
   static const double coverBorder = 1.5;
   static const double coverDash = 7;
   static const double coverDashGap = 5;
   static const double coverFillAlpha = 0.06;
-  static const double phoneTitle = 34;
-  static const double wideTitle = 44;
-  static const double toolbarPadding = 4;
+
+  static double coverHeight(Size window) => window.width < AppBreakpoints.mobile
+      ? 120
+      : window.width < AppBreakpoints.desktop
+      ? 150
+      : 200;
 }
 
 /// Geometry of the Article reader (dp).

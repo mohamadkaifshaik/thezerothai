@@ -5,15 +5,18 @@ part of 'articles_screen.dart';
 /// The author's preview of a draft for [_ArticlesScreenState]: the reader's
 /// own page, or the card people will see in the feed.
 extension _ArticlesPreview on _ArticlesScreenState {
-  /// Which of the two shows. [label] names the card where there is room.
-  Widget _previewChoice({required String cardLabel}) =>
-      AppSegmentedChoice<bool>(
-        key: const ValueKey('article-preview-choice'),
-        label: 'Preview as',
-        choices: [(false, 'Article page'), (true, cardLabel)],
-        selected: _previewCard,
-        onChanged: (card) => setState(() => _previewCard = card),
-      );
+  /// Which of the two shows. [cardLabel] names the card in the room there is.
+  Widget _previewChoice({required String cardLabel}) => AppTabBar(
+    key: const ValueKey('article-preview-choice'),
+    segmented: true,
+    semanticLabel: 'Preview as',
+    selectedIndex: _previewCard ? 1 : 0,
+    onChanged: (index) => setState(() => _previewCard = index == 1),
+    tabs: [
+      const AppTab(label: 'Article page'),
+      AppTab(label: cardLabel),
+    ],
+  );
 
   /// The choice beside the title from 600 dp; under the header on a phone and
   /// where large text leaves no room.

@@ -327,6 +327,28 @@ void main() {
     });
   });
 
+  test('changes: the title and each block edited, added or removed', () {
+    ArticleBlock text(String text) => ArticleBlock(
+      kind: ArticleBlockKind.paragraph,
+      runs: [ArticleTextRun(text: text)],
+    );
+    ArticleDraft draft(String title, List<String> blocks) => ArticleDraft(
+      id: 'a',
+      authorId: 'o',
+      title: title,
+      blocks: blocks.map(text),
+    );
+    final before = draft('T', ['one', 'two', 'two']);
+    int changes(ArticleDraft after) => articleChangeCount(before, after);
+    expect(changes(draft('T', ['one', 'two', 'two'])), 0);
+    expect(changes(draft('New', ['one', 'two', 'two'])), 1);
+    expect(changes(draft('T', ['one!', 'two', 'two'])), 1);
+    expect(changes(draft('New', ['one!', 'two'])), 3);
+    expect(changes(draft('T', ['one', 'two', 'two', 'three'])), 1);
+    // Moved, not changed.
+    expect(changes(draft('T', ['two', 'one', 'two'])), 0);
+  });
+
   test('the draft-limit message names the server max, else the fallback', () {
     const quota = kArticleDraftsLimit;
     expect(

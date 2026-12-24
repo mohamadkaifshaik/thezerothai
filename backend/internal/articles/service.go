@@ -363,7 +363,77 @@ func (s *Server) ListArticles(ctx context.Context, req *connect.Request[av.ListA
 	if len(rows) == n {
 		out.NextPageToken = encodeListCursor(rows[len(rows)-1])
 	}
+	if req.Msg.GetPublished() {
+		s.withPosts(ctx, out, uid)
+	} else {
+		s.withDraftCovers(ctx, out, uid)
+	}
+	if after == nil {
+		out.DraftCount = s.countOf(ctx, uid, false)
+		out.PublishedCount = s.countOf(ctx, uid, true)
+	}
 	return connect.NewResponse(out), nil
+}
+
+// withPosts adds the root posts of a published page in one batch. The list is whole without them: a failure is logged.
+func (s *Server) withPosts(ctx context.Context, out *av.ListArticlesResponse, uid string) {
+	ids := make([]string, 0, len(out.Articles))
+	for _, a := range out.Articles {
+		if a.PostId != "" {
+			ids = append(ids, a.PostId)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	found, err := s.posts.GetMany(ctx, ids)
+	if err != nil {
+		slog.WarnContext(ctx, "article_list_posts_unresolved", "error", logger.ScrubErr(err, uid).Error())
+		return
+	}
+	for _, id := range ids {
+		if p := found[id]; p != nil && p.AuthorID == uid {
+			out.Posts = append(out.Posts, posts.ToView(p, posts.ViewerSet{}, uid))
+		}
+	}
+}
+
+// withDraftCovers sets cover_url (the thumbnail) on a page of drafts in one batch; a cover that is gone or not usable
+// leaves it empty, as opening the draft does.
+func (s *Server) withDraftCovers(ctx context.Context, out *av.ListArticlesResponse, uid string) {
+	if s.images == nil || s.flags == nil || !s.flags.Enabled(uid, "media") {
+		return
+	}
+	var ids []string
+	for _, a := range out.Articles {
+		if a.CoverMediaId != "" {
+			ids = append(ids, a.CoverMediaId)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	refs, err := s.images.ResolveArticleImages(ctx, uid, "", ids)
+	if err != nil {
+		slog.WarnContext(ctx, "article_list_covers_unresolved", "error", logger.ScrubErr(err, uid).Error())
+		return
+	}
+	for _, a := range out.Articles {
+		if ref := refs[a.CoverMediaId]; ref != nil {
+			a.CoverUrl = ref.ThumbUrl
+		}
+	}
+}
+
+// countOf is nil when the count could not be read.
+func (s *Server) countOf(ctx context.Context, uid string, published bool) *int32 {
+	n, err := s.repo.count(ctx, uid, published)
+	if err != nil {
+		slog.WarnContext(ctx, "article_count_failed", "error", logger.ScrubErr(err, uid).Error())
+		return nil
+	}
+	c := int32(n) // #nosec G115 -- an author's own articles
+	return &c
 }
 
 // listAfter reads a ListArticles page token: nil for the first page. A token of the old id-ordered list (a bare
