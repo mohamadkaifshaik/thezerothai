@@ -67,18 +67,6 @@ class _Specimen extends StatelessWidget {
       children: [
         Text('PLANS NEAR YOU', style: AppTextStyles.eyebrow(theme)),
         Text('DZEROTH', style: AppTextStyles.wordmark(theme)),
-        Text.rich(
-          TextSpan(
-            text: 'Say it ',
-            style: styles['displaySmall'],
-            children: [
-              TextSpan(
-                text: 'first.',
-                style: AppTextStyles.displayAccent(theme),
-              ),
-            ],
-          ),
-        ),
         for (final entry in styles.entries)
           Text('${entry.key} ₹235 · it’s …', style: entry.value),
         Text(
@@ -190,7 +178,6 @@ void main() {
           AppTextStyles.eyebrow(theme),
           AppTextStyles.wordmark(theme),
           AppTextStyles.dzBodyDetail(theme),
-          AppTextStyles.displayAccent(theme),
         ];
         for (final style in all) {
           expect(style.fontSize, greaterThanOrEqualTo(12));
@@ -206,7 +193,6 @@ void main() {
       });
 
       test('$name: AppTextStyles', () {
-        final colors = theme.extension<AppColors>()!;
         final eyebrow = AppTextStyles.eyebrow(theme);
         expect(eyebrow.fontFamily, AppFonts.display);
         expect(eyebrow.fontSize, 12);
@@ -224,20 +210,11 @@ void main() {
           focal.fontSize! * focal.height!,
           closeTo(27, 1e-9),
         );
-        for (final size in AppTypeTokens.displaySizes) {
-          final accent = AppTextStyles.displayAccent(theme, size: size);
-          expect(accent.fontFamily, AppFonts.display);
-          expect(accent.fontWeight, FontWeight.w800);
-          expect(accent.letterSpacing, closeTo(-0.035 * size, 1e-9));
-          expect(accent.color, colors.accentText);
-        }
-        // Accent and eyebrow colours stay AA on the page.
-        for (final style in [eyebrow, AppTextStyles.displayAccent(theme)]) {
-          expect(
-            contrast(style.color!, theme.colorScheme.surface),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
+        // The eyebrow's colour stays AA on the page.
+        expect(
+          contrast(eyebrow.color!, theme.colorScheme.surface),
+          greaterThanOrEqualTo(4.5),
+        );
       });
     }
   });

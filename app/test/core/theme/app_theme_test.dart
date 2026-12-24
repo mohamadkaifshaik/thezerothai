@@ -536,7 +536,6 @@ void main() {
     });
 
     test('typography tokens', () {
-      expect(AppTypeTokens.displaySizes, [28, 32, 36, 40, 48, 52]);
       expect(AppTypeTokens.displayTracking, -0.035);
       expect(AppTypeTokens.displayLineHeight, 1.02);
       expect(AppTypeTokens.eyebrowSize, 12);

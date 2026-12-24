@@ -411,6 +411,9 @@ abstract final class AppSize {
   /// A dialog that asks one thing (Report, Appeal).
   static const double sheetDialog = 480;
 
+  /// The plans side by side (Subscriptions).
+  static const double plansDialog = 680;
+
   static const double composerDialogMax = 600;
 
   /// Tallest the composer dialogs grow: `min(85 % of H, this)`.

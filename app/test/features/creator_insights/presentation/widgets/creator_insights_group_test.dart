@@ -8,8 +8,11 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_chart.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_panel.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/top_posts_card.dart';
+import 'package:dzeroth/features/creator_studio/presentation/account_card.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -104,6 +107,18 @@ OnboardingState _onboarding({bool flag = true, String? uid}) => OnboardingState(
   profile: uid == null ? null : identity.Profile(userId: uid, handle: uid),
 );
 
+/// Chooses a window from the header's pill (a phone).
+Future<void> _choose(WidgetTester tester, String window) async {
+  await tester.tap(find.byKey(const ValueKey('insights-window')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(window).last);
+  await tester.pumpAndSettle();
+}
+
+/// How many days the chart draws.
+int _drawn(WidgetTester tester) =>
+    tester.widget<InsightsChart>(find.byType(InsightsChart)).values.length;
+
 void main() {
   setUpAll(() async {
     if (_screenshots) await loadAppFonts();
@@ -130,45 +145,41 @@ void main() {
       final (repo, _) = await _pump(tester, size: e.value);
       expect(find.text('Coming soon'), findsNothing);
       expect(find.byType(InsightsMetricTile), findsNWidgets(4));
-      expect(find.text('Daily'), findsOneWidget);
       expect(find.text('1.2K'), findsOneWidget);
-      expect(find.text('+13%'), findsNWidgets(2));
-      expect(find.text('9'), findsOneWidget);
-      expect(find.text(InsightsPanel.unfollowsLabel), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('insight-unfollows')),
-          matching: find.text('2'),
-        ),
-        findsOneWidget,
-      );
+      // How each moved since the 14 days before, in words.
+      expect(find.text('13% more'), findsNWidgets(2));
+      expect(find.text('9 more'), findsOneWidget);
+      expect(find.text('Unfollows'), findsOneWidget);
+      expect(find.text('2 more'), findsOneWidget);
       expect(find.text('Profile visits'), findsNothing);
-      expect(find.text('Unavailable'), findsNothing);
-      expect(find.text(InsightsPanel.topPostsTitle), findsOneWidget);
-      expect(find.text(CreatorStudioScreen.footnote), findsNothing);
-      expect(find.textContaining('Updated '), findsOneWidget);
-      // The chart draws every day of the 28-day window.
-      expect(find.byKey(const ValueKey('insight-bar-27')), findsOneWidget);
-      final impressions = tester.getRect(
-        find.byKey(const ValueKey('insight-impressions')),
-      );
-      final engagements = tester.getRect(
-        find.byKey(const ValueKey('insight-engagements')),
-      );
-      final followers = tester.getRect(
-        find.byKey(const ValueKey('insight-followers')),
-      );
-      expect(impressions.top, engagements.top);
-      expect(impressions.right + 10, closeTo(engagements.left, 0.01));
-      // Four tiles in one row from the tablet breakpoint, two by two on a phone.
-      if (e.value.width >= InsightsPanel.wideGridFrom) {
-        expect(followers.top, impressions.top);
+      expect(find.text(InsightsPanel.chartTitle), findsOneWidget);
+      expect(find.text(TopPostsCard.title), findsOneWidget);
+      expect(_drawn(tester), 14);
+      Rect at(String key) => tester.getRect(find.byKey(ValueKey(key)));
+      final views = at('insight-views');
+      expect(views.top, at('insight-likes').top);
+      final wide = e.value.width >= InsightsPanel.wideFrom;
+      // Four numbers in one row from the tablet breakpoint, two by two on a
+      // phone; there the account is left out and the posts are rows.
+      if (wide) {
+        expect(at('insight-followers').top, views.top);
       } else {
-        expect(followers.top, greaterThan(impressions.bottom));
+        expect(at('insight-followers').top, greaterThan(views.bottom));
+      }
+      expect(find.byType(AccountCard), wide ? findsOneWidget : findsNothing);
+      expect(find.text('Replies'), wide ? findsOneWidget : findsNothing);
+      expect(
+        find.text('5.4K views, 12 likes'),
+        wide ? findsNothing : findsOneWidget,
+      );
+      if (e.value.width >= 1024) {
+        final chart = tester.getRect(find.byType(InsightsChart));
+        final account = tester.getRect(find.byType(AccountCard));
+        expect(account.left, greaterThan(chart.right));
       }
       expect(find.text('My best post'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+      verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
           .called(1);
       if (_screenshots) {
         await tester.runAsync(() async {
@@ -194,35 +205,37 @@ void main() {
     final (repo, _) = await _pump(tester);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenAnswer((_) async => insightsResponse(days: 7, pct: null));
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
     expect(find.byType(InsightsMetricTile), findsNWidgets(4));
-    expect(find.text('+13%'), findsNothing);
+    expect(find.textContaining('%'), findsNothing);
   });
 
   testWidgets('only the windows the API supports are offered', (tester) async {
     await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('insights-window')));
+    await tester.pumpAndSettle();
+    for (final days in kInsightsWindows) {
+      expect(find.text('$days days'), findsWidgets);
+    }
     expect(find.text('90 days'), findsNothing);
-    expect(find.text('7 days'), findsOneWidget);
-    expect(find.text('28 days'), findsOneWidget);
   });
 
   testWidgets('switching to 7 days reloads; switching back uses the cache', (
     tester,
   ) async {
     final (repo, _) = await _pump(tester);
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
     verify(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .called(1);
-    expect(find.byKey(const ValueKey('insight-bar-6')), findsOneWidget);
-    expect(find.byKey(const ValueKey('insight-bar-7')), findsNothing);
-    await tester.tap(find.text('28 days'));
+    expect(_drawn(tester), 7);
+    await _choose(tester, '14 days');
     await tester.pump();
     await tester.pump();
-    verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+    verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
         .called(1);
   });
 
@@ -234,7 +247,7 @@ void main() {
       1000,
     );
     await tester.pumpAndSettle();
-    verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+    verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
         .called(2);
   });
 
@@ -248,13 +261,13 @@ void main() {
       uid: 'a',
       onboarding: accounts.stream,
     );
-    verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+    verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
         .called(1);
     accounts.add(_onboarding(uid: 'b'));
     await tester.pump();
     await tester.pump();
     // A new cubit, so a new fetch: the cache of account a is gone with it.
-    verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+    verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
         .called(1);
   });
 
@@ -262,7 +275,7 @@ void main() {
     final (repo, _) = await _pump(tester);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenAnswer((_) async => emptyInsights());
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
     expect(find.text('Not enough data yet'), findsOneWidget);
@@ -273,7 +286,7 @@ void main() {
     final (repo, _) = await _pump(tester);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenThrow(const NetworkException('offline'));
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('No connection'), findsOneWidget);
@@ -290,7 +303,7 @@ void main() {
   ) async {
     final (repo, _) = await _pump(tester);
     expect(find.byType(InsightsMetricTile), findsNWidgets(4));
-    when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+    when(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
         .thenThrow(const NetworkException('offline'));
     await tester.fling(
       find.byKey(const ValueKey('insights-scroll')),
@@ -306,14 +319,14 @@ void main() {
     );
   });
 
-  testWidgets('no Updated line under the error view', (tester) async {
+  testWidgets('a failed refresh of an empty window shows the error view', (tester) async {
     final (repo, _) = await _pump(tester);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenAnswer((_) async => emptyInsights());
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('Updated '), findsOneWidget);
+    expect(find.text(InsightsPanel.emptyTitle), findsOneWidget);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenThrow(const NetworkException('offline'));
     await tester.fling(
@@ -323,7 +336,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('No connection'), findsOneWidget);
-    expect(find.textContaining('Updated '), findsNothing);
+    expect(find.text(InsightsPanel.emptyTitle), findsNothing);
   });
 
   testWidgets('Retry asks the server again for a cached window', (
@@ -332,7 +345,7 @@ void main() {
     final (repo, _) = await _pump(tester);
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
         .thenAnswer((_) async => emptyInsights());
-    await tester.tap(find.text('7 days'));
+    await _choose(tester, '7 days');
     await tester.pump();
     await tester.pump();
     when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
@@ -362,11 +375,27 @@ void main() {
     expect(find.text('post 1234567890123456789'), findsOneWidget);
   });
 
-  test('formatChangePct', () {
-    expect(formatChangePct(12.5), '+13%');
-    expect(formatChangePct(3.25), '+3.3%');
-    expect(formatChangePct(-3), '-3%');
-    expect(formatChangePct(0), '0%');
+  test('a change in words, and which way it went', () {
+    (String, bool?) said(MetricChange c) => (c.words, c.up);
+    expect(said(MetricChange.percent(12.5)), ('13% more', true));
+    expect(said(MetricChange.percent(3.25)), ('3.3% more', true));
+    expect(said(MetricChange.percent(-3)), ('3% fewer', false));
+    expect(said(MetricChange.percent(0)), ('Same as before', null));
+    expect(said(MetricChange.count(2)), ('2 more', true));
+    expect(said(MetricChange.count(-2)), ('2 fewer', false));
+    expect(said(MetricChange.count(0)), ('Same as before', null));
+  });
+
+  test('the scale is three round steps that hold the best day', () {
+    expect(InsightsChart.scaleTop(840), 900);
+    expect(InsightsChart.scaleTop(35), 60);
+    expect(InsightsChart.scaleTop(0), 3);
+    for (final peak in [1, 4, 9, 10, 31, 99, 100, 101, 1234, 987654]) {
+      final top = InsightsChart.scaleTop(peak);
+      expect(top, greaterThanOrEqualTo(peak));
+      expect(top % 3, 0);
+      expect(top, lessThan(peak * 3 + 4), reason: 'the line fills the plot');
+    }
   });
 
   group('Phase D', () {
@@ -376,20 +405,20 @@ void main() {
         for (var i = 2; i >= 0; i--) DateTime(now.year, now.month, now.day - i),
       ];
       final peak = days[1];
-      final label = InsightsPanel.chartSemanticsLabel(days, [
+      final label = InsightsChart.semanticsLabel(days, [
         3,
         140,
         1,
       ], DateFormat.EEEE());
       expect(
         label,
-        'Daily impressions over 3 days: 144 views. '
+        'Views per day over 3 days: 144 views. '
         'Most on ${DateFormat.EEEE().format(peak)} ${peak.day}, 140 views. '
         'Today, 1 view.',
       );
       expect(
-        InsightsPanel.chartSemanticsLabel([days.last], [0], DateFormat.EEEE()),
-        'Daily impressions over 1 day: 0 views. Today, 0 views.',
+        InsightsChart.semanticsLabel([days.last], [0], DateFormat.EEEE()),
+        'Views per day over 1 day: 0 views. Today, 0 views.',
       );
     });
 
@@ -414,7 +443,7 @@ void main() {
       accounts.add(_onboarding(uid: 'creator'));
       await tester.pump();
       await tester.pump();
-      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+      verify(() => repo.load(windowDays: 14, refresh: any(named: 'refresh')))
           .called(1);
       expect(find.byType(InsightsMetricTile), findsNWidgets(4));
     });
@@ -427,14 +456,16 @@ void main() {
         1000,
       );
       await tester.pumpAndSettle();
-      verify(() => repo.load(windowDays: 28, refresh: false)).called(1);
-      verify(() => repo.load(windowDays: 28, refresh: true)).called(1);
+      verify(() => repo.load(windowDays: 14, refresh: false)).called(1);
+      verify(() => repo.load(windowDays: 14, refresh: true)).called(1);
     });
 
-    testWidgets('the window buttons are at least 44 px tall', (tester) async {
-      await _pump(tester);
-      for (final label in ['7 days', '28 days']) {
-        expect(find.widgetWithText(AppTapArea, label), findsOneWidget);
+    testWidgets('wide: every window is a button at least 44 px tall', (
+      tester,
+    ) async {
+      await _pump(tester, size: _sizes['tablet']!);
+      for (final days in kInsightsWindows) {
+        expect(find.widgetWithText(AppTapArea, '$days days'), findsOneWidget);
       }
       final control = find.byKey(const ValueKey('insights-window'));
       expect(tester.getSize(control).height, greaterThanOrEqualTo(44));
@@ -446,7 +477,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pump(tester);
       expect(
-        find.bySemanticsLabel(RegExp(r'^Daily impressions over 28 days: ')),
+        find.bySemanticsLabel(RegExp(r'^Views per day over 14 days: ')),
         findsOneWidget,
       );
       // No bar announces itself any more ("Mon, 12 views").
@@ -464,7 +495,7 @@ void main() {
         find.byKey(const ValueKey('creator-studio-pending')),
         findsOneWidget,
       );
-      expect(find.text(CreatorStudioScreen.intro), findsNothing);
+      expect(find.byType(AccountCard), findsNothing);
       expect(find.byType(InsightsMetricTile), findsNothing);
       verifyNever(
         () => repo.load(

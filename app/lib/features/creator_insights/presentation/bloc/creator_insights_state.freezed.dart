@@ -162,12 +162,12 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int windowDays)?  loading,TResult Function( int windowDays)?  empty,TResult Function( int windowDays,  pb.GetCreatorInsightsResponse data,  DateTime? fetchedAt)?  ready,TResult Function( int windowDays,  AppException error)?  error,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( int windowDays)?  loading,TResult Function( int windowDays)?  empty,TResult Function( int windowDays,  pb.GetCreatorInsightsResponse data)?  ready,TResult Function( int windowDays,  AppException error)?  error,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CreatorInsightsLoading() when loading != null:
 return loading(_that.windowDays);case CreatorInsightsEmpty() when empty != null:
 return empty(_that.windowDays);case CreatorInsightsReady() when ready != null:
-return ready(_that.windowDays,_that.data,_that.fetchedAt);case CreatorInsightsError() when error != null:
+return ready(_that.windowDays,_that.data);case CreatorInsightsError() when error != null:
 return error(_that.windowDays,_that.error);case _:
   return orElse();
 
@@ -186,12 +186,12 @@ return error(_that.windowDays,_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int windowDays)  loading,required TResult Function( int windowDays)  empty,required TResult Function( int windowDays,  pb.GetCreatorInsightsResponse data,  DateTime? fetchedAt)  ready,required TResult Function( int windowDays,  AppException error)  error,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( int windowDays)  loading,required TResult Function( int windowDays)  empty,required TResult Function( int windowDays,  pb.GetCreatorInsightsResponse data)  ready,required TResult Function( int windowDays,  AppException error)  error,}) {final _that = this;
 switch (_that) {
 case CreatorInsightsLoading():
 return loading(_that.windowDays);case CreatorInsightsEmpty():
 return empty(_that.windowDays);case CreatorInsightsReady():
-return ready(_that.windowDays,_that.data,_that.fetchedAt);case CreatorInsightsError():
+return ready(_that.windowDays,_that.data);case CreatorInsightsError():
 return error(_that.windowDays,_that.error);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -206,12 +206,12 @@ return error(_that.windowDays,_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int windowDays)?  loading,TResult? Function( int windowDays)?  empty,TResult? Function( int windowDays,  pb.GetCreatorInsightsResponse data,  DateTime? fetchedAt)?  ready,TResult? Function( int windowDays,  AppException error)?  error,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( int windowDays)?  loading,TResult? Function( int windowDays)?  empty,TResult? Function( int windowDays,  pb.GetCreatorInsightsResponse data)?  ready,TResult? Function( int windowDays,  AppException error)?  error,}) {final _that = this;
 switch (_that) {
 case CreatorInsightsLoading() when loading != null:
 return loading(_that.windowDays);case CreatorInsightsEmpty() when empty != null:
 return empty(_that.windowDays);case CreatorInsightsReady() when ready != null:
-return ready(_that.windowDays,_that.data,_that.fetchedAt);case CreatorInsightsError() when error != null:
+return ready(_that.windowDays,_that.data);case CreatorInsightsError() when error != null:
 return error(_that.windowDays,_that.error);case _:
   return null;
 
@@ -224,7 +224,7 @@ return error(_that.windowDays,_that.error);case _:
 
 
 class CreatorInsightsLoading implements CreatorInsightsState {
-  const CreatorInsightsLoading({this.windowDays = 28});
+  const CreatorInsightsLoading({this.windowDays = kInsightsDefaultWindow});
   
 
 @override@JsonKey() final  int windowDays;
@@ -292,7 +292,7 @@ as int,
 
 
 class CreatorInsightsEmpty implements CreatorInsightsState {
-  const CreatorInsightsEmpty({this.windowDays = 28});
+  const CreatorInsightsEmpty({this.windowDays = kInsightsDefaultWindow});
   
 
 @override@JsonKey() final  int windowDays;
@@ -360,12 +360,11 @@ as int,
 
 
 class CreatorInsightsReady implements CreatorInsightsState {
-  const CreatorInsightsReady({required this.windowDays, required this.data, this.fetchedAt});
+  const CreatorInsightsReady({required this.windowDays, required this.data});
   
 
 @override final  int windowDays;
  final  pb.GetCreatorInsightsResponse data;
- final  DateTime? fetchedAt;
 
 /// Create a copy of CreatorInsightsState
 /// with the given fields replaced by the non-null parameter values.
@@ -377,18 +376,18 @@ $CreatorInsightsReadyCopyWith<CreatorInsightsReady> get copyWith => _$CreatorIns
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is CreatorInsightsReady&&(identical(other.windowDays, windowDays) || other.windowDays == windowDays)&&(identical(other.data, data) || other.data == data)&&(identical(other.fetchedAt, fetchedAt) || other.fetchedAt == fetchedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is CreatorInsightsReady&&(identical(other.windowDays, windowDays) || other.windowDays == windowDays)&&(identical(other.data, data) || other.data == data));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,windowDays,data,fetchedAt);
+    return Object.hash(runtimeType,windowDays,data);
 }
 
 @override
 String toString() {
-    return 'CreatorInsightsState.ready(windowDays: $windowDays, data: $data, fetchedAt: $fetchedAt)';
+    return 'CreatorInsightsState.ready(windowDays: $windowDays, data: $data)';
 }
 
 
@@ -399,7 +398,7 @@ abstract mixin class $CreatorInsightsReadyCopyWith<$Res> implements $CreatorInsi
   factory $CreatorInsightsReadyCopyWith(CreatorInsightsReady value, $Res Function(CreatorInsightsReady) _then) = _$CreatorInsightsReadyCopyWithImpl;
 @override @useResult
 $Res call({
- int windowDays, pb.GetCreatorInsightsResponse data, DateTime? fetchedAt
+ int windowDays, pb.GetCreatorInsightsResponse data
 });
 
 
@@ -416,12 +415,11 @@ class _$CreatorInsightsReadyCopyWithImpl<$Res>
 
 /// Create a copy of CreatorInsightsState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? windowDays = null,Object? data = null,Object? fetchedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? windowDays = null,Object? data = null,}) {
   return _then(CreatorInsightsReady(
 windowDays: null == windowDays ? _self.windowDays : windowDays // ignore: cast_nullable_to_non_nullable
 as int,data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
-as pb.GetCreatorInsightsResponse,fetchedAt: freezed == fetchedAt ? _self.fetchedAt : fetchedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as pb.GetCreatorInsightsResponse,
   ));
 }
 

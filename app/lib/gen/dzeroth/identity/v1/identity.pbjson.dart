@@ -960,6 +960,7 @@ const CreatorTopPost$json = {
     {'1': 'repost_count', '3': 6, '4': 1, '5': 3, '10': 'repostCount'},
     {'1': 'reply_count', '3': 7, '4': 1, '5': 3, '10': 'replyCount'},
     {'1': 'quote_count', '3': 8, '4': 1, '5': 3, '10': 'quoteCount'},
+    {'1': 'thumb_url', '3': 9, '4': 1, '5': 9, '10': 'thumbUrl'},
   ],
 };
 
@@ -970,7 +971,7 @@ final $typed_data.Uint8List creatorTopPostDescriptor = $convert.base64Decode(
     'Y3JlYXRlZEF0Eh0KCnZpZXdfY291bnQYBCABKANSCXZpZXdDb3VudBIdCgpsaWtlX2NvdW50GA'
     'UgASgDUglsaWtlQ291bnQSIQoMcmVwb3N0X2NvdW50GAYgASgDUgtyZXBvc3RDb3VudBIfCgty'
     'ZXBseV9jb3VudBgHIAEoA1IKcmVwbHlDb3VudBIfCgtxdW90ZV9jb3VudBgIIAEoA1IKcXVvdG'
-    'VDb3VudA==');
+    'VDb3VudBIbCgl0aHVtYl91cmwYCSABKAlSCHRodW1iVXJs');
 
 @$core.Deprecated('Use getCreatorInsightsResponseDescriptor instead')
 const GetCreatorInsightsResponse$json = {

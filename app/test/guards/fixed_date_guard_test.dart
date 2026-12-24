@@ -45,6 +45,8 @@ const Map<String, String> _allowlist = {
       'the page names the whole date, years from any real day',
   'looks/search_look_test.dart':
       'a plan far ahead, so its card names the whole date',
+  'looks/studio_plus_look_test.dart':
+      'printed days of a chart; nothing compares them with the real clock',
   'looks/moderation_console_look_test.dart':
       'the pages and the fake server get their clock; pictures only',
   'looks/moderation_look_test.dart':

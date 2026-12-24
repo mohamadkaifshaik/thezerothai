@@ -2535,6 +2535,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     $fixnum.Int64? repostCount,
     $fixnum.Int64? replyCount,
     $fixnum.Int64? quoteCount,
+    $core.String? thumbUrl,
   }) {
     final result = CreatorTopPost._();
     if (postId != null) result.postId = postId;
@@ -2545,6 +2546,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     if (repostCount != null) result.repostCount = repostCount;
     if (replyCount != null) result.replyCount = replyCount;
     if (quoteCount != null) result.quoteCount = quoteCount;
+    if (thumbUrl != null) result.thumbUrl = thumbUrl;
     return result;
   }
 
@@ -2571,6 +2573,7 @@ class CreatorTopPost extends $pb.GeneratedMessage {
     ..aInt64(6, _omitFieldNames ? '' : 'repostCount')
     ..aInt64(7, _omitFieldNames ? '' : 'replyCount')
     ..aInt64(8, _omitFieldNames ? '' : 'quoteCount')
+    ..aOS(9, _omitFieldNames ? '' : 'thumbUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2670,6 +2673,16 @@ class CreatorTopPost extends $pb.GeneratedMessage {
   $core.bool hasQuoteCount() => $_has(7);
   @$pb.TagNumber(8)
   void clearQuoteCount() => $_clearField(8);
+
+  /// The thumbnail of its first photo or video; empty for a post without one.
+  @$pb.TagNumber(9)
+  $core.String get thumbUrl => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set thumbUrl($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasThumbUrl() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearThumbUrl() => $_clearField(9);
 }
 
 class GetCreatorInsightsResponse extends $pb.GeneratedMessage {

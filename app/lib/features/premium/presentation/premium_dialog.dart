@@ -1,224 +1,81 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'bloc/subscription_cubit.dart';
-import 'premium_phone.dart';
-import 'subscription_view.dart';
-import '../domain/subscription_models.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/layout/tablet_modal.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
-import '../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../shared/widgets/primitives/display/app_note.dart';
 import '../domain/premium_plans.dart';
+import '../domain/subscription_models.dart';
+import 'bloc/subscription_cubit.dart';
+import 'subscription_view.dart';
 
-/// The Premium shell (`/premium`, a shell of plan W8): a modal dialog over the
-/// current page, reached only by `push`. Full screen below 600 dp; a centred
-/// card at most 600 dp wide from 600 dp. The title and a Close button are its
-/// only chrome; Escape, system Back and a tap on the barrier close it.
-/// With billing configured, the body shows account status and server-gated
-/// billing actions. Otherwise it retains the informational coming-soon cards.
+/// The Subscriptions page (`/premium`): Free and Plus side by side in plain
+/// lines, over the current page and reached only by `push`. Full screen below
+/// 600 dp with Plus first and its button at the bottom; a dialog at most
+/// [AppSize.plansDialog] wide from 600 dp. Escape, system Back and a tap on
+/// the barrier close it.
 ///
-/// On the tablet layout ([host]) the card
-/// is `min(600, C - 48)` wide and centred on the content area beside the
-/// rail; the barrier still covers the whole window, rail included.
+/// With billing configured it says how the account's subscription stands and
+/// offers what the store allows now; the price is the store's. While nothing
+/// can be bought, a line stands in the button's place.
+///
+/// On the tablet layout ([host]) the dialog is centred on the content area
+/// beside the rail; the barrier still covers the whole window, rail included.
 class PremiumDialog extends StatelessWidget {
   const PremiumDialog({super.key, this.host});
 
   /// The tablet presentation (`dialogPageHost`); null: today's.
   final TabletModalHost? host;
 
-  static const title = 'Subscriptions';
+  static const title = 'Room for longer thoughts';
+  static const subtitle = 'Plus is for people who write.';
   static const titleKey = ValueKey('premium-dialog-title');
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+    final cubit = context.read<SubscriptionCubit?>();
+    if (cubit != null && !cubit.offeringsRequested) {
+      unawaited(cubit.ensureOfferingsLoaded());
+    }
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final content = cubit == null
+        ? _Page(phone: phone)
+        : BlocBuilder<SubscriptionCubit, SubscriptionState>(
+            bloc: cubit,
+            builder: (context, state) => _Page(
+              phone: phone,
+              billing: _Billing(
+                cubit,
+                state,
+                SubscriptionView.of(cubit, state),
+              ),
+            ),
+          );
+    if (phone) {
       return Dialog.fullscreen(
-        backgroundColor: AppPremiumPhone.page,
-        child: PremiumPhonePage(cubit: context.read<SubscriptionCubit?>()),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        child: content,
       );
     }
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.xs,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Focus(
-                  autofocus: true,
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      key: titleKey,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                ),
-              ),
-              AppIconButton(
-                icon: Icons.close,
-                tooltip: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (context.read<SubscriptionCubit?>() case final cubit?)
-                  _SubscriptionActions(cubit: cubit),
-                if (context.read<SubscriptionCubit?>() == null)
-                  const _PlanOverview(preview: true),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
     return Dialog(
       insetPadding:
-          host?.dialogInsets(context, maxWidth: AppLayout.mainColumnMaxWidth) ??
+          host?.dialogInsets(context, maxWidth: AppSize.plansDialog) ??
           const EdgeInsets.all(AppSpacing.lg),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppLayout.mainColumnMaxWidth,
-        ),
-        child: body,
+        constraints: const BoxConstraints(maxWidth: AppSize.plansDialog),
+        child: content,
       ),
-    );
-  }
-}
-
-class _SubscriptionActions extends StatelessWidget {
-  const _SubscriptionActions({required this.cubit});
-  final SubscriptionCubit cubit;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!cubit.offeringsRequested) {
-      unawaited(cubit.ensureOfferingsLoaded());
-    }
-    return BlocBuilder<SubscriptionCubit, SubscriptionState>(
-      bloc: cubit,
-      builder: (context, state) {
-        final view = SubscriptionView.of(cubit, state);
-        final busy = view.busy;
-        final tier = view.tier;
-        final hasStoreUi = view.hasStoreUi;
-        final canBuy = view.canBuy;
-        final message = view.message;
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _PlanOverview(
-                price: canBuy ? state.offerings.single.localizedPrice : null,
-              ),
-              const Divider(height: AppSpacing.lg),
-              Text(
-                'Your subscription',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Semantics(liveRegion: true, child: Text(message)),
-              if (view.lastCheck case final checked?)
-                Semantics(liveRegion: true, child: Text(checked)),
-              if (busy) const LinearProgressIndicator(),
-              if (canBuy) ...[
-                const SizedBox(height: AppSpacing.md),
-                AppPillButton(
-                  label:
-                      'Get Plus · ${state.offerings.single.localizedPrice}/month',
-                  stretch: true,
-                  onPressed: () => cubit.purchase(state.offerings.single),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  'Renews monthly until canceled in your store account.',
-                ),
-                Wrap(
-                  children: [
-                    AppPillButton(
-                      label: 'Terms of Service',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => launchTerms(context),
-                    ),
-                    AppPillButton(
-                      label: 'Privacy Policy',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => launchPrivacyPolicy(context),
-                    ),
-                  ],
-                ),
-              ],
-              if (state.uid != null)
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  children: [
-                    AppPillButton(
-                      label: 'Refresh status',
-                      variant: AppButtonVariant.text,
-                      onPressed: busy
-                          ? null
-                          : () => cubit.refresh(loadOfferings: true),
-                    ),
-                    AppPillButton(
-                      label: hasStoreUi
-                          ? 'Restore purchases'
-                          : 'Recover subscription status',
-                      variant: AppButtonVariant.text,
-                      onPressed:
-                          busy || state.phase == SubscriptionPhase.pending
-                          ? null
-                          : cubit.restore,
-                    ),
-                    if (state.phase == SubscriptionPhase.pending ||
-                        state.phase == SubscriptionPhase.verifying)
-                      AppPillButton(
-                        label: 'Get help',
-                        variant: AppButtonVariant.text,
-                        onPressed: () => launchHelpPage(context),
-                      ),
-                    if (hasStoreUi && tier != SubscriptionTier.free)
-                      AppPillButton(
-                        label: 'Manage subscription',
-                        variant: AppButtonVariant.text,
-                        onPressed: busy ? null : cubit.manageSubscription,
-                      ),
-                  ],
-                ),
-            ],
-          ),
-        );
-      },
     );
   }
 }
@@ -244,117 +101,462 @@ class PremiumDialogPage extends Page<void> {
   }
 }
 
-/// Both the launch preview and signed-in billing sheet use this comparison.
-class _PlanOverview extends StatelessWidget {
-  const _PlanOverview({this.price, this.preview = false});
+/// The store side of the page; absent while billing is not configured.
+class _Billing {
+  const _Billing(this.cubit, this.state, this.view);
 
-  final String? price;
-  final bool preview;
+  final SubscriptionCubit cubit;
+  final SubscriptionState state;
+  final SubscriptionView view;
+
+  /// A purchase the store or the server still checks.
+  bool get waiting =>
+      state.phase == SubscriptionPhase.pending ||
+      state.phase == SubscriptionPhase.verifying;
+
+  SubscriptionOffering? get offering =>
+      view.canBuy ? state.offerings.single : null;
+}
+
+class _Page extends StatelessWidget {
+  const _Page({required this.phone, this.billing});
+
+  final bool phone;
+  final _Billing? billing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final localPrice = price;
-    final plusPrice = localPrice != null
-        ? '$localPrice/month'
-        : preview
-        ? kPremiumPlans.single.priceLabel
-        : 'Monthly subscription';
-    final plans = [
-      _PlanCard(
-        name: 'Free',
-        price: 'No subscription needed',
-        details: 'Read and follow conversations, reply, message, and write posts up to 280 characters.',
-        icon: Icons.chat_bubble_outline,
-      ),
-      _PlanCard(
-        name: 'Plus',
-        price: plusPrice,
-        details: 'Everything in Free, plus posts up to 15,000 characters and article publishing.',
-        icon: Icons.edit_outlined,
-        featured: true,
-      ),
-    ];
-    return Padding(
-      padding: preview ? const EdgeInsets.all(AppSpacing.md) : EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Compare plans', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: AppSpacing.md),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 480 &&
-                  MediaQuery.textScalerOf(context).scale(1) < 1.5) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: plans.first),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: plans.last),
-                    ],
-                  ),
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  plans.first,
-                  const SizedBox(height: AppSpacing.sm),
-                  plans.last,
-                ],
-              );
-            },
+    final billing = this.billing;
+    final plus = _PlanCard.plus(
+      price: switch (billing) {
+        null => formatRupees(kPremiumPlans.single.pricePaise),
+        final b => b.offering?.localizedPrice,
+      },
+      yours:
+          billing?.view.tier == SubscriptionTier.plus ||
+          billing?.view.tier == SubscriptionTier.premium,
+    );
+    final free = _PlanCard.free(
+      yours: billing?.view.tier == SubscriptionTier.free,
+    );
+    final heading = Focus(
+      autofocus: true,
+      child: Semantics(
+        header: true,
+        child: Text(
+          PremiumDialog.title,
+          key: PremiumDialog.titleKey,
+          style: theme.textTheme.displaySmall?.copyWith(
+            fontSize: phone ? 30 : 28,
           ),
-          if (preview) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'India launch price includes GST. Checkout is currently unavailable.',
-              style: theme.textTheme.bodySmall,
+        ),
+      ),
+    );
+    final lead = Text(
+      PremiumDialog.subtitle,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final close = AppIconButton(
+      icon: Icons.close,
+      tooltip: 'Close',
+      onPressed: () => Navigator.of(context).pop(),
+    );
+    final status = billing == null ? null : _Status(billing);
+    final beside = !phone && MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    if (phone) {
+      return SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(padding: const EdgeInsets.all(4), child: close),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                // A tall phone pins the actions at the bottom; where the
+                // page scrolls they follow the plans.
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 0, 4, 18),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 6,
+                                  children: [heading, lead],
+                                ),
+                              ),
+                              ?status,
+                              plus,
+                              const SizedBox(height: 14),
+                              free,
+                              const SizedBox(height: 14),
+                            ],
+                          ),
+                          _Actions(billing: billing, phone: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(28, 20, 28, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [heading, lead],
+                ),
+              ),
+              Transform.translate(offset: const Offset(10, 0), child: close),
+            ],
+          ),
+          const SizedBox(height: 18),
+          ?status,
+          if (beside)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  Expanded(child: free),
+                  Expanded(child: plus),
+                ],
+              ),
+            )
+          else ...[
+            free,
+            const SizedBox(height: 14),
+            plus,
+          ],
+          const SizedBox(height: 18),
+          _Actions(billing: billing, phone: false),
         ],
       ),
     );
   }
 }
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({
-    required this.name,
-    required this.price,
-    required this.details,
-    required this.icon,
-    this.featured = false,
-  });
+/// How the subscription stands, when it is more than "You are on Free":
+/// announced as it changes.
+class _Status extends StatelessWidget {
+  const _Status(this.billing);
 
-  final String name;
-  final String price;
-  final String details;
-  final IconData icon;
-  final bool featured;
+  final _Billing billing;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = billing.view;
+    // Said by the badge on the card, or by the line in the button's place.
+    final quiet =
+        billing.state.phase == SubscriptionPhase.ready &&
+        view.tier == SubscriptionTier.free;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: quiet && !view.busy
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppNote(
+                    [
+                      quiet ? 'Asking the store…' : view.message,
+                      ?view.lastCheck,
+                    ].join('\n'),
+                    icon: billing.waiting ? Icons.schedule : null,
+                    tone:
+                        billing.waiting ||
+                            billing.state.phase == SubscriptionPhase.unavailable
+                        ? AppNoteTone.warning
+                        : AppNoteTone.info,
+                  ),
+                  if (view.busy)
+                    const Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.sm),
+                      child: LinearProgressIndicator(),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+/// Get Plus or the line in its place, and what else the store offers now.
+class _Actions extends StatelessWidget {
+  const _Actions({required this.billing, required this.phone});
+
+  final _Billing? billing;
+  final bool phone;
+
+  static const _staysFree =
+      'Plans, messages and communities stay free for everyone.';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fine = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final billing = this.billing;
+    if (billing == null) {
+      return Text(
+        'India launch price includes GST. Checkout is currently unavailable. '
+        '$_staysFree',
+        textAlign: phone ? TextAlign.center : null,
+        style: fine,
+      );
+    }
+    final cubit = billing.cubit;
+    final view = billing.view;
+    final offering = billing.offering;
+    final signedIn = billing.state.uid != null;
+    final buy = offering == null
+        ? null
+        : AppPillButton(
+            label: 'Get Plus',
+            size: AppButtonSize.large,
+            onPressed: () => cubit.purchase(offering),
+          );
+    final closed =
+        offering == null &&
+        billing.state.phase == SubscriptionPhase.ready &&
+        view.tier == SubscriptionTier.free &&
+        !view.busy;
+    AppPillButton link(String label, VoidCallback? onPressed) => AppPillButton(
+      label: label,
+      variant: AppButtonVariant.text,
+      onPressed: onPressed,
+    );
+    final links = [
+      if (signedIn)
+        link(
+          view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',
+          view.busy || billing.state.phase == SubscriptionPhase.pending
+              ? null
+              : cubit.restore,
+        ),
+      if (view.hasStoreUi && view.tier != SubscriptionTier.free && signedIn)
+        link(
+          'Manage subscription',
+          view.busy ? null : cubit.manageSubscription,
+        ),
+      if (signedIn &&
+          (billing.waiting ||
+              billing.state.phase == SubscriptionPhase.unavailable))
+        link(
+          'Refresh status',
+          view.busy ? null : () => cubit.refresh(loadOfferings: true),
+        ),
+      link('Get help', () => unawaited(launchHelpPage(context))),
+    ];
+    // The stores ask for both wherever a subscription is sold.
+    final legal = offering == null
+        ? null
+        : Wrap(
+            alignment: phone ? WrapAlignment.center : WrapAlignment.start,
+            children: [
+              link('Terms', () => unawaited(launchTerms(context))),
+              link(
+                'Privacy Policy',
+                () => unawaited(launchPrivacyPolicy(context)),
+              ),
+            ],
+          );
+    final renews = offering == null
+        ? null
+        : phone
+        ? 'Renews monthly until you cancel in your store account.'
+        : 'Renews monthly until you cancel in Google Play or the App Store.';
+    if (phone) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          ?buy,
+          if (closed) AppNote(view.message),
+          Text(
+            [?renews, if (offering == null) _staysFree].join(' '),
+            textAlign: TextAlign.center,
+            style: fine,
+          ),
+          Wrap(alignment: WrapAlignment.center, children: links),
+          ?legal,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 14,
+      children: [
+        if (closed) AppNote(view.message),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: AppSpacing.xs,
+          children: [
+            if (buy != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 200),
+                child: buy,
+              ),
+            ...links,
+          ],
+        ),
+        Text([?renews, _staysFree].join(' '), style: fine),
+        ?legal,
+      ],
+    );
+  }
+}
+
+/// One plan in plain lines: its name, its price and what it gives. Read as
+/// one thing.
+class _PlanCard extends StatelessWidget {
+  const _PlanCard.plus({required String? price, required this.yours})
+    : name = 'Plus',
+      price = price ?? 'Monthly',
+      period = price == null ? '' : 'a month',
+      lines = const [
+        'Posts up to 15,000 characters',
+        'Write and publish articles',
+        'Everything in Free',
+      ],
+      featured = true;
+
+  _PlanCard.free({required this.yours})
+    : name = 'Free',
+      price = formatRupees(0),
+      period = '',
+      lines = const [
+        'Posts up to 280 characters',
+        'Read articles',
+        'Plans, messages and communities',
+      ],
+      featured = false;
+
+  final String name;
+  final String price;
+  final String period;
+  final List<String> lines;
+  final bool featured;
+
+  /// The account is on this plan.
+  final bool yours;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return MergeSemantics(
-      child: AppSurface(
-        elevated: featured,
+      child: Container(
+        // With the border, the same on both cards.
+        padding: EdgeInsets.all(featured ? 19 : 20),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: featured
+              ? Border.all(color: colors.accentText, width: 2)
+              : Border.all(color: colors.uiBorder),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
           children: [
-            Icon(
-              icon,
-              color: featured
-                  ? context.appColors.accentText
-                  : theme.colorScheme.onSurfaceVariant,
+            // As tall with the badge as without, so the two cards line up.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 28),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Text(name, style: theme.textTheme.titleLarge),
+                  if (yours)
+                    const Flexible(
+                      child: AppTintBadge(
+                        label: 'Your plan',
+                        tone: AppTintTone.neutral,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(name, style: theme.textTheme.titleMedium),
-            Text(price, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: AppSpacing.sm),
-            Text(details, style: theme.textTheme.bodyMedium),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: price,
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontSize: 34,
+                      height: 40 / 34,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (period.isNotEmpty)
+                    TextSpan(
+                      text: ' $period',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: AppFontSize.body,
+                        color: muted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Column(
+              spacing: 10,
+              children: [
+                for (final line in lines)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.check,
+                        size: AppIconSize.md,
+                        color: featured ? colors.accentText : muted,
+                      ),
+                      Expanded(
+                        child: Text(
+                          line,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: AppFontSize.body,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ],
         ),
       ),

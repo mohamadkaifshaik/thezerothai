@@ -90,7 +90,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
     if (hit != null && _fresh(hit.at)) {
       ++_generation; // an older fetch must not replace this answer
       _fetching = false;
-      emit(_stateOf(days, hit.data, hit.at));
+      emit(_stateOf(days, hit.data));
       return;
     }
     await _fetch(days);
@@ -114,7 +114,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
       if (isClosed || generation != _generation) return;
       final at = _clock();
       _cache[days] = (at: at, data: data);
-      emit(_stateOf(days, data, at));
+      emit(_stateOf(days, data));
       return;
     } on AppException catch (error) {
       failure = error;
@@ -141,10 +141,9 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   static CreatorInsightsState _stateOf(
     int days,
     pb.GetCreatorInsightsResponse data,
-    DateTime at,
   ) => _isEmpty(data)
       ? CreatorInsightsState.empty(windowDays: days)
-      : CreatorInsightsState.ready(windowDays: days, data: data, fetchedAt: at);
+      : CreatorInsightsState.ready(windowDays: days, data: data);
 
   static bool _isEmpty(pb.GetCreatorInsightsResponse r) =>
       r.topPosts.isEmpty && _zero(r.current) && _zero(r.previous);

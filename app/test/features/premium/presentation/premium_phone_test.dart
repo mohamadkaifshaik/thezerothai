@@ -9,9 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/rigs/theme_harness.dart';
 
-/// The phone Plus page (design screen 27): the current plan line, the price
-/// card, Get Plus, Restore purchases and Terms. There is no billing switch:
-/// the app sells one monthly product.
+/// The Subscriptions page on a phone with the store: both plans, Get Plus or
+/// the line in its place, Restore purchases and help. There is no billing
+/// switch: the app sells one monthly product.
 
 const _offering = SubscriptionOffering(
   packageIdentifier: 'plus-monthly',
@@ -122,7 +122,7 @@ void main() {
       expect(tester.takeException(), isNull);
       for (final text in [
         'Get Plus',
-        'Renews monthly until canceled in your store account.',
+        'Renews monthly until you cancel in your store account.',
         'Terms',
         'Privacy Policy',
         'Restore purchases',
@@ -147,24 +147,33 @@ void main() {
     expect(find.text('Restore purchases'), findsOneWidget);
   });
 
-  testWidgets('shows the plan line, the price card and the actions', (
+  testWidgets('both plans, Plus first, the store price and the actions', (
     tester,
   ) async {
     await pumpPage(tester);
 
-    expect(find.text('DZEROTH PLUS'), findsOneWidget);
-    expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
-    expect(find.text('You are on the Free plan.'), findsOneWidget);
-    expect(find.textContaining('₹149.00 / month'), findsOneWidget);
+    expect(find.text(PremiumDialog.title), findsOneWidget);
+    expect(find.text('₹149.00 a month'), findsOneWidget);
     expect(find.text('Posts up to 15,000 characters'), findsOneWidget);
-    expect(find.text('Article publishing'), findsOneWidget);
-    expect(find.text('Get Plus'), findsOneWidget);
-    expect(find.text('Restore purchases'), findsOneWidget);
-    expect(find.text('Terms'), findsOneWidget);
+    expect(find.text('Write and publish articles'), findsOneWidget);
     expect(
-      find.text('Renews monthly until canceled in your store account.'),
-      findsOneWidget,
+      tester.getTopLeft(find.text('Plus')).dy,
+      lessThan(tester.getTopLeft(find.text('Free')).dy),
     );
+    // The account is on Free: the badge says it, no line repeats it.
+    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.text('You are on the Free plan.'), findsNothing);
+    for (final text in [
+      'Get Plus',
+      'Restore purchases',
+      'Get help',
+      'Terms',
+      'Privacy Policy',
+      'Renews monthly until you cancel in your store account.',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('Refresh status'), findsNothing);
     expect(find.byTooltip('Close'), findsOneWidget);
     // One monthly product only: no billing-period switch.
     expect(find.textContaining('Yearly'), findsNothing);
@@ -183,7 +192,7 @@ void main() {
     expect(repo.purchases, 1);
     expect(cubit.state.phase, SubscriptionPhase.pending);
     expect(find.text('Get Plus'), findsNothing);
-    expect(find.text('Payment is pending approval.'), findsOneWidget);
+    expect(find.textContaining('Payment is pending approval.'), findsOneWidget);
   });
 
   testWidgets('Restore purchases calls restore', (tester) async {
@@ -205,6 +214,7 @@ void main() {
     );
     expect(find.text('Get Plus'), findsNothing);
     expect(find.text('Restore purchases'), findsOneWidget);
+    expect(find.text('Get help'), findsOneWidget);
     expect(find.text('Terms'), findsNothing);
   });
 
@@ -223,8 +233,8 @@ void main() {
   ) async {
     await pumpThemed(tester, const PremiumDialog(), size: phone);
 
-    expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
-    expect(find.textContaining('₹99 / month'), findsOneWidget);
+    expect(find.text(PremiumDialog.title), findsOneWidget);
+    expect(find.text('₹99 a month'), findsOneWidget);
     expect(
       find.textContaining('India launch price includes GST'),
       findsOneWidget,
@@ -233,11 +243,14 @@ void main() {
     expect(find.text('Restore purchases'), findsNothing);
   });
 
-  testWidgets('wider than a phone keeps the plan comparison', (tester) async {
-    await pumpThemed(tester, const PremiumDialog(), size: const Size(800, 900));
+  testWidgets('wider: Free and Plus side by side', (tester) async {
+    await pumpPage(tester, size: const Size(800, 900));
 
-    expect(find.text('Subscriptions'), findsOneWidget);
-    expect(find.text('Compare plans'), findsOneWidget);
-    expect(find.text('DZEROTH PLUS'), findsNothing);
+    final free = tester.getTopLeft(find.text('Free'));
+    final plus = tester.getTopLeft(find.text('Plus'));
+    expect(free.dy, plus.dy);
+    expect(free.dx, lessThan(plus.dx));
+    expect(find.text('Get Plus'), findsOneWidget);
+    expect(find.textContaining('stay free for everyone'), findsOneWidget);
   });
 }

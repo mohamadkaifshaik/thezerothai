@@ -41,22 +41,10 @@ class SettingsDetailPlaceholder extends StatelessWidget {
 /// The list pane of Settings on the tablet layout from 840dp (band B), built
 /// by the shell beside the [SettingsScreen] detail: the categories, then
 /// Sign out. [selected] (from the URL) is highlighted.
-///
-/// On the desktop the shell also passes [sidePages] (the shells the caller
-/// has: Creator Studio, Calls, Advertise); they are listed after Scheduled
-/// posts, as in the desktop mock, and open as detail pages of their own
-/// routes. [selectedSidePage] is the path of the one open.
 class SettingsCategoriesPane extends StatelessWidget {
-  const SettingsCategoriesPane({
-    super.key,
-    this.selected,
-    this.sidePages = const [],
-    this.selectedSidePage,
-  });
+  const SettingsCategoriesPane({super.key, this.selected});
 
   final SettingsCategory? selected;
-  final List<ShellEntry> sidePages;
-  final String? selectedSidePage;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +63,6 @@ class SettingsCategoriesPane extends StatelessWidget {
             rows: rows,
             selected: selected,
             open: context.go,
-            sidePages: settingsSidePagesOf(sidePages),
-            selectedSidePage: selectedSidePage,
           );
         },
       ),
@@ -359,24 +345,18 @@ class _VersionState extends State<_Version> {
   );
 }
 
-/// The list beside an open page: the categories with the open one tinted, the
-/// desktop's [sidePages], and Sign out at the foot.
+/// The list beside an open page: the categories with the open one tinted, and
+/// Sign out at the foot.
 class _CategoriesList extends StatelessWidget {
   const _CategoriesList({
     required this.rows,
     required this.open,
     this.selected,
-    this.sidePages = const [],
-    this.selectedSidePage,
   });
 
   final _SettingsRows rows;
   final void Function(String location) open;
   final SettingsCategory? selected;
-
-  /// The desktop's extra rows ([settingsSidePagesOf]).
-  final List<ShellEntry> sidePages;
-  final String? selectedSidePage;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -386,7 +366,6 @@ class _CategoriesList extends StatelessWidget {
         child: _SettingsSearch(
           rows: rows,
           open: open,
-          sidePages: sidePages,
           results: (items) => Column(children: items),
           browse: [
             for (final category in rows.categories)
@@ -396,14 +375,6 @@ class _CategoriesList extends StatelessWidget {
                 subtitle: rows.summary(category),
                 selected: category == selected,
                 onTap: () => open(settingsCategoryLocation(category)),
-              ),
-            for (final entry in sidePages)
-              SettingsPaneRow(
-                icon: entry.icon,
-                title: entry.label,
-                subtitle: _sidePageSummary(entry.kind),
-                selected: entry.path == selectedSidePage,
-                onTap: () => open(entry.path),
               ),
           ],
         ),
@@ -490,23 +461,20 @@ class SettingsPaneRow extends StatelessWidget {
   }
 }
 
-/// "Search settings" over [browse]. A search lists the categories, the
-/// [sidePages] and the settings whose title matches; a setting opens the
-/// category it is in.
+/// "Search settings" over [browse]. A search lists the categories and
+/// the settings whose title matches; a setting opens the category it is in.
 class _SettingsSearch extends StatefulWidget {
   const _SettingsSearch({
     required this.rows,
     required this.open,
     required this.browse,
     required this.results,
-    this.sidePages = const [],
   });
 
   final _SettingsRows rows;
   final void Function(String location) open;
   final List<Widget> browse;
   final Widget Function(List<Widget> items) results;
-  final List<ShellEntry> sidePages;
 
   @override
   State<_SettingsSearch> createState() => _SettingsSearchState();
@@ -545,13 +513,6 @@ class _SettingsSearchState extends State<_SettingsSearch> {
     return [
       for (final category in rows.categories)
         if (matches(category.label)) _categoryRow(rows, category, widget.open),
-      for (final entry in widget.sidePages)
-        if (matches(entry.label))
-          SettingsRow(
-            icon: entry.icon,
-            title: entry.label,
-            onTap: () => widget.open(entry.path),
-          ),
       for (final category in rows.categories)
         for (final row in rows.of(category))
           if (_titleOf(row) case (final title, final icon) when matches(title))
@@ -600,16 +561,3 @@ class _SettingsSearchState extends State<_SettingsSearch> {
     );
   }
 }
-
-/// The shells the desktop lists beside the categories, in the desktop mock's
-/// order (Creator Studio, Calls, Advertise); Premium is a dialog, so it is
-/// not one of them. Only the entries the caller has ([entries]).
-List<ShellEntry> settingsSidePagesOf(List<ShellEntry> entries) => [
-  for (final kind in const [ShellKind.creatorStudio])
-    ...entries.where((e) => e.kind == kind),
-];
-
-String _sidePageSummary(ShellKind kind) => switch (kind) {
-  ShellKind.creatorStudio => 'Your reach',
-  _ => 'Coming soon',
-};

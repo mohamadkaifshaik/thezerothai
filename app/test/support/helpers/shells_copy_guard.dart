@@ -38,8 +38,10 @@ final RegExp kShellAmount = RegExp(
   caseSensitive: false,
 );
 
-/// The amounts `kPremiumPlans` may show, formatted as the dialog formats them.
+/// The amounts the plans may show, formatted as the dialog formats them: what
+/// Free costs, and each of `kPremiumPlans`.
 List<String> get kAllowedPlanAmounts => [
+  formatRupees(0),
   for (final p in kPremiumPlans) formatRupees(p.pricePaise),
 ];
 

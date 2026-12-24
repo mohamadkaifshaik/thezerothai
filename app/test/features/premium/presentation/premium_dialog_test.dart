@@ -19,8 +19,8 @@ import '../../../support/rigs/theme_harness.dart';
 
 class _Billing extends Mock implements SubscriptionRepository {}
 
-/// The Premium pop-up body: two static plan cards from
-/// `kPremiumPlans`, "Coming soon", nothing to act on.
+/// The Subscriptions page without billing: the two plans, and nothing to act
+/// on.
 void main() {
   Future<void> openDialog(
     WidgetTester tester, {
@@ -91,7 +91,6 @@ void main() {
     test('single monthly Plus plan', () {
       expect(kPremiumPlans.single.name, 'Plus');
       expect(kPremiumPlans.single.pricePaise, 9900);
-      expect(kPremiumPlans.single.priceLabel, '₹99/month');
     });
 
     test('formatRupees: en_IN grouping, decimals only when needed', () {
@@ -118,17 +117,9 @@ void main() {
               textScale: scale,
             );
 
-            if (width < 600) {
-              // Phone (screen 27): one Plus card under the Free-plan line.
-              expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
-              expect(find.text('DZEROTH PLUS'), findsOneWidget);
-              expect(find.textContaining('₹99 / month'), findsOneWidget);
-              expect(find.text('Compare plans'), findsNothing);
-            } else {
-              expect(find.text('Compare plans'), findsOneWidget);
-              expect(find.text('No subscription needed'), findsOneWidget);
-              expect(find.text('₹99/month'), findsOneWidget);
-            }
+            expect(find.text(PremiumDialog.title), findsOneWidget);
+            expect(find.text('₹99 a month'), findsOneWidget);
+            expect(find.text('₹0'), findsOneWidget);
             expect(find.textContaining('15,000'), findsOneWidget);
             expect(find.textContaining('280 characters'), findsOneWidget);
             expectNoOverflow(tester);
@@ -172,7 +163,7 @@ void main() {
       await openDialog(tester, size: const Size(1200, 800));
       final handle = tester.ensureSemantics();
 
-      for (final details in ['280 characters', 'article publishing']) {
+      for (final details in ['280 characters', 'publish articles']) {
         final finder = find.bySemanticsLabel(RegExp(details));
         expect(finder, findsOneWidget);
         expect(
