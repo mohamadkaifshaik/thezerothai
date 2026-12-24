@@ -45,6 +45,12 @@ const Map<String, String> _allowlist = {
       'the page names the whole date, years from any real day',
   'looks/search_look_test.dart':
       'a plan far ahead, so its card names the whole date',
+  'looks/moderation_look_test.dart':
+      'the page and the log sheet get their clock; pictures only',
+  'shared/widgets/post/card/post_card_log_menu_test.dart':
+      'the card gets its clock; nothing is compared with it',
+  'features/moderation/post_mod_log_sheet_test.dart':
+      'the sheet gets its clock beside the dates of the log',
   'looks/messages_look_test.dart':
       'the rows show the whole date, years from any real day',
   'support/rigs/not_found_rig.dart':

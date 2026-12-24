@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../display/app_icon_disc.dart';
+import '../display/app_note.dart';
 import '../feedback/app_spinner.dart';
 
 /// Where something stands, at the top of its page: an icon on a disc, a
@@ -13,7 +14,7 @@ class AppStatusCard extends StatelessWidget {
     required this.title,
     this.message = '',
     this.busy = false,
-    this.failed = false,
+    this.tone = AppNoteTone.info,
   });
 
   final IconData icon;
@@ -25,22 +26,20 @@ class AppStatusCard extends StatelessWidget {
   /// A spinner in place of the icon.
   final bool busy;
 
-  /// On the error tint.
-  final bool failed;
+  /// The tint and the disc.
+  final AppNoteTone tone;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final ink = failed ? colors.error : context.appColors.accentText;
+    final (fill, ink) = tone.colors(context);
     return Semantics(
       container: true,
       liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: failed
-              ? colors.error.withValues(alpha: .1)
-              : context.appColors.tealTint,
+          color: fill,
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Padding(

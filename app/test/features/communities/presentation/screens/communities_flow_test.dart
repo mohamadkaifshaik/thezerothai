@@ -435,7 +435,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Report Community'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("It's spam"));
+      await tester.tap(find.text('Spam'));
       await tester.pump();
       await tester.ensureVisible(find.text('Send report'));
       await tester.pumpAndSettle();

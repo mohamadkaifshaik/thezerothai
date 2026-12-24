@@ -28,6 +28,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -155,7 +156,7 @@ void main() {
   }
 
   Future<void> sendSpam(WidgetTester tester) async {
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     await tester.ensureVisible(send());
     await tester.pumpAndSettle();
@@ -180,8 +181,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Report this List'), findsOneWidget);
-    expect(find.text("It's spam"), findsOneWidget);
+    expect(findReportSheet('this List'), findsOneWidget);
+    expect(find.text('Spam'), findsOneWidget);
   }, textScales: kMatrixTextScalesLarge);
 
   testWidgets('owner: no report entry', (tester) async {

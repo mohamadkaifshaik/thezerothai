@@ -5,6 +5,7 @@ enum _MenuAction {
   block,
   mute,
   report,
+  log,
   pin,
   communityPin,
   hide,
@@ -40,6 +41,7 @@ class _MenuTarget {
     required this.isOwn,
     required this.reportLabel,
     required this.subject,
+    required this.labelled,
   });
 
   final String userId;
@@ -50,6 +52,9 @@ class _MenuTarget {
   final bool isOwn;
   final String reportLabel;
   final String subject;
+
+  /// The author gave it a label, so it has a log.
+  final bool labelled;
 }
 
 /// What the card's long press needs from the [_PostMenu] inside it: its
@@ -259,6 +264,10 @@ class _PostMenuState extends State<_PostMenu> {
         widget.reportsEnabled &&
         target.userId.isNotEmpty &&
         target.postId.isNotEmpty;
+    final showLog =
+        target.labelled &&
+        target.postId.isNotEmpty &&
+        isFeatureEnabled(context, kFeatureContentChallenges);
     final pin = widget.pinControl;
     // Unpin is a clear, so it is on offer on the pinned post whatever the
     // flag; Pin is a set and follows [PostPinControl.canPin].
@@ -275,6 +284,7 @@ class _PostMenuState extends State<_PostMenu> {
         canDelete ||
         canGraph ||
         canReport ||
+        showLog ||
         showPin ||
         showHide ||
         showCommunityPin ||
@@ -346,6 +356,8 @@ class _PostMenuState extends State<_PostMenu> {
             Icons.add_comment_outlined,
             'Add Missing Context',
           ),
+        if (showLog)
+          _item(context, _MenuAction.log, Icons.history, kPostLogTitle),
         if (canReport)
           _item(
             context,
@@ -469,6 +481,8 @@ class _PostMenuState extends State<_PostMenu> {
         await _blockFlow(context);
       case _MenuAction.report:
         await _report(context);
+      case _MenuAction.log:
+        await showPostLogSheet(context, postId: widget.target.postId);
       case _MenuAction.pin:
         await _pin(context);
       case _MenuAction.communityPin:

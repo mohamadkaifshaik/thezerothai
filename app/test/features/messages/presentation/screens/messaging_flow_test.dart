@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(kReportMessageLabel));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("It's spam"));
+    await tester.tap(find.text('Spam'));
     await tester.pump();
     final send = find.widgetWithText(AppPillButton, 'Send report');
     await tester.ensureVisible(send);

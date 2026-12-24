@@ -67,6 +67,8 @@ enum ModLogKind {
   MOD_LOG_KIND_LOCKDOWN = 4;
   MOD_LOG_KIND_TAKEDOWN = 5;
   MOD_LOG_KIND_RESTORED = 6;
+  // The author answered a challenge without accepting it.
+  MOD_LOG_KIND_AUTHOR_REPLIED = 7;
 }
 
 message Challenge {
@@ -84,11 +86,30 @@ message Challenge {
   google.protobuf.Timestamp updated_at = 12;
 }
 
+// Who settled a challenge. A role, never a person.
+enum ModLogDecider {
+  MOD_LOG_DECIDER_UNSPECIFIED = 0;
+  MOD_LOG_DECIDER_AUTHOR = 1;
+  MOD_LOG_DECIDER_READERS = 2;
+  MOD_LOG_DECIDER_MODERATOR = 3;
+}
+
 message ModLogEntry {
   string entry_id = 1;
   ModLogKind kind = 2;
+  // The entry in one English line, for a client that does not read the fields below.
   string summary = 3;
   google.protobuf.Timestamp created_at = 4;
+  // CHALLENGE_OPENED: the label asked for. CHALLENGE_RESOLVED: the label the post has now. UNSPECIFIED on an entry
+  // written before these fields: only summary says what happened.
+  dzeroth.posts.v1.ContentLabel label = 5;
+  // CHALLENGE_RESOLVED: whether the label changed, who decided, and the readers' votes when they did.
+  bool label_changed = 6;
+  ModLogDecider decided_by = 7;
+  int32 uphold_votes = 8;
+  int32 reject_votes = 9;
+  // AUTHOR_REPLIED: the author's own public words. "" when they added none.
+  string text = 10;
 }
 
 message CreateChallengeRequest {

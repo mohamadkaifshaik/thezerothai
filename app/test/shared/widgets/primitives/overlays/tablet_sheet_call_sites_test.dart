@@ -88,7 +88,7 @@ final _sites = [
       targetId: '1234567890123456789',
       subject: "@alice's post",
     ),
-    "Report @alice's post",
+    'Why are you reporting this?',
   ),
   _Site(
     'add to lists',

@@ -17,6 +17,7 @@ import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/report_sheet_finder.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 
@@ -341,7 +342,7 @@ void main() {
       expect(find.text('Message'), findsNothing);
       await tester.tap(find.text('Report plan'));
       await tester.pumpAndSettle();
-      expect(find.text('Report Coffee'), findsOneWidget);
+      expect(findReportSheet('Coffee'), findsOneWidget);
     });
 
     testWidgets('no menu with reports off, or on the own plan', (tester) async {

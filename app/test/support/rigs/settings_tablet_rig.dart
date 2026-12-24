@@ -329,6 +329,11 @@ class SettingsTabletRig {
                 path: path,
                 builder: (context, state) => leaves[path] ?? stubLeaf(path),
               ),
+            if (leaves[AppRouter.accountStatusPath] case final page?)
+              GoRoute(
+                path: AppRouter.accountStatusPath,
+                builder: (_, _) => page,
+              ),
             GoRoute(
               path: AppRouter.signInMethodsPath,
               builder: (context, state) => const SignInMethodsScreen(),
