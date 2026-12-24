@@ -8,14 +8,12 @@ import 'package:dzeroth/core/widgets/states/app_error_view.dart'
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_header.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_search_copy.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,101 +66,49 @@ List<pb.Community> _directoryOf(int n) => [
 ];
 
 void main() {
-  group('Communities: F23 tabs and F37 filter, per width', () {
-    // The tablet layout has no side pane: bands A and B draw the same page.
-    for (final w in _widths.where((w) => w >= AppBreakpoints.mobile)) {
-      testWidgets('$w: the filter, then My communities / Explore tabs', (
-        tester,
-      ) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(tester, width: w);
-        expect(tester.takeException(), isNull);
-        expect(_field(kSearchCommunitiesHint), findsOneWidget);
-        final field = inCommunitiesPage(_field(kSearchCommunitiesHint));
-        expect(field, findsOneWidget);
-        expect(
-          tester.getRect(field).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
-        );
-        // My communities first; Explore shows the directory.
-        expect(
-          inCommunitiesPage(find.byKey(ValueKey('mine-$kRigCommunityId'))),
-          findsOneWidget,
-        );
-        expect(find.byKey(const ValueKey('explore-78')), findsNothing);
-        await showExploreTab(tester);
-        expect(
-          inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
-          findsOneWidget,
-        );
-        expect(find.byKey(ValueKey('mine-$kRigCommunityId')), findsNothing);
-        // Both lists load on open, once, whichever tab shows.
-        expect(rig.server.count('mine'), 1);
-        expect(rig.server.count('directory'), 1);
-      });
-    }
-
+  group('Communities: the search, per width', () {
     for (final w in <double>[360, 744, 840, 1024, 1200]) {
-      testWidgets('$w: the filter narrows both tabs by name, with no call', (
+      testWidgets('$w: the search narrows both lists by name, with no call', (
         tester,
       ) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: w);
+        expect(_field(kSearchCommunitiesHint), findsNothing);
         await openCommunitiesSearch(tester);
         await tester.enterText(_field(kSearchCommunitiesHint), 'BOOK');
         await tester.pumpAndSettle();
-        // My communities holds only Chess club: nothing matches, and the
-        // list is whole (one row, no next page).
+        expect(find.byKey(const ValueKey('community-78')), findsOneWidget);
+        expect(find.byKey(const ValueKey('community-79')), findsNothing);
         expect(
-          inCommunitiesPage(find.text(kNoCommunitiesMatch)),
-          findsOneWidget,
+          find.byKey(ValueKey('community-$kRigCommunityId')),
+          findsNothing,
         );
-        await showExploreTab(tester);
-        expect(find.byKey(const ValueKey('explore-78')), findsOneWidget);
-        expect(find.byKey(const ValueKey('explore-79')), findsNothing);
-        expect(find.byKey(ValueKey('explore-$kRigCommunityId')), findsNothing);
-        // Clear: every row again.
         await tester.tap(find.byTooltip('Clear search'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('explore-79')), findsOneWidget);
+        await showDirectory(tester);
+        expect(find.byKey(const ValueKey('community-79')), findsOneWidget);
         expect(rig.server.count('mine'), 1);
         expect(rig.server.count('directory'), 1);
       });
     }
 
-    testWidgets('band B (1024): the filter narrows both tabs of the page; '
-        'the text follows the field to band A and back', (tester) async {
+    testWidgets('the search text survives a resize', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024);
-      await tester.enterText(
-        inCommunitiesPage(_field(kSearchCommunitiesHint)),
-        'run',
-      );
+      await openCommunitiesSearch(tester);
+      await tester.enterText(_field(kSearchCommunitiesHint), 'run');
       await tester.pumpAndSettle();
-      expect(inCommunitiesPage(find.text(kNoCommunitiesMatch)), findsOneWidget);
-      await showExploreTab(tester);
-      expect(
-        inCommunitiesPage(find.byKey(const ValueKey('explore-79'))),
-        findsOne,
-      );
-      expect(
-        inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
-        findsNothing,
-      );
-
-      await rig.resize(tester, 744);
-      final inline = inCommunitiesPage(_field(kSearchCommunitiesHint));
-      expect(tester.widget<TextField>(inline).controller!.text, 'run');
-      await rig.resize(tester, 1024);
-      expect(
-        tester
-            .widget<TextField>(
-              inCommunitiesPage(_field(kSearchCommunitiesHint)),
-            )
-            .controller!
-            .text,
-        'run',
-      );
+      for (final w in <double>[744, 360, 1024]) {
+        await rig.resize(tester, w);
+        expect(
+          tester
+              .widget<TextField>(_field(kSearchCommunitiesHint))
+              .controller!
+              .text,
+          'run',
+        );
+        expect(find.byKey(const ValueKey('community-79')), findsOneWidget);
+      }
       expect(rig.server.count('directory'), 1);
     });
 
@@ -179,7 +125,7 @@ void main() {
                 ? kCommunitiesTabletFlags
                 : ({...kCommunitiesTabletFlags}..remove('search')),
           );
-          await showExploreTab(tester);
+          await showDirectory(tester);
           await openCommunitiesSearch(tester);
           await tester.enterText(_field(kSearchCommunitiesHint), 'zzz');
           await tester.pumpAndSettle();
@@ -196,90 +142,52 @@ void main() {
         final rig = CommunitiesTabletRig();
         rig.server.directory = _directoryOf(49);
         await rig.pump(tester, width: 360);
-        await showExploreTab(tester);
+        await showDirectory(tester);
         await openCommunitiesSearch(tester);
         await tester.enterText(_field(kSearchCommunitiesHint), 'zzz');
         await tester.pumpAndSettle();
         expect(find.text(kNoCommunitiesMatch), findsOneWidget);
         expect(find.text('Try Search'), findsNothing);
       });
-
-      testWidgets('band B: the same rule, inline in the Explore tab', (
-        tester,
-      ) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.directory = _directoryOf(50);
-        await rig.pump(tester, width: 1024);
-        await showExploreTab(tester);
-        await tester.enterText(
-          inCommunitiesPage(_field(kSearchCommunitiesHint)),
-          'zzz',
-        );
-        await tester.pumpAndSettle();
-        expect(
-          inCommunitiesPage(find.text(kNoLoadedCommunitiesMatch)),
-          findsOne,
-        );
-        expect(find.text('Try Search'), findsNothing);
-      });
-    });
-
-    testWidgets('empty My communities names the Explore tab', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.directory = _directoryOf(2);
-      await rig.pump(tester, width: 360);
-      expect(find.text(kEmptyMineTabs), findsOneWidget);
     });
   });
 
-  group('Communities: the card rows (R10)', () {
-    testWidgets('phone rows show the description; an empty '
-        'description draws and says nothing', (tester) async {
+  group('Communities: the rows', () {
+    testWidgets('a row says its members, its plans of the week and that it is '
+        'private', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
       rig.server.directory = [
         for (final c in rig.server.directory)
-          c.communityId == '78' ? (c.deepCopy()..description = 'Novels') : c,
+          switch (c.communityId) {
+            '78' => c.deepCopy()..plansThisWeek = 4,
+            '79' =>
+              c.deepCopy()
+                ..visibility =
+                    pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE,
+            _ => c,
+          },
       ];
       await rig.pump(tester, width: 360);
-      await showExploreTab(tester);
-      final book = find.byKey(const ValueKey('explore-78'));
-      expect(book, findsOneWidget);
-      expect(tester.widget(book), isA<ExploreCommunityRow>());
+      await showDirectory(tester);
       expect(
-        find.descendant(of: book, matching: find.text('Novels')),
-        findsOne,
+        find.bySemanticsLabel('Book club, 2 members, 4 plans this week'),
+        findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Book club, 2 members, Novels'), findsOne);
       expect(
-        find.bySemanticsLabel('Running, 2 members · Sports'),
+        find.bySemanticsLabel('Running, 2 members, private'),
         findsOneWidget,
       );
       handle.dispose();
-    });
-
-    testWidgets('band B: the Explore rows are cards, as in band A', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 1024);
-      await showExploreTab(tester);
-      expect(
-        find.descendant(
-          of: inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
-          matching: find.byType(AppCard),
-        ),
-        findsOneWidget,
-      );
     });
 
     testWidgets('text scale 2.0 at 320: the pill goes under the name, the '
         'name keeps its width', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 320, height: 1194, textScale: 2);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       expect(tester.takeException(), isNull);
-      final row = find.byKey(const ValueKey('explore-78'));
+      final row = find.byKey(const ValueKey('community-78'));
       final name = tester.getRect(
         find.descendant(of: row, matching: find.text('Book club')),
       );
@@ -287,7 +195,6 @@ void main() {
         find.descendant(of: row, matching: find.text('Join')),
       );
       expect(join.top, greaterThan(name.bottom));
-      expect(join.right, closeTo(tester.getRect(row).right - 17, 1));
     });
 
     testWidgets('text scale 1.3 at 744: the pill stays beside the name', (
@@ -297,8 +204,8 @@ void main() {
       // test font, so the pill stacks there; 744 keeps it beside.
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 744, textScale: 1.3);
-      await showExploreTab(tester);
-      final row = find.byKey(const ValueKey('explore-78'));
+      await showDirectory(tester);
+      final row = find.byKey(const ValueKey('community-78'));
       final name = tester.getRect(
         find.descendant(of: row, matching: find.text('Book club')),
       );
@@ -314,8 +221,8 @@ void main() {
       // R10 review item 14: 744, where the pill sits beside the name (at
       // 360 it stacks in the test font).
       await rig.pump(tester, width: 744, textDirection: TextDirection.rtl);
-      await showExploreTab(tester);
-      final row = find.byKey(const ValueKey('explore-78'));
+      await showDirectory(tester);
+      final row = find.byKey(const ValueKey('community-78'));
       final join = tester.getRect(
         find.descendant(of: row, matching: find.byType(CommunityJoinControl)),
       );
@@ -339,7 +246,7 @@ void main() {
             brightness: brightness,
           );
           expect(tester.takeException(), isNull);
-          await showExploreTab(tester);
+          await showDirectory(tester);
           expect(tester.takeException(), isNull);
           for (final pill in find.text('Join').evaluate()) {
             expect(

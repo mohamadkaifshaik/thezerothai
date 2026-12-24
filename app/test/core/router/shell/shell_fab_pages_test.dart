@@ -53,7 +53,7 @@ void main() {
     await rig.pump(tester, width: _phone);
 
     expect(_fabTooltip(tester), isNull);
-    expect(find.text('Create a community'), findsOneWidget);
+    expect(find.text('Create'), findsOneWidget);
   });
 
   testWidgets('a community: Post in that community', (tester) async {

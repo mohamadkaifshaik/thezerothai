@@ -160,6 +160,24 @@ void main() {
     expect(mine.hasMore, isTrue);
   });
 
+  test('what is new is asked for only with what was seen', () async {
+    answer = (p) => p.endsWith('ListMyCommunities')
+        ? pb.ListMyCommunitiesResponse()
+        : pb.ListCommunitiesResponse();
+
+    await repo.listMyCommunities();
+    await repo.listMyCommunities(seen: const {});
+    await repo.listMyCommunities(seen: const {_cid: 'p9'});
+    await repo.listCommunities();
+    await repo.listCommunities(activity: true);
+
+    final mine = requests.take(3).cast<pb.ListMyCommunitiesRequest>().toList();
+    expect([for (final r in mine) r.includeActivity], [false, true, true]);
+    expect(mine[2].seen, [pb.CommunitySeen(communityId: _cid, postId: 'p9')]);
+    final all = requests.skip(3).cast<pb.ListCommunitiesRequest>();
+    expect([for (final r in all) r.includeActivity], [false, true]);
+  });
+
   test(
     'listMembers defaults to JOINED and passes the filter and token',
     () async {

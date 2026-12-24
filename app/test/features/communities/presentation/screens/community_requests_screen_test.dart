@@ -99,9 +99,7 @@ void main() {
         tester,
         MultiRepositoryProvider(
           providers: [
-            RepositoryProvider<CommunitiesRepository>.value(
-              value: communities,
-            ),
+            RepositoryProvider<CommunitiesRepository>.value(value: communities),
             RepositoryProvider<GraphRepository>.value(value: graphRepository),
           ],
           child: BlocProvider<OnboardingBloc>.value(
@@ -136,19 +134,18 @@ void main() {
 
   testWidgets('a person says what you share', (tester) async {
     stubPage([_request('u1', 'asha'), _request('u2', 'ben')]);
-    when(
-      () => graphRepository.commonGround(['u1', 'u2'], hosting: false),
-    ).thenAnswer(
-      (_) async => [
-        graph.CommonGround(
-          userId: 'u2',
-          community: graph.CommonCommunity(
-            communityId: '1',
-            name: 'Quiet Readers',
-          ),
-        ),
-      ],
-    );
+    when(() => graphRepository.commonGround(['u1', 'u2'], hosting: false))
+        .thenAnswer(
+          (_) async => [
+            graph.CommonGround(
+              userId: 'u2',
+              community: graph.CommonCommunity(
+                communityId: '1',
+                name: 'Quiet Readers',
+              ),
+            ),
+          ],
+        );
     await open(tester);
     await tester.pumpAndSettle();
     expect(find.text('In Quiet Readers with you'), findsOneWidget);

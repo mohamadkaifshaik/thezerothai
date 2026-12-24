@@ -40,59 +40,39 @@ void main() {
     for (final MapEntry(key: mode, value: flags)
         in kCommunitiesFlagModes.entries) {
       for (final w in _widths) {
-        testWidgets('$mode at $w: Explore Communities inline, no context '
-            'pane', (tester) async {
+        testWidgets('$mode at $w: both sections on one page, the search '
+            'behind its button', (tester) async {
           final rig = CommunitiesTabletRig();
           await rig.pump(tester, width: w, flags: flags);
           expect(tester.takeException(), isNull);
 
-          final phone = w < AppBreakpoints.mobile;
           final field = inCommunitiesPage(_fieldNamed('Search communities'));
-          if (phone) {
-            expect(
-              inCommunitiesPage(find.text('MY COMMUNITIES')),
-              findsOneWidget,
-            );
-            expect(find.byType(AppTabBar), findsNothing);
-            expect(field, findsNothing);
-            await openCommunitiesSearch(tester);
-            expect(field, findsOneWidget);
-            await tester.tap(find.byUiTooltip('Close search'));
-            await tester.pumpAndSettle();
-          } else {
-            final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
-            expect(
-              [for (final t in tabs.tabs) t.label],
-              ['My communities', 'Explore'],
-            );
-            expect(field, findsOneWidget);
-            expect(find.text('Explore communities'), findsNothing);
-            expect(
-              inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
-              findsNothing,
-            );
-          }
-          await showExploreTab(tester);
+          expect(field, findsNothing);
+          await openCommunitiesSearch(tester);
+          expect(field, findsOneWidget);
+          await tester.tap(find.byUiTooltip('Close search'));
+          await tester.pumpAndSettle();
+          await showDirectory(tester);
           expect(
-            inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
+            inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
             findsOneWidget,
           );
           expect(rig.server.count('mine'), 1);
           expect(rig.server.count('directory'), 1);
-          // Desktop keeps its side column (R-1).
+          // The side column stands beside it on wide tablets too.
           expect(
             find.byType(AppSideColumn),
-            w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
+            w >= 1024 ? findsOneWidget : findsNothing,
           );
         });
       }
     }
 
-    testWidgets('band B: Join in the Explore tab is the page Join (one '
+    testWidgets('band B: Join in the directory is the page Join (one '
         'call, the row and My Communities follow)', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       await tester.tap(
         inCommunitiesPage(find.bySemanticsLabel('Join Book club')),
       );
@@ -101,14 +81,16 @@ void main() {
       expect(rig.server.count('join:78'), 1);
       expect(
         find.descendant(
-          of: inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
+          of: inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
           matching: find.text('Joined'),
         ),
         findsOneWidget,
       );
       // The page's own list took the joined community.
-      await tapCommunityTab(tester, 'My communities');
-      expect(inCommunitiesPage(find.text('Book club')), findsOneWidget);
+      expect(
+        inCommunitiesPage(find.byKey(const ValueKey('mine-78'))),
+        findsOneWidget,
+      );
       expect(rig.server.count('mine'), 1);
       expect(rig.server.count('directory'), 1);
     });
@@ -118,8 +100,8 @@ void main() {
           'in both tablet bands)', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: w);
-        await showExploreTab(tester);
-        final row = find.byKey(const ValueKey('explore-78'));
+        await showDirectory(tester);
+        final row = find.byKey(const ValueKey('community-78'));
         final name = tester.getRect(
           find.descendant(of: row, matching: find.text('Book club')),
         );
@@ -130,13 +112,13 @@ void main() {
       });
     }
 
-    testWidgets('band B: an Explore row opens the community (pushed), with no '
+    testWidgets('band B: a directory row opens the community (pushed), with no '
         'pane', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       await tester.tap(
-        inCommunitiesPage(find.bySemanticsLabel(RegExp('^Chess club'))),
+        inCommunitiesPage(find.bySemanticsLabel(RegExp('^Chess club'))).last,
       );
       await tester.pumpAndSettle();
 
@@ -148,12 +130,12 @@ void main() {
       expect(rig.uri.path, AppRouter.communitiesPath);
     });
 
-    testWidgets('band B: the Explore tab follows the directory states '
+    testWidgets('band B: the directory follows the directory states '
         '(empty)', (tester) async {
       final rig = CommunitiesTabletRig();
       rig.server.directory = [];
       await rig.pump(tester, width: 1024);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       expect(
         inCommunitiesPage(find.text('No Communities to explore yet.')),
         findsOneWidget,
@@ -165,7 +147,7 @@ void main() {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024);
       final state = tester.state(find.byType(CommunitiesScreen));
-      await showExploreTab(tester);
+      await showDirectory(tester);
       await tester.tap(
         inCommunitiesPage(find.bySemanticsLabel('Join Book club')),
       );
@@ -179,9 +161,7 @@ void main() {
           same(state),
           reason: '$w',
         );
-        final row = find.byKey(const ValueKey('explore-78'));
-        // R10 (F23): Explore is a tab at every width (kept once chosen).
-        if (row.evaluate().isEmpty) await showExploreTab(tester);
+        final row = find.byKey(const ValueKey('community-78'));
         await tester.scrollUntilVisible(
           row,
           100,
@@ -710,11 +690,9 @@ void main() {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 1024, flags: off);
       expect(tester.takeException(), isNull);
-      // R10 (F23): inline, Explore is the second tab of the page.
-      expect(find.byType(AppTabBar), findsOneWidget);
-      await showExploreTab(tester);
+      await showDirectory(tester);
       expect(
-        inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
+        inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
         findsOneWidget,
       );
     });
@@ -773,9 +751,10 @@ void main() {
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);
-        await showExploreTab(tester);
-        for (final (id, _) in kRigDirectory) {
-          final row = inCommunitiesPage(find.byKey(ValueKey('explore-$id')));
+        await showDirectory(tester);
+        // The viewer's own is above, not among those to join.
+        for (final (id, _) in kRigDirectory.skip(1)) {
+          final row = inCommunitiesPage(find.byKey(ValueKey('community-$id')));
           await tester.scrollUntilVisible(
             row,
             100,

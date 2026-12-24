@@ -12,15 +12,15 @@ import '../../../../support/rigs/communities_tablet_rig.dart';
 /// 48 dp box (the shared `AppPillButton`), at a phone, a tablet and a desktop
 /// width, and each tap next to a neighbour still goes to the nearest control.
 ///
-/// - The Join pill of an Explore row on phones and in the wide Explore tab.
+/// - The Join pill of an directory row at every width.
 /// - Pin to Home beside Join on the community hero.
 
 const _widths = <double>[360, 1024, 1440];
 
-/// The Join pill of the "Book club" Explore row.
+/// The Join pill of the "Book club" directory row.
 Finder _joinPill() => find
     .descendant(
-      of: find.byKey(const ValueKey('explore-78')),
+      of: find.byKey(const ValueKey('community-78')),
       matching: find.byWidgetPredicate(
         (widget) =>
             widget is AppPillButton ||
@@ -48,27 +48,30 @@ Future<Rect> _boxInView(WidgetTester tester, Finder button) async {
 }
 
 void main() {
-  group('the Join pill of an Explore row takes a tap anywhere in its box', () {
-    for (final width in _widths) {
-      for (final dy in <double>[-5, 5]) {
-        final where = dy < 0 ? 'above' : 'below';
-        testWidgets('$width dp: 5 dp $where the 36 dp pill joins, and opens '
-            'nothing', (tester) async {
-          final rig = CommunitiesTabletRig();
-          await rig.pump(tester, width: width, height: 1100);
-          await showExploreTab(tester);
-          await _boxInView(tester, _joinPill());
-          final pill = _pillOf(tester, _joinPill());
-          await tester.tapAt(
-            Offset(pill.center.dx, dy < 0 ? pill.top + dy : pill.bottom + dy),
-          );
-          await tester.pumpAndSettle();
-          expect(rig.server.count('join:78'), 1);
-          expect(rig.uri.path, AppRouter.communitiesPath);
-        });
+  group(
+    'the Join pill of an directory row takes a tap anywhere in its box',
+    () {
+      for (final width in _widths) {
+        for (final dy in <double>[-5, 5]) {
+          final where = dy < 0 ? 'above' : 'below';
+          testWidgets('$width dp: 5 dp $where the 36 dp pill joins, and opens '
+              'nothing', (tester) async {
+            final rig = CommunitiesTabletRig();
+            await rig.pump(tester, width: width, height: 1100);
+            await showDirectory(tester);
+            await _boxInView(tester, _joinPill());
+            final pill = _pillOf(tester, _joinPill());
+            await tester.tapAt(
+              Offset(pill.center.dx, dy < 0 ? pill.top + dy : pill.bottom + dy),
+            );
+            await tester.pumpAndSettle();
+            expect(rig.server.count('join:78'), 1);
+            expect(rig.uri.path, AppRouter.communitiesPath);
+          });
+        }
       }
-    }
-  });
+    },
+  );
 
   group('the Join pill and its row: each tap goes to the nearest', () {
     for (final width in _widths) {
@@ -76,13 +79,13 @@ void main() {
           'inside it joins', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: width, height: 1100);
-        await showExploreTab(tester);
+        await showDirectory(tester);
         final box = await _boxInView(tester, _joinPill());
         final pill = _pillOf(tester, _joinPill());
         final row = tester.getRect(
           find
               .descendant(
-                of: find.byKey(const ValueKey('explore-78')),
+                of: find.byKey(const ValueKey('community-78')),
                 matching: find.byType(InkWell),
               )
               .first,
@@ -197,8 +200,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: width, height: 1100);
-      // R10 (F23): the directory is the Explore tab at every width.
-      await showExploreTab(tester);
+      await showDirectory(tester);
       final box = await _boxInView(tester, _joinPill());
       expect(find.bySemanticsLabel('Join Book club'), findsOneWidget);
       final node = tester.getSemantics(find.bySemanticsLabel('Join Book club'));

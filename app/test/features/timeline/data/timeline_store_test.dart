@@ -81,6 +81,26 @@ void main() {
     expect(snap.entries.where((e) => e.isGap), hasLength(1));
   });
 
+  test('the newest post of every community feed, and of no other', () async {
+    Future<void> keep(FeedKey feed, List<int> posts) => store.applyColdOpen(
+      feed,
+      posts: [for (final n in posts) postView(n)],
+      sinceToken: 's',
+      nextPageToken: '',
+      session: store.session,
+    );
+    await keep(home, [9]);
+    await keep(FeedKey.list('77'), [8]);
+    await keep(FeedKey.community('77'), [5, 4]);
+    await keep(FeedKey.community('78'), [2]);
+    await keep(FeedKey.community('79'), []);
+
+    expect(await store.newestCommunityPosts(), {
+      '77': postId(5),
+      '78': postId(2),
+    });
+  });
+
   test('writes started before endSession are dropped', () async {
     final session = store.session;
     store.endSession();
@@ -116,32 +136,35 @@ void main() {
     });
   });
 
-  test('read() of a full feed (1,000 rows) stays within a time budget',
-      () async {
-    await store.applyRefresh(
-      home,
-      posts: [for (var i = kTimelineHardCap; i > 0; i--) postView(i)],
-      sinceToken: 's',
-      gapPageToken: '',
-      session: store.session,
-      trim: false,
-    );
-    expect((await store.read(home)).posts, hasLength(kTimelineHardCap));
+  test(
+    'read() of a full feed (1,000 rows) stays within a time budget',
+    () async {
+      await store.applyRefresh(
+        home,
+        posts: [for (var i = kTimelineHardCap; i > 0; i--) postView(i)],
+        sinceToken: 's',
+        gapPageToken: '',
+        session: store.session,
+        trim: false,
+      );
+      expect((await store.read(home)).posts, hasLength(kTimelineHardCap));
 
-    // Generous for a CI runner: a regression to per-row queries or repeated
-    // decoding of every row shows up as seconds, not milliseconds.
-    final watch = Stopwatch()..start();
-    for (var i = 0; i < 5; i++) {
-      await store.read(home);
-    }
-    watch.stop();
-    expect(
-      watch.elapsed ~/ 5,
-      lessThan(const Duration(milliseconds: 750)),
-      reason: 'mean read() of $kTimelineHardCap rows took '
-          '${watch.elapsed.inMilliseconds ~/ 5} ms',
-    );
-  });
+      // Generous for a CI runner: a regression to per-row queries or repeated
+      // decoding of every row shows up as seconds, not milliseconds.
+      final watch = Stopwatch()..start();
+      for (var i = 0; i < 5; i++) {
+        await store.read(home);
+      }
+      watch.stop();
+      expect(
+        watch.elapsed ~/ 5,
+        lessThan(const Duration(milliseconds: 750)),
+        reason:
+            'mean read() of $kTimelineHardCap rows took '
+            '${watch.elapsed.inMilliseconds ~/ 5} ms',
+      );
+    },
+  );
 
   group('removeAuthorPosts', () {
     test('drops the author\'s posts and reposts or quotes of them', () async {
@@ -178,36 +201,39 @@ void main() {
   });
 
   group('evictUnusedFeeds', () {
-    test('drops feeds last loaded before the cutoff, never a kept one', () async {
-      final old = FeedKey.user('u-old');
-      final recent = FeedKey.user('u-new');
-      for (final feed in [home, old, recent]) {
-        await store.applyColdOpen(
-          feed,
-          posts: [postView(1)],
-          sinceToken: 's',
-          nextPageToken: '',
+    test(
+      'drops feeds last loaded before the cutoff, never a kept one',
+      () async {
+        final old = FeedKey.user('u-old');
+        final recent = FeedKey.user('u-new');
+        for (final feed in [home, old, recent]) {
+          await store.applyColdOpen(
+            feed,
+            posts: [postView(1)],
+            sinceToken: 's',
+            nextPageToken: '',
+            session: store.session,
+          );
+        }
+        final longAgo = DateTime.now().subtract(const Duration(days: 30));
+        for (final feed in [home, old]) {
+          await (db.update(db.timelineStateEntries)
+                ..where((t) => t.feedKey.equals(feed.value)))
+              .write(TimelineStateEntriesCompanion(updatedAt: Value(longAgo)));
+        }
+
+        await store.evictUnusedFeeds(
+          before: DateTime.now().subtract(kTimelineFeedEvictionAge),
+          keep: {home.value},
           session: store.session,
         );
-      }
-      final longAgo = DateTime.now().subtract(const Duration(days: 30));
-      for (final feed in [home, old]) {
-        await (db.update(db.timelineStateEntries)
-              ..where((t) => t.feedKey.equals(feed.value)))
-            .write(TimelineStateEntriesCompanion(updatedAt: Value(longAgo)));
-      }
 
-      await store.evictUnusedFeeds(
-        before: DateTime.now().subtract(kTimelineFeedEvictionAge),
-        keep: {home.value},
-        session: store.session,
-      );
-
-      expect((await store.read(home)).posts, hasLength(1));
-      expect((await store.read(old)).posts, isEmpty);
-      expect((await store.read(old)).sinceToken, isEmpty);
-      expect((await store.read(recent)).posts, hasLength(1));
-    });
+        expect((await store.read(home)).posts, hasLength(1));
+        expect((await store.read(old)).posts, isEmpty);
+        expect((await store.read(old)).sinceToken, isEmpty);
+        expect((await store.read(recent)).posts, hasLength(1));
+      },
+    );
   });
 
   group('decoded rows between reads', () {

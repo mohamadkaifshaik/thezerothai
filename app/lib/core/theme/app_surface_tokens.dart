@@ -328,36 +328,15 @@ abstract final class AppMessagesLayout {
   static const double pendingOpacity = 0.6;
 }
 
-/// Geometry and colors of Screen 21, the phone Communities directory.
-abstract final class AppCommunitiesPhone {
-  static const headerHeight = 77.0;
-  static const cardWidth = 170.0;
-  static const cardHeight = 139.0;
-  static const inset = 14.0;
-  static const cardGap = 10.0;
-  static const sectionGap = 22.0;
-  static const tile = 44.0;
-  static const tileRadius = 14.0;
-  static const tealTile = (AppThread.highlight, AppPalette.tealText);
-  static const navyTile = (AppPalette.navy, AppPalette.tealElectric);
-  static const blueTile = (Color(0xFFE2EFFB), Color(0xFF1D4ED8));
-  static const greenTile = (Color(0xFFDDF0DA), Color(0xFF2B8A3E));
-  static const amberTile = (AppPalette.amberTileLight, AppPalette.amberOnLight);
-}
-
 /// Communities geometry from the directory and detail mocks.
 abstract final class AppCommunitiesLayout {
-  // Directory card: the phone's 52 dp tile, the tablet / desktop's 64 dp.
-  static const double cardTilePhone = 52;
-  static const double cardTileWide = 64;
-  static const double cardPaddingPhone = 14;
-  static const double cardPaddingVWide = 16;
-  static const double cardPaddingHWide = 18;
-  static const double cardNameWide = 17;
+  // A community as a row.
+  static const double rowTile = 52;
+  static const double rowPaddingV = 10;
 
-  // Community hero (tablet / desktop): a navy card under the bar.
-  static const double heroRadius = 28;
-  static const double heroRingAlpha = 0.14;
+  // One of the viewer's own as a card.
+  static const double cardWidth = 156;
+  static const double cardPicture = 76;
 }
 
 /// Creator Studio, Advertise and Calls geometry per screen size (dp), from

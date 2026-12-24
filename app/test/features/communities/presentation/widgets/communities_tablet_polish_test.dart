@@ -1,4 +1,5 @@
 import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
+
 import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -27,13 +28,6 @@ final _logPath = AppRouter.communityModerationLogPath(kRigCommunityId);
 
 // R10 (F23): Explore is a tab at every tablet width (the tablet layout has no
 // side pane), so the copy says "from Explore".
-const _emptyMineOld =
-    "You haven't joined any Communities yet. Join one from Explore to see its "
-    'posts.';
-const _emptyMineBandB =
-    "You haven't joined any Communities yet. Join one from Explore "
-    'communities to see its posts.';
-
 List<pb.Community> _directoryOf(int n) => [
   for (var i = 0; i < n; i++)
     pb.Community(
@@ -74,20 +68,6 @@ Future<void> _fillRule(
 }
 
 void main() {
-  group('1. empty My Communities points at Explore', () {
-    for (final w in <double>[360, 744, 1024, 1200]) {
-      testWidgets('at $w', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.directory = _directoryOf(3);
-        await rig.pump(tester, width: w);
-        // R10 review item 10: one sentence in every layout ("Explore" is
-        // the tab, or band B's Explore communities card).
-        expect(inCommunitiesPage(find.text(_emptyMineOld)), findsOneWidget);
-        expect(find.text(_emptyMineBandB), findsNothing);
-      });
-    }
-  });
-
   group('2. the description (R10 review item 11: in the header)', () {
     testWidgets('band B: the description is in the page header, no card and '
         'no pane', (tester) async {
@@ -140,15 +120,15 @@ void main() {
     });
 
     testWidgets('/communities pushed over Home: no pane, Explore '
-        'communities inline in the Explore tab', (tester) async {
+        'communities inline', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: AppRouter.homePath, width: 1024);
       unawaited(rig.router.push(AppRouter.communitiesPath));
       await tester.pump();
       await tester.pumpAndSettle();
-      await showExploreTab(tester);
+      await showDirectory(tester);
       expect(
-        inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
+        inCommunitiesPage(find.byKey(const ValueKey('community-78'))),
         findsOneWidget,
       );
     });
@@ -238,34 +218,30 @@ void main() {
     });
   });
 
-  group(
-    '5. the Explore directory is the inline tab: all rows, no Show more',
-    () {
-      for (final w in <double>[744, 1024]) {
-        testWidgets('at $w, 12 rows: all reachable, no Show more, no pane', (
-          tester,
-        ) async {
-          final rig = CommunitiesTabletRig();
-          rig.server.directory = _directoryOf(12);
-          await rig.pump(tester, width: w, height: 1100);
-          // R10 (F23): the inline directory is the Explore tab.
-          await showExploreTab(tester);
-          await tester.scrollUntilVisible(
-            inCommunitiesPage(find.byKey(const ValueKey('explore-111'))),
-            100,
-            scrollable: find
-                .descendant(
-                  of: findCommunitiesPage(),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          expect(find.text('Show more'), findsNothing);
-          expect(rig.server.count('directory'), 1);
-        });
-      }
-    },
-  );
+  group('5. the directory: all rows, no Show more', () {
+    for (final w in <double>[744, 1024]) {
+      testWidgets('at $w, 12 rows: all reachable, no Show more, no pane', (
+        tester,
+      ) async {
+        final rig = CommunitiesTabletRig();
+        rig.server.directory = _directoryOf(12);
+        await rig.pump(tester, width: w, height: 1100);
+        await showDirectory(tester);
+        await tester.scrollUntilVisible(
+          inCommunitiesPage(find.byKey(const ValueKey('community-111'))),
+          100,
+          scrollable: find
+              .descendant(
+                of: findCommunitiesPage(),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(find.text('Show more'), findsNothing);
+        expect(rig.server.count('directory'), 1);
+      });
+    }
+  });
 
   group('6. the preview reads like the real header', () {
     for (final w in <double>[744, 1024]) {
@@ -364,10 +340,10 @@ void main() {
       ) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: 1024, height: 1100);
-        await showExploreTab(tester);
+        await showDirectory(tester);
         final pill = inCommunitiesPage(
           find.descendant(
-            of: find.byKey(const ValueKey('explore-78')),
+            of: find.byKey(const ValueKey('community-78')),
             matching: find.byType(AppPillButton),
           ),
         );

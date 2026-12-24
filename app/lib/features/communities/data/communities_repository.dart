@@ -297,12 +297,14 @@ class CommunitiesRepository {
   }
 
   /// One directory page. [sort] null is the server's default (TOP);
-  /// [category] null is every category.
+  /// [category] null is every category. [activity] asks for the plans of the
+  /// week too.
   Future<CommunitiesPage> listCommunities({
     int pageSize = 0,
     String pageToken = '',
     pb.CommunityDirectorySort? sort,
     pb.CommunityCategory? category,
+    bool activity = false,
   }) async {
     final r = await _call(
       () => _apiClient.communities.listCommunities(
@@ -311,6 +313,7 @@ class CommunitiesRepository {
           pageToken: pageToken,
           sort: sort,
           category: category,
+          includeActivity: activity,
         ),
       ),
     );
@@ -320,15 +323,27 @@ class CommunitiesRepository {
     );
   }
 
+  /// [seen] (the newest post seen, by community) asks for what is new in each:
+  /// the posts since, and the plans of the week.
   Future<MyCommunities> listMyCommunities({
     int pageSize = 0,
     String pageToken = '',
+    Map<String, String>? seen,
   }) async {
     _sync();
     final startEpoch = _epoch?.value;
     final r = await _call(
       () => _apiClient.communities.listMyCommunities(
-        pb.ListMyCommunitiesRequest(pageSize: pageSize, pageToken: pageToken),
+        pb.ListMyCommunitiesRequest(
+          pageSize: pageSize,
+          pageToken: pageToken,
+          includeActivity: seen != null,
+          seen: [
+            for (final MapEntry(key: id, value: post)
+                in (seen ?? const <String, String>{}).entries)
+              pb.CommunitySeen(communityId: id, postId: post),
+          ],
+        ),
       ),
     );
     r.communities.forEach(_seen);

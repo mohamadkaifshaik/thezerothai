@@ -112,6 +112,9 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
   /// `search:<id>:<prefix>:<filter>`.
   final calls = <String>[];
 
+  /// The newest posts seen, as the last ListMyCommunities sent them.
+  Map<String, String>? seen;
+
   /// Non-null: SearchCommunityMembers fails with it (F36).
   AppException? searchError;
 
@@ -196,7 +199,9 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
   Future<MyCommunities> listMyCommunities({
     int pageSize = 0,
     String pageToken = '',
+    Map<String, String>? seen,
   }) async {
+    this.seen = seen;
     calls.add('mine');
     return MyCommunities(
       communities: [
@@ -213,6 +218,7 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
     String pageToken = '',
     pb.CommunityDirectorySort? sort,
     pb.CommunityCategory? category,
+    bool activity = false,
   }) async {
     calls.add('directory');
     return CommunitiesPage(communities: List.of(directory));
@@ -623,18 +629,13 @@ Finder findCommunitiesPage() => find.byWidgetPredicate(
 Finder inCommunitiesPage(Finder finder) =>
     find.descendant(of: findCommunitiesPage(), matching: finder);
 
-/// Selects the Communities page's "Explore" tab (R10, F23: phones, tablet
-/// band A and desktop; band B has no tabs) and settles.
-Future<void> showExploreTab(WidgetTester tester) async {
-  final heading = inCommunitiesPage(find.text('EXPLORE'));
-  if (heading.evaluate().isNotEmpty) {
-    await tester.ensureVisible(heading);
-    await tester.pumpAndSettle();
-  } else {
-    await tapCommunityTab(tester, 'Explore');
-  }
+/// Brings the communities to join (under "Yours") into view.
+Future<void> showDirectory(WidgetTester tester) async {
+  await tester.ensureVisible(inCommunitiesPage(find.text('Find your people')));
+  await tester.pumpAndSettle();
 }
 
+/// Opens the page's search field.
 Future<void> openCommunitiesSearch(WidgetTester tester) async {
   final button = inCommunitiesPage(find.byUiTooltip('Search communities'));
   if (button.evaluate().isEmpty) return;

@@ -172,6 +172,7 @@ void main() {
         () => communities.listMyCommunities(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
+          seen: any(named: 'seen'),
         ),
       ).thenAnswer(
         (_) async => MyCommunities(
@@ -190,6 +191,7 @@ void main() {
         () => communities.listCommunities(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
+          activity: any(named: 'activity'),
         ),
       ).thenAnswer((_) async => CommunitiesPage(communities: [community()]));
       when(
@@ -357,7 +359,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 1. Communities: the directory lists it, I am not in it. Join.
-      expect(find.text('EXPLORE'), findsOneWidget);
+      expect(find.text('Find your people'), findsOneWidget);
       await tester.tap(find.text('Join'));
       await tester.pumpAndSettle();
       expect(joinedWith, [_id], reason: 'one JoinCommunity');
@@ -481,6 +483,7 @@ void main() {
         () => communities.listMyCommunities(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
+          seen: any(named: 'seen'),
         ),
       ).thenAnswer(
         (_) async => const MyCommunities(communities: [], canCreate: false),
@@ -489,6 +492,7 @@ void main() {
         () => communities.listCommunities(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
+          activity: any(named: 'activity'),
         ),
       ).thenAnswer((_) async => const CommunitiesPage(communities: []));
       when(
@@ -627,9 +631,7 @@ void main() {
             expect(find.text('Pin to Home'), findsOneWidget);
           });
 
-          testWidgets('$name: /communities and its sub-routes', (
-            tester,
-          ) async {
+          testWidgets('$name: /communities and its sub-routes', (tester) async {
             for (final path in [
               '/communities',
               '/communities/new',
@@ -664,6 +666,7 @@ void main() {
                   () => repo.listMyCommunities(
                     pageSize: any(named: 'pageSize'),
                     pageToken: any(named: 'pageToken'),
+                    seen: any(named: 'seen'),
                   ),
                 );
               }

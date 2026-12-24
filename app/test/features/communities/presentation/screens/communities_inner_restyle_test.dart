@@ -313,7 +313,7 @@ void main() {
       final list = CommunitiesTabletRig();
       await list.pump(tester, width: 360);
       expect(find.byType(FloatingActionButton), findsNothing);
-      expect(find.text('Create a community'), findsOneWidget);
+      expect(find.text('Create'), findsOneWidget);
     });
 
     testWidgets('the unavailable community is the design\'s: a 40 dp muted '

@@ -89,6 +89,7 @@ void main() {
       () => communities.listMyCommunities(
         pageSize: any(named: 'pageSize'),
         pageToken: any(named: 'pageToken'),
+        seen: any(named: 'seen'),
       ),
     ).thenAnswer(
       (_) async => const MyCommunities(communities: [], canCreate: true),
@@ -97,6 +98,7 @@ void main() {
       () => communities.listCommunities(
         pageSize: any(named: 'pageSize'),
         pageToken: any(named: 'pageToken'),
+        activity: any(named: 'activity'),
       ),
     ).thenAnswer((_) async => const CommunitiesPage(communities: []));
     whenListen(
@@ -225,6 +227,7 @@ void main() {
         () => communities.listMyCommunities(
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
+          seen: any(named: 'seen'),
         ),
       );
       verifyNever(() => communities.getCommunity(any()));

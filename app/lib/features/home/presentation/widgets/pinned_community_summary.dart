@@ -15,7 +15,7 @@ import '../../../communities/presentation/bloc/community_detail_state.dart';
 import '../../../communities/presentation/communities_error_messages.dart';
 import '../../../communities/presentation/widgets/community_header.dart';
 import '../../../communities/presentation/widgets/community_join_control.dart';
-import '../../../communities/presentation/widgets/community_row.dart';
+import '../../../communities/domain/community_look.dart';
 import '../../../lists/data/home_tabs_repository.dart';
 
 /// The compact membership card for a Community pinned to Home.
@@ -50,7 +50,7 @@ class PinnedCommunitySummary extends StatelessWidget {
         final light = theme.brightness == Brightness.light;
         final count = community.memberCount.toInt();
         final members = count < 1000
-            ? communityMemberCountLabel(community)
+            ? communityMembersText(community)
             : '${formatCompactCount(count)} members';
         final join = CommunityHeader.joinStateOf(state);
         final joined = join == CommunityJoinState.joined;

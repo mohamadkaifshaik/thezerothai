@@ -118,6 +118,26 @@ class TimelineStore {
     });
   }
 
+  /// The newest post kept of every community feed on this device, by community
+  /// id: what the viewer has seen of each.
+  Future<Map<String, String>> newestCommunityPosts() async {
+    final items = _db.timelineItemEntries;
+    final newest = items.itemKey.max();
+    final prefix = FeedKey.community('').value;
+    final rows =
+        await (_db.selectOnly(items)
+              ..addColumns([items.feedKey, newest])
+              ..where(
+                items.feedKey.like('$prefix%') & items.payload.isNotNull(),
+              )
+              ..groupBy([items.feedKey]))
+            .get();
+    return {
+      for (final row in rows)
+        row.read(items.feedKey)!.substring(prefix.length): row.read(newest)!,
+    };
+  }
+
   Future<String> olderPageToken(FeedKey feed) async =>
       (await _state(feed))?.olderPageToken ?? '';
 
@@ -254,10 +274,9 @@ class TimelineStore {
     required int session,
   }) {
     return _tx(session, () async {
-      final stale =
-          await (_db.select(_db.timelineStateEntries)
-                ..where((t) => t.updatedAt.isSmallerThanValue(before)))
-              .get();
+      final stale = await (_db.select(
+        _db.timelineStateEntries,
+      )..where((t) => t.updatedAt.isSmallerThanValue(before))).get();
       final keys = [
         for (final row in stale)
           if (!keep.contains(row.feedKey)) row.feedKey,

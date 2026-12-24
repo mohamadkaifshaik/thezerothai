@@ -29,13 +29,13 @@ import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/shared/widgets/post/menus/post_moderation_control.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart'
-    show createFormField, showExploreTab;
+    show createFormField, showDirectory;
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -142,23 +142,14 @@ void main() {
       stub();
       await open(tester, env);
       expectNoOverflow(tester);
-      final phone = env.size.width < AppBreakpoints.mobile;
       expect(
-        phone
-            ? find.byType(CreateCommunityCard)
-            : find.byTooltip('Create a community'),
+        env.textScale > 1.3
+            ? find.byUiTooltip('Create a community')
+            : find.text('Create'),
         findsOneWidget,
       );
       final emptyExplore = find.text('No Communities to explore yet.');
-      if (phone) {
-        await tester.scrollUntilVisible(
-          emptyExplore,
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-      } else {
-        await showExploreTab(tester);
-      }
+      await showDirectory(tester);
       expectNoOverflow(tester);
       expect(emptyExplore, findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
@@ -172,14 +163,13 @@ void main() {
         );
         await open(tester, env);
         expectNoOverflow(tester);
-        if (env.size.width < AppBreakpoints.mobile) {
-          expect(find.text('Retry'), findsNWidgets(2));
-          return;
-        }
-        expect(find.text('Retry'), findsOneWidget);
-        await showExploreTab(tester);
+        expect(find.text('Retry'), findsWidgets);
+        await showDirectory(tester);
         expectNoOverflow(tester);
-        expect(find.text('Retry'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Retry').last).dy,
+          greaterThan(tester.getTopLeft(find.text('Find your people')).dy),
+        );
       },
       textScales: kMatrixTextScalesLarge,
     );
@@ -195,7 +185,7 @@ void main() {
       await open(tester, env);
       expectNoOverflow(tester);
       expect(find.text('Retry'), findsNothing);
-      if (env.size.width >= AppBreakpoints.mobile) await showExploreTab(tester);
+      await showDirectory(tester);
       expectNoOverflow(tester);
       expect(find.text('Retry'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);

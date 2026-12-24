@@ -12,6 +12,7 @@ import '../../../../shared/widgets/user/user_facepile.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
     show CommunityStatus;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../domain/community_look.dart';
 import '../../domain/community_role.dart';
 import '../bloc/community_detail_state.dart';
 import 'community_avatar.dart';
@@ -225,7 +226,7 @@ class CommunityHeader extends StatelessWidget {
     final people = communityFacepileOf(state);
     return Semantics(
       button: true,
-      label: '${communityMemberCountLabel(community)}, see members',
+      label: '${communityMembersText(community)}, see members',
       excludeSemantics: true,
       onTap: onMembers,
       child: InkWell(

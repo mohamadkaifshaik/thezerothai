@@ -23,9 +23,12 @@ import 'communities_state.dart';
 ///   back, and a `banned` refusal makes it say so. One idempotency key per
 ///   community, reused when the same Join is retried (rule 4).
 class CommunitiesCubit extends Cubit<CommunitiesState> {
-  CommunitiesCubit({required CommunitiesRepository repository})
-    : _repository = repository,
-      super(const CommunitiesState()) {
+  CommunitiesCubit({
+    required CommunitiesRepository repository,
+    Future<Map<String, String>> Function()? seenPosts,
+  }) : _repository = repository,
+       _seenPosts = seenPosts,
+       super(const CommunitiesState()) {
     _changesSub = communityChangesOf(_repository)?.listen(_onCommunityChanged);
   }
 
@@ -33,6 +36,10 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
   static const _pageSize = 50;
 
   final CommunitiesRepository _repository;
+
+  /// The newest post seen of each community, for "6 new posts"; null asks for
+  /// no numbers at all.
+  final Future<Map<String, String>> Function()? _seenPosts;
   final Map<String, String> _joinKeys = {};
   StreamSubscription<pb.Community>? _changesSub;
   int _generation = 0;
@@ -50,13 +57,17 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     final inMine = state.mine.any((c) => c.communityId == id);
     final isMember = updated.role.isMember;
     final nextDirectory = inDir
-        ? [for (final c in state.directory) c.communityId == id ? updated : c]
+        ? [
+            for (final c in state.directory)
+              c.communityId == id ? _withNews(updated, c) : c,
+          ]
         : state.directory;
     List<pb.Community> nextMine = state.mine;
     if (isMember) {
       if (inMine) {
         nextMine = [
-          for (final c in state.mine) c.communityId == id ? updated : c,
+          for (final c in state.mine)
+            c.communityId == id ? _withNews(updated, c) : c,
         ];
       } else if (state.mineStatus == CommunitiesLoad.ready) {
         nextMine = [...state.mine, updated];
@@ -97,11 +108,34 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     return Future.wait([_loadMine(generation), _loadDirectory(generation)]);
   }
 
+  Future<Map<String, String>?> _seen() async {
+    try {
+      return await _seenPosts?.call();
+    } catch (_) {
+      return const {}; // the numbers are extra: the list comes without them
+    }
+  }
+
+  /// The viewer opened [communityId]: nothing in it is new any more.
+  void opened(String communityId) => emit(
+    state.copyWith(
+      mine: [
+        for (final c in state.mine)
+          c.communityId == communityId && c.newPostCount > 0
+              ? (c.deepCopy()..clearNewPostCount())
+              : c,
+      ],
+    ),
+  );
+
   bool _stale(int generation) => isClosed || generation != _generation;
 
   Future<void> _loadMine(int generation) async {
     try {
-      final r = await _repository.listMyCommunities(pageSize: _pageSize);
+      final r = await _repository.listMyCommunities(
+        pageSize: _pageSize,
+        seen: await _seen(),
+      );
       if (_stale(generation)) return;
       emit(
         state.copyWith(
@@ -135,13 +169,14 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
         pageSize: _pageSize,
         sort: sort == CommunitiesSort.top ? null : sort.wire,
         category: category == CommunityTopic.forYou ? null : category.wire,
+        activity: _seenPosts != null,
       );
       if (_directoryStale(round, generation)) return;
       _directoryToken = r.nextPageToken;
       emit(
         state.copyWith(
           directoryStatus: CommunitiesLoad.ready,
-          directory: r.communities,
+          directory: _toJoin(r.communities),
           directoryHasMore: r.hasMore,
           directoryLoadingMore: false,
         ),
@@ -213,6 +248,7 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
         pageToken: token,
         sort: sort == CommunitiesSort.top ? null : sort.wire,
         category: category == CommunityTopic.forYou ? null : category.wire,
+        activity: _seenPosts != null,
       );
       if (isClosed || round != _directoryGeneration) return null;
       _directoryToken = r.nextPageToken;
@@ -221,7 +257,7 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
         state.copyWith(
           directory: [
             ...state.directory,
-            for (final c in r.communities)
+            for (final c in _toJoin(r.communities))
               if (known.add(c.communityId)) c,
           ],
           directoryHasMore: r.hasMore,
@@ -259,10 +295,14 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
         state.copyWith(
           joining: {...state.joining}..remove(id),
           directory: [
-            for (final c in state.directory) c.communityId == id ? joined : c,
+            for (final c in state.directory)
+              c.communityId == id ? _withNews(joined, c) : c,
           ],
           mine: state.mine.any((c) => c.communityId == id)
-              ? [for (final c in state.mine) c.communityId == id ? joined : c]
+              ? [
+                  for (final c in state.mine)
+                    c.communityId == id ? _withNews(joined, c) : c,
+                ]
               : [...state.mine, joined],
         ),
       );
@@ -282,3 +322,16 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     }
   }
 }
+
+/// [listed] without the viewer's own, which stand above them. One joined from
+/// the list keeps its place there until the next load.
+List<pb.Community> _toJoin(List<pb.Community> listed) => [
+  for (final c in listed)
+    if (!c.role.isMember) c,
+];
+
+/// [now] with the numbers [before] was listed with: the answer to a change
+/// carries none.
+pb.Community _withNews(pb.Community now, pb.Community before) => now.deepCopy()
+  ..newPostCount = before.newPostCount
+  ..plansThisWeek = before.plansThisWeek;
