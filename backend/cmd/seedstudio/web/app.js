@@ -72,7 +72,7 @@ function rotateArticleClientIdIfAttempted() {
   }
 }
 
-const DEFAULT_MAX_WRITES = 50;
+const DEFAULT_MAX_ROWS = 50;
 
 const $ = (id) => document.getElementById(id);
 
@@ -540,21 +540,21 @@ async function followSync(dryRun) {
 }
 
 function updateCapConfirmVisibility() {
-  const val = parseInt($("syncMaxWrites").value, 10);
+  const val = parseInt($("syncMaxRows").value, 10);
   const row = $("syncCapConfirmRow");
-  if (!Number.isNaN(val) && val > DEFAULT_MAX_WRITES) {
+  if (!Number.isNaN(val) && val > DEFAULT_MAX_ROWS) {
     $("syncCapConfirmTarget").textContent = String(val);
     row.classList.remove("hidden");
   } else {
     row.classList.add("hidden");
-    $("syncMaxWritesConfirm").value = "";
+    $("syncMaxRowsConfirm").value = "";
   }
 }
 
-$("syncMaxWrites").addEventListener("input", updateCapConfirmVisibility);
+$("syncMaxRows").addEventListener("input", updateCapConfirmVisibility);
 
 function collectSyncOptions(dryRun) {
-  const maxWrites = parseInt($("syncMaxWrites").value, 10) || DEFAULT_MAX_WRITES;
+  const maxRows = parseInt($("syncMaxRows").value, 10) || DEFAULT_MAX_ROWS;
   return {
     accounts: $("chkAccounts").checked,
     communities: $("chkCommunities").checked,
@@ -565,8 +565,8 @@ function collectSyncOptions(dryRun) {
     overwriteProfiles: $("chkOverwriteProfiles").checked,
     mediaRootDir: $("excelMediaRoot").value.trim(),
     dryRun,
-    maxWrites,
-    maxWritesConfirm: $("syncMaxWritesConfirm").value.trim(),
+    maxRows,
+    maxRowsConfirm: $("syncMaxRowsConfirm").value.trim(),
   };
 }
 
@@ -598,15 +598,16 @@ function showProdSyncDialog(plan, opts) {
     ["Posts", c.posts || 0],
     ["Articles", c.articles || 0],
     ["Interactions", c.interactions || 0],
-    ["Skipped (already synced / disabled)", c.skipped || 0],
-    ["Total writes planned", c.totalWrites || 0],
+    ["Skipped (unchanged / already synced / disabled)", c.skipped || 0],
+    ["Total rows to sync", c.totalRows || 0],
+    ["Estimated API calls", plan.estimatedApiCalls || 0],
   ];
   $("prodSyncSummary").innerHTML = rows
     .map(([label, val]) => `<div class="plan-cell"><span>${esc(label)}</span><strong>${esc(val)}</strong></div>`)
     .join("");
   const note = $("prodSyncCapNote");
   if (plan.willHitCap) {
-    note.textContent = `Per-run write cap (${plan.maxWrites}) will stop cleanly after ${plan.plannedWrites} of ${c.totalWrites} writes. Re-run or raise the cap for the remaining rows.`;
+    note.textContent = `Per-run row cap (${plan.maxRows}) will stop cleanly after ${plan.plannedRows} of ${c.totalRows} rows (~${plan.estimatedApiCalls || 0} API calls). Re-run or raise the cap for the remaining rows.`;
     note.classList.remove("hidden");
   } else {
     note.classList.add("hidden");

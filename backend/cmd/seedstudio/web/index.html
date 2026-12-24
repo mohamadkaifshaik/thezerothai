@@ -116,12 +116,12 @@
         </div>
         <div class="cap-row">
           <div class="cap-field">
-            <label for="syncMaxWrites">Per-run write cap (default 50; skipped rows do not count):</label>
-            <input id="syncMaxWrites" type="number" min="1" value="50" />
+            <label for="syncMaxRows">Per-run row cap (default 50; unchanged &amp; skipped rows do not count):</label>
+            <input id="syncMaxRows" type="number" min="1" value="50" />
           </div>
           <div id="syncCapConfirmRow" class="cap-field hidden">
-            <label for="syncMaxWritesConfirm">Type <strong id="syncCapConfirmTarget">50</strong> to confirm raising the cap:</label>
-            <input id="syncMaxWritesConfirm" type="text" autocomplete="off" placeholder="Type new cap number" />
+            <label for="syncMaxRowsConfirm">Type <strong id="syncCapConfirmTarget">50</strong> to confirm raising the row cap:</label>
+            <input id="syncMaxRowsConfirm" type="text" autocomplete="off" placeholder="Type new row cap" />
           </div>
         </div>
         <div class="btn-group" style="margin-top: 14px;">
@@ -356,7 +356,7 @@
 
   <dialog id="prodSyncDialog" class="signin-dialog prod-sync-dialog">
     <h3>Confirm Production Sync (<code id="prodSyncProjectId"></code>)</h3>
-    <p>Dry-run summary of writes that will run against live production:</p>
+    <p>Dry-run summary of rows and estimated API calls that will run against live production:</p>
     <div id="prodSyncSummary" class="plan-grid"></div>
     <p id="prodSyncCapNote" class="plan-note hidden"></p>
     <div class="btn-group" style="margin-top: 14px;">

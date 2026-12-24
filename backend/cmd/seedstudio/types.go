@@ -71,15 +71,17 @@ type VaultAccount struct {
 
 // VaultFile is the root structure of .seedstudio/vault.json.
 type VaultFile struct {
-	ActiveEnv      EnvName                             `json:"activeEnv"`
-	Profiles       map[EnvName]EnvProfile              `json:"profiles"`
-	Accounts       map[EnvName]map[string]VaultAccount `json:"accounts"`
-	Communities    map[EnvName]map[string]string       `json:"communities"`              // community_key -> community_id
-	Lists          map[EnvName]map[string]string       `json:"lists"`                    // list_key -> list_id
-	Posts          map[EnvName]map[string]string       `json:"posts"`                    // row_id -> post_id
-	ScheduledPosts map[EnvName]map[string]string       `json:"scheduledPosts,omitempty"` // row_id -> scheduled_id
-	Articles       map[EnvName]map[string]string       `json:"articles"`                 // row_id -> article_id
-	MediaRootDir   string                              `json:"mediaRootDir,omitempty"`
+	ActiveEnv           EnvName                             `json:"activeEnv"`
+	Profiles            map[EnvName]EnvProfile              `json:"profiles"`
+	Accounts            map[EnvName]map[string]VaultAccount `json:"accounts"`
+	Communities         map[EnvName]map[string]string       `json:"communities"`                   // community_key -> community_id
+	CommunitySyncHashes map[EnvName]map[string]string       `json:"communitySyncHashes,omitempty"` // community_key -> last synced row hash
+	Lists               map[EnvName]map[string]string       `json:"lists"`                         // list_key -> list_id
+	ListSyncHashes      map[EnvName]map[string]string       `json:"listSyncHashes,omitempty"`      // list_key -> last synced row hash
+	Posts               map[EnvName]map[string]string       `json:"posts"`                         // row_id -> post_id
+	ScheduledPosts      map[EnvName]map[string]string       `json:"scheduledPosts,omitempty"`      // row_id -> scheduled_id
+	Articles            map[EnvName]map[string]string       `json:"articles"`                      // row_id -> article_id
+	MediaRootDir        string                              `json:"mediaRootDir,omitempty"`
 }
 
 // AccountRow represents one row in the Excel "Accounts" sheet.
@@ -225,9 +227,9 @@ type QueueItem struct {
 	InteractData *InteractionRow `json:"interactData,omitempty"`
 }
 
-// DefaultMaxWrites caps how many non-skipped writes a single SyncWorkbook run may perform unless
+// DefaultMaxRows caps how many non-skipped rows a single SyncWorkbook run may process unless
 // the operator explicitly raises the cap and types the new number as confirmation.
-const DefaultMaxWrites = 50
+const DefaultMaxRows = 50
 
 // SyncOptions selects which Excel tabs to sync in a run.
 type SyncOptions struct {
@@ -242,15 +244,15 @@ type SyncOptions struct {
 	OverwriteProfiles bool   `json:"overwriteProfiles,omitempty"`
 	MediaRootDir      string `json:"mediaRootDir,omitempty"`
 	DryRun            bool   `json:"dryRun,omitempty"`
-	// MaxWrites caps non-skipped writes in one run (defaults to DefaultMaxWrites = 50).
-	// Raising it above DefaultMaxWrites requires typing the new cap in MaxWritesConfirm.
-	MaxWrites        int    `json:"maxWrites,omitempty"`
-	MaxWritesConfirm string `json:"maxWritesConfirm,omitempty"`
+	// MaxRows caps non-skipped rows processed in one run (defaults to DefaultMaxRows = 50).
+	// Raising it above DefaultMaxRows requires typing the new cap in MaxRowsConfirm.
+	MaxRows        int    `json:"maxRows,omitempty"`
+	MaxRowsConfirm string `json:"maxRowsConfirm,omitempty"`
 	// PlanToken is the single-use confirmation token issued by POST /api/excel/sync/plan and required for real prod syncs.
 	PlanToken string `json:"planToken,omitempty"`
 }
 
-// SyncPlanCounts summarizes how many writes each tab would perform on the next sync run.
+// SyncPlanCounts summarizes how many rows each tab would sync on the next run.
 type SyncPlanCounts struct {
 	Accounts     int `json:"accounts"`
 	Communities  int `json:"communities"`
@@ -259,19 +261,20 @@ type SyncPlanCounts struct {
 	Articles     int `json:"articles"`
 	Interactions int `json:"interactions"`
 	Skipped      int `json:"skipped"`
-	TotalWrites  int `json:"totalWrites"`
+	TotalRows    int `json:"totalRows"`
 }
 
 // SyncPlan is the dry-run summary returned by POST /api/excel/sync/plan before confirming a real prod sync.
 type SyncPlan struct {
-	Token            string         `json:"token"`
-	Env              EnvName        `json:"env"`
-	ProjectID        string         `json:"projectId"`
-	Counts           SyncPlanCounts `json:"counts"`
-	MaxWrites        int            `json:"maxWrites"`
-	DefaultMaxWrites int            `json:"defaultMaxWrites"`
-	WillHitCap       bool           `json:"willHitCap"`
-	PlannedWrites    int            `json:"plannedWrites"`
+	Token             string         `json:"token"`
+	Env               EnvName        `json:"env"`
+	ProjectID         string         `json:"projectId"`
+	Counts            SyncPlanCounts `json:"counts"`
+	MaxRows           int            `json:"maxRows"`
+	DefaultMaxRows    int            `json:"defaultMaxRows"`
+	WillHitCap        bool           `json:"willHitCap"`
+	PlannedRows       int            `json:"plannedRows"`
+	EstimatedAPICalls int            `json:"estimatedApiCalls"`
 }
 
 // SyncEvent is streamed to the dashboard during a sync run.

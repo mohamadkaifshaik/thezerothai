@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -85,6 +88,155 @@ func (r *Runner) pace(prof EnvProfile) {
 	}
 }
 
+const uploadCallsPerMediaFile = 2 // CreateUpload + FinalizeUpload
+
+func sortedUniqueKeys(items []string) []string {
+	seen := make(map[string]struct{}, len(items))
+	out := make([]string, 0, len(items))
+	for _, s := range items {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func communityRowHash(c *CommunityRow) string {
+	h := sha256.New()
+	write := func(s string) {
+		_, _ = h.Write([]byte(strings.TrimSpace(s)))
+		_, _ = h.Write([]byte{0})
+	}
+	write(c.CommunityKey)
+	write(c.Name)
+	write(c.Description)
+	write(strings.ReplaceAll(c.RulesRaw, "\r\n", "\n"))
+	write(c.AvatarFile)
+	write(strings.ToUpper(strings.TrimSpace(c.Visibility)))
+	write(c.OwnerKey)
+	write(strings.Join(sortedUniqueKeys(c.ModeratorKeys), ","))
+	write(strings.Join(sortedUniqueKeys(c.MemberKeys), ","))
+	return hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+func listRowHash(l *ListRow) string {
+	h := sha256.New()
+	write := func(s string) {
+		_, _ = h.Write([]byte(strings.TrimSpace(s)))
+		_, _ = h.Write([]byte{0})
+	}
+	write(l.ListKey)
+	write(l.OwnerKey)
+	write(l.Name)
+	write(l.Description)
+	if l.IsPrivate {
+		write("1")
+	} else {
+		write("0")
+	}
+	write(strings.Join(sortedUniqueKeys(l.MemberKeys), ","))
+	return hex.EncodeToString(h.Sum(nil)[:16])
+}
+
+func countCommunityNonOwnerMembers(c *CommunityRow) int {
+	seen := map[string]bool{strings.TrimSpace(c.OwnerKey): true}
+	n := 0
+	for _, mk := range c.MemberKeys {
+		mk = strings.TrimSpace(mk)
+		if mk == "" || seen[mk] {
+			continue
+		}
+		seen[mk] = true
+		n++
+	}
+	for _, mk := range c.ModeratorKeys {
+		mk = strings.TrimSpace(mk)
+		if mk == "" || seen[mk] {
+			continue
+		}
+		seen[mk] = true
+		n++
+	}
+	return n
+}
+
+func countCommunityNonOwnerMods(c *CommunityRow) int {
+	owner := strings.TrimSpace(c.OwnerKey)
+	seen := map[string]bool{owner: true}
+	n := 0
+	for _, mk := range c.ModeratorKeys {
+		mk = strings.TrimSpace(mk)
+		if mk == "" || seen[mk] {
+			continue
+		}
+		seen[mk] = true
+		n++
+	}
+	return n
+}
+
+func (r *Runner) accountRowSkipReason(env EnvName, a *AccountRow, overwriteProfiles bool) (reason, existingUID string) {
+	if !a.Enabled {
+		return "disabled in sheet", ""
+	}
+	acc, ok := r.vault.GetAccount(env, a.AccountKey)
+	if !ok || acc.UID == "" || acc.ProfilePending || overwriteProfiles {
+		return "", ""
+	}
+	if strings.EqualFold(strings.TrimSpace(acc.Email), strings.TrimSpace(a.Email)) &&
+		strings.TrimSpace(acc.Handle) == strings.TrimSpace(a.Handle) &&
+		strings.TrimSpace(acc.DisplayName) == strings.TrimSpace(a.DisplayName) &&
+		strings.TrimSpace(acc.Niche) == strings.TrimSpace(a.Niche) {
+		return fmt.Sprintf("already synced (uid=%s; unchanged)", acc.UID), acc.UID
+	}
+	return "", ""
+}
+
+func (r *Runner) communityRowSkipReason(env EnvName, c *CommunityRow) (reason, existingID string) {
+	commID := c.CommunityID
+	if commID == "" {
+		commID = r.vault.GetCommunityID(env, c.CommunityKey)
+	}
+	if commID == "" {
+		return "", ""
+	}
+	storedHash := r.vault.GetCommunitySyncHash(env, c.CommunityKey)
+	if storedHash != "" && storedHash == communityRowHash(c) {
+		return fmt.Sprintf("already synced (id=%s; unchanged)", commID), commID
+	}
+	// Legacy vaults without a stored hash still need no work if there is no avatar, non-owner member, or moderator to sync.
+	if storedHash == "" && strings.TrimSpace(c.AvatarFile) == "" &&
+		countCommunityNonOwnerMembers(c) == 0 && countCommunityNonOwnerMods(c) == 0 {
+		return fmt.Sprintf("already synced (id=%s; unchanged)", commID), commID
+	}
+	return "", ""
+}
+
+func (r *Runner) listRowSkipReason(env EnvName, l *ListRow) (reason, existingID string) {
+	listID := l.ListID
+	if listID == "" {
+		listID = r.vault.GetListID(env, l.ListKey)
+	}
+	if listID == "" {
+		return "", ""
+	}
+	storedHash := r.vault.GetListSyncHash(env, l.ListKey)
+	if storedHash != "" && storedHash == listRowHash(l) {
+		return fmt.Sprintf("already synced (id=%s; unchanged)", listID), listID
+	}
+	if storedHash == "" && len(sortedUniqueKeys(l.MemberKeys)) == 0 {
+		return fmt.Sprintf("already synced (id=%s; unchanged)", listID), listID
+	}
+	return "", ""
+}
+
 func (r *Runner) postRowSkipReason(env EnvName, p *PostRow) string {
 	if p.Status == "published" || p.Status == "already published" || p.Status == "scheduled" || p.Status == "already scheduled" || p.Status == "queued" {
 		return "already " + strings.TrimPrefix(p.Status, "already ")
@@ -112,28 +264,121 @@ func (r *Runner) articleRowSkipReason(env EnvName, a *ArticleRow) string {
 	return ""
 }
 
-// PlanSync computes a dry-run summary of what SyncWorkbook would create or write in prof for wb + opts.
-// It uses the same skip rules as SyncWorkbook so the prod confirmation modal reflects the exact work queued.
+func (r *Runner) estimateAccountCalls(env EnvName, a *AccountRow, overwriteProfiles bool) int {
+	// EnsureFirebaseUser (lookup + create/update = 2) + CreateProfile (1).
+	calls := 3
+	acc, ok := r.vault.GetAccount(env, a.AccountKey)
+	willFillProfile := !ok || acc.UID == "" || acc.ProfilePending || overwriteProfiles
+	if willFillProfile {
+		hasAvatar := strings.TrimSpace(a.AvatarFile) != ""
+		if hasAvatar {
+			calls += uploadCallsPerMediaFile
+		}
+		if a.Bio != "" || a.Location != "" || a.Website != "" || hasAvatar {
+			calls++ // UpdateProfile
+		}
+	}
+	return calls
+}
+
+func (r *Runner) estimateCommunityCalls(env EnvName, c *CommunityRow) int {
+	calls := 0
+	if c.CommunityID == "" && r.vault.GetCommunityID(env, c.CommunityKey) == "" {
+		calls++ // CreateCommunity
+	}
+	if strings.TrimSpace(c.AvatarFile) != "" {
+		calls += uploadCallsPerMediaFile + 1 // upload + UpdateCommunity
+	}
+	calls += countCommunityNonOwnerMembers(c) // JoinCommunity per member
+	calls += countCommunityNonOwnerMods(c)    // SetMemberRole per moderator
+	return calls
+}
+
+func (r *Runner) estimateListCalls(env EnvName, l *ListRow) int {
+	calls := 0
+	if l.ListID == "" && r.vault.GetListID(env, l.ListKey) == "" {
+		calls++ // CreateList
+	}
+	calls += len(sortedUniqueKeys(l.MemberKeys)) // AddListMember per member
+	return calls
+}
+
+func estimatePostCalls(p *PostRow) int {
+	if p.ScheduledAt != "" && p.Mode == "local_drip" {
+		return 0 // enqueued locally; no immediate API call during sync
+	}
+	calls := 1 // CreatePost or SchedulePost
+	if len(p.MediaIDs) == 0 {
+		calls += len(p.MediaFiles) * uploadCallsPerMediaFile
+	}
+	return calls
+}
+
+func estimateArticleCalls(a *ArticleRow) int {
+	if a.ScheduledAt != "" {
+		return 0 // enqueued locally; no immediate API call during sync
+	}
+	calls := 2 // SaveArticle + PublishArticle
+	if strings.TrimSpace(a.CoverMediaID) == "" && strings.TrimSpace(a.CoverFile) != "" {
+		calls += uploadCallsPerMediaFile
+	}
+	return calls
+}
+
+func estimateInteractionCalls(in *InteractionRow) int {
+	if in.DelayMins > 0 {
+		return 0 // enqueued locally; no immediate API call during sync
+	}
+	return 1
+}
+
+// PlanSync computes a dry-run summary of what SyncWorkbook would sync in prof for wb + opts.
+// It uses the same skip rules as SyncWorkbook (ignoring unchanged accounts/communities/lists and already-synced rows)
+// and estimates the total backend/Firebase API calls the capped run will make.
 func (r *Runner) PlanSync(prof EnvProfile, wb *Workbook, opts SyncOptions) SyncPlan {
-	maxWrites := opts.MaxWrites
-	if maxWrites <= 0 {
-		maxWrites = DefaultMaxWrites
+	maxRows := opts.MaxRows
+	if maxRows <= 0 {
+		maxRows = DefaultMaxRows
 	}
 	var c SyncPlanCounts
+	remainingCap := maxRows
+	estimatedCalls := 0
+	accountRow := func(calls int) {
+		if remainingCap > 0 {
+			estimatedCalls += calls
+			remainingCap--
+		}
+	}
+
 	if opts.Accounts {
 		for i := range wb.Accounts {
-			if !wb.Accounts[i].Enabled {
+			if reason, _ := r.accountRowSkipReason(prof.Name, &wb.Accounts[i], opts.OverwriteProfiles); reason != "" {
 				c.Skipped++
 				continue
 			}
 			c.Accounts++
+			accountRow(r.estimateAccountCalls(prof.Name, &wb.Accounts[i], opts.OverwriteProfiles))
 		}
 	}
 	if opts.Communities {
-		c.Communities = len(wb.Communities)
+		for i := range wb.Communities {
+			if reason, _ := r.communityRowSkipReason(prof.Name, &wb.Communities[i]); reason != "" {
+				c.Skipped++
+				continue
+			}
+			c.Communities++
+			accountRow(r.estimateCommunityCalls(prof.Name, &wb.Communities[i]))
+		}
 	}
 	if opts.Lists {
-		c.Lists = len(wb.Lists)
+		for i := range wb.Lists {
+			if reason, _ := r.listRowSkipReason(prof.Name, &wb.Lists[i]); reason != "" {
+				c.Skipped++
+				continue
+			}
+			c.Lists++
+			accountRow(r.estimateListCalls(prof.Name, &wb.Lists[i]))
+		}
 	}
 	if opts.Posts {
 		for i := range wb.Posts {
@@ -142,6 +387,7 @@ func (r *Runner) PlanSync(prof EnvProfile, wb *Workbook, opts SyncOptions) SyncP
 				continue
 			}
 			c.Posts++
+			accountRow(estimatePostCalls(&wb.Posts[i]))
 		}
 	}
 	if opts.Articles {
@@ -151,6 +397,7 @@ func (r *Runner) PlanSync(prof EnvProfile, wb *Workbook, opts SyncOptions) SyncP
 				continue
 			}
 			c.Articles++
+			accountRow(estimateArticleCalls(&wb.Articles[i]))
 		}
 	}
 	if opts.Interactions {
@@ -160,23 +407,25 @@ func (r *Runner) PlanSync(prof EnvProfile, wb *Workbook, opts SyncOptions) SyncP
 				continue
 			}
 			c.Interactions++
+			accountRow(estimateInteractionCalls(&wb.Interactions[i]))
 		}
 	}
-	c.TotalWrites = c.Accounts + c.Communities + c.Lists + c.Posts + c.Articles + c.Interactions
-	planned := c.TotalWrites
+	c.TotalRows = c.Accounts + c.Communities + c.Lists + c.Posts + c.Articles + c.Interactions
+	planned := c.TotalRows
 	willHitCap := false
-	if planned > maxWrites {
-		planned = maxWrites
+	if planned > maxRows {
+		planned = maxRows
 		willHitCap = true
 	}
 	return SyncPlan{
-		Env:              prof.Name,
-		ProjectID:        prof.ProjectID,
-		Counts:           c,
-		MaxWrites:        maxWrites,
-		DefaultMaxWrites: DefaultMaxWrites,
-		WillHitCap:       willHitCap,
-		PlannedWrites:    planned,
+		Env:               prof.Name,
+		ProjectID:         prof.ProjectID,
+		Counts:            c,
+		MaxRows:           maxRows,
+		DefaultMaxRows:    DefaultMaxRows,
+		WillHitCap:        willHitCap,
+		PlannedRows:       planned,
+		EstimatedAPICalls: estimatedCalls,
 	}
 }
 
@@ -200,16 +449,16 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 		_, _, mediaRoot = r.vault.Profiles()
 	}
 
-	maxWrites := opts.MaxWrites
-	if maxWrites <= 0 {
-		maxWrites = DefaultMaxWrites
+	maxRows := opts.MaxRows
+	if maxRows <= 0 {
+		maxRows = DefaultMaxRows
 	}
-	writes := 0
+	rows := 0
 	hitCap := func(sheet, key string) bool {
-		if opts.DryRun || writes < maxWrites {
+		if opts.DryRun || rows < maxRows {
 			return false
 		}
-		logEvt(sheet, key, "info", fmt.Sprintf("reached per-run write cap (%d writes); stopping cleanly — re-run or raise the cap to continue remaining rows", maxWrites))
+		logEvt(sheet, key, "info", fmt.Sprintf("reached per-run row cap (%d rows); stopping cleanly — re-run or raise the cap to continue remaining rows", maxRows))
 		return true
 	}
 
@@ -217,9 +466,17 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	if opts.Accounts {
 		for i := range wb.Accounts {
 			a := &wb.Accounts[i]
-			if !a.Enabled {
-				a.Status = "skipped"
-				logEvt(sheetAccounts, a.AccountKey, "skipped", "disabled in sheet")
+			if reason, existingUID := r.accountRowSkipReason(prof.Name, a, opts.OverwriteProfiles); reason != "" {
+				if !opts.DryRun {
+					if !a.Enabled {
+						a.Status = "skipped"
+					} else {
+						a.UID = existingUID
+						a.Status = "active"
+						a.LastError = ""
+					}
+				}
+				logEvt(sheetAccounts, a.AccountKey, "skipped", reason)
 				continue
 			}
 			if opts.DryRun {
@@ -232,7 +489,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			if hitCap(sheetAccounts, a.AccountKey) {
 				return
 			}
-			writes++
+			rows++
 			if kept, err := r.syncAccount(ctx, prof, a, mediaRoot, opts.OverwriteProfiles); err != nil {
 				a.Status = "error"
 				a.LastError = err.Error()
@@ -254,6 +511,15 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	if opts.Communities {
 		for i := range wb.Communities {
 			c := &wb.Communities[i]
+			if reason, existingID := r.communityRowSkipReason(prof.Name, c); reason != "" {
+				if !opts.DryRun {
+					c.CommunityID = existingID
+					c.Status = "active"
+					c.LastError = ""
+				}
+				logEvt(sheetCommunities, c.CommunityKey, "skipped", reason)
+				continue
+			}
 			if opts.DryRun {
 				logEvt(sheetCommunities, c.CommunityKey, "info", fmt.Sprintf("would sync community %q (owner=%s)", c.Name, c.OwnerKey))
 				continue
@@ -264,7 +530,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			if hitCap(sheetCommunities, c.CommunityKey) {
 				return
 			}
-			writes++
+			rows++
 			if err := r.syncCommunity(ctx, prof, c, mediaRoot); err != nil {
 				c.Status = "error"
 				c.LastError = err.Error()
@@ -282,6 +548,15 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	if opts.Lists {
 		for i := range wb.Lists {
 			l := &wb.Lists[i]
+			if reason, existingID := r.listRowSkipReason(prof.Name, l); reason != "" {
+				if !opts.DryRun {
+					l.ListID = existingID
+					l.Status = "active"
+					l.LastError = ""
+				}
+				logEvt(sheetLists, l.ListKey, "skipped", reason)
+				continue
+			}
 			if opts.DryRun {
 				logEvt(sheetLists, l.ListKey, "info", fmt.Sprintf("would sync list %q (%d members)", l.Name, len(l.MemberKeys)))
 				continue
@@ -292,7 +567,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			if hitCap(sheetLists, l.ListKey) {
 				return
 			}
-			writes++
+			rows++
 			if err := r.syncList(ctx, prof, l); err != nil {
 				l.Status = "error"
 				l.LastError = err.Error()
@@ -346,7 +621,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			}
 			status, msg, err := r.syncPost(ctx, prof, p, mediaRoot)
 			if err != nil {
-				writes++
+				rows++
 				p.Status = "error"
 				p.LastError = err.Error()
 				logEvt(sheetPosts, p.RowID, "error", err.Error())
@@ -357,7 +632,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				if status == "already published" || status == "already scheduled" {
 					evtStatus = "skipped"
 				} else {
-					writes++
+					rows++
 				}
 				logEvt(sheetPosts, p.RowID, evtStatus, msg)
 			}
@@ -399,7 +674,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			}
 			status, msg, err := r.syncArticle(ctx, prof, a, mediaRoot)
 			if err != nil {
-				writes++
+				rows++
 				a.Status = "error"
 				a.LastError = err.Error()
 				logEvt(sheetArticles, a.RowID, "error", err.Error())
@@ -410,7 +685,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				if status == "already published" {
 					evtStatus = "skipped"
 				} else {
-					writes++
+					rows++
 				}
 				logEvt(sheetArticles, a.RowID, evtStatus, msg)
 			}
@@ -436,7 +711,7 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 			if hitCap(sheetInteractions, in.RowID) {
 				return
 			}
-			writes++
+			rows++
 			if in.DelayMins > 0 {
 				due := time.Now().UTC().Add(time.Duration(in.DelayMins) * time.Minute)
 				cp := *in
@@ -673,6 +948,7 @@ func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *Communit
 			Action:         communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_MAKE_MODERATOR,
 		}))
 	}
+	_ = r.vault.SetCommunitySyncHash(prof.Name, c.CommunityKey, communityRowHash(c))
 	return nil
 }
 
@@ -718,6 +994,7 @@ func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) erro
 			return fmt.Errorf("AddListMember %s -> %s: %w", mk, l.ListKey, err)
 		}
 	}
+	_ = r.vault.SetListSyncHash(prof.Name, l.ListKey, listRowHash(l))
 	return nil
 }
 

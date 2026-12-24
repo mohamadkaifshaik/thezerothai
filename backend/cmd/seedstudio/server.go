@@ -500,25 +500,25 @@ func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// resolveSyncMaxWrites enforces the default per-run write cap (50) and requires typing the new cap number
-// in MaxWritesConfirm whenever raising the cap above DefaultMaxWrites.
-func resolveSyncMaxWrites(opts SyncOptions) (int, error) {
-	if opts.MaxWrites < 0 {
-		return 0, fmt.Errorf("maxWrites must be positive")
+// resolveSyncMaxRows enforces the default per-run row cap (50) and requires typing the new cap number
+// in MaxRowsConfirm whenever raising the cap above DefaultMaxRows.
+func resolveSyncMaxRows(opts SyncOptions) (int, error) {
+	if opts.MaxRows < 0 {
+		return 0, fmt.Errorf("maxRows must be positive")
 	}
-	if opts.MaxWrites == 0 {
-		return DefaultMaxWrites, nil
+	if opts.MaxRows == 0 {
+		return DefaultMaxRows, nil
 	}
-	if opts.MaxWrites > DefaultMaxWrites {
-		want := strconv.Itoa(opts.MaxWrites)
-		if strings.TrimSpace(opts.MaxWritesConfirm) != want {
-			return 0, fmt.Errorf("raising the per-run write cap above %d requires typing %q to confirm", DefaultMaxWrites, want)
+	if opts.MaxRows > DefaultMaxRows {
+		want := strconv.Itoa(opts.MaxRows)
+		if strings.TrimSpace(opts.MaxRowsConfirm) != want {
+			return 0, fmt.Errorf("raising the per-run row cap above %d requires typing %q to confirm", DefaultMaxRows, want)
 		}
 	}
-	return opts.MaxWrites, nil
+	return opts.MaxRows, nil
 }
 
-func canonicalSyncOptsHash(opts SyncOptions, maxWrites int) string {
+func canonicalSyncOptsHash(opts SyncOptions, maxRows int) string {
 	raw := fmt.Sprintf("%t|%t|%t|%t|%t|%t|%t|%s|%d",
 		opts.Accounts,
 		opts.Communities,
@@ -528,7 +528,7 @@ func canonicalSyncOptsHash(opts SyncOptions, maxWrites int) string {
 		opts.Interactions,
 		opts.OverwriteProfiles,
 		strings.TrimSpace(opts.MediaRootDir),
-		maxWrites,
+		maxRows,
 	)
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
@@ -544,12 +544,12 @@ func (s *Server) handleExcelSyncPlan(w http.ResponseWriter, r *http.Request) {
 	if !s.requireWriteUnlockedFor(w, prof) {
 		return
 	}
-	maxWrites, err := resolveSyncMaxWrites(opts)
+	maxRows, err := resolveSyncMaxRows(opts)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	opts.MaxWrites = maxWrites
+	opts.MaxRows = maxRows
 
 	s.mu.RLock()
 	wb := s.lastWorkbook
@@ -577,7 +577,7 @@ func (s *Server) handleExcelSyncPlan(w http.ResponseWriter, r *http.Request) {
 		env:       prof.Name,
 		projectID: prof.ProjectID,
 		wb:        wb,
-		optsHash:  canonicalSyncOptsHash(opts, maxWrites),
+		optsHash:  canonicalSyncOptsHash(opts, maxRows),
 		expiresAt: time.Now().Add(prodPlanTTL),
 	}
 	s.mu.Unlock()
@@ -614,12 +614,12 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 	if !opts.DryRun && !s.requireWriteUnlockedFor(w, prof) {
 		return
 	}
-	maxWrites, err := resolveSyncMaxWrites(opts)
+	maxRows, err := resolveSyncMaxRows(opts)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	opts.MaxWrites = maxWrites
+	opts.MaxRows = maxRows
 
 	s.mu.RLock()
 	wb := s.lastWorkbook
@@ -645,7 +645,7 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !opts.DryRun && prof.Name == EnvProd {
-		optsHash := canonicalSyncOptsHash(opts, maxWrites)
+		optsHash := canonicalSyncOptsHash(opts, maxRows)
 		if err := s.verifyAndConsumeProdPlan(prof, wb, optsHash, opts.PlanToken); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
