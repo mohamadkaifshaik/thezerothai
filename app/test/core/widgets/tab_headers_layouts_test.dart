@@ -173,7 +173,11 @@ void main() {
     switch (tab) {
       case _Tab.messages:
         final rig = MessagingFlowRig(
-          server: tabletServer(now: DateTime.now().toUtc()),
+          // Days old, so every row reads a weekday whatever the hour of the
+          // run ("Yesterday" is twice as wide in the tests' font).
+          server: tabletServer(
+            now: DateTime.now().toUtc().subtract(const Duration(days: 3)),
+          ),
           // `read_receipts`: Message settings, the header's action on a
           // phone (New message is the floating button there).
           flags: {...kMessagesTabletFlags, 'read_receipts'},

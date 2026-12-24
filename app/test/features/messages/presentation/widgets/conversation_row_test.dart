@@ -14,7 +14,9 @@ import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
-  final now = kMsgBase.add(const Duration(minutes: 5));
+  // The moment of the message itself: five minutes later is already the next
+  // day in a run that starts just before midnight.
+  final now = kMsgBase;
   // The chat-list clock (WhatsApp style): today's messages show the time.
   final shortTime = formatInboxTime(kMsgBase, now);
   final spokenTime = formatInboxTimeSpoken(kMsgBase, now);

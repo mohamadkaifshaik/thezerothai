@@ -2,6 +2,7 @@ import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
+import 'package:dzeroth/features/notifications/domain/notification_lines.dart';
 import 'package:dzeroth/features/notifications/presentation/notification_subjects.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
@@ -386,7 +387,15 @@ void main() {
     // The time ends the sentence's line; the button sits under both.
     final sentence = tester.getRect(find.text('Alice followed you'));
     final button = tester.getRect(find.byType(FilledButton));
-    final time = tester.getRect(find.text('5m'));
+    final time = tester.getRect(
+      // "5m", or the weekday in a run that starts just after midnight.
+      find.text(
+        notificationTime(
+          kNotifBase.subtract(const Duration(minutes: 5)),
+          kNotifBase,
+        ),
+      ),
+    );
     expect(button.top, greaterThanOrEqualTo(sentence.bottom));
     expect(time.left, greaterThanOrEqualTo(sentence.right));
     expect(time.bottom, lessThanOrEqualTo(button.top));
