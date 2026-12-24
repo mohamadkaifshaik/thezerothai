@@ -229,6 +229,7 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.ensureVisible(find.text('Go back'));
     await tester.tap(find.text('Go back'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close'), findsOneWidget);
