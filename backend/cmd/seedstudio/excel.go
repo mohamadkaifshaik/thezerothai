@@ -27,7 +27,7 @@ const (
 var reHandle = regexp.MustCompile(`^[A-Za-z0-9_]{3,15}$`)
 
 // GenerateTemplateWorkbook builds a ready-to-edit .xlsx workbook pre-populated with
-// 20 diverse starter accounts, 5 niche communities, 2 curated lists, sample posts
+// 20 openly operated Dzeroth topic accounts, 5 niche communities, 2 curated lists, sample posts
 // (text, poll, community post, scheduled post), a sample long-form article, and sample interactions.
 func GenerateTemplateWorkbook() ([]byte, error) {
 	f := excelize.NewFile()
@@ -63,32 +63,32 @@ func GenerateTemplateWorkbook() ([]byte, error) {
 		_ = f.SetPanes(sheet, &excelize.Panes{Freeze: true, Split: false, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
 	}
 
-	// 1. Accounts (20 starter personas across diverse niches)
+	// 1. Accounts (20 openly operated topic accounts run by the Dzeroth team)
 	accountHeaders := []string{
 		"account_key", "email", "handle", "display_name", "bio", "location",
 		"website", "avatar_file", "niche", "enabled", "uid", "status", "last_error",
 	}
 	accountRows := [][]any{
-		{"acc01", "aarav.ai@seed.dzeroth.local", "aarav_ai", "Aarav Mehta", "Building LLM tools & writing crisp notes on AI engineering.", "Bengaluru", "https://dzeroth.com", "", "AI & Tech", "true", "", "", ""},
-		{"acc02", "maya.design@seed.dzeroth.local", "maya_ux", "Maya Krishnan", "Product designer obsessed with typography, micro-interactions, and calm UI.", "Mumbai", "", "", "Design", "true", "", "", ""},
-		{"acc03", "rohan.indie@seed.dzeroth.local", "rohan_ships", "Rohan Kulkarni", "Solo founder shipping small web & mobile apps every quarter.", "Pune", "", "", "Indie Dev", "true", "", "", ""},
-		{"acc04", "ananya.books@seed.dzeroth.local", "ananya_reads", "Ananya Rao", "Non-fiction, sci-fi, and weekend book club threads.", "Hyderabad", "", "", "Books", "true", "", "", ""},
-		{"acc05", "kabir.fit@seed.dzeroth.local", "kabir_runs", "Kabir Sharma", "5am runner, strength training, and practical nutrition.", "Delhi", "", "", "Fitness", "true", "", "", ""},
-		{"acc06", "zoya.cinema@seed.dzeroth.local", "zoya_frames", "Zoya Merchant", "World cinema, indie films, cinematography breakdowns.", "Mumbai", "", "", "Cinema", "true", "", "", ""},
-		{"acc07", "vikram.fin@seed.dzeroth.local", "vikram_macro", "Vikram Nair", "Personal finance, index investing, and startup unit economics.", "Kochi", "", "", "Finance", "true", "", "", ""},
-		{"acc08", "diya.photo@seed.dzeroth.local", "diya_lens", "Diya Sen", "Street photography & golden hour city walks.", "Kolkata", "", "", "Photography", "true", "", "", ""},
-		{"acc09", "arjun.sys@seed.dzeroth.local", "arjun_go", "Arjun Verma", "Distributed systems, Go, Postgres, and reliability war stories.", "Bengaluru", "", "", "Engineering", "true", "", "", ""},
-		{"acc10", "meera.food@seed.dzeroth.local", "meera_kitchen", "Meera Iyer", "Home cooking, filter coffee, and regional recipes.", "Chennai", "", "", "Food", "true", "", "", ""},
-		{"acc11", "dev.gaming@seed.dzeroth.local", "dev_plays", "Dev Patel", "Indie games, roguelikes, and game design deep dives.", "Ahmedabad", "", "", "Gaming", "true", "", "", ""},
-		{"acc12", "sana.travel@seed.dzeroth.local", "sana_roams", "Sana Khan", "Slow travel, mountain trails, and hidden cafes.", "Jaipur", "", "", "Travel", "true", "", "", ""},
-		{"acc13", "nikhil.sec@seed.dzeroth.local", "nikhil_sec", "Nikhil Joshi", "AppSec, privacy tools, and practical security hygiene.", "Bengaluru", "", "", "Security", "true", "", "", ""},
-		{"acc14", "tara.music@seed.dzeroth.local", "tara_vinyl", "Tara D'Souza", "Indie music discovery, synthwave, and live gigs.", "Goa", "", "", "Music", "true", "", "", ""},
-		{"acc15", "sid.cricket@seed.dzeroth.local", "sid_pitch", "Siddharth Bose", "Cricket tactics, match threads, and sports analytics.", "Kolkata", "", "", "Sports", "true", "", "", ""},
-		{"acc16", "priya.sci@seed.dzeroth.local", "priya_cosmos", "Priya Menon", "Spaceflight, astronomy, and science explainers.", "Thiruvananthapuram", "", "", "Science", "true", "", "", ""},
-		{"acc17", "kunal.prod@seed.dzeroth.local", "kunal_pm", "Kunal Deshmukh", "Product strategy, user research, and growth loops.", "Mumbai", "", "", "Product", "true", "", "", ""},
-		{"acc18", "neha.art@seed.dzeroth.local", "neha_sketches", "Neha Gupta", "Digital illustration, sketchbook dailies, and color palettes.", "Chandigarh", "", "", "Art", "true", "", "", ""},
-		{"acc19", "omar.auto@seed.dzeroth.local", "omar_drives", "Omar Farooq", "EVs, motorcycles, and weekend highway rides.", "Hyderabad", "", "", "Mobility", "true", "", "", ""},
-		{"acc20", "ishita.write@seed.dzeroth.local", "ishita_essays", "Ishita Chatterjee", "Long-form essays on technology, culture, and internet communities.", "New Delhi", "", "", "Essays", "true", "", "", ""},
+		{"acc01", "ai.topic@seed.dzeroth.local", "topic_ai", "AI & Tech", "Run by the Dzeroth team. Practical notes on AI engineering, prompts, and shipping tools.", "", "https://dzeroth.com", "", "AI & Tech", "true", "", "", ""},
+		{"acc02", "design.topic@seed.dzeroth.local", "topic_design", "Design Craft", "Run by the Dzeroth team. Typography, UI systems, micro-interactions, and calm interfaces.", "", "", "", "Design", "true", "", "", ""},
+		{"acc03", "indie.topic@seed.dzeroth.local", "topic_indie", "Indie Builders", "Run by the Dzeroth team. Small web & mobile apps, shipping logs, and solo product lessons.", "", "", "", "Indie Dev", "true", "", "", ""},
+		{"acc04", "books.topic@seed.dzeroth.local", "topic_books", "Books & Reading", "Run by the Dzeroth team. Non-fiction, sci-fi picks, and weekend reading threads.", "", "", "", "Books", "true", "", "", ""},
+		{"acc05", "fitness.topic@seed.dzeroth.local", "topic_fitness", "Daily Fitness", "Run by the Dzeroth team. Running logs, strength training basics, and practical nutrition.", "", "", "", "Fitness", "true", "", "", ""},
+		{"acc06", "cinema.topic@seed.dzeroth.local", "topic_cinema", "Cinema Notes", "Run by the Dzeroth team. World cinema, indie films, and cinematography breakdowns.", "", "", "", "Cinema", "true", "", "", ""},
+		{"acc07", "finance.topic@seed.dzeroth.local", "topic_finance", "Finance & Macro", "Run by the Dzeroth team. Personal finance fundamentals, index investing, and unit economics.", "", "", "", "Finance", "true", "", "", ""},
+		{"acc08", "photo.topic@seed.dzeroth.local", "topic_photo", "Street & Photo", "Run by the Dzeroth team. Street photography, framing notes, and golden hour light.", "", "", "", "Photography", "true", "", "", ""},
+		{"acc09", "systems.topic@seed.dzeroth.local", "topic_systems", "Systems & Go", "Run by the Dzeroth team. Distributed systems, Go, databases, and reliability notes.", "", "", "", "Engineering", "true", "", "", ""},
+		{"acc10", "food.topic@seed.dzeroth.local", "topic_food", "Home Kitchen", "Run by the Dzeroth team. Home cooking, filter coffee, and regional recipe notes.", "", "", "", "Food", "true", "", "", ""},
+		{"acc11", "gaming.topic@seed.dzeroth.local", "topic_gaming", "Indie Gaming", "Run by the Dzeroth team. Indie games, roguelikes, and game design breakdowns.", "", "", "", "Gaming", "true", "", "", ""},
+		{"acc12", "travel.topic@seed.dzeroth.local", "topic_travel", "Slow Travel", "Run by the Dzeroth team. Slow travel guides, mountain trails, and neighborhood cafes.", "", "", "", "Travel", "true", "", "", ""},
+		{"acc13", "security.topic@seed.dzeroth.local", "topic_security", "AppSec & Privacy", "Run by the Dzeroth team. Practical application security, privacy tools, and hygiene.", "", "", "", "Security", "true", "", "", ""},
+		{"acc14", "music.topic@seed.dzeroth.local", "topic_music", "Music Discovery", "Run by the Dzeroth team. Indie music discovery, synthwave, and live sessions.", "", "", "", "Music", "true", "", "", ""},
+		{"acc15", "sports.topic@seed.dzeroth.local", "topic_sports", "Sports Tactics", "Run by the Dzeroth team. Cricket tactics, match threads, and sports analytics.", "", "", "", "Sports", "true", "", "", ""},
+		{"acc16", "science.topic@seed.dzeroth.local", "topic_science", "Science & Space", "Run by the Dzeroth team. Spaceflight, astronomy, and clear science explainers.", "", "", "", "Science", "true", "", "", ""},
+		{"acc17", "product.topic@seed.dzeroth.local", "topic_product", "Product Craft", "Run by the Dzeroth team. Product strategy, user research, and thoughtful roadmaps.", "", "", "", "Product", "true", "", "", ""},
+		{"acc18", "art.topic@seed.dzeroth.local", "topic_art", "Art & Sketch", "Run by the Dzeroth team. Digital illustration, sketchbook prompts, and color palettes.", "", "", "", "Art", "true", "", "", ""},
+		{"acc19", "mobility.topic@seed.dzeroth.local", "topic_mobility", "EVs & Mobility", "Run by the Dzeroth team. Electric vehicles, motorcycles, and road-trip routes.", "", "", "", "Mobility", "true", "", "", ""},
+		{"acc20", "essays.topic@seed.dzeroth.local", "topic_essays", "Longform Essays", "Run by the Dzeroth team. Long-form essays on technology, culture, and calm communities.", "", "", "", "Essays", "true", "", "", ""},
 	}
 	writeSheet(sheetAccounts, accountHeaders, accountRows)
 
