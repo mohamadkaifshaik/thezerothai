@@ -125,6 +125,8 @@ type LogEntry struct {
 	Action string
 	Target string
 	PostID string
+	// Reason is the actor's text (reason.go); it leaves with the account of either person.
+	Reason string
 }
 
 // Removal is one communities/{cid}.recentRemovals element (a hide, A3). Written from then on.
@@ -272,6 +274,8 @@ type UpdateInput struct {
 type View struct {
 	Community Community
 	Role      Role
+	// Activity is set by WithActivity only.
+	Activity Activity
 }
 
 // Person is one role holder on GetCommunity: the live profile row and the caller's relationship to it.
@@ -313,6 +317,9 @@ type Service interface {
 	// ListMyCommunities lists the communities uid is JOINED in, newest join first (not paged at Stage 0). Community documents that are
 	// not cached are read.
 	ListMyCommunities(ctx context.Context, uid, pageToken string) (MyCommunities, error)
+	// WithActivity fills Activity on views the caller was just answered with (activity.go). seen is the newest post they saw, by
+	// community. It never fails: a number that cannot be read stays 0.
+	WithActivity(ctx context.Context, uid string, views []View, seen map[string]string)
 	// ListCommunities is one directory page: ACTIVE communities in the order in.Sort names, the first page from the shared Directory
 	// entry (5 min), later pages from the Repo, with the caller's role per row (memberships cached 60 s).
 	ListCommunities(ctx context.Context, uid string, in DirectoryInput) (DirectoryPage, error)

@@ -750,6 +750,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		identitySvc: identitySvc, timelineServer: timelineServer, communitiesRepo: communitiesRepo, graphSvc: graphSvc,
 		snowflakeNode: snowflakeNode, featureFlags: featureFlags, lateCommunities: lateCommunities, postsSvc: postsSvc, sharedCaps: sharedCaps,
 		notifSlot: notifSlot, privateMembers: privateMembers,
+		activity: communityActivity{flags: featureFlags, posts: postsRepo, plans: beaconsRepo},
 		audiences: []namedAudience{
 			{"posts.AudienceOf (posts, engagement)", posts.AudienceOf(postsSvc)},
 			{"timeline.Server.Audience", timelineServer.Audience()},

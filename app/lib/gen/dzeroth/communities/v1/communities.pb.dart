@@ -174,6 +174,8 @@ class Community extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? pinnedPostIds,
     $fixnum.Int64? pendingRequestCount,
     CommunityPostApproval? postApproval,
+    $core.int? newPostCount,
+    $core.int? plansThisWeek,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -191,6 +193,8 @@ class Community extends $pb.GeneratedMessage {
     if (pendingRequestCount != null)
       result.pendingRequestCount = pendingRequestCount;
     if (postApproval != null) result.postApproval = postApproval;
+    if (newPostCount != null) result.newPostCount = newPostCount;
+    if (plansThisWeek != null) result.plansThisWeek = plansThisWeek;
     return result;
   }
 
@@ -228,6 +232,8 @@ class Community extends $pb.GeneratedMessage {
     ..aInt64(13, _omitFieldNames ? '' : 'pendingRequestCount')
     ..aE<CommunityPostApproval>(14, _omitFieldNames ? '' : 'postApproval',
         enumValues: CommunityPostApproval.values)
+    ..aI(15, _omitFieldNames ? '' : 'newPostCount')
+    ..aI(16, _omitFieldNames ? '' : 'plansThisWeek')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -386,6 +392,100 @@ class Community extends $pb.GeneratedMessage {
   $core.bool hasPostApproval() => $_has(13);
   @$pb.TagNumber(14)
   void clearPostApproval() => $_clearField(14);
+
+  /// Posts in the feed newer than the one the caller last saw there (CommunitySeen), at most 100; 0 without one.
+  /// ListMyCommunities with include_activity only. It may count a post the caller's feed leaves out (a blocked author's).
+  @$pb.TagNumber(15)
+  $core.int get newPostCount => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set newPostCount($core.int value) => $_setSignedInt32(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasNewPostCount() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearNewPostCount() => $_clearField(15);
+
+  /// Its plans that are still open or full and start within 7 days, at most 20; up to 5 min stale. With include_activity
+  /// only. 0 for a PRIVATE community the caller is not in, and when the caller does not have plans (FEATURE_BEACONS).
+  @$pb.TagNumber(16)
+  $core.int get plansThisWeek => $_getIZ(15);
+  @$pb.TagNumber(16)
+  set plansThisWeek($core.int value) => $_setSignedInt32(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasPlansThisWeek() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearPlansThisWeek() => $_clearField(16);
+}
+
+/// The newest post the caller has seen in a community's feed. The client keeps it; the server never stores it.
+class CommunitySeen extends $pb.GeneratedMessage {
+  factory CommunitySeen({
+    $core.String? communityId,
+    $core.String? postId,
+  }) {
+    final result = CommunitySeen._();
+    if (communityId != null) result.communityId = communityId;
+    if (postId != null) result.postId = postId;
+    return result;
+  }
+
+  CommunitySeen._();
+
+  factory CommunitySeen.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommunitySeen()..mergeFromBuffer(data, registry);
+  factory CommunitySeen.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommunitySeen()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommunitySeen',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: CommunitySeen.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'communityId')
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommunitySeen clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommunitySeen copyWith(void Function(CommunitySeen) updates) =>
+      super.copyWith((message) => updates(message as CommunitySeen))
+          as CommunitySeen;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommunitySeen() / CommunitySeen.new instead')
+  static CommunitySeen create() => CommunitySeen._();
+  static $pb.GeneratedMessage $_createMessage() => CommunitySeen._();
+  @$core.override
+  CommunitySeen createEmptyInstance() => CommunitySeen._();
+  @$core.pragma('dart2js:noInline')
+  static CommunitySeen getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommunitySeen>(
+          CommunitySeen.$_createMessage);
+  static CommunitySeen? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get communityId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set communityId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunityId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunityId() => $_clearField(1);
+
+  /// 19-digit post id.
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
 }
 
 /// One row of a community's member page.
@@ -477,6 +577,7 @@ class ModerationLogEntry extends $pb.GeneratedMessage {
     $2.AuthorSnapshot? target,
     $core.bool? targetDeleted,
     $core.String? postId,
+    $core.String? reason,
   }) {
     final result = ModerationLogEntry._();
     if (seq != null) result.seq = seq;
@@ -487,6 +588,7 @@ class ModerationLogEntry extends $pb.GeneratedMessage {
     if (target != null) result.target = target;
     if (targetDeleted != null) result.targetDeleted = targetDeleted;
     if (postId != null) result.postId = postId;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -516,6 +618,7 @@ class ModerationLogEntry extends $pb.GeneratedMessage {
         subBuilder: $2.AuthorSnapshot.$_createMessage)
     ..aOB(7, _omitFieldNames ? '' : 'targetDeleted')
     ..aOS(8, _omitFieldNames ? '' : 'postId')
+    ..aOS(9, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -627,6 +730,17 @@ class ModerationLogEntry extends $pb.GeneratedMessage {
   $core.bool hasPostId() => $_has(7);
   @$pb.TagNumber(8)
   void clearPostId() => $_clearField(8);
+
+  /// Why the actor did it, in their words (HIDE, BAN, REMOVE_MEMBER, DECLINE_REQUEST, DECLINE_POST); "" when none was given or
+  /// when the actor or the target has deleted their account. Nobody but the owner and moderators ever receives it.
+  @$pb.TagNumber(9)
+  $core.String get reason => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set reason($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasReason() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearReason() => $_clearField(9);
 }
 
 class CreateCommunityRequest extends $pb.GeneratedMessage {
@@ -1214,12 +1328,14 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
     $core.String? pageToken,
     CommunityDirectorySort? sort,
     CommunityCategory? category,
+    $core.bool? includeActivity,
   }) {
     final result = ListCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
     if (sort != null) result.sort = sort;
     if (category != null) result.category = category;
+    if (includeActivity != null) result.includeActivity = includeActivity;
     return result;
   }
 
@@ -1243,6 +1359,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
         enumValues: CommunityDirectorySort.values)
     ..aE<CommunityCategory>(4, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
+    ..aOB(5, _omitFieldNames ? '' : 'includeActivity')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1309,6 +1426,16 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(3);
   @$pb.TagNumber(4)
   void clearCategory() => $_clearField(4);
+
+  /// Fills Community.plans_this_week.
+  @$pb.TagNumber(5)
+  $core.bool get includeActivity => $_getBF(4);
+  @$pb.TagNumber(5)
+  set includeActivity($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIncludeActivity() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIncludeActivity() => $_clearField(5);
 }
 
 class ListCommunitiesResponse extends $pb.GeneratedMessage {
@@ -1383,10 +1510,14 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
   factory ListMyCommunitiesRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    $core.bool? includeActivity,
+    $core.Iterable<CommunitySeen>? seen,
   }) {
     final result = ListMyCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (includeActivity != null) result.includeActivity = includeActivity;
+    if (seen != null) result.seen.addAll(seen);
     return result;
   }
 
@@ -1406,6 +1537,9 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListMyCommunitiesRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aOB(3, _omitFieldNames ? '' : 'includeActivity')
+    ..pPM<CommunitySeen>(4, _omitFieldNames ? '' : 'seen',
+        subBuilder: CommunitySeen.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1452,6 +1586,21 @@ class ListMyCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// Fills Community.new_post_count (for the communities in seen) and Community.plans_this_week. Neither ever fails the call:
+  /// a number that cannot be read is 0.
+  @$pb.TagNumber(3)
+  $core.bool get includeActivity => $_getBF(2);
+  @$pb.TagNumber(3)
+  set includeActivity($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIncludeActivity() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIncludeActivity() => $_clearField(3);
+
+  /// At most one per community; an entry with a malformed id or a community the caller is not in is ignored.
+  @$pb.TagNumber(4)
+  $pb.PbList<CommunitySeen> get seen => $_getList(3);
 }
 
 class ListMyCommunitiesResponse extends $pb.GeneratedMessage {
@@ -2150,11 +2299,13 @@ class HideCommunityPostRequest extends $pb.GeneratedMessage {
     $core.String? idempotencyKey,
     $core.String? communityId,
     $core.String? postId,
+    $core.String? reason,
   }) {
     final result = HideCommunityPostRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (communityId != null) result.communityId = communityId;
     if (postId != null) result.postId = postId;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -2175,6 +2326,7 @@ class HideCommunityPostRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
     ..aOS(2, _omitFieldNames ? '' : 'communityId')
     ..aOS(3, _omitFieldNames ? '' : 'postId')
+    ..aOS(4, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2229,6 +2381,16 @@ class HideCommunityPostRequest extends $pb.GeneratedMessage {
   $core.bool hasPostId() => $_has(2);
   @$pb.TagNumber(3)
   void clearPostId() => $_clearField(3);
+
+  /// Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  @$pb.TagNumber(4)
+  $core.String get reason => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set reason($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReason() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReason() => $_clearField(4);
 }
 
 class HideCommunityPostResponse extends $pb.GeneratedMessage {
@@ -2420,12 +2582,14 @@ class SetMemberRoleRequest extends $pb.GeneratedMessage {
     $core.String? communityId,
     $core.String? userId,
     MemberRoleAction? action,
+    $core.String? reason,
   }) {
     final result = SetMemberRoleRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (communityId != null) result.communityId = communityId;
     if (userId != null) result.userId = userId;
     if (action != null) result.action = action;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -2448,6 +2612,7 @@ class SetMemberRoleRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'userId')
     ..aE<MemberRoleAction>(4, _omitFieldNames ? '' : 'action',
         enumValues: MemberRoleAction.values)
+    ..aOS(5, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2509,6 +2674,17 @@ class SetMemberRoleRequest extends $pb.GeneratedMessage {
   $core.bool hasAction() => $_has(3);
   @$pb.TagNumber(4)
   void clearAction() => $_clearField(4);
+
+  /// Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  /// BAN, REMOVE_MEMBER and DECLINE_REQUEST only; any other action with a reason => VALIDATION "reason".
+  @$pb.TagNumber(5)
+  $core.String get reason => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set reason($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasReason() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearReason() => $_clearField(5);
 }
 
 class SetMemberRoleResponse extends $pb.GeneratedMessage {
@@ -2841,11 +3017,17 @@ class HiddenCommunityPost extends $pb.GeneratedMessage {
     $core.String? postId,
     $core.bool? isReply,
     $0.Timestamp? hiddenAt,
+    $2.AuthorSnapshot? hiddenBy,
+    $core.bool? hiddenByDeleted,
+    $core.String? reason,
   }) {
     final result = HiddenCommunityPost._();
     if (postId != null) result.postId = postId;
     if (isReply != null) result.isReply = isReply;
     if (hiddenAt != null) result.hiddenAt = hiddenAt;
+    if (hiddenBy != null) result.hiddenBy = hiddenBy;
+    if (hiddenByDeleted != null) result.hiddenByDeleted = hiddenByDeleted;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -2867,6 +3049,10 @@ class HiddenCommunityPost extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'isReply')
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'hiddenAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$2.AuthorSnapshot>(4, _omitFieldNames ? '' : 'hiddenBy',
+        subBuilder: $2.AuthorSnapshot.$_createMessage)
+    ..aOB(5, _omitFieldNames ? '' : 'hiddenByDeleted')
+    ..aOS(6, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2922,6 +3108,38 @@ class HiddenCommunityPost extends $pb.GeneratedMessage {
   void clearHiddenAt() => $_clearField(3);
   @$pb.TagNumber(3)
   $0.Timestamp ensureHiddenAt() => $_ensure(2);
+
+  /// Who hid it, a live row as in ModerationLogEntry.actor. Unset when hidden_by_deleted, and when the hide is older than the
+  /// moderation log.
+  @$pb.TagNumber(4)
+  $2.AuthorSnapshot get hiddenBy => $_getN(3);
+  @$pb.TagNumber(4)
+  set hiddenBy($2.AuthorSnapshot value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasHiddenBy() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearHiddenBy() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $2.AuthorSnapshot ensureHiddenBy() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $core.bool get hiddenByDeleted => $_getBF(4);
+  @$pb.TagNumber(5)
+  set hiddenByDeleted($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasHiddenByDeleted() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearHiddenByDeleted() => $_clearField(5);
+
+  /// ModerationLogEntry.reason of that hide.
+  @$pb.TagNumber(6)
+  $core.String get reason => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set reason($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReason() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReason() => $_clearField(6);
 }
 
 class ListHiddenCommunityPostsResponse extends $pb.GeneratedMessage {
@@ -3298,12 +3516,14 @@ class DecideCommunityPostRequest extends $pb.GeneratedMessage {
     $core.String? communityId,
     $core.String? postId,
     $core.bool? approve,
+    $core.String? reason,
   }) {
     final result = DecideCommunityPostRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (communityId != null) result.communityId = communityId;
     if (postId != null) result.postId = postId;
     if (approve != null) result.approve = approve;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -3325,6 +3545,7 @@ class DecideCommunityPostRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'communityId')
     ..aOS(3, _omitFieldNames ? '' : 'postId')
     ..aOB(4, _omitFieldNames ? '' : 'approve')
+    ..aOS(5, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3391,6 +3612,17 @@ class DecideCommunityPostRequest extends $pb.GeneratedMessage {
   $core.bool hasApprove() => $_has(3);
   @$pb.TagNumber(4)
   void clearApprove() => $_clearField(4);
+
+  /// Why, for the owner and moderators only (ModerationLogEntry.reason): 0-160 code points on one line, "" for none.
+  /// Declining only; approving with a reason => VALIDATION "reason".
+  @$pb.TagNumber(5)
+  $core.String get reason => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set reason($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasReason() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearReason() => $_clearField(5);
 }
 
 class DecideCommunityPostResponse extends $pb.GeneratedMessage {

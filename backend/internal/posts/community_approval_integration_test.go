@@ -142,8 +142,12 @@ func TestPostApproval_HoldListApproveDecline(t *testing.T) {
 	if d := approvalDoc(t, client, held.ID); d.CommunityID != approvalCID || d.PendingCommunityID != "" || d.CommunityDeclined {
 		t.Fatalf("approved = community %q pending %q declined %v", d.CommunityID, d.PendingCommunityID, d.CommunityDeclined)
 	}
-	if err := svc.DecideCommunityPost(ctx, "uid-owner", communities.DecideInput{Key: key(8), CommunityID: approvalCID, PostID: second.ID}); err != nil {
+	if err := svc.DecideCommunityPost(ctx, "uid-owner", communities.DecideInput{Key: key(8), CommunityID: approvalCID, PostID: second.ID, Reason: "An advert"}); err != nil {
 		t.Fatal(err)
+	}
+	log, err := svc.ListModerationLog(ctx, "uid-owner", communities.LogInput{CommunityID: approvalCID})
+	if err != nil || log.Items[0].Entry.Action != communities.ActionDeclinePost || log.Items[0].Entry.Reason != "An advert" {
+		t.Fatalf("log = %+v, %v", log.Items, err)
 	}
 	if d := approvalDoc(t, client, second.ID); d.CommunityID != "" || d.PendingCommunityID != "" || !d.CommunityDeclined {
 		t.Fatalf("declined = community %q pending %q declined %v", d.CommunityID, d.PendingCommunityID, d.CommunityDeclined)
@@ -162,6 +166,16 @@ func TestPostApproval_HoldListApproveDecline(t *testing.T) {
 	feed, _ = in.svc.ByCommunity(ctx, approvalCID, Window{}, 10)
 	if len(feed) != 2 {
 		t.Fatalf("feed after approval = %d posts, want 2", len(feed))
+	}
+	// What is new since a post counts the feed's posts above it: not that one, not the declined one, and no more than asked for.
+	repo := NewFirestoreRepo(client)
+	for _, tt := range []struct {
+		after       string
+		limit, want int
+	}{{zeroPostID, 100, 2}, {feed[1].ID, 100, 1}, {feed[0].ID, 100, 0}, {zeroPostID, 1, 1}} {
+		if n, err := repo.CountCommunityPostsAfter(ctx, approvalCID, tt.after, tt.limit); err != nil || n != tt.want {
+			t.Errorf("new since %s, at most %d = %d, %v; want %d", tt.after, tt.limit, n, err, tt.want)
+		}
 	}
 	logPage, err := svc.ListModerationLog(ctx, "uid-owner", communities.LogInput{CommunityID: approvalCID})
 	if err != nil || len(logPage.Items) != 2 || logPage.Items[0].Entry.Action != communities.ActionDeclinePost ||

@@ -58,10 +58,10 @@ func TestMemberships_UnionIsSortedAndDeduplicated(t *testing.T) {
 
 func TestScrub(t *testing.T) {
 	log := []LogEntry{
-		{Seq: 1, Actor: "u", Action: ActionHide, PostID: "p1"},
-		{Seq: 2, Actor: "m", Action: ActionBan, Target: "u"},
+		{Seq: 1, Actor: "u", Action: ActionHide, PostID: "p1", Reason: "mine"},
+		{Seq: 2, Actor: "m", Action: ActionBan, Target: "u", Reason: "about me"},
 		{Seq: 3, Actor: "u", Action: ActionUnban, Target: "u"},
-		{Seq: 4, Actor: "m", Action: ActionEdit},
+		{Seq: 4, Actor: "m", Action: ActionHide, PostID: "p2", Reason: "about someone else"},
 	}
 	got, n := scrub(log, "u")
 	if n != 3 {
@@ -71,7 +71,7 @@ func TestScrub(t *testing.T) {
 		{Seq: 1, Actor: DeletedMarker, Action: ActionHide, PostID: "p1"},
 		{Seq: 2, Actor: "m", Action: ActionBan, Target: DeletedMarker},
 		{Seq: 3, Actor: DeletedMarker, Action: ActionUnban, Target: DeletedMarker},
-		{Seq: 4, Actor: "m", Action: ActionEdit},
+		{Seq: 4, Actor: "m", Action: ActionHide, PostID: "p2", Reason: "about someone else"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("scrub = %+v, want %+v", got, want)
@@ -238,7 +238,7 @@ func TestExport_ShapeRedactionAndNoOtherUID(t *testing.T) {
 				Rules: []Rule{{Title: "Be kind", Text: "always"}}, ModeratorIDs: []string{"other-mod"},
 				Modlog: []LogEntry{{Seq: 1, At: at, Actor: "me", Action: ActionEdit}, {Seq: 2, At: at, Actor: "other-mod", Action: ActionBan, Target: "banned-person"}}}},
 			"c2": {Exists: true, MemberState: MemberJoined, MemberAt: at, Community: Community{ID: "c2", Name: "Moderated", OwnerID: "boss", ModeratorIDs: []string{"me"},
-				Modlog: []LogEntry{{Seq: 1, At: at, Actor: "me", Action: ActionBan, Target: "someone"}, {Seq: 2, At: at, Actor: "me", Action: ActionHide, PostID: "p9"}}}},
+				Modlog: []LogEntry{{Seq: 1, At: at, Actor: "me", Action: ActionBan, Target: "someone"}, {Seq: 2, At: at, Actor: "me", Action: ActionHide, PostID: "p9", Reason: "someone was rude"}}}},
 			"c3": {Exists: true, MemberState: MemberJoined, MemberAt: at, Community: Community{ID: "c3", Name: "Plain", OwnerID: "boss"}},
 			"c4": {Exists: true, MemberState: MemberBanned, MemberAt: at, Community: Community{ID: "c4", Name: "Banned from", OwnerID: "boss"}},
 			"c5": {Exists: true, Community: Community{ID: "c5", Name: "Suspended", OwnerID: "boss", Status: StatusSuspended}},

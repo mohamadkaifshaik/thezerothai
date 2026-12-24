@@ -39,6 +39,7 @@ type communitiesDeps struct {
 	postsSvc        posts.Service
 	sharedCaps      ratelimit.SharedCounter
 	notifSlot       *emitterSlot
+	activity        communities.ActivitySource
 	// audiences are every posts.Audience that decides rows for a viewer (posts' own, which engagement shares, the timelines'
 	// and search's). Each gets the private-community rule from the posting gate; a nil one refuses startup.
 	audiences []namedAudience
@@ -144,7 +145,7 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 			Private: cfg.Communities.PrivateEnabled,
 		},
 		// FEATURE_COMMUNITY_MEMBER_SEARCH and the candidate reader of SearchCommunityMembers.
-		Flags: featureFlags, Handles: handlePrefixes, Events: events,
+		Flags: featureFlags, Handles: handlePrefixes, Events: events, Activity: d.activity,
 		Limits: communities.Limits{
 			MaxOwned: cfg.Communities.MaxOwned, MaxJoined: cfg.Communities.MaxJoined, MaxRules: cfg.Communities.MaxRules,
 			ModlogMax: cfg.Communities.ModlogMax, MaxModerators: cfg.Communities.MaxModerators, RecentRemovalsMax: cfg.Communities.RecentRemovalsMax, CacheEntries: cfg.Communities.CacheEntries, MembersCacheEntries: cfg.Communities.MembersCacheEntries,

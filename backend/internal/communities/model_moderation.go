@@ -54,9 +54,18 @@ type HiddenInput struct {
 	PageToken   string
 }
 
+// HiddenItem is one hidden post with who hid it and why, from the newest HIDE entry of the log that names it: HiddenBy is nil and
+// ByDeleted false when the log no longer holds one.
+type HiddenItem struct {
+	HiddenRow
+	HiddenBy  *identity.Profile
+	ByDeleted bool
+	Reason    string
+}
+
 // HiddenPostsPage is one page of ListHiddenCommunityPosts. Items never hold a Moderated or Other row.
 type HiddenPostsPage struct {
-	Items         []HiddenRow
+	Items         []HiddenItem
 	NextPageToken string
 }
 
@@ -72,6 +81,8 @@ type PostActionInput struct {
 	Key         string
 	CommunityID string
 	PostID      string
+	// Reason is for HideCommunityPost only.
+	Reason string
 }
 
 // RoleAction is what SetMemberRole does to its target.
@@ -156,6 +167,7 @@ type RoleInput struct {
 	CommunityID string
 	UserID      string
 	Action      RoleAction
+	Reason      string
 }
 
 // RoleResult is what SetMemberRole answers: the target's role after the call and the community as the caller sees it.
@@ -203,6 +215,7 @@ var (
 type ModeratePostParams struct {
 	UID, ID, PostID, IdemKey, RequestHash string
 	Restore                               bool
+	Reason                                string
 	RemovalsMax, ModlogMax                int
 }
 
@@ -237,6 +250,7 @@ func authorizeRole(c Community, uid string, a RoleAction) error {
 type SetRoleParams struct {
 	UID, ID, Target, IdemKey, RequestHash string
 	Action                                RoleAction
+	Reason                                string
 	ModlogMax, MaxModerators              int
 	// MaxJoined is the target's joined cap, checked by APPROVE_REQUEST (ErrJoinedLimit).
 	MaxJoined int

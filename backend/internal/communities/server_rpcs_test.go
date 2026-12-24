@@ -51,6 +51,14 @@ type fakeService struct {
 	hidden   HiddenPostsPage
 	pending  PendingPostsPage
 	decides  []DecideInput
+	seen     []map[string]string // WithActivity calls
+}
+
+func (s *fakeService) WithActivity(_ context.Context, _ string, views []View, seen map[string]string) {
+	s.seen = append(s.seen, seen)
+	for i := range views {
+		views[i].Activity = Activity{NewPosts: 6, PlansThisWeek: 2}
+	}
 }
 
 func (s *fakeService) JoinCommunity(_ context.Context, uid string, in MembershipInput) (View, error) {
@@ -438,9 +446,9 @@ func TestServer_CreateAndUpdateCategory(t *testing.T) {
 
 func TestServer_ListHiddenCommunityPostsMapsRows(t *testing.T) {
 	at := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
-	svc := &fakeService{hidden: HiddenPostsPage{Items: []HiddenRow{
-		{PostID: "0000000000000000901", HiddenAt: at},
-		{PostID: "0000000000000000902", Reply: true},
+	svc := &fakeService{hidden: HiddenPostsPage{Items: []HiddenItem{
+		{HiddenRow: HiddenRow{PostID: "0000000000000000901", HiddenAt: at}, HiddenBy: &identity.Profile{UserID: "m1"}, Reason: "Off topic"},
+		{HiddenRow: HiddenRow{PostID: "0000000000000000902", Reply: true}, ByDeleted: true},
 	}, NextPageToken: "tok"}}
 	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
 	resp, err := s.ListHiddenCommunityPosts(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListHiddenCommunityPostsRequest{
@@ -451,6 +459,7 @@ func TestServer_ListHiddenCommunityPostsMapsRows(t *testing.T) {
 	}
 	got := resp.Msg.GetPosts()
 	if len(got) != 2 || got[0].GetPostId() != "0000000000000000901" || !got[0].GetHiddenAt().AsTime().Equal(at) || got[0].GetIsReply() ||
+		got[0].GetHiddenBy().GetUserId() != "m1" || got[0].GetReason() != "Off topic" || got[1].GetHiddenBy() != nil || !got[1].GetHiddenByDeleted() ||
 		!got[1].GetIsReply() || got[1].GetHiddenAt() != nil || resp.Msg.GetNextPageToken() != "tok" {
 		t.Errorf("response = %v", resp.Msg)
 	}
