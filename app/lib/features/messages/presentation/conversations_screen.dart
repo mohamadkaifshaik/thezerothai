@@ -65,10 +65,14 @@ import 'thread/page_keys.dart';
 import 'widgets/chat_row_actions.dart';
 import 'widgets/conversation_row.dart';
 import 'widgets/message_search_panel.dart';
+import 'widgets/request_banner.dart';
+import 'widgets/request_row.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
 import 'widgets/inbox_controls.dart';
+import '../../graph/presentation/bloc/common_ground_cubit.dart';
+import '../../graph/presentation/widgets/shared_with_line.dart';
 import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
@@ -159,6 +163,7 @@ class ConversationsScreen extends StatelessWidget {
           onOpenConversation: onOpenConversation,
           onNewMessage: newMessage,
           canCompose: access == MessagingAccess.full,
+          answersOnRows: true,
         );
         // The app's hoisted folders: the same
         // cubit for this route, the band B list pane and the split page, so
@@ -225,6 +230,7 @@ class ConversationsList extends StatefulWidget {
     required this.onOpenConversation,
     required this.onNewMessage,
     required this.canCompose,
+    this.answersOnRows = false,
     this.selectedId,
     this.onOpenRequests,
     this.onOpenArchive,
@@ -240,6 +246,10 @@ class ConversationsList extends StatefulWidget {
 
   /// False in read-only mode: no New message action.
   final bool canCompose;
+
+  /// Accept and Delete on the rows of the Requests folder, where no request
+  /// opens beside the list.
+  final bool answersOnRows;
 
   /// The conversation open beside the list (band B), highlighted.
   final String? selectedId;
@@ -281,7 +291,11 @@ class _ConversationsViewState extends State<ConversationsList>
   /// A message push arrived while covered: one refresh follows on return.
   bool _pushWhileCovered = false;
 
+  /// What you share with the senders of requests.
+  CommonGroundCubit? _common;
+
   bool get _isInbox => widget.folder == Folder.FOLDER_INBOX;
+  bool get _isRequests => widget.folder == Folder.FOLDER_REQUESTS;
   bool get _isArchive => widget.folder == Folder.FOLDER_ARCHIVED;
 
   @override
@@ -289,6 +303,7 @@ class _ConversationsViewState extends State<ConversationsList>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onScroll);
+    if (_isRequests) _common = commonGroundOf(context);
   }
 
   @override
@@ -304,7 +319,7 @@ class _ConversationsViewState extends State<ConversationsList>
   /// Starts (or drops) the inbox's groups as the `groups` flag says. Called
   /// from build: the flag is read with `select`.
   void _syncGroups(BuildContext context) {
-    final on = widget.folder != Folder.FOLDER_REQUESTS && _groupsOn(context);
+    final on = !_isRequests && _groupsOn(context);
     if (on && _groups == null) {
       _groups = GroupListCubit(
         context.read<GroupChats>(),
@@ -366,6 +381,7 @@ class _ConversationsViewState extends State<ConversationsList>
     _peopleSearch.dispose();
     final groups = _groups;
     if (groups != null) unawaited(groups.close());
+    unawaited(_common?.close());
     _tickerMode?.removeListener(_onTickerMode);
     WidgetsBinding.instance.removeObserver(this);
     _controller
@@ -454,6 +470,38 @@ class _ConversationsViewState extends State<ConversationsList>
     if (error == null) return;
     messenger.hideCurrentSnackBar();
     messenger.showAppSnack(error);
+  }
+
+  Future<void> _accept(pb.Conversation request) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<ConversationsCubit>().answerRequest(
+      request.id,
+      accept: true,
+    );
+    messenger.hideCurrentSnackBar();
+    if (error != null) {
+      messenger.showAppSnack(messagingErrorMessage(error));
+      return;
+    }
+    final open = widget.onOpenConversation;
+    messenger.showAppSnack(
+      'Moved to your inbox',
+      persist: false,
+      action: open == null
+          ? null
+          : SnackBarAction(label: 'Open', onPressed: () => open(request.id)),
+    );
+  }
+
+  Future<void> _deleteRequest(pb.Conversation request) async {
+    final cubit = context.read<ConversationsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await confirmDeleteRequest(context)) return;
+    final error = await cubit.answerRequest(request.id, accept: false);
+    messenger.hideCurrentSnackBar();
+    messenger.showAppSnack(
+      error == null ? kRequestDeletedText : messagingErrorMessage(error),
+    );
   }
 
   void _back() {
@@ -793,7 +841,7 @@ class _ConversationsViewState extends State<ConversationsList>
         _isInbox && (_filter != InboxFilter.all || query.isNotEmpty);
     final groupsOn = _groups != null;
     final organized =
-        widget.folder != Folder.FOLDER_REQUESTS &&
+        !_isRequests &&
         _on(context, kFeatureInboxOrganize);
     // What is in the other list (the archive, or the inbox) is not here.
     bool here(pb.ChatSettings s) => !organized || s.archived == _isArchive;
@@ -891,7 +939,7 @@ class _ConversationsViewState extends State<ConversationsList>
     }
     // One list, one row widget: chats and groups merged by last activity
     // (pinned first); the pills and the search narrow it in place.
-    final items = widget.folder != Folder.FOLDER_REQUESTS
+    final items = !_isRequests
         ? mergeInbox(
             conversations: state.conversations,
             conversationsHaveMore: state.hasMore,
@@ -905,6 +953,9 @@ class _ConversationsViewState extends State<ConversationsList>
         : [for (final c in state.conversations) ConversationInboxItem(c)];
     _rows = items;
     final loadingMore = loadingMoreAny(state, groups);
+    unawaited(
+      _common?.look([for (final c in state.conversations) c.peer.userId]),
+    );
     final open = widget.onOpenConversation;
     final openGroup =
         widget.onOpenGroup ??
@@ -922,6 +973,26 @@ class _ConversationsViewState extends State<ConversationsList>
     String? nameOf(String userId) =>
         chats?.knownName(userId) ?? peerNames[userId];
     return [
+      if (_isRequests)
+        _inset(
+          inset,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                kRequestsUnseenText,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
       if (groupsOn &&
           groups.error != null &&
           !groups.loading &&
@@ -972,20 +1043,39 @@ class _ConversationsViewState extends State<ConversationsList>
             },
             itemBuilder: (context, index) {
               final item = items[index];
+              ConversationRow chatRow(
+                pb.Conversation conversation, {
+                ChatRowMenu? menu,
+                String? note,
+              }) => ConversationRow(
+                conversation: conversation,
+                now: _now,
+                phoneInbox: phoneInbox,
+                selected: conversation.id == widget.selectedId,
+                preview: showPreviews ? state.previews[conversation.id] : null,
+                knownEncrypted:
+                    showPreviews &&
+                    state.knownEncrypted.contains(conversation.id),
+                menu: menu,
+                lines: _isRequests ? 2 : 1,
+                note: note,
+                onTap: open == null ? null : () => open(conversation.id),
+              );
               Widget rowOf(ChatRowMenu? menu) => switch (item) {
-                ConversationInboxItem(:final conversation) => ConversationRow(
-                  conversation: conversation,
-                  now: _now,
-                  phoneInbox: phoneInbox,
-                  selected: conversation.id == widget.selectedId,
-                  preview: showPreviews
-                      ? state.previews[conversation.id]
-                      : null,
-                  knownEncrypted:
-                      showPreviews &&
-                      state.knownEncrypted.contains(conversation.id),
+                ConversationInboxItem(:final conversation) when _isRequests =>
+                  RequestRow(
+                    row: (note) => chatRow(conversation, note: note),
+                    commonGround: _common,
+                    onAccept: widget.answersOnRows && widget.canCompose
+                        ? () => _accept(conversation)
+                        : null,
+                    onDelete: widget.answersOnRows
+                        ? () => _deleteRequest(conversation)
+                        : null,
+                  ),
+                ConversationInboxItem(:final conversation) => chatRow(
+                  conversation,
                   menu: menu,
-                  onTap: open == null ? null : () => open(conversation.id),
                 ),
                 GroupInboxItem(:final group) => GroupInboxRow(
                   group: group,

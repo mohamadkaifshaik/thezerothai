@@ -35,6 +35,8 @@ const Map<String, String> _allowlist = {
       'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'looks/messages_look_test.dart':
+      'the rows show the whole date, years from any real day',
   'looks/notifications_look_test.dart':
       'the page is given its own clock, so days, ages and the times of the '
       'plans are fixed too',

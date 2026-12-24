@@ -198,3 +198,23 @@ func TestMarkRead_Receipt(t *testing.T) {
 		}
 	})
 }
+
+// The sender of a request does not learn that it was read until it is accepted; what was read then shows.
+func TestListMessages_PeerReadAtNotOfAnUnacceptedRequest(t *testing.T) {
+	for _, tt := range []struct {
+		state string
+		want  bool
+	}{{stateRequest, false}, {stateAccepted, true}} {
+		rg := newRig(t, func(r *rig) { r.reg = receiptsReg(flags.On); withReceiptSettings(true, true)(r) })
+		rg.putThread(1, func(c *ConvDoc) { c.State, c.RequestFrom, c.RequestTo = tt.state, alice, bob })
+		folder := dmInboxCollection
+		if tt.state == stateRequest {
+			folder = dmRequestsCollection
+		}
+		rg.putEntry(bob, folder, EntryDoc{ReadReceiptAt: rg.now})
+		resp := rg.listMsgs(t, alice, &messagingv1.ListMessagesRequest{ConversationId: aliceBobConv})
+		if got := resp.Conversation.GetPeerReadAt() != nil; got != tt.want {
+			t.Errorf("%s: peer_read_at set = %v, want %v", tt.state, got, tt.want)
+		}
+	}
+}

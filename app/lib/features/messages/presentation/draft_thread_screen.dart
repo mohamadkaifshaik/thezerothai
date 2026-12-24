@@ -13,6 +13,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../graph/presentation/widgets/shared_with_line.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
@@ -435,10 +436,8 @@ class _DraftNotEncryptedNote extends StatelessWidget {
   }
 }
 
-/// The empty draft (dzeroth-mobile DraftThread): "Say hello." over the line
-/// that sends the caller to the composer. The phone draws the glowing orbit
-/// above it; the tablet and desktop draw the person's avatar (their DraftThread
-/// designs).
+/// The empty draft: who the first message goes to, what you share with them
+/// and how it arrives. The words to begin with stand over the composer.
 class _FirstMessageHero extends StatelessWidget {
   const _FirstMessageHero({required this.peer});
 
@@ -447,120 +446,61 @@ class _FirstMessageHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final name = peer.displayName.isEmpty ? peer.handle : peer.displayName;
-    final accent = AppTextStyles.displayAccent(theme, size: phone ? 28 : 40);
+    final name = peer.displayName.isEmpty
+        ? '@${peer.handle}'
+        : peer.displayName;
+    final body = theme.textTheme.bodyLarge?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     // Centred while it fits; scrolls on a short window or at a large text
     // scale instead of overflowing.
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ExcludeSemantics(
-                  child: phone
-                      ? const _Orbit()
-                      : AppAvatar.sized(
-                          url: peer.avatarUrl,
-                          size: AppAvatarSize.lg,
-                          name: name,
-                        ),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppMessagesLayout.heroWidth,
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Semantics(
-                  header: true,
-                  child: Text.rich(
-                    textAlign: TextAlign.center,
-                    TextSpan(
-                      style: accent.copyWith(
-                        color: theme.colorScheme.onSurface,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    ExcludeSemantics(
+                      child: AppAvatar(
+                        url: peer.avatarUrl,
+                        radius: AppMessagesLayout.heroAvatar / 2,
+                        name: name,
                       ),
-                      children: [
-                        const TextSpan(text: 'Say '),
-                        TextSpan(text: 'hello', style: accent),
-                        const TextSpan(text: '.'),
-                      ],
                     ),
-                  ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Say hello to $name',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    SharedWithLine(
+                      userId: peer.userId,
+                      style: body,
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      'Unless you follow each other, your first message '
+                      'arrives as a request.',
+                      textAlign: TextAlign.center,
+                      style: body,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Write your first message below.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Two teal rings around a glowing dot.
-class _Orbit extends StatelessWidget {
-  const _Orbit();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget ring(double inset, double alpha, double width) => Positioned.fill(
-      left: inset,
-      top: inset,
-      right: inset,
-      bottom: inset,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: AppPalette.tealElectric.withValues(alpha: alpha),
-            width: width,
-          ),
-        ),
-      ),
-    );
-    return SizedBox.square(
-      dimension: AppMessagesLayout.heroOrbit,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          ring(0, AppMessagesLayout.heroRingOuterAlpha, 1),
-          ring(
-            AppMessagesLayout.heroOrbitInner,
-            AppMessagesLayout.heroRingInnerAlpha,
-            AppMessagesLayout.heroRingInnerWidth,
-          ),
-          Container(
-            width: AppMessagesLayout.heroDot,
-            height: AppMessagesLayout.heroDot,
-            decoration: BoxDecoration(
-              color: AppPalette.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: AppPalette.tealElectric.withValues(
-                    alpha: AppMessagesLayout.heroDotHaloAlpha,
-                  ),
-                  spreadRadius: AppMessagesLayout.heroDotHalo,
-                ),
-                BoxShadow(
-                  color: AppPalette.tealElectric.withValues(
-                    alpha: AppMessagesLayout.heroDotGlowAlpha,
-                  ),
-                  blurRadius: AppMessagesLayout.heroDotGlowBlur,
-                  spreadRadius: AppMessagesLayout.heroDotGlowSpread,
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

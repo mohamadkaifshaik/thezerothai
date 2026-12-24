@@ -1,6 +1,11 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/community_requests_screen.dart';
+import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -16,6 +21,11 @@ import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
+
+class _MockGraph extends Mock implements GraphRepository {}
+
+class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
+    implements OnboardingBloc {}
 
 final _now = DateTime.now();
 
@@ -44,7 +54,17 @@ void main() {
     );
   });
 
-  setUp(() => communities = _MockCommunities());
+  late _MockGraph graphRepository;
+  final onboarding = _MockOnboarding();
+  setUp(() {
+    when(() => onboarding.state)
+        .thenReturn(const OnboardingState(enabledFeatures: {'graph'}));
+    communities = _MockCommunities();
+    graphRepository = _MockGraph();
+    when(
+      () => graphRepository.commonGround(any(), hosting: any(named: 'hosting')),
+    ).thenAnswer((_) async => const []);
+  });
 
   void stubPage(List<pb.CommunityMember> rows, {Object? error}) {
     when(
@@ -77,9 +97,17 @@ void main() {
   Future<void> open(WidgetTester tester, {Size size = const Size(360, 800)}) =>
       pumpThemed(
         tester,
-        RepositoryProvider<CommunitiesRepository>.value(
-          value: communities,
-          child: CommunityRequestsScreen(communityId: '77', now: _now),
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<CommunitiesRepository>.value(
+              value: communities,
+            ),
+            RepositoryProvider<GraphRepository>.value(value: graphRepository),
+          ],
+          child: BlocProvider<OnboardingBloc>.value(
+            value: onboarding,
+            child: CommunityRequestsScreen(communityId: '77', now: _now),
+          ),
         ),
         size: size,
         useScaffold: false,
@@ -103,6 +131,27 @@ void main() {
         pageToken: '',
       ),
     ).called(1);
+    expectNoOverflow(tester);
+  });
+
+  testWidgets('a person says what you share', (tester) async {
+    stubPage([_request('u1', 'asha'), _request('u2', 'ben')]);
+    when(
+      () => graphRepository.commonGround(['u1', 'u2'], hosting: false),
+    ).thenAnswer(
+      (_) async => [
+        graph.CommonGround(
+          userId: 'u2',
+          community: graph.CommonCommunity(
+            communityId: '1',
+            name: 'Quiet Readers',
+          ),
+        ),
+      ],
+    );
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('In Quiet Readers with you'), findsOneWidget);
     expectNoOverflow(tester);
   });
 

@@ -43,6 +43,7 @@ import '../../../support/fixtures/messaging_fixtures.dart';
 import '../../../support/rigs/messaging_shell_rig.dart';
 import '../../../support/fixtures/thread_test_support.dart';
 import '../../../support/helpers/ui_tooltip_finder.dart';
+import '../../../support/fakes/mock_graph.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -55,7 +56,7 @@ class _MockMessagingRepository extends Mock implements MessagingRepository {
   final MessageOutbox outbox = MessageOutbox();
 }
 
-class _MockGraphRepository extends Mock implements GraphRepository {}
+class _MockGraphRepository extends MockGraph {}
 
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
