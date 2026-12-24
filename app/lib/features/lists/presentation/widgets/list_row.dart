@@ -2,83 +2,83 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
-import '../../domain/lists_feature_flag.dart';
+import '../../../../shared/widgets/primitives/display/app_scene.dart';
 
 /// "1 member" / "N members" (plain digits, no compact form: a list holds at
 /// most 150).
 String listMemberCountLabel(int count) =>
     count == 1 ? '1 member' : '$count members';
 
-/// How a [ListRow] is drawn.
-enum ListRowStyle {
-  /// The Add-to-Lists sheet's row: the default tile, a bold name with a muted
-  /// "· N members" and a lock icon when private.
-  sheet,
+/// Whose lists stand around a [ListRow]: what its last line leaves unsaid.
+enum ListRowAmong {
+  /// Your own: "12 people, public".
+  yours,
 
-  /// The phone mocks' page row: a navy 52 dp tile, the bold name over a muted
-  /// "Owner · N members" line, a 20 dp gutter.
-  phone,
+  /// One person's: "18 people, 240 followers".
+  theirs,
 
-  /// The tablet and desktop mocks' page row (dz.css `.row`): a 16 dp gutter,
-  /// a navy tile only for a pinned List, a lock before "Private", a chevron
-  /// and a hairline under it.
-  wide;
-
-  bool get page => this != sheet;
+  /// Everyone's: "By Ananya Rao, 1.1K followers".
+  everyones,
 }
 
-/// "Owner · N members", or "Private · N members" for a private List (only the
-/// owner ever receives one). The owner's name falls back to the @handle and
-/// is left out when the answer carries none.
-///
-/// With [followers] (the `list_follows` flag) the follower count follows:
-/// "Owner · N members · N followers".
-String listRowSubtitle(pb.ListInfo list, {bool followers = false}) {
-  final members = followers
-      ? '${listMemberCountLabel(list.memberCount)} · '
-            '${listFollowerCountLabel(list.followerCount)}'
-      : listMemberCountLabel(list.memberCount);
+/// The last line of a [ListRow]. Followers are named only with [followers]
+/// (the `list_follows` flag); a private List says so with its lock.
+String listRowLine(
+  pb.ListInfo list,
+  ListRowAmong among, {
+  bool followers = false,
+}) {
+  final people = list.memberCount == 1
+      ? '1 person'
+      : '${list.memberCount} people';
+  final count = list.followerCount;
+  final following = count == 1
+      ? '1 follower'
+      : '${formatCompactCount(count)} followers';
   final name = list.owner.displayName.trim();
   final owner = name.isNotEmpty
-      ? name
-      : (list.owner.handle.isEmpty ? '' : '@${list.owner.handle}');
-  final who = list.isPrivate ? 'Private' : owner;
-  return who.isEmpty ? members : '$who · $members';
+      ? 'By $name'
+      : list.owner.handle.isEmpty
+      ? null
+      : 'By @${list.owner.handle}';
+  return switch (among) {
+    ListRowAmong.yours => [people, if (!list.isPrivate) 'public'],
+    ListRowAmong.theirs => [people, if (followers) following],
+    ListRowAmong.everyones => [?owner, followers ? following : people],
+  }.join(', ');
 }
 
-/// One List as a row: "Your Lists", a person's Lists and Manage pinned's "Add
-/// from your Lists" ([ListRowStyle.phone] / [ListRowStyle.wide], the page
-/// looks of the mocks), and the Add-to-Lists sheet ([ListRowStyle.sheet]).
-/// A custom row (no `ListTile`); the whole row is the tap target (>= 48dp).
-/// [onEdit] adds a trailing Edit button for the owner and [trailing] a
-/// widget of the page's own (the Pin button); with [checked] and
-/// [checkTrailing] the row is a checkbox row of the sheet. [pinned] marks a
-/// List that is a Home tab (the page styles only).
+/// One List as a row, the same on every page: a drawing that belongs to the
+/// List, its name (with a lock when private), what it is about and one line on
+/// who is in it. The whole row is the tap target.
+///
+/// [action] stands beside it (Follow), or under it once large text leaves no
+/// room. [onEdit] is the owner's Edit button. With [checked] and
+/// [checkTrailing] the row is a checkbox (the Add-to-Lists sheet).
 class ListRow extends StatelessWidget {
   const ListRow({
     super.key,
     required this.list,
+    required this.among,
+    this.followers = false,
     this.onTap,
+    this.action,
     this.onEdit,
-    this.trailing,
     this.checked,
     this.checkTrailing,
     this.enabled = true,
-    this.style = ListRowStyle.sheet,
-    this.pinned = false,
-    this.followers = false,
-    this.footer,
   });
 
   final pb.ListInfo list;
-  final VoidCallback? onTap;
-  final VoidCallback? onEdit;
+  final ListRowAmong among;
 
-  /// A widget after the row instead of the Edit button (the Pin button of
-  /// Manage pinned). Ignored when [onEdit] is given.
-  final Widget? trailing;
+  /// Names the followers; only with the `list_follows` flag.
+  final bool followers;
+  final VoidCallback? onTap;
+  final Widget? action;
+  final VoidCallback? onEdit;
 
   /// Non-null makes the row a checkbox (spoken as checked or not) instead of a
   /// button; [checkTrailing] is the box (or a spinner) at the end of the row.
@@ -88,262 +88,126 @@ class ListRow extends StatelessWidget {
   /// False while the row's action is in flight (spoken as disabled).
   final bool enabled;
 
-  final ListRowStyle style;
-  final bool pinned;
-
-  /// Adds the follower count to the page row's subtitle (and to what is
-  /// spoken); only with the `list_follows` flag.
-  final bool followers;
-
-  /// A widget under the row, lined up with the text (the Follow button at a
-  /// large text size, where it no longer fits beside it).
-  final Widget? footer;
+  /// The text size from which [action] moves under the text.
+  static const double _stackFrom = 1.3;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final members = listMemberCountLabel(list.memberCount);
-    final spoken = [
-      list.name,
-      members,
-      if (followers) listFollowerCountLabel(list.followerCount),
-      if (list.isPrivate) 'private',
-    ].join(', ');
-    final page = style.page;
-    final wide = style == ListRowStyle.wide;
-    final gutter = wide
-        ? AppListsLayout.wideGutter
-        : page
-        ? AppListsLayout.phoneGutter
-        : AppSpacing.md;
-    final row = Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            button: checked == null && onTap != null,
-            checked: checked,
-            enabled: enabled,
-            label: spoken,
-            excludeSemantics: true,
-            onTap: onTap,
-            child: InkWell(
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpacing.minTapTarget,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: gutter,
-                    vertical: !page
-                        ? AppSpacing.smd
-                        : wide
-                        ? AppListsLayout.wideRowPaddingV
-                        : AppListsLayout.phoneRowPaddingV,
-                  ),
-                  child: Row(
-                    children: [
-                      if (page)
-                        ListTileIcon(navy: !wide || pinned, gradient: !wide)
-                      else
-                        const AppTileIcon(icon: Icons.list_alt_outlined),
-                      SizedBox(
-                        width: wide
-                            ? AppListsLayout.wideRowGap
-                            : page
-                            ? AppListsLayout.phoneRowGap
-                            : AppSpacing.smd,
-                      ),
-                      Expanded(
-                        child: page
-                            ? _PageLabel(
-                                list: list,
-                                lock: wide,
-                                followers: followers,
-                              )
-                            : _SheetLabel(list: list, members: members),
-                      ),
-                      if (!page && list.isPrivate) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Icon(
-                          Icons.lock_outline,
-                          size: AppIconSize.md,
-                          color: muted,
-                        ),
-                      ],
-                      if (!wide && page && pinned) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Icon(
-                          Icons.push_pin,
-                          size: AppIconSize.md,
-                          color: context.appColors.accentText,
-                        ),
-                      ],
-                      if (wide && trailing == null) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Icon(Icons.chevron_right, color: muted),
-                      ],
-                      if (checkTrailing != null) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        checkTrailing!,
-                      ],
-                    ],
-                  ),
+    final about = list.description.trim();
+    final line = listRowLine(list, among, followers: followers);
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > _stackFrom;
+    final row = Semantics(
+      button: checked == null && onTap != null,
+      checked: checked,
+      enabled: enabled,
+      label: [
+        list.name,
+        if (list.isPrivate) 'private',
+        if (about.isNotEmpty) about,
+        line,
+      ].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppListsLayout.rowPaddingV,
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppListsLayout.tileRadius),
+                child: SizedBox.square(
+                  dimension: AppListsLayout.tileSize,
+                  child: AppScene(sceneOf(list.listId)),
                 ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.smd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: list.name,
+                        children: [
+                          if (list.isPrivate)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpacing.xs,
+                                ),
+                                child: Icon(
+                                  Icons.lock_outline,
+                                  size: AppIconSize.sm,
+                                  color: muted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: AppTextStyles.dzRowTitle(theme),
+                    ),
+                    if (about.isNotEmpty)
+                      Text(
+                        about,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    Text(
+                      line,
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (checkTrailing case final box?) ...[
+                const SizedBox(width: AppSpacing.sm),
+                box,
+              ],
+            ],
           ),
         ),
-        if (onEdit != null)
+      ),
+    );
+    final action = this.action;
+    if (action != null && stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.md + AppListsLayout.tileSize + AppSpacing.smd,
+              bottom: AppSpacing.sm,
+            ),
+            child: action,
+          ),
+        ],
+      );
+    }
+    if (action == null && onEdit == null) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        if (action != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+            child: action,
+          )
+        else
           AppIconButton(
             icon: Icons.edit_outlined,
             tooltip: 'Edit ${list.name}',
             onPressed: onEdit,
-          )
-        else
-          ?trailing,
-      ],
-    );
-    final footer = this.footer;
-    if (!wide && footer == null) return row;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        row,
-        if (footer != null)
-          Padding(
-            padding: EdgeInsetsDirectional.only(
-              start:
-                  gutter +
-                  AppListsLayout.tileSize +
-                  (wide
-                      ? AppListsLayout.wideRowGap
-                      : AppListsLayout.phoneRowGap),
-              end: gutter,
-              bottom: AppSpacing.sm,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: footer,
-            ),
           ),
-        if (wide) const Divider(height: 1),
       ],
-    );
-  }
-}
-
-/// The sheet's one line: a bold name with a muted "· N members".
-class _SheetLabel extends StatelessWidget {
-  const _SheetLabel({required this.list, required this.members});
-
-  final pb.ListInfo list;
-  final String members;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: list.name, style: theme.textTheme.titleMedium),
-          TextSpan(
-            text: ' · $members',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-}
-
-/// A page row's name over its muted subtitle; [lock] draws the wide mocks'
-/// lock before a private List's "Private".
-class _PageLabel extends StatelessWidget {
-  const _PageLabel({
-    required this.list,
-    required this.lock,
-    this.followers = false,
-  });
-
-  final pb.ListInfo list;
-  final bool lock;
-  final bool followers;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          list.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          // The wide mocks' row title is 15 (dz.css `.row b`); the phone's 17.
-          style: lock
-              ? theme.textTheme.titleSmall
-              : theme.textTheme.titleMedium,
-        ),
-        Row(
-          children: [
-            if (lock && list.isPrivate) ...[
-              Icon(Icons.lock_outline, size: AppIconSize.sm, color: muted),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Flexible(
-              child: Text(
-                listRowSubtitle(list, followers: followers),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// The 52 dp tile of a page row (the mocks' `.ico`): a rounded navy square
-/// with an electric-teal glyph (the diagonal navy wash when [gradient], flat
-/// navy otherwise), or a 12 % teal tint when not [navy]. Decorative.
-class ListTileIcon extends StatelessWidget {
-  const ListTileIcon({
-    super.key,
-    required this.navy,
-    this.gradient = false,
-    this.icon = Icons.list_alt_outlined,
-  });
-
-  final IconData icon;
-  final bool navy;
-  final bool gradient;
-
-  @override
-  Widget build(BuildContext context) {
-    final glyph = navy ? AppPalette.tealElectric : context.appColors.accentText;
-    return ExcludeSemantics(
-      child: Container(
-        width: AppListsLayout.tileSize,
-        height: AppListsLayout.tileSize,
-        decoration: BoxDecoration(
-          color: navy
-              ? (gradient ? null : AppPalette.navy)
-              : glyph.withValues(alpha: AppTileIcon.tintAlpha),
-          gradient: navy && gradient ? AppGradients.communityCover : null,
-          borderRadius: BorderRadius.circular(AppListsLayout.tileRadius),
-        ),
-        child: Icon(icon, size: AppIconSize.lg, color: glyph),
-      ),
     );
   }
 }

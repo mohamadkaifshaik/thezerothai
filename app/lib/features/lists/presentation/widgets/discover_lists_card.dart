@@ -106,17 +106,14 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
                   key: ValueKey(list.listId),
                   list: list,
                   onTap: () => context.push(AppRouter.listPath(list.listId)),
-                  trailing: canFollowList(list, viewer)
-                      ? Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: AppSpacing.md,
-                          ),
-                          child: ListFollowButton(
-                            listName: list.name,
-                            following: list.followedByViewer,
-                            busy: state.busyIds.contains(list.listId),
-                            onToggle: () => _toggle(list.listId),
-                          ),
+                  among: ListRowAmong.everyones,
+                  followers: true,
+                  action: canFollowList(list, viewer)
+                      ? ListFollowButton(
+                          listName: list.name,
+                          following: list.followedByViewer,
+                          busy: state.busyIds.contains(list.listId),
+                          onToggle: () => _toggle(list.listId),
                         )
                       : null,
                 ),

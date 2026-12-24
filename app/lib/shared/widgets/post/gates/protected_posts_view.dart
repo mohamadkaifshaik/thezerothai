@@ -13,6 +13,7 @@ class ProtectedPostsView extends StatelessWidget {
     this.handle,
     this.title = 'These posts are protected',
     this.message,
+    this.action,
   });
 
   final String? handle;
@@ -21,6 +22,9 @@ class ProtectedPostsView extends StatelessWidget {
   /// Replaces the default "Only approved followers can see @handle's posts.
   /// To request access, tap Follow."
   final String? message;
+
+  /// The way in (Follow), under the message.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +37,7 @@ class ProtectedPostsView extends StatelessWidget {
             message ??
             "Only approved followers can see ${handle == null ? "this account's" : "@$handle's"} "
                 'posts. To request access, tap Follow.',
+        action: action,
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
-import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import 'package:fixnum/fixnum.dart';
@@ -19,7 +19,7 @@ import '../../../../support/rigs/lists_tablet_rig.dart';
 // Lists, ListDetail, ListMembers, ManagePinned and UserLists from the
 // dzeroth-mobile, tablet and desktop mocks: one set of actions at every
 // width. The phone directory has an inline New List button and Home controls.
-// Tablet and desktop share flat rows, chevrons and a top bar.
+// A List's row is the same everywhere.
 
 const _screenshots = bool.fromEnvironment('LISTS_SCREENSHOTS');
 
@@ -178,14 +178,13 @@ void main() {
         // Pinned Friends leaves "Your Lists": each List shows once.
         expect(find.text('Friends'), findsOneWidget);
         expect(find.text('Books'), findsOneWidget);
-        expect(find.text('Alice A · 3 members'), findsOneWidget);
+        expect(find.text('3 people, public'), findsOneWidget);
         expect(
-          tester.getSize(find.byType(ListTileIcon).first),
-          const Size.square(52),
+          tester.getSize(find.byType(AppScene).first),
+          const Size.square(56),
         );
         expect(find.byTooltip('Back'), findsNothing);
         expect(inListsPage(find.text('@alice')), findsOneWidget);
-        expect(find.byIcon(Icons.chevron_right), findsNWidgets(2));
         expect(tester.takeException(), isNull);
       });
 
@@ -285,15 +284,11 @@ void main() {
 
       testWidgets('UserLists: the look and a row', (tester) async {
         final rig = await _open(tester, _Screen.userLists, size);
-        expect(inListsPage(find.text('Lists')), findsOneWidget);
-        expect(find.text('@olivia'), findsOneWidget);
+        expect(find.text("Olivia Owner's lists"), findsOneWidget);
+        expect(find.text('2 public lists'), findsOneWidget);
         expect(find.text('Chess'), findsOneWidget);
         expect(find.text('Runners'), findsOneWidget);
-        expect(find.text('Olivia Owner · 2 members'), findsNWidgets(2));
-        expect(
-          find.byIcon(Icons.chevron_right),
-          phone ? findsNothing : findsNWidgets(2),
-        );
+        expect(find.text('2 people'), findsNWidgets(2));
         await tester.tap(find.text('Chess'));
         await tester.pumpAndSettle();
         expect(rig.uri.path, AppRouter.listPath('79'));

@@ -27,13 +27,14 @@ import 'package:mocktail/mocktail.dart';
 
 import '../fakes/fake_search_repository.dart';
 import 'search_field_rig.dart' show FakeRecentSearchesStore;
+import '../fakes/mock_lists.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 class _MockGraph extends Mock implements GraphRepository {}
 
-class MockListsRepository extends Mock implements ListsRepository {}
+class MockListsRepository extends MockLists {}
 
 /// Flags of the search bundle with everything on.
 const kSearchBundleFlags = <String>{

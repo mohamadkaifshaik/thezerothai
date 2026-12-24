@@ -28,7 +28,6 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import 'widgets/profile_plans.dart';
 import '../../graph/presentation/widgets/similar_people_card.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import '../domain/profile_scene.dart';
 import '../../../shared/format/error_message_mapper.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../core/router/compose_gate.dart';
@@ -355,7 +354,7 @@ class _ProfileViewState extends State<_ProfileView> {
               surfaceTintColor: Colors.transparent,
               // The status-bar icons stand on the drawing while it shows.
               systemOverlayStyle: heroShown && value < 0.5
-                  ? sceneIsDark(profileScene(profile!.userId))
+                  ? sceneIsDark(sceneOf(profile!.userId))
                         ? SystemUiOverlayStyle.light
                         : SystemUiOverlayStyle.dark
                   : null,

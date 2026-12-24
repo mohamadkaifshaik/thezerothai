@@ -41,6 +41,16 @@ class SceneShape {
 /// The shapes of [kind], back to front.
 List<SceneShape> sceneShapes(AppSceneKind kind) => _scenes[kind]!;
 
+/// The drawing that belongs to [id], an account or a List: always the same one,
+/// so there is nothing to choose or upload.
+AppSceneKind sceneOf(String id) {
+  var hash = 0;
+  for (final unit in id.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  return AppSceneKind.values[hash % AppSceneKind.values.length];
+}
+
 /// Whether [kind]'s sky is dark: light status-bar icons belong over it.
 bool sceneIsDark(AppSceneKind kind) =>
     ThemeData.estimateBrightnessForColor(

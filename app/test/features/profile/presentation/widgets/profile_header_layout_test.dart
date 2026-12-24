@@ -5,7 +5,6 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/domain/graph_list_extra.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
-import 'package:dzeroth/features/profile/domain/profile_scene.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_scene.dart';
@@ -406,7 +405,7 @@ void main() {
             expect(band, Rect.fromLTWH(0, 0, width, cover));
             expect(
               tester.widget<AppScene>(find.byType(AppScene)).kind,
-              profileScene('u-alice'),
+              sceneOf('u-alice'),
             );
             final avatar = tester.getRect(find.byType(AppAvatar));
             expect(avatar.size, Size.square(photo));

@@ -11,7 +11,7 @@ import 'lists_state.dart';
 /// at most 20 lists, so one page of 50 holds them all; the token is still
 /// followed (a short page can carry one) up to [_maxPages] pages.
 class ListsCubit extends Cubit<ListsState> {
-  ListsCubit({required ListsRepository repository, this.ownerId = ''})
+  ListsCubit({required ListsRepository repository})
     : _repository = repository,
       super(const ListsState()) {
     try {
@@ -26,7 +26,7 @@ class ListsCubit extends Cubit<ListsState> {
     }
     try {
       _createdSub = _repository.createdLists?.listen((list) {
-        if (isClosed || ownerId.isNotEmpty) return;
+        if (isClosed) return;
         if (state.status == ListsStatus.ready) created(list);
       });
     } on Object {
@@ -43,10 +43,6 @@ class ListsCubit extends Cubit<ListsState> {
       _deletedSub = null;
     }
   }
-
-  /// Whose lists: empty = the caller's own; a user id = that user's public
-  /// lists (`/u/:id/lists`).
-  final String ownerId;
 
   static const _pageSize = 50;
   static const _maxPages = 3;
@@ -75,7 +71,6 @@ class ListsCubit extends Cubit<ListsState> {
       var token = '';
       for (var page = 0; page < _maxPages; page++) {
         final r = await _repository.listUserLists(
-          ownerId: ownerId,
           pageSize: _pageSize,
           pageToken: token,
         );

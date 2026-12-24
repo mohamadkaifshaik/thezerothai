@@ -8,8 +8,9 @@ import 'package:dzeroth/features/lists/presentation/lists_error_messages.dart';
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import '../../../../support/fakes/mock_lists.dart';
 
-class _MockLists extends Mock implements ListsRepository {}
+class _MockLists extends MockLists {}
 
 pb.ListInfo _l(String id, {int followers = 5, bool following = false}) =>
     pb.ListInfo(

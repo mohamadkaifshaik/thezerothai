@@ -15,6 +15,8 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../shared/widgets/primitives/layout/app_list_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import 'widgets/list_row_skeleton.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
@@ -172,7 +174,7 @@ class _ListsScreenState extends State<ListsScreen> {
                             createTooltip: createTooltip,
                             onCreate: canCreate ? _openEditor : null,
                             footer: followsOn
-                                ? _followSlivers(context, ListRowStyle.phone)
+                                ? _followSlivers(phone: true)
                                 : const [],
                           )
                         : _body(context, state, followsOn),
@@ -216,7 +218,6 @@ class _ListsScreenState extends State<ListsScreen> {
         );
       case ListsStatus.ready:
         final lists = state.lists;
-        final style = listsPageRowStyle(context);
         return StreamBuilder<List<HomeTabEntry>>(
           initialData: _tabs.tabs,
           stream: _tabs.changes,
@@ -230,8 +231,7 @@ class _ListsScreenState extends State<ListsScreen> {
             Widget row(pb.ListInfo list) => ListRow(
               key: ValueKey(list.listId),
               list: list,
-              style: style,
-              pinned: pinnedIds.contains(list.listId),
+              among: ListRowAmong.yours,
               onTap: () => context.push(AppRouter.listPath(list.listId)),
               onEdit: lists.any((l) => l.listId == list.listId)
                   ? () => _openEditor(list)
@@ -273,7 +273,7 @@ class _ListsScreenState extends State<ListsScreen> {
                         itemBuilder: (context, i) => row(rest[i]),
                       ),
                     ],
-                    if (followsOn) ..._followSlivers(context, style),
+                    if (followsOn) ..._followSlivers(),
                     const ShellBottomInsetSliver(),
                   ],
                 ),
@@ -285,12 +285,11 @@ class _ListsScreenState extends State<ListsScreen> {
   }
 
   /// "Discover lists" and "Lists you follow" (the `list_follows` flag is on).
-  List<Widget> _followSlivers(BuildContext context, ListRowStyle style) {
+  List<Widget> _followSlivers({bool phone = false}) {
     return [
-      if (style == ListRowStyle.wide)
+      if (!phone)
         SliverToBoxAdapter(
           child: _DiscoverEntry(
-            style: style,
             onTap: () => context.push(AppRouter.discoverListsPath),
           ),
         ),
@@ -314,7 +313,7 @@ class _ListsScreenState extends State<ListsScreen> {
                   return ListRow(
                     key: ValueKey('followed-${list.listId}'),
                     list: list,
-                    style: style,
+                    among: ListRowAmong.everyones,
                     followers: true,
                     onTap: () => _openList(list.listId),
                   );
@@ -380,75 +379,22 @@ class _EmptyLists extends StatelessWidget {
   );
 }
 
-/// The "Discover lists" row (the Lists page's entry to `/lists/discover`):
-/// the page row look of the width, a teal-tinted tile and a chevron.
+/// The Lists page's way to `/lists/discover`.
 class _DiscoverEntry extends StatelessWidget {
-  const _DiscoverEntry({required this.style, required this.onTap});
+  const _DiscoverEntry({required this.onTap});
 
-  final ListRowStyle style;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final wide = style == ListRowStyle.wide;
-    final gutter = wide
-        ? AppListsLayout.wideGutter
-        : AppListsLayout.phoneGutter;
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      label: 'Discover lists',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: gutter,
-              vertical: wide
-                  ? AppListsLayout.wideRowPaddingV
-                  : AppListsLayout.phoneRowPaddingV,
-            ),
-            child: Row(
-              children: [
-                const ListTileIcon(navy: false, icon: Icons.explore_outlined),
-                SizedBox(
-                  width: wide
-                      ? AppListsLayout.wideRowGap
-                      : AppListsLayout.phoneRowGap,
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Discover lists',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: wide
-                            ? theme.textTheme.titleSmall
-                            : theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        'Public Lists, most followed first',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppListRow(
+    title: 'Discover lists',
+    subtitle: 'Public Lists, most followed first',
+    semanticsLabel: 'Discover lists',
+    leading: const AppTileIcon(icon: Icons.explore_outlined),
+    trailing: Icon(
+      Icons.chevron_right,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+    onTap: onTap,
+  );
 }

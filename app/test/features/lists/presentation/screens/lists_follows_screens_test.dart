@@ -154,12 +154,12 @@ void main() {
             : find.text('Discover lists'),
         findsOneWidget,
       );
-      if (env.size.width < 600) {
-        await tester.scrollUntilVisible(find.textContaining('1 follower'), 160);
-      }
-      expect(find.text('Lists you follow'), findsOneWidget);
-      expect(find.textContaining('12 followers'), findsOneWidget);
-      expect(find.textContaining('1 follower'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Lists you follow'), 160);
+      await tester.scrollUntilVisible(
+        find.textContaining('12 followers'),
+        160,
+      );
+      await tester.scrollUntilVisible(find.textContaining('1 follower'), 160);
       expect(find.text('Show more'), findsNothing);
     },
     widths: _widths,
@@ -308,7 +308,21 @@ void main() {
       expect(find.text('Discover Lists'), findsOneWidget);
       expect(find.text('Follow'), findsOneWidget);
       expect(find.text('Following'), findsOneWidget);
-      expect(find.textContaining('12 followers'), findsNWidgets(3));
+      // Large text pushes the last row off the page.
+      expect(find.textContaining('12 followers'), findsAtLeastNWidgets(2));
+      final own = find.byKey(const ValueKey('3'));
+      await tester.scrollUntilVisible(
+        own,
+        160,
+        scrollable: find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        find.descendant(of: own, matching: find.textContaining('12 followers')),
+        findsOneWidget,
+      );
     },
     widths: _widths,
     textScales: _scales,

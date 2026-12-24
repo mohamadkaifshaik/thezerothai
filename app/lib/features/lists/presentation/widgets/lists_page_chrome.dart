@@ -3,16 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'list_row.dart';
 
 /// Whether the window is a phone (the dzeroth-mobile mocks); tablet and
 /// desktop share the dz.css mocks. Only presentation reads this.
 bool isListsPhone(BuildContext context) =>
     MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-
-/// The page row look for the window's width.
-ListRowStyle listsPageRowStyle(BuildContext context) =>
-    isListsPhone(context) ? ListRowStyle.phone : ListRowStyle.wide;
 
 /// A section's title over its rows ("Pinned", "Your Lists", "Add from your
 /// Lists"), with an optional text link at the end ("Manage"). Announced as a

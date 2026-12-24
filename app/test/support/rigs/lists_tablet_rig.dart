@@ -140,6 +140,12 @@ class FakeListsServer {
   /// True: the viewer owns [kRigListId] (Edit, Remove, "Manage members").
   bool viewerOwnsList = false;
 
+  /// The public Lists of [kRigOwnerId]; null for two plain ones.
+  List<pb.ListInfo>? theirs;
+
+  /// Non-null: asking for them fails with it.
+  Object? theirsError;
+
   /// The members of [kRigListId] ([kRigMembers] by default).
   List<(String, String, String)> members = List.of(kRigMembers);
 
@@ -192,8 +198,11 @@ class FakeListsServer {
         handle: 'olivia',
         displayName: 'Olivia Owner',
       );
+      if (theirsError case final error?) throw error;
       return pb.ListUserListsResponse(
-        lists: [_other('79', 'Chess', olivia), _other('80', 'Runners', olivia)],
+        lists:
+            theirs ??
+            [_other('79', 'Chess', olivia), _other('80', 'Runners', olivia)],
       );
     }
     if (input is pb.GetListRequest) {
@@ -259,6 +268,8 @@ class ListsTabletRig {
 
   /// Pumps the shell at [location], then pushes each of [push] in turn (as
   /// the app's rows and buttons do) and settles.
+  final graphRepository = _MockGraph();
+
   Future<void> pump(
     WidgetTester tester, {
     String location = AppRouter.listsPath,
@@ -269,6 +280,7 @@ class ListsTabletRig {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     TextDirection textDirection = TextDirection.ltr,
+    Set<String> extraFlags = const {},
   }) async {
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -278,6 +290,7 @@ class ListsTabletRig {
         status: OnboardingStatus.ready,
         enabledFeatures: {
           ...kListsTabletFlags,
+          ...extraFlags,
           if (server.joined.isNotEmpty) 'communities',
         },
         profile: identity.Profile(
@@ -301,7 +314,6 @@ class ListsTabletRig {
     addTearDown(trends.close);
     final suggestions = SuggestionsCubit(repository: suggestionsRepository);
     addTearDown(suggestions.close);
-    final graphRepository = _MockGraph();
     when(() => graphRepository.followRequestsUnavailable).thenReturn(false);
     registerFallbackValue(const FeedKey.home());
     when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());

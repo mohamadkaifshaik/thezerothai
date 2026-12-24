@@ -163,6 +163,7 @@ class AddToListsSheet extends StatelessWidget {
             return ListRow(
               key: ValueKey(list.listId),
               list: list,
+              among: ListRowAmong.yours,
               checked: checked,
               enabled: !busy,
               onTap: busy ? null : () => cubit.toggle(list.listId),
