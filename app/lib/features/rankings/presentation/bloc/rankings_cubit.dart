@@ -74,15 +74,9 @@ class RankingsCubit extends Cubit<RankingsState> {
 
   RankingsState _withData(LeaderboardData raw, {bool refreshing = false}) {
     final data = _visible(raw);
-    final keep = state.selectedCreatorId;
-    final stillThere =
-        keep != null && data.entries.any((e) => e.userId == keep);
     return state.copyWith(
       status: RankingsStatus.ready,
       data: data,
-      selectedCreatorId: stillThere
-          ? keep
-          : (data.entries.isNotEmpty ? data.entries.first.userId : null),
       clearError: true,
       refreshing: refreshing,
     );
@@ -254,10 +248,16 @@ class RankingsCubit extends Cubit<RankingsState> {
     );
   }
 
-  void selectCreator(String userId) {
-    if (state.selectedCreatorId == userId) return;
-    emit(state.copyWith(selectedCreatorId: userId));
-  }
+  /// Shows the board of a shared link.
+  Future<void> open(RankingsBoardLink link) => _switch(
+    state.copyWith(
+      scope: link.scope,
+      window: link.window,
+      category: link.category,
+      browseGeoCode: link.geoCode,
+      browseLabel: '',
+    ),
+  );
 
   Future<String?> optInRegion(String areaId) =>
       _regionWrite(() => _repository.setRankingRegion(areaId: areaId));

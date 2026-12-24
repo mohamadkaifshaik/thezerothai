@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart';
 enum RankingScope {
   city('City'),
   state('State'),
-  country('Country'),
-  global('Global');
+  country('India'),
+  global('World');
 
   const RankingScope(this.label);
   final String label;
@@ -37,6 +37,10 @@ class ScoreBreakdown {
     this.articlesPoints = 0,
     this.postsPoints = 0,
     this.totalPoints = 0,
+    this.plansCount = 0,
+    this.videosCount = 0,
+    this.articlesCount = 0,
+    this.postsCount = 0,
   });
 
   final int plansPoints;
@@ -45,21 +49,12 @@ class ScoreBreakdown {
   final int postsPoints;
   final int totalPoints;
 
-  Map<String, Object?> toJson() => {
-    'plans': plansPoints,
-    'videos': videosPoints,
-    'articles': articlesPoints,
-    'posts': postsPoints,
-    'total': totalPoints,
-  };
-
-  static ScoreBreakdown fromJson(Map<String, Object?> j) => ScoreBreakdown(
-    plansPoints: _int(j['plans']),
-    videosPoints: _int(j['videos']),
-    articlesPoints: _int(j['articles']),
-    postsPoints: _int(j['posts']),
-    totalPoints: _int(j['total']),
-  );
+  /// How many check-ins or responses earned the points of each part; 0 with
+  /// points while the server does not know them all.
+  final int plansCount;
+  final int videosCount;
+  final int articlesCount;
+  final int postsCount;
 }
 
 @immutable
@@ -75,24 +70,7 @@ class ActivePlanPreview {
   final String title;
   final String venue;
   final DateTime startAt;
-
-  Map<String, Object?> toJson() => {
-    'id': beaconId,
-    'title': title,
-    'venue': venue,
-    'start': startAt.millisecondsSinceEpoch,
-  };
-
-  static ActivePlanPreview fromJson(Map<String, Object?> j) =>
-      ActivePlanPreview(
-        beaconId: _str(j['id']),
-        title: _str(j['title']),
-        venue: _str(j['venue']),
-        startAt: _date(j['start']) ?? DateTime.fromMillisecondsSinceEpoch(0),
-      );
 }
-
-enum RankTrend { up, down, flat }
 
 @immutable
 class LeaderboardEntry {
@@ -103,12 +81,7 @@ class LeaderboardEntry {
     required this.handle,
     required this.displayName,
     required this.avatarUrl,
-    required this.verified,
-    required this.subscriptionVerified,
-    required this.primaryStrength,
     required this.totalPoints,
-    required this.breakdown,
-    this.activePlan,
   });
 
   final int rank;
@@ -117,17 +90,7 @@ class LeaderboardEntry {
   final String handle;
   final String displayName;
   final String avatarUrl;
-  final bool verified;
-  final bool subscriptionVerified;
-  final String primaryStrength;
   final int totalPoints;
-  final ScoreBreakdown breakdown;
-  final ActivePlanPreview? activePlan;
-
-  RankTrend get trend {
-    if (previousRank <= 0 || previousRank == rank) return RankTrend.flat;
-    return rank < previousRank ? RankTrend.up : RankTrend.down;
-  }
 
   /// Places moved since the last refresh: positive is up, negative is down,
   /// 0 for no change or a new entry (no previous rank).
@@ -143,12 +106,7 @@ class LeaderboardEntry {
     'handle': handle,
     'name': displayName,
     'avatar': avatarUrl,
-    'verified': verified,
-    'subVerified': subscriptionVerified,
-    'strength': primaryStrength,
     'points': totalPoints,
-    'breakdown': breakdown.toJson(),
-    if (activePlan != null) 'plan': activePlan!.toJson(),
   };
 
   static LeaderboardEntry fromJson(Map<String, Object?> j) => LeaderboardEntry(
@@ -158,14 +116,7 @@ class LeaderboardEntry {
     handle: _str(j['handle']),
     displayName: _str(j['name']),
     avatarUrl: _str(j['avatar']),
-    verified: j['verified'] == true,
-    subscriptionVerified: j['subVerified'] == true,
-    primaryStrength: _str(j['strength']),
     totalPoints: _int(j['points']),
-    breakdown: ScoreBreakdown.fromJson(_map(j['breakdown'])),
-    activePlan: j['plan'] is Map
-        ? ActivePlanPreview.fromJson(_map(j['plan']))
-        : null,
   );
 }
 
@@ -193,20 +144,23 @@ class ViewerRank {
     this.optedIn = false,
     this.rank = 0,
     this.totalPoints = 0,
-    this.pointsToTop10 = 0,
+    this.pointsToNext = 0,
+    this.nextRank = 0,
     this.geoCode = '',
     this.regionLabel = '',
     this.suggestedCityId = '',
     this.suggestedCityName = '',
     this.geoCooldownUntil,
     this.graceUntil,
-    this.breakdown = const ScoreBreakdown(),
   });
 
   final bool optedIn;
   final int rank;
   final int totalPoints;
-  final int pointsToTop10;
+
+  /// How many points reach [nextRank], the place above; both 0 at the top.
+  final int pointsToNext;
+  final int nextRank;
   final String geoCode;
   final String regionLabel;
   final String suggestedCityId;
@@ -217,7 +171,6 @@ class ViewerRank {
 
   /// End of the 24-hour window for one free city correction after a change.
   final DateTime? graceUntil;
-  final ScoreBreakdown breakdown;
 
   /// Whether a different city can be picked now.
   bool canChangeCity(DateTime now) =>
@@ -229,7 +182,8 @@ class ViewerRank {
     'optedIn': optedIn,
     'rank': rank,
     'points': totalPoints,
-    'toTop10': pointsToTop10,
+    'toNext': pointsToNext,
+    'next': nextRank,
     'geo': geoCode,
     'region': regionLabel,
     'sugId': suggestedCityId,
@@ -237,21 +191,20 @@ class ViewerRank {
     if (geoCooldownUntil != null)
       'cooldown': geoCooldownUntil!.millisecondsSinceEpoch,
     if (graceUntil != null) 'grace': graceUntil!.millisecondsSinceEpoch,
-    'breakdown': breakdown.toJson(),
   };
 
   static ViewerRank fromJson(Map<String, Object?> j) => ViewerRank(
     optedIn: j['optedIn'] == true,
     rank: _int(j['rank']),
     totalPoints: _int(j['points']),
-    pointsToTop10: _int(j['toTop10']),
+    pointsToNext: _int(j['toNext']),
+    nextRank: _int(j['next']),
     geoCode: _str(j['geo']),
     regionLabel: _str(j['region']),
     suggestedCityId: _str(j['sugId']),
     suggestedCityName: _str(j['sugName']),
     geoCooldownUntil: _date(j['cooldown']),
     graceUntil: _date(j['grace']),
-    breakdown: ScoreBreakdown.fromJson(_map(j['breakdown'])),
   );
 }
 
@@ -266,8 +219,6 @@ class LeaderboardData {
     required this.entries,
     required this.viewerRank,
     required this.updatedAt,
-    this.snapshotId = '',
-    this.scorePolicyVersion = 0,
     this.isStale = false,
     this.nextRefreshAt,
     this.scoredCreators = 0,
@@ -283,11 +234,10 @@ class LeaderboardData {
   final ViewerRank viewerRank;
   final DateTime updatedAt;
 
+  final bool isStale;
+
   /// When the server expects the next daily refresh to be visible. Before
   /// then a cached board is as fresh as the server's.
-  final String snapshotId;
-  final int scorePolicyVersion;
-  final bool isStale;
   final DateTime? nextRefreshAt;
 
   /// Creators of the region with points on this board, and how many it needs
@@ -377,3 +327,75 @@ T? _byName<T extends Enum>(List<T> values, Object? name) {
   }
   return null;
 }
+
+/// One person's place: in their city, what earned it, and the weeks before.
+@immutable
+class CreatorRank {
+  const CreatorRank({
+    required this.userId,
+    required this.handle,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.regionLabel,
+    required this.rank,
+    required this.breakdown,
+    this.activePlan,
+    this.weeks = const [],
+  });
+
+  final String userId;
+  final String handle;
+  final String displayName;
+  final String avatarUrl;
+
+  /// Their city; empty when they do not take part.
+  final String regionLabel;
+
+  /// 0 without a place yet.
+  final int rank;
+  final ScoreBreakdown breakdown;
+  final ActivePlanPreview? activePlan;
+
+  /// Oldest first; only for [RankingWindow.month].
+  final List<WeekPlace> weeks;
+}
+
+/// The place on the board of a week, as noted on [monday].
+typedef WeekPlace = ({DateTime monday, int rank});
+
+/// The board a shared link names (`AppRouter.rankingsBoardPath`).
+@immutable
+class RankingsBoardLink {
+  const RankingsBoardLink({
+    required this.scope,
+    required this.geoCode,
+    required this.window,
+    required this.category,
+  });
+
+  final RankingScope scope;
+  final String geoCode;
+  final RankingWindow window;
+  final RankingCategory category;
+
+  /// Null when a part is not one this app knows.
+  static RankingsBoardLink? parse(Map<String, String> path) {
+    final scope = _byName(RankingScope.values, path['scope']);
+    final window = _byName(RankingWindow.values, path['window']);
+    final category = _byName(RankingCategory.values, path['category']);
+    final geo = path['geo'] ?? '';
+    if (scope == null || window == null || category == null || geo.isEmpty) {
+      return null;
+    }
+    return RankingsBoardLink(
+      scope: scope,
+      geoCode: geo,
+      window: window,
+      category: category,
+    );
+  }
+}
+
+/// The period a link names; the week for anything else.
+RankingWindow rankingWindowOf(String? name) =>
+    _byName(RankingWindow.values, name) ?? RankingWindow.week;

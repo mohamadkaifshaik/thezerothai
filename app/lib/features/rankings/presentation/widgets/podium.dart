@@ -1,0 +1,148 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/format/view_count.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../domain/ranking_models.dart';
+import 'rank_row.dart' show rankSpoken;
+
+/// The first three of a board, the first in the middle and highest.
+class Podium extends StatelessWidget {
+  const Podium({super.key, required this.entries, required this.onTap});
+
+  /// Three or more, in the board's order.
+  final List<LeaderboardEntry> entries;
+  final void Function(LeaderboardEntry entry) onTap;
+
+  /// Large text needs whole rows.
+  static bool fits(BuildContext context, List<LeaderboardEntry> entries) =>
+      entries.length >= 3 && MediaQuery.textScalerOf(context).scale(1) <= 1.35;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    Widget step(int i, double face, double height) => Expanded(
+      child: _Step(
+        entry: entries[i],
+        tied: isTiedIn(entries, entries[i]),
+        first: i == 0,
+        face: face,
+        height: height,
+        onTap: () => onTap(entries[i]),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: phone ? 8 : 12,
+          children: [
+            step(1, phone ? 60 : 76, phone ? 60 : 70),
+            step(0, phone ? 72 : 92, phone ? 84 : 96),
+            step(2, phone ? 60 : 76, phone ? 48 : 54),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.entry,
+    required this.tied,
+    required this.first,
+    required this.face,
+    required this.height,
+    required this.onTap,
+  });
+
+  final LeaderboardEntry entry;
+  final bool tied;
+  final bool first;
+  final double face;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: rankSpoken(entry, tied: tied),
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.field),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppAvatar(
+              url: entry.avatarUrl,
+              name: entry.displayName,
+              radius: face / 2,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              entry.displayName,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 14,
+                height: 18 / 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              formatFullCount(entry.totalPoints),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                height: 18 / 13,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: height,
+              width: double.infinity,
+              alignment: Alignment.topCenter,
+              padding: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: first
+                    ? AppPalette.tealElectric
+                    : dark
+                    ? AppPalette.drawerTileTealDark
+                    : AppPalette.drawerTileTeal,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.field),
+                ),
+              ),
+              child: Text(
+                '${entry.rank}',
+                style: TextStyle(
+                  fontFamily: AppFonts.heading,
+                  fontSize: 24,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: first ? AppPalette.navy : context.appColors.accentText,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

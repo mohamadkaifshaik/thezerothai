@@ -20,30 +20,22 @@ LeaderboardData board({String geo = 'in.hyd', int scored = 4}) {
     scoredCreators: scored,
     minCreators: 3,
     entries: [
-      LeaderboardEntry(
+      const LeaderboardEntry(
         rank: 1,
         previousRank: 3,
         userId: 'u1',
         handle: 'a',
         displayName: 'A',
         avatarUrl: 'https://x/a.png',
-        verified: true,
-        subscriptionVerified: true,
-        primaryStrength: 'Video Creator',
         totalPoints: 120,
-        breakdown: const ScoreBreakdown(videosPoints: 100, totalPoints: 120),
-        activePlan: ActivePlanPreview(
-          beaconId: 'b1',
-          title: 'Run',
-          venue: 'Park',
-          startAt: now.add(const Duration(hours: 2)),
-        ),
       ),
     ],
     viewerRank: ViewerRank(
       optedIn: true,
       rank: 1,
       totalPoints: 120,
+      pointsToNext: 7,
+      nextRank: 2,
       geoCode: geo,
       regionLabel: 'Hyderabad',
       geoCooldownUntil: now.add(const Duration(days: 30)),
@@ -67,7 +59,8 @@ void main() {
     await store.write('u1', 'k', b);
     final got = (await store.read('u1', 'k'))!;
     expect(got.toJson(), b.toJson());
-    expect(got.entries.single.activePlan?.title, 'Run');
+    expect(got.viewerRank.pointsToNext, 7);
+    expect(got.viewerRank.nextRank, 2);
     expect(got.viewerRank.graceUntil, b.viewerRank.graceUntil);
     expect(got.nextRefreshAt, b.nextRefreshAt);
     expect(got.scoredCreators, 4);
