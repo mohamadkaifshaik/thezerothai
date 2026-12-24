@@ -115,9 +115,17 @@ class RpcArticlesRepository implements ArticlesRepository {
     );
     // List rows carry the server excerpt and no body: opening one reads the
     // full article through get().
+    final posts = {for (final view in response.posts) view.post.postId: view};
     return ArticlePage(
-      response.articles.map((a) => _from(a, withBody: false)).toList(),
+      [
+        for (final article in response.articles)
+          _from(article, withBody: false, view: posts[article.postId]),
+      ],
       nextPageToken: response.nextPageToken,
+      draftCount: response.hasDraftCount() ? response.draftCount : null,
+      publishedCount: response.hasPublishedCount()
+          ? response.publishedCount
+          : null,
     );
   }
 
@@ -262,7 +270,13 @@ class RpcArticlesRepository implements ArticlesRepository {
     return _read(response.article, response.post);
   }
 
-  ArticleRecord _from(pb.Article article, {bool withBody = true}) {
+  /// [view]: the root post of a published article in a list.
+  ArticleRecord _from(
+    pb.Article article, {
+    bool withBody = true,
+    PostView? view,
+  }) {
+    final post = view?.post;
     final body = withBody
         ? jsonDecode(article.bodyJson.isEmpty ? '[]' : article.bodyJson)
         : const <Object?>[];
@@ -280,7 +294,16 @@ class RpcArticlesRepository implements ArticlesRepository {
       ),
       updatedAt: article.updatedAt.toDateTime(),
       postId: article.postId,
-      coverUrl: article.coverUrl,
+      publishedAt: post != null && post.hasCreatedAt()
+          ? post.createdAt.toDateTime()
+          : null,
+      coverUrl: article.coverUrl.isNotEmpty
+          ? article.coverUrl
+          : post?.media.firstOrNull?.thumbUrl ?? post?.article.coverUrl ?? '',
+      viewCount: post != null && post.hasViewCount()
+          ? post.viewCount.toInt()
+          : null,
+      replyCount: post?.replyCount.toInt() ?? 0,
       publicationPending: article.publicationPending,
       publicationCaption: article.publicationCaption,
       publicationReplyPolicy: article.publicationReplyPolicy,

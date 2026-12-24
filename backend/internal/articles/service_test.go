@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -117,6 +118,21 @@ func (r *memoryRepo) list(_ context.Context, uid string, p bool, n int, after *l
 	return out, nil
 }
 
+func (r *memoryRepo) count(_ context.Context, uid string, p bool) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.countErr != nil {
+		return 0, r.countErr
+	}
+	n := 0
+	for _, a := range r.rows {
+		if a.AuthorID == uid && a.Published == p {
+			n++
+		}
+	}
+	return n, nil
+}
+
 type fakePosts struct {
 	posts.Service
 	created   map[string]*posts.Post
@@ -125,6 +141,7 @@ type fakePosts struct {
 	fail      error
 	loseReply bool
 	viewErr   error
+	batches   [][]string
 }
 
 // postNotFound mirrors the one NOT_FOUND posts.Service.GetForViewer returns for every visibility refusal.
@@ -174,6 +191,19 @@ func (p *fakePosts) GetForViewer(_ context.Context, _, id string) (*posts.Post, 
 		}
 	}
 	return nil, postNotFound()
+}
+func (p *fakePosts) GetMany(_ context.Context, ids []string) (map[string]*posts.Post, error) {
+	p.batches = append(p.batches, ids)
+	if p.viewErr != nil {
+		return nil, p.viewErr
+	}
+	out := map[string]*posts.Post{}
+	for _, v := range p.created {
+		if slices.Contains(ids, v.ID) {
+			out[v.ID] = v
+		}
+	}
+	return out, nil
 }
 func (p *fakePosts) Delete(context.Context, string, string, string) error {
 	p.hidden = true
@@ -478,6 +508,45 @@ func TestListArticlesCarriesExcerptsNotBodies(t *testing.T) {
 	full, err := s.GetArticle(ctx, connect.NewRequest(&av.GetArticleRequest{ArticleId: testID}))
 	if err != nil || full.Msg.Article.BodyJson != testBody || full.Msg.Article.Excerpt != "Hello world" {
 		t.Fatalf("get lost the body: %v", err)
+	}
+}
+
+// TestListArticlesNumbersAndPosts: a published page carries its root posts, read in one batch; the first page says how
+// many articles of each kind there are. Neither a failed count nor failed posts lose the list.
+func TestListArticlesNumbersAndPosts(t *testing.T) {
+	s, r, p, ctx := setup()
+	save(t, s, ctx)
+	r.rows["abcdefghijklmnop0002"] = &record{ID: "abcdefghijklmnop0002", AuthorID: "alice", Revision: 1, Title: "Draft"}
+	if _, err := s.PublishArticle(ctx, publication()); err != nil {
+		t.Fatal(err)
+	}
+	list := func(published bool, token string) *av.ListArticlesResponse {
+		t.Helper()
+		res, err := s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 1, Published: published, PageToken: token}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+	first := list(true, "")
+	if len(first.Articles) != 1 || len(first.Posts) != 1 || first.Posts[0].Post.PostId != first.Articles[0].PostId {
+		t.Fatalf("published page = %v", first)
+	}
+	if first.DraftCount == nil || *first.DraftCount != 1 || first.PublishedCount == nil || *first.PublishedCount != 1 {
+		t.Fatalf("counts = %v, %v", first.DraftCount, first.PublishedCount)
+	}
+	if len(p.batches) != 1 {
+		t.Fatalf("batches = %v, want one", p.batches)
+	}
+	if next := list(true, first.NextPageToken); next.DraftCount != nil || next.PublishedCount != nil {
+		t.Fatal("counts belong to the first page only")
+	}
+	if drafts := list(false, ""); len(drafts.Posts) != 0 || len(p.batches) != 1 {
+		t.Fatal("a page of drafts reads no posts")
+	}
+	p.viewErr, r.countErr = errors.New("down"), errors.New("down")
+	if again := list(true, ""); len(again.Articles) != 1 || len(again.Posts) != 0 || again.DraftCount != nil {
+		t.Fatalf("a failed extra must not lose the list: %v", again)
 	}
 }
 

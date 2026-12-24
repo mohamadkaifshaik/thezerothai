@@ -58,13 +58,14 @@ class ArticleImageBlock extends StatelessWidget {
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final px = constraints.maxWidth.isFinite &&
+                    final px =
+                        constraints.maxWidth.isFinite &&
                             constraints.maxWidth > 0
                         ? (constraints.maxWidth *
                                   MediaQuery.devicePixelRatioOf(context))
                               .round()
                         : null;
-                    return AppNetworkImage(thumb, decodeWidth: px,);
+                    return AppNetworkImage(thumb, decodeWidth: px);
                   },
                 ),
               ),
@@ -156,4 +157,3 @@ Future<void> showArticleImageViewer(
     AppImageViewer(url: url, semanticLabel: alt.isEmpty ? 'Image' : alt),
   );
 }
-

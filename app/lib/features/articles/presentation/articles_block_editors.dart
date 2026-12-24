@@ -26,8 +26,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                   maxHeight: 240,
                 ),
                 child: AspectRatio(
-                  aspectRatio:
-                      ref != null && ref.width > 0 && ref.height > 0
+                  aspectRatio: ref != null && ref.width > 0 && ref.height > 0
                       ? (ref.width / ref.height).clamp(0.75, 2.5)
                       : 16 / 9,
                   child: ClipRRect(
@@ -36,7 +35,8 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                       color: colors.surfaceContainerHigh,
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final px = constraints.maxWidth.isFinite &&
+                          final px =
+                              constraints.maxWidth.isFinite &&
                                   constraints.maxWidth > 0
                               ? (constraints.maxWidth *
                                         MediaQuery.devicePixelRatioOf(context))
@@ -50,7 +50,11 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                             );
                           }
                           if (thumbUrl.isNotEmpty) {
-                            return AppNetworkImage(thumbUrl, fit: BoxFit.contain, decodeWidth: px,);
+                            return AppNetworkImage(
+                              thumbUrl,
+                              fit: BoxFit.contain,
+                              decodeWidth: px,
+                            );
                           }
                           return const Center(
                             child: Icon(Icons.image_outlined),
@@ -125,98 +129,113 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
   /// [number]: the block's number in its numbered list (0 for other blocks).
   Widget _blockEditor(int index, {int number = 0}) {
     final block = _blocks[index];
-    final removeButton = AppIconButton(icon: Icons.close, tooltip: block.kind == ArticleBlockKind.image
+    final removeButton = AppIconButton(
+      icon: Icons.close,
+      tooltip: block.kind == ArticleBlockKind.image
           ? 'Remove image'
-          : 'Remove block', onPressed: () => _removeBlock(index),);
+          : 'Remove block',
+      onPressed: () => _removeBlock(index),
+    );
     if (block.kind == ArticleBlockKind.image) {
       return _imageEditor(index, block, removeButton);
     }
     final textBlock =
         block.kind != ArticleBlockKind.divider &&
         block.kind != ArticleBlockKind.unknown;
-    // A text block's remove button shows only on the block being edited or
-    // under the mouse, so a stray tap beside the text never removes it; its
-    // room is kept, so the text does not reflow. Nothing to remove when the
-    // article is a single empty paragraph.
-    final soleEmpty =
-        _blocks.length == 1 && textBlock && block.controller.text.isEmpty;
-    final removeShown =
-        !soleEmpty &&
-        (!textBlock || _active == index || _hoveredBlock == index);
-    return MouseRegion(
-      onEnter: (_) {
-        if (_hoveredBlock != index) setState(() => _hoveredBlock = index);
-      },
-      onExit: (_) {
-        if (_hoveredBlock == index) setState(() => _hoveredBlock = null);
-      },
-      child: _blockRow(
-        index,
-        block,
-        number,
-        Visibility(
-          visible: removeShown,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: removeButton,
+    if (textBlock) return _textEditor(index, block, number, removeButton);
+    return Row(
+      children: [
+        Expanded(
+          child: block.kind == ArticleBlockKind.divider
+              ? const Divider()
+              : Text(
+                  'Content this app cannot edit. It is kept as it is.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
         ),
-      ),
+        removeButton,
+      ],
     );
   }
 
-  Widget _blockRow(
+  /// A block of text, drawn as the reader gets it. Its remove button shows
+  /// only while it is empty and being edited, so a stray tap beside a
+  /// paragraph never removes it.
+  Widget _textEditor(
     int index,
     _EditableBlock block,
     int number,
     Widget removeButton,
   ) {
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    final style = _textStyle(
+      context,
+      block.kind,
+      wide: wide,
+      focus: widget.focus,
+    );
+    final code = block.kind == ArticleBlockKind.code;
     // The block reads in its own text's direction, updated as it is typed.
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: block.controller,
-      builder: (context, value, row) =>
-          ArticleTextDirectionality(text: value.text, child: row!),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (block.kind == ArticleBlockKind.bulletedListItem) const Text('• '),
-          if (block.kind == ArticleBlockKind.numberedListItem)
-            Text('$number. '),
-          Expanded(
-            child: block.kind == ArticleBlockKind.divider
-                ? const Divider()
-                : block.kind == ArticleBlockKind.unknown
-                ? Text(
-                    'Content this app cannot edit. It is kept as it is.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                : Focus(
-                    onFocusChange: (focused) {
-                      if (focused) _activate(index);
-                    },
-                    child: TextField(
-                      key: ValueKey(block),
-                      controller: block.controller,
-                      focusNode: block.focus,
-                      onChanged: (_) => _splitOnNewline(block),
-                      maxLines: null,
-                      style: _blockStyle(context, block.kind),
-                      decoration: InputDecoration(
-                        hintText: index == 0
-                            ? 'Start writing'
-                            : 'Continue writing',
-                        border: InputBorder.none,
-                        filled: false,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
-                    ),
-                  ),
+      builder: (context, value, field) {
+        final row = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (block.kind == ArticleBlockKind.bulletedListItem)
+              Text('• ', style: style),
+            if (block.kind == ArticleBlockKind.numberedListItem)
+              Text('$number. ', style: style),
+            Expanded(child: field!),
+            if (_blocks.length > 1 && _active == index && value.text.isEmpty)
+              // As tall as its line: the text around it does not move.
+              SizedBox(
+                width: kMinInteractiveDimension,
+                height: style.fontSize! * style.height!,
+                child: OverflowBox(
+                  maxHeight: kMinInteractiveDimension,
+                  child: removeButton,
+                ),
+              ),
+          ],
+        );
+        return ArticleTextDirectionality(
+          text: value.text,
+          child: switch (block.kind) {
+            ArticleBlockKind.quote => _quoted(row),
+            ArticleBlockKind.code => DecoratedBox(
+              decoration: _codeSurface(context),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: row,
+              ),
+            ),
+            _ => row,
+          },
+        );
+      },
+      child: Focus(
+        onFocusChange: (focused) {
+          if (focused) _activate(index);
+        },
+        child: TextField(
+          key: ValueKey(block),
+          controller: block.controller,
+          focusNode: block.focus,
+          onChanged: (_) => _splitOnNewline(block),
+          maxLines: null,
+          style: style,
+          decoration: _bareField(
+            index == 0
+                ? 'Start writing'
+                : code
+                ? 'Code'
+                : 'Continue writing',
+            style,
           ),
-          removeButton,
-        ],
+        ),
       ),
     );
   }
@@ -271,10 +290,22 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
             ),
             const SizedBox(width: AppSpacing.sm),
             if (failure == null)
-              AppPillButton(label: 'Cancel', variant: AppButtonVariant.text, onPressed: () => _cancelImage(pending),)
+              AppPillButton(
+                label: 'Cancel',
+                variant: AppButtonVariant.text,
+                onPressed: () => _cancelImage(pending),
+              )
             else ...[
-              AppPillButton(label: 'Retry', variant: AppButtonVariant.text, onPressed: () => unawaited(_uploadImage(pending)),),
-              AppPillButton(label: 'Remove', variant: AppButtonVariant.text, onPressed: () => _cancelImage(pending),),
+              AppPillButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
+                onPressed: () => unawaited(_uploadImage(pending)),
+              ),
+              AppPillButton(
+                label: 'Remove',
+                variant: AppButtonVariant.text,
+                onPressed: () => _cancelImage(pending),
+              ),
             ],
           ],
         ),
@@ -284,11 +315,11 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
 
   /// The editor's page as a list built lazily: the header (cover and
   /// title), one item per block and per uploading image (its card where the
-  /// image will go), then "Add paragraph". Only what is near the screen is
+  /// image will go), then the space under the text. Only what is near the screen is
   /// built and laid out, so a long article stays smooth to type in. Items are
   /// keyed by their block, so inserting or removing one keeps the others'
   /// state.
-  Widget _editorList({required bool phone, required Widget header}) {
+  Widget _editorList({required bool wide, required Widget header}) {
     final numbers = articleListNumbers(_blocks.map((b) => b.kind));
     final blockIndex = {for (final (i, b) in _blocks.indexed) b: i};
     final items = <Object>[_EditorItem.header];
@@ -308,51 +339,71 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
     for (final pending in _imageUploads) {
       if (placed.add(pending)) items.add(pending);
     }
-    items.add(_EditorItem.addParagraph);
+    items.add(_EditorItem.space);
     final itemIndex = {for (final (i, item) in items.indexed) item: i};
-    return ListView.builder(
-      key: const ValueKey('article-editor-list'),
-      // A screen or two past the edges stays built, so a short article is
-      // whole and scrolling a long one never shows a block being built.
-      scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
-      itemCount: items.length,
-      findChildIndexCallback: (key) =>
-          key is ObjectKey ? itemIndex[key.value] : null,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        final child = switch (item) {
-          _EditorItem.header => header,
-          _EditorItem.addParagraph => Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: AppPillButton(
-              label: 'Add paragraph',
-              icon: Icons.add,
-              compact: true,
-              variant: AppButtonVariant.outline,
-              onPressed: () => _append(ArticleBlockKind.paragraph),
-            ),
-          ),
-          final _PendingImage pending => _pendingImageCard(pending),
-          final _EditableBlock block => _blockEditor(
-            blockIndex[block]!,
-            number: numbers[blockIndex[block]!],
-          ),
-          _ => const SizedBox.shrink(),
-        };
-        return KeyedSubtree(
-          key: ObjectKey(item),
-          child: AppMainColumn(
-            showVerticalBorders: !phone,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppArticlesLayout.gutter,
-                index == 0 ? AppArticlesLayout.gutter : 0,
-                AppArticlesLayout.gutter,
-                index == items.length - 1 ? AppArticlesLayout.gutter : 0,
+    final gap = wide ? AppArticleReader.gapWide : AppArticleReader.gapPhone;
+    bool listed(Object item) =>
+        item is _EditableBlock &&
+        (item.kind == ArticleBlockKind.bulletedListItem ||
+            item.kind == ArticleBlockKind.numberedListItem);
+    // As the reader spaces them: the items of one list stay together.
+    double before(int index) {
+      if (index == 0) return wide ? AppSpacing.lg : 16;
+      final item = items[index];
+      final previous = items[index - 1];
+      return listed(item) &&
+              listed(previous) &&
+              (item as _EditableBlock).kind == (previous as _EditableBlock).kind
+          ? AppSpacing.sm
+          : gap;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The reader's column; the space beside it still scrolls the page.
+        final side = math.max(
+          wide ? AppSpacing.lg : AppArticleReader.phoneGutter,
+          (constraints.maxWidth - AppArticleReader.column) / 2,
+        );
+        return ListView.builder(
+          key: const ValueKey('article-editor-list'),
+          // A screen or two past the edges stays built, so a short article is
+          // whole and scrolling a long one never shows a block being built.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+          padding: EdgeInsets.zero,
+          itemCount: items.length,
+          findChildIndexCallback: (key) =>
+              key is ObjectKey ? itemIndex[key.value] : null,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return KeyedSubtree(
+              key: ObjectKey(item),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(side, before(index), side, 0),
+                child: switch (item) {
+                  _EditorItem.header => header,
+                  _EditorItem.space => Semantics(
+                    button: true,
+                    label: 'Continue writing',
+                    onTap: _continueWriting,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const ValueKey('article-continue'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _continueWriting,
+                      child: const SizedBox(height: 160),
+                    ),
+                  ),
+                  final _PendingImage pending => _pendingImageCard(pending),
+                  final _EditableBlock block => _blockEditor(
+                    blockIndex[block]!,
+                    number: numbers[blockIndex[block]!],
+                  ),
+                  _ => const SizedBox.shrink(),
+                },
               ),
-              child: child,
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -360,4 +411,4 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
 }
 
 /// The editor list's items that are not blocks.
-enum _EditorItem { header, addParagraph }
+enum _EditorItem { header, space }

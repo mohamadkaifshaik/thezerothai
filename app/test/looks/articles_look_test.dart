@@ -34,6 +34,13 @@ import '../support/rigs/shells_harness.dart';
 
 const _id = 'article-0123456789ab';
 
+/// A tablet lying down, where the library stands beside the page.
+const _tabletWide = ScreenLook(
+  'tablet_wide_light',
+  Size(1024, 768),
+  Brightness.light,
+);
+
 class _Articles extends Fake implements ArticlesRepository {
   _Articles(this.record);
 
@@ -49,7 +56,11 @@ class _Articles extends Fake implements ArticlesRepository {
   Future<ArticlePage> list({
     required bool published,
     String pageToken = '',
-  }) async => ArticlePage([record]);
+  }) async => ArticlePage(
+    published ? _published : _drafts,
+    draftCount: _drafts.length,
+    publishedCount: _published.length,
+  );
 }
 
 class _Posts extends Mock implements PostsRepository {}
@@ -70,10 +81,14 @@ ArticleBlock _text(
   runs: [ArticleTextRun(text: text)],
 );
 
-ArticleRecord _article({bool published = true, int more = 2}) => ArticleRecord(
+ArticleRecord _article({
+  bool published = true,
+  bool mine = false,
+  int more = 2,
+}) => ArticleRecord(
   draft: ArticleDraft(
     id: _id,
-    authorId: published ? 'priya' : 'uid-1',
+    authorId: published && !mine ? 'priya' : 'uid-1',
     title: published ? 'Waiting for the 201' : 'Drawing the city slowly',
     coverMediaId: 'cover',
     blocks: [
@@ -113,6 +128,49 @@ ArticleRecord _article({bool published = true, int more = 2}) => ArticleRecord(
       'mornings around Bengaluru.',
 );
 
+ArticleRecord _row(
+  String id,
+  String title, {
+  String cover = '',
+  DateTime? at,
+  int? views,
+  int replies = 0,
+}) => ArticleRecord(
+  draft: ArticleDraft(id: id, authorId: 'uid-1', title: title),
+  updatedAt: at ?? DateTime(2020, 3, 14, 9, 30),
+  publishedAt: at,
+  postId: at == null ? '' : 'post-$id',
+  coverUrl: cover,
+  viewCount: views,
+  replyCount: replies,
+);
+
+const _cover = 'https://media.test/cover.jpg';
+
+final _drafts = [
+  _row(_id, 'Drawing the city slowly', cover: _cover),
+  _row('article-draft-00000002', ''),
+];
+
+final _published = [
+  _row(
+    'article-live-000000001',
+    'Pens that survive the monsoon',
+    cover: _cover,
+    at: DateTime(2020, 2, 14, 9),
+    views: 1240,
+    replies: 21,
+  ),
+  _row(
+    'article-live-000000002',
+    'A field guide to filter coffee foam',
+    cover: _cover,
+    at: DateTime(2020, 2, 2, 9),
+    views: 860,
+    replies: 14,
+  ),
+];
+
 void main() {
   setUpAll(() async {
     registerFallbackValue(pb.ReplySort.REPLY_SORT_UNSPECIFIED);
@@ -125,6 +183,7 @@ void main() {
     ScreenLook look, {
     required String location,
     bool published = true,
+    bool mine = false,
     int more = 2,
   }) async {
     final posts = _Posts();
@@ -193,6 +252,7 @@ void main() {
         'engagement',
         'bookmarks',
         'graph',
+        'article_images',
         'beacons',
       },
       profile: identity.Profile(
@@ -203,7 +263,9 @@ void main() {
       wrap: (app) => MultiRepositoryProvider(
         providers: [
           RepositoryProvider<ArticlesRepository>.value(
-            value: _Articles(_article(published: published, more: more)),
+            value: _Articles(
+              _article(published: published, mine: mine, more: more),
+            ),
           ),
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<GraphRepository>.value(value: people),
@@ -265,4 +327,49 @@ void main() {
         open(tester, look, location: '$editor/preview/focus', published: false),
     looks: [...kScreenLooks, kPhoneLargeText],
   );
+
+  pictureScreen(
+    'articles',
+    (tester, look) => open(
+      tester,
+      look,
+      location: AppRouter.articlesPath,
+      published: false,
+    ),
+    looks: [...kScreenLooks, _tabletWide, kPhoneLargeText],
+  );
+  pictureScreen(
+    'article_editor',
+    (tester, look) =>
+        open(tester, look, location: editor, published: false),
+    looks: [...kScreenLooks, _tabletWide, kPhoneLargeText],
+  );
+  pictureScreen('article_editor_focus', (tester, look) async {
+    await open(tester, look, location: '$editor/focus', published: false);
+    final text = find.textContaining(
+      'The first week',
+      findRichText: true,
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(text.first);
+    await tester.pumpAndSettle();
+    final controller = tester.widget<EditableText>(text.first).controller;
+    await tester.tap(text.first);
+    await tester.pump();
+    controller.selection = const TextSelection(
+      baseOffset: 23,
+      extentOffset: 32,
+    );
+    await tester.pumpAndSettle();
+  }, looks: [...kScreenLooks, kPhoneLargeText]);
+  pictureScreen('article_update', (tester, look) async {
+    await open(tester, look, location: '$editor/update', mine: true);
+    await tester.enterText(
+      find.byKey(const Key('article-title')),
+      'Waiting for the 201, again',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }, looks: [...kScreenLooks, _tabletWide, kPhoneLargeText]);
 }

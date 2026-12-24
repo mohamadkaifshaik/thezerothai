@@ -76,11 +76,13 @@ final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
 
 /// The desktop pages that take the side column's room themselves: Plans and its
 /// forms (the area and the next plans, the card of the plan being written) and
-/// the moderators' queue beside its case. An article has the page to itself.
+/// the moderators' queue beside its case. An article has the page to itself,
+/// and its author's library stands beside it.
 bool _fillsSideColumn(String location) =>
     _planPagesWithASide.hasMatch(location) ||
     location.startsWith(AppRouter.moderationPath) ||
-    location.startsWith('/articles/');
+    location.startsWith('/articles/') ||
+    location.startsWith(AppRouter.articlesPath);
 
 /// The navigation chrome around the authenticated top-level destinations.
 ///
@@ -308,6 +310,7 @@ class MainShell extends StatelessWidget {
     // The shell pages belong to the rail's More item. (Premium is a dialog on
     // the root navigator: the page under it keeps its own tab.)
     if (location == AppRouter.creatorStudioPath ||
+        location.startsWith(AppRouter.articlesPath) ||
         location.startsWith(AppRouter.moderationPath)) {
       return _Tab.more;
     }

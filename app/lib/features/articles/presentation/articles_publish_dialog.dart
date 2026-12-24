@@ -14,18 +14,12 @@ class _PublishDialog extends StatefulWidget {
     this.initialPolicy = ReplyAudience.everyone,
     this.locked = false,
     this.canChooseReplyAudience = false,
-    this.libraryBeside = false,
   });
   final ArticleDraft draft;
 
   /// The cover as the post preview shows it; null without one.
   final Widget? cover;
 
-  /// The page shows the library beside it where the window allows (not in
-  /// focus mode): in band B of the tablet layout its "Publish settings"
-  /// then hold the audience and who can reply, and this dialog does not
-  /// ([articlePublishSettingsInPaneAt], decided live).
-  final bool libraryBeside;
   final String initialCaption;
   final ReplyAudience initialPolicy;
 
@@ -66,33 +60,24 @@ class _PublishDialogState extends State<_PublishDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final settingsHere =
-        !widget.libraryBeside || !articlePublishSettingsInPaneAt(context);
-    return _dialog(context, settingsHere: settingsHere);
-  }
-
-  Widget _dialog(
-    BuildContext context, {
-    required bool settingsHere,
-  }) => AppDialog(title: 'Publish Article', body: SizedBox(
+  Widget build(BuildContext context) => AppDialog(
+    title: 'Publish Article',
+    body: SizedBox(
       width: AppSize.contentMax,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (settingsHere) ...[
-              Text(
-                'Choose your audience',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const _AudienceRow(),
-              const SizedBox(height: AppSpacing.md),
-              const Divider(),
-            ],
-            if (settingsHere && _showReplyAudience) ...[
+            Text(
+              'Choose your audience',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const _AudienceRow(),
+            const SizedBox(height: AppSpacing.md),
+            const Divider(),
+            if (_showReplyAudience) ...[
               // Room above and below the heading, so the section does not
               // crowd the divider or its field.
               const SizedBox(height: AppSpacing.md),
@@ -166,63 +151,20 @@ class _PublishDialogState extends State<_PublishDialog> {
           ],
         ),
       ),
-    ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.pop(context),), AppPillButton(
+    ),
+    actions: [
+      AppPillButton(
+        label: 'Cancel',
+        variant: AppButtonVariant.outline,
+        onPressed: () => Navigator.pop(context),
+      ),
+      AppPillButton(
         label: 'Publish',
         onPressed: () =>
             Navigator.pop(context, _PublishOptions(_caption.text, _policy)),
-      ),],);
-}
-
-/// "Publish settings" at the top of the editor's library pane in band B of
-/// the tablet layout: the audience (only
-/// Everyone until the new-features audience exists) and who can reply,
-/// with the publish dialog's rules: no reply control without
-/// `reply_audience` unless a pending publication must be resent, and a
-/// pending or retried publication's choice shown read-only.
-class _PublishSettings extends StatelessWidget {
-  const _PublishSettings({
-    required this.policy,
-    required this.locked,
-    required this.canChooseReplyAudience,
-    required this.onChanged,
-  });
-
-  final ReplyAudience policy;
-  final bool locked;
-  final bool canChooseReplyAudience;
-  final ValueChanged<ReplyAudience> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final showReplyAudience = canChooseReplyAudience || locked;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text('Publish settings', style: theme.textTheme.titleLarge),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Choose your audience', style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          const _AudienceRow(),
-          const SizedBox(height: AppSpacing.md),
-          if (showReplyAudience)
-            _ReplyAudienceField(
-              // A new value from outside (the dialog, a reload) rebuilds it.
-              key: ValueKey('publish-settings-$policy-$locked'),
-              value: policy,
-              labelText: 'Who can reply?',
-              onChanged: locked ? null : onChanged,
-            ),
-        ],
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// The audience, which is Everyone for now: a plain row, not a control
@@ -242,22 +184,18 @@ class _AudienceRow extends StatelessWidget {
           color: theme.colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text('Everyone', style: theme.textTheme.bodyLarge),
-        ),
+        Expanded(child: Text('Everyone', style: theme.textTheme.bodyLarge)),
       ],
     );
   }
 }
 
-/// The "Who can reply?" field of the publish dialog and of the library
-/// pane's "Publish settings". It takes the width it is given: the chosen
+/// The "Who can reply?" field. It takes the width it is given: the chosen
 /// option shows on one line, ellipsized when it does not fit (a phone, a
 /// large text scale), and the open menu shows every option whole, wrapping
 /// if it must (no fixed item height). [onChanged] null: read-only.
 class _ReplyAudienceField extends StatelessWidget {
   const _ReplyAudienceField({
-    super.key,
     required this.value,
     required this.labelText,
     required this.onChanged,

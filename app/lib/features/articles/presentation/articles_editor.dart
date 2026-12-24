@@ -49,209 +49,301 @@ extension _ArticlesEditor on _ArticlesScreenState {
         ),
       );
     }
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final theme = Theme.of(context);
-    final cover = _coverBytes != null
-        ? LayoutBuilder(
-            builder: (context, constraints) {
-              final px =
-                  constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                  ? (constraints.maxWidth *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .round()
-                  : null;
-              return Image.memory(
-                _coverBytes!,
-                cacheWidth: px != null && px > 0 ? px : null,
-                fit: BoxFit.cover,
-              );
-            },
-          )
-        : _record!.coverUrl.isNotEmpty && _coverMediaId != null
-        ? LayoutBuilder(
-            builder: (context, constraints) {
-              final px =
-                  constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                  ? (constraints.maxWidth *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .round()
-                  : null;
-              return AppNetworkImage(_record!.coverUrl, decodeWidth: px);
-            },
-          )
-        : null;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    final list = CallbackShortcuts(
+      bindings: _editorShortcuts(),
+      child: _editorList(
+        wide: wide,
+        header: _editorHead(wide: wide),
+      ),
+    );
+    if (widget.focus) return _focusEditor(list, wide: wide);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppArticlesLayout.gutter,
-            AppSpacing.sm,
-            AppArticlesLayout.gutter,
-            0,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'Article · Draft'.toUpperCase(),
-                  style: AppTextStyles.eyebrow(theme)
-                      .copyWith(color: context.appColors.accentText),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Flexible(
-                child: Text(
-                  _saving
-                      ? 'Saving…'
-                      : _dirty
-                      ? 'Unsaved changes'
-                      : 'Saved',
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (!phone) _toolbar(phone: false),
-        Expanded(
-          child: CallbackShortcuts(
-            bindings: _editorShortcuts(),
-            child: _editorList(
-              phone: phone,
-              header: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (cover != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      child: AspectRatio(aspectRatio: 5 / 2, child: cover),
+        if (wide) _toolbar(phone: false),
+        Expanded(child: list),
+        if (!wide) _toolbar(phone: true),
+      ],
+    );
+  }
+
+  /// Over the text: that the article is live, its cover and its title.
+  Widget _editorHead({required bool wide}) {
+    final gap = wide ? AppArticleReader.gapWide : AppArticleReader.gapPhone;
+    final cover = widget.focus ? null : _editorCover();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: gap,
+      children: [
+        if (_updating) _liveNote(phone: !wide),
+        ?cover,
+        _titleField(wide: wide),
+      ],
+    );
+  }
+
+  Widget _titleField({required bool wide}) {
+    final style = _titleStyle(context, wide: wide);
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _title,
+      builder: (context, value, field) =>
+          ArticleTextDirectionality(text: value.text, child: field!),
+      child: TextField(
+        key: const Key('article-title'),
+        controller: _title,
+        maxLength: articleMaxTitleCodePoints,
+        // The count shows only near the limit.
+        buildCounter:
+            (_, {required currentLength, required isFocused, maxLength}) =>
+                maxLength != null && maxLength - currentLength <= 20
+                ? Text('$currentLength/$maxLength')
+                : null,
+        // One line that wraps: Enter goes on to the text, and a pasted line
+        // break becomes a space.
+        maxLines: null,
+        keyboardType: TextInputType.text,
+        textInputAction: TextInputAction.next,
+        inputFormatters: [_singleLine],
+        onSubmitted: (_) => _blocks
+            .where(
+              (b) =>
+                  b.kind != ArticleBlockKind.image &&
+                  b.kind != ArticleBlockKind.divider &&
+                  b.kind != ArticleBlockKind.unknown,
+            )
+            .firstOrNull
+            ?.focus
+            .requestFocus(),
+        style: style,
+        decoration: _bareField('Add a title', style),
+      ),
+    );
+  }
+
+  /// The cover as the reader gets it, with Replace on it; where there is
+  /// none, the place to add one. Null while a live article without a cover is
+  /// edited: an update keeps the cover it was published with.
+  Widget? _editorCover() {
+    final bytes = _coverBytes;
+    final url = _coverMediaId == null ? '' : _record!.coverUrl;
+    final height = AppArticlesLayout.coverHeight(MediaQuery.sizeOf(context));
+    final Widget? picture = bytes == null && url.isEmpty
+        ? null
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final px =
+                  (constraints.maxWidth *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round();
+              return bytes != null
+                  ? Image.memory(
+                      bytes,
+                      cacheWidth: px > 0 ? px : null,
+                      fit: BoxFit.cover,
                     )
-                  // An update keeps the published cover.
-                  else if (!_updating) ...[
-                    ArticleCoverPlaceholder(
-                      height: phone
-                          ? AppArticlesLayout.phoneCoverHeight
-                          : AppArticlesLayout.wideCoverHeight,
-                      onTap: _coverUploading ? null : () => _cover(),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Text(
-                        'We recommend an image with a 5:2 aspect ratio for best results.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall,
+                  : AppNetworkImage(url, expand: true, decodeWidth: px);
+            },
+          );
+    if (picture == null && _updating) return null;
+    void pick() => unawaited(_cover());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        if (picture == null)
+          ArticleCoverPlaceholder(
+            height: height,
+            onTap: _coverUploading ? null : pick,
+          )
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: SizedBox(
+              height: height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  picture,
+                  if (!_updating && !_coverUploading)
+                    PositionedDirectional(
+                      end: 10,
+                      bottom: 10,
+                      child: _CoverMenu(
+                        onReplace: pick,
+                        onRemove: _removeCover,
                       ),
                     ),
-                  ],
-                  if (!_updating && (cover != null || _coverJob != null))
-                    Wrap(
-                      children: [
-                        if (cover != null)
-                          AppPillButton(
-                            label: 'Replace cover image',
-                            variant: AppButtonVariant.text,
-                            onPressed: _coverUploading ? null : () => _cover(),
-                          ),
-                        if (_coverMediaId != null)
-                          AppPillButton(
-                            label: 'Remove cover image',
-                            variant: AppButtonVariant.text,
-                            onPressed: _coverUploading
-                                ? null
-                                : () {
-                                    setState(() {
-                                      _coverMediaId = null;
-                                      _coverBytes = null;
-                                      _coverJob = null;
-                                    });
-                                    _changed();
-                                  },
-                          ),
-                        if (_coverJob != null && _coverMediaId == null)
-                          AppPillButton(
-                            label: 'Retry cover upload',
-                            variant: AppButtonVariant.text,
-                            onPressed: _coverUploading
-                                ? null
-                                : () => _cover(retry: true),
-                          ),
-                      ],
-                    ),
-                  if (_coverUploading)
-                    Padding(
-                      key: const ValueKey('article-cover-upload'),
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: LinearProgressIndicator(
-                              value: _coverProgress > 0 ? _coverProgress : null,
-                              semanticsLabel: 'Cover upload',
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          AppPillButton(
-                            label: 'Cancel',
-                            variant: AppButtonVariant.text,
-                            onPressed: _cancelCover,
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _title,
-                    builder: (context, value, field) =>
-                        ArticleTextDirectionality(
-                          text: value.text,
-                          child: field!,
-                        ),
-                    child: TextField(
-                      key: const Key('article-title'),
-                      controller: _title,
-                      maxLength: articleMaxTitleCodePoints,
-                      // One line that wraps: Enter goes on to the text,
-                      // and a pasted line break becomes a space.
-                      maxLines: null,
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.next,
-                      inputFormatters: [_singleLine],
-                      onSubmitted: (_) {
-                        final first = _blocks
-                            .where(
-                              (b) =>
-                                  b.kind != ArticleBlockKind.image &&
-                                  b.kind != ArticleBlockKind.divider &&
-                                  b.kind != ArticleBlockKind.unknown,
-                            )
-                            .firstOrNull;
-                        if (first != null) {
-                          first.focus.requestFocus();
-                        }
-                      },
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontSize: phone
-                            ? AppArticlesLayout.phoneTitle
-                            : AppArticlesLayout.wideTitle,
-                      ),
-                      decoration: const InputDecoration(
-                        hintText: 'Add a title',
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
-        ),
-        if (phone) _toolbar(phone: true),
+        if (_coverJob != null && _coverMediaId == null && !_coverUploading)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppPillButton(
+              label: 'Retry cover upload',
+              variant: AppButtonVariant.text,
+              onPressed: () => unawaited(_cover(retry: true)),
+            ),
+          ),
+        if (_coverUploading)
+          Row(
+            key: const ValueKey('article-cover-upload'),
+            spacing: AppSpacing.sm,
+            children: [
+              Expanded(
+                child: LinearProgressIndicator(
+                  value: _coverProgress > 0 ? _coverProgress : null,
+                  semanticsLabel: 'Cover upload',
+                ),
+              ),
+              AppPillButton(
+                label: 'Cancel',
+                variant: AppButtonVariant.text,
+                onPressed: _cancelCover,
+              ),
+            ],
+          ),
       ],
     );
   }
+
+  void _removeCover() {
+    setState(() {
+      _coverMediaId = null;
+      _coverBytes = null;
+      _coverJob = null;
+    });
+    _changed();
+  }
+
+  /// Only the page: leave and Publish over it (gone while a phone's keyboard
+  /// is up), the tools at the foot once there is text to use them on, and one
+  /// quiet line with the words and whether they are saved.
+  Widget _focusEditor(Widget list, {required bool wide}) {
+    final theme = Theme.of(context);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Column(
+      children: [
+        if (wide || !typing)
+          Padding(
+            padding: wide
+                ? const EdgeInsets.symmetric(horizontal: 20, vertical: 16)
+                : const EdgeInsets.all(AppSpacing.sm),
+            child: Row(
+              children: [
+                AppIconButton(
+                  icon: Icons.close_fullscreen,
+                  tooltip: 'Leave focus mode',
+                  onPressed: () => unawaited(_back()),
+                ),
+                const Spacer(),
+                AppPillButton(
+                  label: 'Publish',
+                  variant: AppButtonVariant.text,
+                  busy: _publishing,
+                  busySemanticsLabel: 'Publishing',
+                  onPressed: _saving || _publishing ? null : _publish,
+                ),
+              ],
+            ),
+          ),
+        Expanded(child: list),
+        _selectionTools(),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _words,
+              builder: (context, count, _) => Text(
+                '${_wordsText(count)}, ${_saveState.toLowerCase()}',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A field that is the page itself: no box, no lines, no space of its own.
+InputDecoration _bareField(String hint, TextStyle? style) => InputDecoration(
+  hintText: hint,
+  hintStyle: style?.copyWith(color: null),
+  isCollapsed: true,
+  contentPadding: EdgeInsets.zero,
+  filled: false,
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+);
+
+/// "Replace" on a draft's cover: another picture, or none.
+class _CoverMenu extends StatelessWidget {
+  const _CoverMenu({required this.onReplace, required this.onRemove});
+
+  final VoidCallback onReplace;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+    tooltip: 'Replace cover image',
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: onReplace,
+        child: const AppMenuItemRow(
+          icon: Icons.image_outlined,
+          label: 'Choose another picture',
+        ),
+      ),
+      PopupMenuItem(
+        value: onRemove,
+        child: const AppMenuItemRow(
+          icon: Icons.delete_outline,
+          label: 'Remove cover image',
+          destructive: true,
+        ),
+      ),
+    ],
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: const ShapeDecoration(
+            color: AppPalette.white,
+            shape: StadiumBorder(),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 7,
+              children: [
+                const Icon(
+                  Icons.image_outlined,
+                  size: 18,
+                  color: AppPalette.navy,
+                ),
+                Text(
+                  'Replace',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppPalette.navy,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

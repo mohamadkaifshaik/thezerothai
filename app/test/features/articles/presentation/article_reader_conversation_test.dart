@@ -463,7 +463,7 @@ void main() {
         expect(find.text('Falkon1'), findsNWidgets(2));
         expect(find.byKey(const ValueKey('article-byline')), findsOneWidget);
         // The column: at most 640, centred.
-        final title = tester.getRect(find.text('How to plan a walk').first);
+        final title = tester.getRect(find.text('How to plan a walk').last);
         expect(title.width, lessThanOrEqualTo(640));
         expect(title.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         // Every bar action is at least 48 dp square.
