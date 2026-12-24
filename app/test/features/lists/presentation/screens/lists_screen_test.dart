@@ -85,29 +85,12 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Lists'), findsOneWidget);
-      final phone = env.size.width < 600;
-      expect(find.text(phone ? 'YOUR LISTS' : 'Your Lists'), findsOneWidget);
-      // The phone mock says "Private" in words; the wide mocks add the lock.
-      final subtitle = find.text(
-        phone ? 'Your List · 3 people · Private' : '3 people',
-      );
-      if (phone) await tester.scrollUntilVisible(subtitle, 160);
-      expect(subtitle, findsOneWidget);
-      expect(
-        find.byIcon(Icons.lock_outline),
-        env.size.width < 600 ? findsNothing : findsOneWidget,
-      );
-      if (!phone) {
-        expect(
-          find.bySemanticsLabel('Mine, private, 3 people'),
-          findsOneWidget,
-        );
-      }
+      expect(find.text('Your Lists'), findsOneWidget);
+      await scrollListsPageTo(tester, find.text('3 people'));
+      expect(find.byIcon(Icons.lock_outline), findsWidgets);
+      expect(find.bySemanticsLabel('Mine, private, 3 people'), findsOneWidget);
       expect(find.byTooltip('Create a new List'), findsOneWidget);
-      expect(
-        find.byTooltip('Edit Mine'),
-        phone ? findsNothing : findsOneWidget,
-      );
+      expect(find.byTooltip('Options for Mine'), findsOneWidget);
       semantics.dispose();
     },
     textScales: kMatrixTextScalesLarge,
@@ -128,11 +111,11 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('empty: the sentence, Create still enabled', (tester) async {
+  testWidgets('empty: says so, Create still enabled', (tester) async {
     stubLists([]);
     await open(tester);
 
-    expect(find.textContaining("haven't created any Lists"), findsOneWidget);
+    expect(find.text('No Lists yet'), findsOneWidget);
     final create = tester.widget<AppPillButton>(
       find.widgetWithText(AppPillButton, 'New List'),
     );
@@ -168,7 +151,7 @@ void main() {
     expect(find.textContaining('No connection'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('YOUR LISTS'), findsOneWidget);
+    expect(find.text('Your Lists'), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -308,7 +291,9 @@ void main() {
       ).thenAnswer((_) async {});
       await open(tester);
 
-      await tester.longPress(find.text('Old'));
+      await tester.tap(find.byTooltip('Options for Old'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit List'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
       await tester.pump();
@@ -325,7 +310,9 @@ void main() {
       ).called(1);
       expect(find.text('New'), findsOneWidget);
 
-      await tester.longPress(find.text('New'));
+      await tester.tap(find.byTooltip('Options for New'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit List'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Delete List'));
       await tester.tap(find.text('Delete List'));
@@ -340,7 +327,7 @@ void main() {
           listId: 'l1',
         ),
       ).called(1);
-      expect(find.textContaining("haven't created any Lists"), findsOneWidget);
+      expect(find.text('No Lists yet'), findsOneWidget);
     });
   });
 }

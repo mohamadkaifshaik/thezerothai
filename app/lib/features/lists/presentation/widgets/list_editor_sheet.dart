@@ -9,6 +9,7 @@ import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../data/lists_repository.dart';
+import '../../domain/list_look.dart';
 import '../../domain/list_text_rules.dart';
 import '../../domain/lists_feature_flag.dart';
 import '../bloc/list_editor_cubit.dart';
@@ -49,8 +50,8 @@ Future<ListEditorOutcome?> showListEditor(
   );
 }
 
-/// The form itself: name (25) and description (100) with counters, a Private
-/// switch, Save, and (editing) Delete with a confirm.
+/// The form itself: name (25) and description (100) with counters, a topic
+/// (it picks the List's drawing and its place in Discover), a Private switch, Save, and (editing) Delete with a confirm.
 class ListEditorSheet extends StatefulWidget {
   const ListEditorSheet({super.key});
 
@@ -65,6 +66,8 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
     text: _cubit.existing?.description ?? '',
   );
   late bool _private = _cubit.existing?.isPrivate ?? true;
+  late pb.ListTopic _topic =
+      _cubit.existing?.topic ?? pb.ListTopic.LIST_TOPIC_UNSPECIFIED;
 
   @override
   void initState() {
@@ -91,13 +94,15 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
     if (before == null) return true;
     return name != before.name ||
         _description.text.trim() != before.description ||
-        _private != before.isPrivate;
+        _private != before.isPrivate ||
+        _topic != before.topic;
   }
 
   void _save() => _cubit.save(
     name: _name.text.trim(),
     description: _description.text.trim(),
     isPrivate: _private,
+    topic: _topic,
   );
 
   Future<void> _confirmDelete() async {
@@ -169,6 +174,27 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                         ),
                       ),
                       buildCounter: _counter(kListDescriptionMaxLength),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text('Topic (optional)', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final topic in kListTopics)
+                          ChoiceChip(
+                            label: Text(listTopicLabel(topic)),
+                            selected: topic == _topic,
+                            onSelected: busy
+                                ? null
+                                : (on) => setState(
+                                    () => _topic = on
+                                        ? topic
+                                        : pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
+                                  ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     SettingsRow(

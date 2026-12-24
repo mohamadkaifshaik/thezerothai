@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
-import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
+import '../../domain/list_look.dart';
 
 /// "1 member" / "N members" (plain digits, no compact form: a list holds at
 /// most 150).
@@ -55,7 +55,7 @@ String listRowLine(
 /// who is in it. The whole row is the tap target.
 ///
 /// [action] stands beside it (Follow), or under it once large text leaves no
-/// room. [onEdit] is the owner's Edit button. With [checked] and
+/// room; [menu] keeps its place at the end of the row ("List options"). With [checked] and
 /// [checkTrailing] the row is a checkbox (the Add-to-Lists sheet).
 class ListRow extends StatelessWidget {
   const ListRow({
@@ -65,7 +65,7 @@ class ListRow extends StatelessWidget {
     this.followers = false,
     this.onTap,
     this.action,
-    this.onEdit,
+    this.menu,
     this.checked,
     this.checkTrailing,
     this.enabled = true,
@@ -78,7 +78,7 @@ class ListRow extends StatelessWidget {
   final bool followers;
   final VoidCallback? onTap;
   final Widget? action;
-  final VoidCallback? onEdit;
+  final Widget? menu;
 
   /// Non-null makes the row a checkbox (spoken as checked or not) instead of a
   /// button; [checkTrailing] is the box (or a spinner) at the end of the row.
@@ -123,7 +123,7 @@ class ListRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppListsLayout.tileRadius),
                 child: SizedBox.square(
                   dimension: AppListsLayout.tileSize,
-                  child: AppScene(sceneOf(list.listId)),
+                  child: AppScene(listScene(list)),
                 ),
               ),
               const SizedBox(width: AppSpacing.smd),
@@ -192,7 +192,8 @@ class ListRow extends StatelessWidget {
         ],
       );
     }
-    if (action == null && onEdit == null) return row;
+    final menu = this.menu;
+    if (action == null && menu == null) return row;
     return Row(
       children: [
         Expanded(child: row),
@@ -202,11 +203,7 @@ class ListRow extends StatelessWidget {
             child: action,
           )
         else
-          AppIconButton(
-            icon: Icons.edit_outlined,
-            tooltip: 'Edit ${list.name}',
-            onPressed: onEdit,
-          ),
+          ?menu,
       ],
     );
   }

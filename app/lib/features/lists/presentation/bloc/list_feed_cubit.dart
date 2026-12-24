@@ -23,7 +23,6 @@ class ListFeedCubit extends Cubit<ListFeedState> {
   ListFeedCubit({
     required ListsRepository repository,
     required ListFeedFetch fetch,
-    this.unfollowedLeavesFeed = false,
   }) : _repository = repository,
        _fetch = fetch,
        super(const ListFeedState()) {
@@ -46,9 +45,6 @@ class ListFeedCubit extends Cubit<ListFeedState> {
   final ListsRepository _repository;
   final ListFeedFetch _fetch;
 
-  /// "Lists you follow" drops a List the viewer unfollows; Discover keeps it
-  /// (so Follow is one tap away).
-  final bool unfollowedLeavesFeed;
   int _generation = 0;
 
   Future<void> load() async {
@@ -129,11 +125,7 @@ class ListFeedCubit extends Cubit<ListFeedState> {
           listId: listId,
           current: before,
         );
-        if (unfollowedLeavesFeed) {
-          _drop(listId);
-        } else {
-          _replace(listId, optimistic, busy: false);
-        }
+        _replace(listId, optimistic, busy: false);
       }
       return null;
     } on NotFoundException catch (error) {

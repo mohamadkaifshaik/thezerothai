@@ -317,12 +317,6 @@ abstract final class AppShadows {
   static const List<BoxShadow> fab = [
     BoxShadow(color: Color(0x5914B8A6), offset: Offset(0, 8), blurRadius: 20),
   ];
-
-  /// The raised search pill of the phone results header (dzeroth-mobile
-  /// SearchResults: 0 6px 16px rgba(13,21,40,.06)).
-  static const List<BoxShadow> searchRaised = [
-    BoxShadow(color: Color(0x0F0D1528), offset: Offset(0, 6), blurRadius: 16),
-  ];
 }
 
 /// The small marks on the photos of Notifications: a fill and its ink, on

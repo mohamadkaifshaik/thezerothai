@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -11,6 +12,7 @@ import 'package:dzeroth/features/lists/presentation/list_detail_screen.dart';
 import 'package:dzeroth/features/lists/presentation/lists_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
+import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -22,9 +24,9 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/fakes/fake_search_repository.dart';
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/fakes/lists_pinned_stub.dart';
-import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 
@@ -148,18 +150,10 @@ void main() {
       await openLists(tester, _on, env: env);
 
       expectNoOverflow(tester);
-      expect(
-        env.size.width < 600
-            ? find.byUiTooltip('Discover lists')
-            : find.text('Discover lists'),
-        findsOneWidget,
-      );
-      await tester.scrollUntilVisible(find.text('Lists you follow'), 160);
-      await tester.scrollUntilVisible(
-        find.textContaining('12 followers'),
-        160,
-      );
-      await tester.scrollUntilVisible(find.textContaining('1 follower'), 160);
+      await scrollListsPageTo(tester, find.text('Lists you follow'));
+      expect(find.text('Discover'), findsOneWidget);
+      await scrollListsPageTo(tester, find.textContaining('12 followers'));
+      await scrollListsPageTo(tester, find.textContaining('1 follower'));
       expect(find.text('Show more'), findsNothing);
     },
     widths: _widths,
@@ -173,12 +167,8 @@ void main() {
       await openLists(tester, _off, env: env);
 
       expectNoOverflow(tester);
-      expect(
-        find.text(env.size.width < 600 ? 'YOUR LISTS' : 'Your Lists'),
-        findsOneWidget,
-      );
-      expect(find.text('Discover lists'), findsNothing);
-      expect(find.byUiTooltip('Discover lists'), findsNothing);
+      expect(find.text('Your Lists'), findsOneWidget);
+      expect(find.text('Discover'), findsNothing);
       expect(find.text('Lists you follow'), findsNothing);
       verifyNoFollowRpcs();
     },
@@ -186,19 +176,19 @@ void main() {
     textScales: _scales,
   );
 
-  testWidgets('Lists, on: an empty followed list hides the section, the '
-      'empty own-lists text and Discover still show', (tester) async {
+  testWidgets('Lists, on: nothing followed yet: says so, with the way '
+      'to Discover', (tester) async {
     stubOwn([]);
     stubFollowed([]);
     await openLists(tester, _on);
 
-    expect(find.text('Lists you follow'), findsNothing);
-    expect(find.byUiTooltip('Discover lists'), findsOneWidget);
-    expect(find.textContaining("haven't created any Lists"), findsOneWidget);
+    expect(find.text('No Lists yet'), findsOneWidget);
+    expect(find.text('Follow a List and it is kept here.'), findsOneWidget);
+    expect(find.text('Discover'), findsOneWidget);
   });
 
-  testWidgets('Lists, on: a failing followed fetch hides the section and '
-      'leaves the page alone', (tester) async {
+  testWidgets('Lists, on: a failing followed fetch leaves the page and '
+      'Discover alone', (tester) async {
     stubOwn([_list('1', owner: kListsViewerId)]);
     when(
       () => lists.listFollowedLists(
@@ -208,8 +198,10 @@ void main() {
     ).thenThrow(const NetworkException('off'));
     await openLists(tester, _on);
 
-    expect(find.text('YOUR LISTS'), findsOneWidget);
-    expect(find.text('Lists you follow'), findsNothing);
+    expect(find.text('Your Lists'), findsOneWidget);
+    expect(find.text('Discover'), findsOneWidget);
+    expect(find.text('Follow a List and it is kept here.'), findsNothing);
+    expect(find.text("Couldn't load these. Retry"), findsOneWidget);
   });
 
   testWidgets('Lists, on: Show more pages by next_page_token', (tester) async {
@@ -230,7 +222,16 @@ void main() {
     ).thenAnswer(
       (_) async => ListsPage(lists: [_list('3', name: 'Second page')]),
     );
-    await openLists(tester, _on);
+    // Tall enough to need no scrolling: that alone asks for the next page.
+    await openLists(
+      tester,
+      _on,
+      env: const MatrixEnv(
+        brightness: Brightness.light,
+        size: Size(390, 1600),
+        textScale: 1,
+      ),
+    );
 
     await tester.tap(find.text('Show more'));
     await tester.pumpAndSettle();
@@ -272,7 +273,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byUiTooltip('Discover lists'));
+    await tester.tap(find.text('Discover'));
     await tester.pumpAndSettle();
 
     expect(find.text('discover page'), findsOneWidget);
@@ -280,18 +281,30 @@ void main() {
 
   // ------------------------------------------------------------- Discover
 
-  Future<void> openDiscover(WidgetTester tester, {MatrixEnv? env}) =>
-      pumpThemed(
-        tester,
-        RepositoryProvider<ListsRepository>.value(
-          value: lists,
-          child: withListsFlags(_on, const DiscoverListsScreen()),
+  Future<void> openDiscover(
+    WidgetTester tester, {
+    MatrixEnv? env,
+    FakeSearchRepository? search,
+  }) => pumpThemed(
+    tester,
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<ListsRepository>.value(value: lists),
+        RepositoryProvider<SearchRepository>.value(
+          value: search ?? FakeSearchRepository(),
         ),
-        brightness: env?.brightness ?? Brightness.light,
-        size: env?.size ?? const Size(390, 800),
-        textScale: env?.textScale ?? 1.0,
-        useScaffold: false,
-      );
+        RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+      ],
+      child: withListsFlags({
+        ..._on,
+        if (search != null) 'search_lists',
+      }, const DiscoverListsScreen()),
+    ),
+    brightness: env?.brightness ?? Brightness.light,
+    size: env?.size ?? const Size(390, 800),
+    textScale: env?.textScale ?? 1.0,
+    useScaffold: false,
+  );
 
   forEachThemeAndWidth(
     'Discover: rows with follower counts and a Follow toggle; no toggle on '
@@ -328,36 +341,91 @@ void main() {
     textScales: _scales,
   );
 
-  testWidgets('Discover: the search field filters the loaded Lists', (
+  testWidgets('Discover: a topic asks for its Lists, Popular for all', (
     tester,
   ) async {
-    stubDiscover([
-      _list('1', name: 'Coffee club'),
-      _list('2', name: 'Night owls'),
-    ]);
+    stubDiscover([_list('1', name: 'Coffee club')]);
+    when(
+      () => lists.discoverLists(
+        topic: pb.ListTopic.LIST_TOPIC_CITY,
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer((_) async => ListsPage(lists: [_list('2', name: 'Night')]));
+    when(
+      () => lists.discoverLists(
+        topic: pb.ListTopic.LIST_TOPIC_ART,
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer((_) async => const ListsPage(lists: []));
     await openDiscover(tester);
-    expect(find.text('Coffee club'), findsOneWidget);
-    expect(find.text('Night owls'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('discover-lists-search')),
-      'owl',
-    );
-    await tester.pump();
+    await tester.ensureVisible(find.text('City'));
+    await tester.tap(find.text('City'));
+    await tester.pumpAndSettle();
+    expect(find.text('Night'), findsOneWidget);
     expect(find.text('Coffee club'), findsNothing);
-    expect(find.text('Night owls'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('discover-lists-search')),
-      'zzz',
-    );
-    await tester.pump();
-    expect(find.text('No Lists match your search'), findsOneWidget);
+    await tester.tap(find.text('Art'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Lists about Art yet'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Popular'));
+    await tester.tap(find.text('Popular'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee club'), findsOneWidget);
+  });
+
+  testWidgets('Discover: a short first page of a topic goes on by itself', (
+    tester,
+  ) async {
+    stubDiscover([]);
+    for (final (token, page) in [
+      ('', const ListsPage(lists: [], nextPageToken: 'n')),
+      ('n', ListsPage(lists: [_list('9', name: 'Far down')])),
+    ]) {
+      when(
+        () => lists.discoverLists(
+          topic: pb.ListTopic.LIST_TOPIC_FOOD,
+          pageSize: any(named: 'pageSize'),
+          pageToken: token,
+        ),
+      ).thenAnswer((_) async => page);
+    }
+    await openDiscover(tester);
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    expect(find.text('Far down'), findsOneWidget);
+  });
+
+  testWidgets('Discover: the box asks SearchLists and clearing brings the '
+      'topics back', (tester) async {
+    stubDiscover([_list('1', name: 'Coffee club')]);
+    final search = FakeSearchRepository()
+      ..listsResult = SearchListsPage(
+        lists: [_list('2', name: 'Owls at night')],
+      );
+    await openDiscover(tester, search: search);
+    final box = find.byKey(const ValueKey('discover-lists-search'));
+
+    await tester.enterText(box, 'owl');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Owls at night'), findsOneWidget);
+    expect(find.text('Coffee club'), findsNothing);
+    expect(find.text('Popular'), findsNothing);
 
     await tester.tap(find.byTooltip('Clear search'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Coffee club'), findsOneWidget);
-    expect(find.text('Night owls'), findsOneWidget);
+    expect(find.text('Popular'), findsOneWidget);
+  });
+
+  testWidgets('Discover: no search box without search_lists', (tester) async {
+    stubDiscover([_list('1')]);
+    await openDiscover(tester);
+    expect(find.byKey(const ValueKey('discover-lists-search')), findsNothing);
   });
 
   testWidgets('Discover: Follow calls FollowList once and flips the row', (

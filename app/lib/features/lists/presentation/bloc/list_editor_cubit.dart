@@ -57,9 +57,10 @@ class ListEditorCubit extends Cubit<ListEditorState> {
     required String name,
     required String description,
     required bool isPrivate,
+    pb.ListTopic topic = pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
   }) async {
     if (state.busy) return;
-    final payload = '$name\u0000$description\u0000$isPrivate';
+    final payload = '$name\u0000$description\u0000$isPrivate\u0000$topic';
     if (_savePayload != payload) {
       _saveKey = _uuid.v4();
       _savePayload = payload;
@@ -75,6 +76,7 @@ class ListEditorCubit extends Cubit<ListEditorState> {
           name: name,
           description: description,
           isPrivate: isPrivate,
+          topic: topic,
         );
       } else {
         saved = await _repository.updateList(
@@ -83,6 +85,7 @@ class ListEditorCubit extends Cubit<ListEditorState> {
           name: name == before.name ? null : name,
           description: description == before.description ? null : description,
           isPrivate: isPrivate == before.isPrivate ? null : isPrivate,
+          topic: topic == before.topic ? null : topic,
         );
       }
       if (isClosed) return;

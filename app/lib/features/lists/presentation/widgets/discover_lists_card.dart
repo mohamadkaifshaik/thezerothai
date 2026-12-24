@@ -6,7 +6,6 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
-import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/lists_repository.dart';
@@ -85,9 +84,7 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
   Widget build(BuildContext context) {
     final cubit = _cubit;
     if (cubit == null) return const SizedBox.shrink();
-    final viewer = context.select(
-      (OnboardingBloc bloc) => bloc.state.myUserId,
-    );
+    final viewer = context.select((OnboardingBloc bloc) => bloc.state.myUserId);
     return BlocBuilder<ListFeedCubit, ListFeedState>(
       bloc: cubit,
       builder: (context, state) {
@@ -97,6 +94,8 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
         return ContextPaneCard(
           key: const ValueKey('discover-lists'),
           title: kDiscoverListsTitle,
+          actionLabel: 'See all',
+          onAction: () => context.push(AppRouter.discoverListsPath),
           margin: widget.margin,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,10 +116,6 @@ class _DiscoverListsCardState extends State<DiscoverListsCard> {
                         )
                       : null,
                 ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppPillButton(label: 'See all', variant: AppButtonVariant.text, onPressed: () => context.push(AppRouter.discoverListsPath),),
-              ),
             ],
           ),
         );

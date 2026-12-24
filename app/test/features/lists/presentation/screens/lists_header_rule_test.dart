@@ -58,9 +58,9 @@ void main() {
           findsNothing,
         );
         if (rtl) {
-          expect(create.left, moreOrLessEquals(pane.left + AppSpacing.xs));
+          expect(create.left, moreOrLessEquals(pane.left + AppSpacing.smd));
         } else {
-          expect(create.right, moreOrLessEquals(pane.right - AppSpacing.xs));
+          expect(create.right, moreOrLessEquals(pane.right - AppSpacing.smd));
         }
         expectNoOverflow(tester);
         await done(tester);
