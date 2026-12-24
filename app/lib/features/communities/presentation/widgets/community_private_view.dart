@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/user/requests_entry_row.dart';
 import 'community_join_control.dart';
 
 /// The Posts tab of a private community for a viewer who is not a member:
@@ -87,34 +86,6 @@ class CommunityPrivateView extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// "N people asked to join · Review": the owner's and moderators' way in to
-/// a private community's join requests, under the hero while any wait.
-class CommunityRequestsBanner extends StatelessWidget {
-  const CommunityRequestsBanner({
-    super.key,
-    required this.count,
-    required this.onReview,
-  });
-
-  final int count;
-  final VoidCallback onReview;
-
-  @override
-  Widget build(BuildContext context) {
-    final asked = count == 1
-        ? '1 person asked to join'
-        : '$count people asked to join';
-    return RequestsEntryRow(
-      key: const ValueKey('community-requests-banner'),
-      icon: Icons.how_to_reg_outlined,
-      title: 'Requests to join',
-      count: '$count',
-      semanticsLabel: '$asked, review requests',
-      onTap: onReview,
     );
   }
 }

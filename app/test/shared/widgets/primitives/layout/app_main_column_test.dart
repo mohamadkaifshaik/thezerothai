@@ -638,7 +638,9 @@ void main() {
       }
       final rect = MatrixUtils.transformRect(matrix, node.rect);
       expect(rect.width, greaterThan(0));
-      final cancel = tester.getRect(find.widgetWithText(AppPillButton, 'Cancel'));
+      final cancel = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Cancel'),
+      );
       final action = tester.getRect(find.byType(AppPillButton).last);
       expect(rect.left, greaterThanOrEqualTo(cancel.right - 0.5));
       expect(rect.right, lessThanOrEqualTo(action.left + 0.5));
@@ -732,7 +734,6 @@ void main() {
         );
       });
     }
-
   });
 
   testWidgets('the column keeps its state across 599, 600, 839, 840, 1199 '

@@ -39,4 +39,19 @@ void main() {
     final local = DateTime(2026, 12, 4, 12);
     expect(formatDay(local.toUtc()), formatDay(local));
   });
+
+  test('a past day is Today, Yesterday, then its date', () {
+    final now = DateTime(DateTime.now().year, 6, 15, 0, 30);
+    expect(formatPastDay(now, now), 'Today');
+    // Half an hour ago is another day.
+    expect(
+      formatPastDay(now.subtract(const Duration(hours: 1)), now),
+      'Yesterday',
+    );
+    expect(formatPastDay(now.subtract(const Duration(days: 2)), now), 'Jun 13');
+    expect(
+      formatPastDay(DateTime(now.year - 1, 6, 15), now),
+      'Jun 15, ${now.year - 1}',
+    );
+  });
 }

@@ -150,7 +150,7 @@ void main() {
       stubRole(role);
       await open(tester);
       expect(find.text('post 2'), findsOneWidget);
-      expect(find.text('Moderation log'), findsNothing);
+      expect(find.text('Manage'), findsNothing);
       expect(find.text('Remove from community'), findsNothing);
     });
   }
@@ -159,14 +159,10 @@ void main() {
     pb.CommunityRole.COMMUNITY_ROLE_OWNER,
     pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
   ]) {
-    testWidgets('${role.name}: Moderation log in the options menu', (
-      tester,
-    ) async {
+    testWidgets('${role.name}: Manage in the header', (tester) async {
       stubRole(role);
       await open(tester);
-      await tester.tap(find.byTooltip('Community options'));
-      await tester.pumpAndSettle();
-      expect(find.text('Moderation log'), findsOneWidget);
+      expect(find.text('Manage'), findsOneWidget);
     });
   }
 

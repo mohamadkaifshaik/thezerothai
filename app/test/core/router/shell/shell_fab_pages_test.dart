@@ -101,7 +101,9 @@ void main() {
     expect(_fabTooltip(tester), startsWith('Post in '));
 
     unawaited(
-      rig.router.push(AppRouter.communityModerationLogPath(kRigCommunityId)),
+      rig.router.push(
+        '${AppRouter.communityPath(kRigCommunityId)}/moderation-log',
+      ),
     );
     await tester.pumpAndSettle();
     expect(_fabTooltip(tester), isNull);
@@ -115,7 +117,7 @@ void main() {
     final rig = CommunitiesTabletRig();
     await rig.pump(
       tester,
-      location: AppRouter.communityModerationLogPath(kRigCommunityId),
+      location: '${AppRouter.communityPath(kRigCommunityId)}/moderation-log',
       width: _phone,
     );
 

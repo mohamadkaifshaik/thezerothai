@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -431,7 +432,9 @@ void main() {
             // Phone: the Plus page (screen 27); wider: the plan comparison.
             expect(
               find.text(
-                width < 600 ? 'Write more.\nPublish articles.' : 'Compare plans',
+                width < 600
+                    ? 'Write more.\nPublish articles.'
+                    : 'Compare plans',
               ),
               findsOneWidget,
             );
@@ -475,7 +478,9 @@ void main() {
                       EdgeInsets.zero,
                       master: false,
                       side: true,
-                      railWidth: tester.getRect(find.byType(NavigationRail)).width,
+                      railWidth: tester
+                          .getRect(find.byType(NavigationRail))
+                          .width,
                     ).center.dx
                   : AppSize.railCompact + (width - AppSize.railCompact) / 2;
               expect(dialog.center.dx, closeTo(expectedCenter, 1));

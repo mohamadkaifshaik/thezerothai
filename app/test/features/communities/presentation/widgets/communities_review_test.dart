@@ -30,7 +30,7 @@ const _membersHint = 'Search members by handle';
 Finder _field(String hint) => find.byWidgetPredicate((w) {
   if (w is! TextField) return false;
   final prompt = w.decoration?.hintText ?? '';
-  return prompt == hint || hint == _membersHint && prompt == 'Search 5 members';
+  return prompt == hint;
 });
 
 Future<void> _typeMembers(WidgetTester tester, String text) async {
@@ -104,7 +104,7 @@ void main() {
             textScale: scale,
           );
           final labels = tabLabels(tester);
-          expect(labels, hasLength(2));
+          expect(labels, hasLength(3));
           for (final p in labels) {
             expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
           }
@@ -139,7 +139,7 @@ void main() {
       expect(rig.server.count('search:'), 0);
     });
 
-    testWidgets('5. the hint shows the member count; the spoken name stays '
+    testWidgets('5. the spoken name is '
         '"Search members"; one character shows the helper', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
@@ -149,7 +149,6 @@ void main() {
         width: 360,
         flags: _searchFlags,
       );
-      expect(_field('Search 5 members'), findsOneWidget);
       expect(
         tester.getSemantics(_field(_membersHint)).label,
         startsWith('Search members'),
@@ -161,58 +160,11 @@ void main() {
       expect(find.text('Type at least 2 characters.'), findsNothing);
       handle.dispose();
     });
-
-    testWidgets('6. no result names the tab: Moderators and Banned', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(
-        tester,
-        location: _membersPath,
-        width: 700,
-        flags: _searchFlags,
-      );
-      await tapCommunityTab(tester, 'Banned');
-      await _typeMembers(tester, 'zz');
-      expect(
-        find.text('No banned people found for that handle.'),
-        findsOneWidget,
-      );
-      await tapCommunityTab(tester, 'Moderators');
-      expect(find.text('No moderators found for that handle.'), findsOneWidget);
-    });
-
-    testWidgets('7. the Moderators tab filters its loaded list by handle '
-        'prefix, with no call', (tester) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(
-        tester,
-        location: _membersPath,
-        width: 700,
-        flags: _searchFlags,
-      );
-      await tapCommunityTab(tester, 'Moderators');
-      await _typeMembers(tester, 'mo');
-      expect(find.text('Mo'), findsOneWidget);
-      expect(find.text('Olivia'), findsNothing);
-      await _typeMembers(tester, '@OL');
-      expect(find.text('Olivia'), findsOneWidget);
-      expect(find.text('Mo'), findsNothing);
-      expect(rig.server.count('search:'), 0);
-      expect(
-        rig.server.count(
-          'members:$kRigCommunityId:COMMUNITY_MEMBER_FILTER_MODERATORS',
-        ),
-        1,
-      );
-    });
   });
 
   group('8. no skeleton flash; a polite count line', () {
     testWidgets('members: the last results stay while the next search '
-        'loads, under "N members match @x"', (tester) async {
+        'loads, under "N people match @x"', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
       await rig.pump(
@@ -222,7 +174,7 @@ void main() {
         flags: _searchFlags,
       );
       await _typeMembers(tester, 'mem');
-      final line = find.text('3 members match @mem');
+      final line = find.text('3 people match @mem');
       expect(line, findsOneWidget);
       expect(tester.getSemantics(line).flagsCollection.isLiveRegion, isTrue);
 
@@ -234,7 +186,7 @@ void main() {
       expect(find.bySemanticsLabel('Searching members'), findsNothing);
       hold.complete();
       await tester.pumpAndSettle();
-      expect(find.text('1 member matches @member1'), findsOneWidget);
+      expect(find.text('1 person matches @member1'), findsOneWidget);
       expect(find.text('Member 2'), findsNothing);
       handle.dispose();
     });
@@ -296,27 +248,6 @@ void main() {
   });
 
   group('12-14. nice-to-have', () {
-    testWidgets('12. the members header keeps its height when the name '
-        'arrives (x1.3)', (tester) async {
-      final rig = CommunitiesTabletRig();
-      final hold = rig.server.holdGet = Completer<void>();
-      await rig.pump(
-        tester,
-        location: _membersPath,
-        width: 360,
-        textScale: 1.3,
-        settle: false,
-      );
-      final title = find.text('Members').first;
-      final before = tester.getRect(title).top;
-      final listTop = tester.getRect(find.text('Member 1')).top;
-      hold.complete();
-      await tester.pumpAndSettle();
-      expect(tester.getRect(find.text('Chess club')).top, before);
-      expect(tester.getRect(find.text('Member 1')).top, listTop);
-      expect(inCommunitiesPage(find.text('Chess club')), findsOneWidget);
-    });
-
     testWidgets('13. band B: when the server turns member search off, the '
         'inline field goes and the page stays whole, with no pane', (
       tester,

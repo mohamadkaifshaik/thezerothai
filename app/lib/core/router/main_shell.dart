@@ -936,9 +936,9 @@ bool _isListPage(String location) =>
       _ => false,
     };
 
-/// A community (`/communities/:id`), New community or Edit community.
+/// A community (`/communities/:id`), New community and the pages under one.
 bool _isCommunityPage(String location) => switch (_segments(location)) {
-  ['communities', _] || ['communities', _, 'edit'] => true,
+  ['communities', _] || ['communities', _, _] => true,
   _ => false,
 };
 

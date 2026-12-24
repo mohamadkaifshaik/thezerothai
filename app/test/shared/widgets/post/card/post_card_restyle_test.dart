@@ -271,10 +271,7 @@ void main() {
           AppFocalPost.avatar,
         );
         final text = tester.widget<PostRichText>(find.byType(PostRichText));
-        expect(
-          text.style?.fontSize,
-          wide ? AppFocalPost.bodySizeWide : 19,
-        );
+        expect(text.style?.fontSize, wide ? AppFocalPost.bodySizeWide : 19);
         expectNoOverflow(tester);
       });
     }

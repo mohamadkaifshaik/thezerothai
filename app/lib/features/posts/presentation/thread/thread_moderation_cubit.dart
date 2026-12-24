@@ -60,8 +60,8 @@ class ThreadModerationCubit extends Cubit<ThreadModerationState> {
     emit(ThreadModerationState(communityId: communityId, role: role));
   }
 
-  Future<AppException?> hide(String replyId) =>
-      _moderation?.hidePost(replyId) ??
+  Future<AppException?> hide(String replyId, String reason) =>
+      _moderation?.hidePost(replyId, reason: reason) ??
       Future.value(const NotFoundException('post not found'));
 
   Future<AppException?> restore(String replyId) =>

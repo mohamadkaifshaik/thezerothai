@@ -59,9 +59,7 @@ const kContextPaneFlags = <String>{
 
 /// The flag sets the tablet tests run under, by name. One shell since
 /// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
-const kTabletFlagModes = <String, Set<String>>{
-  'tablet layout': <String>{},
-};
+const kTabletFlagModes = <String, Set<String>>{'tablet layout': <String>{}};
 
 /// The paths [ContextPaneRig] routes, each a `ShellRoute` child under the
 /// real `MainShell`.

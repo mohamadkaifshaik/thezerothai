@@ -26,7 +26,10 @@ const _height = 900.0;
 /// Every `SafeArea` of the page (the bar's own excluded) passes the whole
 /// height on to its child.
 void expectPageHeight(WidgetTester tester, {required bool hasBar}) {
-  expect(find.byType(AppFloatingBottomBar), hasBar ? findsOneWidget : findsNothing);
+  expect(
+    find.byType(AppFloatingBottomBar),
+    hasBar ? findsOneWidget : findsNothing,
+  );
   final bar = find.byType(AppFloatingBottomBar);
   var checked = 0;
   for (final e in find.byType(SafeArea).evaluate()) {
@@ -115,7 +118,7 @@ void main() {
     ),
     'Moderation log': (t) => _communities(
       t,
-      AppRouter.communityModerationLogPath(communities.kRigCommunityId),
+      '${AppRouter.communityPath(communities.kRigCommunityId)}/moderation-log',
     ),
     'New community': (t) => _communities(t, AppRouter.communityNewPath),
     'Plans': (t) => _plans(t, AppRouter.plansPath),

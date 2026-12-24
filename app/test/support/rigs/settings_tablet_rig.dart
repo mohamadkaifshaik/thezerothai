@@ -112,9 +112,7 @@ const kSettingsTabletFlags = <String>{
 };
 
 /// The same without the two shell flags (legacy chrome, phone layout).
-final kSettingsRowFlags = {...kSettingsTabletFlags}
-  
-  ;
+final kSettingsRowFlags = {...kSettingsTabletFlags};
 
 /// The flag sets the tablet tests run under, by name. One shell since
 /// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
@@ -237,7 +235,10 @@ class SettingsTabletRig {
 
     Widget stubLeaf(String path) => Builder(
       builder: (context) => Scaffold(
-        appBar: AppPageBar(title: 'leaf $path', onBack: () => leaveSettingsLeaf(context, path),),
+        appBar: AppPageBar(
+          title: 'leaf $path',
+          onBack: () => leaveSettingsLeaf(context, path),
+        ),
         body: ListView(children: [TextField(key: stubLeafField(path))]),
       ),
     );

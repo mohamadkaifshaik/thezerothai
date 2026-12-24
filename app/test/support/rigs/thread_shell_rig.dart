@@ -347,8 +347,7 @@ class ThreadShellRig {
                 body: Column(
                   children: [
                     Text('Reply target ${state.pathParameters['id']}'),
-                    if (state.extra case final String text)
-                      Text('With: $text'),
+                    if (state.extra case final String text) Text('With: $text'),
                     IconButton(
                       tooltip: 'Close',
                       onPressed: () => context.pop(),

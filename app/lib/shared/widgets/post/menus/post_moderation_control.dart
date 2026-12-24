@@ -21,14 +21,19 @@ class PostModerationControl {
     this.repliesOnly = false,
     this.pinnedPostIds = const <String>[],
     this.onSetPin,
+    this.rules = const <String>[],
   });
 
   /// The community whose feed this is. Only its own posts get the row.
   final String communityId;
   final String communityName;
 
-  /// Hides [postId] from the community view; throws on failure.
-  final Future<void> Function(String postId) onHide;
+  /// Hides [postId] from the community view, with the moderator's reason (""
+  /// for none); throws on failure.
+  final Future<void> Function(String postId, String reason) onHide;
+
+  /// The titles of the community's rules, to pick a reason from.
+  final List<String> rules;
 
   /// Restores [postId] (the snackbar's Undo); throws on failure.
   final Future<void> Function(String postId) onRestore;

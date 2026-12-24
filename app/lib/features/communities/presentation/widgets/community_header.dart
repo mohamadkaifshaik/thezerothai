@@ -51,6 +51,8 @@ class CommunityHeader extends StatelessWidget {
     this.onShare,
     this.onCompose,
     this.onEdit,
+    this.onManage,
+    this.waiting = '0',
   });
 
   final String communityId;
@@ -74,6 +76,13 @@ class CommunityHeader extends StatelessWidget {
   /// Opens the Edit form; null hides the button. The screen passes it only
   /// for the owner of a community that is not archived.
   final VoidCallback? onEdit;
+
+  /// Opens Manage; null hides the button (only the owner and moderators have
+  /// it).
+  final VoidCallback? onManage;
+
+  /// How much waits there: "5", "20+", "0" for nothing.
+  final String waiting;
 
   /// The drawing on the cover.
   static AppSceneKind sceneFor(String id, CommunityDetailState state) =>
@@ -230,11 +239,24 @@ class CommunityHeader extends StatelessWidget {
         runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (onManage != null)
+            AppPillButton(
+              label: waiting == '0' ? 'Manage' : 'Manage, $waiting',
+              semanticsLabel: waiting == '0'
+                  ? 'Manage community'
+                  : 'Manage community, $waiting waiting',
+              icon: Icons.shield_outlined,
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: onManage,
+            ),
           if (compose != null)
             AppPillButton(
               label: 'Post',
               semanticsLabel: 'Post in ${community.name}',
-              variant: AppButtonVariant.navy,
+              variant: onManage == null
+                  ? AppButtonVariant.navy
+                  : AppButtonVariant.outline,
               compact: true,
               onPressed: compose,
             ),

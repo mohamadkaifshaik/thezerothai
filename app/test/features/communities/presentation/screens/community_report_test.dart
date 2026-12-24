@@ -172,13 +172,10 @@ void main() {
     });
   }
 
-  testWidgets('owner: the menu never offers Report', (tester) async {
+  testWidgets('owner: no menu, for there is nothing to report', (tester) async {
     stubRole(pb.CommunityRole.COMMUNITY_ROLE_OWNER);
     await open(tester);
-    await tester.tap(menu());
-    await tester.pumpAndSettle();
-    expect(find.text('Hidden posts'), findsOneWidget);
-    expect(find.text('Report Community'), findsNothing);
+    expect(menu(), findsNothing);
   });
 
   testWidgets('reports flag off: no menu', (tester) async {

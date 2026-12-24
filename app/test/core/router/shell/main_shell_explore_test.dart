@@ -516,9 +516,7 @@ void main() {
         )
         .opacity;
 
-    testWidgets('For you shows the top 3 trends', (
-      tester,
-    ) async {
+    testWidgets('For you shows the top 3 trends', (tester) async {
       final search = repo(30);
       await pump(tester, flags: withTrends, search: search, forYou: true);
       await jumpToEnd(tester);
@@ -540,7 +538,9 @@ void main() {
         search: repo(30),
         forYou: true,
       );
-      final seeAll = find.byKey(const ValueKey('explore-see-all-talked about today'));
+      final seeAll = find.byKey(
+        const ValueKey('explore-see-all-talked about today'),
+      );
       expect(seeAll, findsOneWidget);
       final target = tester.getSize(seeAll);
       expect(target.height, greaterThanOrEqualTo(48));

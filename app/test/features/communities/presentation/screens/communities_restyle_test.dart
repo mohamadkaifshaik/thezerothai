@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -7,10 +8,8 @@ import 'package:dzeroth/core/widgets/states/app_error_view.dart'
     show rateLimitedMessage;
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_search_copy.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
@@ -309,74 +308,12 @@ void main() {
     });
   });
 
-  group('CommunityMembers: F24 Moderators tab', () {
-    testWidgets('a moderator: Members, Moderators, Banned; Moderators loads '
-        'once when first shown and lists the owner and moderators', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(tester, location: _membersPath, width: 700);
-      expect(
-        rig.server.count(
-          'members:$kRigCommunityId:'
-          'COMMUNITY_MEMBER_FILTER_MODERATORS',
-        ),
-        0,
-      );
-      await tester.tap(find.text('Moderators'));
-      await tester.pumpAndSettle();
-      expect(
-        rig.server.count(
-          'members:$kRigCommunityId:'
-          'COMMUNITY_MEMBER_FILTER_MODERATORS',
-        ),
-        1,
-      );
-      expect(find.text('Olivia'), findsOneWidget);
-      expect(find.text('Mo'), findsOneWidget);
-      expect(find.text('Member 1'), findsNothing);
-      expect(find.text('Owner'), findsOneWidget);
-      // Back and forth: no second call.
-      Finder tab(String label) => find.descendant(
-        of: find.byType(AppTabBar),
-        matching: find.text(label),
-      );
-      await tester.tap(tab('Members'));
-      await tester.pumpAndSettle();
-      await tester.tap(tab('Moderators'));
-      await tester.pumpAndSettle();
-      expect(
-        rig.server.count(
-          'members:$kRigCommunityId:'
-          'COMMUNITY_MEMBER_FILTER_MODERATORS',
-        ),
-        1,
-      );
-    });
-
-    testWidgets('a member: no tabs and no MODERATORS call', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, location: _membersPath, width: 360);
-      expect(find.byType(AppTabBar), findsNothing);
-      expect(find.text('Moderators'), findsNothing);
-      expect(rig.server.count('members:'), 1);
-    });
-
-    testWidgets('the phone header is the community name', (tester) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, location: _membersPath, width: 360);
-      expect(inCommunitiesPage(find.text('Chess club')), findsOneWidget);
-      expect(find.text('Members'), findsNothing);
-    });
-  });
-
   group('CommunityMembers: F36 Search members', () {
     for (final w in _widths) {
       for (final on in [true, false]) {
         testWidgets(
           '$w, community_member_search ${on ? 'on' : 'off'}: '
-          '${!on ? 'no field, no search call' : 'the field follows the layout for this width'}',
+          '${!on ? 'no field, no search call' : 'the field searches by handle'}',
           (tester) async {
             final rig = CommunitiesTabletRig();
             rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
@@ -394,28 +331,13 @@ void main() {
             }
             expect(_field(kSearchMembersHint), findsOneWidget);
             final field = inCommunitiesPage(_field(kSearchMembersHint));
-            if (w >= 1200) {
-              // The desktop's field is the side column's, beside the tabs.
-              expect(field, findsNothing);
-              expect(
-                tester.getRect(_field(kSearchMembersHint)).left,
-                greaterThanOrEqualTo(
-                  tester.getRect(find.byType(AppTabBar)).right,
-                ),
-              );
-            } else if (w < AppBreakpoints.mobile) {
-              expect(
-                tester.getRect(field).top,
-                greaterThanOrEqualTo(
-                  tester.getRect(find.byType(AppTabBar)).bottom,
-                ),
-              );
-            } else {
-              expect(
-                tester.getRect(field).bottom,
-                lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
-              );
-            }
+            // Under the tabs, over the list, at every width.
+            expect(
+              tester.getRect(field).top,
+              greaterThanOrEqualTo(
+                tester.getRect(find.byType(AppTabBar)).bottom,
+              ),
+            );
             // Typing searches the Members tab by handle; results replace it.
             await tester.enterText(_field(kSearchMembersHint), '@Mem');
             await tester.pump(const Duration(milliseconds: 299));
@@ -424,8 +346,6 @@ void main() {
             await tester.pumpAndSettle();
             expect(rig.server.calls.where((c) => c.startsWith('search:')), [
               'search:$kRigCommunityId:mem:COMMUNITY_MEMBER_FILTER_JOINED',
-              if (w < AppBreakpoints.mobile)
-                'search:$kRigCommunityId:mem:COMMUNITY_MEMBER_FILTER_BANNED',
             ]);
             expect(inCommunitiesPage(find.text('Member 1')), findsOneWidget);
             expect(inCommunitiesPage(find.text('Olivia')), findsNothing);
@@ -491,8 +411,7 @@ void main() {
       expect(find.text('Member 1'), findsOneWidget);
     });
 
-    testWidgets('the Moderators tab filters its own list with no call '
-        '(review item 7); Banned asks BANNED', (tester) async {
+    testWidgets('Banned asks among the banned', (tester) async {
       final rig = CommunitiesTabletRig();
       rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
       await rig.pump(
@@ -501,16 +420,9 @@ void main() {
         width: 700,
         flags: _searchFlags,
       );
-      await tapCommunityTab(tester, 'Moderators');
-      await _type(tester, kSearchMembersHint, 'm');
-      // One character: the tab's own list (the owner and Mo).
-      expect(find.text('Olivia'), findsOneWidget);
       await _type(tester, kSearchMembersHint, 'mo');
-      expect(rig.server.count('search:'), 0);
-      expect(find.text('Mo'), findsOneWidget);
-      expect(find.text('Olivia'), findsNothing);
-
-      await tapCommunityTab(tester, 'Banned');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Banned'));
+      await tester.pumpAndSettle();
       expect(
         rig.server.calls.last,
         'search:$kRigCommunityId:mo:COMMUNITY_MEMBER_FILTER_BANNED',
@@ -583,9 +495,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(inCommunitiesPage(find.text('Member 2')), findsOneWidget);
-      final state = tester.state(find.byType(CommunityMembersScreen));
+      final state = tester.state(find.byType(CommunityManageScreen));
       await rig.resize(tester, 744);
-      expect(tester.state(find.byType(CommunityMembersScreen)), same(state));
+      expect(tester.state(find.byType(CommunityManageScreen)), same(state));
       expect(
         tester
             .widget<TextField>(inCommunitiesPage(_field(kSearchMembersHint)))
@@ -636,32 +548,6 @@ void main() {
         expect(find.text(kNoMembersFoundTitle), findsOneWidget);
       });
     }
-  });
-
-  group('ModLog rows (R10)', () {
-    testWidgets('each entry has its action tile beside the sentence', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(
-        tester,
-        location: AppRouter.communityModerationLogPath(kRigCommunityId),
-        width: 360,
-      );
-      final rows = find.byType(ModerationLogRow);
-      expect(rows, findsNWidgets(3));
-      for (final row in rows.evaluate()) {
-        final tile = find.descendant(
-          of: find.byWidget(row.widget),
-          matching: find.byKey(const ValueKey('moderation-log-tile')),
-        );
-        expect(tester.getSize(tile), const Size.square(kModerationLogTileSize));
-        // R10b: a neutral tile drawn in the feature (was the teal AppTileIcon).
-        final glyph = find.descendant(of: tile, matching: find.byType(Icon));
-        expect(tester.widget<Icon>(glyph).icon, Icons.block);
-      }
-    });
   });
 
   group('R10 follow-ups', () {

@@ -102,10 +102,9 @@ void main() {
     expect(list.right, 360);
     expect(_tiles(tester).first.left, closeTo(_gutter, 0.01));
     // Row height follows the column (360 - 2 x 20), not the full width.
-    final height = PostMedia.rowHeight(
-      [for (var i = 0; i < 3; i++) _photo(900, 1600, n: i)],
-      column: 320,
-    );
+    final height = PostMedia.rowHeight([
+      for (var i = 0; i < 3; i++) _photo(900, 1600, n: i),
+    ], column: 320);
     expect(list.height, closeTo(height, 0.01));
     // Scrolled, a tile passes the body's start edge into the padding, and a
     // tap there (inside the old padding) still opens it.

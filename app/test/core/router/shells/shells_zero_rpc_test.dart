@@ -29,9 +29,7 @@ void main() {
     registerFallbackValue(const AuthSubscriptionRequested());
   });
 
-  final pages = {
-    'Creator Studio': AppRouter.creatorStudioPath,
-  };
+  final pages = {'Creator Studio': AppRouter.creatorStudioPath};
 
   for (final width in kMatrixWidths) {
     for (final entry in pages.entries) {

@@ -1,12 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/theme/app_theme.dart' show AppBreakpoints;
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_moderation_log_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -321,17 +319,17 @@ void main() {
       expect(find.text('Join'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
 
-    forEachThemeAndWidth('moderator header: Joined, Post, Moderation log, '
-        'Unpin', (tester, env) async {
+    forEachThemeAndWidth('moderator header: Joined, Post, Manage, Unpin', (
+      tester,
+      env,
+    ) async {
       pinned = true;
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR);
       await open(tester, env);
       expectNoOverflow(tester);
       expect(find.text('Unpin from Home'), findsOneWidget);
-      await tester.tap(find.byTooltip('Community options'));
-      await tester.pumpAndSettle();
-      expectNoOverflow(tester);
-      expect(find.text('Moderation log'), findsOneWidget);
+      expect(find.text('Manage'), findsOneWidget);
+      expect(find.text('Joined'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('NOT_FOUND: the unavailable view fits', (
@@ -443,7 +441,7 @@ void main() {
   });
 
   // ------------------------------------------------------------- Members
-  group('CommunityMembersScreen states', () {
+  group('Members states', () {
     late _MockCommunities communities;
     setUp(() => communities = _MockCommunities());
 
@@ -504,7 +502,10 @@ void main() {
         ],
         child: BlocProvider<OnboardingBloc>.value(
           value: onboardingWith(const {'communities', 'graph'}),
-          child: const CommunityMembersScreen(communityId: '77'),
+          child: const CommunityManageScreen(
+            communityId: '77',
+            tab: ManageTab.members,
+          ),
         ),
       ),
       brightness: env.brightness,
@@ -551,19 +552,10 @@ void main() {
           ]);
           await open(tester, env);
           expectNoOverflow(tester);
-          if (env.size.width < AppBreakpoints.mobile) {
-            await tester.longPress(
-              find.widgetWithText(AppPillButton, 'Make mod'),
-            );
-            await tester.pumpAndSettle();
-            expectNoOverflow(tester);
-            await tester.tap(find.text('Ban from Community'));
-          } else {
-            await tester.tap(find.byTooltip('Moderate @member3'));
-            await tester.pumpAndSettle();
-            expectNoOverflow(tester);
-            await tester.tap(find.text('Ban from Community'));
-          }
+          await tester.tap(find.byTooltip('Actions for @member3'));
+          await tester.pumpAndSettle();
+          expectNoOverflow(tester);
+          await tester.tap(find.text('Ban from Community'));
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
           expect(find.widgetWithText(AppPillButton, 'Ban'), findsOneWidget);
@@ -576,15 +568,18 @@ void main() {
   });
 
   // ------------------------------------------------------ Moderation log
-  group('CommunityModerationLogScreen states', () {
+  group('Log states', () {
     late _MockCommunities communities;
     setUp(() => communities = _MockCommunities());
 
     Future<void> open(WidgetTester tester, MatrixEnv env, {Object? error}) {
-      // The header's subtitle names the community (R10b: one GetCommunity).
       when(() => communities.getCommunity(any())).thenAnswer(
         (_) async => pb.GetCommunityResponse(
-          community: pb.Community(communityId: '77', name: 'Coffee club'),
+          community: pb.Community(
+            communityId: '77',
+            name: 'Coffee club',
+            viewerRole: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
+          ),
         ),
       );
       when(
@@ -601,9 +596,12 @@ void main() {
         tester,
         RepositoryProvider<CommunitiesRepository>.value(
           value: communities,
-          child: CommunityModerationLogScreen(
-            communityId: '77',
-            now: DateTime.now(),
+          child: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWith(const {'communities'}),
+            child: const CommunityManageScreen(
+              communityId: '77',
+              tab: ManageTab.log,
+            ),
           ),
         ),
         brightness: env.brightness,

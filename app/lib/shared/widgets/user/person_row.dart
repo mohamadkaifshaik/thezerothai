@@ -69,6 +69,9 @@ class PersonRow extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   static const double avatarSize = AppSize.avatarRow;
+
+  /// Where the name starts, for what stands under the row.
+  static const double textInset = AppSpacing.md + avatarSize + AppSpacing.smd;
   static const EdgeInsetsGeometry defaultPadding = EdgeInsets.symmetric(
     horizontal: AppSpacing.md,
     vertical: AppSpacing.smd,

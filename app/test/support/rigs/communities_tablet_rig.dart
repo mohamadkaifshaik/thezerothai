@@ -13,8 +13,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/community_moderation_log_screen.dart';
+import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -162,6 +161,30 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
   /// Non-null: ListModerationLog fails with it (locked, not found).
   AppException? logError;
 
+  /// The reasons given with a role change, in order.
+  final reasons = <String>[];
+
+  /// The role changes themselves, in order.
+  final actions = <pb.MemberRoleAction>[];
+
+  /// Non-null: a role change, a decision and a restore fail with it.
+  AppException? actError;
+
+  /// The moderators besides the owner (GetCommunity).
+  List<graph.UserListItem> moderators = [person('m1', 'mo', 'Mo')];
+
+  /// The banned (ListCommunityMembers).
+  List<pb.CommunityMember> banned = [];
+
+  /// Who asked to join: makes the community private.
+  List<pb.CommunityMember>? requests;
+
+  /// The posts that wait: turns post approval on.
+  List<pb.PendingCommunityPost>? pending;
+
+  /// The hidden posts.
+  List<pb.HiddenCommunityPost> hidden = [];
+
   /// Non-null: the log a moderator reads, instead of three bans.
   List<pb.ModerationLogEntry>? logEntries;
 
@@ -178,6 +201,13 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
     viewerRole: viewerRole,
     avatarUrl: avatarUrl,
     avatarThumbUrl: avatarUrl,
+    visibility: requests == null
+        ? null
+        : pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE,
+    pendingRequestCount: Int64(requests?.length ?? 0),
+    postApproval: pending == null
+        ? null
+        : pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
   );
 
   static graph.UserListItem person(String id, String handle, String name) =>
@@ -237,7 +267,7 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
       community: _community(),
       rules: rules,
       owner: person('o1', 'olivia', 'Olivia'),
-      moderators: [person('m1', 'mo', 'Mo')],
+      moderators: moderators,
     );
   }
 
@@ -271,8 +301,11 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
     String pageToken = '',
   }) async {
     calls.add('members:$communityId:${filter.name}');
+    if (filter == pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_REQUESTED) {
+      return CommunityMembersPage(members: List.of(requests ?? []));
+    }
     if (filter == pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_BANNED) {
-      return const CommunityMembersPage(members: []);
+      return CommunityMembersPage(members: List.of(banned));
     }
     if (filter == pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_MODERATORS) {
       return CommunityMembersPage(
@@ -347,11 +380,68 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
     required String communityId,
     required String userId,
     required pb.MemberRoleAction action,
+    String reason = '',
   }) async {
     calls.add('role:$communityId:$userId');
+    if (actError case final error?) throw error;
+    reasons.add(reason);
+    actions.add(action);
     return pb.SetMemberRoleResponse(
-      role: pb.CommunityRole.COMMUNITY_ROLE_BANNED,
+      role: switch (action) {
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_MAKE_MODERATOR =>
+          pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MODERATOR ||
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_APPROVE_REQUEST =>
+          pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP =>
+          pb.CommunityRole.COMMUNITY_ROLE_OWNER,
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_BAN =>
+          pb.CommunityRole.COMMUNITY_ROLE_BANNED,
+        _ => pb.CommunityRole.COMMUNITY_ROLE_NONE,
+      },
     );
+  }
+
+  @override
+  Future<PendingPostsPage> listPendingPosts({
+    required String communityId,
+    int pageSize = 0,
+    String pageToken = '',
+  }) async {
+    calls.add('pending:$communityId');
+    return PendingPostsPage(posts: List.of(pending ?? []));
+  }
+
+  @override
+  Future<void> decidePost({
+    required String idempotencyKey,
+    required String communityId,
+    required String postId,
+    required bool approve,
+  }) async {
+    calls.add('${approve ? 'approve' : 'decline'}:$postId');
+    if (actError case final error?) throw error;
+    pending?.removeWhere((post) => post.postId == postId);
+  }
+
+  @override
+  Future<HiddenPostsPage> listHiddenPosts({
+    required String communityId,
+    int pageSize = 0,
+    String pageToken = '',
+  }) async {
+    calls.add('hidden:$communityId');
+    return HiddenPostsPage(posts: List.of(hidden));
+  }
+
+  @override
+  Future<void> restorePost({
+    required String idempotencyKey,
+    required String communityId,
+    required String postId,
+  }) async {
+    calls.add('restore:$postId');
+    if (actError case final error?) throw error;
   }
 
   @override
@@ -387,7 +477,7 @@ ts.Timestamp _ts(DateTime t) => ts.Timestamp.fromDateTime(t.toUtc());
 
 /// The real `MainShell` in a real `ShellRoute` around the real communities
 /// pages (`CommunitiesScreen`, `CreateCommunityScreen`, `CommunityScreen`,
-/// `CommunityMembersScreen`, `CommunityModerationLogScreen`) over a
+/// `CommunityManageScreen`) over a
 /// [FakeCommunitiesServer], with the shared cubits of the context pane's
 /// global set (`TrendsCubit`, `SuggestionsCubit`) over fakes. `/home`,
 /// `/plans/mine` and `/profile/:handle` are stubs.
@@ -409,6 +499,9 @@ class CommunitiesTabletRig {
   /// The community's plans; null: no repository of them.
   BeaconsRepository? beacons;
   late GoRouter router;
+
+  /// The reference time of Manage.
+  DateTime now = kRigNow;
 
   /// `refresh` calls of the community feed (the Posts tab's one open).
   int feedRefreshes = 0;
@@ -462,6 +555,7 @@ class CommunitiesTabletRig {
     addTearDown(suggestions.close);
     final graph = _MockGraph();
     when(() => graph.followRequestsUnavailable).thenReturn(false);
+    when(() => graph.commonGround(any())).thenAnswer((_) async => const []);
     final tabs = _MockTabs();
     when(() => tabs.changes).thenAnswer((_) => const Stream.empty());
     when(() => tabs.isPinned(any(), any())).thenReturn(false);
@@ -473,6 +567,7 @@ class CommunitiesTabletRig {
     when(() => timeline.sinceRefresh(any())).thenReturn(null);
     when(() => timeline.sinceRefreshAttempt(any())).thenReturn(null);
     when(() => timeline.rateLimitedFor()).thenReturn(null);
+    when(() => timeline.forgetFeed(any())).thenAnswer((_) async {});
     when(() => timeline.cached(any())).thenAnswer((_) async => snapshotOf([]));
     when(() => timeline.refresh(any())).thenAnswer((_) async {
       feedRefreshes++;
@@ -511,21 +606,21 @@ class CommunitiesTabletRig {
               builder: (context, state) =>
                   CommunityScreen(communityId: state.pathParameters['id']!),
             ),
-            GoRoute(
-              path: '/communities/:id/members',
-              builder: (context, state) => CommunityMembersScreen(
-                communityId: state.pathParameters['id']!,
-                startOnLog:
-                    state.uri.queryParameters['tab'] == 'moderation-log',
+            for (final (path, tab) in const [
+              ('members', ManageTab.members),
+              ('moderation-log', ManageTab.log),
+              ('hidden-posts', ManageTab.hidden),
+              ('requests', ManageTab.requests),
+              ('pending', ManageTab.review),
+            ])
+              GoRoute(
+                path: '/communities/:id/$path',
+                builder: (context, state) => CommunityManageScreen(
+                  communityId: state.pathParameters['id']!,
+                  tab: tab,
+                  now: now,
+                ),
               ),
-            ),
-            GoRoute(
-              path: '/communities/:id/moderation-log',
-              builder: (context, state) => CommunityModerationLogScreen(
-                communityId: state.pathParameters['id']!,
-                now: kRigNow,
-              ),
-            ),
             GoRoute(
               path: AppRouter.planNewPath,
               builder: (context, state) => stub('New plan stub'),
@@ -621,8 +716,7 @@ Finder findCommunitiesPage() => find.byWidgetPredicate(
       w is CommunitiesScreen ||
       w is CreateCommunityScreen ||
       w is CommunityScreen ||
-      w is CommunityMembersScreen ||
-      w is CommunityModerationLogScreen,
+      w is CommunityManageScreen,
 );
 
 /// [finder] inside the route child.

@@ -15,15 +15,10 @@ typedef SearchCommunityMembers = Future<List<pb.CommunityMember>> Function({
   required pb.CommunityMemberFilter filter,
 });
 
-/// Which tab of the members page a search looks in.
+/// Whom a search looks among.
 enum MemberSearchScope {
   /// JOINED members: `SearchCommunityMembers`.
   members,
-
-  /// The owner and the moderators: the page filters its own loaded
-  /// Moderators list by handle prefix, with no call (at most 11 rows, all
-  /// loaded; the server takes no MODERATORS filter for a search).
-  moderators,
 
   /// BANNED users (owner and moderators only): `SearchCommunityMembers`.
   banned,
@@ -33,10 +28,9 @@ enum MemberSearchScope {
 ///   list.
 /// - [invalid] / [tooLong]: the text can't be a handle prefix; a hint, no
 ///   call.
-/// - [local]: the Moderators tab filters its own list ([prefix]); no call.
 /// - [loading], [ready], [error]: one search's states. While a search loads
 ///   the previous [MemberSearchState.results] stay (no skeleton flash).
-enum MemberSearchStatus { idle, invalid, tooLong, local, loading, ready, error }
+enum MemberSearchStatus { idle, invalid, tooLong, loading, ready, error }
 
 @immutable
 class MemberSearchState {
@@ -56,7 +50,7 @@ class MemberSearchState {
   /// search loads).
   final String resultsPrefix;
 
-  /// The prefix being searched (or filtered, [MemberSearchStatus.local]).
+  /// The prefix being searched.
   final String prefix;
   final AppException? error;
 
@@ -87,7 +81,7 @@ class MemberSearchState {
 
 /// The members page's search field (F36): debounced ([debounce], 300 ms),
 /// at least 2 characters of a handle, one call per settled prefix, the
-/// latest answer wins. The active tab sets the [MemberSearchScope].
+/// latest answer wins. The page sets the [MemberSearchScope].
 class CommunityMemberSearchCubit extends Cubit<MemberSearchState> {
   CommunityMemberSearchCubit({
     required SearchCommunityMembers search,
@@ -111,8 +105,8 @@ class CommunityMemberSearchCubit extends Cubit<MemberSearchState> {
     _restart(wait: true);
   }
 
-  /// The page switched tabs: the same text, searched in [scope] at once (the
-  /// other tab's results are not kept).
+  /// The page shows other people: the same text, searched in [scope] at once (the
+  /// other results are not kept).
   void setScope(MemberSearchScope scope) {
     if (scope == _scope) return;
     _scope = scope;
@@ -158,12 +152,8 @@ class CommunityMemberSearchCubit extends Cubit<MemberSearchState> {
         emit(cleared(MemberSearchStatus.tooLong));
       case MemberSearchInput.ready:
         final prefix = memberSearchPrefix(_raw)!;
-        if (_scope == MemberSearchScope.moderators) {
-          emit(cleared(MemberSearchStatus.local));
-          return;
-        }
         // The last answer stays on screen while the next one loads, unless
-        // it was another tab's.
+        // it was about other people.
         final stays =
             keep &&
             (state.status == MemberSearchStatus.ready ||

@@ -36,6 +36,8 @@ class CommunityDetailState {
     this.pinWriteUnavailable = false,
     this.pinBusy = false,
     this.recentMembers = const [],
+    this.toReview = 0,
+    this.moreToReview = false,
   });
 
   final CommunityDetailStatus status;
@@ -71,6 +73,11 @@ class CommunityDetailState {
   /// (the header shows the moderators until then) and when it fails.
   final List<graph.UserListItem> recentMembers;
 
+  /// How many posts wait for a moderator, as far as the first page says;
+  /// [moreToReview] when there are others. For the owner and moderators.
+  final int toReview;
+  final bool moreToReview;
+
   CommunityDetailState copyWith({
     CommunityDetailStatus? status,
     pb.Community? community,
@@ -88,6 +95,8 @@ class CommunityDetailState {
     bool? pinWriteUnavailable,
     bool? pinBusy,
     List<graph.UserListItem>? recentMembers,
+    int? toReview,
+    bool? moreToReview,
   }) => CommunityDetailState(
     status: status ?? this.status,
     community: community ?? this.community,
@@ -104,5 +113,7 @@ class CommunityDetailState {
     pinWriteUnavailable: pinWriteUnavailable ?? this.pinWriteUnavailable,
     pinBusy: pinBusy ?? this.pinBusy,
     recentMembers: recentMembers ?? this.recentMembers,
+    toReview: toReview ?? this.toReview,
+    moreToReview: moreToReview ?? this.moreToReview,
   );
 }

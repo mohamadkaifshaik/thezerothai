@@ -59,13 +59,15 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
     emit(CommunityModerationState(busy: next));
   }
 
-  Future<AppException?> hidePost(String postId) => _run(
-    'hide',
+  Future<AppException?> hidePost(String postId, {String reason = ''}) => _run(
+    'hide $reason',
     postId,
     () => _communities.hidePost(
-      idempotencyKey: _key('hide', postId),
+      // Another reason is another request.
+      idempotencyKey: _key('hide $reason', postId),
       communityId: communityId,
       postId: postId,
+      reason: reason,
     ),
   );
 
@@ -106,9 +108,10 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
   /// Runs one [pb.MemberRoleAction]; returns the new role or the failure.
   Future<({RoleChange? change, AppException? error})> setRole(
     String userId,
-    pb.MemberRoleAction action,
-  ) async {
-    final name = action.name;
+    pb.MemberRoleAction action, {
+    String reason = '',
+  }) async {
+    final name = '${action.name} $reason';
     _setBusy(userId, true);
     try {
       final r = await _communities.setMemberRole(
@@ -116,6 +119,7 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
         communityId: communityId,
         userId: userId,
         action: action,
+        reason: reason,
       );
       _keys.remove('$name:$userId');
       return (

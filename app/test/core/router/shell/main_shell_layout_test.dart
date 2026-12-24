@@ -1002,7 +1002,6 @@ void main() {
       expect(find.text('settings body'), findsOneWidget);
       expect(find.text('Select a setting'), findsNothing);
     });
-
   });
 
   group('Lists entry (W5-11)', () {
@@ -1043,13 +1042,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('lists body'), findsOneWidget);
         final selected = width >= AppBreakpoints.desktop
-            ? tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex
+            ? tester
+                  .widget<NavigationRail>(find.byType(NavigationRail))
+                  .selectedIndex
             : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
         expect(selected, 3);
       });
     }
 
-    testWidgets('absent with lists off; never in the phone bottom bar', (tester) async {
+    testWidgets('absent with lists off; never in the phone bottom bar', (
+      tester,
+    ) async {
       for (final width in [360.0, 600.0, 1300.0]) {
         await pump(tester, width: width, flags: const {'posts'});
         expect(byNavIcon(Icons.list_alt_outlined), findsNothing);
@@ -1096,7 +1099,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('communities body'), findsOneWidget);
         final selected = width >= AppBreakpoints.desktop
-            ? tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex
+            ? tester
+                  .widget<NavigationRail>(find.byType(NavigationRail))
+                  .selectedIndex
             : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
         expect(selected, 3);
       });
@@ -1149,21 +1154,25 @@ void main() {
                     .map((d) => d.label)
                     .toList();
           expect(labels, [
-          'Home',
-          'Plans',
-          'Rankings',
-          'Communities',
-          'Profile',
-          if (width < AppBreakpoints.desktop) 'More',
-        ]);
+            'Home',
+            'Plans',
+            'Rankings',
+            'Communities',
+            'Profile',
+            if (width < AppBreakpoints.desktop) 'More',
+          ]);
 
           await tester.tap(byNavIcon(Icons.track_changes));
           await tester.pumpAndSettle();
           expect(find.text('plans body'), findsOneWidget);
           // The Plans page selects the Plans tab (its filled icon shows).
           final selected = width >= AppBreakpoints.desktop
-              ? tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex
-              : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
+              ? tester
+                    .widget<NavigationRail>(find.byType(NavigationRail))
+                    .selectedIndex
+              : tester
+                    .widget<AppNavRail>(find.byType(AppNavRail))
+                    .selectedIndex;
           expect(selected, 1);
           expect(byNavIcon(Icons.adjust), findsOneWidget);
         });
@@ -1211,7 +1220,6 @@ void main() {
         }
       }
     });
-
   });
 
   group('Bookmarks entry (W2-7)', () {
@@ -1247,7 +1255,14 @@ void main() {
                   .destinations
                   .map((d) => d.label)
                   .toList();
-        expect(labels, ['Home', 'Plans', 'Rankings', 'Saved', 'Profile', 'More']);
+        expect(labels, [
+          'Home',
+          'Plans',
+          'Rankings',
+          'Saved',
+          'Profile',
+          'More',
+        ]);
 
         await tester.tap(byNavIcon(Icons.bookmark_border));
         await tester.pumpAndSettle();
@@ -1357,9 +1372,7 @@ void main() {
 
     for (final width in [834.0, 1440.0]) {
       testWidgets('${width.toInt()}dp: the rail lists the primaries, then '
-          'Rankings, Communities, Lists, Saved, Profile, More', (
-        tester,
-      ) async {
+          'Rankings, Communities, Lists, Saved, Profile, More', (tester) async {
         await pump(
           tester,
           width: width,
@@ -1470,7 +1483,6 @@ void main() {
       await pump(tester, width: 834, location: '/notifications', flags: flags);
       expect(railSelectedIndex(tester), 3);
     });
-
   });
 
   group('rail, compose and account chip style (PR 3.5)', () {
@@ -1484,20 +1496,17 @@ void main() {
       'communities',
       'bookmarks',
     };
-    const primaries = [
-      'Home',
-      'Explore',
-      'Plans',
-      'Messages',
-      'Notifications',
-    ];
+    const primaries = ['Home', 'Explore', 'Plans', 'Messages', 'Notifications'];
     Finder inRail(Finder f) {
       final appRail = find.byType(AppNavRail);
       return find.descendant(
-        of: appRail.evaluate().isNotEmpty ? appRail : find.byType(NavigationRail),
+        of: appRail.evaluate().isNotEmpty
+            ? appRail
+            : find.byType(NavigationRail),
         matching: f,
       );
     }
+
     NavigationRail rail(WidgetTester tester) =>
         tester.widget<NavigationRail>(find.byType(NavigationRail));
     int? railSelectedIndex(WidgetTester tester) {
@@ -1507,6 +1516,7 @@ void main() {
       }
       return rail(tester).selectedIndex;
     }
+
     List<String> railLabels(WidgetTester tester) {
       final appRail = find.byType(AppNavRail);
       if (appRail.evaluate().isNotEmpty) {
@@ -1522,6 +1532,7 @@ void main() {
               .data!,
       ];
     }
+
     Color painted(WidgetTester tester, Finder f) => tester
         .widget<RichText>(
           find.descendant(of: f, matching: find.byType(RichText)).first,
@@ -1612,11 +1623,7 @@ void main() {
 
       testWidgets('$w: More opens its menu at the item; Escape '
           'closes it and gives the focus back', (tester) async {
-        await pump(
-          tester,
-          width: width,
-          flags: const {'posts'},
-        );
+        await pump(tester, width: width, flags: const {'posts'});
         // The item's glyph (the chip's "more" glyph comes after it).
         final more = inRail(byNavIcon(Icons.more_horiz)).first;
         // The keyboard path: focus the item, activate it with Enter.
@@ -1643,10 +1650,7 @@ void main() {
         expect(menu.top, closeTo(anchor.top, desktop ? 1 : 16));
         expect(
           menu.left,
-          closeTo(
-            desktop ? anchor.right : AppSize.railCompact,
-            1,
-          ),
+          closeTo(desktop ? anchor.right : AppSize.railCompact, 1),
         );
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1697,7 +1701,6 @@ void main() {
         }
         expect(find.text('1000+'), findsOneWidget);
       });
-
     }
 
     void matrix(
@@ -1817,22 +1820,14 @@ void main() {
       expect(find.byType(AppSideColumn), findsNothing);
     });
 
-    testWidgets('AppNavRail at 834 dp', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        width: 834,
-        flags: {...allFlags},
-      );
+    testWidgets('AppNavRail at 834 dp', (tester) async {
+      await pump(tester, width: 834, flags: {...allFlags});
 
       expect(find.byType(AppNavRail), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
     });
 
-    testWidgets('phones and desktop keep their own chrome', (
-      tester,
-    ) async {
+    testWidgets('phones and desktop keep their own chrome', (tester) async {
       await pump(tester, flags: allFlags);
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing);
@@ -1866,12 +1861,7 @@ void main() {
 
     testWidgets('More opens its menu beside the item from the keyboard; '
         'Escape closes it and gives the focus back', (tester) async {
-      await pump(
-        tester,
-        width: 834,
-        height: 1194,
-        flags: const {'posts'},
-      );
+      await pump(tester, width: 834, height: 1194, flags: const {'posts'});
       final more = inRail(byNavIcon(Icons.more_horiz));
       final node = Focus.of(tester.element(more));
       node.requestFocus();
@@ -2009,12 +1999,7 @@ void main() {
       testWidgets('R1 keeps today\'s rule: no rows of its own, no More', (
         tester,
       ) async {
-        await pump(
-          tester,
-          width: 1024,
-          height: 768,
-          flags: const <String>{},
-        );
+        await pump(tester, width: 1024, height: 768, flags: const <String>{});
 
         expect(railOrder(tester), ['Home', 'Plans', 'Rankings', 'Profile']);
       });

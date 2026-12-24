@@ -30,10 +30,7 @@ void main() {
   });
 
   group('shells flag off: every shell path redirects to /home', () {
-    for (final path in [
-      AppRouter.creatorStudioPath,
-      AppRouter.premiumPath,
-    ]) {
+    for (final path in [AppRouter.creatorStudioPath, AppRouter.premiumPath]) {
       for (final flags in <Set<String>>[const {}]) {
         testWidgets('$path with $flags', (tester) async {
           final app = await pumpShellsApp(tester, flags: flags, location: path);
@@ -284,10 +281,7 @@ void main() {
   });
 
   test('deepLinkTarget keeps none of the shell paths', () {
-    for (final path in [
-      AppRouter.creatorStudioPath,
-      AppRouter.premiumPath,
-    ]) {
+    for (final path in [AppRouter.creatorStudioPath, AppRouter.premiumPath]) {
       expect(AppRouter.deepLinkTarget(Uri.parse(path)), isNull, reason: path);
     }
   });

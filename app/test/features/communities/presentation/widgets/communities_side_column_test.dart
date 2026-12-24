@@ -1,10 +1,8 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_side_boxes.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
@@ -42,8 +40,6 @@ Finder _inColumn(Finder f) =>
 
 void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final desktop = size.width >= 1200;
-
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets(
         'Community: Rules and Moderators beside the page from 1024 dp',
@@ -65,37 +61,22 @@ void main() {
         },
       );
 
-      testWidgets(
-        'Moderation log: About this log is the column\'s on desktop',
-        (tester) async {
-          await _open(
-            tester,
-            AppRouter.communityModerationLogPath(kRigCommunityId),
-            size,
-          );
-          expect(
-            find.byType(ModerationLogAbout),
-            desktop ? findsOneWidget : findsNothing,
-          );
-          if (desktop) {
-            expect(_inColumn(find.byType(ModerationLogAbout)), findsOneWidget);
-          }
-        },
-      );
-
-      testWidgets('Members: the search field moves to the column on desktop', (
-        tester,
-      ) async {
+      testWidgets('Manage: what waits, the moderators and the rules beside '
+          'the page from 1024 dp', (tester) async {
         await _open(
           tester,
           AppRouter.communityMembersPath(kRigCommunityId),
           size,
-          flags: {...kCommunitiesTabletFlags, 'community_member_search'},
         );
-        expect(find.byType(AppSearchBox), findsOneWidget);
-        if (desktop) {
-          expect(_inColumn(find.byType(AppSearchBox)), findsOneWidget);
+        final beside = size.width >= 1024;
+        for (final box in ['Moderators', 'Rules']) {
+          expect(
+            _inColumn(find.text(box)),
+            beside ? findsOneWidget : findsNothing,
+          );
         }
+        // Nothing can wait in a public community without approval.
+        expect(find.text('Waiting for you'), findsNothing);
       });
     });
   }

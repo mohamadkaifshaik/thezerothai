@@ -59,9 +59,7 @@ void main() {
         final like = dzIconOf(tester, DzIcons.like, filled: true).color!;
         final repost = dzIconOf(tester, DzIcons.repost).color!;
         final save = dzIconOf(tester, DzIcons.save, filled: true).color!;
-        final tick = tester
-            .widget<Icon>(find.byIcon(Icons.verified))
-            .color!;
+        final tick = tester.widget<Icon>(find.byIcon(Icons.verified)).color!;
         expect(like, app.like);
         expect(repost, app.repost);
         expect(save, app.bookmark);

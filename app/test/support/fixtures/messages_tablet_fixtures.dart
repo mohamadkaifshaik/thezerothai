@@ -15,11 +15,7 @@ import 'messaging_fixtures.dart';
 import '../rigs/messaging_flow_rig.dart';
 
 /// Messages with the tablet shell's two flags (and Block and Report).
-const kMessagesTabletFlags = <String>{
-  'messaging',
-  'graph',
-  'reports',
-};
+const kMessagesTabletFlags = <String>{'messaging', 'graph', 'reports'};
 
 /// The flag sets the tablet tests run under, by name. One shell since
 /// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.

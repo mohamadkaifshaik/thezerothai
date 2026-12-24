@@ -31,19 +31,22 @@ void main() {
       expect(meta.description, "Desc with ₹99 'quote'");
     });
 
-    test('decodes named, decimal, and hex entities and normalizes whitespace', () {
-      const html = '''
+    test(
+      'decodes named, decimal, and hex entities and normalizes whitespace',
+      () {
+        const html = '''
         <head>
           <title>
             Hello &lt;World&gt; &mdash; &quot;Test&quot; &nbsp; &#65;
           </title>
         </head>
       ''';
-      final meta = parseHtmlMetadata(html);
-      expect(meta, isNotNull);
-      expect(meta!.title, 'Hello <World> — "Test" A');
-      expect(meta.description, isEmpty);
-    });
+        final meta = parseHtmlMetadata(html);
+        expect(meta, isNotNull);
+        expect(meta!.title, 'Hello <World> — "Test" A');
+        expect(meta.description, isEmpty);
+      },
+    );
 
     test('ignores commented-out tags and body content', () {
       const html = '''
@@ -60,12 +63,16 @@ void main() {
     });
 
     test('handles malformed/missing head tags gracefully', () {
-      const html = '<title>No Head Tag</title><meta name="description" content="Works"><body>hi';
+      const html =
+          '<title>No Head Tag</title><meta name="description" content="Works"><body>hi';
       final meta = parseHtmlMetadata(html);
       expect(meta, isNotNull);
       expect(meta!.title, 'No Head Tag');
       expect(meta.description, 'Works');
-      expect(parseHtmlMetadata('<html><body>No metadata</body></html>'), isNull);
+      expect(
+        parseHtmlMetadata('<html><body>No metadata</body></html>'),
+        isNull,
+      );
     });
 
     test('truncates title to 200 runes and description to 280 runes', () {

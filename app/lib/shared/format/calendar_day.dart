@@ -34,6 +34,19 @@ String formatDayHeading(DateTime time, DateTime now) {
   };
 }
 
+/// The heading of a day of past things: `Today`, `Yesterday`, `Dec 12`, and
+/// with its year when that is another.
+String formatPastDay(DateTime time, DateTime now) {
+  DateTime dateOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
+  return switch (dateOf(now.toLocal())
+      .difference(dateOf(time.toLocal()))
+      .inDays) {
+    0 => 'Today',
+    1 => 'Yesterday',
+    _ => formatDayNear(time, now),
+  };
+}
+
 /// `Today, 3:05 PM` on [now]'s day, else `Dec 4`.
 String formatTodayOrDay(DateTime time, DateTime now) {
   final at = time.toLocal();

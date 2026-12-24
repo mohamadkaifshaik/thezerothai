@@ -149,21 +149,22 @@ void main() {
     expect(find.text('home page'), findsOneWidget);
   });
 
-  testWidgets('accountRestricted while loading shows restricted view, not splash', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      const OnboardingState(
-        status: OnboardingStatus.loading,
-        accountRestricted: true,
-      ),
-    );
+  testWidgets(
+    'accountRestricted while loading shows restricted view, not splash',
+    (tester) async {
+      await pump(
+        tester,
+        const OnboardingState(
+          status: OnboardingStatus.loading,
+          accountRestricted: true,
+        ),
+      );
 
-    expect(find.byType(SplashScreen), findsNothing);
-    expect(find.byType(AccountRestrictedView), findsOneWidget);
-    expect(find.text('home page'), findsNothing);
-  });
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(AccountRestrictedView), findsOneWidget);
+      expect(find.text('home page'), findsNothing);
+    },
+  );
 
   testWidgets(
     'signInMethodUnconfirmed while loading shows unconfirmed view, not splash',

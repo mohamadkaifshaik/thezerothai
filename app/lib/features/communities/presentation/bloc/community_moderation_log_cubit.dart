@@ -18,7 +18,7 @@ class ModerationLogState {
     this.nextPageToken = '',
     this.error,
     this.loadMoreFailed = false,
-    this.restored = const <String>{},
+    this.undone = const <String>{},
   });
 
   final ModerationLogStatus status;
@@ -31,32 +31,48 @@ class ModerationLogState {
   /// A later page failed: the entries stay, the footer offers Retry.
   final bool loadMoreFailed;
 
-  /// Posts restored from this screen this visit (shows "Restored").
-  final Set<String> restored;
+  /// The posts restored and the people unbanned from this page.
+  final Set<String> undone;
 
   bool get hasMore => nextPageToken.isNotEmpty;
 
-  /// Whether [entry] is a HIDE this screen already restored.
-  bool isRestored(pb.ModerationLogEntry entry) =>
+  /// Whether [entry] was undone from this page.
+  bool isUndone(pb.ModerationLogEntry entry) => switch (entry.action) {
+    ModerationLogAction.MODERATION_LOG_ACTION_HIDE => undone.contains(
+      entry.postId,
+    ),
+    ModerationLogAction.MODERATION_LOG_ACTION_BAN => undone.contains(
+      entry.target.userId,
+    ),
+    _ => false,
+  };
+
+  /// Whether [entry] offers Restore: a HIDE that no later RESTORE in this log
+  /// undid, and not restored here.
+  bool canRestore(pb.ModerationLogEntry entry) =>
       entry.action == ModerationLogAction.MODERATION_LOG_ACTION_HIDE &&
       entry.postId.isNotEmpty &&
-      restored.contains(entry.postId);
+      !undone.contains(entry.postId) &&
+      !entries.any(
+        (e) =>
+            e.action == ModerationLogAction.MODERATION_LOG_ACTION_RESTORE &&
+            e.postId == entry.postId &&
+            e.seq > entry.seq,
+      );
 
-  /// Whether [entry] offers Restore: a HIDE that this log has not seen undone
-  /// by a later RESTORE of the same post, and not restored here.
-  bool canRestore(pb.ModerationLogEntry entry) {
-    if (entry.action != ModerationLogAction.MODERATION_LOG_ACTION_HIDE ||
-        entry.postId.isEmpty ||
-        restored.contains(entry.postId)) {
-      return false;
-    }
-    return !entries.any(
-      (e) =>
-          e.action == ModerationLogAction.MODERATION_LOG_ACTION_RESTORE &&
-          e.postId == entry.postId &&
-          e.seq > entry.seq,
-    );
-  }
+  /// Whether [entry] offers Unban: a BAN with nothing later about that person
+  /// being banned or not.
+  bool canUnban(pb.ModerationLogEntry entry) =>
+      entry.action == ModerationLogAction.MODERATION_LOG_ACTION_BAN &&
+      entry.target.userId.isNotEmpty &&
+      !undone.contains(entry.target.userId) &&
+      !entries.any(
+        (e) =>
+            (e.action == ModerationLogAction.MODERATION_LOG_ACTION_UNBAN ||
+                e.action == ModerationLogAction.MODERATION_LOG_ACTION_BAN) &&
+            e.target.userId == entry.target.userId &&
+            e.seq > entry.seq,
+      );
 
   ModerationLogState copyWith({
     ModerationLogStatus? status,
@@ -64,14 +80,14 @@ class ModerationLogState {
     String? nextPageToken,
     AppException? error,
     bool? loadMoreFailed,
-    Set<String>? restored,
+    Set<String>? undone,
   }) => ModerationLogState(
     status: status ?? this.status,
     entries: entries ?? this.entries,
     nextPageToken: nextPageToken ?? this.nextPageToken,
     error: error ?? this.error,
     loadMoreFailed: loadMoreFailed ?? this.loadMoreFailed,
-    restored: restored ?? this.restored,
+    undone: undone ?? this.undone,
   );
 }
 
@@ -113,7 +129,7 @@ class CommunityModerationLogCubit extends Cubit<ModerationLogState> {
           status: ModerationLogStatus.ready,
           entries: page.entries,
           nextPageToken: page.nextPageToken,
-          restored: state.restored,
+          undone: state.undone,
         ),
       );
     } on AppException catch (error) {
@@ -164,7 +180,19 @@ class CommunityModerationLogCubit extends Cubit<ModerationLogState> {
   Future<AppException?> restore(String postId) async {
     final error = await _moderation.restorePost(postId);
     if (error == null && !isClosed) {
-      emit(state.copyWith(restored: {...state.restored, postId}));
+      emit(state.copyWith(undone: {...state.undone, postId}));
+    }
+    return error;
+  }
+
+  /// Lifts the ban of a BAN entry; returns the failure or null.
+  Future<AppException?> unban(String userId) async {
+    final (change: _, :error) = await _moderation.setRole(
+      userId,
+      pb.MemberRoleAction.MEMBER_ROLE_ACTION_UNBAN,
+    );
+    if (error == null && !isClosed) {
+      emit(state.copyWith(undone: {...state.undone, userId}));
     }
     return error;
   }

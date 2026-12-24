@@ -107,10 +107,7 @@ void main() {
 
     final text = tester.widget<PostRichText>(find.byType(PostRichText));
     expect(text.style!.fontSize, 19);
-    expect(
-      text.style!.height! * text.style!.fontSize!,
-      closeTo(27, 0.01),
-    );
+    expect(text.style!.height! * text.style!.fontSize!, closeTo(27, 0.01));
     expect(text.maxLines, isNull);
     // Starts at the card's left padding, under the avatar, not beside it.
     expect(tester.getTopLeft(find.byType(PostRichText)).dx, kFeedPostGutter);
