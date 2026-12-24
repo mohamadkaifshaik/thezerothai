@@ -58,6 +58,48 @@ class _ProfileCounts extends StatelessWidget {
   }
 }
 
+/// The people the viewer follows who follow this person too, with their faces.
+class _FollowedBy extends StatelessWidget {
+  const _FollowedBy(this.ground);
+
+  final graph.CommonGround ground;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = followedByLine(ground);
+    if (line == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          AppFacepile(
+            size: AppProfileLayout.followedByFace,
+            items: [
+              for (final user in ground.followedBy)
+                AppFacepileItem(
+                  url: user.avatarUrl,
+                  name: user.displayName.isEmpty
+                      ? user.handle
+                      : user.displayName,
+                ),
+            ],
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              line,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A bold number and its muted label on one line, read once as "5 followers";
 /// a button when [onTap] is given.
 class _Count extends StatelessWidget {

@@ -1,4 +1,3 @@
-import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -6,9 +5,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/mock_graph.dart';
+
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class _MockGraphRepository extends Mock implements GraphRepository {}
+class _MockGraphRepository extends MockGraph {}
 
 /// What the profile header keeps in step with the pin.
 void main() {

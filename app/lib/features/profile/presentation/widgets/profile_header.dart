@@ -27,6 +27,7 @@ import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../shared/widgets/primitives/buttons/app_round_menu.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/display/app_facepile.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
@@ -35,6 +36,7 @@ import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../graph/data/graph_repository.dart';
+import '../../../graph/domain/common_ground_line.dart';
 import '../../../graph/domain/graph_list_extra.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../../graph/presentation/bloc/relationship_state.dart';
@@ -73,6 +75,7 @@ class ProfileHeader extends StatelessWidget {
     this.followedBy = false,
     this.plansHosted,
     this.onPlansHosted,
+    this.commonGround,
     this.onOpenWebsite,
     this.onMessage,
     this.listsEnabled = false,
@@ -124,6 +127,10 @@ class ProfileHeader extends StatelessWidget {
 
   /// Opens those plans, from their count.
   final VoidCallback? onPlansHosted;
+
+  /// What the viewer shares with them; the people it names stand under the
+  /// counts.
+  final graph.CommonGround? commonGround;
 
   /// Opens the profile's website. Defaults to [openExternalLink] (external
   /// browser, a new tab on web) plus a "Couldn't open link." snackbar.
@@ -499,13 +506,15 @@ class _ProfileHeaderBody extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
             child: _BlockedBanner(handle: profile.handle),
           )
-        else
+        else ...[
           _ProfileCounts(
             profile: profile,
             plansHosted: header.plansHosted ?? 0,
             onPlansHosted: header.onPlansHosted,
             interactive: header.interactive,
           ),
+          if (header.commonGround case final ground?) _FollowedBy(ground),
+        ],
       ],
     );
   }

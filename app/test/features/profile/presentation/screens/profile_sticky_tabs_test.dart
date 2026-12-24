@@ -32,10 +32,11 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 import '../../../../support/helpers/profile_hero_finders.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 import '../../../../support/helpers/verified_ticks.dart';
+import '../../../../support/fakes/mock_graph.dart';
 
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
-class _MockGraphRepository extends Mock implements GraphRepository {}
+class _MockGraphRepository extends MockGraph {}
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

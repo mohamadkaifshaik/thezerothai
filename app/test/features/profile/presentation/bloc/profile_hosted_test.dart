@@ -9,9 +9,11 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/mock_graph.dart';
+
 class _MockIdentity extends Mock implements IdentityRepository {}
 
-class _MockGraph extends Mock implements GraphRepository {}
+class _MockGraph extends MockGraph {}
 
 class _MockBeacons extends Mock implements BeaconsRepository {}
 

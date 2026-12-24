@@ -697,6 +697,7 @@ abstract final class AppProfileLayout {
   static const double handleSize = 15;
   static const double countsSize = 15;
   static const double countsGap = 20;
+  static const double followedByFace = 22;
 
   /// Media tab grid: three columns, 2 dp apart and around, on a phone.
   static const int mediaColumns = 3;

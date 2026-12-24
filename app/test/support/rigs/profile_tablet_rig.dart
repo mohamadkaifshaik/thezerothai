@@ -159,8 +159,17 @@ class ProfileTabletRig {
   final graphRepository = _MockGraph();
   final beaconsRepository = _MockBeacons();
 
+  /// The people like the other person.
+  List<graph.UserListItem> similar = const [];
+
   /// What the viewer shares with the people of the lists, by user id.
   final commonGround = <String, graph.CommonGround>{};
+
+  /// Non-null: reading that fails with it.
+  AppException? commonGroundError;
+
+  /// How many people the viewer follows.
+  int ownFollowing = 34;
 
   /// Plans each person has hosted (asked for with `beacons` on).
   int plansHosted = 0;
@@ -240,7 +249,8 @@ class ProfileTabletRig {
   }
 
   identity.Profile get ownProfile {
-    final profile = _joined(rigProfile(kRigOwnId, kRigOwnHandle, ownName));
+    final profile = _joined(rigProfile(kRigOwnId, kRigOwnHandle, ownName))
+      ..followingCount = Int64(ownFollowing);
     final followers = ownFollowers;
     if (followers != null) profile.followersCount = Int64(followers);
     return profile;
@@ -274,6 +284,12 @@ class ProfileTabletRig {
     });
     when(() => graphRepository.cached(any())).thenReturn(null);
     when(() => graphRepository.followRequestsUnavailable).thenReturn(false);
+    when(() => graphRepository.listSimilar(any())).thenAnswer((
+      invocation,
+    ) async {
+      calls.add('similar:${invocation.positionalArguments.first}');
+      return similar;
+    });
     when(
       () => graphRepository.commonGround(
         any(),
@@ -282,6 +298,7 @@ class ProfileTabletRig {
     ).thenAnswer((invocation) async {
       final ids = invocation.positionalArguments.first as List<String>;
       calls.add('common:${ids.join(',')}');
+      if (commonGroundError case final error?) throw error;
       return [for (final id in ids) ?commonGround[id]];
     });
     when(() => graphRepository.profileRelationshipFor(any()))

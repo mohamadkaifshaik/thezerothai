@@ -143,6 +143,7 @@ class ProfileCubit extends Cubit<ProfileState> {
           followedBy: known?.followedBy ?? false,
           graphEnabled: _graphEnabled,
           hosted: sameProfile ? state.hosted : null,
+          commonGround: sameProfile ? state.commonGround : null,
           notice: known?.error != null
               ? ProfileNotice.relationshipUnavailable
               : null,
@@ -151,6 +152,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       );
       if (known?.relationship?.blocking != true) {
         unawaited(loadHosted());
+        unawaited(_loadCommonGround());
       }
     } on NotFoundException {
       if (!isClosed) emit(const ProfileState(status: ProfileStatus.notFound));
@@ -213,6 +215,22 @@ class ProfileCubit extends Cubit<ProfileState> {
     } on AppException catch (error) {
       if (isClosed || state.profile?.userId != userId) return;
       emit(state.copyWith(hostedError: error));
+    }
+  }
+
+  /// Who the viewer follows that follows them too: an extra, so a failure
+  /// says nothing.
+  Future<void> _loadCommonGround() async {
+    final userId = state.profile?.userId;
+    if (userId == null || !_wantsRelationship(userId)) return;
+    try {
+      final people = await _graphRepository.commonGround([
+        userId,
+      ], hosting: false);
+      if (isClosed || state.profile?.userId != userId) return;
+      emit(state.copyWith(commonGround: people.firstOrNull));
+    } on AppException {
+      // Left out.
     }
   }
 
