@@ -69,6 +69,31 @@ void main() {
     'settings_data_usage',
     (tester, look) => open(tester, look, location: '/settings/data-usage'),
   );
+  pictureScreen(
+    'explore_settings',
+    (tester, look) => SettingsTabletRig().pump(
+      tester,
+      location: '/explore/settings',
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+      textScale: look.textScale,
+      flags: {...kSettingsTabletFlags, kFeatureLocation},
+      locationRepo: FakeLocationRepository(
+        settings: const LocationSettingsData(
+          area: AreaRef(
+            id: 'in.blr.indiranagar',
+            name: 'Indiranagar',
+            type: AreaType.area,
+            cityId: 'in.blr',
+            cityName: 'Bengaluru',
+          ),
+          consent: ConsentInfo(granted: true, copyVersion: 2),
+        ),
+      ),
+    ),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
   pictureScreen('area_picker', (tester, look) async {
     await SettingsTabletRig().pump(
       tester,

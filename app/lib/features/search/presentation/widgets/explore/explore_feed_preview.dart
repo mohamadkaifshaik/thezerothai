@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,8 +57,8 @@ class _Pick {
   final Rect anchor;
 }
 
-/// The long-press preview of an Explore tile: the post's picture over a
-/// blurred, dimmed screen, with its author and a menu under it: Like (Unlike
+/// The long-press preview of an Explore tile: the post's picture on a
+/// plain dark ground, with its author and a menu under it: Like (Unlike
 /// when liked), Share, View profile, Repost (Undo repost when reposted) and
 /// Not interested.
 ///
@@ -203,7 +202,7 @@ Future<void> _engage(
   engagement.failureShown();
 }
 
-/// The dimmed, blurred screen with the card and its menu in the middle.
+/// The dark ground with the card and its menu in the middle.
 class _ExploreFeedPreview extends StatelessWidget {
   const _ExploreFeedPreview({
     required this.entry,
@@ -232,11 +231,9 @@ class _ExploreFeedPreview extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: const ColoredBox(color: AppPalette.photoScrim),
-          ),
-          // A tap on the dimmed screen, anywhere but on the card or the menu
+          // Plain: a live blur of the page is slow on older phones.
+          const ColoredBox(color: AppColors.photoBackground),
+          // A tap on the dark ground, anywhere but on the card or the menu
           // (under the status and gesture bars too), closes it.
           GestureDetector(
             behavior: HitTestBehavior.opaque,

@@ -51,7 +51,6 @@ const kLocationPickerEmptyBody =
     'Try another spelling or a nearby city. Areas are in India for now.';
 
 const kExploreSettingsTitle = 'Explore settings';
-const kExploreSettingsNearbyGroup = 'Nearby';
 const kExploreSettingsAreaRow = 'Your area';
 
 /// "All of [city]" row of the picker.
