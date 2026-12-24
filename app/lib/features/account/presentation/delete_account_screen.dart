@@ -443,7 +443,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       context.pop();
     } else {
       context.go(
-        settingsLeafExitLocation(context, AppRouter.deleteAccountPath),
+        settingsUpLocation(AppRouter.deleteAccountPath),
       );
     }
   }

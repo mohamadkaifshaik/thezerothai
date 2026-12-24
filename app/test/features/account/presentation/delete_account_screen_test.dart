@@ -234,6 +234,12 @@ void main() {
 
   // R4: the action is the danger pill (DeleteAccount.dc.html).
   Finder button() => find.widgetWithText(AppPillButton, 'Delete my account');
+
+  Future<void> tapDelete(WidgetTester tester) async {
+    await tester.ensureVisible(button());
+    await tester.pump();
+    await tester.tap(button());
+  }
   bool enabled(WidgetTester tester) {
     final pill = tester.widget<AppPillButton>(button());
     return pill.onPressed != null && !pill.busy;
@@ -304,7 +310,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     verify(
@@ -351,7 +357,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(drafts.wiped, ['uid-1']);
@@ -364,7 +370,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, ['uid-1']);
@@ -407,7 +413,7 @@ void main() {
     );
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(await database.readSetting('telemetry_consent:crash:uid-1'), isNull);
@@ -431,7 +437,7 @@ void main() {
     );
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(forgotten, isEmpty);
@@ -447,7 +453,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(optIn.forgotten, isEmpty);
@@ -471,7 +477,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(drafts.wiped, isEmpty);
@@ -484,7 +490,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(reported, hasLength(1));
@@ -507,7 +513,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(reported, hasLength(1));
@@ -547,7 +553,7 @@ void main() {
     ).thenAnswer((_) => gate.future);
     await pump(tester);
     await typeHandle(tester, 'kaif');
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pump();
 
     signedOut.add(const AuthState(status: AuthStatus.unauthenticated));
@@ -564,7 +570,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     verifyNever(
@@ -586,7 +592,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining("couldn't confirm it's you"), findsOneWidget);
@@ -607,7 +613,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No connection'), findsOneWidget);
@@ -625,7 +631,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -666,7 +672,7 @@ void main() {
     await pump(tester);
     await typeHandle(tester, 'kaif');
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('deletion is in progress'), findsOneWidget);
@@ -735,7 +741,7 @@ void main() {
       await typeHandle(tester, 'kaif');
       expect(enabled(tester), isTrue);
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       verify(
@@ -760,7 +766,7 @@ void main() {
       await typePassword(tester, 's3cret');
       expect(enabled(tester), isTrue);
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       expect(find.byType(AppDialog), findsNothing);
@@ -786,7 +792,7 @@ void main() {
       await typeHandle(tester, 'kaif');
       await typePassword(tester, 'bad');
 
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
 
       expect(find.text('Incorrect password. Try again.'), findsOneWidget);
@@ -797,7 +803,7 @@ void main() {
 
       await typePassword(tester, 'good');
       expect(find.text('Incorrect password. Try again.'), findsNothing);
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       expect(keys, hasLength(1));
       expect(find.text('Your account is being deleted'), findsOneWidget);
@@ -831,7 +837,7 @@ void main() {
     ) async {
       await pump(tester);
       await typeHandle(tester, '@kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verify(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
@@ -843,7 +849,7 @@ void main() {
       when(() => auth.canSkipDeleteReauth).thenReturn(true);
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verifyNever(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
@@ -861,7 +867,7 @@ void main() {
       when(() => auth.revokeAppleToken(any())).thenAnswer((_) async {});
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       verifyInOrder([
         () => accounts.deleteAccount(
@@ -877,7 +883,7 @@ void main() {
       ).thenThrow(const AuthFailure.cancelled());
       await pump(tester);
       await typeHandle(tester, 'kaif');
-      await tester.tap(button());
+      await tapDelete(tester);
       await tester.pumpAndSettle();
       expect(find.textContaining('Nothing was changed'), findsOneWidget);
       verifyNever(
@@ -897,7 +903,7 @@ void main() {
     );
     await pump(tester);
     await typeHandle(tester, 'kaif');
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
     verify(() => authBloc.add(const AuthSignOutRequested(arm: false)))
         .called(1);
@@ -973,7 +979,7 @@ void main() {
     await typeHandle(tester, 'delete');
     expect(enabled(tester), isTrue);
 
-    await tester.tap(button());
+    await tapDelete(tester);
     await tester.pumpAndSettle();
 
     verify(() => auth.deleteCurrentUser()).called(1);
@@ -1183,7 +1189,7 @@ void main() {
       (tester) async {
         await pump(tester);
         await typeHandle(tester, 'kaif');
-        await tester.tap(button());
+        await tapDelete(tester);
         await tester.pumpAndSettle();
         expect(find.text('Your account is being deleted'), findsOneWidget);
         expect(

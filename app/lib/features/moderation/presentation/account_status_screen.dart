@@ -58,7 +58,7 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
       navigator.pop();
     } else {
       context.go(
-        settingsLeafExitLocation(context, AppRouter.accountStatusPath),
+        settingsUpLocation(AppRouter.accountStatusPath),
       );
     }
   }

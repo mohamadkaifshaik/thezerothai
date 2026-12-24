@@ -103,7 +103,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
       context.pop();
     } else {
       // Settings, or its Your account category on the tablet layout.
-      context.go(settingsLeafExitLocation(context, AppRouter.changeHandlePath));
+      context.go(settingsUpLocation(AppRouter.changeHandlePath));
     }
   }
 

@@ -192,7 +192,6 @@ class _MessagePreviewsRow extends StatelessWidget {
         icon: Icons.notifications_outlined,
         title: kMessagePreviewsTitle,
         subtitle: kMessagePreviewsSubtitle,
-        subtitleMaxLines: 5,
         toggled: on,
         onTap: () async {
           final messenger = ScaffoldMessenger.of(context);

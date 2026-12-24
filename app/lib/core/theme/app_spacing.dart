@@ -325,9 +325,8 @@ abstract final class AppSize {
   /// Bottom navigation bar height (X: 54; ours keeps the 56dp M3 height).
   static const double bottomNav = 56;
 
-  /// Rows of the avatar drawer and of the Settings list.
+  /// Rows of the avatar drawer.
   static const double drawerRow = 56;
-  static const double settingsRow = 48;
 
   /// Chat / Lists style rows (48dp avatar or thumbnail).
   static const double listRow = 72;

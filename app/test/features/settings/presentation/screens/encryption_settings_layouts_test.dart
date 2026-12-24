@@ -7,7 +7,7 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/settings/presentation/encryption_settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart'
-    show SettingsDesktopDetail;
+    show SettingsDesktopDetail, SettingsPaneRow;
 import 'package:dzeroth/features/settings/presentation/widgets/own_device_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,11 +93,11 @@ void main() {
         } else {
           expect(find.text(kDevicesOthersHeader), findsOneWidget);
         }
-        // The leaf belongs to Privacy & safety: beside its list from 840 dp,
+        // The leaf belongs to Privacy and safety: beside its list from 840 dp,
         // a full page below it.
         if (width >= 840) {
           expect(findCategoriesPane(), findsOneWidget);
-          expect(selectedInCategoriesPane(tester), 'Privacy & safety');
+          expect(selectedInCategoriesPane(tester), 'Privacy and safety');
         } else {
           expect(findCategoriesPane(), findsNothing);
         }
@@ -160,7 +160,7 @@ void main() {
         tester,
         width: width,
         height: 1800,
-        location: width < 600 ? AppRouter.settingsPath : '/settings?c=privacy',
+        location: '/settings?c=privacy',
         flags: flags,
         encryptionDevice: withDevice ? device : null,
         encryptedMessaging: port,
@@ -293,12 +293,12 @@ void main() {
       Finder privacy() => find.descendant(
         of: findCategoriesPane(),
         matching: find.byWidgetPredicate(
-          (w) => w is SettingsRow && w.title == 'Privacy & safety',
+          (w) => w is SettingsPaneRow && w.title == 'Privacy and safety',
         ),
       );
       expect(
-        tester.widget<SettingsRow>(privacy()).subtitle,
-        contains('encrypted messages'),
+        tester.widget<SettingsPaneRow>(privacy()).subtitle,
+        contains('encryption'),
       );
     });
 
@@ -312,12 +312,12 @@ void main() {
       final privacy = find.descendant(
         of: findCategoriesPane(),
         matching: find.byWidgetPredicate(
-          (w) => w is SettingsRow && w.title == 'Privacy & safety',
+          (w) => w is SettingsPaneRow && w.title == 'Privacy and safety',
         ),
       );
       expect(
-        tester.widget<SettingsRow>(privacy).subtitle,
-        isNot(contains('encrypted messages')),
+        tester.widget<SettingsPaneRow>(privacy).subtitle,
+        isNot(contains('encryption')),
       );
     });
 
@@ -333,6 +333,7 @@ void main() {
         tester,
         width: 390,
         height: 1800,
+        location: '/settings?c=privacy',
         flags: flagsOn,
         encryptionDevice: device,
         encryptedMessaging: port,

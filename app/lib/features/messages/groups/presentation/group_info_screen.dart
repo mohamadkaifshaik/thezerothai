@@ -399,7 +399,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ? chatMutedUntilText(context, group.settings) ??
                             kGroupMuteSubtitle
                       : null,
-                  subtitleMaxLines: null,
                   toggled: group.callerMuted,
                   onTap: busy
                       ? null
@@ -413,7 +412,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     subtitle: group.infoAdminsOnly
                         ? kGroupInfoAdminsOnlySubtitle
                         : null,
-                    subtitleMaxLines: null,
                     toggled: group.infoAdminsOnly,
                     onTap: busy
                         ? null
@@ -436,7 +434,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ? kGroupSecurityTitle
                       : kGroupPlainNote,
                   subtitle: thread.encrypted ? kGroupEncryptedNote : null,
-                  subtitleMaxLines: null,
                   onTap: thread.encrypted ? () => _security(thread) : null,
                 ),
               ],

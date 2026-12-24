@@ -380,7 +380,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReadReceiptsRow),
-          matching: find.byType(Switch),
+          matching: find.byType(SettingsSwitch),
         ),
         findsNothing,
       );
@@ -393,7 +393,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReadReceiptsRow),
-          matching: find.byType(Switch),
+          matching: find.byType(SettingsSwitch),
         ),
         findsOneWidget,
       );

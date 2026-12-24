@@ -78,7 +78,6 @@ class _DataUsageWideBody extends StatelessWidget {
       icon: Icons.data_saver_on_outlined,
       title: kDataSaverTitle,
       subtitle: kDataSaverSubtitle,
-      subtitleMaxLines: 4,
       toggled: dataSaver,
       onTap: loaded ? () => cubit.setDataSaver(!dataSaver) : null,
     );

@@ -15,7 +15,7 @@ import '../message_settings_messages.dart';
 /// nothing unless `read_receipts`, `dm_policy`, `groups` or
 /// `android_push_preview` is on for the
 /// caller (the page itself also offers the undo of a setting whose flag went
-/// off, from Settings > Privacy & safety). With `groups`, the page is also
+/// off, from Settings > Privacy and safety). With `groups`, the page is also
 /// where New group lives.
 class MessageSettingsAction extends StatelessWidget {
   const MessageSettingsAction({super.key});

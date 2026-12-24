@@ -15,17 +15,15 @@ final _flags = {...kSettingsTabletFlags, kFeatureShells};
 
 const _desktopList = [
   'Your account',
-  'Privacy & safety',
-  'Display',
-  'Scheduled posts',
+  'Privacy and safety',
+  'Display and data',
+  'About and support',
   'Creator Studio',
-  'About',
-  'Sign out',
 ];
 
 void main() {
   group('desktop (1440dp): the shells sit in the Settings master-detail', () {
-    testWidgets('bare /settings lists them between Scheduled posts and About', (
+    testWidgets('bare /settings lists them after the categories', (
       tester,
     ) async {
       final rig = SettingsTabletRig();
@@ -80,10 +78,10 @@ void main() {
         flags: _flags,
         location: AppRouter.creatorStudioPath,
       );
-      await tester.tap(inCategoriesPane(find.text('Display')));
+      await tester.tap(inCategoriesPane(find.text('Display and data')));
       await tester.pumpAndSettle();
       expect(rig.uri.toString(), '/settings?c=display');
-      expect(selectedInCategoriesPane(tester), 'Display');
+      expect(selectedInCategoriesPane(tester), 'Display and data');
     });
 
     testWidgets('search finds a shell by its name', (tester) async {
@@ -104,11 +102,9 @@ void main() {
       await rig.pump(tester, width: 1440, height: 1600);
       expect(settingsRowTitles(tester, findCategoriesPane()), [
         'Your account',
-        'Privacy & safety',
-        'Display',
-        'Scheduled posts',
-        'About',
-        'Sign out',
+        'Privacy and safety',
+        'Display and data',
+        'About and support',
       ]);
     });
   });

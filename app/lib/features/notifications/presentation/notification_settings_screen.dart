@@ -57,12 +57,10 @@ class NotificationSettingsScreen extends StatelessWidget {
         constraints: BoxConstraints(
           maxWidth: ShellGeometry.readableMaxWidth(context),
         ),
-        child: NotificationSettingsBody(phoneArtboard: phone),
+        child: NotificationSettingsBody(),
       ),
     );
-    final background = SettingsPhoneStyle.background(context);
     return Scaffold(
-      backgroundColor: phone ? background : null,
       appBar: AppPageBar(
         title: kNotificationSettingsTitle,
         onBack: () => context.canPop()
@@ -70,10 +68,7 @@ class NotificationSettingsScreen extends StatelessWidget {
             : context.go(
                 phone
                     ? AppRouter.notificationsPath
-                    : settingsLeafExitLocation(
-                        context,
-                        AppRouter.notificationSettingsPath,
-                      ),
+                    : settingsUpLocation(AppRouter.notificationSettingsPath),
               ),
       ),
       body: SafeArea(
@@ -94,9 +89,7 @@ class NotificationSettingsScreen extends StatelessWidget {
 /// Messages while Messages is fully usable;
 /// a hidden group keeps its stored value (every save sends all of them).
 class NotificationSettingsBody extends StatelessWidget {
-  const NotificationSettingsBody({super.key, this.phoneArtboard = false});
-
-  final bool phoneArtboard;
+  const NotificationSettingsBody({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +154,9 @@ class NotificationSettingsBody extends StatelessWidget {
           group,
     ];
     final padding = EdgeInsets.fromLTRB(
-      phoneArtboard ? AppSpacing.md : 0,
-      phoneArtboard ? 0 : AppSpacing.md,
-      phoneArtboard ? AppSpacing.md : 0,
+      0,
+      AppSpacing.md,
+      0,
       AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
     );
     final prefs = state.prefs;
@@ -196,10 +189,9 @@ class NotificationSettingsBody extends StatelessWidget {
         }
         final cubit = context.read<NotificationPrefsCubit>();
         Widget row(NotificationPrefsGroup group) => SettingsRow(
-          icon: phoneArtboard ? null : _icon(group),
+          icon: _icon(group),
           title: group.label,
           subtitle: group.description,
-          subtitleMaxLines: null,
           toggled: prefs.isOn(group),
           busy: state.saving == group,
           onTap: state.busy
@@ -212,7 +204,7 @@ class NotificationSettingsBody extends StatelessWidget {
             groups.where((g) => g == NotificationPrefsGroup.plans).toList(),
           ),
           (
-            'Posts & People',
+            'Posts and people',
             groups
                 .where(
                   (g) =>
@@ -231,33 +223,17 @@ class NotificationSettingsBody extends StatelessWidget {
           children: [
             // On every layout: a tablet or desktop with push blocked by the
             // OS needs the hint as much as a phone.
-            Padding(
-              // The list has no side padding off phones: the groups inset
-              // themselves.
-              padding: phoneArtboard
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: const _DevicePermissionBanner(),
+            const Padding(
+              // The groups inset themselves.
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: _DevicePermissionBanner(),
             ),
-            if (phoneArtboard)
-              for (final (title, section) in sections)
-                if (section.isNotEmpty)
-                  SettingsGroup(
-                    title: title,
-                    style: SettingsGroupStyle.phone,
-                    rows: section.map(row).toList(),
-                  ),
-            if (!phoneArtboard)
-              SettingsGroup(
-                title: kPushNotificationsHeader,
-                rows: groups.map(row).toList(),
-              ),
-            NotificationScheduleSection(
-              state: state,
-              phoneArtboard: phoneArtboard,
-            ),
-            _SocialPreviewsSection(phoneArtboard: phoneArtboard),
-            if (!phoneArtboard) const _Note(),
+            for (final (title, section) in sections)
+              if (section.isNotEmpty)
+                SettingsGroup(title: title, rows: section.map(row).toList()),
+            NotificationScheduleSection(state: state),
+            const _SocialPreviewsSection(),
+            const _Note(),
           ],
         );
     }
@@ -274,9 +250,7 @@ class NotificationSettingsBody extends StatelessWidget {
 }
 
 class _SocialPreviewsSection extends StatelessWidget {
-  const _SocialPreviewsSection({required this.phoneArtboard});
-
-  final bool phoneArtboard;
+  const _SocialPreviewsSection();
 
   @override
   Widget build(BuildContext context) {
@@ -286,21 +260,14 @@ class _SocialPreviewsSection extends StatelessWidget {
       builder: (context, enabled) {
         final rows = [
           SettingsRow(
-            icon: phoneArtboard ? null : Icons.visibility_outlined,
+            icon: Icons.visibility_outlined,
             title: 'Show activity previews',
             subtitle: 'Show names and actions on social banners. Encrypted direct messages always stay private.',
-            subtitleMaxLines: null,
             toggled: enabled,
             onTap: () => unawaited(cubit.setEnabled(!enabled)),
           ),
         ];
-        return phoneArtboard
-            ? SettingsGroup(
-                title: 'Privacy',
-                style: SettingsGroupStyle.phone,
-                rows: rows,
-              )
-            : SettingsGroup(title: 'Privacy', rows: rows);
+        return SettingsGroup(title: 'Privacy', rows: rows);
       },
     );
   }

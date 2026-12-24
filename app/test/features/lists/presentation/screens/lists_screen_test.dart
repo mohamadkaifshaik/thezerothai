@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
@@ -199,7 +200,7 @@ void main() {
         await tester.tap(find.byTooltip('Create a new List'));
         await tester.pumpAndSettle();
         expect(find.text('Create a List'), findsOneWidget);
-        expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+        expect(tester.widget<SettingsSwitch>(find.byType(SettingsSwitch)).value, isTrue);
         // No name: Save does nothing.
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();

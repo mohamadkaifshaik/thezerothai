@@ -184,7 +184,6 @@ class OwnDeviceRow extends StatelessWidget {
                           icon: icon,
                           title: title,
                           subtitle: subtitle,
-                          subtitleMaxLines: null,
                           value: pill,
                         ),
                 ),

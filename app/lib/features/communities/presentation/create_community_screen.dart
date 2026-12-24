@@ -411,7 +411,6 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                 icon: Icons.lock_outline,
                 title: 'Private community',
                 subtitle: "Set when it was created. This can't be changed.",
-                subtitleMaxLines: null,
                 value: AppStatusPill(
                   label: _private ? 'Private' : 'Public',
                   tone: AppStatusTone.neutral,
@@ -425,7 +424,6 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                 subtitle:
                     'Only members see posts and members. You approve who '
                     "joins. This can't be changed later.",
-                subtitleMaxLines: null,
                 toggled: _private,
                 onTap: busy ? null : () => _changed(() => _private = !_private),
               ),
@@ -444,7 +442,6 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                     "Every member's new post waits for you or a moderator.",
                   _ => null,
                 },
-                subtitleMaxLines: null,
                 onTap: busy ? null : () => _chooseApproval(context),
                 trailing: _Answer(_approvalLabel(_approval)),
               ),

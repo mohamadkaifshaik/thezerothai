@@ -142,7 +142,7 @@ void main() {
 
     expect(path, AppRouter.scheduledPostsPath);
     expect(_list, findsOneWidget);
-    expect(find.byType(SettingsList), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
   });
 
   testWidgets('opens the list with both flags on', (tester) async {

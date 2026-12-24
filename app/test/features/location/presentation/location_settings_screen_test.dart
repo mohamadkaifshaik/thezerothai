@@ -246,9 +246,9 @@ void main() {
   group('Settings row', () {
     testWidgets('flag on: shows with the area, opens the page', (tester) async {
       final repo = FakeLocationRepository(settings: _stored());
-      await open(tester, repo, location: AppRouter.settingsPath);
+      await open(tester, repo, location: '/settings?c=privacy');
       expect(find.text(kLocationSettingsTitle), findsOneWidget);
-      expect(find.text(fakeAreaOne.label), findsOneWidget);
+      expect(find.text(fakeAreaOne.name), findsOneWidget);
       await tester.tap(find.text(kLocationSettingsTitle));
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.locationSettingsPath);
@@ -258,7 +258,7 @@ void main() {
       await open(
         tester,
         FakeLocationRepository(),
-        location: AppRouter.settingsPath,
+        location: '/settings?c=privacy',
       );
       expect(find.text(kLocationSettingsTitle), findsOneWidget);
       expect(find.text(kLocationNotSet), findsOneWidget);
@@ -269,14 +269,14 @@ void main() {
         tester,
         FakeLocationRepository(settings: _stored()),
         flags: kSettingsRowFlags,
-        location: AppRouter.settingsPath,
+        location: '/settings?c=privacy',
       );
       expect(find.text(kLocationSettingsTitle), findsOneWidget);
       await open(
         tester,
         FakeLocationRepository(),
         flags: kSettingsRowFlags,
-        location: AppRouter.settingsPath,
+        location: '/settings?c=privacy',
       );
       expect(find.text(kLocationSettingsTitle), findsNothing);
     });
@@ -284,7 +284,7 @@ void main() {
     testWidgets('no repository in the tree: no row', (tester) async {
       await rig.pump(
         tester,
-        location: AppRouter.settingsPath,
+        location: '/settings?c=privacy',
         width: _phone,
         height: 1100,
         flags: _flagsOn,

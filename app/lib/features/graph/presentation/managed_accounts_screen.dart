@@ -139,9 +139,7 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
       context.pop();
     } else {
       context.go(
-        settingsLeafExitLocation(
-          context,
-          _isBlocked
+        settingsUpLocation(_isBlocked
               ? AppRouter.blockedAccountsPath
               : AppRouter.mutedAccountsPath,
         ),

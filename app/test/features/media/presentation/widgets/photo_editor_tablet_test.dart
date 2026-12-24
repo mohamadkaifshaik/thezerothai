@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/photo_look.dart';
@@ -177,7 +178,7 @@ void main() {
     final saved = <PhotoEdit>[];
     await open(tester, onSaveToGallery: (edit) async => saved.add(edit));
     await tool(tester, 'Enhance');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(SettingsSwitch));
     await tester.pumpAndSettle();
     await tapAndSettle(tester, 'Save to gallery');
     expect(saved.single.enhance, isTrue);
@@ -228,7 +229,7 @@ void main() {
   testWidgets('✕ in a tool asks about its changes too', (tester) async {
     final h = await open(tester);
     await tool(tester, 'Enhance');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(SettingsSwitch));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();

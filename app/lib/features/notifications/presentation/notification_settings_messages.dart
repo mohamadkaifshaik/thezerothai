@@ -4,9 +4,6 @@ import '../../../shared/format/error_message_mapper.dart';
 /// The page title (`/settings/notifications`) and the Notifications gear.
 const kNotificationSettingsTitle = 'Notification settings';
 
-/// The Settings row (and tablet category) that opens it, with its subtitle.
-const kNotificationSettingsRowTitle = 'Notifications';
-
 /// The group header above the switches and the line under it.
 const kPushNotificationsHeader = 'Push notifications';
 const kPushNotificationsNote =

@@ -932,9 +932,9 @@ void main() {
 
       expect(find.text('Select a setting'), findsNothing);
       expect(inMaster(find.text('Search settings')), findsOneWidget);
-      expect(inMaster(find.text('Display')), findsOneWidget);
-      final list = tester.getRect(inMaster(find.text('Display')));
-      final detail = tester.getRect(find.text('PROFILE'));
+      expect(inMaster(find.text('Display and data')), findsOneWidget);
+      final list = tester.getRect(inMaster(find.text('Display and data')));
+      final detail = tester.getRect(find.text('Edit profile'));
       expect(list.right, lessThan(detail.left));
       expect(find.text('Edit profile'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -945,8 +945,8 @@ void main() {
       await pump(tester, width: 1400, location: '/settings');
 
       expect(find.text('Select a setting'), findsOneWidget);
-      expect(inMaster(find.text('Display')), findsOneWidget);
-      final list = tester.getRect(inMaster(find.text('Display')));
+      expect(inMaster(find.text('Display and data')), findsOneWidget);
+      final list = tester.getRect(inMaster(find.text('Display and data')));
       final detail = tester.getRect(find.text('Select a setting'));
       expect(list.right, lessThan(detail.left));
       expect(tester.takeException(), isNull);
@@ -962,18 +962,18 @@ void main() {
         flags: {'posts', 'graph'},
       );
 
-      await tester.tap(inMaster(find.text('Privacy & safety')));
+      await tester.tap(inMaster(find.text('Privacy and safety')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Blocked & Muted Accounts'));
+      await tester.tap(find.text('Blocked and muted accounts'));
       await tester.pumpAndSettle();
 
       expect(find.text('blocked body'), findsOneWidget);
-      expect(inMaster(find.text('Display')), findsOneWidget);
+      expect(inMaster(find.text('Display and data')), findsOneWidget);
       expect(find.text('Select a setting'), findsNothing);
       expect(
         tester.getSemantics(
           // "<label>", a new line, "<summary>".
-          inMaster(find.bySemanticsLabel(RegExp(r'^Privacy & safety(\n|$)'))),
+          inMaster(find.bySemanticsLabel(RegExp(r'^Privacy and safety(\n|$)'))),
         ),
         isSemantics(isButton: true, isSelected: true),
       );
@@ -991,7 +991,7 @@ void main() {
       );
 
       expect(find.text('blocked body'), findsOneWidget);
-      expect(inMaster(find.text('Display')), findsOneWidget);
+      expect(inMaster(find.text('Display and data')), findsOneWidget);
     });
 
     testWidgets('< 1200dp: no master pane, the page is the page', (

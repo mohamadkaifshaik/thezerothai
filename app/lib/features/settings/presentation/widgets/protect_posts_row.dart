@@ -11,7 +11,7 @@ import '../protect_posts_messages.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
-/// The "Protect your posts" switch of Settings > Privacy & safety.
+/// The "Protect your posts" switch of Settings > Privacy and safety.
 ///
 /// Needs a [ProtectPostsCubit] above it (the Settings list provides one only
 /// when the row can show: `private_accounts` on, or the caller is already

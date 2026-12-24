@@ -89,7 +89,7 @@ void main() {
     );
   });
 
-  Widget app() => MultiBlocProvider(
+  Widget app(String? category) => MultiBlocProvider(
     providers: [
       BlocProvider<AuthBloc>.value(value: authBloc),
       BlocProvider<ThemeModeCubit>(
@@ -97,13 +97,14 @@ void main() {
       ),
       BlocProvider<OnboardingBloc>.value(value: onboardingBloc),
     ],
-    child: const MaterialApp(home: SettingsScreen()),
+    child: MaterialApp(home: SettingsScreen(categoryId: category)),
   );
 
   Future<void> pump(
     WidgetTester tester, {
     DraftsRepository? repo,
     Set<String> flags = const {kFeaturePosts},
+    String? category = 'account',
   }) async {
     whenListen(
       onboardingBloc,
@@ -118,7 +119,7 @@ void main() {
             value: (error, _) => reported.add(error),
           ),
         ],
-        child: app(),
+        child: app(category),
       ),
     );
     await tester.pumpAndSettle();
@@ -176,7 +177,7 @@ void main() {
     });
 
     testWidgets('is hidden without a repository in the tree', (tester) async {
-      await tester.pumpWidget(app());
+      await tester.pumpWidget(app('account'));
       await tester.pumpAndSettle();
       expect(find.text(kUnsentPostsRowTitle), findsNothing);
     });
@@ -223,7 +224,7 @@ void main() {
     testWidgets('shown when the signed-in uid has unsent posts', (
       tester,
     ) async {
-      await pump(tester);
+      await pump(tester, category: null);
       await tapText(tester, 'Sign out');
       expect(find.text('Sign out?'), findsOneWidget);
       expect(find.text(kSignOutDraftsBody), findsOneWidget);
@@ -234,7 +235,7 @@ void main() {
       tester,
     ) async {
       drafts.rows.removeWhere((d) => d.uid == 'uid-1');
-      await pump(tester);
+      await pump(tester, category: null);
       await tapText(tester, 'Sign out');
       expect(find.text('Sign out?'), findsNothing);
       verify(() => authBloc.add(const AuthSignOutRequested(uid: 'uid-1')))
@@ -242,7 +243,7 @@ void main() {
     });
 
     testWidgets('Keep signs out and keeps every row', (tester) async {
-      await pump(tester);
+      await pump(tester, category: null);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Keep'));
       await tester.pumpAndSettle();
@@ -255,7 +256,7 @@ void main() {
     testWidgets('Delete them removes only this uid, then signs out', (
       tester,
     ) async {
-      await pump(tester);
+      await pump(tester, category: null);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Delete them'));
       await tester.pumpAndSettle();
@@ -266,7 +267,7 @@ void main() {
     });
 
     testWidgets('Cancel stays signed in and keeps the rows', (tester) async {
-      await pump(tester);
+      await pump(tester, category: null);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -278,7 +279,7 @@ void main() {
       tester,
     ) async {
       final failing = _FailingDrafts()..rows.addAll(drafts.rows);
-      await pump(tester, repo: failing);
+      await pump(tester, repo: failing, category: null);
       await tapText(tester, 'Sign out');
       await tester.tap(find.text('Delete them'));
       await tester.pumpAndSettle();

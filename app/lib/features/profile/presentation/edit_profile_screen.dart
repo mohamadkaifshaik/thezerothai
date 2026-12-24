@@ -135,7 +135,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       context.pop(saved ?? _handleUpdate);
     } else {
       // Settings, or its Your account category on the tablet layout.
-      context.go(settingsLeafExitLocation(context, AppRouter.editProfilePath));
+      context.go(settingsUpLocation(AppRouter.editProfilePath));
     }
   }
 
