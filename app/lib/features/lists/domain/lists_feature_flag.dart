@@ -58,7 +58,3 @@ const kListFollowsPageSize = 20;
 
 /// `max_results` of ListSuggestedMembers (the card shows up to ten people).
 const kListSuggestionsMax = 10;
-
-/// "1 follower" / "N followers".
-String listFollowerCountLabel(int count) =>
-    count == 1 ? '1 follower' : '$count followers';

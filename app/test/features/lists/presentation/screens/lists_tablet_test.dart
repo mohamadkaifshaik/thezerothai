@@ -14,7 +14,6 @@ import '../../../../support/rigs/tablet_modal_harness.dart'
 // are dialogs on the content area.
 
 final _listPath = AppRouter.listPath(kRigListId);
-final _membersPath = AppRouter.listMembersPath(kRigListId);
 
 /// Opens the List as the app does: a row of Lists pushes it.
 Future<void> _openList(
@@ -60,27 +59,6 @@ void main() {
 
     for (final w in <double>[700, 1024]) {
       final content = tabletContentRect(Size(w, 900));
-
-      testWidgets('at $w the Remove confirm is a D 280-400 on the content '
-          'area; Escape cancels', (tester) async {
-        final rig = ListsTabletRig()..server.viewerOwnsList = true;
-        await rig.pump(
-          tester,
-          location: AppRouter.listsPath,
-          push: [_listPath, _membersPath],
-          width: w,
-        );
-        await tester.tap(find.bySemanticsLabel('Remove @mia from this List'));
-        await tester.pumpAndSettle();
-        expect(find.text('Remove @mia?'), findsOneWidget);
-        final rect = openDialogRect(tester);
-        expect(rect.width, inInclusiveRange(280, 400));
-        expect(rect.center.dx, closeTo(content.center.dx, 1));
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
-        expect(find.text('Remove @mia?'), findsNothing);
-        expect(rig.server.count('RemoveListMember'), 0);
-      });
 
       testWidgets('at $w the List editor is a dialog on the content area, '
           'and its Delete confirm a D 280-400; Escape cancels', (tester) async {

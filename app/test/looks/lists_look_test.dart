@@ -14,7 +14,7 @@ import '../support/helpers/screen_golden.dart';
 import '../support/helpers/screen_looks.dart';
 import '../support/rigs/lists_tablet_rig.dart';
 
-// How the Lists pages look, and the question asked before a member goes.
+// How the Lists pages look.
 
 const _list = '/lists/$kRigListId';
 const _theirLists = '/u/$kRigOwnerId/lists';
@@ -246,16 +246,36 @@ void main() {
     );
     expect(find.text('Follow'), findsOneWidget);
   }, looks: kOverlayLooks);
-  pictureScreen('list', (tester, look) => open(tester, look, push: [_list]));
+  pictureScreen(
+    'list',
+    (tester, look) => open(tester, look, push: [_list]),
+    looks: [...kScreenLooks, kPhoneLargeText],
+  );
+  pictureScreen('list_empty', (tester, look) async {
+    final rig = ListsTabletRig()
+      ..server.viewerOwnsList = true
+      ..server.members = [];
+    await rig.pump(
+      tester,
+      push: [_list],
+      width: look.width,
+      height: look.height,
+      brightness: look.brightness,
+    );
+    expect(find.text('Add people'), findsOneWidget);
+  }, looks: kOverlayLooks);
   // Opened from the List, as in the app: that is how the page knows the owner.
   pictureScreen(
     'list_members',
     (tester, look) => open(tester, look, push: [_list, '$_list/members']),
+    looks: [...kScreenLooks, kPhoneLargeText],
   );
-  pictureScreen('list_member_remove', (tester, look) async {
+  pictureScreen('list_member_removed', (tester, look) async {
     await open(tester, look, push: [_list, '$_list/members']);
-    await tester.tap(find.text('Remove').first);
+    await tester.tap(find.byTooltip('Options for @noah'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Remove @'), findsOneWidget);
+    await tester.tap(find.text('Remove from this List'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
   }, looks: kOverlayLooks);
 }

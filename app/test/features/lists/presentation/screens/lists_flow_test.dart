@@ -274,7 +274,7 @@ void main() {
     router.go('/lists/L1');
     await tester.pumpAndSettle();
     expect(find.text('Reading', findRichText: true), findsOneWidget);
-    expect(find.text('1 Member', findRichText: true), findsOneWidget);
+    expect(find.textContaining('1 person', findRichText: true), findsOneWidget);
     expect(find.text('post 11'), findsOneWidget);
     expect(
       calls.where((c) => c == 'GetList'),
@@ -285,7 +285,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(homeTabWrites, hasLength(1));
     expect(homeTabWrites.single.tabs.single.id, 'L1');
-    expect(find.text('Pinned to Home'), findsOneWidget);
+    expect(find.text('Unpin from Home'), findsOneWidget);
 
     await tester.tap(find.text('post 11'));
     await tester.pumpAndSettle();
@@ -294,9 +294,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 4. Members page.
-    await tester.tap(find.text('1 Member', findRichText: true));
+    await tester.tap(find.textContaining('1 person', findRichText: true));
     await tester.pumpAndSettle();
-    expect(find.text('Members'), findsOneWidget);
     expect(find.text('Kaif'), findsOneWidget);
 
     // 5. Home: Following plus the pinned tab; its rows come from the cache.
@@ -312,7 +311,7 @@ void main() {
     // 6. Back to the List page and Unpin: the tab is gone, Following shows.
     router.go('/lists/L1');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pinned to Home'));
+    await tester.tap(find.text('Unpin from Home'));
     await tester.pumpAndSettle();
     expect(homeTabWrites, hasLength(2));
     expect(homeTabWrites.last.tabs, isEmpty);

@@ -11,7 +11,7 @@ import '../../domain/list_follow_rules.dart';
 import 'list_detail_state.dart';
 
 /// How many faces the header's facepile shows.
-const int kListFacepileMembers = 3;
+const int kListFacepileMembers = 4;
 
 /// Header and Pin state of one List's detail screen.
 ///
@@ -98,7 +98,7 @@ class ListDetailCubit extends Cubit<ListDetailState> {
     }
   }
 
-  /// The facepile's people: one `ListListMembers` page of three (most
+  /// The facepile's people: one `ListListMembers` page of four (most
   /// recently added first). Silent: a failure leaves the pile empty and
   /// touches nothing else. Skipped when the List has no members.
   Future<void> loadRecentMembers() async {

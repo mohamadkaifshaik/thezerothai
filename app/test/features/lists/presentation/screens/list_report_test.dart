@@ -170,10 +170,8 @@ void main() {
     await open(tester, env: env);
     expectNoOverflow(tester);
     expect(menu(), findsOneWidget);
-    expect(
-      tester.getSize(menu()).shortestSide,
-      greaterThanOrEqualTo(env.size.width < 600 ? 44 : 48),
-    );
+    // The drawn disc; what takes the touch around it is 48.
+    expect(tester.getSize(menu()).shortestSide, 44);
 
     await tester.tap(menu());
     await tester.pumpAndSettle();
@@ -190,23 +188,17 @@ void main() {
     when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
     await open(tester);
     expect(find.text('Edit List'), findsOneWidget);
-    await tester.tap(menu());
-    await tester.pumpAndSettle();
-    expect(reportItem(), findsNothing);
+    expect(menu(), findsNothing);
   });
 
   testWidgets('reports flag off: no entry', (tester) async {
     await open(tester, features: const {'lists', 'posts'});
-    await tester.tap(menu());
-    await tester.pumpAndSettle();
-    expect(reportItem(), findsNothing);
+    expect(menu(), findsNothing);
   });
 
   testWidgets('lists flag off: no entry', (tester) async {
     await open(tester, features: const {'reports', 'posts'});
-    await tester.tap(menu());
-    await tester.pumpAndSettle();
-    expect(reportItem(), findsNothing);
+    expect(menu(), findsNothing);
   });
 
   testWidgets('sends REPORT_TARGET_TYPE_LIST with the list id, then thanks', (

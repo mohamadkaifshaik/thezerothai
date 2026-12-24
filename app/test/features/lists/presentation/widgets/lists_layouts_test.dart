@@ -11,8 +11,7 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/rigs/lists_tablet_rig.dart';
 
@@ -226,26 +225,21 @@ void main() {
 
       testWidgets('ListDetail: the look', (tester) async {
         await _open(tester, _Screen.detail, size);
-        expect(find.byKey(const ValueKey('list-hero')), findsOneWidget);
+        expect(inListsPage(find.text('Friends')), findsOneWidget);
+        expect(inListsPage(find.text('People I like to read')), findsOneWidget);
         expect(
-          find.text(
-            phone
-                ? 'People I like to read By @alice · Public'
-                : 'LIST · PUBLIC',
-          ),
+          find.text('3 people, public', findRichText: true),
           findsOneWidget,
         );
-        expect(find.text('Friends', findRichText: true), findsOneWidget);
-        expect(find.text('3 Members', findRichText: true), findsOneWidget);
-        // A phone holds Back in the hero; the wide mocks have a top bar.
-        expect(
-          find.byType(AppBackHeader),
-          phone ? findsNothing : findsOneWidget,
-        );
-        expect(find.byTooltip('Back'), findsOneWidget);
-        final hero = tester.getRect(find.byKey(const ValueKey('list-hero')));
-        // Edge to edge on a phone; the wide hero sits in the column.
-        expect(hero.width, phone ? size.width : lessThan(size.width));
+        // Back stands on the drawing, which runs from edge to edge.
+        expect(find.byType(AppBackHeader), findsNothing);
+        expect(find.byUiTooltip('Back'), findsOneWidget);
+        final cover = tester.getRect(inListsPage(find.byType(AppScene)).first);
+        final page = tester.getRect(findListsPage());
+        expect(cover.topLeft, page.topLeft);
+        expect(cover.width, page.width);
+        // Its people stand beside it where there is a side column.
+        expect(find.text('See all 3'), phone ? findsNothing : findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -253,19 +247,17 @@ void main() {
         tester,
       ) async {
         var rig = await _open(tester, _Screen.detail, size);
-        await tester.tap(
-          find.text(phone ? 'Pinned to Home' : 'Unpin from Home'),
-        );
+        await tester.tap(find.text('Unpin from Home'));
         await tester.pumpAndSettle();
         expect(rig.server.count('SetHomeTabs'), 1);
 
         rig = await _open(tester, _Screen.detail, size);
-        await tester.tap(find.byTooltip('Back'));
+        await tester.tap(find.byUiTooltip('Back'));
         await tester.pumpAndSettle();
         expect(rig.uri.path, AppRouter.listsPath);
 
         rig = await _open(tester, _Screen.detail, size);
-        await tester.tap(find.text('3 Members', findRichText: true));
+        await tester.tap(find.text('3 people, public', findRichText: true));
         await tester.pumpAndSettle();
         expect(rig.uri.path, AppRouter.listMembersPath(kRigListId));
 
@@ -283,18 +275,14 @@ void main() {
 
       testWidgets('ListMembers: the look and Remove', (tester) async {
         final rig = await _open(tester, _Screen.members, size);
-        expect(find.text('Members'), findsOneWidget);
         expect(find.text('Friends'), findsOneWidget);
-        expect(find.text('Members · 3'), findsOneWidget);
-        expect(find.text('Suggested'), findsNothing);
-        expect(find.text('Remove'), findsNWidgets(3));
-        await tester.tap(find.text('Remove').first);
+        expect(find.text('3 people'), findsOneWidget);
+        await tester.tap(find.byTooltip('Options for @mia'));
         await tester.pumpAndSettle();
-        expect(find.text('Remove @mia?'), findsOneWidget);
-        await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
+        await tester.tap(find.text('Remove from this List'));
         await tester.pumpAndSettle();
         expect(rig.server.count('RemoveListMember'), 1);
-        expect(find.text('Members · 2'), findsOneWidget);
+        expect(find.text('2 people'), findsOneWidget);
       });
 
       testWidgets('UserLists: the look and a row', (tester) async {

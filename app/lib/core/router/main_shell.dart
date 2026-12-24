@@ -917,9 +917,18 @@ bool _tabletSideColumn(String location) =>
     location == AppRouter.explorePath ||
     location == AppRouter.searchRoute ||
     location == AppRouter.listsPath ||
+    _isListPage(location) ||
     location.startsWith(AppRouter.rankingsPath) ||
     _isPostPage(location) ||
     _isProfileHomeLocation(location);
+
+/// A List (`/lists/:id`) or its people, not Discover.
+bool _isListPage(String location) =>
+    location != AppRouter.discoverListsPath &&
+    switch (_segments(location)) {
+      ['lists', _] || ['lists', _, 'members'] => true,
+      _ => false,
+    };
 
 /// Where the side column has "Your next plans".
 bool _showsNextPlans(String location) =>

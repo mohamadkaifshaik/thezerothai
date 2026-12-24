@@ -52,11 +52,13 @@
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/post/" />
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/rankings/" />
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/communities/" />
+                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/lists/" />
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/profile/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/plans/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/post/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/rankings/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/communities/" />
+                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/lists/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/profile/" />
             </intent-filter>
         </activity>

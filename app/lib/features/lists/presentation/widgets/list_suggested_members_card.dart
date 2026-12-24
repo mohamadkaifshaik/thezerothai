@@ -2,39 +2,35 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
-import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../../data/lists_repository.dart';
 import '../bloc/list_suggestions_cubit.dart';
 import '../lists_error_messages.dart';
-import 'lists_page_chrome.dart';
 
 /// How many people the card shows before "Show more".
 const kListSuggestionsCollapsedRows = 3;
 
-/// The "Suggested members" card on the members page of a List the viewer owns
-/// (the `list_suggestions` flag and the owner check are the caller's). It owns
-/// its [ListSuggestionsCubit]: one `ListSuggestedMembers` when it first
-/// appears, and an Add button per person (one `AddListMember`). Shows nothing
-/// while loading, when empty and when the call failed. [onAdded] receives the
-/// person once they are on the List (the page puts them at the top of
-/// Members). Errors of Add show a snackbar.
-///
-/// Mock gap: no mock draws it; it is the "Who to follow" card pattern (an
-/// [AppSurface], the shared user row) at every width. It is capped at 45 % of
-/// the window height and scrolls inside, so Members stays on screen.
+/// The "Suggested members" card of a List the viewer owns (the
+/// `list_suggestions` flag and the owner check are the caller's): one
+/// `ListSuggestedMembers` when it first appears, and an Add button per person.
+/// Nothing while loading, when empty and when the call failed. [onAdded]
+/// receives the person once they are on the List. Errors of Add show a
+/// snackbar.
 class ListSuggestedMembersCard extends StatefulWidget {
   const ListSuggestedMembersCard({
     super.key,
     required this.listId,
     required this.onAdded,
+    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
   });
 
   final String listId;
   final ValueChanged<graph.UserListItem> onAdded;
+  final EdgeInsetsGeometry margin;
 
   @override
   State<ListSuggestedMembersCard> createState() =>
@@ -70,10 +66,6 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = isListsPhone(context);
-    final gutter = phone
-        ? AppListsLayout.phoneGutter
-        : AppListsLayout.wideGutter;
     return BlocBuilder<ListSuggestionsCubit, ListSuggestionsState>(
       bloc: _cubit,
       builder: (context, state) {
@@ -86,62 +78,35 @@ class _ListSuggestedMembersCardState extends State<ListSuggestedMembersCard> {
         final shown = collapsed
             ? items.take(kListSuggestionsCollapsedRows).toList()
             : items;
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-          ),
-          child: SingleChildScrollView(
-            child: AppSurface(
-              margin: EdgeInsets.fromLTRB(
-                gutter,
-                AppSpacing.sm,
-                gutter,
-                AppSpacing.sm,
-              ),
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.xs,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        'Suggested members',
-                        style: AppTextStyles.cardTitleFor(context),
-                      ),
-                    ),
+        return ContextPaneCard(
+          title: 'Suggested members',
+          margin: widget.margin,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // A stable key per person, so a removed row hands nothing to the
+              // one that moved up.
+              for (final person in shown)
+                UserListRow(
+                  key: ValueKey('suggested-${person.user.userId}'),
+                  item: person,
+                  showDivider: false,
+                  trailing: AddSuggestionButton(
+                    handle: person.user.handle,
+                    busy: state.busyIds.contains(person.user.userId),
+                    onPressed: () => _add(person.user.userId),
                   ),
-                  // A stable key per person, so a removed row hands nothing
-                  // to the one that moved up.
-                  for (var i = 0; i < shown.length; i++)
-                    UserListRow(
-                      key: ValueKey('suggested-${shown[i].user.userId}'),
-                      item: shown[i],
-                      showDivider: collapsed || i < shown.length - 1,
-                      trailing: AddSuggestionButton(
-                        handle: shown[i].user.handle,
-                        busy: state.busyIds.contains(shown[i].user.userId),
-                        onPressed: () => _add(shown[i].user.userId),
-                      ),
-                    ),
-                  if (collapsed)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: AppPillButton(
-                        label: 'Show more',
-                        variant: AppButtonVariant.text,
-                        onPressed: () => setState(() => _expanded = true),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                ),
+              if (collapsed)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppPillButton(
+                    label: 'Show more',
+                    variant: AppButtonVariant.text,
+                    onPressed: () => setState(() => _expanded = true),
+                  ),
+                ),
+            ],
           ),
         );
       },

@@ -23,6 +23,10 @@
             "comment": "Shared Communities"
           },
           {
+            "/": "/lists/*",
+            "comment": "Shared public Lists"
+          },
+          {
             "/": "/profile/*",
             "comment": "Shared Profiles (/profile/<handle> and its follower lists)"
           },

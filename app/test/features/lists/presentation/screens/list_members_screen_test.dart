@@ -3,6 +3,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
+import 'package:dzeroth/features/lists/domain/lists_feature_flag.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -16,8 +17,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -57,6 +56,7 @@ void main() {
       (_) => pb.ListInfo(
         listId: '77',
         name: 'Friends',
+        memberCount: 2,
         owner: common.AuthorSnapshot(userId: ownerId, handle: 'o'),
       ),
     );
@@ -114,32 +114,42 @@ void main() {
     );
   }
 
-  forEachThemeAndWidth('a non-owner sees members with Follow and no Remove', (
-    tester,
-    env,
-  ) async {
-    stubMembers([_member(1), _member(2)]);
-    await open(tester, env: env);
+  forEachThemeAndWidth(
+    'a non-owner sees members with Follow and nothing to manage',
+    (tester, env) async {
+      stubMembers([_member(1), _member(2)]);
+      await open(tester, env: env);
 
-    expectNoOverflow(tester);
-    expect(find.text('Members'), findsOneWidget);
-    expect(find.text('Member 1'), findsOneWidget);
-    expect(find.text('Remove'), findsNothing);
-    expect(find.text('Follow'), findsNWidgets(2));
-  }, textScales: kMatrixTextScalesLarge);
+      expectNoOverflow(tester);
+      expect(find.text('Member 1'), findsOneWidget);
+      expect(find.byTooltip('Options for @member1'), findsNothing);
+      expect(find.byTooltip('Add people'), findsNothing);
+      expect(find.text('Add people'), findsNothing);
+      expect(find.text('Follow'), findsNWidgets(2));
+    },
+    textScales: kMatrixTextScalesLarge,
+  );
 
-  forEachThemeAndWidth('the owner also gets Remove, beside Follow', (
-    tester,
-    env,
-  ) async {
-    ownerId = 'viewer';
-    stubMembers([_member(1), _member(2)]);
-    await open(tester, env: env);
+  forEachThemeAndWidth(
+    'the owner also gets a menu beside Follow, and Add people',
+    (tester, env) async {
+      ownerId = 'viewer';
+      stubMembers([_member(1), _member(2)]);
+      await open(tester, env: env);
 
-    expectNoOverflow(tester);
-    expect(find.text('Remove'), findsNWidgets(2));
-    expect(find.text('Follow'), findsNWidgets(2));
-  }, textScales: kMatrixTextScalesLarge);
+      expectNoOverflow(tester);
+      expect(find.byTooltip('Options for @member1'), findsOneWidget);
+      expect(find.byTooltip('Options for @member2'), findsOneWidget);
+      expect(
+        env.textScale > 1.3
+            ? find.byTooltip('Add people')
+            : find.text('Add people'),
+        findsOneWidget,
+      );
+      expect(find.text('Follow'), findsNWidgets(2));
+    },
+    textScales: kMatrixTextScalesLarge,
+  );
 
   testWidgets('the repository is asked to follow empty pages', (tester) async {
     stubMembers([_member(1)]);
@@ -175,24 +185,39 @@ void main() {
     expect(find.text('No one is on this List yet'), findsOneWidget);
   });
 
-  testWidgets('Remove confirms, then removes with one RPC', (tester) async {
+  void stubRemove() => when(
+    () => lists.removeMember(
+      idempotencyKey: any(named: 'idempotencyKey'),
+      listId: '77',
+      userId: any(named: 'userId'),
+    ),
+  ).thenAnswer((_) async => pb.ListInfo(listId: '77'));
+
+  Future<void> remove(WidgetTester tester, String handle) async {
+    await tester.tap(find.byTooltip('Options for @$handle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from this List'));
+    await tester.pumpAndSettle();
+  }
+
+  double top(WidgetTester tester, String name) =>
+      tester.getTopLeft(find.text(name)).dy;
+
+  testWidgets('Remove takes the person off at once, and Undo puts them back '
+      'where they were', (tester) async {
     ownerId = 'viewer';
     stubMembers([_member(1), _member(2)]);
+    stubRemove();
     when(
-      () => lists.removeMember(
+      () => lists.addMember(
         idempotencyKey: any(named: 'idempotencyKey'),
-        listId: any(named: 'listId'),
-        userId: any(named: 'userId'),
+        listId: '77',
+        userId: 'm1',
       ),
     ).thenAnswer((_) async => pb.ListInfo(listId: '77'));
     await open(tester);
 
-    await tester.tap(find.text('Remove').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Remove @member1?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
-    await tester.pumpAndSettle();
-
+    await remove(tester, 'member1');
     verify(
       () => lists.removeMember(
         idempotencyKey: any(named: 'idempotencyKey'),
@@ -201,7 +226,39 @@ void main() {
       ),
     ).called(1);
     expect(find.text('Member 1'), findsNothing);
-    expect(find.text('Member 2'), findsOneWidget);
+    expect(find.text('Removed @member1 from this List.'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    verify(
+      () => lists.addMember(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        listId: '77',
+        userId: 'm1',
+      ),
+    ).called(1);
+    expect(top(tester, 'Member 1'), lessThan(top(tester, 'Member 2')));
+  });
+
+  testWidgets('an Undo that fails says why and leaves them off', (
+    tester,
+  ) async {
+    ownerId = 'viewer';
+    stubMembers([_member(1), _member(2)]);
+    stubRemove();
+    when(
+      () => lists.addMember(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        listId: '77',
+        userId: 'm1',
+      ),
+    ).thenThrow(const LimitReachedException('x', quota: kListMembersLimit));
+    await open(tester);
+    await remove(tester, 'member1');
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Member 1'), findsNothing);
+    expect(find.textContaining('This List is full'), findsOneWidget);
   });
 
   testWidgets('a failed Remove puts the row back with the reason', (
@@ -217,34 +274,77 @@ void main() {
       ),
     ).thenThrow(const NetworkException('off'));
     await open(tester);
-
-    await tester.tap(find.text('Remove').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Remove').last);
-    await tester.pumpAndSettle();
-
+    await remove(tester, 'member1');
     expect(find.text('Member 1'), findsOneWidget);
     expect(find.textContaining('No connection'), findsOneWidget);
   });
 
-  testWidgets('Cancel on the confirm sends nothing', (tester) async {
+  testWidgets('a search looks through everyone, the pages not read yet too', (
+    tester,
+  ) async {
+    for (final (token, page) in [
+      ('', ListMembersPage(users: [_member(1)], nextPageToken: 'n')),
+      ('n', ListMembersPage(users: [_member(2)])),
+    ]) {
+      when(
+        () => lists.listMembers(
+          listId: '77',
+          pageSize: any(named: 'pageSize'),
+          pageToken: token,
+          maxEmptyPages: any(named: 'maxEmptyPages'),
+        ),
+      ).thenAnswer((_) async => page);
+    }
+    await open(tester);
+    await tester.enterText(find.byType(EditableText), 'MEMBER2');
+    await tester.pumpAndSettle();
+    expect(find.text('Member 2'), findsOneWidget);
+    expect(find.text('Member 1'), findsNothing);
+
+    await tester.enterText(find.byType(EditableText), 'nobody');
+    await tester.pumpAndSettle();
+    expect(find.text('No one on this List matches'), findsOneWidget);
+  });
+
+  testWidgets('Add people: the people followed, a search among them, and who '
+      'is added joins the top', (tester) async {
     ownerId = 'viewer';
     stubMembers([_member(1)]);
-    await open(tester);
-
-    await tester.tap(find.text('Remove').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    verifyNever(
-      () => lists.removeMember(
+    when(
+      () => graphRepo.listFollowing(
+        userId: 'viewer',
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).thenAnswer(
+      (_) async =>
+          GraphPage(items: [_member(1), _member(3)], nextPageToken: ''),
+    );
+    when(() => graphRepo.searchFollowing('four')).thenAnswer(
+      (_) async => GraphPage(items: [_member(4)], nextPageToken: ''),
+    );
+    when(
+      () => lists.addMember(
         idempotencyKey: any(named: 'idempotencyKey'),
-        listId: any(named: 'listId'),
+        listId: '77',
         userId: any(named: 'userId'),
       ),
-    );
-    expect(find.text('Member 1'), findsOneWidget);
+    ).thenAnswer((_) async => pb.ListInfo(listId: '77'));
+    await open(tester);
+    await tester.tap(find.text('Add people'));
+    await tester.pumpAndSettle();
+    expect(find.text('On this List'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText).last, 'four');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('On this List'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(top(tester, 'Member 4'), lessThan(top(tester, 'Member 1')));
   });
 
   testWidgets('NOT_FOUND: the unavailable state', (tester) async {

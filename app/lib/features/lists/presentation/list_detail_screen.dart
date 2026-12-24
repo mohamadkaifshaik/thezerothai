@@ -1,13 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_menu.dart';
+import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -28,15 +35,17 @@ import '../../timeline/presentation/timeline_feed_view.dart';
 import '../data/home_tabs_repository.dart';
 import '../data/lists_repository.dart';
 import '../domain/list_follow_rules.dart';
+import '../domain/list_look.dart';
 import '../domain/lists_feature_flag.dart';
 import 'bloc/list_detail_cubit.dart';
 import 'bloc/list_detail_state.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import 'lists_error_messages.dart';
+import 'widgets/add_people_dialog.dart';
 import 'widgets/list_detail_header.dart';
 import 'widgets/list_editor_sheet.dart';
+import 'widgets/list_side_boxes.dart';
 import 'widgets/list_unavailable_view.dart';
-import 'widgets/lists_page_chrome.dart';
 import '../../../core/session/user_ids.dart';
 
 /// `/lists/:id`: the List's header and its timeline.
@@ -50,14 +59,11 @@ import '../../../core/session/user_ids.dart';
 ///   header), with one `GetList` only when none is known.
 /// - NOT_FOUND from either RPC replaces the screen with "This List is
 ///   unavailable" (and Unpin when pinned); one text for every cause.
-/// - With `list_follows` the hero shows the follower count and, on someone
+/// - With `list_follows` the header shows the follower count and, on someone
 ///   else's public List, Follow / Following (one FollowList / UnfollowList).
 /// - Edit is the owner's; Pin / Unpin is saved with one `SetHomeTabs`.
-/// - The navy header scrolls with the feed: on phones it is the feed's first
-///   sliver (Back and the menu ride on it); wide layouts put their top bar
-///   and the header card there.
-/// - The header's facepile shows up to three of the most recently added
-///   members (one `ListListMembers` page of three, silent on failure).
+/// - The faces are up to four of the newest people (one `ListListMembers`,
+///   silent on failure). A List with nobody on it offers its owner Add people.
 class ListDetailScreen extends StatefulWidget {
   const ListDetailScreen({super.key, required this.listId});
 
@@ -99,6 +105,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     );
   }
 
+  final _side = ShellSideColumnLease();
+
   @override
   void initState() {
     super.initState();
@@ -112,12 +120,48 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
 
   @override
   void dispose() {
+    _side.dispose();
     _timeline.close();
     _detail.close();
     super.dispose();
   }
 
-  void _openMembers() => context.push(AppRouter.listMembersPath(widget.listId));
+  Future<void> _openMembers() async {
+    await context.push(AppRouter.listMembersPath(widget.listId));
+    if (mounted) unawaited(_detail.loadRecentMembers());
+  }
+
+  Future<void> _addPeople() async {
+    var added = false;
+    await showAddPeople(
+      context,
+      listId: widget.listId,
+      onList: {for (final p in _detail.state.recentMembers) p.user.userId},
+      onAdded: (_) => added = true,
+    );
+    if (added && mounted) _peopleChanged();
+  }
+
+  /// Someone was added: their face and their posts.
+  void _peopleChanged() {
+    unawaited(_detail.loadRecentMembers());
+    unawaited(_timeline.refresh());
+  }
+
+  /// "Share List": the link `<origin>/lists/<id>` and nothing else.
+  void _share(BuildContext anchor) {
+    final links = ShareLinksScope.maybeOf(context);
+    if (links == null) return;
+    unawaited(
+      showPostShareMenu(
+        context,
+        url: links.listUrl(widget.listId),
+        nativeShare: links.nativeShare,
+        anchor: targetRectOf(anchor),
+        title: 'Share List',
+      ),
+    );
+  }
 
   void _back() {
     if (context.canPop()) {
@@ -176,6 +220,24 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
     _timeline.viewerUserId = viewerUserId;
+    final suggestionsOn = isFeatureEnabled(context, kFeatureListSuggestions);
+    final topInset = MediaQuery.paddingOf(context).top;
+    _side.set(
+      context,
+      active: true,
+      builder: (_) => BlocBuilder<ListDetailCubit, ListDetailState>(
+        bloc: _detail,
+        buildWhen: (a, b) => a.header?.owner.userId != b.header?.owner.userId,
+        builder: (_, state) => ListSideBoxes(
+          detail: _detail,
+          suggestions:
+              suggestionsOn &&
+              viewerUserId != null &&
+              state.header?.owner.userId == viewerUserId,
+          onAdded: (_) => _peopleChanged(),
+        ),
+      ),
+    );
     return MultiBlocProvider(
       providers: [
         BlocProvider<TimelineCubit>.value(value: _timeline),
@@ -190,31 +252,31 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           ),
         ],
         child: Scaffold(
-          backgroundColor:
-              isListsPhone(context) &&
-                  Theme.of(context).brightness == Brightness.light
-              ? AppPalette.pearl
-              : null,
+          // The drawing runs behind the status bar.
           body: SafeArea(
+            top: false,
             bottom: false,
             child: BlocBuilder<ListDetailCubit, ListDetailState>(
               builder: (context, state) {
                 if (state.status == ListDetailStatus.unavailable) {
-                  return AppMainColumn(
-                    child: Column(
-                      children: [
-                        AppBackHeader(title: 'List', onBack: _back),
-                        Expanded(
-                          child: Center(
-                            child: SingleChildScrollView(
-                              child: ListUnavailableView(
-                                onUnpin: state.pinned ? _togglePin : null,
-                                busy: state.pinBusy,
+                  return SafeArea(
+                    bottom: false,
+                    child: AppMainColumn(
+                      child: Column(
+                        children: [
+                          AppBackHeader(title: 'List', onBack: _back),
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                child: ListUnavailableView(
+                                  onUnpin: state.pinned ? _togglePin : null,
+                                  busy: state.pinBusy,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -234,93 +296,75 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     followsOn &&
                     header != null &&
                     canFollowList(header, viewerUserId);
-                final phone = isListsPhone(context);
-                final menu = showReport || (phone && header != null)
-                    ? PopupMenuButton<VoidCallback>(
+                final menu = showReport
+                    ? AppRoundMenu(
                         tooltip: 'More options',
-                        icon: phone
-                            ? const DzIcon(
-                                DzIcons.more,
-                                size: 20,
-                                color: AppPalette.white,
-                              )
-                            : const Icon(Icons.more_horiz),
-                        style: phone ? kListHeroIconStyle : null,
-                        onSelected: (action) => action(),
-                        itemBuilder: (context) => [
-                          if (isOwner)
-                            PopupMenuItem(
-                              value: _edit,
-                              child: const AppMenuItemRow(
-                                icon: Icons.edit_outlined,
-                                label: 'Edit List',
-                              ),
+                        onSelected: (_) => unawaited(_report()),
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'report',
+                            child: AppMenuItemRow(
+                              icon: Icons.flag_outlined,
+                              label: 'Report List',
                             ),
-                          if (showReport)
-                            PopupMenuItem(
-                              value: _report,
-                              child: const AppMenuItemRow(
-                                icon: Icons.flag_outlined,
-                                label: 'Report List',
-                              ),
-                            ),
-                          if (phone)
-                            PopupMenuItem(
-                              value: _togglePin,
-                              enabled:
-                                  !state.pinBusy &&
-                                  (state.pinned ||
-                                      (!state.pinFull &&
-                                          !state.pinWriteUnavailable)),
-                              child: AppMenuItemRow(
-                                icon: state.pinned
-                                    ? Icons.push_pin
-                                    : Icons.push_pin_outlined,
-                                label: state.pinned
-                                    ? 'Unpin from Home'
-                                    : 'Pin to Home',
-                              ),
-                            ),
+                          ),
                         ],
                       )
                     : null;
-                final hero = ListDetailHeader(
-                  state: state,
-                  isOwner: isOwner,
-                  onMembers: _openMembers,
-                  onOwner: () =>
-                      context.push(AppRouter.profilePath(header!.owner.handle)),
-                  onTogglePin: _togglePin,
-                  onEdit: _edit,
-                  onRetry: _detail.ensureHeader,
-                  onBack: phone ? _back : null,
-                  menu: phone ? menu : null,
-                  showFollows: followsOn,
-                  canFollow: canFollow,
-                  onToggleFollow: _toggleFollow,
-                );
-                return TimelineFeedView(
-                  viewerUserId: viewerUserId,
-                  emptyTitle: 'No posts yet',
-                  emptySubtitle:
-                      'Posts from people on this List will show up here.',
-                  fillViewport: true,
-                  showPending: false,
-                  // Below the top row (Back and the menu on the phone hero,
-                  // the bar on wide layouts).
-                  newPostsPillTop: AppSize.headerRow + AppSpacing.sm,
-                  headerSlivers: [
-                    if (!phone)
+                final scene = header == null
+                    ? sceneOf(widget.listId)
+                    : listScene(header);
+                final nobody = header != null && header.memberCount == 0;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: sceneIsDark(scene)
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark,
+                  child: TimelineFeedView(
+                    viewerUserId: viewerUserId,
+                    emptyTitle: nobody
+                        ? 'No one is on this List yet'
+                        : 'No posts yet',
+                    emptySubtitle: nobody
+                        ? isOwner
+                              ? 'Add people and their posts show up here.'
+                              : 'Posts show up here once someone is added.'
+                        : 'Posts from people on this List will show up here.',
+                    emptyAction: nobody && isOwner
+                        ? AppPillButton(
+                            label: 'Add people',
+                            icon: Icons.person_add_alt,
+                            onPressed: () => unawaited(_addPeople()),
+                          )
+                        : null,
+                    fillViewport: true,
+                    showPending: false,
+                    // Below the buttons on the drawing.
+                    newPostsPillTop:
+                        topInset + AppSize.headerRow + AppSpacing.sm,
+                    headerSlivers: [
                       SliverToBoxAdapter(
-                        child: AppBackHeader(
-                          title: 'List',
-
+                        child: ListDetailHeader(
+                          listId: widget.listId,
+                          state: state,
+                          isOwner: isOwner,
+                          topInset: topInset,
                           onBack: _back,
-                          actions: [?menu],
+                          onShare: _share,
+                          onMembers: () => unawaited(_openMembers()),
+                          onOwner: () => context.push(
+                            AppRouter.profilePath(header!.owner.handle),
+                          ),
+                          onTogglePin: _togglePin,
+                          onEdit: _edit,
+                          onRetry: _detail.ensureHeader,
+                          menu: menu,
+                          showFollows: followsOn,
+                          canFollow: canFollow,
+                          onToggleFollow: _toggleFollow,
                         ),
                       ),
-                    SliverToBoxAdapter(child: hero),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),

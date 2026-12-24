@@ -37,6 +37,10 @@ class ShareLinks {
   String communityUrl(String communityId) =>
       '$origin${AppRouter.communityPath(communityId)}';
 
+  /// The shareable link of the public List [listId]: [origin] plus the in-app
+  /// List route, nothing else.
+  String listUrl(String listId) => '$origin${AppRouter.listPath(listId)}';
+
   String articleUrl(String articleId) =>
       '$origin${AppRouter.articlePath(articleId)}';
 
