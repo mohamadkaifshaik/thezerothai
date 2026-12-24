@@ -259,12 +259,9 @@ abstract final class AppListsLayout {
   // Rows (Lists, a person's Lists, Manage pinned's "Add from your Lists").
   static const double phoneGutter = 20;
   static const double wideGutter = 16;
-  static const double tileSize = 52;
+  static const double tileSize = 56;
   static const double tileRadius = 16;
-  static const double phoneRowGap = 14;
-  static const double wideRowGap = 12;
-  static const double phoneRowPaddingV = 12;
-  static const double wideRowPaddingV = 14;
+  static const double rowPaddingV = 10;
 
   // Section titles: the phone's display h2 and the wide `.sect` label.
   static const double phoneSectionTop = 14;

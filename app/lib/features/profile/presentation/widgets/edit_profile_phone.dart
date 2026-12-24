@@ -73,7 +73,7 @@ Widget _editProfilePhoneCover(String userId, Widget avatar) => SizedBox(
         key: const ValueKey('edit-profile-phone-cover'),
         height: 120,
         width: double.infinity,
-        child: AppScene(profileScene(userId)),
+        child: AppScene(sceneOf(userId)),
       ),
       PositionedDirectional(start: 16, top: 76, child: avatar),
     ],

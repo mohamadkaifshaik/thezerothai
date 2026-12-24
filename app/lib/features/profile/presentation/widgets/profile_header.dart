@@ -45,7 +45,6 @@ import '../../../lists/data/lists_repository.dart';
 import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
-import '../../domain/profile_scene.dart';
 import 'block_confirmation_dialog.dart';
 import 'profile_social_links_row.dart';
 
@@ -216,7 +215,7 @@ class _ProfileHeaderBody extends StatelessWidget {
               children: [
                 SizedBox(
                   height: cover,
-                  child: AppScene(profileScene(header.profile.userId)),
+                  child: AppScene(sceneOf(header.profile.userId)),
                 ),
                 // At least as tall as the photo's lower part; it grows with
                 // the actions, whose labels wrap at a large text size, so

@@ -18,8 +18,9 @@ import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/fakes/lists_pinned_stub.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/fakes/mock_lists.dart';
 
-class _MockLists extends Mock implements ListsRepository {}
+class _MockLists extends MockLists {}
 
 pb.ListInfo _list(
   int i, {
@@ -85,7 +86,10 @@ void main() {
     tester,
     RepositoryProvider<ListsRepository>.value(
       value: repo,
-      child: const UserListsScreen(userId: 'u9', handle: 'kaif'),
+      child: withListsFlags(
+        const {'lists'},
+        const UserListsScreen(userId: 'u9', handle: 'kaif'),
+      ),
     ),
     brightness: env.brightness,
     size: env.size,

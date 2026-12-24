@@ -89,7 +89,7 @@ void main() {
       expect(find.text(phone ? 'YOUR LISTS' : 'Your Lists'), findsOneWidget);
       // The phone mock says "Private" in words; the wide mocks add the lock.
       final subtitle = find.text(
-        phone ? 'Your List · 3 people · Private' : 'Private · 3 members',
+        phone ? 'Your List · 3 people · Private' : '3 people',
       );
       if (phone) await tester.scrollUntilVisible(subtitle, 160);
       expect(subtitle, findsOneWidget);
@@ -99,7 +99,7 @@ void main() {
       );
       if (!phone) {
         expect(
-          find.bySemanticsLabel('Mine, 3 members, private'),
+          find.bySemanticsLabel('Mine, private, 3 people'),
           findsOneWidget,
         );
       }

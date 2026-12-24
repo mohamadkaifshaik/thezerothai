@@ -33,7 +33,6 @@ import 'bloc/edit_profile_cubit.dart';
 import 'edit_links_screen.dart';
 import 'profile_edit_error_messages.dart';
 import '../../../shared/widgets/primitives/display/app_scene.dart';
-import '../domain/profile_scene.dart';
 import 'widgets/avatar_editor.dart';
 import 'widgets/edit_profile_preview.dart';
 import 'widgets/profile_edit_unavailable.dart';
@@ -622,7 +621,7 @@ class _PhotoBand extends StatelessWidget {
           SizedBox(
             height: bandHeight,
             width: double.infinity,
-            child: AppScene(profileScene(userId)),
+            child: AppScene(sceneOf(userId)),
           ),
           PositionedDirectional(
             top: bandHeight - overlap,

@@ -208,11 +208,6 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
             ),
           );
         }
-        final style = listsPageRowStyle(context);
-        final gutter = style == ListRowStyle.wide
-            ? AppListsLayout.wideGutter
-            : AppListsLayout.phoneGutter;
-        final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
         return RefreshIndicator(
           onRefresh: _cubit.load,
           child: ScrollPrefetchListener(
@@ -237,19 +232,11 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
                     return ListRow(
                       key: ValueKey(list.listId),
                       list: list,
-                      style: style,
+                      among: ListRowAmong.everyones,
                       followers: true,
                       onTap: () =>
                           context.push(AppRouter.listPath(list.listId)),
-                      // Beside the row; under it when the text is large and the
-                      // button no longer fits.
-                      trailing: follow == null || stacked
-                          ? null
-                          : Padding(
-                              padding: EdgeInsetsDirectional.only(end: gutter),
-                              child: follow,
-                            ),
-                      footer: stacked ? follow : null,
+                      action: follow,
                     );
                   },
                 ),

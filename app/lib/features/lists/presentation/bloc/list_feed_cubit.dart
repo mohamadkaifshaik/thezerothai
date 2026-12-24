@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
@@ -9,9 +11,8 @@ import 'list_feed_state.dart';
 /// Fetches one page of a Lists feed.
 typedef ListFeedFetch = Future<ListsPage> Function(String pageToken);
 
-/// A paged feed of Lists with a Follow toggle per row. Two screens use it:
-/// "Lists you follow" on the Lists page (`ListFollowedLists`) and Discover
-/// (`DiscoverLists`, most followed first). Pages of 20 by `next_page_token`;
+/// A paged feed of Lists with a Follow toggle per row: "Lists you follow",
+/// Discover, search and a person's Lists. Pages of 20 by `next_page_token`;
 /// one `fetch` per page and one RPC per toggle.
 ///
 /// - Follow / Unfollow is optimistic, with the rollback and the error
@@ -25,7 +26,22 @@ class ListFeedCubit extends Cubit<ListFeedState> {
     this.unfollowedLeavesFeed = false,
   }) : _repository = repository,
        _fetch = fetch,
-       super(const ListFeedState());
+       super(const ListFeedState()) {
+    // A List opened from here and followed there.
+    _headers = repository.headerChanges.listen((list) {
+      if (!isClosed && state.lists.any((l) => l.listId == list.listId)) {
+        _replace(list.listId, list, busy: state.busyIds.contains(list.listId));
+      }
+    });
+  }
+
+  late final StreamSubscription<pb.ListInfo> _headers;
+
+  @override
+  Future<void> close() {
+    unawaited(_headers.cancel());
+    return super.close();
+  }
 
   final ListsRepository _repository;
   final ListFeedFetch _fetch;

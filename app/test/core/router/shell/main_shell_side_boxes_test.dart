@@ -30,6 +30,7 @@ import '../../../support/fixtures/beacons_fixtures.dart';
 import '../../../support/fakes/fake_beacons_server.dart';
 import '../../../support/fakes/fake_search_repository.dart';
 import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/fakes/mock_lists.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -39,7 +40,7 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
 
 class _MockGraph extends Mock implements GraphRepository {}
 
-class _MockLists extends Mock implements ListsRepository {}
+class _MockLists extends MockLists {}
 
 class _MemoryThemeStore implements ThemeModeStore {
   @override

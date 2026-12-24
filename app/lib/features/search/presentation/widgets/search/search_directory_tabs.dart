@@ -27,7 +27,6 @@ import '../../../../lists/presentation/bloc/list_feed_state.dart';
 import '../../../../lists/presentation/lists_error_messages.dart';
 import '../../../../lists/presentation/widgets/list_follow_button.dart';
 import '../../../../lists/presentation/widgets/list_row.dart';
-import '../../../../lists/presentation/widgets/lists_page_chrome.dart';
 import '../../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../data/search_repository.dart';
 import '../../bloc/search_communities_cubit.dart';
@@ -251,11 +250,6 @@ class _SearchListsBodyState extends State<SearchListsBody> {
             ),
           );
         }
-        final style = listsPageRowStyle(context);
-        final gutter = style == ListRowStyle.wide
-            ? AppListsLayout.wideGutter
-            : AppListsLayout.phoneGutter;
-        final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
         final tail = state.hasMore || state.loadMoreFailed ? 1 : 0;
         return RefreshIndicator(
           onRefresh: cubit.load,
@@ -289,17 +283,11 @@ class _SearchListsBodyState extends State<SearchListsBody> {
                     return ListRow(
                       key: ValueKey('search-list-${list.listId}'),
                       list: list,
-                      style: style,
+                      among: ListRowAmong.everyones,
                       followers: widget.followsEnabled,
                       onTap: () =>
                           context.push(AppRouter.listPath(list.listId)),
-                      trailing: follow == null || stacked
-                          ? null
-                          : Padding(
-                              padding: EdgeInsetsDirectional.only(end: gutter),
-                              child: follow,
-                            ),
-                      footer: stacked ? follow : null,
+                      action: follow,
                     );
                   },
                 ),

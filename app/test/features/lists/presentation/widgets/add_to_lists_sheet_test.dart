@@ -84,9 +84,9 @@ void main() {
     final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
     expect(boxes.map((c) => c.value), [true, false]);
     expect(
-      tester.getSemantics(find.bySemanticsLabel('Mine, 3 members, private')),
+      tester.getSemantics(find.bySemanticsLabel('Mine, private, 3 people')),
       matchesSemantics(
-        label: 'Mine, 3 members, private',
+        label: 'Mine, private, 3 people',
         hasCheckedState: true,
         isChecked: true,
         hasEnabledState: true,
