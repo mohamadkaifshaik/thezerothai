@@ -35,6 +35,8 @@ const Map<String, String> _allowlist = {
       'stubs',
   'shared/widgets/post/card/post_card_name_line_test.dart':
       'the card is given its own now, so the age of the post is fixed too',
+  'looks/explore_look_test.dart':
+      'the page names the whole date, years from any real day',
   'looks/messages_look_test.dart':
       'the rows show the whole date, years from any real day',
   'looks/notifications_look_test.dart':
@@ -42,6 +44,8 @@ const Map<String, String> _allowlist = {
       'plans are fixed too',
   'features/graph/domain/common_ground_line_test.dart':
       'the line and the plans are given the same fixed now',
+  'features/search/presentation/trending_page_test.dart':
+      'the whole date of a list made years ago',
   'features/notifications/presentation/notification_row_test.dart':
       'the moved plan and the row are given the same fixed now',
   'features/notifications/domain/notification_lines_test.dart':

@@ -177,17 +177,17 @@ void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final desktop = size.width >= 1200;
     group('$name (${size.width.toInt()} dp)', () {
-      testWidgets('For you: top 4 trends, one fetch, no media call', (
+      testWidgets('For you: top 3 trends, one fetch, no media call', (
         tester,
       ) async {
         final repo = _repo();
         final rig = await _open(tester, size, repo: repo, forYou: true);
-        expect(find.text('Trending'), findsOneWidget);
+        expect(find.text('Talked about today'), findsOneWidget);
         expect(find.byType(Tab), findsNothing);
-        for (final i in [1, 2, 3, 4]) {
+        for (final i in [1, 2, 3]) {
           expect(find.text('#tag$i'), findsOneWidget);
         }
-        expect(find.text('#tag5'), findsNothing);
+        expect(find.text('#tag4'), findsNothing);
         expect(find.text('6K posts'), findsOneWidget);
         expect(find.text('Media'), findsNothing);
         expect(find.byType(ExploreFeedTile), findsNothing);

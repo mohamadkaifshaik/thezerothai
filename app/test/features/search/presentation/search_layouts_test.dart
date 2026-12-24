@@ -85,8 +85,8 @@ void main() {
           'below desktop), one call each', (tester) async {
         final rig = await _open(tester, size);
         expect(find.text('1'), findsOneWidget);
-        expect(find.text('4'), findsOneWidget);
-        expect(find.text('5'), findsNothing, reason: 'the top four only');
+        expect(find.text('3'), findsOneWidget);
+        expect(find.text('4'), findsNothing, reason: 'the top three only');
         expect(rig.trendCalls, 1);
         final side = find.descendant(
           of: find.byType(AppSideColumn),
@@ -101,7 +101,7 @@ void main() {
           expect(side, findsNothing);
           expect(
             tester.getTopLeft(find.text('People to follow')).dy,
-            greaterThan(tester.getTopLeft(find.text('Trending')).dy),
+            greaterThan(tester.getTopLeft(find.text('Talked about today')).dy),
           );
         }
         expect(rig.suggestionCalls, 1);

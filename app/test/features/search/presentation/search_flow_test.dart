@@ -220,7 +220,7 @@ void main() {
 
         // For you: the trends list and W3's people, one GetTrends so far.
         expect(path(), forYou);
-        expect(find.text('Trending'), findsOneWidget);
+        expect(find.text('Talked about today'), findsOneWidget);
         expect(find.text('#launch'), findsOneWidget);
         expect(find.text('People to follow'), findsOneWidget);
         expect(trendsCalls(), hasLength(1));
@@ -295,8 +295,8 @@ void main() {
 
       appRouter.router.go(forYou);
       await tester.pumpAndSettle();
-      expect(find.text('Trending'), findsOneWidget);
-      expect(find.text("Talked about today"), findsNothing);
+      // The page's own section, and no second list beside it.
+      expect(find.text('Talked about today'), findsOneWidget);
       expect(
         find.byType(AppSearchField),
         findsOneWidget,
@@ -355,11 +355,11 @@ void main() {
             await tester.pumpAndSettle();
             if (!reachable) {
               expect(path(), '/home', reason: 'redirected');
-              expect(find.text('Trending'), findsNothing);
+              expect(find.byType(ExploreTrendsSection), findsNothing);
             } else {
               expect(path(), forYou);
               expect(
-                find.text('Trending'),
+                find.text('Talked about today'),
                 t ? findsOneWidget : findsNothing,
               );
               expect(
