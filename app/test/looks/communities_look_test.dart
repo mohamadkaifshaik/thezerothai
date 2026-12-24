@@ -2,6 +2,7 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fakes/fake_beacons_server.dart';
 import '../support/fixtures/beacons_fixtures.dart';
@@ -117,6 +118,16 @@ void main() {
   );
   pictureScreen(
     'community_new',
-    (tester, look) => open(tester, look, location: '/communities/new'),
+    (tester, look) async {
+      await open(tester, look, location: '/communities/new');
+      await tester.enterText(createFormField('Name'), 'Balcony Farmers');
+      await tester.enterText(
+        createFormField('Description'),
+        'Tomatoes, herbs and too many chillies, grown above the city.',
+      );
+      await tester.tap(find.bySemanticsLabel('Category Food'));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+    },
   );
 }

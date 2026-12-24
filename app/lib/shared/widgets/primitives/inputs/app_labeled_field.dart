@@ -171,9 +171,7 @@ class AppLabeledField extends StatelessWidget {
                               size: AppIconSize.md,
                               color: muted,
                             ),
-                      prefixIconConstraints: const BoxConstraints(
-                        minWidth: 42,
-                      ),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 42),
                       suffixIcon: suffixIcon,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 13,

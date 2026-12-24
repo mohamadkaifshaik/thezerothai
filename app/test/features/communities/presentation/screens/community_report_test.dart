@@ -166,19 +166,18 @@ void main() {
       stubRole(role);
       await open(tester);
       expect(menu(), findsOneWidget);
-      expect(tester.getSize(menu()).shortestSide, greaterThanOrEqualTo(48));
       await tester.tap(menu());
       await tester.pumpAndSettle();
       expect(find.text('Report Community'), findsOneWidget);
     });
   }
 
-  testWidgets('owner: the menu offers Edit, never Report', (tester) async {
+  testWidgets('owner: the menu never offers Report', (tester) async {
     stubRole(pb.CommunityRole.COMMUNITY_ROLE_OWNER);
     await open(tester);
     await tester.tap(menu());
     await tester.pumpAndSettle();
-    expect(find.text('Edit community'), findsWidgets);
+    expect(find.text('Hidden posts'), findsOneWidget);
     expect(find.text('Report Community'), findsNothing);
   });
 

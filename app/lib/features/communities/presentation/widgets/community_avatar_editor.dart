@@ -25,7 +25,7 @@ class CommunityAvatarEditor extends StatelessWidget {
   final VoidCallback onPick;
   final VoidCallback onRemove;
 
-  static const double size = 72;
+  static const double size = 84;
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +62,6 @@ class CommunityAvatarEditor extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Avatar', style: theme.textTheme.titleSmall),
-              const SizedBox(height: AppSpacing.xs),
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.xs,
@@ -71,6 +69,7 @@ class CommunityAvatarEditor extends StatelessWidget {
                 children: [
                   AppPillButton(
                     label: hasPicture ? 'Change photo' : 'Choose photo',
+                    icon: Icons.image_outlined,
                     variant: AppButtonVariant.outline,
                     compact: true,
                     onPressed: locked ? null : onPick,
@@ -87,6 +86,12 @@ class CommunityAvatarEditor extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+              Text(
+                'The drawing on the page follows the category.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),

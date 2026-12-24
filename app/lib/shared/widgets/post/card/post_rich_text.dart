@@ -72,6 +72,7 @@ class PostRichText extends StatefulWidget {
 class _PostRichTextState extends State<PostRichText> {
   late List<PostSpan> _spans;
   bool _expanded = false;
+
   /// One recognizer per tappable span, index-aligned with [_spans] (null for
   /// plain text). Built with the spans, not in build: a rebuild during a press
   /// (the minute tick, a counter merge, a relayout) used to dispose the
@@ -217,9 +218,8 @@ class _PostRichTextState extends State<PostRichText> {
     // Measure first: the control exists only when the text really overflows.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final effectiveStyle = DefaultTextStyle.of(
-          context,
-        ).style.merge(widget.style);
+        final effectiveStyle = DefaultTextStyle.of(context).style
+            .merge(widget.style);
         final direction = Directionality.of(context);
         final scaler = MediaQuery.textScalerOf(context);
         final key = _RichTextLayoutKey(
@@ -468,7 +468,10 @@ class _PostRichTextState extends State<PostRichText> {
       final suffixPainter = paint(
         TextSpan(
           style: base,
-          children: [const TextSpan(text: '\u2026 '), more],
+          children: [
+            const TextSpan(text: '\u2026 '),
+            more,
+          ],
         ),
       );
       final suffixWidth = suffixPainter.width;

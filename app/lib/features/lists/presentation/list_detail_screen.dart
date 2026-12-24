@@ -18,6 +18,7 @@ import '../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_page_cover.dart';
 import '../../messages/presentation/report_conversation.dart'
     show thankForReport;
 import '../../moderation/domain/reports_feature_flag.dart';
@@ -221,7 +222,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     );
     _timeline.viewerUserId = viewerUserId;
     final suggestionsOn = isFeatureEnabled(context, kFeatureListSuggestions);
-    final topInset = MediaQuery.paddingOf(context).top;
     _side.set(
       context,
       active: true,
@@ -340,14 +340,13 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     showPending: false,
                     // Below the buttons on the drawing.
                     newPostsPillTop:
-                        topInset + AppSize.headerRow + AppSpacing.sm,
+                        AppPageCover.buttonsEnd(context) + AppSpacing.sm,
                     headerSlivers: [
                       SliverToBoxAdapter(
                         child: ListDetailHeader(
                           listId: widget.listId,
                           state: state,
                           isOwner: isOwner,
-                          topInset: topInset,
                           onBack: _back,
                           onShare: _share,
                           onMembers: () => unawaited(_openMembers()),

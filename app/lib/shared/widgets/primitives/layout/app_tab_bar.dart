@@ -203,17 +203,12 @@ class AppTabBar extends StatelessWidget {
                   context,
                   tabs,
                   constraints.maxWidth - 2 * AppTabTokens.rowPadding,
-                  style: AppTextStyles.dzTab(
-                    Theme.of(context),
-                    selected: true,
-                  ),
+                  style: AppTextStyles.dzTab(Theme.of(context), selected: true),
                   // A shared cell needs no side padding of its own.
                   padding: 0,
                 );
             return buildDz(
-              spread
-                  ? _DzTabSpec.primarySpread
-                  : _DzTabSpec.primaryScrolling,
+              spread ? _DzTabSpec.primarySpread : _DzTabSpec.primaryScrolling,
             );
           },
         );

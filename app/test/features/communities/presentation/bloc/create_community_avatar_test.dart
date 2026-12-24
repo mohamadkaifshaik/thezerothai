@@ -77,7 +77,7 @@ void main() {
     });
   });
 
-  test('only an edit with the media pieces wired offers the avatar', () {
+  test('the photo is offered with the media pieces wired', () {
     final plain = build(media: false);
     final wired = build();
     final creating = CreateCommunityCubit(
@@ -88,7 +88,7 @@ void main() {
     );
     expect(plain.canChangeAvatar, isFalse);
     expect(wired.canChangeAvatar, isTrue);
-    expect(creating.canChangeAvatar, isFalse);
+    expect(creating.canChangeAvatar, isTrue);
     plain.close();
     wired.close();
     creating.close();
@@ -120,6 +120,91 @@ void main() {
             as media.MediaPurpose;
     expect(purpose, media.MediaPurpose.MEDIA_PURPOSE_COMMUNITY_AVATAR);
     await c.close();
+  });
+
+  group('a new community', () {
+    late List<pb.CommunityPostApproval?> approvals;
+    setUp(() {
+      approvals = [];
+      when(
+        () => repo.createCommunity(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          name: any(named: 'name'),
+          description: any(named: 'description'),
+          rules: any(named: 'rules'),
+        ),
+      ).thenAnswer(
+        (_) async => pb.CreateCommunityResponse(
+          community: pb.Community(communityId: '7', name: 'Chess club'),
+        ),
+      );
+      when(
+        () => repo.updateCommunity(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          communityId: '7',
+          avatarMediaId: any(named: 'avatarMediaId'),
+          postApproval: any(named: 'postApproval'),
+        ),
+      ).thenAnswer((i) async {
+        sentAvatars.add(i.namedArguments[#avatarMediaId] as String?);
+        approvals.add(
+          i.namedArguments[#postApproval] as pb.CommunityPostApproval?,
+        );
+        final f = failWith;
+        if (f != null) throw f;
+        return pb.UpdateCommunityResponse(
+          community: pb.Community(communityId: '7', avatarUrl: 'https://x/a'),
+        );
+      });
+    });
+
+    CreateCommunityCubit creating() => CreateCommunityCubit(
+      repository: repo,
+      picker: picker,
+      processor: processor,
+      uploader: MediaUploader(repository: mediaRepo),
+    );
+
+    test('gets its photo and its post approval in one more call', () async {
+      stubHappyUpload(mediaRepo);
+      final c = creating();
+      picker.nextAvatar = imageBytes('a');
+      await c.pickAvatar();
+      await c.create(
+        name: 'Chess club',
+        description: '',
+        rules: _rules,
+        postApproval:
+            pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
+      );
+      expect(sentAvatars, ['m1']);
+      expect(approvals, [
+        pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
+      ]);
+      expect(c.state.created?.avatarUrl, 'https://x/a');
+      expect(c.state.error, isNull);
+      await c.close();
+    });
+
+    test('with neither is one call', () async {
+      final c = creating();
+      await save(c);
+      expect(sentAvatars, isEmpty);
+      expect(c.state.created?.communityId, '7');
+      await c.close();
+    });
+
+    test('is there even when the photo did not save, and says so', () async {
+      stubHappyUpload(mediaRepo);
+      failWith = const NetworkException('offline');
+      final c = creating();
+      picker.nextAvatar = imageBytes('a');
+      await c.pickAvatar();
+      await save(c);
+      expect(c.state.created?.communityId, '7');
+      expect(c.state.error, contains("its photo didn't save"));
+      await c.close();
+    });
   });
 
   test('Remove sends "" and uploads nothing', () async {

@@ -6,11 +6,6 @@ import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/display/app_scene.dart';
 import '../../domain/list_look.dart';
 
-/// "1 member" / "N members" (plain digits, no compact form: a list holds at
-/// most 150).
-String listMemberCountLabel(int count) =>
-    count == 1 ? '1 member' : '$count members';
-
 /// Whose lists stand around a [ListRow]: what its last line leaves unsaid.
 enum ListRowAmong {
   /// Your own: "12 people, public".

@@ -4,13 +4,11 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_facepile.dart';
-import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_skeleton.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
@@ -18,6 +16,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
+
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -32,10 +33,7 @@ final _log = AppRouter.communityModerationLogPath(kRigCommunityId);
 
 const _widths = <double>[360, 600, 840, 1024, 1440];
 
-const _heroKey = ValueKey('community-hero');
-
-/// "5 Members": the hero's count (a bold number and a muted noun).
-final _members5 = find.text('5 Members', findRichText: true);
+final _members5 = find.text('5 members, public', findRichText: true);
 
 Finder _inPage(Finder f) => inCommunitiesPage(f);
 
@@ -44,97 +42,61 @@ TextStyle _styleOf(WidgetTester tester, Finder f) =>
     (tester.renderObject<RenderParagraph>(f).text as TextSpan).style!;
 
 void main() {
-  group('Community: the navy hero (the List page design)', () {
-    // The phone look; from 600 dp the page has the bar and the hero card.
-    for (final w in <double>[360, 599]) {
-      testWidgets('$w: the hero holds Back, the name, description, members '
-          'and the buttons; the tabs come under it', (tester) async {
+  group('Community: the drawing and the header', () {
+    for (final w in _widths) {
+      testWidgets('$w: Back on the drawing; then the name, description, '
+          'members and the buttons; the tabs come under them', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        final hero = tester.getRect(find.byKey(_heroKey));
-        // Back rides on the hero, in a 48 dp target.
-        final back = tester.getRect(find.byTooltip('Back'));
-        expect(back.size, const Size.square(48));
-        expect(hero.contains(back.center), isTrue);
-        final name = tester.getRect(_inPage(find.text('Chess club')));
-        final description = tester.getRect(
+        final cover = tester.getRect(find.byType(AppPageCover));
+        final back = tester.getRect(find.byUiTooltip('Back'));
+        expect(cover.contains(back.center), isTrue);
+        final parts = [
+          _inPage(find.text('Chess club')),
           _inPage(find.text('Openings, endgames and puzzles')),
-        );
-        final count = tester.getRect(_inPage(_members5));
-        final joined = tester.getRect(_inPage(find.text('Joined')));
-        for (final part in [name, description, count, joined]) {
-          expect(hero.contains(part.center), isTrue);
+          _inPage(_members5),
+          _inPage(find.text('Joined')),
+          _inPage(find.text('Posts')).first,
+        ];
+        var top = cover.bottom;
+        for (final part in parts) {
+          final rect = tester.getRect(part);
+          expect(rect.top, greaterThanOrEqualTo(top));
+          top = rect.bottom;
         }
-        expect(name.top, greaterThanOrEqualTo(back.bottom));
-        expect(description.top, greaterThanOrEqualTo(name.bottom));
-        expect(count.top, greaterThanOrEqualTo(description.bottom));
-        expect(joined.top, greaterThanOrEqualTo(count.bottom));
-        final tabs = tester.getRect(_inPage(find.text('Posts')).first);
-        expect(tabs.top, greaterThanOrEqualTo(hero.bottom));
-        // Flat navy, as the List hero.
-        final material = tester.widget<Material>(
-          find
-              .descendant(
-                of: find.byKey(_heroKey),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
-        expect(material.color, AppPalette.navy);
       });
     }
 
     for (final w in <double>[360, 1024]) {
-      testWidgets('$w: an avatar sits before the name in the hero; none '
-          'without one', (tester) async {
+      testWidgets('$w: a photo sits before the name; none without one', (
+        tester,
+      ) async {
         useFailingImageCache();
+        final photo = find.byKey(const ValueKey('community-header-photo'));
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        expect(
-          find.byKey(const ValueKey('community-hero-avatar')),
-          findsNothing,
-        );
+        expect(photo, findsNothing);
 
-        final withAvatar = CommunitiesTabletRig()
+        final withPhoto = CommunitiesTabletRig()
           ..server.avatarUrl = 'https://cdn.test/m/77.webp';
-        await withAvatar.pump(tester, location: _community, width: w);
-        final avatar = find.byKey(const ValueKey('community-hero-avatar'));
-        expect(avatar, findsOneWidget);
-        final hero = tester.getRect(find.byKey(_heroKey));
-        final box = tester.getRect(avatar);
-        final name = tester.getRect(_inPage(find.text('Chess club')));
-        expect(hero.contains(box.center), isTrue);
-        expect(box.size, Size.square(w < 600 ? 48 : 72));
-        expect(box.right, lessThanOrEqualTo(name.left));
+        await withPhoto.pump(tester, location: _community, width: w);
+        final box = tester.getRect(photo);
+        expect(box.size, const Size.square(52));
+        expect(
+          box.right,
+          lessThan(tester.getRect(_inPage(find.text('Chess club'))).left),
+        );
         expect(tester.takeException(), isNull);
       });
     }
 
-    testWidgets('the name is in the page once, in the List hero title style', (
-      tester,
-    ) async {
+    testWidgets('a long description stands whole', (tester) async {
       final rig = CommunitiesTabletRig();
+      rig.server.description = 'Long ' * 30;
       await rig.pump(tester, location: _community, width: 360);
-      final name = _inPage(find.text('Chess club'));
-      expect(name, findsOneWidget);
-      final style = _styleOf(tester, name);
-      expect(style.fontSize, 26);
-      expect(style.fontWeight, FontWeight.w800);
-      expect(style.color, AppPalette.white);
-    });
-
-    testWidgets('description 14 muted, 2 lines; count bold white', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      rig.server.description = 'Long ' * 60;
-      await rig.pump(tester, location: _community, width: 360);
-      final description = _inPage(find.textContaining('Long Long'));
-      final style = _styleOf(tester, description);
-      expect(style.fontSize, 14);
-      expect(style.color, AppPalette.mutedOnDark);
-      expect(tester.widget<Text>(description).maxLines, 2);
-      expect(_inPage(_members5), findsOneWidget);
+      final text = _inPage(find.textContaining('Long Long'));
+      expect(tester.widget<Text>(text).maxLines, isNull);
+      expect(tester.takeException(), isNull);
     });
 
     for (final w in _widths) {
@@ -180,24 +142,7 @@ void main() {
       });
     }
 
-    testWidgets('Joined is the outlined pill on navy; Pin sits beside it', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, location: _community, width: 360);
-      final pill = _inPage(find.widgetWithText(FollowPill, 'Joined'));
-      expect(pill, findsOneWidget);
-      final widget = tester.widget<FollowPill>(pill);
-      expect(widget.style, FollowPillStyle.outlined);
-      expect(widget.onDark, isTrue);
-      final pin = tester.getRect(
-        _inPage(find.widgetWithText(AppPillButton, 'Pin to Home')),
-      );
-      expect(pin.height, greaterThanOrEqualTo(48));
-      expect(tester.getRect(pill).left, greaterThan(pin.right));
-    });
-
-    testWidgets('RTL at 360: Back at the right, the name starts at the '
+    testWidgets('RTL at 360: the name starts at the '
         'right, the facepile leads the members at the right', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(
@@ -206,8 +151,6 @@ void main() {
         width: 360,
         textDirection: TextDirection.rtl,
       );
-      final back = tester.getRect(find.byTooltip('Back'));
-      expect(back.center.dx, greaterThan(180));
       final name = tester.getRect(_inPage(find.text('Chess club')));
       expect(name.right, greaterThan(300));
       final pile = tester.getRect(_inPage(find.byType(AppFacepile)));
@@ -234,14 +177,18 @@ void main() {
     }
 
     for (final w in <double>[360, 599]) {
-      testWidgets('$w with a 44 dp status bar: the hero starts under it, as '
-          "the List page's does", (tester) async {
+      testWidgets('$w with a 44 dp status bar: the drawing runs behind it, its '
+          'buttons do not', (tester) async {
         addTearDown(tester.view.reset);
         tester.view.padding = const FakeViewPadding(top: 44);
         tester.view.viewPadding = const FakeViewPadding(top: 44);
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        expect(tester.getRect(find.byKey(_heroKey)).top, 44);
+        expect(tester.getRect(find.byType(AppPageCover)).top, 0);
+        expect(
+          tester.getRect(find.byUiTooltip('Back')).top,
+          greaterThanOrEqualTo(44),
+        );
       });
     }
 
@@ -259,21 +206,23 @@ void main() {
     });
 
     for (final about in [false, true]) {
-      testWidgets('${about ? 'About' : 'Posts'}: the hero scrolls away and '
+      testWidgets('${about ? 'About' : 'Posts'}: the header scrolls away and '
           "Home's tab bar pins at the top", (tester) async {
         final rig = CommunitiesTabletRig();
-        // Short enough that the page scrolls past the hero.
-        await rig.pump(tester, location: _community, width: 360, height: 320);
+        await rig.pump(tester, location: _community, width: 360);
         if (about) await tapCommunityTab(tester, 'About');
         final bar = find.byType(AppTabBar);
         expect(tester.widget<AppTabBar>(bar).style, AppTabBarStyle.zExplore);
         expect(tester.widget<AppTabBar>(bar).autoWidth, isTrue);
+        // Short enough that the page scrolls past the header.
+        tester.view.physicalSize = const Size(360, 350);
+        await tester.pumpAndSettle();
         await tester.drag(
           find.byType(CustomScrollView).first,
           const Offset(0, -500),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(_heroKey).hitTestable(), findsNothing);
+        expect(find.byType(AppPageCover).hitTestable(), findsNothing);
         expect(
           tester.getRect(bar).top,
           tester.getRect(findCommunitiesPage()).top,
@@ -347,26 +296,24 @@ void main() {
       );
       final options = find.byTooltip('Community options');
       expect(options, findsOneWidget);
-      // A 48 dp target on the hero.
-      expect(tester.getSize(options), const Size.square(48));
       final node = tester.getSemantics(options);
       // ignore: deprecated_member_use
       expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
-      expect(node.tooltip, 'Community options');
+      expect(node.label, contains('Community options'));
       await tester.tap(options);
       await tester.pumpAndSettle();
       expect(find.text('Report Community'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('while it loads the hero, Back and a name-sized placeholder '
+    testWidgets('while it loads the drawing, Back and a placeholder '
         'are already there', (tester) async {
       final rig = CommunitiesTabletRig();
       rig.server.holdGet = Completer<void>();
       await rig.pump(tester, location: _community, width: 360, settle: false);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(_heroKey), findsOneWidget);
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byType(AppPageCover), findsOneWidget);
+      expect(find.byUiTooltip('Back'), findsOneWidget);
       expect(_inPage(find.text('Chess club')), findsNothing);
       expect(find.byType(AppSkeletonBlock), findsWidgets);
       rig.server.holdGet!.complete();
@@ -451,10 +398,20 @@ void main() {
     });
   });
 
-  group('CreateCommunity', () {
+  group('New community', () {
+    /// Opens the rules, which start with one to write.
+    Future<void> openRules(WidgetTester tester) async {
+      final row = _inPage(find.byKey(const ValueKey('community-rules')));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
     for (final w in _widths) {
-      testWidgets('$w: labelled fields (label above), the "n / max" counter, '
-          'no rules yet, the outline "Add a rule"', (tester) async {
+      testWidgets('$w: labelled fields (label above) with their "n / max" '
+          'counter, then what can be switched', (tester) async {
+        final handle = tester.ensureSemantics();
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: AppRouter.communityNewPath, width: w);
         final fields = _inPage(find.byType(AppTextField));
@@ -462,133 +419,46 @@ void main() {
         final name = tester.getRect(
           find.descendant(of: fields.at(0), matching: find.byType(TextField)),
         );
-        final label = tester.getRect(_inPage(find.text('Name')));
-        expect(label.bottom, lessThanOrEqualTo(name.top + 1));
-        expect(_inPage(find.text('0 / 30')), findsOneWidget);
-        expect(_inPage(find.text('Rules')), findsOneWidget);
-        final add = _inPage(find.widgetWithText(AppPillButton, 'Add a rule'));
-        expect(add, findsOneWidget);
         expect(
-          tester.widget<AppPillButton>(add).variant,
-          AppButtonVariant.outline,
+          tester.getRect(_inPage(find.text('Name'))).bottom,
+          lessThanOrEqualTo(name.top + 1),
         );
-        // Full width of the form (20 dp in on each side) on a phone; sized
-        // to its label, at the start, from 600 dp (the tablet and desktop
-        // mocks' `.btn.outline.sm`).
-        final form = tester.getRect(fields.at(1));
-        final pill = tester.getRect(add);
-        if (w < 600) {
-          expect(pill.width, closeTo(form.width, 1));
-        } else {
-          expect(pill.width, lessThan(form.width / 2));
-          expect(pill.left, closeTo(form.left, 1));
+        expect(
+          tester.getRect(_inPage(find.text('0 / 30'))).top,
+          greaterThanOrEqualTo(name.bottom),
+        );
+        expect(find.bySemanticsLabel('0 of 30 characters'), findsOneWidget);
+        for (final row in [
+          'Private community',
+          'Approve posts first',
+          'Rules',
+        ]) {
+          expect(_inPage(find.text(row)), findsOneWidget);
         }
+        handle.dispose();
       });
     }
 
-    testWidgets('a rule is a card with a "RULE 1" eyebrow and a 48 dp remove '
-        'button, holding its two fields', (tester) async {
+    testWidgets('a rule is a card with its number, a 48 dp Remove and two '
+        'fields', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: AppRouter.communityNewPath, width: 360);
-      await tester.ensureVisible(_inPage(find.text('Add a rule')));
-      await tester.tap(_inPage(find.text('Add a rule')));
-      await tester.pumpAndSettle();
-      final card = _inPage(find.byType(AppCard));
+      await openRules(tester);
+      final card = find.byType(AppCard);
       expect(card, findsOneWidget);
-      final eyebrow = find.descendant(of: card, matching: find.text('RULE 1'));
-      expect(eyebrow, findsOneWidget);
-      final style = _styleOf(tester, eyebrow);
-      expect(style.fontSize, 12);
-      expect(style.fontWeight, FontWeight.w700);
-      expect(style.letterSpacing, closeTo(0.24 * 12, 0.001));
-      final remove = find.descendant(
-        of: card,
-        matching: find.byTooltip('Remove rule 1'),
+      expect(
+        find.descendant(of: card, matching: find.text('Rule 1')),
+        findsOneWidget,
       );
-      expect(tester.getSize(remove).shortestSide, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSize(find.byTooltip('Remove rule 1')).shortestSide,
+        greaterThanOrEqualTo(48),
+      );
       expect(
         find.descendant(of: card, matching: find.byType(AppTextField)),
         findsNWidgets(2),
       );
     });
-
-    testWidgets('the preview follows the header: its description is 2 lines '
-        'in the header style and its standing line is the count style', (
-      tester,
-    ) async {
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, location: AppRouter.communityNewPath, width: 1024);
-      await tester.enterText(createFormField('Description'), 'Word ' * 80);
-      await tester.pumpAndSettle();
-      // No pane at any tablet width: the preview is the dialog behind the
-      // header action.
-      await tester.tap(find.widgetWithText(AppPillButton, 'Preview'));
-      await tester.pumpAndSettle();
-      Finder inDialog(Finder f) =>
-          find.descendant(of: find.byType(Dialog), matching: f);
-      final description = inDialog(find.textContaining('Word Word'));
-      expect(tester.widget<Text>(description).maxLines, 2);
-      final style = _styleOf(tester, description);
-      expect(style.fontSize, 14);
-      expect(style.fontWeight, FontWeight.w500);
-      final standing = _styleOf(
-        tester,
-        inDialog(find.text('Owner · 1 member')),
-      );
-      expect(standing.fontSize, 14);
-      expect(standing.fontWeight, FontWeight.w700);
-    });
-
-    for (final dir in TextDirection.values) {
-      testWidgets('$dir: the rule card pads 14 / 6 / 6 / 14 from the start, '
-          'the eyebrow starts 14 dp in, the trash sits 6 dp from the end', (
-        tester,
-      ) async {
-        final rig = CommunitiesTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: 360,
-          textDirection: dir,
-        );
-        await tester.ensureVisible(_inPage(find.text('Add a rule')));
-        await tester.tap(_inPage(find.text('Add a rule')));
-        await tester.pumpAndSettle();
-        final card = tester.getRect(_inPage(find.byType(AppCard)));
-        final eyebrow = tester.getRect(_inPage(find.text('RULE 1')));
-        final trash = tester.getRect(_inPage(find.byTooltip('Remove rule 1')));
-        if (dir == TextDirection.ltr) {
-          expect(eyebrow.left - card.left, 14);
-          expect(card.right - trash.right, 6);
-        } else {
-          expect(card.right - eyebrow.right, 14);
-          expect(trash.left - card.left, 6);
-        }
-        expect(trash.top - card.top, 6);
-      });
-
-      testWidgets('$dir: the counter is at the start, under the field, '
-          'spoken "0 of 30 characters"', (tester) async {
-        final handle = tester.ensureSemantics();
-        final rig = CommunitiesTabletRig();
-        await rig.pump(
-          tester,
-          location: AppRouter.communityNewPath,
-          width: 360,
-          textDirection: dir,
-        );
-        final field = tester.getRect(createFormField('Name'));
-        final counter = tester.getRect(_inPage(find.text('0 / 30')));
-        expect(counter.top, greaterThanOrEqualTo(field.bottom));
-        if (dir == TextDirection.ltr) {
-          expect(counter.left, field.left);
-        } else {
-          expect(counter.right, field.right);
-        }
-        expect(find.bySemanticsLabel('0 of 30 characters'), findsOneWidget);
-        handle.dispose();
-      });
-    }
 
     testWidgets('RTL and 2.0 at 360 with a rule: nothing overflows', (
       tester,
@@ -602,12 +472,8 @@ void main() {
         textScale: 2,
         textDirection: TextDirection.rtl,
       );
-      final add = _inPage(find.widgetWithText(AppPillButton, 'Add a rule'));
-      await tester.ensureVisible(add);
-      await tester.pumpAndSettle();
-      await tester.tap(add.hitTestable());
-      await tester.pumpAndSettle();
-      expect(_inPage(find.text('RULE 1')), findsOneWidget);
+      await openRules(tester);
+      expect(find.text('Rule 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

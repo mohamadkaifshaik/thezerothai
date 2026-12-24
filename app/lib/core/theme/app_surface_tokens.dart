@@ -251,6 +251,12 @@ abstract final class AppPlansLayout {
   static const double wideGutter = 16;
 }
 
+/// The drawing on top of a List's or a community's page (dp).
+abstract final class AppCoverLayout {
+  static const double phone = 110;
+  static const double wide = 130;
+}
+
 /// Lists geometry per screen size (dp): the phone mocks' 20 dp page gutter
 /// and raised cards, and the tablet / desktop mocks' 16 dp flat `.row`s, hero
 /// and section labels (dz.css). Colours come from the theme, gradients from
@@ -264,25 +270,6 @@ abstract final class AppListsLayout {
   // A tab in "Tabs on your Home".
   static const double tabTileSize = 36;
   static const double tabTileRadius = 10;
-
-  // The drawing on top of a List's page.
-  static const double coverPhone = 110;
-  static const double coverWide = 130;
-
-  // The navy hero of a community's page.
-  static const double heroGutter = 24;
-  static const double heroWideTop = 22;
-  static const double heroWideBottom = 26;
-  static const double heroWideRadius = 28;
-  static const double heroWideTitle = 48;
-  static const double heroWideBody = 16;
-  static const double heroWideStat = 20;
-  static const double heroButtonGap = 10;
-  static const double heroRingSize = 360;
-  // The ring's centre: 120 dp past the right edge, 30 dp below the top.
-  static const double heroRingOffsetX = 60;
-  static const double heroRingOffsetY = 30;
-  static const double heroRingAlpha = 0.14;
 }
 
 /// Messages geometry (dzeroth-mobile Conversations, DraftThread and Chat; the

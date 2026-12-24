@@ -16,7 +16,6 @@ class PinToHomeButton extends StatelessWidget {
     required this.writeUnavailable,
     required this.busy,
     required this.onToggle,
-    this.onDark = false,
   });
 
   final bool pinned;
@@ -27,20 +26,8 @@ class PinToHomeButton extends StatelessWidget {
   final bool busy;
   final VoidCallback onToggle;
 
-  /// Draws Unpin for a navy surface (the List hero) instead of the page.
-  final bool onDark;
-
   @override
   Widget build(BuildContext context) {
-    if (pinned && onDark) {
-      return AppPillButton(
-        label: 'Unpin from Home',
-        variant: AppButtonVariant.outline,
-        compact: true,
-        onDark: true,
-        onPressed: busy ? null : onToggle,
-      );
-    }
     if (pinned) {
       return AppPillButton(
         label: 'Unpin from Home',
@@ -52,7 +39,7 @@ class PinToHomeButton extends StatelessWidget {
     return AppPillButton(
       label: 'Pin to Home',
       compact: true,
-      variant: onDark ? AppButtonVariant.primary : AppButtonVariant.outline,
+      variant: AppButtonVariant.outline,
       onPressed: full || writeUnavailable || busy ? null : onToggle,
     );
   }

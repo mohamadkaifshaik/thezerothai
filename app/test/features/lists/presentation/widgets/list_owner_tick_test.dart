@@ -52,7 +52,6 @@ void main() {
       SingleChildScrollView(
         child: ListDetailHeader(
           listId: '77',
-          topInset: 0,
           onBack: () {},
           onShare: (_) {},
           onToggleFollow: () {},

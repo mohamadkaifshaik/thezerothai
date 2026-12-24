@@ -37,48 +37,12 @@ class PlanChoiceField<T extends Object> extends StatelessWidget {
   final String? note;
 
   Future<void> _choose(BuildContext context) async {
-    final picked = await showAppSheet<T>(
-      context: context,
-      material: const MaterialSheetOptions(
-        showDragHandle: true,
-        isScrollControlled: true,
-      ),
-      onTablet: AppSheetOnTablet.menu,
-      anchor: context,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .75,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ),
-              for (final value in values)
-                SheetOptionRow(
-                  icon: value == selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  label: text(value),
-                  selected: value == selected,
-                  onTap: () => Navigator.of(context).pop(value),
-                ),
-            ],
-          ),
-        ),
-      ),
+    final picked = await chooseAnswer(
+      context,
+      label: label,
+      values: values,
+      selected: selected,
+      text: text,
     );
     if (picked != null && picked != selected) onSelected(picked);
   }
@@ -176,6 +140,55 @@ class PlanChoiceField<T extends Object> extends StatelessWidget {
     );
   }
 }
+
+/// One of [values], picked in a sheet (a menu at [context] on a wide screen);
+/// null when it was closed.
+Future<T?> chooseAnswer<T extends Object>(
+  BuildContext context, {
+  required String label,
+  required List<T> values,
+  required T selected,
+  required String Function(T) text,
+}) => showAppSheet<T>(
+  context: context,
+  material: const MaterialSheetOptions(
+    showDragHandle: true,
+    isScrollControlled: true,
+  ),
+  onTablet: AppSheetOnTablet.menu,
+  anchor: context,
+  builder: (context) => SafeArea(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .75,
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(label, style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+          for (final value in values)
+            SheetOptionRow(
+              icon: value == selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              label: text(value),
+              selected: value == selected,
+              onTap: () => Navigator.of(context).pop(value),
+            ),
+        ],
+      ),
+    ),
+  ),
+);
 
 /// A field that is a button: [label] over an outlined box with its [value].
 /// Its semantics are the caller's.

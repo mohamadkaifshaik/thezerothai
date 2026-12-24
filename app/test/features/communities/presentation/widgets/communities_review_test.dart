@@ -260,21 +260,16 @@ void main() {
 
   group('11. the description in the Community header', () {
     for (final w in <double>[360, 744, 1024, 1440]) {
-      testWidgets('$w: in the header, 2 lines at most; there is no pane', (
-        tester,
-      ) async {
+      testWidgets('$w: in the header, whole', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _communityPath, width: w);
-        final text = find.descendant(
-          of: find.byType(CommunityHeader),
-          matching: find.text('Openings, endgames and puzzles'),
-        );
+        final text = find.text('Openings, endgames and puzzles');
         expect(text, findsOneWidget);
-        final widget = tester.widget<Text>(text);
-        expect(widget.maxLines, 2);
-        expect(widget.overflow, TextOverflow.ellipsis);
-        expect(find.text('About this Community'), findsNothing);
-        expect(find.text('Openings, endgames and puzzles'), findsOneWidget);
+        expect(
+          find.descendant(of: find.byType(CommunityHeader), matching: text),
+          findsOneWidget,
+        );
+        expect(tester.widget<Text>(text).maxLines, isNull);
       });
     }
 

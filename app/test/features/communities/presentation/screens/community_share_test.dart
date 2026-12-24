@@ -22,6 +22,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/fixtures/timeline_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
@@ -48,7 +49,7 @@ class _NoNativeShare implements NativeShare {
 const _id = '1234567890123456789';
 const _origin = 'https://dzeroth.com';
 
-/// "Share Community" in the community options menu: Copy link puts exactly
+/// "Share Community" on the drawing: Copy link puts exactly
 /// `<origin>/communities/<id>` on the clipboard, at phone and wide widths, for
 /// every role; no share origin means no entry.
 void main() {
@@ -151,8 +152,6 @@ void main() {
     );
   }
 
-  Finder menu() => find.byTooltip('Community options');
-
   test('the community link is the origin and the in-app route only', () {
     const links = ShareLinks(origin: _origin);
     expect(links.communityUrl(_id), '$_origin/communities/$_id');
@@ -174,11 +173,7 @@ void main() {
       ) async {
         stubRole(role);
         await open(tester, size: size);
-        expect(menu(), findsOneWidget);
-        expect(tester.getSize(menu()).shortestSide, greaterThanOrEqualTo(48));
-        await tester.tap(menu());
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Share Community'));
+        await tester.tap(find.byUiTooltip('Share Community'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Copy link'));
         await tester.pumpAndSettle();
@@ -191,8 +186,6 @@ void main() {
   testWidgets('no share origin: no Share Community entry', (tester) async {
     stubRole(pb.CommunityRole.COMMUNITY_ROLE_MEMBER);
     await open(tester, scope: false);
-    await tester.tap(menu());
-    await tester.pumpAndSettle();
-    expect(find.text('Share Community'), findsNothing);
+    expect(find.byUiTooltip('Share Community'), findsNothing);
   });
 }

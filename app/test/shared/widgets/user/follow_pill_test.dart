@@ -111,15 +111,6 @@ void main() {
       expect(_labelStyle(tester, 'Follow').color, AppPalette.pearl);
     });
 
-    testWidgets('onDark draws the dark-theme pill in the light theme', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _host(FollowPill(label: 'Follow', onDark: true, onPressed: () {})),
-      );
-      expect(_decoration(tester).color, AppPalette.pearl);
-    });
-
     testWidgets('Following: transparent, 1dp border per theme', (tester) async {
       for (final (brightness, border) in [
         (Brightness.dark, AppPalette.uiBorderOnDark),
@@ -258,7 +249,7 @@ void main() {
       );
     });
 
-    testWidgets('a busy pill on the dark hero spins in the dark label ink', (
+    testWidgets('a busy pill on the photo viewer spins in its label ink', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -266,7 +257,7 @@ void main() {
           const FollowPill(
             label: 'Follow',
             busy: true,
-            onDark: true,
+            photoViewer: true,
             large: true,
             onPressed: null,
           ),
@@ -278,7 +269,7 @@ void main() {
               find.byType(CircularProgressIndicator),
             )
             .color,
-        AppFollowButton.darkFillText,
+        AppColors.onPhotoBackground,
       );
     });
 

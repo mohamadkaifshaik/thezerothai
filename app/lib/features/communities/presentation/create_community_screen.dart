@@ -1,24 +1,26 @@
-import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../shared/widgets/primitives/display/app_chip.dart';
-import '../../../shared/widgets/primitives/layout/app_surface.dart';
-import '../../../core/widgets/shell/shell_side_column.dart';
+import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell/context_pane.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_side_column.dart'
+    show ShellSideColumnLease;
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import '../../../shared/widgets/primitives/layout/settings_group.dart';
-import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
-import '../../../shared/widgets/primitives/layout/app_card.dart';
-import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
-import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
-import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../beacons/presentation/widgets/form/plan_choice_field.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
@@ -27,30 +29,27 @@ import '../../media/domain/media_feature_flag.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/communities_repository.dart';
 import '../domain/communities_feature_flag.dart';
+import '../domain/community_role.dart';
 import '../domain/community_search.dart';
 import '../domain/community_text_rules.dart';
 import 'bloc/create_community_cubit.dart';
+import 'widgets/community_about.dart';
 import 'widgets/community_avatar_editor.dart';
-import 'widgets/community_preview.dart';
+import 'widgets/community_row.dart';
+import 'widgets/community_rules_editor.dart';
 
-/// `/communities/new`: name, description and a rules editor (up to
-/// [kMaxCommunityRules], each a title and a text), and Create.
+/// `/communities/new`, and with [existing] the owner's
+/// `/communities/:id/edit`: one form for both. The photo and the name come
+/// first, the rules open on a page of their own, and beside the form stands
+/// the row people will see in Communities.
 ///
-/// - 1 `CreateCommunity` per submit, one idempotency key per action (reused on
-///   a retry, renewed when the payload changes).
-/// - Limits are counted in code points after trim and NFC, as the server does
-///   (`community_text_rules.dart`); the server stays authoritative and a
-///   refusal (not a creator, the owned cap, validation) shows inline as its
-///   friendly text with the form kept for a retry.
-/// - On success it opens the new community's page.
-/// - The route needs the `communities` flag. The entry on `/communities` is
-///   shown only with the server's `can_create`; a direct visit by someone who
-///   is not a creator gets the server's FORBIDDEN text on Create.
-///
-/// With [existing] it is the Edit community form (opened from the page's
-/// owner menu): the same fields prefilled, "Save" instead of "Create", one
-/// `UpdateCommunity` of the changed fields, and it pops with the saved
-/// community instead of opening a page.
+/// - Create and Save are always there to tap: with something missing the form
+///   says what, at the field.
+/// - Limits are counted as the server counts them (`community_text_rules`);
+///   a refusal of the server shows as its friendly text, with the form kept.
+/// - Create opens the new community's page. Save closes with the saved
+///   community; a form with nothing changed just closes.
+/// - Whether a community is private is chosen once: Edit states it.
 class CreateCommunityScreen extends StatefulWidget {
   const CreateCommunityScreen({
     super.key,
@@ -65,79 +64,63 @@ class CreateCommunityScreen extends StatefulWidget {
   State<CreateCommunityScreen> createState() => _CreateCommunityScreenState();
 }
 
-class _RuleFields {
-  _RuleFields(this.id);
-
-  /// Stable across reorders and removals (the row key).
-  final int id;
-  final title = TextEditingController();
-  final text = TextEditingController();
-
-  void dispose() {
-    title.dispose();
-    text.dispose();
-  }
-}
-
 class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
   late final CreateCommunityCubit _cubit = _buildCubit();
 
-  /// The avatar control needs FEATURE_MEDIA and the media pieces; editing only
-  /// (a new community gets its avatar from Edit).
+  /// The photo needs `media` and its pieces.
   CreateCommunityCubit _buildCubit() {
     final media =
-        widget.existing != null &&
-        (_tryRead<OnboardingBloc>(context)?.state.enabledFeatures
-                .contains(kFeatureMedia) ??
-            false);
-    final mediaRepository = media ? _tryRead<MediaRepository>(context) : null;
+        context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
+          kFeatureMedia,
+        ) ??
+        false;
+    final uploads = media ? context.read<MediaRepository?>() : null;
     return CreateCommunityCubit(
       repository: context.read<CommunitiesRepository>(),
       existing: widget.existing,
       existingRules: widget.existingRules,
-      picker: media ? _tryRead<ImagePickerService>(context) : null,
-      processor: media ? _tryRead<ImageProcessor>(context) : null,
-      uploader: mediaRepository == null
+      picker: media ? context.read<ImagePickerService?>() : null,
+      processor: media ? context.read<ImageProcessor?>() : null,
+      uploader: uploads == null
           ? null
           : MediaUploader(
-              repository: mediaRepository,
-              onUnexpectedError: _tryRead<UnexpectedErrorReporter>(context),
+              repository: uploads,
+              onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
             ),
     );
   }
 
   bool get _editing => widget.existing != null;
-  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _name = TextEditingController(text: widget.existing?.name);
   late final _description = TextEditingController(
-    text: widget.existing?.description ?? '',
+    text: widget.existing?.description,
   );
-  final List<_RuleFields> _rules = [];
+  final _nameFocus = FocusNode();
+  final _descriptionFocus = FocusNode();
+  late List<pb.CommunityRule> _rules = widget.existingRules;
 
-  /// The picked category (UNSPECIFIED: none yet; it cannot be cleared once
-  /// stored).
+  /// UNSPECIFIED: none yet. One that is stored cannot be cleared.
   late pb.CommunityCategory _category =
       widget.existing?.category ??
       pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED;
-  var _nextRuleId = 0;
+  late bool _private = widget.existing?.isPrivate ?? false;
+  late pb.CommunityPostApproval _approval = switch (widget.existing) {
+    final existing? => effectivePostApproval(existing),
+    null => pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF,
+  };
 
-  /// The form as typed, for the Preview dialog. Follows every field, rules
-  /// added and removed.
-  final _draft = ValueNotifier(const CommunityDraft());
+  /// The action was tapped without a name: say so.
+  bool _nameMissing = false;
+
+  /// The community as the form has it, for the row beside it.
+  late final _draft = ValueNotifier(_draftNow());
+  final _sideColumn = ShellSideColumnLease();
 
   @override
   void initState() {
     super.initState();
-    for (final r in widget.existingRules) {
-      final fields = _RuleFields(_nextRuleId++);
-      fields.title.text = r.title;
-      fields.text.text = r.text;
-      fields.title.addListener(_changed);
-      fields.text.addListener(_changed);
-      _rules.add(fields);
-    }
     _name.addListener(_changed);
     _description.addListener(_changed);
-    _syncDraft();
   }
 
   @override
@@ -146,357 +129,195 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     _draft.dispose();
     _name.dispose();
     _description.dispose();
-    for (final r in _rules) {
-      r.dispose();
-    }
-    _cubit.close();
+    _nameFocus.dispose();
+    _descriptionFocus.dispose();
+    unawaited(_cubit.close());
     super.dispose();
   }
 
-  static const _previewTitle = kCommunityPreviewTitle;
-
-  void _changed() {
-    _syncDraft();
-    setState(() {});
+  void _changed([VoidCallback? change]) {
+    setState(() {
+      change?.call();
+      if (_name.text.trim().isNotEmpty) _nameMissing = false;
+    });
+    _draft.value = _draftNow();
   }
 
-  void _syncDraft() => _draft.value = CommunityDraft(
-    name: _name.text.trim(),
-    description: _description.text.trim(),
-    rules: [
-      for (final r in _rules)
-        CommunityDraftRule(
-          title: r.title.text.trim(),
-          text: r.text.text.trim(),
-        ),
-    ],
-  );
+  ({pb.Community community, List<pb.CommunityRule> rules}) _draftNow() {
+    final community = (widget.existing?.deepCopy() ?? pb.Community())
+      ..name = _name.text.trim()
+      ..category = _category
+      ..visibility = _private
+          ? pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE
+          : pb.CommunityVisibility.COMMUNITY_VISIBILITY_PUBLIC
+      // The row as other people see it, without the owner's badge.
+      ..clearViewerRole();
+    if (community.name.isEmpty) community.name = 'Your community';
+    if (!_editing) community.memberCount += 1;
+    return (community: community, rules: _rules);
+  }
 
-  /// The Preview header action (tablet and desktop; the desktop mock's side
-  /// card): a D 560 dialog on the content area that follows the form.
-  void _openPreview() => showAppDialog<void>(
-    context: context,
-    maxWidth: AppSize.dialogMax,
-    builder: (dialogContext) => AppDialog(
-      title: _previewTitle,
-      body: ValueListenableBuilder<CommunityDraft>(
-        valueListenable: _draft,
-        // The dialog pads its title and body already: the preview's lines
-        // start where the title does.
-        builder: (context, draft, _) =>
-            CommunityPreview(draft: draft, inset: 0),
-      ),
-      actions: [
-        AppPillButton(
-          label: 'Close',
-          variant: AppButtonVariant.text,
-          onPressed: () => Navigator.of(dialogContext).pop(),
+  Widget _side(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _draft,
+    builder: (context, draft, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ContextPaneCard(
+          title: 'Preview',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BlocBuilder<CreateCommunityCubit, CreateCommunityState>(
+                bloc: _cubit,
+                builder: (context, state) => CommunityRow(
+                  community: state.avatarRemoved
+                      ? (draft.community.deepCopy()..clearAvatarThumbUrl())
+                      : draft.community,
+                  photo: state.avatarPreview,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: Text(
+                  'This is how it looks in Communities and search.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+        if (draft.rules.isNotEmpty)
+          ContextPaneCard(
+            title: 'Rules',
+            actionLabel: 'Edit',
+            onAction: _editRules,
+            child: Column(
+              children: [
+                for (final (i, rule) in draft.rules.indexed)
+                  CommunityRuleRow(
+                    number: i + 1,
+                    title: rule.title,
+                    text: rule.text,
+                  ),
+              ],
+            ),
+          ),
       ],
     ),
   );
 
-  final _sideColumn = ShellSideColumnLease();
+  Future<void> _chooseApproval(BuildContext row) async {
+    final picked = await chooseAnswer(
+      row,
+      label: 'Approve posts first',
+      values: [for (final (value, _) in _approvals) value],
+      selected: _approval,
+      text: _approvalLabel,
+    );
+    if (picked != null && mounted) _changed(() => _approval = picked);
+  }
 
-  /// The desktop side column's preview card, over the form as typed.
-  Widget _sidePreview(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: Text(
-            _previewTitle.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: context.appColors.accentText,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
-        AppSurface(
-          margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          padding: EdgeInsets.zero,
-          child: ValueListenableBuilder<CommunityDraft>(
-            valueListenable: _draft,
-            builder: (context, draft, _) => CommunityPreview(draft: draft),
-          ),
-        ),
-      ],
+  Future<void> _editRules() async {
+    final rules = await editCommunityRules(context, _rules);
+    if (rules != null && mounted) _changed(() => _rules = rules);
+  }
+
+  /// Leaves the form: back to the page below with [saved] (null: nothing
+  /// saved), or to the page above when it was opened by a link.
+  void _leave([pb.Community? saved]) {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop() || GoRouter.maybeOf(context) == null) {
+      return navigator.pop(saved);
+    }
+    context.go(
+      _editing
+          ? AppRouter.communityPath(widget.existing!.communityId)
+          : AppRouter.communitiesPath,
     );
   }
 
-  /// Leaves the Edit form: back to the page below with [saved] (null on
-  /// cancel), or to the community page when the form was opened by a link.
-  void _leaveEdit([pb.Community? saved]) {
-    final navigator = Navigator.of(context);
-    if (!navigator.canPop() && GoRouter.maybeOf(context) != null) {
-      context.go(AppRouter.communityPath(widget.existing!.communityId));
-    } else {
-      navigator.pop(saved);
+  void _submit() {
+    if (communityNameIssue(_name.text) case final issue?) {
+      setState(() => _nameMissing = issue == CommunityTextIssue.empty);
+      return _nameFocus.requestFocus();
     }
-  }
-
-  void _cancel() {
-    if (_editing) {
-      _leaveEdit();
-    } else if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRouter.communitiesPath);
+    if (communityDescriptionIssue(_description.text) != null) {
+      return _descriptionFocus.requestFocus();
     }
+    unawaited(
+      _cubit.create(
+        name: _name.text.trim(),
+        description: _description.text.trim(),
+        rules: _rules,
+        category: _category,
+        private: _private,
+        postApproval: _approval,
+      ),
+    );
   }
 
-  void _addRule() {
-    if (_rules.length >= kMaxCommunityRules) return;
-    final rule = _RuleFields(_nextRuleId++);
-    rule.title.addListener(_changed);
-    rule.text.addListener(_changed);
-    setState(() => _rules.add(rule));
+  void _saved(BuildContext context, CreateCommunityState state) {
+    // The community is there; something added to it was not saved.
+    if (state.error case final error?) showAppSnack(context, error);
+    if (_editing) return _leave(state.created);
+    context.pushReplacement(
+      AppRouter.communityPath(state.created!.communityId),
+    );
   }
-
-  void _removeRule(_RuleFields rule) {
-    setState(() => _rules.remove(rule));
-    rule.dispose();
-    _syncDraft();
-  }
-
-  bool get _canCreate {
-    if (communityNameIssue(_name.text) != null) return false;
-    if (communityDescriptionIssue(_description.text) != null) return false;
-    for (final r in _rules) {
-      if (communityRuleTitleIssue(r.title.text) != null) return false;
-      if (communityRuleTextIssue(r.text.text) != null) return false;
-    }
-    // As the Lists editor: Save waits for a difference from what is stored.
-    return !_editing || _differsFromExisting;
-  }
-
-  bool get _differsFromExisting {
-    final before = widget.existing!;
-    final old = widget.existingRules;
-    if (_cubit.state.avatarChanged ||
-        _name.text.trim() != before.name ||
-        _description.text.trim() != before.description ||
-        _category != before.category ||
-        _approval != effectivePostApproval(before) ||
-        _rules.length != old.length) {
-      return true;
-    }
-    for (var i = 0; i < old.length; i++) {
-      if (_rules[i].title.text.trim() != old[i].title ||
-          _rules[i].text.text.trim() != old[i].text) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  void _create() => _cubit.create(
-    name: _name.text.trim(),
-    description: _description.text.trim(),
-    rules: [
-      for (final r in _rules)
-        pb.CommunityRule(title: r.title.text.trim(), text: r.text.text.trim()),
-    ],
-    category: _category,
-    private: _private,
-    postApproval: _editing
-        ? _approval
-        : pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_UNSPECIFIED,
-  );
-
-  /// Edit only: which new posts wait for a moderator.
-  late pb.CommunityPostApproval _approval = widget.existing == null
-      ? pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF
-      : effectivePostApproval(widget.existing!);
-
-  /// Create only: a private community (fixed once created).
-  bool _private = false;
-
-  void _pickCategory(pb.CommunityCategory category) =>
-      setState(() => _category = category);
-
-  Widget _addRuleButton(bool busy, {bool compact = false}) => AppPillButton(
-    label: _rules.length >= kMaxCommunityRules
-        ? 'Most rules added ($kMaxCommunityRules)'
-        : 'Add a rule',
-    variant: AppButtonVariant.outline,
-    compact: compact,
-    onPressed: busy || _rules.length >= kMaxCommunityRules ? null : _addRule,
-  );
-
-  Widget _counted(TextEditingController c, int max, Widget field) =>
-      communityCounted(c, max, field);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    // Inside the desktop shell the preview is the side column's (the
-    // CreateCommunity mock), live over the form; elsewhere it is the
-    // header's Preview dialog.
-    final beside = shellSideColumnBeside(context);
-    _sideColumn.set(context, active: beside, builder: _sidePreview);
+    _sideColumn.set(context, active: true, builder: _side);
     return Scaffold(
       body: SafeArea(
-        // The floating bar overlays the page: the form scrolls behind it and
-        // its content ends with the bar's inset.
         bottom: false,
         child: AppMainColumn(
           child: BlocConsumer<CreateCommunityCubit, CreateCommunityState>(
             bloc: _cubit,
             listenWhen: (a, b) => a.created != b.created && b.created != null,
-            listener: (context, state) => _editing
-                ? _leaveEdit(state.created)
-                : context.pushReplacement(
-                    AppRouter.communityPath(state.created!.communityId),
-                  ),
+            listener: _saved,
             builder: (context, state) {
               final busy = state.busy;
               return Column(
                 children: [
-                  AppFormHeader(
-                    title: _editing ? 'Edit community' : 'Create a community',
-                    actionLabel: _editing ? 'Save' : 'Create',
-                    busy: busy,
-                    busySemanticsLabel: _editing
-                        ? 'Saving community'
-                        : 'Creating community',
-                    onCancel: _cancel,
-                    onAction: _canCreate && !busy && !state.preparingAvatar
-                        ? _create
-                        : null,
-                    secondaryLabel: wide && !beside ? _previewTitle : null,
-                    onSecondary: wide && !beside ? _openPreview : null,
+                  AppBackHeader(
+                    title: _editing ? 'Edit community' : 'New community',
+                    namesRoute: true,
+                    backTooltip: 'Close',
+                    backIcon: Icons.close,
+                    onBack: busy ? null : _leave,
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.sm,
+                        ),
+                        child: AppPillButton(
+                          label: _editing ? 'Save' : 'Create',
+                          compact: true,
+                          busy: busy,
+                          busySemanticsLabel: _editing
+                              ? 'Saving community'
+                              : 'Creating community',
+                          onPressed: busy || state.preparingAvatar
+                              ? null
+                              : _submit,
+                        ),
+                      ),
+                    ],
                   ),
                   Expanded(
                     child: SingleChildScrollView(
-                      // dz: 16 dp above and below, 20 dp each side.
                       padding:
-                          const EdgeInsets.symmetric(
-                            horizontal: _kFormInset,
-                            vertical: AppSpacing.md,
-                          ) +
+                          const EdgeInsets.symmetric(vertical: AppSpacing.md) +
                           shellBottomInsets(context),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_cubit.canChangeAvatar) ...[
-                            CommunityAvatarEditor(
-                              url: widget.existing!.avatarUrl,
-                              state: state,
-                              onPick: () => _cubit.pickAvatar(),
-                              onRemove: _cubit.removeAvatar,
-                            ),
-                            const SizedBox(height: AppSpacing.smd),
-                          ],
-                          _counted(
-                            _name,
-                            kCommunityNameMaxLength,
-                            AppTextField(
-                              label: 'Name',
-                              kind: AppFieldKind.plain,
-                              controller: _name,
-                              enabled: !busy,
-                              textInputAction: TextInputAction.next,
-                              errorText: communityFieldError(
-                                communityNameIssue(_name.text),
-                                max: kCommunityNameMaxLength,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.smd),
-                          _counted(
-                            _description,
-                            kCommunityDescriptionMaxLength,
-                            AppTextField(
-                              label: 'Description',
-                              kind: AppFieldKind.plain,
-                              controller: _description,
-                              enabled: !busy,
-                              area: true,
-                              minLines: 3,
-                              maxLines: 6,
-                              errorText: communityFieldError(
-                                communityDescriptionIssue(_description.text),
-                                max: kCommunityDescriptionMaxLength,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.smd),
-                          CommunityCategoryPicker(
-                            selected: _category,
-                            enabled: !busy,
-                            onChanged: _pickCategory,
-                          ),
-                          const SizedBox(height: AppSpacing.smd),
-                          if (widget.existing == null) ...[
-                            CommunityPrivateSwitch(
-                              value: _private,
-                              enabled: !busy,
-                              onChanged: (v) => setState(() => _private = v),
-                            ),
-                            const SizedBox(height: AppSpacing.smd),
-                          ] else ...[
-                            CommunityPostApprovalPicker(
-                              selected: _approval,
-                              enabled: !busy,
-                              onChanged: (v) => setState(() => _approval = v),
-                            ),
-                            const SizedBox(height: AppSpacing.smd),
-                          ],
-                          Semantics(
-                            header: true,
-                            // dz: a 13 w600 label in text2.
-                            child: Text(
-                              'Rules',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: context.appColors.text2,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Optional. Up to $kMaxCommunityRules rules, shown '
-                            'in the order you add them.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          for (var i = 0; i < _rules.length; i++)
-                            _RuleEditor(
-                              key: ValueKey('rule-${_rules[i].id}'),
-                              number: i + 1,
-                              fields: _rules[i],
-                              enabled: !busy,
-                              counted: communityCounted,
-                              onRemove: () => _removeRule(_rules[i]),
-                            ),
-                          const SizedBox(height: AppSpacing.smd),
-                          // The tablet and desktop mocks size it to its label,
-                          // at the start (`.btn.outline.sm`).
-                          wide
-                              ? Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: _addRuleButton(busy, compact: true),
-                                )
-                              : _addRuleButton(busy),
-                          if (state.error != null) ...[
-                            const SizedBox(height: AppSpacing.md),
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                state.error!,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                      child: _form(context, state),
                     ),
                   ),
                 ],
@@ -507,54 +328,173 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
       ),
     );
   }
-}
 
-/// A field with the design's "13 / 30" counter under it, at the start (the
-/// design's hint line), spoken "13 of 30 characters"; past the limit it turns
-/// to the error colour.
-Widget communityCounted(TextEditingController c, int max, Widget field) {
-  return ListenableBuilder(
-    listenable: c,
-    builder: (context, _) {
-      final theme = Theme.of(context);
-      final used = communityTextLength(c.text);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          field,
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Semantics(
-              label: '$used of $max characters',
-              excludeSemantics: true,
-              child: Text(
-                '$used / $max',
-                // dz: 12 w500, muted.
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: used > max
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+  Widget _form(BuildContext context, CreateCommunityState state) {
+    final theme = Theme.of(context);
+    final busy = state.busy;
+    final fields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        if (state.error case final error?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
               ),
             ),
           ),
-        ],
-      );
-    },
-  );
+        if (_cubit.canChangeAvatar)
+          CommunityAvatarEditor(
+            url: widget.existing?.avatarUrl ?? '',
+            state: state,
+            onPick: _cubit.pickAvatar,
+            onRemove: _cubit.removeAvatar,
+          ),
+        communityCounted(
+          _name,
+          kCommunityNameMaxLength,
+          AppTextField(
+            label: 'Name',
+            kind: AppFieldKind.plain,
+            controller: _name,
+            focusNode: _nameFocus,
+            enabled: !busy,
+            textInputAction: TextInputAction.next,
+            errorText: _nameMissing
+                ? 'Give your community a name.'
+                : communityFieldError(
+                    communityNameIssue(_name.text),
+                    max: kCommunityNameMaxLength,
+                  ),
+          ),
+        ),
+        communityCounted(
+          _description,
+          kCommunityDescriptionMaxLength,
+          AppTextField(
+            label: 'Description',
+            kind: AppFieldKind.plain,
+            controller: _description,
+            focusNode: _descriptionFocus,
+            enabled: !busy,
+            area: true,
+            minLines: 3,
+            maxLines: 6,
+            errorText: communityFieldError(
+              communityDescriptionIssue(_description.text),
+              max: kCommunityDescriptionMaxLength,
+            ),
+          ),
+        ),
+        CommunityCategoryPicker(
+          selected: _category,
+          enabled: !busy,
+          onChanged: (category) => _changed(() => _category = category),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: fields,
+        ),
+        SettingsGroup(
+          rows: [
+            if (_editing)
+              SettingsRow(
+                icon: Icons.lock_outline,
+                title: 'Private community',
+                subtitle: "Set when it was created. This can't be changed.",
+                subtitleMaxLines: null,
+                value: AppStatusPill(
+                  label: _private ? 'Private' : 'Public',
+                  tone: AppStatusTone.neutral,
+                ),
+              )
+            else
+              SettingsRow(
+                key: const ValueKey('community-private-switch'),
+                icon: Icons.lock_outline,
+                title: 'Private community',
+                subtitle:
+                    'Only members see posts and members. You approve who '
+                    "joins. This can't be changed later.",
+                subtitleMaxLines: null,
+                toggled: _private,
+                onTap: busy ? null : () => _changed(() => _private = !_private),
+              ),
+            Builder(
+              builder: (context) => SettingsRow(
+                key: const ValueKey('community-post-approval'),
+                icon: Icons.check,
+                title: 'Approve posts first',
+                subtitle: switch (_approval) {
+                  pb
+                      .CommunityPostApproval
+                      .COMMUNITY_POST_APPROVAL_NEW_MEMBERS =>
+                    'Posts from people who joined in the last 7 days wait '
+                        'for you or a moderator.',
+                  pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL =>
+                    "Every member's new post waits for you or a moderator.",
+                  _ => null,
+                },
+                subtitleMaxLines: null,
+                onTap: busy ? null : () => _chooseApproval(context),
+                trailing: _Answer(_approvalLabel(_approval)),
+              ),
+            ),
+            SettingsRow(
+              key: const ValueKey('community-rules'),
+              icon: Icons.format_list_numbered,
+              title: 'Rules',
+              onTap: busy ? null : _editRules,
+              trailing: _Answer(_rules.isEmpty ? 'Add' : '${_rules.length}'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
-/// The form's side inset (dz `20px`).
-const double _kFormInset = 20;
+/// What a row has been answered, and that it opens.
+class _Answer extends StatelessWidget {
+  const _Answer(this.text);
 
-/// One rule: an [AppCard] with its "RULE n" eyebrow, a remove button (a 48 dp
-/// target) and its two fields (the design's card shows the rule read-only;
-/// here it is where the rule is written).
-/// The Category choice of Create and Edit: one pill per category, the
-/// picked one filled. Optional on Create; Edit can change it but not clear
-/// it (there is no "none" pill).
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+        Icon(Icons.chevron_right, size: AppIconSize.md, color: muted),
+      ],
+    );
+  }
+}
+
+String _approvalLabel(pb.CommunityPostApproval approval) =>
+    _approvals.firstWhere((a) => a.$1 == approval).$2;
+
+/// Whose new posts wait for a moderator.
+const _approvals = [
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF, 'Off'),
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS, 'New members'),
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL, 'Everyone'),
+];
+
+/// The category: one pill each, the picked one filled. Optional on a new
+/// community; there is no pill for "none", as a stored one cannot be cleared.
 class CommunityCategoryPicker extends StatelessWidget {
   const CommunityCategoryPicker({
     super.key,
@@ -568,249 +508,26 @@ class CommunityCategoryPicker extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Category',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: context.appColors.text2,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Helps people find your Community in Explore.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          children: [
-            for (final c in kCommunityCategoryChoices)
-              AppFilterPill(
-                key: ValueKey('category-${c.name}'),
-                label: communityCategoryLabel(c)!,
-                semanticsLabel: 'Category ${communityCategoryLabel(c)}',
-                selected: c == selected,
-                onPressed: enabled ? () => onChanged(c) : null,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// The choices of [CommunityPostApprovalPicker], in order.
-const kCommunityPostApprovalChoices = [
-  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF, 'Off'),
-  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS, 'New members'),
-  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL, 'Everyone'),
-];
-
-/// Edit's "Post approval" choice: one pill per setting, the picked one
-/// filled, and a line that says what the pick does. The owner and moderators
-/// never wait; replies never wait.
-class CommunityPostApprovalPicker extends StatelessWidget {
-  const CommunityPostApprovalPicker({
-    super.key,
-    required this.selected,
-    required this.onChanged,
-    this.enabled = true,
-  });
-
-  final pb.CommunityPostApproval selected;
-  final ValueChanged<pb.CommunityPostApproval> onChanged;
-  final bool enabled;
-
-  static String explain(pb.CommunityPostApproval a) => switch (a) {
-    pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS =>
-      'Posts from people who joined in the last 7 days wait for a '
-          'moderator to approve them.',
-    pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL =>
-      "Every member's new post waits for a moderator to approve it.",
-    _ => 'Members\' posts show in the Community right away.',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Post approval',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: context.appColors.text2,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          '${explain(selected)} You and your moderators never wait.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          children: [
-            for (final (value, label) in kCommunityPostApprovalChoices)
-              AppFilterPill(
-                key: ValueKey('post-approval-${value.name}'),
-                label: label,
-                semanticsLabel: 'Post approval $label',
-                selected: value == selected,
-                onPressed: enabled ? () => onChanged(value) : null,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _RuleEditor extends StatelessWidget {
-  const _RuleEditor({
-    super.key,
-    required this.number,
-    required this.fields,
-    required this.enabled,
-    required this.counted,
-    required this.onRemove,
-  });
-
-  final int number;
-  final _RuleFields fields;
-  final bool enabled;
-  final Widget Function(TextEditingController, int, Widget) counted;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.smd),
-      child: AppCard(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    label: 'Rule $number',
-                    excludeSemantics: true,
-                    // dz: the eyebrow, in the accent text colour.
-                    child: Text(
-                      'Rule $number'.toUpperCase(),
-                      style: AppTextStyles.eyebrow(theme)
-                          .copyWith(color: context.appColors.accentText),
-                    ),
-                  ),
-                ),
-                AppIconButton(
-                  icon: Icons.delete_outline,
-                  tooltip: 'Remove rule $number',
-                  onPressed: enabled ? onRemove : null,
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: counted(
-                fields.title,
-                kCommunityRuleTitleMaxLength,
-                AppTextField(
-                  label: 'Rule $number title',
-                  kind: AppFieldKind.plain,
-                  controller: fields.title,
-                  enabled: enabled,
-                  textInputAction: TextInputAction.next,
-                  errorText: communityFieldError(
-                    communityRuleTitleIssue(fields.title.text),
-                    max: kCommunityRuleTitleMaxLength,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: counted(
-                fields.text,
-                kCommunityRuleTextMaxLength,
-                AppTextField(
-                  label: 'Rule $number details',
-                  kind: AppFieldKind.plain,
-                  controller: fields.text,
-                  enabled: enabled,
-                  area: true,
-                  minLines: 2,
-                  maxLines: 5,
-                  errorText: communityFieldError(
-                    communityRuleTextIssue(fields.text.text),
-                    max: kCommunityRuleTextMaxLength,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(
+        header: true,
+        child: Text('Category', style: planFieldLabelStyle(Theme.of(context))),
       ),
-    );
-  }
-}
-
-/// [context]'s [T], or null where none is provided (a test, or media not
-/// wired).
-T? _tryRead<T>(BuildContext context) {
-  try {
-    return context.read<T>();
-  } on ProviderNotFoundException {
-    return null;
-  }
-}
-
-/// Create's "Private community" choice: a 48 dp row with a switch. Private
-/// is fixed once the community exists, so Edit never shows it.
-class CommunityPrivateSwitch extends StatelessWidget {
-  const CommunityPrivateSwitch({
-    super.key,
-    required this.value,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final bool value;
-  final bool enabled;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SettingsRow(
-      key: const ValueKey('community-private-switch'),
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      icon: Icons.lock_outline,
-      title: 'Private community',
-      subtitle: 'Only members see posts and members. People ask to join and you approve them. This can\'t be changed later.',
-      subtitleMaxLines: null,
-      toggled: value,
-      onTap: enabled ? () => onChanged(!value) : null,
-    );
-  }
+      Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          for (final c in kCommunityCategoryChoices)
+            AppFilterPill(
+              key: ValueKey('category-${c.name}'),
+              label: communityCategoryLabel(c)!,
+              semanticsLabel: 'Category ${communityCategoryLabel(c)}',
+              selected: c == selected,
+              onPressed: enabled ? () => onChanged(c) : null,
+            ),
+        ],
+      ),
+    ],
+  );
 }

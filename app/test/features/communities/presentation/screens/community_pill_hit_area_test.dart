@@ -2,7 +2,6 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,7 +12,7 @@ import '../../../../support/rigs/communities_tablet_rig.dart';
 /// width, and each tap next to a neighbour still goes to the nearest control.
 ///
 /// - The Join pill of an directory row at every width.
-/// - Pin to Home beside Join on the community hero.
+/// - Join and Pin to Home side by side in a community's header.
 
 const _widths = <double>[360, 1024, 1440];
 
@@ -129,21 +128,11 @@ void main() {
     }
   });
 
-  group('the community hero: Pin to Home and Join side by side', () {
-    // The hero's Join (the List hero's Follow pill, on navy).
+  group('the community header: Join and Pin to Home side by side', () {
     Finder heroJoin() => find
-        .ancestor(of: find.text('Join'), matching: find.byType(FollowPill))
+        .ancestor(of: find.text('Join'), matching: find.byType(AppPillButton))
         .first;
-    // A phone draws Pin as the List hero's stadium button; tablet and
-    // desktop as the shared Pin to Home pill.
-    Finder pin() => find
-        .ancestor(
-          of: find.text('Pin to Home'),
-          matching: find.byWidgetPredicate(
-            (w) => w is AppPillButton || w is AppPillButton,
-          ),
-        )
-        .first;
+    Finder pin() => find.widgetWithText(AppPillButton, 'Pin to Home');
 
     Future<CommunitiesTabletRig> pumpHero(
       WidgetTester tester,
@@ -171,11 +160,11 @@ void main() {
           tester.getSize(find.bySemanticsLabel('Join Chess club')).height,
           greaterThanOrEqualTo(AppSpacing.minTapTarget - 0.5),
         );
-        // Side by side, Pin first, and they do not overlap.
-        expect(joinBox.left, greaterThanOrEqualTo(pinBox.right));
+        // Side by side, Join first, and they do not overlap.
+        expect(pinBox.left, greaterThanOrEqualTo(joinBox.right));
         // The gap between them takes nothing.
         await tester.tapAt(
-          Offset((pinBox.right + joinBox.left) / 2, pinBox.center.dy),
+          Offset((joinBox.right + pinBox.left) / 2, pinBox.center.dy),
         );
         await tester.pumpAndSettle();
         expect(rig.pinCalls, 0);

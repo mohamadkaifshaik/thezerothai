@@ -20,9 +20,8 @@ class PostKeyboardActionsScope extends InheritedWidget {
 
   final PostKeyboardActionsSlot slot;
 
-  static PostKeyboardActionsSlot? maybeSlotOf(BuildContext context) => context
-      .getInheritedWidgetOfExactType<PostKeyboardActionsScope>()
-      ?.slot;
+  static PostKeyboardActionsSlot? maybeSlotOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PostKeyboardActionsScope>()?.slot;
 
   @override
   bool updateShouldNotify(PostKeyboardActionsScope oldWidget) =>

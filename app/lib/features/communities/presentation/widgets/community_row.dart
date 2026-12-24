@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/rendering.dart' show SemanticsRole;
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +29,7 @@ class CommunityRow extends StatelessWidget {
   const CommunityRow({
     super.key,
     required this.community,
+    this.photo,
     this.onTap,
     this.trailing,
     this.role,
@@ -34,6 +37,9 @@ class CommunityRow extends StatelessWidget {
   });
 
   final pb.Community community;
+
+  /// A photo picked but not saved yet, in place of the stored one.
+  final Uint8List? photo;
   final VoidCallback? onTap;
   final Widget? trailing;
 
@@ -72,6 +78,7 @@ class CommunityRow extends StatelessWidget {
               CommunityAvatar(
                 url: community.avatarThumbUrl,
                 scene: communityScene(community),
+                bytes: photo,
                 size: AppCommunitiesLayout.rowTile,
                 maxDecodePx: 96,
               ),
@@ -128,39 +135,6 @@ class CommunityRow extends StatelessWidget {
           child: trailing,
         ),
       ],
-    );
-  }
-}
-
-/// The small lock and "Private" of a private community, beside its member
-/// count (rows, cards, the hero). Decorative for screen readers: the row's
-/// own label says "Private".
-class CommunityPrivateTag extends StatelessWidget {
-  const CommunityPrivateTag({super.key, this.color});
-
-  /// Defaults to the muted text colour; the navy hero passes its own.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tint = color ?? theme.colorScheme.onSurfaceVariant;
-    return ExcludeSemantics(
-      child: Row(
-        key: const ValueKey('community-private-tag'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.lock_outline, size: 14, color: tint),
-          const SizedBox(width: 4),
-          Text(
-            'Private',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: tint,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

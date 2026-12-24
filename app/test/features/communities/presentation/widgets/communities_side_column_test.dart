@@ -1,5 +1,4 @@
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_side_boxes.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -7,8 +6,6 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_search_box.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
@@ -49,14 +46,15 @@ void main() {
 
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets(
-        'Community: Rules and Moderators beside the page on desktop',
+        'Community: Rules and Moderators beside the page from 1024 dp',
         (tester) async {
           await _open(tester, AppRouter.communityPath(kRigCommunityId), size);
+          final beside = size.width >= 1024;
           expect(
             find.byType(CommunitySideBoxes),
-            desktop ? findsOneWidget : findsNothing,
+            beside ? findsOneWidget : findsNothing,
           );
-          if (desktop) {
+          if (beside) {
             expect(_inColumn(find.text('Rules')), findsOneWidget);
             expect(_inColumn(find.text('Moderators')), findsOneWidget);
             // The page's boxes replace the global column's cards.
@@ -84,25 +82,6 @@ void main() {
           }
         },
       );
-
-      testWidgets('Create community: the preview is the column\'s on desktop', (
-        tester,
-      ) async {
-        await _open(tester, AppRouter.communityNewPath, size);
-        if (desktop) {
-          expect(_inColumn(find.byType(CommunityPreview)), findsOneWidget);
-          expect(find.text('PREVIEW'), findsOneWidget);
-          // No Preview dialog action beside it.
-          expect(find.widgetWithText(AppPillButton, 'Preview'), findsNothing);
-          expect(find.widgetWithText(AppPillButton, 'Preview'), findsNothing);
-          // It follows the form.
-          await tester.enterText(find.byType(TextField).first, 'Quiet readers');
-          await tester.pump();
-          expect(_inColumn(find.text('Quiet readers')), findsOneWidget);
-        } else {
-          expect(find.byType(CommunityPreview), findsNothing);
-        }
-      });
 
       testWidgets('Members: the search field moves to the column on desktop', (
         tester,

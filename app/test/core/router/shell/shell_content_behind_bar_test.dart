@@ -117,7 +117,7 @@ void main() {
       t,
       AppRouter.communityModerationLogPath(communities.kRigCommunityId),
     ),
-    'Create a community': (t) => _communities(t, AppRouter.communityNewPath),
+    'New community': (t) => _communities(t, AppRouter.communityNewPath),
     'Plans': (t) => _plans(t, AppRouter.plansPath),
     'New plan': (t) => _plans(t, AppRouter.planNewPath),
     'My plans': (t) => _plans(t, AppRouter.plansMinePath),

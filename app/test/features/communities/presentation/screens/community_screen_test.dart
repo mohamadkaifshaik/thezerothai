@@ -155,14 +155,17 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Chess club'), findsWidgets);
-      expect(find.text('3 Members', findRichText: true), findsOneWidget);
+      expect(
+        find.text('3 members, public', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Pin to Home'), findsOneWidget);
       expect(find.text('No posts yet'), findsOneWidget);
       expect(find.text('Posts'), findsOneWidget);
       expect(find.text('About'), findsOneWidget);
       expect(find.bySemanticsLabel('Join Chess club'), findsOneWidget);
-      expect(find.bySemanticsLabel('3 members, see members'), findsOneWidget);
+      expect(find.bySemanticsLabel('3 members, public'), findsOneWidget);
       expect(find.textContaining('Post in'), findsNothing);
       expect(find.byTooltip('Compose'), findsNothing);
       semantics.dispose();
@@ -178,8 +181,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expectNoOverflow(tester);
-      // R10 review item 11: the header shows the description too (2 lines
-      // at most); the About tab keeps it whole.
+      // The header has the description too.
       expect(
         find.descendant(
           of: find.byType(CommunityHeader),
@@ -216,8 +218,7 @@ void main() {
     await open(tester);
 
     expect(find.text('Owner'), findsOneWidget);
-    // The owner cannot leave: the hero's second button is Edit, as the
-    // List owner's.
+    // The owner cannot leave: Edit stands in the place of Joined.
     expect(find.text('Edit community'), findsOneWidget);
     expect(find.text('Joined'), findsNothing);
     expect(find.bySemanticsLabel('Joined Chess club, leave'), findsNothing);
@@ -310,9 +311,7 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => tabs.pin(HomeTabKind.community, '77', title: 'Chess club'))
         .called(1);
-    // The List hero's selected pill; Unpin is its spoken hint.
-    expect(find.text('Pinned to Home'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Pinned to Home')), findsOneWidget);
+    expect(find.text('Unpin from Home'), findsOneWidget);
   });
 
   testWidgets('at the pin cap, Pin is disabled with the reason', (
@@ -360,17 +359,6 @@ void main() {
       await open(tester);
       await tester.pumpAndSettle();
     }
-
-    testWidgets('the owner has Edit in the header and the menu', (
-      tester,
-    ) async {
-      await openAs(tester, pb.CommunityRole.COMMUNITY_ROLE_OWNER);
-      expect(find.text('Edit community'), findsOneWidget);
-      await tester.tap(find.byTooltip('Community options'));
-      await tester.pumpAndSettle();
-      // The menu entry and the header button.
-      expect(find.text('Edit community'), findsNWidgets(2));
-    });
 
     for (final role in [
       pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
