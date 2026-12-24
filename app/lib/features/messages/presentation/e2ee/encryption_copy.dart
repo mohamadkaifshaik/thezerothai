@@ -940,7 +940,7 @@ const kResetKeepChats = 'Your chats and groups';
 const kResetKeepChatsNote = 'New messages work once this device is added';
 const kResetKeepDevices = 'Messages on your other devices';
 const kResetKeepBackup = 'Your message backup';
-const kResetKeepBackupNote = 'Restore it later with your recovery code';
+const kResetKeepBackupNote = 'Restore it later with the code you wrote down';
 
 /// What others see (the line of a changed device).
 const kResetPeopleNote =
