@@ -219,16 +219,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(
-                m.admin
-                    ? Icons.remove_moderator_outlined
-                    : Icons.add_moderator_outlined,
-              ),
+              leading: DzIcon(m.admin ? DzIcons.shield : DzIcons.shield),
               title: Text(m.admin ? 'Remove as admin' : 'Make admin'),
               onTap: () => Navigator.pop(context, 'admin'),
             ),
             ListTile(
-              leading: const Icon(Icons.person_remove_outlined),
+              leading: const DzIcon(DzIcons.personRemove),
               title: Text('Remove ${groupMemberName(m)}'),
               onTap: () => Navigator.pop(context, 'remove'),
             ),
@@ -393,7 +389,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ),
                   ),
                   if (canEdit)
-                    AppIconButton.dz(
+                    AppIconButton(
                       icon: DzIcons.compose,
                       tooltip: 'Rename group',
                       onPressed: busy ? null : () => _rename(cubit, group),
@@ -510,7 +506,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   icon: DzIcons.out,
                   title: 'Leave group',
                   destructive: true,
-                  showChevron: false,
                   onTap: busy ? null : () => _leave(cubit),
                 ),
               ],
@@ -604,7 +599,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           PopupMenuItem(
             key: row.key,
             value: row.run,
-            child: AppMenuItemRow.dz(icon: row.icon, label: row.label),
+            child: AppMenuItemRow(icon: row.icon, label: row.label),
           ),
       ],
     );
@@ -675,7 +670,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               children: [
                 if (m.admin) const AppTintBadge(label: 'Admin'),
                 if (canAct)
-                  AppIconButton.dz(
+                  AppIconButton(
                     icon: DzIcons.more,
                     dimension: 40,
                     glyphSize: 20,
@@ -726,7 +721,7 @@ class _PeopleHeader extends StatelessWidget {
           if (showAdd)
             AppPillButton(
               label: 'Add people',
-              icon: Icons.person_add_alt,
+              icon: DzIcons.personAdd,
               variant: AppButtonVariant.text,
               compact: true,
               onPressed: onAdd,
@@ -773,10 +768,10 @@ class _SecuritySheet extends StatelessWidget {
           shrinkWrap: true,
           children: [
             ListTile(
-              leading: Icon(
+              leading: DzIcon(
                 trust == null || trust.trusted
-                    ? Icons.verified_user_outlined
-                    : Icons.gpp_maybe_outlined,
+                    ? DzIcons.shield
+                    : DzIcons.shield,
                 color: trust == null || trust.trusted
                     ? theme.colorScheme.primary
                     : theme.colorScheme.error,
@@ -790,7 +785,7 @@ class _SecuritySheet extends StatelessWidget {
             ),
             if (!thread.joined)
               const ListTile(
-                leading: Icon(Icons.hourglass_empty),
+                leading: DzIcon(DzIcons.clock),
                 title: Text(kGroupWaitingForWelcome),
               ),
             const Divider(),

@@ -1,4 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
@@ -22,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/rigs/theme_harness.dart';
@@ -472,7 +475,7 @@ void main() {
         ];
         expect(y[1], lessThan(y[0]));
         expect(y[0], lessThan(y[2]));
-        expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+        expect(findDz(DzIcons.save), findsOneWidget);
 
         await tester.tap(find.text('Saved'));
         await tester.pumpAndSettle();
@@ -784,7 +787,7 @@ void main() {
       testWidgets('tile icons are 32dp in the primary colour', (tester) async {
         await pump(tester, profile: _alice, flags: flagsFor(4));
         await openDrawer(tester);
-        final icon = tester.widget<Icon>(find.byIcon(Icons.groups_outlined));
+        final icon = tester.widget<DzIcon>(findDz(DzIcons.people));
         expect(icon.size, AppSize.drawerTileIcon);
         expect(
           icon.color,
@@ -843,7 +846,7 @@ void main() {
           of: find
               .ancestor(of: find.text(label), matching: find.byType(InkWell))
               .first,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         );
         for (final label in [
           'Profile',
@@ -880,7 +883,7 @@ void main() {
         );
         final chevron = find.descendant(
           of: row,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         );
         expect(badge, findsOneWidget);
         expect(
@@ -969,10 +972,7 @@ void main() {
       );
       // (person_outline is also the avatar fallback; settings_outlined is
       // unique to a row.)
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.settings_outlined)).size,
-        AppIconSize.lg,
-      );
+      expect(tester.widget<DzIcon>(findDz(DzIcons.gear)).size, AppIconSize.lg);
     });
 
     testWidgets('Profile closes the drawer and opens /profile/<handle>', (

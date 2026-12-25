@@ -283,11 +283,11 @@ void main() {
     expect(tester.getSize(close), const Size.square(44));
     expect(tester.getSize(more), const Size.square(44));
     expect(
-      find.descendant(of: close, matching: find.byIcon(Icons.arrow_back)),
+      find.descendant(of: close, matching: findDz(DzIcons.left)),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: more, matching: find.byIcon(Icons.more_vert)),
+      find.descendant(of: more, matching: findDz(DzIcons.moreVertical)),
       findsOneWidget,
     );
     // Top start and top end, on one line.

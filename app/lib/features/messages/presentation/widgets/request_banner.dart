@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'not_encrypted_note.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -172,12 +173,12 @@ class RequestBanner extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SheetOptionRow(
-            icon: Icons.block,
+            icon: DzIcons.ban,
             label: 'Block $peerName',
             onTap: () => Navigator.pop(context, block),
           ),
           SheetOptionRow(
-            icon: Icons.flag_outlined,
+            icon: DzIcons.flag,
             label: 'Report $peerName',
             onTap: () => Navigator.pop(context, report),
           ),
@@ -193,69 +194,69 @@ class RequestBanner extends StatelessWidget {
     final colors = theme.colorScheme;
     final busy = actions.busy;
     return Container(
-        width: double.infinity,
-        padding: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
-            ? const EdgeInsets.all(AppSpacing.md)
-            : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
-        ),
-        // At large text it scrolls before it takes the messages' room.
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height / 2,
-        ),
-        child: SingleChildScrollView(
-          child: Semantics(
-            container: true,
-            liveRegion: true,
+      width: double.infinity,
+      padding: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+          ? const EdgeInsets.all(AppSpacing.md)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      // At large text it scrolls before it takes the messages' room.
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height / 2,
+      ),
+      child: SingleChildScrollView(
+        child: Semantics(
+          container: true,
+          liveRegion: true,
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Accept to reply. $peerName won’t see that you’ve read this '
-              'until you do.',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontSize: 15,
-                height: 21 / 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (notEncrypted) ...[
-              const SizedBox(height: AppSpacing.xs),
-              const NotEncryptedNote(),
-            ],
-            const SizedBox(height: AppSpacing.smd),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                if (actions.accept != null)
-                  AppPillButton(
-                    key: acceptKey,
-                    label: 'Accept',
-                    busy: actions.accepting,
-                    busySemanticsLabel: 'Accepting',
-                    onPressed: busy ? null : actions.accept,
-                  ),
-                AppPillButton(
-                  key: deleteKey,
-                  label: 'Delete',
-                  variant: AppButtonVariant.outline,
-                  onPressed: busy ? null : actions.delete,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Accept to reply. $peerName won’t see that you’ve read this '
+                'until you do.',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  height: 21 / 15,
+                  fontWeight: FontWeight.w600,
                 ),
-                if (_away case (final label, final run)?)
-                  AppPillButton(
-                    key: blockKey,
-                    label: label,
-                    variant: AppButtonVariant.text,
-                    onPressed: busy ? null : () => run(context),
-                  ),
+              ),
+              if (notEncrypted) ...[
+                const SizedBox(height: AppSpacing.xs),
+                const NotEncryptedNote(),
               ],
-            ),
-          ],
-        ),
+              const SizedBox(height: AppSpacing.smd),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  if (actions.accept != null)
+                    AppPillButton(
+                      key: acceptKey,
+                      label: 'Accept',
+                      busy: actions.accepting,
+                      busySemanticsLabel: 'Accepting',
+                      onPressed: busy ? null : actions.accept,
+                    ),
+                  AppPillButton(
+                    key: deleteKey,
+                    label: 'Delete',
+                    variant: AppButtonVariant.outline,
+                    onPressed: busy ? null : actions.delete,
+                  ),
+                  if (_away case (final label, final run)?)
+                    AppPillButton(
+                      key: blockKey,
+                      label: label,
+                      variant: AppButtonVariant.text,
+                      onPressed: busy ? null : () => run(context),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

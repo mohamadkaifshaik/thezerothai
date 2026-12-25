@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -36,7 +37,7 @@ void main() {
             height: 60,
             child: Center(
               child: AppIconButton(
-                icon: Icons.add,
+                icon: DzIcons.plus,
                 tooltip: 'Add',
                 onPressed: () => taps++,
               ),
@@ -46,7 +47,7 @@ void main() {
       );
       final button = tester.getRect(find.byType(IconButton));
       expect(button.size, const Size.square(44));
-      expect(tester.getSize(find.byType(Icon)), const Size.square(22));
+      expect(tester.getSize(find.byType(DzIcon)), const Size.square(22));
       expect(_fill(tester), isNull);
       final node = tester.getSemantics(find.byTooltip('Add'));
       expect(node.getSemanticsData().tooltip, 'Add');
@@ -62,7 +63,7 @@ void main() {
       for (final brightness in Brightness.values) {
         await tester.pumpWidget(
           _host(
-            AppIconButton.dz(
+            AppIconButton(
               icon: DzIcons.share,
               tooltip: 'Share',
               onCover: true,
@@ -80,7 +81,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           AppIconButton(
-            icon: Icons.add,
+            icon: DzIcons.plus,
             tooltip: 'Add',
             overMedia: true,
             onPressed: () {},
@@ -88,7 +89,7 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(IconButton)), const Size.square(48));
-      expect(tester.getSize(find.byType(Icon)), const Size.square(24));
+      expect(tester.getSize(find.byType(DzIcon)), const Size.square(24));
     });
 
     forEachThemeAndWidth(
@@ -99,7 +100,7 @@ void main() {
           tester,
           Center(
             child: AppIconButton(
-              icon: Icons.add,
+              icon: DzIcons.plus,
               tooltip: 'Add',
               onPressed: () {},
             ),

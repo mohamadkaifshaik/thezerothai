@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 
 import 'dart:async';
@@ -25,6 +26,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 
@@ -315,7 +317,7 @@ void main() {
           expect(find.text(kResetKeepChats), findsNothing);
           expect(find.text(kResetPeopleNote), findsNothing);
           expect(find.text(kResetLoseMessages), findsOneWidget);
-          expect(find.byIcon(Icons.warning_amber), findsOneWidget);
+          expect(findDz(DzIcons.warning), findsOneWidget);
         },
       );
     }
@@ -518,7 +520,7 @@ void main() {
       );
       expect((tester.widget(pop.first) as PopScope).canPop, isFalse);
       // This route cannot pop and has no up button here: no arrow at all.
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(findDz(DzIcons.left), findsNothing);
       hold.complete(true);
       await _settle(tester);
     });

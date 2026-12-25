@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
@@ -11,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_network_type_service.dart';
 import '../../../../support/fakes/fake_video_controller.dart';
 
@@ -755,7 +757,7 @@ void main() {
       addTearDown(() => tester.takeException());
       await pumpFeed(tester, [_gif]);
       expect(_urls(tester), contains(_full));
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       scroll.jumpTo(500);
       await tester.pumpAndSettle();
       expect(_urls(tester), isNot(contains(_full)));

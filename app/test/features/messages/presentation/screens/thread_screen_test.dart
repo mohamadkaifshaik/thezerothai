@@ -1254,7 +1254,7 @@ void main() {
         (
           'degraded',
           const DegradedModeException('raw-degraded-detail'),
-          'Dzeroth is in a limited mode right now. You can read your '
+          'DZEROTH is in a limited mode right now. You can read your '
               'messages, but sending and changes are paused. Try again '
               'shortly.',
         ),
@@ -1400,7 +1400,7 @@ void main() {
         (
           'degraded',
           const DegradedModeException('raw-degraded-detail'),
-          'Dzeroth is in a limited mode right now. You can read your '
+          'DZEROTH is in a limited mode right now. You can read your '
               'messages, but sending and changes are paused. Try again '
               'shortly.',
         ),

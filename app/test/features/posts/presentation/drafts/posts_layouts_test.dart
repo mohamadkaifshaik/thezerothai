@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/rigs/composer_tablet_rig.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
@@ -326,8 +328,7 @@ void main() {
 
     testWidgets('phone: the preview above its edit time', (tester) async {
       await open(tester, _sizes['phone']!);
-      expect(find.byIcon(Icons.chevron_right), findsNothing);
-      expect(find.byIcon(Icons.edit_note_outlined), findsNothing);
+      expect(findDz(DzIcons.chevronRight), findsNothing);
       expect(
         tester.getRect(find.text('Edited 2 hours ago')).top,
         greaterThanOrEqualTo(
@@ -342,7 +343,7 @@ void main() {
       ) async {
         await open(tester, size);
         expect(find.textContaining('Edited '), findsNWidgets(3));
-        expect(find.byIcon(Icons.chevron_right), findsNothing);
+        expect(findDz(DzIcons.chevronRight), findsNothing);
       });
     }
 

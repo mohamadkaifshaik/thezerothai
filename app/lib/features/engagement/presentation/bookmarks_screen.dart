@@ -247,9 +247,8 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                       AppFilterPill(
                         label: 'Reposts',
                         selected: false,
-                        onPressed: () => context.push(
-                          AppRouter.profileRepostsPath(handle),
-                        ),
+                        onPressed: () =>
+                            context.push(AppRouter.profileRepostsPath(handle)),
                       ),
                   ],
                 ),
@@ -326,7 +325,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
       showBack: phone,
       onBack: _back,
       actions: [
-        AppIconButton.dz(
+        AppIconButton(
           tooltip: 'Search saved',
           icon: DzIcons.search,
           onPressed: () => setState(() => _searching = true),
@@ -338,7 +337,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
             itemBuilder: (context) => const [
               PopupMenuItem(
                 value: 'clear',
-                child: AppMenuItemRow.dz(
+                child: AppMenuItemRow(
                   icon: DzIcons.trash,
                   label: kClearHistoryLabel,
                 ),
@@ -581,7 +580,7 @@ class _SavedTabViewState extends State<_SavedTabView> {
           query.isNotEmpty
               ? const SavedNoMatches()
               : AppEmptyView(
-                  icon: Icons.bookmark_border,
+                  icon: DzIcons.save,
                   title: 'No saved ${view.kind}',
                   subtitle: kBookmarksEmptyBody,
                 ),
@@ -609,13 +608,13 @@ class _SavedTabViewState extends State<_SavedTabView> {
         noticeMessage: bookmarksListNoticeMessage,
         empty: unlessPlans(
           const AppEmptyView(
-            icon: Icons.bookmark_border,
+            icon: DzIcons.save,
             title: kBookmarksEmptyTitle,
             subtitle: kBookmarksEmptyBody,
           ),
         ),
         unavailable: const AppEmptyView(
-          icon: Icons.bookmark_border,
+          icon: DzIcons.save,
           title: kBookmarksUnavailableTitle,
           subtitle: kBookmarksUnavailableBody,
         ),

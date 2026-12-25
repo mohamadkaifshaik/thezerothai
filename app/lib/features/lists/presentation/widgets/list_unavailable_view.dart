@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -19,7 +20,7 @@ class ListUnavailableView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppEmptyView(
-      icon: Icons.list_alt_outlined,
+      icon: DzIcons.list,
       title: 'This list is unavailable',
       subtitle: "You can't view this list right now.",
       action: onUnpin == null

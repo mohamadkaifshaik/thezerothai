@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/format/view_count.dart';
@@ -678,7 +682,7 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
                     if (widget.articleId == null)
                       AppPillButton(
                         label: 'New',
-                        icon: Icons.add,
+                        icon: DzIcons.plus,
                         compact: true,
                         semanticsLabel: 'New article',
                         onPressed: _creating ? null : _create,

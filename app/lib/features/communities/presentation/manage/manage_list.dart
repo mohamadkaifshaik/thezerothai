@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
@@ -93,7 +94,7 @@ class ManageList extends StatelessWidget {
           NotFoundException() => const CommunityUnavailableView(),
           CommunityForbiddenException() ||
           FeatureDisabledException() => AppEmptyView(
-            icon: Icons.lock_outline,
+            icon: DzIcons.lock,
             title: communitiesErrorMessage(error),
           ),
           _ => AppErrorView(error: error, onRetry: onLoad),

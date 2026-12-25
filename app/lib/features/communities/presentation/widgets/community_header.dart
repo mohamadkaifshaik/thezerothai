@@ -130,7 +130,7 @@ class CommunityHeader extends StatelessWidget {
           actions: [
             if (share != null)
               Builder(
-                builder: (context) => AppIconButton.dz(
+                builder: (context) => AppIconButton(
                   onCover: true,
                   icon: DzIcons.share,
                   tooltip: 'Share community',
@@ -219,7 +219,7 @@ class CommunityHeader extends StatelessWidget {
               semanticsLabel: waiting == '0'
                   ? 'Manage community'
                   : 'Manage community, $waiting waiting',
-              dzIcon: DzIcons.shield,
+              icon: DzIcons.shield,
               variant: AppButtonVariant.navy,
               compact: true,
               onPressed: onManage,
@@ -280,7 +280,11 @@ class _Loading extends StatelessWidget {
           const SizedBox(height: 6),
           line(scaler.scale(22), 240, 14),
           const SizedBox(height: 2),
-          line(AppSpacing.sm + math.max(kAppFacepileSize, scaler.scale(20)), 140, 16),
+          line(
+            AppSpacing.sm + math.max(kAppFacepileSize, scaler.scale(20)),
+            140,
+            16,
+          ),
           line(AppSpacing.minTapTarget, 200, AppSize.pillCompact),
         ],
       ),

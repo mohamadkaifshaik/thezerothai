@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_sheet.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
@@ -31,7 +32,7 @@ void main() {
                       ? const MaterialSheetOptions(showDragHandle: true)
                       : null,
                   builder: (_) => SheetOptionRow(
-                    icon: Icons.link,
+                    icon: DzIcons.link,
                     label: 'Copy link',
                     onTap: () {},
                   ),

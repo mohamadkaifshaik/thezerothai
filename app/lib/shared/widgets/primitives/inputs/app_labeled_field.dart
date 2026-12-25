@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'app_choice_field.dart';
 
@@ -68,7 +70,7 @@ class AppLabeledField extends StatelessWidget {
   final Widget? suffixIcon;
 
   /// A muted glyph before the text.
-  final IconData? prefixIcon;
+  final DzIconData? prefixIcon;
 
   /// The field's key is `field-<fieldName>`; [label] when null.
   final String? fieldName;
@@ -152,7 +154,11 @@ class AppLabeledField extends StatelessWidget {
                 hintText: hint,
                 hintStyle: inputStyle?.copyWith(color: muted),
                 prefixIcon: switch (prefixIcon) {
-                  final icon? => Icon(icon, size: AppIconSize.md, color: muted),
+                  final icon? => DzIcon(
+                    icon,
+                    size: AppIconSize.md,
+                    color: muted,
+                  ),
                   null => null,
                 },
                 prefixIconConstraints: const BoxConstraints(minWidth: 42),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fakes/fake_encryption_device.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
@@ -337,7 +339,7 @@ void main() {
         expect(s.contains('copy'), isFalse, reason: s);
       }
       expect(find.byTooltip('Copy'), findsNothing);
-      expect(find.byIcon(Icons.copy), findsNothing);
+      expect(findDz(DzIcons.copy), findsNothing);
       expect(find.byIcon(Icons.qr_code), findsNothing);
     });
 
@@ -838,7 +840,7 @@ void main() {
       await tester.tap(find.byTooltip(kConversationInfoLabel));
       await tester.pumpAndSettle();
       expect(find.text(kEncryptionEntryLabel), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsWidgets);
+      expect(findDz(DzIcons.lock), findsWidgets);
       expectEntryAbove(tester);
       await tester.tap(find.text(kEncryptionEntryLabel));
       await tester.pumpAndSettle();

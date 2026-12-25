@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
@@ -129,7 +130,7 @@ class AddToListsSheet extends StatelessWidget {
         final error = state.error;
         if (error is FeatureDisabledException) {
           return const AppEmptyView(
-            icon: Icons.list_alt_outlined,
+            icon: DzIcons.list,
             title: "Lists aren't available right now",
             subtitle: 'Please try again in a little while.',
           );
@@ -141,7 +142,7 @@ class AddToListsSheet extends StatelessWidget {
       case AddToListsStatus.ready:
         if (state.lists.isEmpty) {
           return AppEmptyView(
-            icon: Icons.list_alt_outlined,
+            icon: DzIcons.list,
             title: 'No lists yet',
             subtitle: 'Create a list first, then add people to it.',
             action: AppPillButton(

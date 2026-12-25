@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
@@ -66,7 +67,7 @@ class NotificationsScreen extends StatelessWidget {
         appBar: const AppPageBar(title: 'Notifications'),
         body: const Center(
           child: AppEmptyView(
-            icon: Icons.notifications_none,
+            icon: DzIcons.bell,
             title: "Notifications aren't available yet",
           ),
         ),
@@ -702,17 +703,17 @@ class _NotificationsViewState extends State<_NotificationsView>
   Widget _empty(NotificationsTab tab, {required bool phone}) {
     final (icon, title, subtitle) = switch (tab) {
       NotificationsTab.all => (
-        Icons.notifications_none,
+        DzIcons.bell,
         'No notifications yet',
         'New followers, mentions and replies will show up here.',
       ),
       NotificationsTab.mentions => (
-        Icons.alternate_email,
+        DzIcons.at,
         'No mentions yet',
         'When someone mentions you or replies to you, it will show up here.',
       ),
       NotificationsTab.plans => (
-        Icons.event_outlined,
+        DzIcons.plans,
         'No plan updates yet',
         'When someone asks to join your plan, or a plan you joined changes, '
             'it will show up here.',

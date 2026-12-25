@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/router/app_router.dart';
@@ -34,7 +35,7 @@ import '../../../../../core/session/user_ids.dart';
 
 /// Words for a directory tab that has no query to send.
 Widget _noQuery(String what) => AppEmptyView(
-  icon: Icons.search_off,
+  icon: DzIcons.search,
   title: "That search isn't valid",
   subtitle: 'Search $what by the start of a name, up to 30 characters.',
 );
@@ -78,7 +79,11 @@ class _PagingTailState extends State<_PagingTail> {
   Widget build(BuildContext context) {
     if (widget.failed) {
       return Center(
-        child: AppPillButton(label: "Couldn't load more. Retry", variant: AppButtonVariant.text, onPressed: widget.onMore,),
+        child: AppPillButton(
+          label: "Couldn't load more. Retry",
+          variant: AppButtonVariant.text,
+          onPressed: widget.onMore,
+        ),
       );
     }
     return const AppLoadMoreFooter.loading();
@@ -160,9 +165,7 @@ class _SearchListsBodyState extends State<SearchListsBody> {
   Widget build(BuildContext context) {
     final cubit = _cubit;
     if (cubit == null) return _noQuery('Lists');
-    final viewer = context.select(
-      (OnboardingBloc bloc) => bloc.state.myUserId,
-    );
+    final viewer = context.select((OnboardingBloc bloc) => bloc.state.myUserId);
     return BlocBuilder<ListFeedCubit, ListFeedState>(
       bloc: cubit,
       builder: (context, state) => _body(context, cubit, state, viewer),
@@ -189,7 +192,7 @@ class _SearchListsBodyState extends State<SearchListsBody> {
         if (state.lists.isEmpty && !state.hasMore) {
           return _scrollable(
             AppEmptyView(
-              icon: Icons.list_alt_outlined,
+              icon: DzIcons.list,
               title: 'No lists found for "${widget.query}"',
               subtitle: 'Try another search.',
             ),
@@ -311,7 +314,7 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
             if (state.communities.isEmpty && !state.hasMore) {
               return _scrollable(
                 AppEmptyView(
-                  icon: Icons.groups_outlined,
+                  icon: DzIcons.people,
                   title: 'No communities found for "${cubit.query}"',
                   subtitle: 'Try another search.',
                 ),

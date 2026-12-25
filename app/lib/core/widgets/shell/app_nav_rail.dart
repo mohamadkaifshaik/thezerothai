@@ -223,7 +223,7 @@ class _AppNavRailState extends State<AppNavRail> {
         child: widget.extended
             ? AppPillButton(
                 label: create.tooltip,
-                dzIcon: create.icon,
+                icon: create.icon,
                 size: AppButtonSize.large,
                 onPressed: create.onPressed,
               )

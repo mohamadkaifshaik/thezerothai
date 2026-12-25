@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
@@ -26,6 +28,10 @@ String videoMinutes(Duration at) {
   final seconds = (at.inMilliseconds / 1000).round();
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
+
+/// A place in the clip: `0:12`, or `0:01.5` between two seconds.
+String videoPoint(Duration at) =>
+    at.inMilliseconds % 1000 == 0 ? videoMinutes(at) : videoClock(at);
 
 /// A length in words: `7s`, or `7.4s` under a minute when not whole, `1:05`
 /// from a minute.
@@ -350,8 +356,8 @@ class TrimStrip extends StatelessWidget {
                   right: Radius.circular(start ? 0 : AppRadius.thumb),
                 ),
               ),
-              child: Icon(
-                start ? Icons.chevron_left : Icons.chevron_right,
+              child: DzIcon(
+                start ? DzIcons.back : DzIcons.chevronRight,
                 size: 20,
                 color: EditorColors.background,
               ),
@@ -432,7 +438,7 @@ class CoverStrip extends StatelessWidget {
                       children: [
                         SizedBox(
                           height: labelRoom - 4,
-                          child: Center(child: _Time(videoClock(frame))),
+                          child: Center(child: _Time(videoPoint(frame))),
                         ),
                         Expanded(
                           child: DecoratedBox(
@@ -509,7 +515,7 @@ class VideoPlaybackRow extends StatelessWidget {
   final bool muted;
   final VoidCallback? onPlay;
   final VoidCallback? onMute;
-  final String? keeping;
+  final TextSpan? keeping;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -543,16 +549,14 @@ class VideoPlaybackRow extends StatelessWidget {
             tooltip: value.isPlaying ? 'Pause' : 'Play',
             iconSize: 28,
             color: EditorColors.onButton,
-            icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+            icon: DzIcon(value.isPlaying ? DzIcons.pause : DzIcons.play),
             onPressed: onPlay,
           ),
           IconButton(
             tooltip: muted ? 'Unmute' : 'Mute',
             iconSize: 24,
             color: EditorColors.onButton,
-            icon: Icon(
-              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
-            ),
+            icon: DzIcon(muted ? DzIcons.mute : DzIcons.sound),
             onPressed: onMute,
           ),
           if (keeping case final keeping?) ...[
@@ -564,7 +568,7 @@ class VideoPlaybackRow extends StatelessWidget {
                 children: [
                   Flexible(child: fitted),
                   Flexible(
-                    child: Text(
+                    child: Text.rich(
                       keeping,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

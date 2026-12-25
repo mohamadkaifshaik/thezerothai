@@ -234,7 +234,7 @@ void main() {
       await tester.tap(find.text(kLocationClearArea));
       await tester.pump();
       await tester.pump();
-      expect(find.textContaining("Couldn't reach Dzeroth"), findsOneWidget);
+      expect(find.textContaining("Couldn't reach DZEROTH"), findsOneWidget);
       expect(find.text(fakeAreaOne.label), findsOneWidget);
     });
   });

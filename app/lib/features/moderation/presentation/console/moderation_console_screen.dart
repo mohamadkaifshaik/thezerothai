@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
@@ -132,7 +133,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                   header,
                   Expanded(
                     child: AppStateView(
-                      icon: Icons.cloud_off_outlined,
+                      icon: DzIcons.warning,
                       title: "Couldn't check your access.",
                       error: true,
                       action: AppPillButton(
@@ -152,7 +153,7 @@ class _ModerationConsoleScreenState extends State<ModerationConsoleScreen> {
                   header,
                   const Expanded(
                     child: AppStateView(
-                      icon: Icons.shield_outlined,
+                      icon: DzIcons.shield,
                       title: 'This page is for moderators.',
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 Widget _group() => SingleChildScrollView(
@@ -25,7 +27,7 @@ Widget _group() => SingleChildScrollView(
       SettingsRow(
         icon: DzIcons.info,
         title: 'Plain',
-        trailing: Icon(Icons.add),
+        trailing: DzIcon(DzIcons.plus),
       ),
       SettingsRow(
         icon: DzIcons.tag,
@@ -67,7 +69,7 @@ void main() {
       expect(find.bySemanticsLabel('Coming soon'), findsNothing);
       expect(find.bySemanticsLabel('1.2K'), findsNothing);
       // `trailing` stays ignored without onTap.
-      expect(find.byIcon(Icons.add), findsNothing);
+      expect(findDz(DzIcons.plus), findsNothing);
       handle.dispose();
     },
     textScales: kMatrixTextScalesLarge,

@@ -81,13 +81,17 @@ abstract final class DzIcons {
   // ---- Navigation and controls ----
 
   /// Back chevron.
-  static const back = DzIconData([
-    DzPathShape('M15 6l-6 6 6 6'),
-  ], cap: StrokeCap.round);
+  static const back = DzIconData(
+    [DzPathShape('M15 6l-6 6 6 6')],
+    cap: StrokeCap.round,
+    mirrored: true,
+  );
 
-  static const chevronRight = DzIconData([
-    DzPathShape('M9 6l6 6-6 6'),
-  ], cap: StrokeCap.round);
+  static const chevronRight = DzIconData(
+    [DzPathShape('M9 6l6 6-6 6')],
+    cap: StrokeCap.round,
+    mirrored: true,
+  );
 
   static const chevronDown = DzIconData([
     DzPathShape('M6 9l6 6 6-6'),
@@ -97,9 +101,11 @@ abstract final class DzIcons {
     DzPathShape('M6 15l6-6 6 6'),
   ], cap: StrokeCap.round);
 
-  static const arrowRight = DzIconData([
-    DzPathShape('M5 12h14M13 6l6 6-6 6'),
-  ], cap: StrokeCap.round);
+  static const arrowRight = DzIconData(
+    [DzPathShape('M5 12h14M13 6l6 6-6 6')],
+    cap: StrokeCap.round,
+    mirrored: true,
+  );
 
   /// Three filled dots (post and row menus).
   static const more = DzIconData([
@@ -249,13 +255,6 @@ abstract final class DzIcons {
     DzPathShape('M12 11v5M12 8h.01'),
   ], cap: StrokeCap.round);
 
-  /// The sound is on, the other half of [mute].
-  static const sound = DzIconData([
-    DzPathShape('M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z'),
-    DzPathShape('M15.500 9a4.200 4.200 0 0 1 0 6'),
-    DzPathShape('M18 6.500a7.800 7.800 0 0 1 0 11'),
-  ]);
-
   static const mute = DzIconData([
     DzPathShape('M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6'),
   ], cap: StrokeCap.round);
@@ -313,7 +312,7 @@ abstract final class DzIcons {
 
   static const undo = DzIconData([
     DzPathShape('M3 12a9 9 0 1 0 3-6.7M3 4v5h5'),
-  ]);
+  ], mirrored: true);
 
   static const ban = DzIconData([
     DzCircleShape(12, 12, 9),
@@ -322,7 +321,7 @@ abstract final class DzIcons {
 
   static const out = DzIconData([
     DzPathShape('M10 4H5v16h5M14 8l4 4-4 4M18 12H9'),
-  ]);
+  ], mirrored: true);
 
   static const laptop = DzIconData([DzPathShape('M4 5h16v10H4zM2 19h20')]);
 
@@ -340,7 +339,218 @@ abstract final class DzIcons {
     DzPathShape('M9 7H5v5h4v1a3 3 0 0 1-3 3M19 7h-4v5h4v1a3 3 0 0 1-3 3'),
   ]);
 
-  static const send = DzIconData([DzPathShape('M4 12l16-8-6 16-3-7z')]);
+  static const send = DzIconData([
+    DzPathShape('M4 12l16-8-6 16-3-7z'),
+  ], mirrored: true);
+
+  static const sound = DzIconData([
+    DzPathShape(
+      'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11',
+    ),
+  ]);
+
+  static const archive = DzIconData([
+    DzPathShape('M3 5h18v4H3zM5 9v11h14V9M10 13h4'),
+  ]);
+
+  static const crop = DzIconData([DzPathShape('M7 2v15h15M2 7h15v15')]);
+
+  static const draw = DzIconData([
+    DzPathShape('M4 20l1-5L16 4l4 4L9 19zM13 7l4 4'),
+  ]);
+
+  static const drops = DzIconData([
+    DzCircleShape(6, 6, 1.6),
+    DzCircleShape(12, 6, 1.6),
+    DzCircleShape(18, 6, 1.6),
+    DzCircleShape(6, 12, 1.6),
+    DzCircleShape(12, 12, 1.6),
+    DzCircleShape(18, 12, 1.6),
+    DzCircleShape(6, 18, 1.6),
+    DzCircleShape(12, 18, 1.6),
+    DzCircleShape(18, 18, 1.6),
+  ]);
+
+  static const eyeOff = DzIconData([
+    DzPathShape(
+      'M4 4l16 16M9.900 5.300A9.700 9.700 0 0 1 12 5c6 0 9.500 7 9.500 7a16 16 0 0 1-2.700 3.500M6.300 7A16 16 0 0 0 2.500 12S6 19 12 19a9 9 0 0 0 4.500-1.200M10 10a3 3 0 0 0 4.200 4.200',
+    ),
+  ]);
+
+  static const sparkle = DzIconData([
+    DzPathShape(
+      'M11 4l1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800zM19 3v4M17 5h4M19 17v4M17 19h4',
+    ),
+  ]);
+
+  static const alt = DzIconData([
+    DzRectShape(3, 5, 18, 14, rx: 3),
+    DzPathShape(
+      'M10.500 10.300a2.300 2.300 0 1 0 0 3.400M17 10.300a2.300 2.300 0 1 0 0 3.400',
+    ),
+  ]);
+
+  static const collage = DzIconData([
+    DzRectShape(3, 4, 8, 16, rx: 2),
+    DzRectShape(14, 4, 7, 7, rx: 2),
+    DzRectShape(14, 14, 7, 6, rx: 2),
+  ]);
+
+  static const addPhoto = DzIconData([
+    DzPathShape(
+      'M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7M4 16l4-4 4 4 2-2 6 5M18 2v7M14.500 5.500h7',
+    ),
+  ]);
+
+  static const rotate = DzIconData([
+    DzPathShape('M4 11a8 8 0 1 1 2.300 6.500M4 4v7h7'),
+  ]);
+
+  static const eraser = DzIconData([
+    DzPathShape('M8 20l-5-5L14 4l6 6-10 10zM8 20h13M8.500 9.500l6 6'),
+  ]);
+
+  static const cut = DzIconData([
+    DzCircleShape(6, 6, 3),
+    DzCircleShape(6, 18, 3),
+    DzPathShape('M8.500 7.700L20 17M8.500 16.300L20 7'),
+  ]);
+
+  static const upload = DzIconData([
+    DzPathShape('M12 16V4M7 9l5-5 5 5M4 15v5h16v-5'),
+  ]);
+
+  static const playNext = DzIconData([
+    DzPathShape('M4 6h10M4 11h10M4 16h6M16 13l5 3.500-5 3.500z'),
+  ]);
+
+  static const open = DzIconData([
+    DzPathShape('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'),
+  ], mirrored: true);
+
+  static const shirt = DzIconData([
+    DzPathShape('M8 4l-5 4 3 3 1-1v10h10V10l1 1 3-3-5-4c-1 3-7 3-8 0z'),
+  ]);
+
+  static const frown = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape('M8.500 16a4.500 4.500 0 0 1 7 0M9 9.500h.01M15 9.500h.01'),
+  ]);
+
+  static const globe = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape('M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9z'),
+  ]);
+
+  static const book = DzIconData([
+    DzPathShape(
+      'M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14',
+    ),
+  ]);
+
+  static const cup = DzIconData([
+    DzPathShape(
+      'M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 9h2a2.5 2.5 0 0 1 0 5h-2M8 3v2M12 3v2',
+    ),
+  ]);
+
+  static const fork = DzIconData([
+    DzPathShape('M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-2 1-3 4-3 7v3h3M17 3v18'),
+  ]);
+
+  static const ball = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape(
+      'M3 12h18M12 3v18M5.600 5.600c3.500 3.500 3.500 9.300 0 12.800M18.400 5.600c-3.500 3.500-3.500 9.300 0 12.800',
+    ),
+  ]);
+
+  static const walk = DzIconData([
+    DzCircleShape(13, 4, 1.6),
+    DzPathShape('M13 8l-3 5 3 3v5M10 13l-2 8M13 8l3 3h3M10 9l-3 2v3'),
+  ]);
+
+  static const left = DzIconData([
+    DzPathShape('M19 12H5M11 6l-6 6 6 6'),
+  ], mirrored: true);
+
+  static const shrink = DzIconData([
+    DzPathShape('M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7'),
+  ]);
+
+  /// The same dots, one above the other (the viewers).
+  static const moreVertical = DzIconData([
+    DzCircleShape(12, 5, 1.6, filled: true, stroked: false),
+    DzCircleShape(12, 12, 1.6, filled: true, stroked: false),
+    DzCircleShape(12, 19, 1.6, filled: true, stroked: false),
+  ]);
+
+  static const pictureInPicture = DzIconData([
+    DzRectShape(3, 5, 18, 14, rx: 2),
+    DzRectShape(12, 11.5, 6.5, 5, rx: 1, filled: true),
+  ]);
+
+  // ---- Not on the artboards; drawn on the same grid ----
+
+  static const unlock = DzIconData([
+    DzPathShape('M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2'),
+  ], cap: StrokeCap.round);
+
+  static const personRemove = DzIconData([
+    DzCircleShape(9, 8, 3.5),
+    DzPathShape('M2.5 20a6.5 6.5 0 0 1 13 0M16 9h6'),
+  ], cap: StrokeCap.round);
+
+  static const copy = DzIconData([
+    DzRectShape(8, 8, 12, 12, rx: 2),
+    DzPathShape('M4 16V6a2 2 0 0 1 2-2h10'),
+  ], cap: StrokeCap.round);
+
+  static const checkCircle = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzPathShape('M8 12.5l3 3 5.5-6.5'),
+  ], cap: StrokeCap.round);
+
+  static const circle = DzIconData([DzCircleShape(12, 12, 9)]);
+
+  /// Something is being recorded.
+  static const dot = DzIconData([
+    DzCircleShape(12, 12, 6, filled: true, stroked: false),
+  ]);
+
+  static const checkTwice = DzIconData([
+    DzPathShape('M2 12.5l4.5 4.5L16 7.5M11 16l1.2 1L21.5 7.5'),
+  ], cap: StrokeCap.round);
+
+  static const code = DzIconData([
+    DzPathShape('M8 7l-5 5 5 5M16 7l5 5-5 5'),
+  ], cap: StrokeCap.round);
+
+  static const italic = DzIconData([
+    DzPathShape('M10 5h7M7 19h7M14 5l-4 14'),
+  ], strokeWidth: 1.6);
+
+  static const strikethrough = DzIconData([
+    DzPathShape(
+      'M4 12h16M16 7.5a4 3 0 0 0-4-2.5c-2.4 0-4 1.2-4 3 0 1.7 1.5 2.9 4 4s4 2.3 4 4c0 1.8-1.6 3-4 3a4.3 3 0 0 1-4.2-2.5',
+    ),
+  ], cap: StrokeCap.round);
+
+  static const thumbUp = DzIconData([
+    DzPathShape(
+      'M7 10v10H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5a2 2 0 0 1 2 2.4l-1.3 7a2 2 0 0 1-2 1.6H7',
+    ),
+  ]);
+
+  static const thumbDown = DzIconData([
+    DzPathShape(
+      'M7 14V4H4v10zM7 14l4 7a2.5 2.5 0 0 0 2.5-2.5V15h5a2 2 0 0 0 2-2.4l-1.3-7a2 2 0 0 0-2-1.6H7',
+    ),
+  ]);
+
+  static const bag = DzIconData([
+    DzPathShape('M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2'),
+  ], cap: StrokeCap.round);
 
   static const smile = DzIconData([
     DzCircleShape(12, 12, 9),
@@ -367,11 +577,15 @@ abstract final class DzIcons {
     DzPathShape('M16 10l5-3v10l-5-3z'),
   ]);
 
-  static const play = DzIconData([DzPathShape('M8 5l11 7-11 7z')]);
+  /// Solid, as [pause].
+  static const play = DzIconData([
+    DzPathShape('M8 5l11 7-11 7z', filled: true),
+    DzPathShape('M8 5l11 7-11 7z'),
+  ]);
 
   static const pause = DzIconData([
-    DzRectShape(6, 5, 4, 14, rx: 1),
-    DzRectShape(14, 5, 4, 14, rx: 1),
+    DzRectShape(6, 5, 4, 14, rx: 1, filled: true),
+    DzRectShape(14, 5, 4, 14, rx: 1, filled: true),
   ]);
 
   /// Six dots (drag handle).
@@ -405,6 +619,7 @@ abstract final class DzIcons {
     'more': more,
     'close': close,
     'plus': plus,
+    'minus': minus,
     'check': check,
     'compose': compose,
     'forYou': forYou,
@@ -433,6 +648,68 @@ abstract final class DzIcons {
     'at': at,
     'hash': hash,
     'list': list,
+    'poll': poll,
+    'gif': gif,
+    'mic': mic,
+    'help': help,
+    'key': key,
+    'card': card,
+    'sun': sun,
+    'undo': undo,
+    'ban': ban,
+    'out': out,
+    'laptop': laptop,
+    'phoneDev': phoneDev,
+    'flag': flag,
+    'text': text,
+    'studio': studio,
+    'quote': quote,
+    'send': send,
+    'sound': sound,
+    'archive': archive,
+    'crop': crop,
+    'draw': draw,
+    'drops': drops,
+    'eyeOff': eyeOff,
+    'sparkle': sparkle,
+    'alt': alt,
+    'collage': collage,
+    'addPhoto': addPhoto,
+    'rotate': rotate,
+    'eraser': eraser,
+    'cut': cut,
+    'upload': upload,
+    'playNext': playNext,
+    'open': open,
+    'shirt': shirt,
+    'frown': frown,
+    'globe': globe,
+    'book': book,
+    'cup': cup,
+    'fork': fork,
+    'ball': ball,
+    'walk': walk,
+    'left': left,
+    'shrink': shrink,
+    'moreVertical': moreVertical,
+    'pictureInPicture': pictureInPicture,
+    'unlock': unlock,
+    'personRemove': personRemove,
+    'copy': copy,
+    'checkCircle': checkCircle,
+    'circle': circle,
+    'dot': dot,
+    'checkTwice': checkTwice,
+    'code': code,
+    'italic': italic,
+    'strikethrough': strikethrough,
+    'thumbUp': thumbUp,
+    'thumbDown': thumbDown,
+    'bag': bag,
+    'smile': smile,
+    'keyboard': keyboard,
+    'expand': expand,
+    'tag': tag,
     'document': document,
     'video': video,
     'play': play,

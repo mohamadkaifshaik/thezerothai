@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -30,7 +31,7 @@ List<Widget> communityPlansSlivers({
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
           child: error != null
               ? AppEmptyView(
-                  icon: Icons.error_outline,
+                  icon: DzIcons.warning,
                   title: beaconsErrorMessage(error),
                   action: AppPillButton(
                     label: 'Retry',
@@ -39,7 +40,7 @@ List<Widget> communityPlansSlivers({
                   ),
                 )
               : AppEmptyView(
-                  icon: Icons.event_outlined,
+                  icon: DzIcons.plans,
                   title: 'No plans yet',
                   subtitle: 'Make one for the members of $communityName.',
                   action: AppPillButton(

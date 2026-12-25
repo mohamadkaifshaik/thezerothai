@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -80,7 +83,7 @@ class EncryptionStatusCard extends StatelessWidget {
     final sections = <Widget>[
       if (status.historyLost)
         _Section(
-          icon: Icons.history,
+          icon: DzIcons.clock,
           title: kStatusHistoryLostTitle,
           body: kStatusHistoryLostBody,
           actions: [
@@ -95,10 +98,10 @@ class EncryptionStatusCard extends StatelessWidget {
       if (hasKind)
         _Section(
           icon: status.kind == EncryptionStatusKind.opening
-              ? Icons.hourglass_empty
+              ? DzIcons.clock
               : status.blocksMessaging
-              ? Icons.lock_outline
-              : Icons.info_outline,
+              ? DzIcons.lock
+              : DzIcons.info,
           title: encryptionStatusTitle(status),
           body: encryptionStatusBody(status)!,
           progress: status.kind == EncryptionStatusKind.opening,
@@ -198,7 +201,7 @@ class _Section extends StatelessWidget {
     this.progress = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String? title;
   final String body;
   final List<Widget> actions;
@@ -227,7 +230,7 @@ class _Section extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExcludeSemantics(child: Icon(icon, size: 20, color: color)),
+                ExcludeSemantics(child: DzIcon(icon, size: 20, color: color)),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: title == null

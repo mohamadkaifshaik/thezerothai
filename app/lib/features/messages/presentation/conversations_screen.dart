@@ -147,7 +147,7 @@ class ConversationsScreen extends StatelessWidget {
             appBar: const AppPageBar(title: 'Messages'),
             body: const Center(
               child: AppEmptyView(
-                icon: Icons.mail_outline,
+                icon: DzIcons.mail,
                 title: "Messages aren't available yet",
               ),
             ),
@@ -786,14 +786,14 @@ class _ConversationsViewState extends State<ConversationsList>
             // The shell's `/` opens the search.
             ShellSearchTarget(
               onOpen: () => _find(true),
-              child: AppIconButton.dz(
+              child: AppIconButton(
                 icon: DzIcons.search,
                 tooltip: 'Search people and groups',
                 onPressed: () => _find(true),
               ),
             ),
             if (widget.canCompose)
-              AppIconButton.dz(
+              AppIconButton(
                 icon: DzIcons.compose,
                 tooltip: kNewMessageLabel,
                 onPressed: widget.onNewMessage,
@@ -873,7 +873,7 @@ class _ConversationsViewState extends State<ConversationsList>
       final Widget child;
       if (state.status == ConversationsStatus.error && state.error != null) {
         child = AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: messagingErrorMessage(state.error!),
           action: noticeCanRetry(state.error!)
               ? AppPillButton(
@@ -895,7 +895,7 @@ class _ConversationsViewState extends State<ConversationsList>
         final centered =
             MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         child = AppEmptyView(
-          icon: Icons.mail_outline,
+          icon: DzIcons.mail,
           title: 'Welcome to your inbox',
           subtitle: 'Start a conversation',
           // "Start a conversation" was text only: the way to do it sits
@@ -922,13 +922,13 @@ class _ConversationsViewState extends State<ConversationsList>
         );
       } else if (_isArchive) {
         child = const AppEmptyView(
-          icon: Icons.archive_outlined,
+          icon: DzIcons.archive,
           title: 'No archived chats',
           subtitle: 'Chats you archive wait here. $kArchivedChatsNote',
         );
       } else {
         child = const AppEmptyView(
-          icon: Icons.mark_email_unread_outlined,
+          icon: DzIcons.mail,
           title: 'No message requests',
           subtitle:
               'When someone new wants to message you, it will show up '
@@ -1021,8 +1021,8 @@ class _ConversationsViewState extends State<ConversationsList>
           SliverToBoxAdapter(
             child: AppEmptyView(
               icon: _filter == InboxFilter.groups
-                  ? Icons.group_outlined
-                  : Icons.search,
+                  ? DzIcons.people
+                  : DzIcons.search,
               title: switch (_filter) {
                 InboxFilter.groups when query.isEmpty =>
                   'No group conversations',

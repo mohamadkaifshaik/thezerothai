@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -12,13 +14,13 @@ import 'media_send_rows.dart' show maybeMediaSends;
 
 /// What the button beside the message field can add.
 enum ChatAttachChoice {
-  photos(Icons.photo_outlined, 'Photos'),
-  video(Icons.videocam_outlined, 'Video'),
-  file(Icons.insert_drive_file_outlined, 'File');
+  photos(DzIcons.image, 'Photos'),
+  video(DzIcons.video, 'Video'),
+  file(DzIcons.document, 'File');
 
   const ChatAttachChoice(this.icon, this.label);
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
 
   Key get key => ValueKey('attach-$name');

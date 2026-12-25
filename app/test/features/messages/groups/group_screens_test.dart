@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -5,8 +6,8 @@ import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
-
 import 'group_menu.dart';
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/scheduled_flags.dart';
 
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
@@ -88,7 +89,7 @@ void main() {
       expect(find.textContaining('10:42'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.byKey(InboxChatRow.unreadBadgeKey), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(findDz(DzIcons.lock), findsNothing);
       expect(find.textContaining('members'), findsNothing);
       await tester.tap(find.text('Trip'));
       expect(taps, 1);

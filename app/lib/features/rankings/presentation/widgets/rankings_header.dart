@@ -135,7 +135,7 @@ class _WindowPill extends StatelessWidget {
         PopupMenuItem(
           value: w,
           child: AppMenuItemRow(
-            icon: Icons.schedule,
+            icon: DzIcons.clock,
             label: rankingWindowLabel(w),
             selected: w == window,
           ),
@@ -184,7 +184,7 @@ class RankingRegionPill extends StatelessWidget {
   Widget build(BuildContext context) => AppMenuPill<String>(
     label: label,
     spoken: 'Region, $label',
-    icon: Icons.place_outlined,
+    icon: DzIcons.mapPin,
     onSelected: (code) {
       if (code == _ownCity) return onOwnCity();
       if (code == _world) return onWorld!();
@@ -199,7 +199,7 @@ class RankingRegionPill extends StatelessWidget {
         PopupMenuItem(
           value: '',
           child: AppMenuItemRow(
-            icon: Icons.home_outlined,
+            icon: DzIcons.home,
             label: 'Where you are',
             selected: selectedCode.isEmpty,
           ),
@@ -208,7 +208,7 @@ class RankingRegionPill extends StatelessWidget {
           PopupMenuItem(
             value: r.code,
             child: AppMenuItemRow(
-              icon: Icons.location_on_outlined,
+              icon: DzIcons.mapPin,
               label: r.name,
               selected: r.code == selectedCode,
             ),
@@ -217,23 +217,17 @@ class RankingRegionPill extends StatelessWidget {
       ],
       PopupMenuItem(
         value: _ownCity,
-        child: AppMenuItemRow(
-          icon: Icons.emoji_events_outlined,
-          label: ownCityLabel,
-        ),
+        child: AppMenuItemRow(icon: DzIcons.trophy, label: ownCityLabel),
       ),
       if (onWorld != null)
         const PopupMenuItem(
           value: _world,
-          child: AppMenuItemRow(icon: Icons.public, label: 'World'),
+          child: AppMenuItemRow(icon: DzIcons.globe, label: 'World'),
         ),
       if (onShare != null)
         const PopupMenuItem(
           value: _share,
-          child: AppMenuItemRow.dz(
-            icon: DzIcons.share,
-            label: 'Share this board',
-          ),
+          child: AppMenuItemRow(icon: DzIcons.share, label: 'Share this board'),
         ),
     ],
   );

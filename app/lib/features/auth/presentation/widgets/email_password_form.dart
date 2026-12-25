@@ -159,8 +159,8 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                         color: theme.colorScheme.onSurfaceVariant,
                         size: 20,
                       )
-                    : Icon(
-                        Icons.visibility_off_outlined,
+                    : DzIcon(
+                        DzIcons.eyeOff,
                         size: AppIconSize.md,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -318,8 +318,8 @@ class AuthFormError extends StatelessWidget {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: 1),
-                        child: Icon(
-                          Icons.error_outline,
+                        child: DzIcon(
+                          DzIcons.warning,
                           size: AppIconSize.sm,
                           color: color,
                         ),

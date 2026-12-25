@@ -1,8 +1,12 @@
+import 'dart:ui' show ImageFilter;
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Wraps post media so double-tapping triggers [onDoubleTapLike] with tactile
@@ -96,17 +100,28 @@ class _DoubleTapLikeOverlayState extends State<DoubleTapLikeOverlay>
                   child: Transform.scale(scale: _scale.value, child: child),
                 );
               },
-              child: Icon(
-                Icons.favorite_rounded,
+              child: Stack(
                 key: const ValueKey('double-tap-heart-burst'),
-                size: 76,
-                color: AppColors.onPhotoBackground,
-                shadows: [
-                  Shadow(
-                    color: Theme.of(context).colorScheme.scrim
-                        .withValues(alpha: 0.35),
-                    blurRadius: 16,
+                children: [
+                  // Its shadow, for a photo as light as the heart.
+                  Transform.translate(
                     offset: const Offset(0, 4),
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                      child: DzIcon(
+                        DzIcons.like,
+                        size: 76,
+                        fill: 1,
+                        color: Theme.of(context).colorScheme.scrim
+                            .withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ),
+                  const DzIcon(
+                    DzIcons.like,
+                    size: 76,
+                    fill: 1,
+                    color: AppColors.onPhotoBackground,
                   ),
                 ],
               ),

@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -87,7 +89,7 @@ Widget _triggers(BuildContext context) {
               children: [
                 const Text('Appearance'),
                 SheetOptionRow(
-                  icon: Icons.light_mode,
+                  icon: DzIcons.sun,
                   label: 'Light',
                   onTap: () => Navigator.of(context).pop('light'),
                 ),
@@ -110,12 +112,12 @@ Widget _triggers(BuildContext context) {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SheetOptionRow(
-                    icon: Icons.repeat,
+                    icon: DzIcons.repost,
                     label: 'Repost',
                     onTap: () => Navigator.of(context).pop('repost'),
                   ),
                   SheetOptionRow(
-                    icon: Icons.format_quote,
+                    icon: DzIcons.quote,
                     label: 'Quote',
                     onTap: () => Navigator.of(context).pop('quote'),
                   ),
@@ -337,7 +339,7 @@ void main() {
         accountChipBuilder: (_) => Builder(
           builder: (chip) => IconButton(
             key: const Key('chip'),
-            icon: const Icon(Icons.person),
+            icon: const DzIcon(DzIcons.person),
             onPressed: () => showAppMaterialDialog<void>(
               context: chip,
               builder: (_) => const AlertDialog(title: Text('Sign out?')),

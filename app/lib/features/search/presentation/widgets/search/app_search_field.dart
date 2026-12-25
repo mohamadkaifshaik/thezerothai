@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../../../core/telemetry/analytics_event.dart';
@@ -501,7 +504,7 @@ class _Panel extends StatelessWidget {
     final (String label, Widget lead, Widget body) = switch (e.kind) {
       _Kind.submit => (
         'Search for ${e.value}',
-        const _LeadIcon(Icons.search),
+        const _LeadIcon(DzIcons.search),
         Text(
           'Search for "${e.value}"',
           style: bold,
@@ -511,7 +514,7 @@ class _Panel extends StatelessWidget {
       ),
       _Kind.recent => (
         'Recent search ${e.value}',
-        const _LeadIcon(Icons.history),
+        const _LeadIcon(DzIcons.clock),
         Text(
           e.value,
           style: bold,
@@ -521,7 +524,7 @@ class _Panel extends StatelessWidget {
       ),
       _Kind.tag => (
         'Hashtag ${e.value}, ${_postsText(e.trend!.postCount.toInt())}',
-        const _LeadIcon(Icons.tag),
+        const _LeadIcon(DzIcons.hash),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -612,7 +615,7 @@ class _Panel extends StatelessWidget {
                 ),
                 if (e.kind == _Kind.recent)
                   AppIconButton(
-                    icon: Icons.close,
+                    icon: DzIcons.close,
                     tooltip: 'Remove ${e.value}',
                     onPressed: () => onRemove(e.value),
                   )
@@ -631,13 +634,13 @@ class _Panel extends StatelessWidget {
 
 class _LeadIcon extends StatelessWidget {
   const _LeadIcon(this.icon);
-  final IconData icon;
+  final DzIconData icon;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: AppSpacing.xxl + AppSpacing.sm,
     child: ExcludeSemantics(
-      child: Icon(
+      child: DzIcon(
         icon,
         size: AppIconSize.md,
         color: context.appColors.secondaryOnRaised,

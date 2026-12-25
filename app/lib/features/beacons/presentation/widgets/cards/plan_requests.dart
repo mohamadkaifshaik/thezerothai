@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../../../core/widgets/states/app_tap_area.dart';
@@ -56,7 +57,7 @@ class _PlanRequestsBadgeState extends State<PlanRequestsBadge> {
               borderRadius: BorderRadius.circular(AppRadius.thumb),
               child: AppTintBadge(
                 label: planRequestsText(page),
-                icon: Icons.person_outline,
+                icon: DzIcons.person,
               ),
             ),
           );

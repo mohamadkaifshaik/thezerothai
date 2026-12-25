@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -142,8 +143,8 @@ class _AdultTick extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.tag),
                   ),
                   child: ticked
-                      ? Icon(
-                          Icons.check,
+                      ? DzIcon(
+                          DzIcons.check,
                           size: 18,
                           color: theme.colorScheme.surface,
                         )

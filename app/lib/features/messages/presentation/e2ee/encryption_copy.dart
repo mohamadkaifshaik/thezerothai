@@ -757,10 +757,6 @@ const kDevicesLoading = 'Loading your devices';
 /// Load failure.
 const kDevicesLoadFailed = "Couldn't load your device list.";
 
-/// Offline note.
-const kDevicesOfflineNote =
-    "You're offline. Showing the devices in your conversations on this device.";
-
 /// Remove: button.
 const kDeviceRemoveAction = 'Remove';
 

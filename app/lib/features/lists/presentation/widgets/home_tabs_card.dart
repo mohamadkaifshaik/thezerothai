@@ -120,7 +120,7 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
                       ],
                     ),
                   ),
-                  AppIconButton.dz(
+                  AppIconButton(
                     icon: DzIcons.plus,
                     dimension: 40,
                     tooltip: pinTooltip,
@@ -264,7 +264,7 @@ class _TabRow extends StatelessWidget {
                 ),
               ),
               if (onUnpin != null)
-                AppIconButton.dz(
+                AppIconButton(
                   icon: DzIcons.close,
                   glyphSize: 17,
                   dimension: AppListsLayout.tabTileSize,
@@ -307,7 +307,7 @@ class _MoveHandle extends StatelessWidget {
             PopupMenuItem(
               value: up,
               child: const AppMenuItemRow(
-                icon: Icons.arrow_upward,
+                icon: DzIcons.chevronUp,
                 label: 'Move up',
               ),
             ),
@@ -315,7 +315,7 @@ class _MoveHandle extends StatelessWidget {
             PopupMenuItem(
               value: down,
               child: const AppMenuItemRow(
-                icon: Icons.arrow_downward,
+                icon: DzIcons.chevronDown,
                 label: 'Move down',
               ),
             ),

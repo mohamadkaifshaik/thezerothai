@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -225,7 +226,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             actions: [
               if (_previewInHeader(context))
                 AppIconButton(
-                  icon: Icons.visibility_outlined,
+                  icon: DzIcons.eye,
                   tooltip: kEditProfilePreviewTitle,
                   onPressed: state.isSaving
                       ? null
@@ -433,10 +434,10 @@ class _EditProfileViewState extends State<_EditProfileView> {
       controller: _location,
       enabled: !state.isSaving,
       hint: 'Bengaluru, India',
-      prefixIcon: Icons.place_outlined,
+      prefixIcon: DzIcons.mapPin,
       suffixIcon: featureEnabledSnapshot(context, kFeatureLocation)
           ? AppIconButton(
-              icon: Icons.expand_more,
+              icon: DzIcons.chevronDown,
               tooltip: 'Choose a public city',
               onPressed: state.isSaving
                   ? null
@@ -496,7 +497,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
       suffixIcon: removed || !canRemove
           ? null
           : AppIconButton(
-              icon: Icons.close,
+              icon: DzIcons.close,
               tooltip: 'Remove $noun',
               onPressed: state.isSaving ? null : onRemove,
             ),

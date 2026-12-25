@@ -77,7 +77,7 @@ class ListDetailHeader extends StatelessWidget {
                   !list.isPrivate &&
                   ShareLinksScope.maybeOf(context) != null)
                 Builder(
-                  builder: (context) => AppIconButton.dz(
+                  builder: (context) => AppIconButton(
                     onCover: true,
                     icon: DzIcons.share,
                     tooltip: 'Share list',

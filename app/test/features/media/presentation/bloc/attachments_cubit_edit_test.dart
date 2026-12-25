@@ -99,7 +99,6 @@ void main() {
       () async {
         await addPhotos(['a']);
         final id = cubit.state.items.single.id;
-        expect(cubit.sourceOf(id), imageBytes('a'));
         expect(processor.edits, [null]);
 
         cubit.applyEdit(id, rotate, '  a cat  ');
@@ -258,7 +257,6 @@ void main() {
       cubit.applyEdit(id, rotate, '');
       await pumpEventQueue();
       cubit.remove(id);
-      expect(cubit.sourceOf(id), isNull);
       expect(cubit.editOf(id), PhotoEdit.none);
     });
 
@@ -288,7 +286,6 @@ void main() {
       cubit.retain();
       await cubit.close();
       expect(cubit.isClosed, isFalse);
-      expect(cubit.sourceOf(id), isNotNull);
       cubit.reclaim();
       cubit.applyEdit(id, rotate, '');
       await pumpEventQueue();

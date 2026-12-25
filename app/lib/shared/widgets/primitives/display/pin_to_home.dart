@@ -37,7 +37,7 @@ class PinToHomeButton extends StatelessWidget {
       return AppPillButton(
         label: pinnedLabel,
         semanticsLabel: 'Unpin from Home',
-        dzIcon: DzIcons.pin,
+        icon: DzIcons.pin,
         compact: true,
         variant: AppButtonVariant.outline,
         onPressed: busy ? null : onToggle,
@@ -45,7 +45,7 @@ class PinToHomeButton extends StatelessWidget {
     }
     return AppPillButton(
       label: 'Pin to Home',
-      dzIcon: DzIcons.pin,
+      icon: DzIcons.pin,
       compact: true,
       variant: AppButtonVariant.outline,
       onPressed: full || writeUnavailable || busy ? null : onToggle,

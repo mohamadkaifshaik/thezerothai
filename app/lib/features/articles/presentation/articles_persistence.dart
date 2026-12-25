@@ -405,8 +405,8 @@ extension _ArticlesPersistence on _ArticlesScreenState {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.error_outline,
+                    DzIcon(
+                      DzIcons.warning,
                       size: AppIconSize.sm,
                       color: colors.error,
                     ),

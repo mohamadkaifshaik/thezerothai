@@ -387,8 +387,8 @@ _SettingsRows _rowsFor(
       SettingsRow(
         icon: icon,
         title: title,
-        trailing: Icon(
-          Icons.open_in_new,
+        trailing: DzIcon(
+          DzIcons.open,
           size: AppIconSize.md,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),

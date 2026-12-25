@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/display/app_scene.dart';
@@ -263,7 +264,7 @@ class PlanCard extends StatelessWidget {
             ? AppTintTone.neutral
             : AppTintTone.accent,
         icon: part == pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED
-            ? Icons.check
+            ? DzIcons.check
             : null,
         excludeSemantics: true,
       );

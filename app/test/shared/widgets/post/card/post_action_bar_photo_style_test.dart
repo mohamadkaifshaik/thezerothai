@@ -65,7 +65,7 @@ void main() {
       x(findDz(DzIcons.like)),
       x(findDz(DzIcons.save)),
       x(findDz(DzIcons.share)),
-      x(find.byIcon(kPostViewsIcon)),
+      x(findDz(kPostViewsIcon)),
     ];
     expect(xs, orderedEquals([...xs]..sort()));
     expect(xs.toSet().length, 6);

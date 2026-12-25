@@ -1,5 +1,8 @@
+import '../../../support/helpers/dz_finders.dart';
+
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -341,7 +344,7 @@ void main() {
           );
           expect(find.text(empty), findsOneWidget);
           expect(find.byType(AppEmptyView), findsOneWidget);
-          expect(find.byIcon(Icons.people_outline), findsOneWidget);
+          expect(findDz(DzIcons.people), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 

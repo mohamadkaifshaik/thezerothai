@@ -1,3 +1,4 @@
+import 'package:dzeroth/shared/format/profile_website.dart';
 import 'package:dzeroth/features/profile/domain/profile_extras_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -5,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// invisible characters are built from code points so no raw control or bidi
 /// character sits in this file (a Trojan Source risk).
 String cp(List<int> codePoints) => String.fromCharCodes(codePoints);
+
+String? _hostOf(String raw) =>
+    parseProfileWebsite(normalizeProfileWebsite(raw))?.host;
 
 void main() {
   group('location', () {
@@ -113,13 +117,10 @@ void main() {
     });
 
     test('the host preview is the ASCII host the profile will show', () {
-      expect(websiteHostPreview('https://Example.com/path'), 'example.com');
-      expect(
-        websiteHostPreview('https://b${cp([0xFC])}cher.de'),
-        'xn--bcher-kva.de',
-      );
-      expect(websiteHostPreview(''), isNull);
-      expect(websiteHostPreview('nope'), isNull);
+      expect(_hostOf('https://Example.com/path'), 'example.com');
+      expect(_hostOf('https://b${cp([0xFC])}cher.de'), 'xn--bcher-kva.de');
+      expect(_hostOf(''), isNull);
+      expect(_hostOf('nope'), isNull);
     });
 
     test('what is sent is the trimmed text', () {
@@ -219,7 +220,7 @@ void main() {
       expect(websiteIssue('http://localhost:3000'), WebsiteIssue.invalid);
       expect(websiteIssue('https://printer.local'), WebsiteIssue.invalid);
       expect(websiteIssue('https://example.com:+80'), WebsiteIssue.invalid);
-      expect(websiteHostPreview('http://192.168.1.1/'), isNull);
+      expect(_hostOf('http://192.168.1.1/'), isNull);
     });
   });
 }

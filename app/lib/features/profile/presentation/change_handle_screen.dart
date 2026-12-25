@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
@@ -243,8 +244,8 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
             child: AppSpinner(size: AppIconSize.sm),
           ),
         ),
-        HandleCheckStatus.available => Icon(
-          Icons.check,
+        HandleCheckStatus.available => DzIcon(
+          DzIcons.check,
           color: context.appColors.accentText,
         ),
         _ => null,

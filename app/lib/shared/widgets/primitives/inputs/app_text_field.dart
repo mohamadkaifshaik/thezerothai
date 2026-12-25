@@ -1,3 +1,7 @@
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -218,11 +222,7 @@ class _AppTextFieldState extends State<AppTextField> {
         suffixIcon: secret
             ? IconButton(
                 tooltip: _obscured ? 'Show password' : 'Hide password',
-                icon: Icon(
-                  _obscured
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
+                icon: DzIcon(_obscured ? DzIcons.eye : DzIcons.eyeOff),
                 onPressed: () => setState(() => _obscured = !_obscured),
               )
             : null,
@@ -254,7 +254,7 @@ class _AppTextFieldState extends State<AppTextField> {
           _Message(
             key: const ValueKey('app-text-field-error'),
             text: widget.errorText!,
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             color: scheme.error,
             live: true,
           )
@@ -262,7 +262,7 @@ class _AppTextFieldState extends State<AppTextField> {
           _Message(
             key: const ValueKey('app-text-field-ok'),
             text: widget.okText!,
-            icon: Icons.check_circle_outline,
+            icon: DzIcons.checkCircle,
             color: colors.selectedIndicator,
             live: true,
           )
@@ -295,7 +295,7 @@ class _Message extends StatelessWidget {
   });
 
   final String text;
-  final IconData icon;
+  final DzIconData icon;
   final Color color;
   final bool live;
 
@@ -314,7 +314,7 @@ class _Message extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: AppIconSize.sm, color: color),
+                child: DzIcon(icon, size: AppIconSize.sm, color: color),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(child: Text(text, style: style)),

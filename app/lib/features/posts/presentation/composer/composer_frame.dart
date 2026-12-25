@@ -82,7 +82,7 @@ class ComposerFrame extends StatelessWidget {
               // On a phone, large text has no room for the word beside the
               // title.
               if (phone && MediaQuery.textScalerOf(context).scale(1) >= 1.5)
-                AppIconButton.dz(
+                AppIconButton(
                   icon: DzIcons.compose,
                   tooltip: 'Drafts',
                   onPressed: onDrafts,

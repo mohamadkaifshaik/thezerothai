@@ -659,7 +659,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   PopupMenuItem(
                                     value: 'report',
                                     child: AppMenuItemRow(
-                                      icon: Icons.flag_outlined,
+                                      icon: DzIcons.flag,
                                       label: 'Report community',
                                     ),
                                   ),

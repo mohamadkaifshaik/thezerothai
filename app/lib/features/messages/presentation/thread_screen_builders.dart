@@ -47,7 +47,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
             ]
           : [
               if (state.status == ThreadStatus.ready && _searchEnabled)
-                AppIconButton.dz(
+                AppIconButton(
                   icon: DzIcons.search,
                   tooltip: 'Search this conversation',
                   onPressed: _openSearch,
@@ -117,7 +117,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
       case ThreadStatus.unavailable:
         return const Center(
           child: AppEmptyView(
-            icon: Icons.chat_bubble_outline,
+            icon: DzIcons.reply,
             title: kThreadUnavailableText,
           ),
         );
@@ -127,7 +127,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
         final error = state.error;
         return Center(
           child: AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: error == null
                 ? "Couldn't load this conversation."
                 : messagingErrorMessage(error),
@@ -260,7 +260,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
         ? const ThreadSkeleton()
         : const Center(
             child: AppEmptyView(
-              icon: Icons.chat_bubble_outline,
+              icon: DzIcons.reply,
               title: 'No messages yet',
               subtitle: 'Messages in this conversation will show here.',
             ),
@@ -786,9 +786,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     final canBlock =
         graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked;
     final canReport =
-        widget.onReport != null &&
-        peer.userId.isNotEmpty &&
-        reportsEnabled;
+        widget.onReport != null && peer.userId.isNotEmpty && reportsEnabled;
     return ThreadRequestActions(
       // No Accept in read-only mode (it needs `messaging`).
       accept: canAccept ? () => unawaited(_accept(cubit)) : null,

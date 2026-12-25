@@ -72,7 +72,7 @@ class AppAccountChip extends StatelessWidget {
         if (profile.handle.isNotEmpty)
           PopupMenuItem(
             value: _AccountAction.profile,
-            child: AppMenuItemRow(icon: Icons.person_outline, label: 'Profile'),
+            child: AppMenuItemRow(icon: DzIcons.person, label: 'Profile'),
           ),
         if (entryAllowed &&
             !context.read<GraphRepository>().followRequestsUnavailable)
@@ -82,14 +82,11 @@ class AppAccountChip extends StatelessWidget {
           ),
         PopupMenuItem(
           value: _AccountAction.settings,
-          child: AppMenuItemRow(
-            icon: Icons.settings_outlined,
-            label: 'Settings',
-          ),
+          child: AppMenuItemRow(icon: DzIcons.gear, label: 'Settings'),
         ),
         PopupMenuItem(
           value: _AccountAction.signOut,
-          child: AppMenuItemRow(icon: Icons.logout, label: 'Sign out'),
+          child: AppMenuItemRow(icon: DzIcons.out, label: 'Sign out'),
         ),
       ],
       child: ConstrainedBox(

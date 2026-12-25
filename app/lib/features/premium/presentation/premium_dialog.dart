@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
@@ -136,11 +138,13 @@ class _Page extends StatelessWidget {
     final lead = Text(
       PremiumDialog.subtitle,
       style: theme.textTheme.bodyLarge?.copyWith(
+        fontSize: 16,
+        height: 24 / 16,
         color: theme.colorScheme.onSurfaceVariant,
       ),
     );
     final close = AppIconButton(
-      icon: Icons.close,
+      icon: DzIcons.close,
       tooltip: 'Close',
       onPressed: () => Navigator.of(context).pop(),
     );
@@ -153,7 +157,10 @@ class _Page extends StatelessWidget {
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Padding(padding: const EdgeInsets.all(4), child: close),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                child: close,
+              ),
             ),
             Expanded(
               child: LayoutBuilder(
@@ -272,7 +279,7 @@ class _Status extends StatelessWidget {
                       quiet ? 'Asking the store…' : view.message,
                       ?view.lastCheck,
                     ].join('\n'),
-                    icon: billing.waiting ? Icons.schedule : null,
+                    icon: billing.waiting ? DzIcons.clock : null,
                     tone:
                         billing.waiting ||
                             billing.state.phase == SubscriptionPhase.unavailable
@@ -467,7 +474,7 @@ class _PlanCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.card),
           border: featured
               ? Border.all(color: colors.accentText, width: 2)
-              : Border.all(color: colors.uiBorder),
+              : Border.all(color: colors.controlBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,8 +527,8 @@ class _PlanCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 10,
                     children: [
-                      Icon(
-                        Icons.check,
+                      DzIcon(
+                        DzIcons.check,
                         size: AppIconSize.md,
                         color: featured ? colors.accentText : muted,
                       ),

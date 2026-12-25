@@ -125,7 +125,7 @@ List<Widget> shellSideBoxes(
         if (desktop) slot(),
       ],
       ShellSidePage.explore => const [
-        WhatsHappeningCard(rows: 5),
+        WhatsHappeningCard(rows: 5, leading: true),
         WhoToFollowCard(title: 'People to follow'),
       ],
       ShellSidePage.trending => [

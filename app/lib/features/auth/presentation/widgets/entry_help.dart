@@ -13,7 +13,7 @@ class AuthHelpButton extends StatelessWidget {
   const AuthHelpButton({super.key});
 
   @override
-  Widget build(BuildContext context) => AppIconButton.dz(
+  Widget build(BuildContext context) => AppIconButton(
     icon: DzIcons.help,
     tooltip: 'Help',
     onPressed: () => showAuthHelp(context),
@@ -33,7 +33,7 @@ void showAuthHelp(BuildContext context) => showAppDialog<void>(
           'Sign in or create an account with your email, or continue with an '
           'available provider. New email accounts need verification before you '
           'can continue.\n\n'
-          "Location is optional. Dzeroth never reads your device's location; "
+          "Location is optional. DZEROTH never reads your device's location; "
           'you can choose an area later in Settings.',
         ),
         SizedBox(height: AppSpacing.md),

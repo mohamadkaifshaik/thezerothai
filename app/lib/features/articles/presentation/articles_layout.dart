@@ -87,7 +87,7 @@ extension _ArticlesLayout on _ArticlesScreenState {
     if (_previewChoiceInHeader(context)) ...[
       SizedBox(width: 260, child: _previewChoice(cardLabel: 'Feed card')),
       AppIconButton(
-        icon: Icons.open_in_full,
+        icon: DzIcons.expand,
         tooltip: 'Focus mode',
         onPressed: () => unawaited(
           _navigate(
@@ -113,12 +113,12 @@ extension _ArticlesLayout on _ArticlesScreenState {
     return [
       if (!phone)
         AppIconButton(
-          icon: Icons.open_in_full,
+          icon: DzIcons.expand,
           tooltip: 'Focus mode',
           onPressed: _openFocus,
         ),
       AppIconButton(
-        icon: Icons.visibility_outlined,
+        icon: DzIcons.eye,
         tooltip: 'Preview',
         onPressed: canPreview
             ? () => unawaited(

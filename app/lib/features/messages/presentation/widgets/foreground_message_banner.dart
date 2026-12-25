@@ -1,3 +1,4 @@
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -206,7 +207,7 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                             button: true,
                             child: IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.close_rounded, size: 18),
+                              icon: const DzIcon(DzIcons.close, size: 18),
                               onPressed: widget.onDismiss,
                             ),
                           ),

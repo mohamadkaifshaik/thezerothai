@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -149,7 +151,7 @@ class _FileMessageViewState extends State<FileMessageView> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.insert_drive_file_outlined, color: color, size: 28),
+        DzIcon(DzIcons.document, color: color, size: 28),
         const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Column(
@@ -194,7 +196,7 @@ class _FileMessageViewState extends State<FileMessageView> {
                   )
                 : AppIconButton(
                     key: FileMessageView.saveKey,
-                    icon: Icons.download_outlined,
+                    icon: DzIcons.download,
                     tooltip: FileCopy.save,
                     color: color,
                     onPressed: maybeFileSaver(context) == null ? null : _save,

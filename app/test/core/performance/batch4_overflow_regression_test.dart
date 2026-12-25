@@ -69,12 +69,12 @@ void main() {
                   title: 'Settings',
                   actions: [
                     AppIconButton(
-                      icon: Icons.search,
+                      icon: DzIcons.search,
                       tooltip: 'Search',
                       onPressed: () {},
                     ),
                     AppIconButton(
-                      icon: Icons.more_horiz,
+                      icon: DzIcons.more,
                       tooltip: 'More',
                       onPressed: () {},
                     ),

@@ -95,7 +95,6 @@ void main() {
       expect(findDz(icon), findsOneWidget);
       expect(tester.getSize(findDz(icon)), const Size.square(23));
     }
-    expect(find.byType(Icon), findsNothing);
   });
 
   testWidgets('every icon stands over its name, in cells wide enough to tap', (

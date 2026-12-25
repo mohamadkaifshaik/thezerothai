@@ -147,8 +147,7 @@ class _ListsScreenState extends State<ListsScreen> {
                         child: AppPillButton(
                           label: 'New list',
                           // Large text needs the room.
-                          dzIcon:
-                              MediaQuery.textScalerOf(context).scale(1) > 1.3
+                          icon: MediaQuery.textScalerOf(context).scale(1) > 1.3
                               ? null
                               : DzIcons.plus,
                           compact: true,
@@ -179,7 +178,7 @@ class _ListsScreenState extends State<ListsScreen> {
           child: SingleChildScrollView(
             child: error is FeatureDisabledException
                 ? const AppEmptyView(
-                    icon: Icons.list_alt_outlined,
+                    icon: DzIcons.list,
                     title: "Lists aren't available right now",
                     subtitle: 'Please try again in a little while.',
                   )
@@ -225,7 +224,7 @@ class _ListsScreenState extends State<ListsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: AppEmptyView(
-                        icon: Icons.list_alt_outlined,
+                        icon: DzIcons.list,
                         title: 'No lists yet',
                         subtitle:
                             'Put people together in a list and read their '
@@ -268,7 +267,7 @@ class _ListsScreenState extends State<ListsScreen> {
             value: () =>
                 unawaited(context.push(AppRouter.listMembersPath(list.listId))),
             child: const AppMenuItemRow(
-              icon: Icons.people_outline,
+              icon: DzIcons.people,
               label: 'People on this list',
             ),
           ),
@@ -276,14 +275,14 @@ class _ListsScreenState extends State<ListsScreen> {
             PopupMenuItem(
               value: () => unawaited(_togglePin(list)),
               child: AppMenuItemRow(
-                icon: Icons.push_pin_outlined,
+                icon: DzIcons.pin,
                 label: pinned ? 'Unpin from Home' : 'Pin to Home',
               ),
             ),
           PopupMenuItem(
             value: () => unawaited(_openEditor(list)),
             child: const AppMenuItemRow(
-              icon: Icons.edit_outlined,
+              icon: DzIcons.compose,
               label: 'Edit list',
             ),
           ),

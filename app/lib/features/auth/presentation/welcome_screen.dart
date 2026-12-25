@@ -70,7 +70,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
       AppPillButton(
         label: 'Continue with email',
-        dzIcon: DzIcons.mail,
+        icon: DzIcons.mail,
         variant: onDark ? AppButtonVariant.outline : AppButtonVariant.primary,
         size: AppButtonSize.large,
         onDark: onDark,

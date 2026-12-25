@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -47,6 +48,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
+
 import '../../../support/fixtures/bookmarks_fixtures.dart';
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/helpers/dz_finders.dart';
@@ -236,12 +238,11 @@ void main() {
     }
   }
 
-  Finder rows() =>
-      find.byType(PostCard);
+  Finder rows() => find.byType(PostCard);
   Finder tabBar() => find.byType(AppFilterPillRow);
   Finder tab(String label) =>
       find.descendant(of: tabBar(), matching: find.text(label));
-  Finder likedHearts() => byActionIcon(Icons.favorite);
+  Finder likedHearts() => findDz(DzIcons.like, filled: true);
 
   Future<void> select(WidgetTester tester, String label) async {
     await tester.ensureVisible(tab(label));
@@ -259,9 +260,7 @@ void main() {
   }
 
   group('flag off', () {
-    testWidgets('no Likes chip: titled Saved, no Likes call', (
-      tester,
-    ) async {
+    testWidgets('no Likes chip: titled Saved, no Likes call', (tester) async {
       bookmarks.pages[''] = () => bookmarksPage([2, 1]);
       await open(tester, flags: _flagOff);
 
@@ -356,7 +355,7 @@ void main() {
       await open(tester, size: const Size(800, 844));
       await selectLikes(tester);
 
-      await tester.tap(byActionIcon(Icons.bookmark));
+      await tester.tap(findDz(DzIcons.save, filled: true));
       await tester.pumpAndSettle();
 
       expect(bookmarks.toggles.single, isA<eng.RemoveBookmarkRequest>());
@@ -370,34 +369,35 @@ void main() {
       expect(find.text('Undo'), findsNothing);
     });
 
-    testWidgets('?tab=likes lands on Likes, and the saved posts are not asked for', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      server.pages[''] = () => likesPage([5, 4]);
-      await open(tester, location: '/bookmarks?tab=likes');
+    testWidgets(
+      '?tab=likes lands on Likes, and the saved posts are not asked for',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        server.pages[''] = () => likesPage([5, 4]);
+        await open(tester, location: '/bookmarks?tab=likes');
 
-      expect(rows(), findsNWidgets(2));
-      expect(find.text('Liked post number 4'), findsOneWidget);
-      expect(bookmarks.listTokens, isEmpty);
-      expect(
-        tester.getSemantics(tab('Likes')),
-        isSemantics(
-          label: 'Likes',
-          isButton: true,
-          isSelected: true,
-          hasSelectedState: true,
-          hasTapAction: true,
-        ),
-      );
+        expect(rows(), findsNWidgets(2));
+        expect(find.text('Liked post number 4'), findsOneWidget);
+        expect(bookmarks.listTokens, isEmpty);
+        expect(
+          tester.getSemantics(tab('Likes')),
+          isSemantics(
+            label: 'Likes',
+            isButton: true,
+            isSelected: true,
+            hasSelectedState: true,
+            hasTapAction: true,
+          ),
+        );
 
-      // Bookmarks loads when it is first selected.
-      bookmarks.pages[''] = () => bookmarksPage([2, 1]);
-      await select(tester, 'All');
-      expect(bookmarks.listTokens, ['']);
-      expect(find.text('post 2'), findsOneWidget);
-      handle.dispose();
-    });
+        // Bookmarks loads when it is first selected.
+        bookmarks.pages[''] = () => bookmarksPage([2, 1]);
+        await select(tester, 'All');
+        expect(bookmarks.listTokens, ['']);
+        expect(find.text('post 2'), findsOneWidget);
+        handle.dispose();
+      },
+    );
 
     testWidgets('any other ?tab= value is All', (tester) async {
       bookmarks.pages[''] = () => bookmarksPage([2]);
@@ -442,7 +442,7 @@ void main() {
 
       expect(rows(), findsNWidgets(2));
       expect(likedHearts(), findsNothing);
-      expect(byActionIcon(Icons.favorite_border), findsNothing);
+      expect(findDz(DzIcons.like, filled: false), findsNothing);
     });
   });
 
@@ -852,11 +852,7 @@ void main() {
         expect(tab('All'), findsOneWidget);
         expect(tab('Likes'), findsOneWidget);
         expect(find.text('Saved'), findsWidgets);
-        final header = tester
-            .getSize(
-              find.byType(AppBackHeader),
-            )
-            .width;
+        final header = tester.getSize(find.byType(AppBackHeader)).width;
         expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
         // A target of at least 48dp: the tab row is the 53dp header row.
         expect(tester.getSize(tab('Likes')).height, greaterThan(0));
@@ -1028,10 +1024,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(tab('Likes'), findsNothing);
-        expect(
-          find.text('Saved'),
-          findsWidgets,
-        );
+        expect(find.text('Saved'), findsWidgets);
         expect(rows(), findsWidgets);
         expect(server.listCalls, 0);
       },
@@ -1064,7 +1057,9 @@ void main() {
       await tester.tap(find.byTooltip('Remove from history').first);
       await tester.pumpAndSettle();
       expect(find.byType(PostCard), findsOneWidget);
-      expect(await history.recentPostIds('me'), hasLength(1));
+      expect([
+        for (final row in await history.recentOpens('me')) row.postId,
+      ], hasLength(1));
     });
 
     testWidgets('phone header clears only device history after confirmation', (
@@ -1088,7 +1083,9 @@ void main() {
       await clearHistory(tester);
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
-      expect(await history.recentPostIds('me'), isEmpty);
+      expect([
+        for (final row in await history.recentOpens('me')) row.postId,
+      ], isEmpty);
       expect(find.text(kOpenedPostsEmptyTitle), findsOneWidget);
       await select(tester, 'All');
       expect(find.text('post 2'), findsOneWidget);
@@ -1102,9 +1099,8 @@ void main() {
       ) async {
         final view = postView(1, text: 'Recently opened');
         await history.recordOpen(uid: 'me', postId: view.post.postId);
-        when(
-          () => posts.getPost(view.post.postId),
-        ).thenAnswer((_) async => view);
+        when(() => posts.getPost(view.post.postId))
+            .thenAnswer((_) async => view);
         bookmarks.pages[''] = () => bookmarksPage([2]);
         await open(tester, flags: allTabs, size: Size(width, 900));
 
@@ -1119,7 +1115,9 @@ void main() {
         await clearHistory(tester);
         await tester.tap(find.text('Clear'));
         await tester.pumpAndSettle();
-        expect(await history.recentPostIds('me'), isEmpty);
+        expect([
+          for (final row in await history.recentOpens('me')) row.postId,
+        ], isEmpty);
         expect(tester.takeException(), isNull);
       });
     }
@@ -1130,9 +1128,7 @@ void main() {
       expect(find.text(kOpenedPostsEmptyTitle), findsNothing);
     });
 
-    testWidgets('history only: a History chip, no Likes', (
-      tester,
-    ) async {
+    testWidgets('history only: a History chip, no Likes', (tester) async {
       await open(tester, flags: historyFlags);
       expect(find.text('History'), findsOneWidget);
       expect(find.text('Likes'), findsNothing);

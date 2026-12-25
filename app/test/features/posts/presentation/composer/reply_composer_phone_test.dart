@@ -186,7 +186,7 @@ void main() {
   // An article post carries its cover in `media` and its title as the text
   // (or a caption): the page shows the article card, as the feed does.
   group('an article post', () {
-    const title = 'Dzeroth want to become Google of social media';
+    const title = 'DZEROTH want to become Google of social media';
     void stubArticle({String text = 'what suroj'}) {
       final view = postView(1, text: text);
       view.post.media.add(

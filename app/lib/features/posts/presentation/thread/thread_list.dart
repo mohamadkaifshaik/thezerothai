@@ -355,7 +355,7 @@ class _ThreadListState extends State<_ThreadList> {
                           ),
                           child: AppPillButton(
                             label: 'Add to thread',
-                            icon: Icons.add,
+                            icon: DzIcons.plus,
                             variant: AppButtonVariant.outline,
                             onPressed: () => unawaited(replyTo(last)),
                           ),

@@ -184,7 +184,7 @@ void main() {
   Future<(String, bool)?> gifRow(WidgetTester tester) async {
     await openMediaMenu(tester);
     final rows = find.byWidgetPredicate(
-      (w) => w is AppMenuItemRow && identical(w.dzIcon, DzIcons.gif),
+      (w) => w is AppMenuItemRow && identical(w.icon, DzIcons.gif),
     );
     (String, bool)? said;
     if (rows.evaluate().isNotEmpty) {

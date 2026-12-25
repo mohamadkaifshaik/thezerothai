@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:dzeroth/features/timeline/presentation/widgets/new_posts_pill.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -35,6 +36,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_push_messaging.dart';
 import '../../../support/fakes/fake_push_opt_in_store.dart';
 import '../../../support/helpers/geometry.dart';
@@ -189,7 +191,7 @@ void main() {
 
     expect(find.text('Posts'), findsOneWidget);
     expect(find.text('Your timeline is coming soon.'), findsOneWidget);
-    expect(find.byIcon(Icons.dynamic_feed_outlined), findsOneWidget);
+    expect(findDz(DzIcons.document), findsOneWidget);
     verifyNever(() => timeline.cached(feed));
     verifyNever(() => timeline.refresh(feed));
   });

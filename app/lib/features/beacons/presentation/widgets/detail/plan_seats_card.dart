@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/display/app_facepile.dart'
@@ -111,8 +113,8 @@ class PlanSeatsCard extends StatelessWidget {
                 ),
               ),
               if (onTap != null)
-                Icon(
-                  Icons.chevron_right,
+                DzIcon(
+                  DzIcons.chevronRight,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
             ],

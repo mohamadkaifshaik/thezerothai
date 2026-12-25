@@ -18,20 +18,9 @@ Finder findDz(DzIconData data, {bool? filled}) => find.byWidgetPredicate(
       'DzIcon(${_nameOf(data)}${filled == null ? '' : ', filled: $filled'})',
 );
 
-/// `find.byIcon` for tests written against the Material action glyphs: the
-/// five post-action Material icons map to their [DzIcons] twin (the outline
-/// and filled Material pairs to the unfilled and filled state), any other icon
-/// is found as `find.byIcon` finds it.
-Finder byActionIcon(IconData icon) {
-  if (icon == Icons.chat_bubble_outline) return findDz(DzIcons.reply);
-  if (icon == Icons.repeat) return findDz(DzIcons.repost);
-  if (icon == Icons.favorite_border) return findDz(DzIcons.like, filled: false);
-  if (icon == Icons.favorite) return findDz(DzIcons.like, filled: true);
-  if (icon == Icons.ios_share) return findDz(DzIcons.share);
-  if (icon == Icons.bookmark_border) return findDz(DzIcons.save, filled: false);
-  if (icon == Icons.bookmark) return findDz(DzIcons.save, filled: true);
-  return find.byIcon(icon);
-}
+/// `find.widgetWithIcon` for a Dz glyph.
+Finder findWithDz(Type type, DzIconData data) =>
+    find.ancestor(of: findDz(data), matching: find.byType(type));
 
 /// A destination of the phone bar or a rail by its glyph; [selected] narrows
 /// it to the chosen one or the others.

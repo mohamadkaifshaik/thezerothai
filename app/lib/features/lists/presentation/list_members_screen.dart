@@ -229,14 +229,14 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                       if (isOwner && ready)
                         // Large text leaves the title no room beside a pill.
                         MediaQuery.textScalerOf(context).scale(1) > 1.3
-                            ? AppIconButton.dz(
+                            ? AppIconButton(
                                 icon: DzIcons.personAdd,
                                 tooltip: 'Add people',
                                 onPressed: () => unawaited(_addPeople()),
                               )
                             : AppPillButton(
                                 label: 'Add people',
-                                dzIcon: DzIcons.personAdd,
+                                icon: DzIcons.personAdd,
                                 compact: true,
                                 onPressed: () => unawaited(_addPeople()),
                               ),
@@ -294,7 +294,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
       child: error is NotFoundException
           ? const ListUnavailableView()
           : const AppEmptyView(
-              icon: Icons.list_alt_outlined,
+              icon: DzIcons.list,
               title: "Lists aren't available right now",
               subtitle: 'Please try again in a little while.',
             ),
@@ -328,7 +328,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                 PopupMenuItem(
                   value: () => unawaited(_remove(item)),
                   child: const AppMenuItemRow(
-                    icon: Icons.person_remove_outlined,
+                    icon: DzIcons.personRemove,
                     label: 'Remove from this list',
                     destructive: true,
                   ),

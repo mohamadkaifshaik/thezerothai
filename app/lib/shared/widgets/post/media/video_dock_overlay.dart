@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'video_dock.dart';
 import 'video_picture.dart';
@@ -335,7 +337,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
           tooltip: 'Expand video',
           style: style,
           onPressed: widget.onExpand,
-          icon: const Icon(Icons.open_in_full),
+          icon: const DzIcon(DzIcons.expand),
         ),
       ),
       PositionedDirectional(
@@ -345,7 +347,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
           tooltip: 'Close mini player',
           style: style,
           onPressed: widget.onClose,
-          icon: const Icon(Icons.close),
+          icon: const DzIcon(DzIcons.close),
         ),
       ),
       Center(
@@ -363,7 +365,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
               style: style,
               iconSize: 36,
               onPressed: _playPause,
-              icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
+              icon: DzIcon(value.isPlaying ? DzIcons.pause : DzIcons.play),
             ),
             IconButton(
               tooltip: 'Forward 10 seconds',
@@ -383,7 +385,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
           tooltip: value.volume > 0 ? 'Mute video' : 'Unmute video',
           style: style,
           onPressed: _toggleSound,
-          icon: Icon(value.volume > 0 ? Icons.volume_up : Icons.volume_off),
+          icon: DzIcon(value.volume > 0 ? DzIcons.sound : DzIcons.mute),
         ),
       ),
       // The resize corner, on the side away from the screen's edge.

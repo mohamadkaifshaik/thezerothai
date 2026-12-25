@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -135,13 +137,13 @@ class CommunityMemberActionsMenu extends StatelessWidget {
     CommunityMemberAction.makeOwner => 'Make owner',
   };
 
-  static IconData _icon(CommunityMemberAction a) => switch (a) {
-    CommunityMemberAction.ban => Icons.block,
-    CommunityMemberAction.unban => Icons.lock_open_outlined,
-    CommunityMemberAction.makeModerator => Icons.shield_outlined,
-    CommunityMemberAction.removeModerator => Icons.remove_moderator_outlined,
-    CommunityMemberAction.remove => Icons.person_remove_outlined,
-    CommunityMemberAction.makeOwner => Icons.swap_horiz,
+  static DzIconData _icon(CommunityMemberAction a) => switch (a) {
+    CommunityMemberAction.ban => DzIcons.ban,
+    CommunityMemberAction.unban => DzIcons.unlock,
+    CommunityMemberAction.makeModerator => DzIcons.shield,
+    CommunityMemberAction.removeModerator => DzIcons.shield,
+    CommunityMemberAction.remove => DzIcons.personRemove,
+    CommunityMemberAction.makeOwner => DzIcons.repost,
   };
 
   @override

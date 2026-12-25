@@ -388,8 +388,8 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.byIcon(Icons.settings_outlined), findsNothing);
-      expect(find.byIcon(Icons.settings), findsNothing);
+      expect(findDz(DzIcons.gear), findsNothing);
+      expect(findDz(DzIcons.gear), findsNothing);
     });
 
     testWidgets('Notifications is absent with its flag off', (tester) async {

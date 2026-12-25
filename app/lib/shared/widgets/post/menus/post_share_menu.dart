@@ -3,6 +3,7 @@ import 'dart:async' show Completer;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/share/native_share.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../primitives/feedback/app_snack.dart';
@@ -170,25 +171,25 @@ Future<PostShareChoice?> _showSheet(
           ),
           if (canPost)
             SheetOptionRow(
-              icon: Icons.edit_outlined,
+              icon: DzIcons.compose,
               label: kPostAboutPlanLabel,
               onTap: () => Navigator.of(context).pop(PostShareChoice.postAbout),
             ),
           if (canSend)
             SheetOptionRow(
-              icon: Icons.mail_outline,
+              icon: DzIcons.mail,
               label: kSendInMessageLabel,
               onTap: () =>
                   Navigator.of(context).pop(PostShareChoice.sendInMessage),
             ),
           SheetOptionRow(
-            icon: Icons.link,
+            icon: DzIcons.link,
             label: 'Copy link',
             onTap: () => Navigator.of(context).pop(PostShareChoice.copyLink),
           ),
           if (canShareVia)
             SheetOptionRow(
-              icon: Icons.ios_share,
+              icon: DzIcons.share,
               label: 'Share via...',
               onTap: () {
                 onShareViaAnimation?.call(ModalRoute.of(context)?.animation);
@@ -220,26 +221,23 @@ Future<PostShareChoice?> _showAnchoredMenu(
         const PopupMenuItem(
           value: PostShareChoice.postAbout,
           child: AppMenuItemRow(
-            icon: Icons.edit_outlined,
+            icon: DzIcons.compose,
             label: kPostAboutPlanLabel,
           ),
         ),
       if (canSend)
         const PopupMenuItem(
           value: PostShareChoice.sendInMessage,
-          child: AppMenuItemRow(
-            icon: Icons.mail_outline,
-            label: kSendInMessageLabel,
-          ),
+          child: AppMenuItemRow(icon: DzIcons.mail, label: kSendInMessageLabel),
         ),
       const PopupMenuItem(
         value: PostShareChoice.copyLink,
-        child: AppMenuItemRow(icon: Icons.link, label: 'Copy link'),
+        child: AppMenuItemRow(icon: DzIcons.link, label: 'Copy link'),
       ),
       if (canShareVia)
         const PopupMenuItem(
           value: PostShareChoice.shareVia,
-          child: AppMenuItemRow(icon: Icons.ios_share, label: 'Share via...'),
+          child: AppMenuItemRow(icon: DzIcons.share, label: 'Share via...'),
         ),
     ],
   );

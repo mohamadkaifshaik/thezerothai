@@ -575,7 +575,7 @@ void main() {
       await _tapText(tester, inSettingsPage(find.text('Privacy Policy')));
       expect(rig.launcher.launched, hasLength(3));
       expect(rig.uri.toString(), '/settings?c=about');
-      expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(3));
+      expect(inSettingsPage(findDz(DzIcons.open)), findsNWidgets(3));
     });
 
     for (final width in [390.0, 700.0, 1024.0, 1440.0]) {

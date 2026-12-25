@@ -167,7 +167,7 @@ class _PhotoStepView extends StatelessWidget {
                   if (camera)
                     AppPillButton(
                       label: 'Take a photo',
-                      dzIcon: DzIcons.camera,
+                      icon: DzIcons.camera,
                       variant: AppButtonVariant.outline,
                       onPressed: busy
                           ? null
@@ -179,7 +179,7 @@ class _PhotoStepView extends StatelessWidget {
                         : chosen
                         ? 'Choose another photo'
                         : 'Choose a photo',
-                    dzIcon: DzIcons.image,
+                    icon: DzIcons.image,
                     variant: AppButtonVariant.outline,
                     onPressed: busy ? null : pick,
                   ),

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
@@ -56,7 +59,9 @@ class EditorTopBar extends StatelessWidget {
     return ColoredBox(
       color: EditorColors.background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded
+            ? const EdgeInsets.symmetric(horizontal: 20, vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         // The title stays centred on the bar whatever sits either side.
         child: SizedBox(
           height: AppSpacing.minTapTarget,
@@ -97,7 +102,7 @@ class EditorTopBar extends StatelessWidget {
                       if (saveAction != null)
                         EditorPill(
                           label: 'Save to gallery',
-                          icon: Icons.download_outlined,
+                          icon: DzIcons.download,
                           onPressed: saveEnabled ? saveAction : null,
                         ),
                       EditorPill(
@@ -129,7 +134,7 @@ class EditorPill extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final DzIconData? icon;
   final bool primary;
   final bool light;
   final bool stretch;
@@ -162,7 +167,7 @@ class EditorRoundButton extends StatelessWidget {
     this.selected = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool selected;
@@ -182,11 +187,14 @@ class EditorRoundButton extends StatelessWidget {
           dimension: AppSpacing.minTapTarget,
           child: Material(
             color: selected ? EditorColors.onButton : EditorColors.button,
-            shape: const CircleBorder(),
+            shape: const CircleBorder(
+              // Drawn 44 wide in its 48.
+              side: BorderSide(color: EditorColors.background, width: 2),
+            ),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onPressed,
-              child: Icon(
+              child: DzIcon(
                 icon,
                 color: selected
                     ? EditorColors.background
@@ -212,7 +220,7 @@ class EditorToolButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final VoidCallback? onPressed;
 
@@ -239,12 +247,12 @@ class EditorToolButton extends StatelessWidget {
                   color: EditorColors.button,
                   borderRadius: BorderRadius.circular(AppRadius.field),
                 ),
-                child: Icon(
+                child: DzIcon(
                   icon,
                   color: EditorColors.onButton.withValues(alpha: alpha),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -253,6 +261,8 @@ class EditorToolButton extends StatelessWidget {
                   style: TextStyle(
                     color: EditorColors.label.withValues(alpha: alpha),
                     fontSize: AppFontSize.small,
+                    height: 16 / 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -285,7 +295,7 @@ class TrashTarget extends StatelessWidget {
           color: active ? EditorColors.danger : EditorColors.button,
           border: Border.all(color: EditorColors.onButton, width: 2),
         ),
-        child: const Icon(Icons.delete_outline, color: EditorColors.onButton),
+        child: const DzIcon(DzIcons.trash, color: EditorColors.onButton),
       ),
     );
   }

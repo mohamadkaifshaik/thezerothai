@@ -178,8 +178,8 @@ class _AudienceRow extends StatelessWidget {
     return Row(
       key: const ValueKey('publish-audience'),
       children: [
-        Icon(
-          Icons.public,
+        DzIcon(
+          DzIcons.globe,
           size: AppIconSize.sm,
           color: theme.colorScheme.onSurfaceVariant,
         ),

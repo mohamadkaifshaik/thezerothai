@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// What an [AppNote] is about.
@@ -38,7 +41,7 @@ class AppNote extends StatelessWidget {
   final AppNoteTone tone;
 
   /// In place of the picture of its [tone].
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// A small button at the end that does something about it.
   final Widget? action;
@@ -47,9 +50,7 @@ class AppNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (fill, ink) = tone.colors(context);
-    final icon = tone == AppNoteTone.info
-        ? Icons.info_outline
-        : Icons.warning_amber;
+    final icon = tone == AppNoteTone.info ? DzIcons.info : DzIcons.warning;
     // At large text the words need the whole width.
     final below = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     return DecoratedBox(
@@ -72,7 +73,7 @@ class AppNote extends StatelessWidget {
                   : CrossAxisAlignment.center,
               spacing: AppSpacing.smd,
               children: [
-                Icon(this.icon ?? icon, size: AppIconSize.md, color: ink),
+                DzIcon(this.icon ?? icon, size: AppIconSize.md, color: ink),
                 Expanded(
                   child: Text(
                     text,

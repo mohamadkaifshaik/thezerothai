@@ -79,7 +79,7 @@ Widget _header({
     else
       AppIconButton(
         tooltip: 'More',
-        icon: Icons.more_vert,
+        icon: DzIcons.moreVertical,
         onPressed: () => _actionTaps++,
       ),
   ],

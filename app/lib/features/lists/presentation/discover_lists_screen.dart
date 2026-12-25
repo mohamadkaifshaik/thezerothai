@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -163,7 +164,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
           child: SingleChildScrollView(
             child: error is FeatureDisabledException
                 ? const AppEmptyView(
-                    icon: Icons.explore_outlined,
+                    icon: DzIcons.search,
                     title: "Discover isn't available right now",
                     subtitle: 'Please try again in a little while.',
                   )
@@ -181,7 +182,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
           return Center(
             child: SingleChildScrollView(
               child: AppEmptyView(
-                icon: Icons.explore_outlined,
+                icon: DzIcons.search,
                 title: all
                     ? 'No lists to discover yet'
                     : 'No lists about ${listTopicLabel(_topic)} yet',

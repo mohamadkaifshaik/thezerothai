@@ -208,7 +208,7 @@ class _PlanFormState extends State<PlanForm> {
                 controller: widget.venue,
                 enabled: widget.enabled,
                 textInputAction: TextInputAction.done,
-                prefixIcon: Icons.place_outlined,
+                prefixIcon: DzIcons.mapPin,
                 hint: 'A public, named place',
                 // The count comes when it starts to matter.
                 limit:
@@ -319,10 +319,7 @@ class _PlanFormState extends State<PlanForm> {
                 for (final idea in ideas)
                   PopupMenuItem(
                     value: idea,
-                    child: AppMenuItemRow.dz(
-                      icon: DzIcons.compose,
-                      label: idea,
-                    ),
+                    child: AppMenuItemRow(icon: DzIcons.compose, label: idea),
                   ),
               ],
             ),
@@ -337,9 +334,7 @@ class _PlanFormState extends State<PlanForm> {
         label: _more ? 'Fewer options' : 'More options',
         variant: AppButtonVariant.text,
         compact: true,
-        trailingIcon: _more
-            ? Icons.keyboard_arrow_up
-            : Icons.keyboard_arrow_down,
+        trailingIcon: _more ? DzIcons.chevronUp : DzIcons.chevronDown,
         onPressed: () => setState(() => _more = !_more),
       ),
     ),
@@ -360,7 +355,7 @@ class _PlanFormState extends State<PlanForm> {
 
   Widget _length(PlanFormWhen when, {required bool row}) => AppChoiceField<int>(
     label: 'Length',
-    icon: Icons.timelapse_outlined,
+    icon: DzIcons.clock,
     values: when.lengths,
     selected: when.minutes,
     text: planLengthText,
@@ -386,7 +381,7 @@ class _PlanFormState extends State<PlanForm> {
         for (final q in when.quickChoices)
           PopupMenuItem(
             value: () => when.onQuick?.call(q),
-            child: AppMenuItemRow.dz(
+            child: AppMenuItemRow(
               icon: DzIcons.clock,
               label: q.label,
               selected: q == when.quick,
@@ -394,7 +389,7 @@ class _PlanFormState extends State<PlanForm> {
           ),
         PopupMenuItem(
           value: when.onPickDate,
-          child: const AppMenuItemRow.dz(
+          child: const AppMenuItemRow(
             icon: DzIcons.calendar,
             label: 'Pick a date',
           ),
@@ -413,7 +408,7 @@ class _PlanFormState extends State<PlanForm> {
           label: 'Day',
           value: formatScheduledDate(when.start),
           tooltip: 'Pick a date',
-          icon: Icons.calendar_today_outlined,
+          icon: DzIcons.calendar,
           onTap: enabled ? () => unawaited(_pickDay(anchor, when)) : null,
         ),
       ),
@@ -421,7 +416,7 @@ class _PlanFormState extends State<PlanForm> {
         label: 'Time',
         value: formatScheduledClock(when.start),
         tooltip: 'Pick a time',
-        icon: Icons.schedule_outlined,
+        icon: DzIcons.clock,
         onTap: enabled ? when.onPickTime : null,
       ),
       if (!phone) _length(when, row: false),
@@ -518,7 +513,7 @@ class PlanSpotsCard extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     Widget step(DzIconData icon, String tooltip, int next, bool allowed) =>
-        AppIconButton.dz(
+        AppIconButton(
           icon: icon,
           outlined: true,
           tooltip: tooltip,

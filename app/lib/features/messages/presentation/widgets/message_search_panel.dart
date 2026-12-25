@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
@@ -274,7 +275,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
       child: Row(
         children: [
           AppIconButton(
-            icon: Icons.arrow_back,
+            icon: DzIcons.left,
             tooltip: 'Close search',
             onPressed: widget.onClose,
           ),
@@ -318,7 +319,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
         children: [
           note,
           AppEmptyView(
-            icon: Icons.search,
+            icon: DzIcons.search,
             title: 'Search your messages',
             subtitle: saved
                 ? kSearchSavedIdleSubtitle
@@ -338,7 +339,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
         if (index == body + 1) return _footer(context, state, gutter);
         if (empty) {
           return AppEmptyView(
-            icon: Icons.search_off,
+            icon: DzIcons.search,
             title: 'No messages found',
             subtitle: saved
                 ? kSearchSavedEmptySubtitle

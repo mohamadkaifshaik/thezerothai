@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _Posts extends Mock implements PostsRepository {}
@@ -147,7 +149,7 @@ void main() {
     final video = tester.widget<PostVideo>(find.byType(PostVideo));
     expect(video.url, parent.post.media.single.url);
     expect(video.startOnOpen, isTrue);
-    expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+    expect(findDz(DzIcons.image), findsNothing);
   });
 
   testWidgets(
@@ -183,9 +185,7 @@ void main() {
       expect(find.text('Second clip'), findsOneWidget);
       expect(
         tester
-            .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.keyboard_arrow_down),
-            )
+            .widget<IconButton>(findWithDz(IconButton, DzIcons.chevronDown))
             .onPressed,
         isNull,
       );

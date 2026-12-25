@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -200,7 +201,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
       case BeaconsLoad.error:
         return _scrollable(
           AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: beaconsErrorMessage(state.error!),
             action: AppPillButton(
               label: 'Retry',
@@ -303,14 +304,14 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   Widget _empty(MyBeaconsState state) {
     if (state.window == _past) {
       return const AppEmptyView(
-        icon: Icons.event_outlined,
+        icon: DzIcons.plans,
         title: 'No past plans',
         subtitle: 'Plans stay here for 30 days.',
       );
     }
     final hosting = state.role == _hosting;
     return AppEmptyView(
-      icon: Icons.event_outlined,
+      icon: DzIcons.plans,
       title: hosting ? 'You’re not organising a plan' : 'Nothing planned yet',
       subtitle: hosting
           ? 'Make one and invite people along.'

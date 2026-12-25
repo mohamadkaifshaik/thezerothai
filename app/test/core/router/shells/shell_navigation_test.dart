@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
@@ -53,8 +55,8 @@ void main() {
       expect(kShellEntries.map((e) => e.kind), ShellKind.values);
       expect(kShellEntries.map((e) => e.label), _labels);
       expect(kShellEntries.map((e) => e.icon), [
-        Icons.insights_outlined,
-        Icons.workspace_premium_outlined,
+        DzIcons.studio,
+        DzIcons.trophy,
       ]);
       expect(kShellEntries.map((e) => e.path), [
         AppRouter.creatorStudioPath,
@@ -284,7 +286,7 @@ void main() {
 
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(moreItem(), findsNothing);
-      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      expect(findDz(DzIcons.more), findsNothing);
     });
 
     shellsTest('announces as "More, menu"', (tester) async {

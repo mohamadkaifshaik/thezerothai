@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 
@@ -95,8 +97,8 @@ class InsightsMetricTile extends StatelessWidget {
                 spacing: 4,
                 children: [
                   if (change.up case final up?)
-                    Icon(
-                      up ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    DzIcon(
+                      up ? DzIcons.chevronUp : DzIcons.chevronDown,
                       size: 14,
                       color: ink,
                     ),

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -107,7 +108,7 @@ class _HiddenTabState extends State<HiddenTab> {
           loadingLabel: 'Loading hidden posts',
           error: state.status == HiddenPostsStatus.error ? state.error : null,
           empty: const AppEmptyView(
-            icon: Icons.visibility_outlined,
+            icon: DzIcons.eye,
             title: 'No hidden posts',
             subtitle:
                 'Posts and replies a moderator hides show up here, so they '
@@ -158,7 +159,7 @@ class _HiddenTabState extends State<HiddenTab> {
                   label: 'Restore',
                   semanticsLabel:
                       'Restore ${hidden.isReply ? 'reply' : 'post'}',
-                  icon: Icons.undo,
+                  icon: DzIcons.undo,
                   compact: true,
                   variant: AppButtonVariant.outline,
                   onPressed: busy ? null : () => _restore(id),

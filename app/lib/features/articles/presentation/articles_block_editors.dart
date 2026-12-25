@@ -56,9 +56,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                               decodeWidth: px,
                             );
                           }
-                          return const Center(
-                            child: Icon(Icons.image_outlined),
-                          );
+                          return const Center(child: DzIcon(DzIcons.image));
                         },
                       ),
                     ),
@@ -130,7 +128,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
   Widget _blockEditor(int index, {int number = 0}) {
     final block = _blocks[index];
     final removeButton = AppIconButton(
-      icon: Icons.close,
+      icon: DzIcons.close,
       tooltip: block.kind == ArticleBlockKind.image
           ? 'Remove image'
           : 'Remove block',
@@ -261,7 +259,7 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
                 child: Image.memory(
                   pending.job.image.thumbBytes,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+                  errorBuilder: (_, _, _) => const DzIcon(DzIcons.image),
                 ),
               ),
             ),

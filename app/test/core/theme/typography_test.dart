@@ -6,7 +6,7 @@ import '../../support/helpers/app_fonts.dart';
 import '../../support/helpers/contrast.dart';
 import '../../support/rigs/theme_harness.dart';
 
-const _sample = 'Dzeroth weight axis ₹235 · Hamburgefonstiv';
+const _sample = 'DZEROTH weight axis ₹235 · Hamburgefonstiv';
 
 double _width(TextStyle style) {
   final painter = TextPainter(
@@ -212,10 +212,7 @@ void main() {
         final focal = AppTextStyles.dzBodyDetail(theme);
         expect(focal.fontFamily, AppFonts.body);
         expect(focal.fontSize, 19);
-        expect(
-          focal.fontSize! * focal.height!,
-          closeTo(27, 1e-9),
-        );
+        expect(focal.fontSize! * focal.height!, closeTo(27, 1e-9));
         // The eyebrow's colour stays AA on the page.
         expect(
           contrast(eyebrow.color!, theme.colorScheme.surface),

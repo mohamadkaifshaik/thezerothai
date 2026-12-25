@@ -244,8 +244,8 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           padding: const EdgeInsets.all(14),
           child: DzIcon(DzIcons.check, size: 20, color: accent),
         ),
-        HandleCheckStatus.unavailable when refused => Icon(
-          Icons.error_outline,
+        HandleCheckStatus.unavailable when refused => DzIcon(
+          DzIcons.warning,
           color: colors.error,
         ),
         _ => null,

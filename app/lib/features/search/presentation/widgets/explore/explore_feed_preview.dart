@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
@@ -574,8 +575,8 @@ class _PreviewMediaState extends State<_PreviewMedia> {
                 ? ColoredBox(color: colors.surfaceContainerHigh)
                 : ColoredBox(
                     color: colors.surfaceContainerHigh,
-                    child: Icon(
-                      Icons.broken_image_outlined,
+                    child: DzIcon(
+                      DzIcons.image,
                       color: colors.onSurfaceVariant,
                     ),
                   ),
@@ -589,7 +590,7 @@ class _PreviewMediaState extends State<_PreviewMedia> {
               fit: StackFit.expand,
               children: [
                 if (sensitive)
-                  const Center(child: Icon(Icons.visibility_off_outlined))
+                  const Center(child: DzIcon(DzIcons.eyeOff))
                 else if (video)
                   AutoplayVideoLayer(player: player, poster: still)
                 else
@@ -701,30 +702,30 @@ class _PreviewMenu extends StatelessWidget {
           if (canEngage)
             _MenuItem(
               choice: _PreviewChoice.like,
-              icon: liked ? Icons.favorite : Icons.favorite_border,
+              icon: DzIcons.like,
               label: liked ? 'Unlike' : 'Like',
             ),
           if (canShare)
             const _MenuItem(
               choice: _PreviewChoice.share,
-              icon: Icons.ios_share,
+              icon: DzIcons.share,
               label: 'Share',
             ),
           if (canOpenProfile)
             const _MenuItem(
               choice: _PreviewChoice.profile,
-              icon: Icons.person_outline,
+              icon: DzIcons.person,
               label: 'View profile',
             ),
           if (canEngage)
             _MenuItem(
               choice: _PreviewChoice.repost,
-              icon: Icons.repeat,
+              icon: DzIcons.repost,
               label: reposted ? 'Undo repost' : 'Repost',
             ),
           const _MenuItem(
             choice: _PreviewChoice.notInterested,
-            icon: Icons.not_interested,
+            icon: DzIcons.ban,
             label: 'Not interested',
           ),
         ],
@@ -741,7 +742,7 @@ class _MenuItem extends StatelessWidget {
   });
 
   final _PreviewChoice choice;
-  final IconData icon;
+  final DzIconData icon;
   final String label;
 
   @override

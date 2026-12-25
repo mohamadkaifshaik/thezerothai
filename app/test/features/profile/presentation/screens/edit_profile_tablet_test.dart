@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 
 import 'dart:async';
@@ -18,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/helpers/geometry.dart';
@@ -257,10 +259,7 @@ void main() {
         find.descendant(of: _close(), matching: find.byType(DzIcon)),
       );
       final preview = nodeOf(
-        find.descendant(
-          of: _previewAction(),
-          matching: find.byIcon(Icons.visibility_outlined),
-        ),
+        find.descendant(of: _previewAction(), matching: findDz(DzIcons.eye)),
       );
       final save = nodeOf(
         find.descendant(

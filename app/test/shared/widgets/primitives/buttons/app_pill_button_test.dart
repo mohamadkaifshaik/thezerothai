@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -291,7 +292,7 @@ void main() {
                 width: 280,
                 child: AppPillButton(
                   label: 'Post to everyone who follows you',
-                  icon: Icons.send,
+                  icon: DzIcons.send,
                   busy: busy,
                   onPressed: () {},
                 ),
@@ -309,7 +310,7 @@ void main() {
       // Compiles only while the constructor stays const.
       const button = AppPillButton(
         label: 'const',
-        icon: Icons.send,
+        icon: DzIcons.send,
         onPressed: null,
       );
       await tester.pumpWidget(_host(button));
@@ -451,7 +452,7 @@ void main() {
                     Expanded(
                       child: AppPillButton(
                         label: 'Post to everyone who follows you',
-                        icon: Icons.send,
+                        icon: DzIcons.send,
                         variant: variant,
                         onPressed: () {},
                       ),

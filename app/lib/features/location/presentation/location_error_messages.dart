@@ -33,7 +33,7 @@ String locationErrorMessage(AppException error) => switch (error) {
   _ => commonActionErrorMessage(
     error,
     unauthenticatedMessage: 'Please sign in again.',
-    networkMessage: "Couldn't reach Dzeroth. Check your connection.",
+    networkMessage: "Couldn't reach DZEROTH. Check your connection.",
     degradedMessage: 'Something went wrong. Please try again.',
     fallback: 'Something went wrong. Please try again.',
   ),

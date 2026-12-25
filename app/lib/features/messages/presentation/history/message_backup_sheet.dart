@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -269,7 +270,7 @@ class _MessageBackupSheetState extends State<MessageBackupSheet> {
                   child: Text(kBackupTitle, style: theme.textTheme.titleMedium),
                 ),
                 AppIconButton(
-                  icon: Icons.close,
+                  icon: DzIcons.close,
                   tooltip: 'Close',
                   onPressed: () => Navigator.maybePop(context),
                 ),

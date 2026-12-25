@@ -60,7 +60,7 @@ abstract final class HomeTopBar {
         actions: [
           // Lists and communities are pinned to Home on the Lists page.
           if (isFeatureEnabled(context, kFeatureLists))
-            AppIconButton.dz(
+            AppIconButton(
               icon: DzIcons.sliders,
               tooltip: 'Manage pinned tabs',
               onPressed: () => context.go(AppRouter.listsPath),

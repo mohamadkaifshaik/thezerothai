@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/dialog_layout.dart';
@@ -59,7 +60,7 @@ Future<RepostChoice?> showRepostSheet(
                 ),
               ),
             SheetOptionRow(
-              icon: Icons.repeat,
+              icon: DzIcons.repost,
               label: reposted ? 'Undo repost' : 'Repost',
               onTap: restricted && !reposted
                   ? null
@@ -69,7 +70,7 @@ Future<RepostChoice?> showRepostSheet(
             ),
             if (canQuote)
               SheetOptionRow(
-                icon: Icons.edit_outlined,
+                icon: DzIcons.compose,
                 label: 'Quote',
                 onTap: restricted
                     ? null

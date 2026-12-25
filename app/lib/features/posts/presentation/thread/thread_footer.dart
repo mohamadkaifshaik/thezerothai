@@ -56,7 +56,7 @@ class _Footer extends StatelessWidget {
       );
     } else if (empty) {
       page = AppEmptyView(
-        icon: Icons.chat_bubble_outline,
+        icon: DzIcons.reply,
         title: 'No replies yet',
         subtitle: emptySubtitle,
       );

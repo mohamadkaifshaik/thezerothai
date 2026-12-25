@@ -10,7 +10,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
     return [
       if (GoRouter.maybeOf(context) != null)
         AppIconButton(
-          icon: Icons.open_in_full,
+          icon: DzIcons.expand,
           tooltip: 'Focus mode',
           onPressed: () => context.replace(
             '${AppRouter.articlePath(record.draft.id)}/focus',
@@ -38,7 +38,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         spacing: 4,
         children: [
           AppIconButton(
-            icon: Icons.close,
+            icon: DzIcons.close,
             tooltip: 'Leave focus mode',
             onPressed: () => unawaited(_back()),
           ),
@@ -61,14 +61,14 @@ extension _ArticleReaderActions on _ArticlesScreenState {
           if (sizes != null)
             PopupMenuButton<AppTextSize>(
               tooltip: 'Text size',
-              icon: const Icon(Icons.format_size),
+              icon: const DzIcon(DzIcons.text),
               onSelected: (size) => unawaited(sizes.select(size)),
               itemBuilder: (_) => [
                 for (final size in AppTextSize.values)
                   PopupMenuItem(
                     value: size,
                     child: AppMenuItemRow(
-                      icon: Icons.format_size,
+                      icon: DzIcons.text,
                       label: size.label,
                       selected: size == sizes.state,
                     ),
@@ -77,7 +77,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
             ),
           if (modes != null)
             AppIconButton(
-              icon: dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+              icon: DzIcons.sun,
               tooltip: dark ? 'Light theme' : 'Dark theme',
               onPressed: () => unawaited(
                 modes.select(dark ? ThemeMode.light : ThemeMode.dark),
@@ -121,7 +121,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         _readerFeature(context, kFeatureReports) &&
         context.read<ModerationRepository?>() != null;
     if (shareUrl == null && !mine && !canReport) return null;
-    return PopupMenuButton<_ReaderAction>(
+    return AppMoreButton<_ReaderAction>(
       key: const ValueKey('article-reader-menu'),
       tooltip: 'More options',
       onSelected: (action) => switch (action) {
@@ -134,29 +134,23 @@ extension _ArticleReaderActions on _ArticlesScreenState {
         if (shareUrl != null)
           PopupMenuItem(
             value: _ReaderAction.copyLink,
-            child: AppMenuItemRow(icon: Icons.link, label: 'Copy link'),
+            child: AppMenuItemRow(icon: DzIcons.link, label: 'Copy link'),
           ),
         if (canReport)
           PopupMenuItem(
             value: _ReaderAction.report,
-            child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
-              label: 'Report article',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.flag, label: 'Report article'),
           ),
         if (mine)
           PopupMenuItem(
             value: _ReaderAction.edit,
-            child: AppMenuItemRow(
-              icon: Icons.edit_outlined,
-              label: 'Edit article',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.compose, label: 'Edit article'),
           ),
         if (mine)
           PopupMenuItem(
             value: _ReaderAction.delete,
             child: AppMenuItemRow(
-              icon: Icons.delete_outline,
+              icon: DzIcons.trash,
               label: 'Delete',
               destructive: true,
             ),
@@ -265,7 +259,8 @@ class _ArticleActionBar extends StatelessWidget {
               shareUrl: shareUrl,
               // The views stat stays on the post page: five actions fit.
               focal: true,
-              layout: PostActionBarLayout.spread,
+              layout: PostActionBarLayout.article,
+              iconSize: AppIconButton.iconSize,
             ),
           ),
         ),

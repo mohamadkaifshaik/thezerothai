@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/context_pane.dart';
@@ -118,7 +119,7 @@ class ProfilePlansSliver extends StatelessWidget {
             return box(
               error != null
                   ? AppEmptyView(
-                      icon: Icons.error_outline,
+                      icon: DzIcons.warning,
                       title: beaconsErrorMessage(error),
                       action: AppPillButton(
                         label: 'Retry',
@@ -127,7 +128,7 @@ class ProfilePlansSliver extends StatelessWidget {
                       ),
                     )
                   : AppEmptyView(
-                      icon: Icons.event_outlined,
+                      icon: DzIcons.plans,
                       title: own
                           ? "You haven't hosted a plan yet"
                           : "@$handle hasn't hosted a plan yet",

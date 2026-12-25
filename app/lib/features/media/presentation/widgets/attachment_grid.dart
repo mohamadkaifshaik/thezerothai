@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -365,10 +366,8 @@ class _AttachmentTileState extends State<AttachmentTile> {
                                   MediaQuery.devicePixelRatioOf(context))
                               .ceil(),
                       gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => Icon(
-                        Icons.broken_image_outlined,
-                        color: colors.onSurfaceVariant,
-                      ),
+                      errorBuilder: (_, _, _) =>
+                          DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
                     ),
                   ),
                 if (_editable)
@@ -417,7 +416,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                               ),
                             ),
                           )
-                        : const Icon(Icons.close, size: AppIconSize.md),
+                        : const DzIcon(DzIcons.close, size: AppIconSize.md),
                     style: IconButton.styleFrom(
                       backgroundColor: photo
                           ? Colors.transparent
@@ -449,8 +448,8 @@ class _AttachmentTileState extends State<AttachmentTile> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(AppSpacing.xs),
-                            child: Icon(
-                              Icons.info_outline_rounded,
+                            child: DzIcon(
+                              DzIcons.info,
                               size: AppIconSize.md,
                               color: context.appColors.warning,
                             ),
@@ -470,10 +469,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                     start: 0,
                     child: IconButton(
                       tooltip: 'Edit video',
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        size: AppIconSize.md,
-                      ),
+                      icon: const DzIcon(DzIcons.compose, size: AppIconSize.md),
                       style: IconButton.styleFrom(
                         backgroundColor: colors.surface.withValues(alpha: 0.7),
                         minimumSize: const Size.square(AppSpacing.minTapTarget),
@@ -485,7 +481,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                   Center(
                     child: IconButton.filled(
                       tooltip: 'Preview video',
-                      icon: const Icon(Icons.play_arrow),
+                      icon: const DzIcon(DzIcons.play),
                       onPressed: () => withVideoPreview(videoImage.fullBytes, (
                         videoPath,
                       ) async {
@@ -526,10 +522,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                     child: IconButton.filledTonal(
                       tooltip: 'Edit photo',
                       onPressed: () => _edit(context),
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        size: AppIconSize.md,
-                      ),
+                      icon: const DzIcon(DzIcons.compose, size: AppIconSize.md),
                     ),
                   ),
                 if (attachment.isGif)
@@ -624,36 +617,32 @@ class _Status extends StatelessWidget {
           ),
         );
       case AttachmentStatus.failed:
-        return _problem(context, Icons.refresh, 'Not sent');
+        return _problem(context, DzIcons.rotate, 'Not sent');
       case AttachmentStatus.unchecked:
         // The tile's Retry button sits at the bottom, where ALT usually is.
-        return _problem(
-          context,
-          Icons.cloud_off_outlined,
-          "Couldn't check this image",
-        );
+        return _problem(context, DzIcons.warning, "Couldn't check this image");
       case AttachmentStatus.rejected:
         // The server's reason is written for users (invalid, policy,
         // capacity, "This GIF is too large or too long.").
         return _problem(
           context,
-          Icons.block_outlined,
+          DzIcons.ban,
           attachment.rejectionReason.isEmpty
               ? 'Not accepted'
               : attachment.rejectionReason,
         );
       case AttachmentStatus.unsupported:
-        return _problem(context, Icons.broken_image_outlined, "Can't use this");
+        return _problem(context, DzIcons.image, "Can't use this");
       case AttachmentStatus.ready || AttachmentStatus.uploaded:
         return const SizedBox.shrink();
     }
   }
 
-  Widget _problem(BuildContext context, IconData icon, String text) {
+  Widget _problem(BuildContext context, DzIconData icon, String text) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: AppIconSize.lg, color: colors.error),
+        DzIcon(icon, size: AppIconSize.lg, color: colors.error),
         const SizedBox(height: AppSpacing.xs),
         Flexible(
           child: Text(

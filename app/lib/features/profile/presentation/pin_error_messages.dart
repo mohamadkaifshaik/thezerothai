@@ -12,7 +12,7 @@ String pinErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so profile changes are '
+          'DZEROTH is in a limited mode right now, so profile changes are '
           'paused. Please try again shortly.',
       networkMessage:
           'No connection. Your pinned post was not changed; check your network '

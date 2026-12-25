@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/share/share_links.dart';
@@ -305,7 +306,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                           PopupMenuItem(
                             value: 'report',
                             child: AppMenuItemRow(
-                              icon: Icons.flag_outlined,
+                              icon: DzIcons.flag,
                               label: 'Report list',
                             ),
                           ),
@@ -333,7 +334,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     emptyAction: nobody && isOwner
                         ? AppPillButton(
                             label: 'Add people',
-                            icon: Icons.person_add_alt,
+                            icon: DzIcons.personAdd,
                             onPressed: () => unawaited(_addPeople()),
                           )
                         : null,

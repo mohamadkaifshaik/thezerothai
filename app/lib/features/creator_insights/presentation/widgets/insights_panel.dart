@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
@@ -238,7 +239,7 @@ class _PanelBody extends StatelessWidget {
         CreatorInsightsEmpty() => _WithAccount(
           account: panel.account,
           child: const AppEmptyView(
-            icon: Icons.insights_outlined,
+            icon: DzIcons.studio,
             title: InsightsPanel.emptyTitle,
             subtitle: InsightsPanel.emptySubtitle,
           ),

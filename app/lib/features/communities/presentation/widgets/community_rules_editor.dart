@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -158,7 +159,7 @@ class _RulesEditorState extends State<_RulesEditor> {
                     label: full
                         ? 'Most rules added ($kMaxCommunityRules)'
                         : 'Add a rule',
-                    icon: full ? null : Icons.add,
+                    icon: full ? null : DzIcons.plus,
                     variant: AppButtonVariant.outline,
                     compact: true,
                     onPressed: full
@@ -214,7 +215,7 @@ class _RuleCard extends StatelessWidget {
                   ),
                 ),
                 AppIconButton(
-                  icon: Icons.delete_outline,
+                  icon: DzIcons.trash,
                   tooltip: 'Remove rule $number',
                   onPressed: onRemove,
                 ),

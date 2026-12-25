@@ -16,7 +16,7 @@ class NotificationSettingsAction extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!notificationPrefsEnabled(context)) return const SizedBox.shrink();
     // The shared header action, at every width.
-    return AppIconButton.dz(
+    return AppIconButton(
       icon: DzIcons.gear,
       tooltip: kNotificationSettingsTitle,
       onPressed: () => context.push(AppRouter.notificationSettingsPath),

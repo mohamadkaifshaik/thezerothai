@@ -159,7 +159,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: true,
-                  child: AppMenuItemRow.dz(
+                  child: AppMenuItemRow(
                     icon: DzIcons.calendar,
                     label: _plan == null ? kGroupChoosePlan : kGroupChangePlan,
                   ),
@@ -167,7 +167,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                 if (_plan != null)
                   const PopupMenuItem(
                     value: false,
-                    child: AppMenuItemRow.dz(
+                    child: AppMenuItemRow(
                       icon: DzIcons.close,
                       label: kGroupPlanOff,
                     ),
@@ -353,14 +353,14 @@ class _PhotoButton extends StatelessWidget {
         itemBuilder: (_) => [
           PopupMenuItem(
             value: onPick,
-            child: const AppMenuItemRow.dz(
+            child: const AppMenuItemRow(
               icon: DzIcons.camera,
               label: kGroupChangePhoto,
             ),
           ),
           PopupMenuItem(
             value: onRemove,
-            child: const AppMenuItemRow.dz(
+            child: const AppMenuItemRow(
               icon: DzIcons.trash,
               label: kGroupRemovePhoto,
             ),

@@ -128,7 +128,7 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
     return text.replaceFirst(RegExp('^https?://'), '');
   }
 
-  Widget _cross(_Kind kind) => AppIconButton.dz(
+  Widget _cross(_Kind kind) => AppIconButton(
     icon: DzIcons.close,
     glyphSize: 18,
     tooltip: 'Remove ${_label(kind)}',

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -636,12 +637,12 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
         child =
             widget.unavailableView ??
             const AppEmptyView(
-              icon: Icons.dynamic_feed_outlined,
+              icon: DzIcons.document,
               title: "This timeline is unavailable",
             );
       } else if (state.error is FeatureDisabledException) {
         child = const AppEmptyView(
-          icon: Icons.dynamic_feed_outlined,
+          icon: DzIcons.document,
           title: "This timeline isn't available yet",
           subtitle: "Please try again in a little while.",
         );
@@ -658,7 +659,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
         child = const SizedBox.shrink();
       } else {
         child = AppEmptyView(
-          icon: Icons.dynamic_feed_outlined,
+          icon: DzIcons.document,
           title: widget.emptyTitle,
           subtitle: widget.emptySubtitle,
           action: widget.emptyAction,

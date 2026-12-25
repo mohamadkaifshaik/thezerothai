@@ -129,7 +129,7 @@ class _PlansPausedColumn extends StatelessWidget {
         const Expanded(
           child: AppMainColumn(
             child: AppStateView(
-              icon: Icons.event_outlined,
+              icon: DzIcons.plans,
               title: kPlansPausedTitle,
               body: kPlansPausedBody,
             ),
@@ -277,7 +277,7 @@ class _PlansRouteState extends State<_PlansRoute> {
               title: 'Plans',
               actions: [
                 if (phone || !roomy)
-                  AppIconButton.dz(
+                  AppIconButton(
                     icon: DzIcons.calendarCheck,
                     tooltip: 'My plans',
                     onPressed: _myPlans,
@@ -285,7 +285,7 @@ class _PlansRouteState extends State<_PlansRoute> {
                 else
                   AppPillButton(
                     label: 'My plans',
-                    icon: Icons.event_available_outlined,
+                    icon: DzIcons.calendarCheck,
                     variant: AppButtonVariant.outline,
                     compact: true,
                     onPressed: _myPlans,
@@ -294,13 +294,13 @@ class _PlansRouteState extends State<_PlansRoute> {
                 if (phone && roomy)
                   AppPillButton(
                     label: 'New plan',
-                    icon: Icons.add,
+                    icon: DzIcons.plus,
                     compact: true,
                     onPressed: _newPlan,
                   )
                 else if (phone)
                   AppIconButton(
-                    icon: Icons.add,
+                    icon: DzIcons.plus,
                     tooltip: 'New plan',
                     onPressed: _newPlan,
                   ),
@@ -399,7 +399,7 @@ class _PlansRouteState extends State<_PlansRoute> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               child: AppEmptyView(
-                icon: Icons.error_outline,
+                icon: DzIcons.warning,
                 title: beaconsErrorMessage(state.error!),
                 action: AppPillButton(
                   label: 'Retry',
@@ -439,7 +439,7 @@ class _PlansRouteState extends State<_PlansRoute> {
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
     child: state.filtered
         ? AppEmptyView(
-            icon: Icons.event_outlined,
+            icon: DzIcons.plans,
             title: plansFilteredEmptyTitle(state.activity, state.day),
             subtitle: 'Try another day or activity, or make one.',
             action: AppPillButton(
@@ -449,7 +449,7 @@ class _PlansRouteState extends State<_PlansRoute> {
             ),
           )
         : AppEmptyView(
-            icon: Icons.event_outlined,
+            icon: DzIcons.plans,
             title: 'No plans yet',
             subtitle: 'Create one and invite people along.',
             action: AppPillButton(label: 'Create a plan', onPressed: _newPlan),

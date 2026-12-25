@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'group_photo_upload.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
@@ -220,7 +221,7 @@ class _GroupPageState extends State<_GroupPage> {
       return Scaffold(
         appBar: const AppPageBar(title: 'Group'),
         body: const AppEmptyView(
-          icon: Icons.group_off_outlined,
+          icon: DzIcons.people,
           title: 'This group isn\'t available',
         ),
       );

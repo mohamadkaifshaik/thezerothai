@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icon_data.dart';
 import '../../../core/theme/app_theme.dart';
 import '../primitives/display/app_badge.dart';
@@ -38,8 +40,8 @@ class RequestsEntryRow extends StatelessWidget {
       children: [
         AppTintBadge(label: count, excludeSemantics: true),
         const SizedBox(width: AppSpacing.sm),
-        Icon(
-          Icons.chevron_right,
+        DzIcon(
+          DzIcons.chevronRight,
           size: AppIconSize.md,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
