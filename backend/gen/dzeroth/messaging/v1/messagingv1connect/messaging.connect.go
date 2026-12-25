@@ -925,7 +925,10 @@ type MessagingServiceClient interface {
 	// own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
 	// who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
 	// "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
-	// PLAN_CHANGED. A field already at its value writes nothing. Members
+	// PLAN_CHANGED. avatar_media_id: the group's photo, under description's rule for who may change it; any id the caller
+	// may not set is FAILED_PRECONDITION + MEDIA_NOT_READY (one answer for every cause). A new photo adds one read and one
+	// write of media/{id}; a replaced or removed one is handed to the profile_media_retired job. Adds the system line
+	// PHOTO_CHANGED. A field already at its value writes nothing. Members
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
@@ -2057,7 +2060,10 @@ type MessagingServiceHandler interface {
 	// own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
 	// who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
 	// "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
-	// PLAN_CHANGED. A field already at its value writes nothing. Members
+	// PLAN_CHANGED. avatar_media_id: the group's photo, under description's rule for who may change it; any id the caller
+	// may not set is FAILED_PRECONDITION + MEDIA_NOT_READY (one answer for every cause). A new photo adds one read and one
+	// write of media/{id}; a replaced or removed one is handed to the profile_media_retired job. Adds the system line
+	// PHOTO_CHANGED. A field already at its value writes nothing. Members
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)

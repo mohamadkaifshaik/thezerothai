@@ -419,6 +419,10 @@ class GroupEventKind extends $pb.ProtobufEnum {
   static const GroupEventKind GROUP_EVENT_KIND_PLAN_CHANGED = GroupEventKind._(
       13, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_PLAN_CHANGED');
 
+  /// The group's photo was set, changed or removed (Group.avatar_url says which it is now).
+  static const GroupEventKind GROUP_EVENT_KIND_PHOTO_CHANGED = GroupEventKind._(
+      14, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_PHOTO_CHANGED');
+
   static const $core.List<GroupEventKind> values = <GroupEventKind>[
     GROUP_EVENT_KIND_UNSPECIFIED,
     GROUP_EVENT_KIND_TEXT,
@@ -434,10 +438,11 @@ class GroupEventKind extends $pb.ProtobufEnum {
     GROUP_EVENT_KIND_INFO_UNLOCKED,
     GROUP_EVENT_KIND_ENCRYPTION_RESET,
     GROUP_EVENT_KIND_PLAN_CHANGED,
+    GROUP_EVENT_KIND_PHOTO_CHANGED,
   ];
 
   static final $core.List<GroupEventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 13);
+      $pb.ProtobufEnum.$_initByValueList(values, 14);
   static GroupEventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

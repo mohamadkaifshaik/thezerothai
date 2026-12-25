@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'group_photo_upload.dart';
+import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -66,6 +68,7 @@ class GroupInfoScreen extends StatefulWidget {
     required this.onLeft,
     required this.pickPeople,
     this.pickPlan,
+    this.photo,
     this.onFound,
   });
 
@@ -81,6 +84,9 @@ class GroupInfoScreen extends StatefulWidget {
   /// Asks which plan the group is about; null while plans are off.
   final PickPlan? pickPlan;
 
+  /// Picks and uploads the group's photo; null while uploads are off.
+  final GroupPhotoUpload? photo;
+
   /// Goes to a message the search of this group found. Null: no search.
   final ValueChanged<String>? onFound;
 
@@ -88,6 +94,8 @@ class GroupInfoScreen extends StatefulWidget {
   static const muteKey = ValueKey('group-info-mute');
   static const adminsOnlyKey = ValueKey('group-info-admins-only');
   static const menuKey = ValueKey('group-info-menu');
+  static const photoKey = ValueKey('group-info-photo');
+  static const photoOffKey = ValueKey('group-info-photo-off');
   static const planKey = ValueKey('group-info-plan');
   static const planOffKey = ValueKey('group-info-plan-off');
   static const descriptionKey = ValueKey('group-info-description');
@@ -144,6 +152,29 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     );
     if (name != null && name.isNotEmpty && name != group.name) {
       await cubit.rename(name);
+    }
+  }
+
+  /// The photo is on its way.
+  bool _sendingPhoto = false;
+
+  Future<void> _setPhoto(GroupThreadCubit cubit) async {
+    final photo = widget.photo!;
+    try {
+      if (!await photo.pick() || !mounted) return;
+    } on Object {
+      if (mounted) showAppSnack(context, kGroupPhotoUnusable);
+      return;
+    }
+    setState(() => _sendingPhoto = true);
+    try {
+      final id = await photo.upload();
+      if (id != null) await cubit.updateSettings(avatarMediaId: id);
+    } on Object catch (e) {
+      if (mounted) showAppSnack(context, groupErrorMessage(e));
+    } finally {
+      photo.discard();
+      if (mounted) setState(() => _sendingPhoto = false);
     }
   }
 
@@ -332,10 +363,20 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Row(
                 children: [
-                  GroupPicture(
-                    group: group,
-                    ownUserId: widget.ownUserId,
-                    size: 72,
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      GroupPicture(
+                        group: group,
+                        ownUserId: widget.ownUserId,
+                        size: 72,
+                      ),
+                      if (_sendingPhoto)
+                        const AppSpinner(
+                          size: AppIconSize.lg,
+                          semanticsLabel: 'Sending the photo',
+                        ),
+                    ],
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
@@ -501,6 +542,20 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           label: kMessageSearchHint,
           run: () => unawaited(_searchMessages(group.id)),
         ),
+      if (canEdit && widget.photo != null)
+        (
+          key: GroupInfoScreen.photoKey,
+          icon: DzIcons.camera,
+          label: group.avatarUrl.isEmpty ? kGroupAddPhoto : kGroupChangePhoto,
+          run: () => unawaited(_setPhoto(cubit)),
+        ),
+      if (canEdit && group.avatarUrl.isNotEmpty)
+        (
+          key: GroupInfoScreen.photoOffKey,
+          icon: DzIcons.trash,
+          label: kGroupRemovePhoto,
+          run: () => unawaited(cubit.updateSettings(avatarMediaId: '')),
+        ),
       if (canEdit)
         (
           key: GroupInfoScreen.descriptionKey,
@@ -544,7 +599,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return AppMoreButton<VoidCallback>(
       key: GroupInfoScreen.menuKey,
       tooltip: 'Group options',
-      enabled: !state.sending,
+      enabled: !state.sending && !_sendingPhoto,
       onSelected: (run) => run(),
       itemBuilder: (_) => [
         for (final row in rows)

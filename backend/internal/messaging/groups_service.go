@@ -736,6 +736,9 @@ func (s *service) groupErr(ctx context.Context, uid, gid string, err error) erro
 	case errors.Is(err, errLastGroupAdmin):
 		logger.SetRequestField(ctx, "limit_name", limitGroupAdmins)
 		return limitReached(limitGroupAdmins)
+	case errors.Is(err, ErrGroupPhotoNotReady):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:media_not_ready")
+		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY, "the photo is not ready; upload it again")
 	case errors.Is(err, errEditWindow):
 		logger.SetRequestField(ctx, "limit_name", limitEditWindow)
 		return limitReached(limitEditWindow)

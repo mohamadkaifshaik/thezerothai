@@ -233,6 +233,7 @@ const GroupEventKind$json = {
     {'1': 'GROUP_EVENT_KIND_INFO_UNLOCKED', '2': 11},
     {'1': 'GROUP_EVENT_KIND_ENCRYPTION_RESET', '2': 12},
     {'1': 'GROUP_EVENT_KIND_PLAN_CHANGED', '2': 13},
+    {'1': 'GROUP_EVENT_KIND_PHOTO_CHANGED', '2': 14},
   ],
 };
 
@@ -247,7 +248,7 @@ final $typed_data.Uint8List groupEventKindDescriptor = $convert.base64Decode(
     'SU5EX0RFU0NSSVBUSU9OX0NIQU5HRUQQCRIgChxHUk9VUF9FVkVOVF9LSU5EX0lORk9fTE9DS0'
     'VEEAoSIgoeR1JPVVBfRVZFTlRfS0lORF9JTkZPX1VOTE9DS0VEEAsSJQohR1JPVVBfRVZFTlRf'
     'S0lORF9FTkNSWVBUSU9OX1JFU0VUEAwSIQodR1JPVVBfRVZFTlRfS0lORF9QTEFOX0NIQU5HRU'
-    'QQDQ==');
+    'QQDRIiCh5HUk9VUF9FVkVOVF9LSU5EX1BIT1RPX0NIQU5HRUQQDg==');
 
 @$core.Deprecated('Use groupEncryptionDescriptor instead')
 const GroupEncryption$json = {
@@ -1796,6 +1797,8 @@ const Group$json = {
       '6': '.dzeroth.common.v1.AuthorSnapshot',
       '10': 'faces'
     },
+    {'1': 'avatar_url', '3': 23, '4': 1, '5': 9, '10': 'avatarUrl'},
+    {'1': 'avatar_thumb_url', '3': 24, '4': 1, '5': 9, '10': 'avatarThumbUrl'},
   ],
 };
 
@@ -1819,7 +1822,8 @@ final $typed_data.Uint8List groupDescriptor = $convert.base64Decode(
     'VyX211dGVkGBMgASgIUgtjYWxsZXJNdXRlZBI+CghzZXR0aW5ncxgUIAEoCzIiLmR6ZXJvdGgu'
     'bWVzc2FnaW5nLnYxLkNoYXRTZXR0aW5nc1IIc2V0dGluZ3MSGwoJYmVhY29uX2lkGBUgASgJUg'
     'hiZWFjb25JZBI3CgVmYWNlcxgWIAMoCzIhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvclNuYXBz'
-    'aG90UgVmYWNlcw==');
+    'aG90UgVmYWNlcxIdCgphdmF0YXJfdXJsGBcgASgJUglhdmF0YXJVcmwSKAoQYXZhdGFyX3RodW'
+    '1iX3VybBgYIAEoCVIOYXZhdGFyVGh1bWJVcmw=');
 
 @$core.Deprecated('Use groupMessageDescriptor instead')
 const GroupMessage$json = {
@@ -2168,12 +2172,22 @@ const UpdateGroupSettingsRequest$json = {
       '10': 'beaconId',
       '17': true
     },
+    {
+      '1': 'avatar_media_id',
+      '3': 7,
+      '4': 1,
+      '5': 9,
+      '9': 4,
+      '10': 'avatarMediaId',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_description'},
     {'1': '_info_admins_only'},
     {'1': '_muted'},
     {'1': '_beacon_id'},
+    {'1': '_avatar_media_id'},
   ],
 };
 
@@ -2183,8 +2197,9 @@ final $typed_data.Uint8List updateGroupSettingsRequestDescriptor = $convert.base
     'lkZW1wb3RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEiUKC2Rlc2NyaXB0aW9u'
     'GAMgASgJSABSC2Rlc2NyaXB0aW9uiAEBEi0KEGluZm9fYWRtaW5zX29ubHkYBCABKAhIAVIOaW'
     '5mb0FkbWluc09ubHmIAQESGQoFbXV0ZWQYBSABKAhIAlIFbXV0ZWSIAQESIAoJYmVhY29uX2lk'
-    'GAYgASgJSANSCGJlYWNvbklkiAEBQg4KDF9kZXNjcmlwdGlvbkITChFfaW5mb19hZG1pbnNfb2'
-    '5seUIICgZfbXV0ZWRCDAoKX2JlYWNvbl9pZA==');
+    'GAYgASgJSANSCGJlYWNvbklkiAEBEisKD2F2YXRhcl9tZWRpYV9pZBgHIAEoCUgEUg1hdmF0YX'
+    'JNZWRpYUlkiAEBQg4KDF9kZXNjcmlwdGlvbkITChFfaW5mb19hZG1pbnNfb25seUIICgZfbXV0'
+    'ZWRCDAoKX2JlYWNvbl9pZEISChBfYXZhdGFyX21lZGlhX2lk');
 
 @$core.Deprecated('Use updateGroupSettingsResponseDescriptor instead')
 const UpdateGroupSettingsResponse$json = {

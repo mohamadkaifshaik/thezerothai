@@ -1,7 +1,13 @@
+import 'dart:typed_data';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'group_photo_upload.dart';
+import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/buttons/app_more_button.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -41,6 +47,7 @@ class NewGroupScreen extends StatefulWidget {
     required this.onCancel,
     this.own,
     this.pickPlan,
+    this.photo,
   });
 
   final GroupChats chats;
@@ -51,6 +58,9 @@ class NewGroupScreen extends StatefulWidget {
 
   /// Null: no plan can be chosen (plans are off).
   final PickPlan? pickPlan;
+
+  /// The photo of the new group; null while uploads are off.
+  final GroupPhotoUpload? photo;
   final void Function(pb.Group group) onCreated;
   final VoidCallback onCancel;
 
@@ -63,6 +73,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   final Map<String, graph.UserListItem> _picked = {};
   beacons.BeaconView? _plan;
   bool _creating = false;
+
+  /// Of the first build: a page that builds again keeps the pick.
+  late final GroupPhotoUpload? _photo = widget.photo;
   String? _error;
 
   @override
@@ -82,6 +95,28 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
     if (plan != null && mounted) setState(() => _plan = plan);
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      if (await _photo!.pick() && mounted) setState(() => _error = null);
+    } on Object {
+      if (mounted) setState(() => _error = kGroupPhotoUnusable);
+    }
+  }
+
+  /// [group] with the picked photo. The group is there whatever comes of it.
+  Future<pb.Group> _withPhoto(pb.Group group) async {
+    if (_photo?.preview == null) return group;
+    try {
+      final id = await _photo!.upload();
+      return id == null
+          ? group
+          : await widget.chats.updateSettings(group, avatarMediaId: id);
+    } on Object {
+      if (mounted) showAppSnack(context, kGroupPhotoNotAdded);
+      return group;
+    }
+  }
+
   Future<void> _create() async {
     setState(() {
       _creating = true;
@@ -93,7 +128,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         memberIds: _picked.keys.toList(),
         beaconId: _plan?.beacon.beaconId ?? '',
       );
-      if (mounted) widget.onCreated(group);
+      final made = await _withPhoto(group);
+      if (mounted) widget.onCreated(made);
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -183,14 +219,21 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         const SizedBox(height: AppSpacing.smd),
         Row(
           children: [
-            GroupPicture(
-              group: pb.Group(
-                name: _name.text.trim(),
-                faces: [for (final p in people) p.user],
+            if (_photo == null)
+              GroupPicture(
+                group: pb.Group(
+                  name: _name.text.trim(),
+                  faces: [for (final p in people) p.user],
+                ),
+                ownUserId: '',
+                size: 60,
+              )
+            else
+              _PhotoButton(
+                preview: _photo.preview,
+                onPick: _pickPhoto,
+                onRemove: () => setState(_photo.discard),
               ),
-              ownUserId: '',
-              size: 60,
-            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -280,6 +323,80 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           ),
         const SizedBox(height: AppSpacing.xs),
       ],
+    );
+  }
+}
+
+/// Where the group's photo goes: a dashed ring with a camera, or the picked
+/// photo, which can be changed and taken off again.
+class _PhotoButton extends StatelessWidget {
+  const _PhotoButton({
+    required this.preview,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final Uint8List? preview;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  static const double _size = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = this.preview;
+    if (preview != null) {
+      return PopupMenuButton<VoidCallback>(
+        tooltip: kGroupChangePhoto,
+        padding: EdgeInsets.zero,
+        onSelected: (run) => run(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: onPick,
+            child: const AppMenuItemRow.dz(
+              icon: DzIcons.camera,
+              label: kGroupChangePhoto,
+            ),
+          ),
+          PopupMenuItem(
+            value: onRemove,
+            child: const AppMenuItemRow.dz(
+              icon: DzIcons.trash,
+              label: kGroupRemovePhoto,
+            ),
+          ),
+        ],
+        child: AppAvatar(url: '', bytes: preview, radius: _size / 2),
+      );
+    }
+    return Tooltip(
+      message: kGroupAddPhoto,
+      child: Semantics(
+        button: true,
+        label: kGroupAddPhoto,
+        excludeSemantics: true,
+        onTap: onPick,
+        child: InkResponse(
+          onTap: onPick,
+          radius: _size / 2,
+          child: CustomPaint(
+            painter: DashedRingPainter(
+              color: Theme.of(context).colorScheme.outline,
+              stroke: 2,
+            ),
+            child: SizedBox.square(
+              dimension: _size,
+              child: Center(
+                child: DzIcon(
+                  DzIcons.camera,
+                  size: 24,
+                  color: context.appColors.accentText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

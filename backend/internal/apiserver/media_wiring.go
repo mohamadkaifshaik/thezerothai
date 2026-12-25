@@ -19,6 +19,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
+	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/degraded"
@@ -306,3 +307,37 @@ func registerCommunityAvatarRetirement(ob *outbox.Outbox, repo *communities.Fire
 }
 
 var _ media.CommunityImages = (*communities.FirestoreRepo)(nil)
+
+// groupPhotoLoader adapts media.Library to messaging.GroupPhotoLoader (communityAvatarLoader for a group chat's photo).
+type groupPhotoLoader struct{ lib *media.Library }
+
+func (l groupPhotoLoader) LoadGroupPhoto(ctx context.Context, tx *firestore.Transaction, uid, mediaID string) (messaging.GroupPhoto, func(store.Batch, string), error) {
+	claim, err := l.lib.LoadGroupAvatar(ctx, tx, uid, mediaID)
+	if err != nil {
+		if media.IsNotReady(err) {
+			return messaging.GroupPhoto{}, nil, messaging.ErrGroupPhotoNotReady
+		}
+		return messaging.GroupPhoto{}, nil, err
+	}
+	return messaging.GroupPhoto{MediaID: claim.Ref.ID, By: uid, URL: claim.Ref.URL, ThumbURL: claim.Ref.ThumbURL}, claim.Attach, nil
+}
+
+// registerGroupPhotoRetirement is registerCommunityAvatarRetirement for the photo a group no longer shows. The job's uid
+// is the uploader's.
+func registerGroupPhotoRetirement(ob *outbox.Outbox, repo *messaging.FirestoreRepo, mode config.ProfileMediaRetire) {
+	if !mode.Allows(string(media.PurposeGroupAvatar)) {
+		return
+	}
+	repo.SetGroupPhotoRetirement(func(b store.Batch, gid string, old messaging.GroupPhoto, changedAt time.Time) error {
+		payload, err := json.Marshal(media.RetireMessage{Kind: media.JobKindProfileMediaRetired, UID: old.By,
+			Purpose: string(media.PurposeGroupAvatar), GroupID: gid, OldURL: old.URL, OldThumbURL: old.ThumbURL,
+			ChangedAt: changedAt.UTC()})
+		if err != nil {
+			return err
+		}
+		key := fmt.Sprintf("%x", sha256.Sum256(payload))
+		return ob.Stage(b, outbox.Entry{Kind: media.JobKindProfileMediaRetired, Key: key, UID: old.By, Payload: payload})
+	})
+}
+
+var _ media.GroupImages = (*messaging.FirestoreRepo)(nil)
