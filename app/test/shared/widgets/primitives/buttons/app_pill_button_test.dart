@@ -269,7 +269,12 @@ void main() {
       );
 
       expect(tester.getSize(find.byType(Ink)).width, 300);
-      expect(tester.getSize(find.byType(Ink)).height, AppSpacing.minTapTarget);
+      // 44 dp of pill in a 48 dp tap target.
+      expect(tester.getSize(find.byType(Ink)).height, 44);
+      expect(
+        tester.getSize(find.byType(AppPillButton)).height,
+        AppSpacing.minTapTarget,
+      );
     });
 
     testWidgets('long label with icon at 2.0 scale and 320 dp does not '
@@ -311,21 +316,6 @@ void main() {
       expect(find.text('const'), findsOneWidget);
     });
 
-    testWidgets('the glow is static: it stays under reduced motion', (
-      tester,
-    ) async {
-      await pumpThemed(
-        tester,
-        AppPillButton(label: 'Post', onPressed: () {}),
-        disableAnimations: true,
-      );
-      final d =
-          tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
-      expect(d.boxShadow, AppShadows.primaryGlow);
-      expect(d.color, AppPalette.tealElectric);
-      expect(d.gradient, isNull);
-    });
-
     testWidgets('singleLine ellipsizes (the form header caps the width)', (
       tester,
     ) async {
@@ -354,7 +344,7 @@ void main() {
       expect(b.size, AppButtonSize.regular);
     });
 
-    testWidgets('primary is flat teal with a glow; disabled has no glow', (
+    testWidgets('primary is flat teal; disabled is not', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -363,7 +353,7 @@ void main() {
       var d = tester.widget<Ink>(find.byType(Ink)).decoration! as BoxDecoration;
       expect(d.color, AppPalette.tealElectric);
       expect(d.gradient, isNull);
-      expect(d.boxShadow, AppShadows.primaryGlow);
+      expect(d.boxShadow, isNull);
 
       await tester.pumpWidget(
         _host(const AppPillButton(label: 'Post', onPressed: null)),

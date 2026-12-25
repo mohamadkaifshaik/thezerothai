@@ -121,9 +121,7 @@ class PlanLine extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppPalette.drawerTileTealDark
-            : AppPalette.drawerTileTeal,
+        color: context.appColors.tealTint,
         borderRadius: BorderRadius.circular(AppRadius.thumb),
       ),
       child: Column(

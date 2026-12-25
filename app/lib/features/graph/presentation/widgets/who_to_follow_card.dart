@@ -201,7 +201,7 @@ class _CardState extends State<_Card> {
                     widget.title,
                     style: referenceStyle
                         ? AppTextStyles.dzHeadingS(theme)
-                        : AppTextStyles.cardTitleFor(context),
+                        : theme.textTheme.titleMedium,
                   ),
                 ),
               ),

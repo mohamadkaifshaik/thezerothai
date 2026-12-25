@@ -23,7 +23,7 @@ void main() {
               as BoxDecoration;
       final colors = env.isDark ? AppColors.dark : AppColors.light;
       expect(deco.borderRadius, BorderRadius.circular(AppRadius.thumb));
-      expect(deco.color, colors.accentText.withValues(alpha: 0.12));
+      expect(deco.color, colors.tealTint);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.list)).color,
         colors.accentText,

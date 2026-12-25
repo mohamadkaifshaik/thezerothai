@@ -416,13 +416,8 @@ class _TileGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final blue = dark
-        ? AppPalette.drawerTileBlueDark
-        : AppPalette.drawerTileBlue;
-    final teal = dark
-        ? AppPalette.drawerTileTealDark
-        : AppPalette.drawerTileTeal;
+    final blue = context.appColors.infoTint;
+    final teal = context.appColors.tealTint;
     final rows = <Widget>[];
     for (var i = 0; i < tiles.length; i += 2) {
       final pair = tiles.skip(i).take(2).toList();

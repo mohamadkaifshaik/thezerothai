@@ -198,10 +198,14 @@ class ModerationLogRow extends StatelessWidget {
             variant: AppButtonVariant.text,
             onPressed: onUndo,
           );
-    final ink = switch (moderationLogTone(entry.action)) {
-      ModerationLogTone.warning => context.appColors.warning,
-      ModerationLogTone.danger => theme.colorScheme.error,
-      ModerationLogTone.plain => theme.colorScheme.onSurface,
+    final colors = context.appColors;
+    final (fill, ink) = switch (moderationLogTone(entry.action)) {
+      ModerationLogTone.warning => (colors.warningTint, colors.warning),
+      ModerationLogTone.danger => (colors.dangerTint, theme.colorScheme.error),
+      ModerationLogTone.plain => (
+        theme.colorScheme.surfaceContainerHigh,
+        theme.colorScheme.onSurface,
+      ),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -217,10 +221,7 @@ class ModerationLogRow extends StatelessWidget {
             child: Container(
               width: _mark,
               height: _mark,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: ink.withValues(alpha: .1),
-              ),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
               child: Icon(
                 moderationLogIcon(entry.action),
                 size: 18,

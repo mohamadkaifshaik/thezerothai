@@ -75,7 +75,6 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     return Semantics(
       button: true,
       excludeSemantics: true,
@@ -122,9 +121,7 @@ class _Step extends StatelessWidget {
               decoration: BoxDecoration(
                 color: first
                     ? AppPalette.tealElectric
-                    : dark
-                    ? AppPalette.drawerTileTealDark
-                    : AppPalette.drawerTileTeal,
+                    : context.appColors.tealTint,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppRadius.field),
                 ),

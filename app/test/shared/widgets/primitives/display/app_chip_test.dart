@@ -98,7 +98,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the 1.5dp border grows with the text, no fixed box', (
+  testWidgets('the 1dp border grows with the text, no fixed box', (
     tester,
   ) async {
     await pumpThemed(
@@ -123,7 +123,7 @@ void main() {
                 )
                 .decoration!
             as BoxDecoration;
-    expect((deco.border! as Border).top.width, 1.5);
+    expect((deco.border! as Border).top.width, 1);
     expect(
       tester.getSize(find.byType(AppChip)).height,
       greaterThan(AppChip.minHeight + 4),

@@ -27,8 +27,9 @@ class AppSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpacing.sm,
+      // The action's own tap target is the height of the row.
+      padding: EdgeInsets.symmetric(
+        vertical: onAction == null ? AppSpacing.xs : 0,
         horizontal: AppSpacing.md,
       ),
       child: Row(
@@ -56,7 +57,7 @@ class AppSectionHeader extends StatelessWidget {
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -78,6 +79,7 @@ class AppSectionHeader extends StatelessWidget {
                 alignment: AlignmentDirectional.centerEnd,
                 child: AppPillButton(
                   label: actionLabel!,
+                  compact: true,
                   variant: AppButtonVariant.text,
                   onPressed: onAction,
                 ),

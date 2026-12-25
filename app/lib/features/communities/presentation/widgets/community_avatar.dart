@@ -133,8 +133,7 @@ class _CommunityPictureState extends State<CommunityPicture> {
             );
       return ExcludeSemantics(
         child: ColoredBox(
-          color: AppTileIcon.glyphColor(context)
-              .withValues(alpha: AppTileIcon.tintAlpha),
+          color: context.appColors.tealTint,
           child: Image(
             image: ResizeImage(
               provider,

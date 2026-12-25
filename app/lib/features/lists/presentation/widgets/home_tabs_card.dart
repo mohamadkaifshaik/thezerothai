@@ -110,7 +110,7 @@ class _HomeTabsCardState extends State<HomeTabsCard> {
                           header: true,
                           child: Text(
                             'Tabs on your Home',
-                            style: AppTextStyles.cardTitle(theme),
+                            style: theme.textTheme.titleMedium,
                           ),
                         ),
                         Text(

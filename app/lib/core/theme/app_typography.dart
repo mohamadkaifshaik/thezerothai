@@ -10,26 +10,25 @@ abstract final class AppTypeTokens {
   /// Tablet and desktop scale (dz.css, `--type-scale` 1): captions 12-13,
   /// secondary 14, body and row titles 15, buttons and the Post pill 17, the
   /// desktop rail labels 17 (one step with the Post pill under them), card
-  /// and section titles 19, bar titles 20.
+  /// and section titles 17, bar titles 20.
   static const double railLabelSize = 17;
 
   /// Inter optical sizes: text 14, display 32 from 20 sp up.
   static const double opszText = 14;
   static const double opszDisplay = 32;
   static const double displayOpszFrom = 20;
-  static const double cardTitleSize = 19;
   static const FontWeight eyebrowWeight = FontWeight.w700;
   static const double eyebrowTracking = 0.24;
   static const double wordmarkSize = 15;
   static const FontWeight wordmarkWeight = FontWeight.w700;
   static const double wordmarkTracking = 0.13;
   static const double bodySize = 15;
-  static const double bodyLineHeight = 1.42;
+  static const double bodyLineHeight = 22 / 15;
 
   static const FontWeight weightDisplay = FontWeight.w800;
   static const FontWeight weightUi = FontWeight.w700;
   static const FontWeight weightLabel = FontWeight.w600;
-  static const FontWeight weightBody = FontWeight.w500;
+  static const FontWeight weightBody = FontWeight.w400;
 }
 
 /// The text sizes (sp) of a style written out in a widget. Prefer a role of
@@ -121,30 +120,32 @@ TextTheme buildAppTextTheme() {
   const w800 = AppTypeTokens.weightDisplay;
   const w700 = AppTypeTokens.weightUi;
   const w600 = AppTypeTokens.weightLabel;
-  const w500 = AppTypeTokens.weightBody;
+  const w400 = AppTypeTokens.weightBody;
   const display = AppFonts.display;
   const body = AppFonts.body;
   return TextTheme(
     displayLarge: _display(52),
     displayMedium: _display(40),
-    displaySmall: _display(28),
+    // The title of a page that says one thing.
+    displaySmall: _type(display, 28, w800, height: 33 / 28, tracking: -0.03),
     headlineLarge: _type(display, 24, w800, height: 1.25),
     headlineMedium: _type(display, 22, w800, height: 1.25),
     headlineSmall: _type(display, 20, w800, height: 1.25),
     // Top bar and screen titles.
     titleLarge: _type(display, 20, w800, height: 1.25),
-    titleMedium: _type(body, 17, w700, height: 1.3),
+    // The head of a section or a card.
+    titleMedium: _type(body, 17, w700, height: 24 / 17, tracking: -0.01),
     // Display names, section titles: 15 sp on a 20 dp line.
     titleSmall: _type(body, 15, w700, height: 1.33),
     // Post body and composer text.
     bodyLarge: _type(
       body,
       AppTypeTokens.bodySize,
-      w500,
+      w400,
       height: AppTypeTokens.bodyLineHeight,
     ),
-    bodyMedium: _type(body, 14, w500, height: 1.4),
-    bodySmall: _type(body, 13, w500, height: 1.35),
+    bodyMedium: _type(body, 14, w400, height: 20 / 14),
+    bodySmall: _type(body, 13, w400, height: 18 / 13),
     // Buttons.
     labelLarge: _type(body, 15, w700, height: 1.33),
     labelMedium: _type(body, 14, w600, height: 1.33),
@@ -165,24 +166,6 @@ abstract final class AppTextStyles {
     height: 1.33,
     tracking: AppTypeTokens.eyebrowTracking,
   ).copyWith(color: theme.colorScheme.onSurfaceVariant);
-
-  /// The title of a side-column card ("Talked about today", "You might like",
-  /// "Follow requests"; dz.css `.box h3`): Inter Display 19 sp w800.
-  static TextStyle cardTitle(ThemeData theme) => _type(
-    AppFonts.display,
-    AppTypeTokens.cardTitleSize,
-    AppTypeTokens.weightDisplay,
-    height: 1.25,
-    tracking: -0.01,
-  ).copyWith(color: theme.colorScheme.onSurface);
-
-  /// [cardTitle] from 600 dp up; the phone keeps its 17 sp w700 title.
-  static TextStyle? cardTitleFor(BuildContext context) {
-    final theme = Theme.of(context);
-    return MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile
-        ? cardTitle(theme)
-        : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
-  }
 
   /// Size of a security code group by width: desktop, tablet, phone.
   static const double securityCodeFigureDesktop = 20;

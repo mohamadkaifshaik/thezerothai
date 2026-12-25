@@ -349,7 +349,7 @@ void main() {
 
         final text = tester.widget<Text>(find.text('Follows you'));
         final fill = entry.value.colorScheme.surfaceContainerHigh;
-        final ink = entry.value.extension<AppColors>()!.secondaryOnRaised;
+        final ink = entry.value.colorScheme.onSurface;
         expect(text.style?.color, ink);
         final lighter = ink.computeLuminance() > fill.computeLuminance()
             ? ink

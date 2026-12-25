@@ -94,6 +94,11 @@ void main() {
   testWidgets('the encrypted thread wraps at text scale 2.0', (tester) async {
     await pumpAt(tester, 390, textScale: 2);
     expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text(kEncryptedNoteText),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text(kEncryptedNoteText), findsOneWidget);
   });
 

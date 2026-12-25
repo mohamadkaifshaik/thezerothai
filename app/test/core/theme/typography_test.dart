@@ -40,16 +40,16 @@ Map<String, TextStyle> _styles(TextTheme t) => {
 const _scale = <String, (String, double, FontWeight, double)>{
   'displayLarge': ('Inter', 52, FontWeight.w800, 1.02),
   'displayMedium': ('Inter', 40, FontWeight.w800, 1.02),
-  'displaySmall': ('Inter', 28, FontWeight.w800, 1.02),
+  'displaySmall': ('Inter', 28, FontWeight.w800, 33 / 28),
   'headlineLarge': ('Inter', 24, FontWeight.w800, 1.25),
   'headlineMedium': ('Inter', 22, FontWeight.w800, 1.25),
   'headlineSmall': ('Inter', 20, FontWeight.w800, 1.25),
   'titleLarge': ('Inter', 20, FontWeight.w800, 1.25),
-  'titleMedium': ('Inter', 17, FontWeight.w700, 1.3),
+  'titleMedium': ('Inter', 17, FontWeight.w700, 24 / 17),
   'titleSmall': ('Inter', 15, FontWeight.w700, 1.33),
-  'bodyLarge': ('Inter', 15, FontWeight.w500, 1.42),
-  'bodyMedium': ('Inter', 14, FontWeight.w500, 1.4),
-  'bodySmall': ('Inter', 13, FontWeight.w500, 1.35),
+  'bodyLarge': ('Inter', 15, FontWeight.w400, 22 / 15),
+  'bodyMedium': ('Inter', 14, FontWeight.w400, 20 / 14),
+  'bodySmall': ('Inter', 13, FontWeight.w400, 18 / 13),
   'labelLarge': ('Inter', 15, FontWeight.w700, 1.33),
   'labelMedium': ('Inter', 14, FontWeight.w600, 1.33),
   'labelSmall': ('Inter', 12, FontWeight.w600, 1.33),
@@ -165,10 +165,16 @@ void main() {
 
       test('$name: tracking is relative to size', () {
         for (final MapEntry(:key, :value) in styles.entries) {
-          final expected = key.startsWith('display')
-              ? AppTypeTokens.displayTracking * value.fontSize!
-              : 0.0;
-          expect(value.letterSpacing, closeTo(expected, 1e-9), reason: key);
+          final em = switch (key) {
+            'displaySmall' => -0.03,
+            'titleMedium' => -0.01,
+            _ => key.startsWith('display') ? AppTypeTokens.displayTracking : 0,
+          };
+          expect(
+            value.letterSpacing,
+            closeTo(em * value.fontSize!, 1e-9),
+            reason: key,
+          );
         }
       });
 

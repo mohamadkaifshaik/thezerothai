@@ -3,9 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The default tile of a List or a Community and the leading tile of a
-/// settings row: a rounded square (`tile` radius) with a 12 % teal tint and
-/// the [icon] in the accent text colour (tealText on light, electric teal on
-/// dark). A [destructive] tile tints with the error colour instead.
+/// settings row: a rounded square, quiet teal, and the [icon] in the accent
+/// colour. A [destructive] tile is red instead.
 /// Decorative: it carries no semantics of its own, the row beside it names
 /// the thing.
 class AppTileIcon extends StatelessWidget {
@@ -16,14 +15,11 @@ class AppTileIcon extends StatelessWidget {
     this.destructive = false,
   });
 
-  /// Strength of the tint over the surface.
-  static const double tintAlpha = 0.12;
-
   final IconData icon;
   final double size;
   final bool destructive;
 
-  /// The glyph colour for [context] (also the tint's base).
+  /// The glyph colour for [context].
   static Color glyphColor(BuildContext context, {bool destructive = false}) =>
       destructive
       ? Theme.of(context).colorScheme.error
@@ -37,7 +33,9 @@ class AppTileIcon extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: glyph.withValues(alpha: tintAlpha),
+          color: destructive
+              ? context.appColors.dangerTint
+              : context.appColors.tealTint,
           borderRadius: BorderRadius.circular(AppRadius.thumb),
         ),
         child: Icon(icon, size: AppIconSize.lg, color: glyph),

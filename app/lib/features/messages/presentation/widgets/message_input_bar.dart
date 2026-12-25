@@ -522,7 +522,7 @@ class _Pill extends StatelessWidget {
         color: fill,
         border: Border.all(
           color: theme.brightness == Brightness.light
-              ? AppFollowRequests.declineBorderLight
+              ? AppPalette.uiBorderOnLight
               : theme.colorScheme.outlineVariant,
           width: 1.5,
         ),

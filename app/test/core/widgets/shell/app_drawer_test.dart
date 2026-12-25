@@ -779,12 +779,9 @@ void main() {
             brightness: dark ? Brightness.dark : Brightness.light,
           );
           await openDrawer(tester);
-          final blue = dark
-              ? AppPalette.drawerTileBlueDark
-              : AppPalette.drawerTileBlue;
-          final teal = dark
-              ? AppPalette.drawerTileTealDark
-              : AppPalette.drawerTileTeal;
+          final colors = dark ? AppColors.dark : AppColors.light;
+          final blue = colors.infoTint;
+          final teal = colors.tealTint;
           expect(tileColor(tester, 'Articles'), blue);
           expect(tileColor(tester, 'Lists'), teal);
           expect(tileColor(tester, 'Communities'), teal);

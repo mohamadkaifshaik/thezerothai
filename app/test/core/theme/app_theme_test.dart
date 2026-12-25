@@ -306,7 +306,7 @@ void main() {
     expect(colors.surfaceContainerLow, const Color(0xFFFAF9F6));
     expect(colors.surfaceContainer, AppPalette.white);
     expect(colors.surfaceContainerHigh, const Color(0xFFEEF1F4));
-    expect(colors.surfaceContainerHighest, const Color(0xFFE6EAEE));
+    expect(colors.surfaceContainerHighest, const Color(0xFFE2E7EC));
     expect(colors.onSurface, AppPalette.navy);
     expect(colors.onSurfaceVariant, AppPalette.mutedOnLight);
     expect(colors.primary, AppPalette.tealText);
@@ -368,7 +368,7 @@ void main() {
       expect(text.titleLarge!.fontWeight, FontWeight.w800);
       expect(text.bodyLarge!.fontFamily, AppFonts.body);
       expect(text.bodyLarge!.fontSize, 15);
-      expect(text.bodyLarge!.height, closeTo(1.42, 0.001));
+      expect(text.bodyLarge!.height, closeTo(22 / 15, 0.001));
       expect(text.titleSmall!.fontSize, 15);
       expect(text.titleSmall!.fontWeight, FontWeight.w700);
       expect(text.headlineSmall!.fontSize, 20);
@@ -445,8 +445,8 @@ void main() {
       expect(AppPalette.mutedOnDark, const Color(0xFF9AA3B2));
       expect(AppPalette.danger, const Color(0xFFB42318));
       expect(AppPalette.dangerOnDark, const Color(0xFFF97066));
-      expect(AppPalette.hairlineLight, const Color(0x140D1528));
-      expect(AppPalette.hairlineDark, const Color(0x1AFAFAFA));
+      expect(AppPalette.hairlineLight, const Color(0x170D1528));
+      expect(AppPalette.hairlineDark, const Color(0x1CFAFAFA));
       expect(AppPalette.scrim, const Color(0x7A08101F));
     });
 
@@ -544,11 +544,11 @@ void main() {
       expect(AppTypeTokens.wordmarkSize, 15);
       expect(AppTypeTokens.wordmarkTracking, 0.13);
       expect(AppTypeTokens.bodySize, 15);
-      expect(AppTypeTokens.bodyLineHeight, 1.42);
+      expect(AppTypeTokens.bodyLineHeight, 22 / 15);
       expect(AppTypeTokens.weightDisplay, FontWeight.w800);
       expect(AppTypeTokens.weightUi, FontWeight.w700);
       expect(AppTypeTokens.weightLabel, FontWeight.w600);
-      expect(AppTypeTokens.weightBody, FontWeight.w500);
+      expect(AppTypeTokens.weightBody, FontWeight.w400);
     });
 
     test('motion curves and durations', () {
@@ -739,7 +739,7 @@ void _componentThemes() {
         final outlined = theme.outlinedButtonTheme.style!;
         final side = outlined.side!.resolve({})!;
         expect(side.color, scheme.outline);
-        expect(side.width, 1.5);
+        expect(side.width, 1);
         expect(contrast(side.color, scheme.surface), greaterThanOrEqualTo(3));
 
         final text = theme.textButtonTheme.style!;
@@ -829,7 +829,7 @@ void _componentThemes() {
         }
       });
 
-      test('chips: pill, 1.5 dp boundary, selected indicator, 12 sp w700', () {
+      test('chips: pill, 1 dp boundary, selected indicator, 12 sp w700', () {
         final chip = theme.chipTheme;
         expect(
           chip.shape,
@@ -841,9 +841,9 @@ void _componentThemes() {
         final on = side.resolve({WidgetState.selected})!;
         final off = side.resolve({})!;
         expect(on.color, app.selectedIndicator);
-        expect(on.width, 1.5);
+        expect(on.width, 1);
         expect(off.color, scheme.outline);
-        expect(off.width, 1.5);
+        expect(off.width, 1);
         for (final c in [on.color, off.color]) {
           expect(contrast(c, scheme.surface), greaterThanOrEqualTo(3));
         }

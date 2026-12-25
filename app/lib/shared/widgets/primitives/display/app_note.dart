@@ -15,18 +15,11 @@ enum AppNoteTone {
 
   /// The tint it stands on and the ink on it.
   (Color fill, Color ink) colors(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = context.appColors;
-    final error = theme.colorScheme.error;
     return switch (this) {
       info => (colors.tealTint, colors.accentText),
-      warning => (
-        theme.brightness == Brightness.light
-            ? AppPalette.warningSurfaceLight
-            : colors.warning.withValues(alpha: .14),
-        colors.warning,
-      ),
-      danger => (error.withValues(alpha: .1), error),
+      warning => (colors.warningTint, colors.warning),
+      danger => (colors.dangerTint, Theme.of(context).colorScheme.error),
     };
   }
 }
@@ -65,7 +58,10 @@ class AppNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.field),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: AppSpacing.sm,
@@ -77,7 +73,14 @@ class AppNote extends StatelessWidget {
               spacing: AppSpacing.smd,
               children: [
                 Icon(this.icon ?? icon, size: AppIconSize.md, color: ink),
-                Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: context.appColors.text2,
+                    ),
+                  ),
+                ),
                 if (!below) ?action,
               ],
             ),

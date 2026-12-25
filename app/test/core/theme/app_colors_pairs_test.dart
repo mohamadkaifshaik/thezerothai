@@ -9,9 +9,9 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   test('light pairs keep the original Pearl literals', () {
     const c = AppColors.light;
-    expect(c.rule, AppPalette.lightContainerHighest);
+    expect(c.rule, AppPalette.notificationDividerLight);
     expect(c.controlBorder, AppPostDetail.controlBorderLight);
-    expect(c.tealTint, AppThread.highlight);
+    expect(c.tealTint, AppPalette.tealSurfaceLight);
     expect(c.sunkenFill, AppPalette.lightContainerHigh);
   });
 
@@ -19,7 +19,7 @@ void main() {
     const c = AppColors.dark;
     expect(c.rule, AppPalette.hairlineDark);
     expect(c.controlBorder, AppPalette.uiBorderOnDark);
-    expect(c.tealTint, AppPalette.darkContainerHigh);
+    expect(c.tealTint, AppPalette.tealSurfaceDark);
     expect(c.sunkenFill, AppPalette.darkContainer);
     expect(c.rule, isNot(AppColors.light.rule));
     expect(c.tealTint, isNot(AppColors.light.tealTint));

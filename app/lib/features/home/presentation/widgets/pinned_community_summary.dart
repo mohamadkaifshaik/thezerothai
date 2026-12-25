@@ -81,9 +81,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                 height: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: light
-                      ? AppPalette.communityIconTileLight
-                      : colors.primaryContainer,
+                  color: context.appColors.tealTint,
                   borderRadius: BorderRadius.circular(AppRadius.thumb),
                 ),
                 child: ExcludeSemantics(
@@ -92,7 +90,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                     style: AppTextStyles.dzMonogram(theme).copyWith(
                       fontSize: 18,
                       fontStyle: FontStyle.normal,
-                      color: light ? colors.primary : colors.onPrimaryContainer,
+                      color: context.appColors.accentText,
                     ),
                   ),
                 ),
