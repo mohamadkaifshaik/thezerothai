@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/post/media/video_picture.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -411,7 +412,7 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
                 child: Center(
                   child: AspectRatio(
                     aspectRatio: player.value.aspectRatio,
-                    child: VideoPlayer(player),
+                    child: VideoPicture(player),
                   ),
                 ),
               )

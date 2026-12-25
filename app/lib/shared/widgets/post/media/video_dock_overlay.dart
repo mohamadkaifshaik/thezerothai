@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import 'video_dock.dart';
+import 'video_picture.dart';
 
 /// The space kept clear at the bottom for the phone's tab bar.
 const double _kBottomClear = 96;
@@ -103,7 +104,7 @@ class _PipView extends StatelessWidget {
         builder: (context, value, _) => value.isInitialized
             ? AspectRatio(
                 aspectRatio: value.aspectRatio,
-                child: VideoPlayer(player),
+                child: VideoPicture(player),
               )
             : const SizedBox.shrink(),
       ),
@@ -297,7 +298,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
               builder: (context, value, _) => Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (value.isInitialized) VideoPlayer(_player),
+                  if (value.isInitialized) VideoPicture(_player),
                   if (_controls)
                     ..._controlsOver(value, size, maxWidth, minWidth),
                   Positioned(

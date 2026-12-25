@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 // ignore: depend_on_referenced_packages
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -14,6 +15,25 @@ class DrawnVideoController extends FakeVideoController {
 }
 
 void useDrawnVideo() => VideoPlayerPlatform.instance = _DrawnVideo();
+
+/// A drawn video that keeps every pointer on it, as the browser's own video
+/// element does.
+void useTapKeepingVideo() => VideoPlayerPlatform.instance = _TapKeepingVideo();
+
+class _TapKeepingVideo extends _DrawnVideo {
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) => RawGestureDetector(
+    behavior: HitTestBehavior.opaque,
+    gestures: {
+      EagerGestureRecognizer:
+          GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+            EagerGestureRecognizer.new,
+            (_) {},
+          ),
+    },
+    child: super.buildViewWithOptions(options),
+  );
+}
 
 class _DrawnVideo extends VideoPlayerPlatform {
   @override
