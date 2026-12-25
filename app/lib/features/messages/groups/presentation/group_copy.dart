@@ -17,6 +17,14 @@ const kGroupNameLabel = 'Group name';
 const kGroupChoosePlan = 'Add the plan it is for';
 const kGroupChangePlan = 'Choose another plan';
 const kGroupPlanOff = 'Take the plan off';
+const kGroupAddPhoto = 'Add a group photo';
+const kGroupChangePhoto = 'Change the photo';
+const kGroupRemovePhoto = 'Remove the photo';
+const kGroupPhotoUnusable =
+    "That file can't be used as a photo. Choose a different image.";
+const kGroupPhotoNotAdded =
+    "The group is ready, but its photo couldn't be added. Try again in "
+    'Group info.';
 
 /// A plan of the group this member does not get to see, or that is gone.
 const kGroupPlanUnseen = "This group's plan isn't available";
@@ -102,7 +110,7 @@ const kGroupSecurityTitle = 'Encryption';
 const kGroupSearchMembers = 'Search members';
 const kGroupNoMemberMatch = 'No members match.';
 const kGroupDescriptionServerNote =
-    'The name and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
+    'The name, photo and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
 
 /// "4 people".
 String groupPeople(int count) => '$count ${count == 1 ? 'person' : 'people'}';
@@ -204,6 +212,8 @@ String groupSystemLine(
       '$actor reset this group\'s encryption. New messages use new keys.',
     GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED =>
       '$actor changed the group\'s plan',
+    GroupEventKind.GROUP_EVENT_KIND_PHOTO_CHANGED =>
+      '$actor changed the group photo',
     _ => '',
   };
 }
@@ -260,6 +270,10 @@ String groupInboxSnippet(
           : '$actor reset the group\'s encryption';
     case GroupEventKind.GROUP_EVENT_KIND_PLAN_CHANGED:
       return actor == null ? 'Plan changed' : '$actor changed the plan';
+    case GroupEventKind.GROUP_EVENT_KIND_PHOTO_CHANGED:
+      return actor == null
+          ? 'Group photo changed'
+          : '$actor changed the group photo';
     case GroupEventKind.GROUP_EVENT_KIND_TEXT:
       break;
     default:

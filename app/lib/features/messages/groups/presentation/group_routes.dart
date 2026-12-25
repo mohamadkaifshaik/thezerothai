@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'group_photo_upload.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
@@ -122,6 +123,7 @@ class _NewGroupPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final profile = context.read<OnboardingBloc>().state.profile;
     return NewGroupScreen(
+      photo: GroupPhotoUpload.maybeOf(context),
       chats: context.read<GroupChats>(),
       people: _following(context),
       own: profile == null
@@ -172,6 +174,7 @@ class _GroupPage extends StatefulWidget {
 }
 
 class _GroupPageState extends State<_GroupPage> {
+  GroupPhotoUpload? _photo;
   late final ValueNotifier<String?> _goTo = ValueNotifier(_known(widget.goTo));
 
   static String? _known(String? id) =>
@@ -240,6 +243,7 @@ class _GroupPageState extends State<_GroupPage> {
         child: widget.info
             ? GroupInfoScreen(
                 ownUserId: ownUserId,
+                photo: _photo ??= GroupPhotoUpload.maybeOf(context),
                 pickPeople: peoplePickerOver(_following(context)),
                 pickPlan: isFeatureEnabled(context, kFeatureBeacons)
                     ? pickGroupPlan
