@@ -21,7 +21,6 @@ class ExplorePhotosSection extends StatelessWidget {
     super.key,
     required this.cubit,
     required this.onOpenEntry,
-    required this.onSeeAll,
     this.autoplaySeed = 0,
   });
 
@@ -29,7 +28,6 @@ class ExplorePhotosSection extends StatelessWidget {
 
   /// Opens the entry at this index of the feed's entries.
   final void Function(int index) onOpenEntry;
-  final VoidCallback onSeeAll;
 
   /// See `ExploreFeedBody.autoplaySeed`.
   final int autoplaySeed;
@@ -53,7 +51,7 @@ class ExplorePhotosSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ExplorePhoneHeading(kExplorePhotosTitle, onSeeAll: onSeeAll),
+              const ExplorePhoneHeading(kExplorePhotosTitle),
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

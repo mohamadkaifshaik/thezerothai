@@ -43,6 +43,7 @@ class AppLabeledField extends StatelessWidget {
     this.autofillHints,
     this.prefixText,
     this.helperColor,
+    this.gapAbove = AppSpacing.md,
   });
 
   final String label;
@@ -83,6 +84,9 @@ class AppLabeledField extends StatelessWidget {
   /// announced as it changes.
   final Color? helperColor;
 
+  /// Over the label; 0 in a form that spaces its fields itself.
+  final double gapAbove;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -110,7 +114,7 @@ class AppLabeledField extends StatelessWidget {
     };
     final caption = error ?? helper;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
+      padding: EdgeInsets.only(top: gapAbove),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

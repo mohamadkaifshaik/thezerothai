@@ -107,6 +107,9 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.text('New plan'), findsOneWidget);
+    expect(find.text('Details'), findsNothing);
+    expect(planChoice('Chat'), findsNothing);
+    await openPlanOptions(tester);
     expect(find.text('Details'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     for (final (label, answer) in const [
@@ -157,7 +160,7 @@ void main() {
 
     pickedDate = now;
     pickedTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 4)));
-    await tapVisible(tester, find.byUiTooltip('Pick a date'));
+    await openPlanCalendar(tester);
     await tapVisible(tester, find.byUiTooltip('Pick a time'));
     expect(
       find.text('Pick a time at least 5 minutes from now.'),
@@ -167,7 +170,7 @@ void main() {
 
     pickedDate = now.add(const Duration(days: 31));
     pickedTime = TimeOfDay.fromDateTime(now);
-    await tapVisible(tester, find.byUiTooltip('Pick a date'));
+    await openPlanCalendar(tester);
     await tapVisible(tester, find.byUiTooltip('Pick a time'));
     expect(find.text('Pick a time within the next 30 days.'), findsOneWidget);
     expect(createEnabled(tester), isFalse);
@@ -178,6 +181,7 @@ void main() {
   ) async {
     final router = await open(tester);
     await fillValid(tester);
+    await openPlanOptions(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
     // The field scrolls itself into view first.
     await tester.pumpAndSettle();
@@ -187,7 +191,7 @@ void main() {
     await tapVisible(tester, find.byUiTooltip('More spots'));
     pickedDate = now.add(const Duration(days: 2));
     pickedTime = const TimeOfDay(hour: 18, minute: 30);
-    await tapVisible(tester, find.byUiTooltip('Pick a date'));
+    await openPlanCalendar(tester);
     await tapVisible(tester, find.byUiTooltip('Pick a time'));
 
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
@@ -281,7 +285,7 @@ void main() {
     await fillValid(tester);
     pickedDate = now;
     pickedTime = TimeOfDay.fromDateTime(now.add(const Duration(minutes: 6)));
-    await tapVisible(tester, find.byUiTooltip('Pick a date'));
+    await openPlanCalendar(tester);
     await tapVisible(tester, find.byUiTooltip('Pick a time'));
     expect(createEnabled(tester), isTrue);
 
@@ -331,6 +335,7 @@ void main() {
   testWidgets('an over-long Details stays open and visible', (tester) async {
     await open(tester);
     await fillValid(tester);
+    await openPlanOptions(tester);
     await tester.enterText(
       field('Details'),
       'x' * (kBeaconDetailsMaxLength + 1),
@@ -343,12 +348,13 @@ void main() {
     expect(createEnabled(tester), isFalse);
   });
 
-  testWidgets('a quick When chip sets the start and Post plan sends it', (
+  testWidgets('a ready day sets the start and Post plan sends it', (
     tester,
   ) async {
     await open(tester);
     await fillValid(tester);
-    await tapVisible(tester, planPill('Tomorrow'));
+    await openPlanDays(tester);
+    await tapVisible(tester, planMenuRow('Tomorrow'));
     expect(find.textContaining('10:00'), findsWidgets);
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
@@ -361,9 +367,10 @@ void main() {
   testWidgets('Now starts ten minutes out; Tonight is offered before 18:45 '
       'only', (tester) async {
     await open(tester);
-    expect(planPill('Tonight'), findsOneWidget);
     await fillValid(tester);
-    await tapVisible(tester, planPill('Now'));
+    await openPlanDays(tester);
+    expect(planMenuRow('Tonight'), findsOneWidget);
+    await tapVisible(tester, planMenuRow('Now'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
     expect(
@@ -385,6 +392,7 @@ void main() {
 
     router.go('/plans/new');
     await tester.pumpAndSettle();
+    await openPlanOptions(tester);
     expect(planAnswer('Length', '1 hr 30 min'), findsOneWidget);
     expect(planAnswer('Cost', 'Split evenly'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);

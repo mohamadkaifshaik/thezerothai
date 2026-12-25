@@ -39,13 +39,11 @@ import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/detail/quick_join.dart';
 import '../../../core/share/calendar_share.dart';
 import '../../../core/share/share_links.dart';
-import '../../../core/widgets/shell/context_pane.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../location/presentation/widgets/area_picture.dart';
 import '../domain/plan_calendar.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
-import 'widgets/cards/plan_line.dart';
 import 'widgets/detail/plan_next_step.dart';
 import 'widgets/detail/plan_overview.dart';
 import 'widgets/detail/plan_seats_card.dart';
@@ -85,7 +83,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
   BeaconDetailCubit _newCubit() => BeaconDetailCubit(
     repository: context.read<BeaconsRepository>(),
     beaconId: widget.beaconId,
-  )..open();
+  )..load();
 
   /// Another plan in the same page: `go` from one plan to another keeps this
   /// page and hands it the new id.
@@ -247,7 +245,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   /// The narrowest page with the next step beside the plan.
   static const double _besideMin = 760;
-  static const double _side = 340;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -379,14 +376,16 @@ class _BeaconScreenState extends State<BeaconScreen> {
             action: AppPillButton(
               label: 'Retry',
               compact: true,
-              onPressed: _cubit.open,
+              onPressed: _cubit.load,
             ),
           ),
   );
 
   Widget _page(BeaconDetailState state) {
     final view = state.view!;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final window = MediaQuery.sizeOf(context).width;
+    final phone = window < AppBreakpoints.mobile;
+    final desktop = window >= AppBreakpoints.desktop;
     return LayoutBuilder(
       builder: (context, box) {
         final beside = box.maxWidth >= _besideMin;
@@ -412,7 +411,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
                         activity: view.beacon.activity,
                         height: phone
                             ? 180
-                            : beside
+                            : desktop
                             ? 210
                             : 170,
                       ),
@@ -423,12 +422,12 @@ class _BeaconScreenState extends State<BeaconScreen> {
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: _gutter,
+                          spacing: AppSpacing.lg,
                           children: [
                             Expanded(child: _plan(state, beside: beside)),
                             if (beside)
                               SizedBox(
-                                width: _side,
+                                width: desktop ? AppSize.sideColumn : 340,
                                 child: _sideColumn(context, state, step),
                               ),
                           ],
@@ -460,8 +459,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
         PlanOverview(
           beacon: beacon,
           faces: state.faces,
-          hosted: state.hosted?.hosted ?? 0,
-          goingPrivate: !viewer.canManage && !viewer.canLeave,
           onPeople: viewer.canManage || viewer.canLeave
               ? () => _open(AppRouter.planPeoplePath(widget.beaconId))
               : null,
@@ -507,15 +504,9 @@ class _BeaconScreenState extends State<BeaconScreen> {
     final viewer = state.view!.viewer;
     final asks =
         viewer.canRequest && (_writingNote || !showsQuickJoin(context, viewer));
-    final others = viewer.canManage
-        ? const <pb.BeaconView>[]
-        : [
-            for (final v in state.hosted?.views ?? const <pb.BeaconView>[])
-              if (v.beacon.beaconId != beacon.beaconId) v,
-          ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.md,
+      spacing: AppSize.sideGap,
       children: [
         if (step != null)
           PlanStepCard(step, note: asks ? _noteBox(state) : null),
@@ -526,26 +517,6 @@ class _BeaconScreenState extends State<BeaconScreen> {
             style: AppTextStyles.dzMeta(Theme.of(context)),
           ),
         ],
-        if (others.isNotEmpty)
-          ContextPaneCard(
-            title: 'More plans by ${planOrganiserName(beacon)}',
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Column(
-                children: [
-                  for (final view in others.take(3))
-                    PlanLine(
-                      key: ValueKey(view.beacon.beaconId),
-                      view: view,
-                      onTap: () => unawaited(
-                        context.push(AppRouter.planPath(view.beacon.beaconId)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -553,7 +524,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
   Widget _noteBox(BeaconDetailState state) => PlanNoteField(
     key: _noteField,
     controller: _note,
-    organiser: planOrganiserName(state.view!.beacon),
+    organiser: planOrganiserFirstName(state.view!.beacon),
     needed: _noteNeeded(state.view!.viewer),
     enabled: state.busy == null,
     onChanged: (_) => setState(() {}),
@@ -608,7 +579,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
     final beacon = view.beacon;
     final idle = state.busy == null;
     final light = Theme.of(context).brightness == Brightness.light;
-    final organiser = planOrganiserName(beacon);
+    final organiser = planOrganiserFirstName(beacon);
 
     Widget button(
       String label,
@@ -700,7 +671,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
             : _writingNote
             ? 'Add a note'
             : planSpotsText(beacon),
-        line: '$organiser approves each request',
+        line: '$organiser approves each request.',
         action: button(
           label,
           action,

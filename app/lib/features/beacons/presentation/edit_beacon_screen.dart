@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -379,6 +381,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
   }
 
   Future<void> _cancelPlan() async {
+    if (_cubit.state.busy) return;
     if (!await confirmCancelPlan(context) || !mounted) return;
     await _cubit.cancelPlan();
   }
@@ -426,7 +429,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
           busyLabel: 'Saving plan',
           draft: _draft,
           form: b == null ? _unready(state) : _form(context, state, b),
-          side: [PlanCancelCard(onCancel: busy ? null : _cancelPlan)],
+          onCancelPlan: _cancelPlan,
         ),
       );
     },
@@ -537,15 +540,14 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
         if (schedule && b.acceptedCount > 0)
           AppNote(planEditNotice(b.acceptedCount)),
       ],
-      trail: [
-        _ReadOnly(
-          beacon: b,
-          started: !schedule,
-          showAudience: !_audienceOpen,
-          communityName: _communityName,
-        ),
-        if (state.saveError case final error?) PlanFormError(error),
-      ],
+      preview: () => unawaited(showPlanPreview(context, _draft)),
+      moreTrail: _ReadOnly(
+        beacon: b,
+        started: !schedule,
+        showAudience: !_audienceOpen,
+        communityName: _communityName,
+      ),
+      trail: [if (state.saveError case final error?) PlanFormError(error)],
     );
   }
 }

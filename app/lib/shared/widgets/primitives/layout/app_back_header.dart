@@ -26,6 +26,7 @@ class AppBackHeader extends StatelessWidget {
     this.namesRoute = false,
     this.verticalPadding = AppHeaderTokens.paddingV,
     this.titleMaxLines = 1,
+    this.line = true,
   });
 
   /// See [AppHeaderRow].
@@ -41,6 +42,9 @@ class AppBackHeader extends StatelessWidget {
   final bool namesRoute;
   final double verticalPadding;
   final int? titleMaxLines;
+
+  /// The hairline under it; none over a form.
+  final bool line;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -67,7 +71,7 @@ class AppBackHeader extends StatelessWidget {
         ),
       ),
       // Spans the pane on the tablet layout (the column's bleed).
-      const AppFullBleed(child: Divider(height: 1)),
+      if (line) const AppFullBleed(child: Divider(height: 1)),
     ],
   );
 }

@@ -294,20 +294,19 @@ class PlanFormError extends StatelessWidget {
 class PlanCancelCard extends StatelessWidget {
   const PlanCancelCard({super.key, required this.onCancel});
 
-  final VoidCallback? onCancel;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) => ContextPaneCard(
     title: "Can't make it?",
-    margin: EdgeInsets.zero,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpacing.sm,
       children: [
-        Text(kPlanCancelNote, style: Theme.of(context).textTheme.bodyMedium),
+        Text(kPlanCancelNote, style: AppTextStyles.dzBody(Theme.of(context))),
         AppPillButton(
           label: 'Cancel plan',
-          variant: AppButtonVariant.danger,
+          variant: AppButtonVariant.dangerOutline,
           compact: true,
           onPressed: onCancel,
         ),

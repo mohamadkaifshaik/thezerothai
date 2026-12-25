@@ -53,12 +53,11 @@ import 'back_to_home.dart';
 import 'compose_gate.dart';
 import 'shell_side_boxes.dart';
 
-/// The Plans pages, each with a side of its own: the list, My plans, a plan,
-/// its people, New plan and Edit plan.
-final _planPagesWithASide = RegExp(r'^/plans(?:/[^/]+(?:/(?:edit|people))?)?$');
+/// The Plans pages with a side of their own: the list, and a plan.
+final _planPagesWithASide = RegExp(r'^/plans(?:/(?!new$|mine$)[^/]+)?$');
 
-/// The desktop pages that take the side column's room themselves: Plans and its
-/// forms (the area and the next plans, the card of the plan being written),
+/// The desktop pages that take the side column's room themselves: Plans (the
+/// area and the next plans), a plan (how to join it),
 /// Creator Studio and the moderators' queue beside its case. An article has the
 /// page to itself, and its author's library stands beside it.
 bool _fillsSideColumn(String location) =>

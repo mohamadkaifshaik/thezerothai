@@ -404,7 +404,7 @@ void main() {
     expect(beacons.calls, ['nearby']);
   });
 
-  testWidgets('photos on For you: whole rows, and See all opens the tab', (
+  testWidgets('photos on For you: whole rows', (
     tester,
   ) async {
     feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(8));
@@ -417,11 +417,6 @@ void main() {
     final small = tester.getSize(find.byType(ExploreFeedTile).at(1));
     expect(big.width, closeTo(small.width * 2 + 4, 0.1));
     expect(big.height, closeTo(small.height * 2 + 4, 0.1));
-    await tester.tap(
-      find.bySemanticsLabel('See all photos people posted'),
-    );
-    await tester.pumpAndSettle();
-    expect(tabBar(tester).selectedIndex, 2);
     expect(feed.calls, 1);
   });
 

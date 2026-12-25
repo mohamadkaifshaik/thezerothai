@@ -56,6 +56,7 @@ Finder _inDialogPreview(Finder f) => find.descendant(
 );
 
 final _previewAction = find.widgetWithText(AppPillButton, kPlanPreviewTitle);
+final _options = find.widgetWithText(AppPillButton, 'More options');
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 final _tips = find.text(kPlanTipsTitle);
 final _cancelCard = find.text("Can't make it?");
@@ -65,6 +66,7 @@ final String _editPath = AppRouter.planEditPath(kBeaconIdA);
 /// Fills the create form's text fields.
 Future<void> _fillCreate(WidgetTester tester) async {
   await tester.enterText(_inForm(_field('Title')), ('  Board games '));
+  await openPlanOptions(tester);
   await tester.enterText(_inForm(_field('Details')), 'Bring snacks');
   await tester.enterText(_inForm(_field('Meeting point')), 'Library hall');
   await tester.pumpAndSettle();
@@ -88,9 +90,10 @@ void _organise(PlansTabletRig rig, {int accepted = 0}) {
   );
 }
 
-/// Opens the Preview dialog from the header action, runs [check] inside it,
+/// Opens the Preview dialog under "More options", runs [check] inside it,
 /// and closes it again (the form is behind a scrim while it is open).
 Future<void> _peek(WidgetTester tester, Future<void> Function() check) async {
+  await openPlanOptions(tester);
   await _tapInForm(tester, _previewAction);
   expect(find.byType(Dialog), findsOneWidget);
   await check();
@@ -113,6 +116,7 @@ void main() {
       expect(find.text('Edit plan'), findsOneWidget);
       expect(_inForm(find.byUiTooltip('Pick a date')), findsOneWidget);
       expect(_inForm(find.byUiTooltip('Pick a time')), findsOneWidget);
+      await openPlanOptions(tester);
       expect(planAnswer('Length', '1 hr'), findsOneWidget);
       expect(planAnswer('Cost', 'Free'), findsOneWidget);
       expect(rig.server.calls, ['get']);
@@ -140,9 +144,9 @@ void main() {
     }
   });
 
-  group('band B: a pushed form has no context pane', () {
+  group('band B: a pushed form lends its boxes to the side column', () {
     testWidgets('New plan from the Plans list: the form replaces the '
-        'page, with the Preview action and inline tips; back restores it', (
+        'page, with the card and the tips beside it; back restores it', (
       tester,
     ) async {
       final rig = PlansTabletRig();
@@ -151,58 +155,55 @@ void main() {
       await tester.tap(find.byTooltip('New plan'));
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsNothing);
-      expect(_previewAction, findsOneWidget);
+      expect(find.byType(PlanDraftCard), findsOneWidget);
       expect(_tips, findsOneWidget);
-      expectTabletPanes(tester, _formPage(), 1024);
+      expect(tester.getSize(_formPage()).width, 599);
 
       rig.router.pop();
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsWidgets);
     });
 
-    testWidgets(
-      'Edit from a plan: no Preview action and no cancel box while it '
-      'loads, both once it has',
-      (tester) async {
-        final rig = PlansTabletRig();
-        _organise(rig);
-        await rig.pump(
-          tester,
-          location: AppRouter.planPath(kBeaconIdA),
-          realForms: true,
-        );
-        final hold = rig.server.holdGet = Completer<void>();
-        await tester.tap(find.widgetWithText(AppPillButton, 'Edit'));
-        await tester.pumpAndSettle();
-        expect(find.bySemanticsLabel('Loading plan'), findsOneWidget);
-        expect(_previewAction, findsNothing);
-        expect(_cancelCard, findsNothing);
+    testWidgets('Edit from a plan: no options and no cancel box while it '
+        'loads, both once it has', (tester) async {
+      final rig = PlansTabletRig();
+      _organise(rig);
+      await rig.pump(
+        tester,
+        location: AppRouter.planPath(kBeaconIdA),
+        realForms: true,
+      );
+      final hold = rig.server.holdGet = Completer<void>();
+      await tester.tap(find.widgetWithText(AppPillButton, 'Edit'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Loading plan'), findsOneWidget);
+      expect(_options, findsNothing);
+      expect(_cancelCard, findsNothing);
 
-        hold.complete();
-        await tester.pumpAndSettle();
-        expect(_previewAction, findsOneWidget);
-        expect(_cancelCard, findsOneWidget);
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(_options, findsOneWidget);
+      expect(_cancelCard, findsOneWidget);
 
-        rig.router.pop();
-        await tester.pumpAndSettle();
-        expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
-      },
-    );
+      rig.router.pop();
+      await tester.pumpAndSettle();
+      expect(rig.uri.path, AppRouter.planPath(kBeaconIdA));
+    });
 
     testWidgets(
-      'a failed load: no preview and no cancel box over the error, both '
+      'a failed load: no options and no cancel box over the error, both '
       'after Retry',
       (tester) async {
         final rig = PlansTabletRig();
         rig.server.refusals.add(const NetworkException('down'));
         await rig.pump(tester, location: _editPath, realForms: true);
         expect(find.text('Retry'), findsOneWidget);
-        expect(_previewAction, findsNothing);
+        expect(_options, findsNothing);
         expect(_cancelCard, findsNothing);
 
         await tester.tap(find.text('Retry'));
         await tester.pumpAndSettle();
-        expect(_previewAction, findsOneWidget);
+        expect(_options, findsOneWidget);
         expect(_cancelCard, findsOneWidget);
       },
     );
@@ -216,7 +217,7 @@ void main() {
         location: AppRouter.planEditPath('1999999999999999999'),
         realForms: true,
       );
-      expect(_previewAction, findsNothing);
+      expect(_options, findsNothing);
       expect(_cancelCard, findsNothing);
     });
   });
@@ -268,7 +269,7 @@ void main() {
         );
       });
 
-      await _tapInForm(tester, find.byUiTooltip('Pick a date'));
+      await openPlanCalendar(tester);
       await _tapInForm(tester, find.byUiTooltip('Pick a time'));
       String label(String tooltip) => tester
           .widget<Text>(
@@ -421,7 +422,7 @@ void main() {
         realForms: true,
       );
 
-      await _tapInForm(tester, find.byUiTooltip('Pick a date'));
+      await openPlanCalendar(tester);
       await _tapInForm(tester, find.byUiTooltip('Pick a time'));
       String label(String tooltip) => tester
           .widget<Text>(
@@ -574,6 +575,7 @@ void main() {
           realForms: true,
         );
         await _fillCreate(tester);
+        await openPlanOptions(tester);
         await _tapInForm(tester, _previewAction);
 
         expect(find.byType(Dialog), findsOneWidget);
@@ -626,6 +628,7 @@ void main() {
         );
         await tester.enterText(_inForm(_field('Title')), 'Tea at four');
         await tester.pumpAndSettle();
+        await openPlanOptions(tester);
         await _tapInForm(tester, _previewAction);
         expect(_inDialogPreview(find.text('Tea at four')), findsOneWidget);
         expect(_inDialogPreview(find.text(kMeetingPointNote)), findsOne);
@@ -634,15 +637,15 @@ void main() {
       });
 
       testWidgets('edit at ${w.toInt()} while loading and after a failure: '
-          'no Preview action and no cancel box', (tester) async {
+          'no options and no cancel box', (tester) async {
         final rig = PlansTabletRig();
         final hold = rig.server.holdGet = Completer<void>();
         await rig.pump(tester, location: _editPath, width: w, realForms: true);
-        expect(_previewAction, findsNothing);
+        expect(_options, findsNothing);
         expect(_cancelCard, findsNothing);
         hold.complete();
         await tester.pumpAndSettle();
-        expect(_previewAction, findsOneWidget);
+        expect(_options, findsOneWidget);
         expect(_cancelCard, findsOneWidget);
 
         final failed = PlansTabletRig();
@@ -654,7 +657,7 @@ void main() {
           realForms: true,
         );
         expect(find.text('Retry'), findsOneWidget);
-        expect(_previewAction, findsNothing);
+        expect(_options, findsNothing);
         expect(_cancelCard, findsNothing);
       });
     }
@@ -666,14 +669,13 @@ void main() {
     for (final (w, beside) in const <(double, bool)>[
       (360, false),
       (744, false),
-      (919, false),
-      (920, true),
+      (1023, false),
       (1024, true),
       (1200, true),
       (1440, true),
     ]) {
       testWidgets(
-        'New plan at ${w.toInt()}: ${beside ? 'the finished card on the right' : 'no card, Preview after the form'}, and the tips',
+        'New plan at ${w.toInt()}: ${beside ? 'the finished card and the tips beside it' : 'the form alone'}',
         (tester) async {
           final rig = PlansTabletRig();
           await rig.pump(
@@ -684,9 +686,8 @@ void main() {
             realForms: true,
           );
           expect(card(), beside ? findsOneWidget : findsNothing);
-          expect(_previewAction, findsOneWidget);
           for (final tip in kPlanTips) {
-            expect(_inForm(find.text(tip)), findsOneWidget);
+            expect(find.text(tip), beside ? findsOneWidget : findsNothing);
           }
           final field = tester.getRect(_inForm(_field('Title')));
           if (beside) {
@@ -729,17 +730,17 @@ void main() {
       expect(rig.server.calls, isEmpty);
     });
 
-    testWidgets('across 919 and 920 what was typed stays', (tester) async {
+    testWidgets('across 1023 and 1024 what was typed stays', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
         location: AppRouter.planNewPath,
-        width: 919,
+        width: 1023,
         height: 1100,
         realForms: true,
       );
       await tester.enterText(_inForm(_field('Title')), 'Board games');
-      for (final w in const <double>[920, 1300, 700, 390]) {
+      for (final w in const <double>[1024, 1300, 700, 390]) {
         await rig.resize(tester, w);
         expect(_inForm(find.text('Board games')), findsWidgets);
         expectNoOverflow(tester);
@@ -764,7 +765,9 @@ void main() {
             height: 1100,
             realForms: true,
           );
-          await _tapInForm(tester, find.byUiTooltip(tooltip));
+          name == 'date'
+              ? await openPlanCalendar(tester)
+              : await _tapInForm(tester, find.byUiTooltip(tooltip));
           expect(
             find.byType(name == 'date' ? DatePickerDialog : TimePickerDialog),
             findsOneWidget,
@@ -814,7 +817,7 @@ void main() {
         realForms: true,
       );
       final start = DateTime.now().add(const Duration(hours: 1));
-      await _tapInForm(tester, find.byUiTooltip('Pick a date'));
+      await openPlanCalendar(tester);
       // Switch to typing the date and pick the day after the default start.
       await tester.tap(find.byIcon(Icons.edit_outlined).last);
       await tester.pumpAndSettle();
@@ -960,8 +963,8 @@ void main() {
   });
 
   group('RTL and focus', () {
-    testWidgets('band B in RTL: no pane, the form beside the rail on the '
-        'right, the tips marks at the start', (tester) async {
+    testWidgets('band B in RTL: the form beside the rail on the right, its '
+        'boxes on the left, the tips marks at the start', (tester) async {
       final rig = PlansTabletRig();
       await rig.pump(
         tester,
@@ -974,12 +977,16 @@ void main() {
       final rail = tester.getRect(find.byKey(const ValueKey('tablet-rail')));
       expect(rail.right, 1024);
       expect(page.right, rail.left);
-      expect(page.left, 0);
+      expect(page.width, 599);
+      expect(
+        tester.getRect(find.byType(PlanDraftCard)).right,
+        lessThan(page.left),
+      );
       // The tips' check marks sit at the start (right) of each line.
-      final tip = _inForm(find.text(kPlanTips.first));
+      final tip = find.text(kPlanTips.first);
       final mark = find.descendant(
         of: find.ancestor(of: tip, matching: find.byType(Row)).first,
-        matching: find.byIcon(Icons.check_circle_outline),
+        matching: findDz(DzIcons.check),
       );
       expect(tester.getRect(mark).left, greaterThan(tester.getRect(tip).right));
     });
@@ -1037,11 +1044,26 @@ void main() {
             tester.getRect(find.byKey(const ValueKey('tablet-rail'))).left,
             0,
           );
-          expectTabletPanes(tester, _formPage(), env.size.width);
-          expect(_previewAction, findsOneWidget);
+          final beside = env.size.width >= 1024;
+          if (beside) {
+            expect(
+              tester.getSize(_formPage()).width,
+              ShellGeometry.tabletFeedWidthFor(
+                    env.size.width - AppSize.railCompact,
+                  )! -
+                  1,
+            );
+          } else {
+            expectTabletPanes(tester, _formPage(), env.size.width);
+          }
+          expect(find.byType(PlanDraftCard), findsNWidgets(beside ? 1 : 0));
           expect(
-            location == AppRouter.planNewPath ? _tips : _cancelCard,
-            findsOneWidget,
+            _tips,
+            findsNWidgets(beside && location == AppRouter.planNewPath ? 1 : 0),
+          );
+          expect(
+            _cancelCard,
+            findsNWidgets(location == AppRouter.planNewPath ? 0 : 1),
           );
           expect(
             ShellGeometry.maybeOf(tester.element(_formPage()))?.tablet,

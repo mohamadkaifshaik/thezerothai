@@ -13,6 +13,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
@@ -240,8 +241,12 @@ void main() {
         testWidgets('the look', (tester) async {
           await _open(tester, size, AppRouter.planNewPath);
           // One order at every width: what, when, where, seats, who and cost.
-          expect(_previewAction, findsOneWidget);
-          expect(find.text(kPlanTipsTitle), findsOneWidget);
+          expect(_previewAction, findsNothing);
+          expect(
+            find.text(kPlanTipsTitle),
+            size.width >= 1024 ? findsOneWidget : findsNothing,
+          );
+          await openPlanOptions(tester);
           var last = double.negativeInfinity;
           for (final f in [
             _field('Title'),
@@ -263,6 +268,7 @@ void main() {
           await tester.enterText(_field('Title'), _planTitle);
           await tester.enterText(_field('Meeting point'), 'Third Wave Coffee');
           await tester.pumpAndSettle();
+          await openPlanOptions(tester);
           await tester.ensureVisible(_previewAction);
           await tester.pumpAndSettle();
           await tester.tap(_previewAction);
@@ -290,7 +296,6 @@ void main() {
             AppRouter.planEditPath(kBeaconIdA),
             organiser: true,
           );
-          expect(_previewAction, findsOneWidget);
           expect(
             tester.widget<TextField>(_field('Title')).controller?.text,
             _planTitle,

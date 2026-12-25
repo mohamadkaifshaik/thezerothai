@@ -468,7 +468,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
             busyLabel: 'Creating plan',
             draft: _draft,
             form: _form(context, state),
-            side: const [PlanTipsCard()],
+            tips: true,
           ),
         ),
       );
@@ -533,6 +533,8 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           onSelected: (c) => _update(() => _cost = c),
           row: row,
         ),
+      ],
+      more: [
         ({required row}) => AppChoiceField<pb.ChatPreference>(
           label: 'Chat',
           icon: Icons.chat_bubble_outline,
@@ -548,6 +550,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
           row: row,
         ),
       ],
+      preview: () => unawaited(showPlanPreview(context, _draft)),
       trail: [if (state.error case final error?) PlanFormError(error)],
     );
   }
