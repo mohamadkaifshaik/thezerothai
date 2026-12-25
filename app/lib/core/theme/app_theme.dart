@@ -324,8 +324,8 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       width: AppSize.drawerWidth,
       shape: const RoundedRectangleBorder(),
     ),
-    // ThemeData cannot carry a BoxShadow list: the dialog primitive (PR 2.6)
-    // paints AppShadows.brand.
+    // ThemeData cannot carry a BoxShadow list: AppDialogFrame paints
+    // AppShadows.dialog.
     dialogTheme: DialogThemeData(
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,

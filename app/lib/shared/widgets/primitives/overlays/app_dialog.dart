@@ -3,7 +3,7 @@ import 'dart:ui' show SemanticsRole;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../core/widgets/layout/dialog_layout.dart';
 import '../buttons/app_pill_button.dart';
 
 /// Shows a dialog on the root navigator (above the shell) with the redesign
@@ -17,52 +17,22 @@ import '../buttons/app_pill_button.dart';
 /// [destructive] announces the dialog as an alert dialog. Call sites pass a
 /// body built from [AppDialog] or [AppConfirmDialog].
 ///
-/// On the tablet layout (600-1199 dp) the dialog is
-/// centred on the content area instead of the window, `min(maxWidth, C - 48)`
-/// wide ([TabletModalHost]); the barrier still covers the whole window, rail
-/// included. On the desktop layout (the same flags, >= 1200 dp) it is
-/// centred on the shell's feed column, `min(maxWidth, W - 48)` wide (D1).
-/// Elsewhere it is centred on the window, as before.
-///
-/// [host] overrides the tablet presentation resolved from [context]: a
-/// caller that opens the dialog from a navigator's own context after an
-/// `await` resolves it from its own context first
-/// (`TabletModalHost.of(context)`) and passes it here.
+/// It stands in the middle of the window, `min(maxWidth, W - 48)` wide from
+/// 600 dp ([dialogInsets]); the barrier covers the whole window.
 Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double maxWidth = 560,
   bool destructive = false,
   bool barrierDismissible = true,
-  TabletModalHost? host,
 }) {
-  final resolved = host ?? TabletModalHost.of(context);
-  if (resolved != null) {
-    return showDialog<T>(
-      context: context,
-      useRootNavigator: true,
-      // The insets carry the safe area (the content area starts past it).
-      useSafeArea: false,
-      barrierDismissible: barrierDismissible,
-      builder: (dialogContext) => TabletModalScope(
-        host: resolved,
-        child: Builder(
-          builder: (context) => _AppDialogFrame(
-            maxWidth: maxWidth,
-            destructive: destructive,
-            insetPadding: resolved.dialogInsets(context, maxWidth: maxWidth),
-            child: builder(context),
-          ),
-        ),
-      ),
-    );
-  }
   return showDialog<T>(
     context: context,
     useRootNavigator: true,
-    useSafeArea: true,
+    // From 600 dp the insets carry the safe area.
+    useSafeArea: !opensAsDialog(context),
     barrierDismissible: barrierDismissible,
-    builder: (dialogContext) => _AppDialogFrame(
+    builder: (dialogContext) => AppDialogFrame(
       maxWidth: maxWidth,
       destructive: destructive,
       child: builder(dialogContext),
@@ -73,31 +43,20 @@ Future<T?> showAppDialog<T>({
 /// Shows a dialog whose [builder] returns the whole Material dialog (an
 /// `AlertDialog`, a `Dialog`), for the call sites that predate [AppDialog].
 ///
-/// Outside the tablet and desktop layouts this is exactly
-/// `showDialog(context:, barrierDismissible:, builder:)`, so phones and
-/// desktop do not change (ruling R-1). On the
-/// desktop layout (>= 1200 dp) it is as below, centred on the
-/// shell's feed column and `min(maxWidth, W - 48)` at most (D1).
-///
-/// On the tablet layout (600-1199 dp) it goes on
-/// the root navigator with the barrier over the whole window (rail
-/// included), and the dialog is centred on the content area, between
-/// [minWidth] and `min(maxWidth, C - 48)` wide, its height at most
-/// `H - keyboard - 48`. The defaults are the
-/// confirm and alert range, 280-400; a form dialog passes its own width.
-/// The dialog picks both up from the ambient `DialogTheme`, so a call site
-/// that sets `insetPadding` or `constraints` itself keeps its own. [host] is
-/// as for [showAppDialog].
+/// On a phone this is exactly `showDialog(context:, barrierDismissible:,
+/// builder:)`. From 600 dp the dialog goes on the root navigator, in the
+/// middle of the window, between [minWidth] and `min(maxWidth, W - 48)` wide.
+/// The defaults are the confirm and alert range, 280-400; a form dialog passes
+/// its own width. The dialog picks both up from the ambient `DialogTheme`, so
+/// a call site that sets `insetPadding` or `constraints` itself keeps its own.
 Future<T?> showAppMaterialDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double minWidth = AppSize.alertDialogMin,
   double maxWidth = AppSize.alertDialogMax,
   bool barrierDismissible = true,
-  TabletModalHost? host,
 }) {
-  final resolved = host ?? TabletModalHost.of(context);
-  if (resolved == null) {
+  if (!opensAsDialog(context)) {
     return showDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
@@ -109,65 +68,61 @@ Future<T?> showAppMaterialDialog<T>({
     useRootNavigator: true,
     useSafeArea: false,
     barrierDismissible: barrierDismissible,
-    builder: (_) => TabletModalScope(
-      host: resolved,
-      child: Builder(
-        builder: (context) => DialogTheme(
-          data: DialogTheme.of(context).copyWith(
-            insetPadding: resolved.dialogInsets(context, maxWidth: maxWidth),
-            constraints: BoxConstraints(minWidth: minWidth, maxWidth: maxWidth),
-          ),
-          child: Builder(builder: builder),
-        ),
+    builder: (context) => DialogTheme(
+      data: DialogTheme.of(context).copyWith(
+        insetPadding: dialogInsets(context, maxWidth: maxWidth),
+        constraints: BoxConstraints(minWidth: minWidth, maxWidth: maxWidth),
       ),
+      child: Builder(builder: builder),
     ),
   );
 }
 
-class _AppDialogFrame extends StatelessWidget {
-  const _AppDialogFrame({
+/// The card of every dialog: in the middle of the window ([dialogInsets]), at
+/// most [maxWidth] wide and as tall as its [child], or [height] where the
+/// window has the room.
+class AppDialogFrame extends StatelessWidget {
+  const AppDialogFrame({
+    super.key,
     required this.maxWidth,
-    required this.destructive,
     required this.child,
-    this.insetPadding = const EdgeInsets.all(AppSpacing.lg),
+    this.height,
+    this.destructive = false,
   });
 
   final double maxWidth;
+  final double? height;
   final bool destructive;
   final Widget child;
 
-  /// Space around the dialog (the keyboard inset is added to it).
-  final EdgeInsets insetPadding;
-
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(AppRadius.card);
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       // Dialog adds the keyboard inset to this, so the height stops above it.
-      insetPadding: insetPadding,
+      insetPadding: dialogInsets(context, maxWidth: maxWidth),
       constraints: BoxConstraints(maxWidth: maxWidth),
       semanticsRole: destructive
           ? SemanticsRole.alertDialog
           : SemanticsRole.dialog,
-      // The shadow is AppShadows.brand: DialogThemeData cannot hold it.
+      // The shadow is AppShadows.dialog: DialogThemeData cannot hold it.
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: radius,
-          boxShadow: AppShadows.brand,
-          border: dark ? Border.all(color: colors.hairline) : null,
+          boxShadow: AppShadows.dialog,
         ),
         // A list row or a radio button in the body draws its ink on this.
         child: Material(
           type: MaterialType.transparency,
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
-          child: child,
+          child: height == null
+              ? child
+              : SizedBox(width: maxWidth, height: height, child: child),
         ),
       ),
     );

@@ -88,9 +88,7 @@ typedef SchedulePickTime = Future<TimeOfDay?> Function(
   required TimeOfDay initial,
 });
 
-/// The Material date picker: today's `showDatePicker` on phones and
-/// desktop; on the tablet layout centred where the Schedule dialog is (the
-/// content area beside the rail, or the window over a full-screen page).
+/// The Material date picker.
 Future<DateTime?> _platformPickDate(
   BuildContext context, {
   required DateTime initial,
@@ -104,7 +102,7 @@ Future<DateTime?> _platformPickDate(
   helpText: 'Date',
 );
 
-/// The Material time picker, placed as [_platformPickDate].
+/// The Material time picker.
 Future<TimeOfDay?> _platformPickTime(
   BuildContext context, {
   required TimeOfDay initial,

@@ -17,8 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/rigs/profile_tablet_rig.dart';
-import '../../../../support/rigs/tablet_modal_harness.dart'
-    show openDialogRect, tabletContentRect;
+import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
@@ -91,18 +90,17 @@ void main() {
 
   group('Edit profile: "How others see you"', () {
     for (final w in <double>[600, 744, 839, 840, 1024, 1199]) {
-      testWidgets('at $w: a D 560 dialog on the content area, the saved '
+      testWidgets('at $w: a D 560 dialog in the middle, the saved '
           'profile, Close', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w, location: AppRouter.editProfilePath);
         await _openPreview(tester);
         expect(tester.takeException(), isNull);
 
-        final content = tabletContentRect(Size(w, 900));
         final dialog = openDialogRect(tester);
-        final max = (content.width - 48).clamp(0, AppSize.dialogMax);
+        final max = (w - 48).clamp(0, AppSize.dialogMax);
         expect(dialog.width, lessThanOrEqualTo(max + 0.5));
-        expect(dialog.center.dx, closeTo(content.center.dx, 1));
+        expect(dialog.center.dx, closeTo(w / 2, 0.5));
 
         expect(_inPreview(find.byType(ProfileHeader)), findsOneWidget);
         expect(_inPreview(find.text('@$kRigOwnHandle')), findsOneWidget);
@@ -322,9 +320,7 @@ void main() {
       }
     }
 
-    testWidgets('RTL at 1024: the dialog is centred on the content area', (
-      tester,
-    ) async {
+    testWidgets('RTL at 1024: the dialog is in the middle', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(
         tester,
@@ -333,11 +329,7 @@ void main() {
         location: AppRouter.editProfilePath,
       );
       await _openPreview(tester);
-      final content = tabletContentRect(
-        const Size(1024, 900),
-        textDirection: TextDirection.rtl,
-      );
-      expect(openDialogRect(tester).center.dx, closeTo(content.center.dx, 1));
+      expect(openDialogRect(tester).center.dx, closeTo(512, 0.5));
       // The avatar sits at the start (right) edge of the preview.
       final frame = tester.getRect(find.byType(EditProfilePreview));
       final avatar = tester.getRect(_inPreview(find.byType(AppAvatar)));
@@ -402,8 +394,8 @@ void main() {
         expect(
           _previewAction(),
           w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop
-                ? findsOneWidget
-                : findsNothing,
+              ? findsOneWidget
+              : findsNothing,
           reason: '$w',
         );
       }
@@ -420,10 +412,9 @@ void main() {
         await rig.resize(tester, w);
         expect(tester.takeException(), isNull, reason: '$w');
         expect(find.text(kEditProfilePreviewTitle), findsOneWidget);
-        final content = tabletContentRect(Size(w, 900));
         expect(
           openDialogRect(tester).center.dx,
-          closeTo(content.center.dx, 1),
+          closeTo(w / 2, 0.5),
           reason: '$w',
         );
         expect(
@@ -439,7 +430,7 @@ void main() {
 
   group('Edit profile: the discard confirm (D 280-400)', () {
     for (final w in <double>[700, 1024]) {
-      testWidgets('at $w: 280-400 wide on the content area; Escape keeps '
+      testWidgets('at $w: 280-400 wide in the middle; Escape keeps '
           'editing', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(tester, width: w, location: AppRouter.editProfilePath);
@@ -450,8 +441,7 @@ void main() {
         expect(find.text('Discard changes?'), findsOneWidget);
         final dialog = openDialogRect(tester);
         expect(dialog.width, inInclusiveRange(280, 400));
-        final content = tabletContentRect(Size(w, 900));
-        expect(dialog.center.dx, closeTo(content.center.dx, 1));
+        expect(dialog.center.dx, closeTo(w / 2, 0.5));
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();

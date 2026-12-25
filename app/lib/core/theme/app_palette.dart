@@ -268,6 +268,11 @@ abstract final class AppShadows {
   static const List<BoxShadow> brand = [
     BoxShadow(color: Color(0x380D1528), offset: Offset(0, 11), blurRadius: 25),
   ];
+
+  /// Under a dialog, over the backdrop.
+  static const List<BoxShadow> dialog = [
+    BoxShadow(color: Color(0x5208101F), offset: Offset(0, 24), blurRadius: 64),
+  ];
   static const List<BoxShadow> primaryGlow = [
     BoxShadow(color: primaryGlowColor, offset: Offset(0, 10), blurRadius: 26),
   ];

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/layout/tablet_modal.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -104,17 +103,12 @@ const kSignOutDraftsBody = 'Your unsent posts stay on this device.';
 /// "Sign out?" for an account that has unsent posts on this device.
 /// Resolves to [SignOutDraftsChoice.delete] or [SignOutDraftsChoice.keep], or
 /// null for "Cancel" and a dismissed dialog (the user stays signed in).
-/// [host] is the tablet presentation resolved where the sign-out started
-/// (the caller opens this from the root navigator's own context).
-Future<SignOutDraftsChoice?> showSignOutDraftsDialog(
-  BuildContext context, {
-  TabletModalHost? host,
-}) => showAppDialog<SignOutDraftsChoice>(
-  context: context,
-  maxWidth: AppSize.alertDialogMax,
-  host: host,
-  builder: (_) => const SignOutDraftsDialog(),
-);
+Future<SignOutDraftsChoice?> showSignOutDraftsDialog(BuildContext context) =>
+    showAppDialog<SignOutDraftsChoice>(
+      context: context,
+      maxWidth: AppSize.alertDialogMax,
+      builder: (_) => const SignOutDraftsDialog(),
+    );
 
 class SignOutDraftsDialog extends StatelessWidget {
   const SignOutDraftsDialog({super.key});

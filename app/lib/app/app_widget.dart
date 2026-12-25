@@ -42,7 +42,7 @@ import '../core/vault/vault_status.dart' show VaultStatus;
 import '../core/widgets/shell/explore_retap_signal.dart';
 import '../core/widgets/shell/home_retap_signal.dart';
 import '../core/widgets/states/service_paused_view.dart';
-import '../core/widgets/layout/tablet_modal.dart';
+import '../core/widgets/layout/tablet_snack_bars.dart';
 import '../features/account/data/account_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/domain/auth_failure.dart';

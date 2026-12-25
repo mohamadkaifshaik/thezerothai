@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/layout/tablet_modal.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -25,14 +24,8 @@ import 'subscription_view.dart';
 /// With billing configured it says how the account's subscription stands and
 /// offers what the store allows now; the price is the store's. While nothing
 /// can be bought, a line stands in the button's place.
-///
-/// On the tablet layout ([host]) the dialog is centred on the content area
-/// beside the rail; the barrier still covers the whole window, rail included.
 class PremiumDialog extends StatelessWidget {
-  const PremiumDialog({super.key, this.host});
-
-  /// The tablet presentation (`dialogPageHost`); null: today's.
-  final TabletModalHost? host;
+  const PremiumDialog({super.key});
 
   static const title = 'Room for longer thoughts';
   static const subtitle = 'Plus is for people who write.';
@@ -61,22 +54,10 @@ class PremiumDialog extends StatelessWidget {
     if (phone) {
       return Dialog.fullscreen(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        child: content,
+        child: SafeArea(child: content),
       );
     }
-    return Dialog(
-      insetPadding:
-          host?.dialogInsets(context, maxWidth: AppSize.plansDialog) ??
-          const EdgeInsets.all(AppSpacing.lg),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSize.plansDialog),
-        child: content,
-      ),
-    );
+    return AppDialogFrame(maxWidth: AppSize.plansDialog, child: content);
   }
 }
 
@@ -92,11 +73,10 @@ class PremiumDialogPage extends Page<void> {
       settings: this,
       barrierDismissible: true,
       barrierLabel: 'Close',
-      // [DialogPageFrame] adds the safe area (but on the tablet layout).
+      barrierColor: context.appColors.scrim,
+      // The dialog keeps clear of the safe area itself.
       useSafeArea: false,
-      builder: (context) => DialogPageFrame(
-        builder: (context, host) => PremiumDialog(host: host),
-      ),
+      builder: (_) => const PremiumDialog(),
     );
   }
 }

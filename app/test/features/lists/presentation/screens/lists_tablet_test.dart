@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
 import '../../../../support/rigs/lists_tablet_rig.dart';
-import '../../../../support/rigs/tablet_modal_harness.dart'
-    show openDialogRect, tabletContentRect;
+import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 
 // Menus and dialogs on the tablet layout: the List's
 // overflow menu stays anchored, and the Remove confirm and the List editor
@@ -58,9 +57,7 @@ void main() {
     }
 
     for (final w in <double>[700, 1024]) {
-      final content = tabletContentRect(Size(w, 900));
-
-      testWidgets('at $w the List editor is a dialog on the content area, '
+      testWidgets('at $w the List editor is a dialog in the middle, '
           'and its Delete confirm a D 280-400; Escape cancels', (tester) async {
         final rig = ListsTabletRig();
         await rig.pump(tester, width: w);
@@ -71,8 +68,8 @@ void main() {
         expect(find.text('Edit List'), findsOneWidget);
         final editor = openDialogRect(tester);
         expect(editor.width, lessThanOrEqualTo(480));
-        expect(editor.width, lessThanOrEqualTo(content.width - 48));
-        expect(editor.center.dx, closeTo(content.center.dx, 1));
+        expect(editor.width, lessThanOrEqualTo(w - 48));
+        expect(editor.center.dx, closeTo(w / 2, 0.5));
 
         await tester.ensureVisible(find.text('Delete List'));
         await tester.tap(find.text('Delete List'));
@@ -87,7 +84,7 @@ void main() {
               .first,
         );
         expect(confirm.width, inInclusiveRange(280, 400));
-        expect(confirm.center.dx, closeTo(content.center.dx, 1));
+        expect(confirm.center.dx, closeTo(w / 2, 0.5));
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.text('Delete this List?'), findsNothing);

@@ -25,6 +25,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -476,6 +477,7 @@ void main() {
       // The picker opens the draft for someone with no conversation.
       rig.appRouter.router.push(AppRouter.messageNewPath);
       await tester.pumpAndSettle();
+      await scrollPickerTo(tester, 'Sam Rivera');
       await tester.tap(find.text('Sam Rivera'));
       await tester.pumpAndSettle();
       expect(rig.path, AppRouter.messageDraftPath);
@@ -675,10 +677,7 @@ void main() {
   });
 
   group('read-only Messages (messaging off for the caller, the probe ok)', () {
-    const readOnlyFlags = {
-      'graph',
-      'reports',
-    };
+    const readOnlyFlags = {'graph', 'reports'};
 
     testWidgets('1024: the list pane and the placeholder without New message; '
         'a row opens the split page with no composer', (tester) async {
@@ -689,7 +688,10 @@ void main() {
 
       expect(findMessagesPane(), findsOneWidget);
       expect(find.text(kSelectAConversation), findsOneWidget);
-      expect(find.widgetWithText(AppPillButton, kNewMessageLabel), findsNothing);
+      expect(
+        find.widgetWithText(AppPillButton, kNewMessageLabel),
+        findsNothing,
+      );
       expect(find.byUiTooltip(kNewMessageLabel), findsNothing);
       // The rail has no Messages destination in this mode (ADR-0034).
       expect(find.text('Messages'), findsOneWidget);
@@ -729,7 +731,7 @@ void main() {
   });
 
   testWidgets('the info sheet in the split page (real stack): Delete confirms '
-      'over the content area, deletes, lands on the placeholder, and the row '
+      'in the middle, deletes, lands on the placeholder, and the row '
       'leaves the list', (tester) async {
     final rig = await open(tester);
     await tester.tap(inMessagesPane(conversationRow(inboxId(2))));
@@ -743,7 +745,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ThreadInfoSheet), findsNothing);
 
-    // The confirm is centred on the content area (after the 80dp rail).
     final dialog = tester.getRect(
       find
           .descendant(
@@ -752,7 +753,7 @@ void main() {
           )
           .first,
     );
-    expect(dialog.center.dx, closeTo(80 + (1024 - 80) / 2, 1));
+    expect(dialog.center.dx, closeTo(512, 0.5));
     await tester.tap(find.widgetWithText(AppPillButton, 'Delete'));
     await tester.pumpAndSettle();
 

@@ -16,28 +16,20 @@ import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// The composer and the reply composer on the tablet layout: a content-area
-/// dialog at 600-1199 dp with both flags, today's pages everywhere else, and
+/// The composer and the reply composer on the tablet layout: a dialog in
+/// the middle of the window at 600-1199 dp with both flags, today's pages everywhere else, and
 /// one editor across every switch.
 void main() {
-  /// The content area's width on the tablet layout (no insets).
-  double contentWidth(double w) => w - AppSize.railCompact;
-
-  /// The tablet composer dialog's rect over a shell page at [w] x [h].
-  Rect expectedDialog(double w, double h, {bool overShell = true}) {
-    final left = overShell ? AppSize.railCompact : 0.0;
-    final c = w - left;
-    final width = math.min(AppSize.composerDialogMax, c - 48);
-    final height = math.min(
-      math.min(h * .85, AppSize.composerDialogMaxHeight),
-      h - 48,
-    );
-    return Rect.fromCenter(
-      center: Offset(left + c / 2, h / 2),
-      width: width,
-      height: height,
-    );
-  }
+  /// The composer dialog's rect in a window of [w] x [h].
+  Rect expectedDialog(
+    double w,
+    double h, {
+    double height = AppSize.composerDialogHeight,
+  }) => Rect.fromCenter(
+    center: Offset(w / 2, h / 2),
+    width: math.min(AppSize.composerDialogMax, w - 48),
+    height: math.min(height, h - 48),
+  );
 
   void expectRect(Rect actual, Rect expected) {
     expect(actual.left, moreOrLessEquals(expected.left, epsilon: 1));
@@ -47,10 +39,8 @@ void main() {
   }
 
   group('composerPresentationFor', () {
-    const dialog = ComposerPresentation.tabletDialog;
+    const dialog = ComposerPresentation.dialog;
     const full = ComposerPresentation.fullScreen;
-    const legacy = ComposerPresentation.legacyDialog;
-    const desktop = ComposerPresentation.desktopDialog;
     final cases = <(double, bool, bool, ComposerPresentation)>[
       // width, page below, reply -> presentation
       (390, true, false, full),
@@ -59,17 +49,17 @@ void main() {
       (839, true, false, dialog),
       (840, true, false, dialog),
       (1199, true, false, dialog),
-      (1200, true, false, desktop),
-      (1440, true, false, desktop),
+      (1200, true, false, dialog),
+      (1440, true, false, dialog),
       (1440, false, false, full), // cold start (a deep link)
       (1024, false, false, full), // cold start
       (599, true, true, full),
       (600, true, true, dialog),
       (699, true, true, dialog),
       (1199, true, true, dialog),
-      (1200, true, true, legacy),
+      (1200, true, true, dialog),
       (1024, false, true, full), // cold start on the tablet layout
-      (1200, false, true, legacy), // desktop: today's
+      (1200, false, true, dialog), // a reply on the desktop
     ];
     for (final (width, below, reply, expected) in cases) {
       test('$width below=$below reply=$reply', () {
@@ -99,44 +89,22 @@ void main() {
         1199,
         1200,
       ]) {
-        final tablet = width >= 600 && width < 1200;
-        final desktop = width >= 1200;
+        final dialog = width >= 600;
         testWidgets('$mode at ${width.toInt()}: '
-            '${tablet
-                ? 'the dialog'
-                : desktop
-                ? 'the desktop dialog'
-                : 'full screen'}', (tester) async {
+            '${dialog ? 'the dialog' : 'full screen'}', (tester) async {
           final rig = ComposerTabletRig();
           await rig.pump(tester, width: width, height: 900, flags: flags);
           await rig.push(tester, AppRouter.composePath);
 
           expect(findComposer(), findsOneWidget);
           expect(tester.takeException(), isNull);
-          if (tablet) {
+          if (dialog) {
             expect(dialogAround(findComposer()), findsOneWidget);
             expectRect(
               tester.getRect(findComposer()),
               expectedDialog(width, 900),
             );
             // The shell page stays painted behind the scrim.
-            expect(find.text('home body'), findsOneWidget);
-          } else if (desktop) {
-            // The desktop Composer mock: 600 wide, hung 64 under the top,
-            // the reply dialog's pattern; the page stays behind the scrim.
-            expect(dialogAround(findComposer()), findsOneWidget);
-            expectRect(
-              tester.getRect(findComposer()),
-              Rect.fromLTWH(
-                (width - 600) / 2,
-                AppSize.desktopModalTop,
-                600,
-                math.min(
-                  AppSize.composerDialogMaxHeight,
-                  900 - AppSize.desktopModalTop - AppSpacing.lg,
-                ),
-              ),
-            );
             expect(find.text('home body'), findsOneWidget);
           } else {
             expect(dialogAround(findComposer()), findsNothing);
@@ -164,14 +132,9 @@ void main() {
         1199,
         1200,
       ]) {
-        final tablet = width >= 600 && width < 1200;
-        final legacy = !tablet && width >= 700;
+        final dialog = width >= 600;
         testWidgets(
-          '$mode at ${width.toInt()}: ${tablet
-              ? 'the tablet dialog'
-              : legacy
-              ? "today's dialog"
-              : 'full screen'}',
+          '$mode at ${width.toInt()}: ${dialog ? 'the dialog' : 'full screen'}',
           (tester) async {
             final rig = ComposerTabletRig();
             await rig.pump(tester, width: width, height: 900, flags: flags);
@@ -183,21 +146,10 @@ void main() {
             expect(findReplyComposer(), findsOneWidget);
             expect(tester.takeException(), isNull);
             final rect = tester.getRect(findReplyComposer());
-            if (tablet) {
-              expectRect(rect, expectedDialog(width, 900));
-            } else if (legacy && width >= 1200) {
-              // Desktop (the ReplyComposer mock): 600 wide, hung 64 under
-              // the top, at most 440 tall.
-              expectRect(rect, Rect.fromLTWH((width - 600) / 2, 64, 600, 440));
-            } else if (legacy) {
-              // Today's: 600 wide, 85 % of the height, centred on the window.
+            if (dialog) {
               expectRect(
                 rect,
-                Rect.fromCenter(
-                  center: Offset(width / 2, 450),
-                  width: math.min(600, width - 80),
-                  height: 900 * .85,
-                ),
+                expectedDialog(width, 900, height: AppSize.replyDialogHeight),
               );
             } else {
               expect(dialogAround(findReplyComposer()), findsNothing);
@@ -213,7 +165,7 @@ void main() {
     for (final width in kTabletMatrixWidths) {
       final height = kTabletHeights[width]!;
       testWidgets('${width.toInt()} x ${height.toInt()}: '
-          'min(600, C - 48) wide, centred on the content area', (tester) async {
+          'min(620, W - 48) wide, in the middle of the window', (tester) async {
         final rig = ComposerTabletRig();
         await rig.pump(tester, width: width, height: height);
         await rig.push(tester, AppRouter.composePath);
@@ -222,8 +174,7 @@ void main() {
           expectedDialog(width, height),
         );
         if (width == 600) {
-          // The plan's check: 472 at 600 dp.
-          expect(tester.getSize(findComposer()).width, 472);
+          expect(tester.getSize(findComposer()).width, 552);
         }
       });
     }
@@ -234,7 +185,6 @@ void main() {
         await rig.pump(tester, width: w, height: h);
         await rig.push(tester, AppRouter.composePath);
         expectRect(tester.getRect(findComposer()), expectedDialog(w, h));
-        expect(contentWidth(w), greaterThan(600));
       }
     });
 
@@ -289,14 +239,12 @@ void main() {
       });
     }
 
-    testWidgets('RTL: centred on the content area beside a right-hand rail', (
-      tester,
-    ) async {
+    testWidgets('RTL: in the middle too', (tester) async {
       final rig = ComposerTabletRig();
       await rig.pump(tester, textDirection: TextDirection.rtl);
       await rig.push(tester, AppRouter.composePath);
       final rect = tester.getRect(findComposer());
-      expect(rect.center.dx, moreOrLessEquals((1024 - 80) / 2, epsilon: 1));
+      expect(rect.center.dx, moreOrLessEquals(512, epsilon: 1));
     });
 
     testWidgets('over a full-screen root page: centred on the window', (
@@ -308,7 +256,7 @@ void main() {
       await tester.pumpAndSettle();
       expectRect(
         tester.getRect(findReplyComposer()),
-        expectedDialog(1024, 768, overShell: false),
+        expectedDialog(1024, 768, height: AppSize.replyDialogHeight),
       );
     });
   });
@@ -363,7 +311,7 @@ void main() {
       });
     }
 
-    testWidgets('a short desktop window: the dialog fits under the top', (
+    testWidgets('a short desktop window: the dialog fits in it', (
       tester,
     ) async {
       final rig = ComposerTabletRig();
@@ -375,7 +323,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expectRect(
         tester.getRect(findReplyComposer()),
-        Rect.fromLTWH((1440 - 600) / 2, 64, 600, 400 - 64 - 24),
+        expectedDialog(1440, 400, height: AppSize.replyDialogHeight),
       );
     });
 
@@ -390,8 +338,10 @@ void main() {
         location: AppRouter.composeReplyPath(rig.parent.post.postId),
       );
       expect(dialogAround(findReplyComposer()), findsOneWidget);
-      expect(tester.getSize(findReplyComposer()).width, 600);
-      expect(tester.getTopLeft(findReplyComposer()).dy, 64);
+      expectRect(
+        tester.getRect(findReplyComposer()),
+        expectedDialog(1200, 900, height: AppSize.replyDialogHeight),
+      );
     });
   });
 
@@ -442,10 +392,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('A saved thought'), findsOneWidget);
       // Over a full-screen page: centred on the window.
-      expectRect(
-        tester.getRect(findComposer()),
-        expectedDialog(1024, 768, overShell: false),
-      );
+      expectRect(tester.getRect(findComposer()), expectedDialog(1024, 768));
       await tester.enterText(find.byType(TextField).first, 'Edited thought');
       await tester.pump();
       final cubit = composerCubitOf(tester);
@@ -544,7 +491,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save post?'), findsOneWidget);
       expect(findComposer(), findsOneWidget);
-      // The prompt is centred on the content area too, like the dialog.
+      // The prompt is in the middle too, like the dialog.
       final prompt = tester.getRect(
         find
             .descendant(
@@ -553,7 +500,7 @@ void main() {
             )
             .first,
       );
-      expect(prompt.center.dx, moreOrLessEquals(80 + 944 / 2, epsilon: 1));
+      expect(prompt.center.dx, moreOrLessEquals(512, epsilon: 1));
     });
 
     for (final width in <double>[390.0, 599]) {
@@ -823,7 +770,7 @@ void main() {
         if (width >= 600 && width < 1200) {
           expectRect(
             tester.getRect(findReplyComposer()),
-            expectedDialog(width, 900),
+            expectedDialog(width, 900, height: AppSize.replyDialogHeight),
           );
         }
       });
@@ -868,7 +815,7 @@ void main() {
       );
       expectRect(
         tester.getRect(findReplyComposer()),
-        expectedDialog(834, 1194),
+        expectedDialog(834, 1194, height: AppSize.replyDialogHeight),
       );
     });
 
@@ -914,7 +861,7 @@ void main() {
             expect(tester.takeException(), isNull);
             expectRect(
               tester.getRect(findReplyComposer()),
-              expectedDialog(width, height),
+              expectedDialog(width, height, height: AppSize.replyDialogHeight),
             );
           });
         }

@@ -65,7 +65,10 @@ const kRecipientNoMatchText = 'No one you follow matches';
 /// caller's Following list.
 class RecipientPickerPage extends MessageDialogPage {
   RecipientPickerPage({super.key, PeopleSource? source})
-    : super(builder: (context) => RecipientPicker(source: source));
+    : super(
+        height: kNewMessageDialogHeight,
+        builder: (context) => RecipientPicker(source: source),
+      );
 }
 
 /// The one picker of Messages: a search over a list of people, for a chat, a

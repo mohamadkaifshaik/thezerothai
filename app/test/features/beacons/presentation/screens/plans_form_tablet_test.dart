@@ -36,9 +36,6 @@ import '../../../../support/rigs/plans_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/rigs/theme_harness.dart';
 
-bool _tabletWidth(double w) =>
-    w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop;
-
 /// The create or edit form (the route child).
 Finder _formPage() => find.byWidgetPredicate(
   (w) => w is CreateBeaconScreen || w is EditBeaconScreen,
@@ -87,10 +84,6 @@ void _organise(PlansTabletRig rig, {int accepted = 0}) {
     canManage: true,
   );
 }
-
-/// The content centre of the tablet shell for a [width] dp window.
-double _contentCentre(double width) =>
-    AppSize.railCompact + (width - AppSize.railCompact) / 2;
 
 /// Opens the Preview dialog from the header action, runs [check] inside it,
 /// and closes it again (the form is behind a scrim while it is open).
@@ -567,7 +560,7 @@ void main() {
 
   group('the Preview dialog', () {
     for (final w in <double>[600, 744, 839, 840, 1024, 1199]) {
-      testWidgets('create at ${w.toInt()}: a D 560 on the content area with '
+      testWidgets('create at ${w.toInt()}: a D 560 in the middle with '
           'the form as typed', (tester) async {
         final rig = PlansTabletRig();
         await rig.pump(
@@ -586,15 +579,14 @@ void main() {
         expect(_inDialogPreview(find.text(kMeetingPointNote)), findsOneWidget);
         expect(_inDialogPreview(find.text('Bring snacks')), findsOneWidget);
         expect(_inDialogPreview(find.text('Alice A')), findsOneWidget);
-        final content = w - AppSize.railCompact;
         final rect = openDialogRect(tester);
         expect(
           rect.width,
           lessThanOrEqualTo(
-            content - 48 < AppSize.dialogMax ? content - 48 : AppSize.dialogMax,
+            w - 48 < AppSize.dialogMax ? w - 48 : AppSize.dialogMax,
           ),
         );
-        expect(rect.center.dx, closeTo(_contentCentre(w), 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         // The preview lines start where the dialog title does.
         expect(
           tester.getTopLeft(_inDialogPreview(find.byType(PlanOverview))).dx,
@@ -634,7 +626,7 @@ void main() {
         await _tapInForm(tester, _previewAction);
         expect(_inDialogPreview(find.text('Tea at four')), findsOneWidget);
         expect(_inDialogPreview(find.text(kMeetingPointNote)), findsOne);
-        expect(openDialogRect(tester).center.dx, closeTo(_contentCentre(w), 1));
+        expect(openDialogRect(tester).center.dx, closeTo(w / 2, 0.5));
         expect(rig.server.calls, ['get']);
       });
 
@@ -752,21 +744,15 @@ void main() {
     });
   });
 
-  group('date and time pickers (T2 deferred them here)', () {
+  group('date and time pickers', () {
     for (final w in <double>[599, 600, 744, 1024, 1199, 1200, 1440]) {
-      final tablet = _tabletWidth(w);
-      // D1: the desktop layout centres them on the shell's feed column.
-      final desktop = w >= 1200;
       for (final (tooltip, name) in [
         ('Pick a date', 'date'),
         ('Pick a time', 'time'),
       ]) {
-        testWidgets('$name at ${w.toInt()}: centred on the '
-            '${tablet
-                ? 'content area'
-                : desktop
-                ? 'desktop column'
-                : 'window'}', (tester) async {
+        testWidgets('$name at ${w.toInt()}: in the middle of the window', (
+          tester,
+        ) async {
           final rig = PlansTabletRig();
           await rig.pump(
             tester,
@@ -782,34 +768,7 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           final rect = openDialogRect(tester);
-          expect(
-            rect.center.dx,
-            closeTo(
-              tablet
-                  ? _contentCentre(w)
-                  : desktop
-                  ? ShellGeometry.desktopColumnFor(
-                      Size(w, 1100),
-                      EdgeInsets.zero,
-                      master: false,
-                      side: false,
-                      wide: true,
-                      railWidth: tester
-                          .getSize(find.byType(NavigationRail))
-                          .width,
-                    ).center.dx
-                  : w / 2,
-              1,
-            ),
-          );
-          if (tablet) {
-            // Inside the content area, 24 dp off its edges at least.
-            expect(
-              rect.left,
-              greaterThanOrEqualTo(AppSize.railCompact + 24 - 1),
-            );
-            expect(rect.right, lessThanOrEqualTo(w - 24 + 1));
-          }
+          expect(rect.center.dx, closeTo(w / 2, 0.5));
           // Cancel keeps the start as it was.
           final before = tester
               .widget<Text>(
@@ -891,8 +850,8 @@ void main() {
 
   group('the plan page\'s dialogs and menu on the tablet layout', () {
     for (final w in <double>[700, 1024]) {
-      testWidgets('at ${w.toInt()} the Cancel plan confirm is a D 280-400 on '
-          'the content area', (tester) async {
+      testWidgets('at ${w.toInt()} the Cancel plan confirm is a D 280-400 in '
+          'the middle', (tester) async {
         final rig = PlansTabletRig();
         _organise(rig);
         await rig.pump(
@@ -908,7 +867,7 @@ void main() {
         expect(find.text('Cancel this plan?'), findsOneWidget);
         final rect = openDialogRect(tester);
         expect(rect.width, inInclusiveRange(280, 400));
-        expect(rect.center.dx, closeTo(_contentCentre(w), 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         await tester.tap(find.text('Keep'));
         await tester.pumpAndSettle();
         expect(rig.count('cancel'), 0);
@@ -918,8 +877,8 @@ void main() {
         (AppRouter.planNewPath, 'Discard this plan?'),
         (AppRouter.planEditPath(kBeaconIdA), 'Discard your changes?'),
       ]) {
-        testWidgets('at ${w.toInt()} "$title" is a D 280-400 on the content '
-            'area', (tester) async {
+        testWidgets('at ${w.toInt()} "$title" is a D 280-400 in the '
+            'middle', (tester) async {
           final rig = PlansTabletRig();
           await rig.pump(
             tester,
@@ -938,7 +897,7 @@ void main() {
           expect(find.text(title), findsOneWidget);
           final rect = openDialogRect(tester);
           expect(rect.width, inInclusiveRange(280, 400));
-          expect(rect.center.dx, closeTo(_contentCentre(w), 1));
+          expect(rect.center.dx, closeTo(w / 2, 0.5));
         });
       }
     }

@@ -1,6 +1,6 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
+import 'package:dzeroth/core/widgets/layout/dialog_layout.dart';
 import 'package:dzeroth/features/account/presentation/widgets/password_prompt_dialog.dart';
 import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart'
     show SendConflict;
@@ -20,10 +20,9 @@ import '../../../../support/rigs/tablet_modal_harness.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 /// `showAppDialog`, `showAppMaterialDialog`, `showAppSheet` and the snack
-/// bars on the tablet layout: centred on
-/// the content area beside the rail, the barrier over the whole window,
-/// no bottom sheets at 600-1199 dp; phones and either flag off exactly as
-/// before (ruling R-1). The desktop layout (>= 1200 dp, D1) is in
+/// bars on the tablet layout: dialogs in the middle of the window, the barrier
+/// over all of it, no bottom sheets at 600-1199 dp; snack bars over the
+/// content beside the rail. The desktop layout (>= 1200 dp) is in
 /// `desktop_modals_test.dart`.
 
 const _alertKey = Key('alert');
@@ -59,7 +58,14 @@ Widget _triggers(BuildContext context) {
       button(
         _confirmKey,
         'confirm',
-        () => showAppDialog<bool>(context: context, builder: (_) => AppConfirmDialog(title: 'Leave?', message: 'You can join again.', confirmLabel: 'Leave',),),
+        () => showAppDialog<bool>(
+          context: context,
+          builder: (_) => AppConfirmDialog(
+            title: 'Leave?',
+            message: 'You can join again.',
+            confirmLabel: 'Leave',
+          ),
+        ),
       ),
       button(
         _sheetDialogKey,
@@ -147,11 +153,13 @@ Future<void> _tap(WidgetTester tester, Key key) async {
   await tester.pumpAndSettle();
 }
 
-void _expectCentredOn(WidgetTester tester, Rect area, {double? maxWidth}) {
+/// The open dialog is in the middle of the window, clear of its edges.
+void _expectCentred(WidgetTester tester, {double? maxWidth}) {
+  final centre = windowCentre(tester);
   final box = openDialogRect(tester);
-  expect(box.center.dx, closeTo(area.center.dx, 1), reason: '$box in $area');
-  expect(box.left, greaterThanOrEqualTo(area.left + AppSpacing.lg - 0.5));
-  expect(box.right, lessThanOrEqualTo(area.right - AppSpacing.lg + 0.5));
+  expect(box.center.dx, closeTo(centre, 0.5), reason: '$box');
+  expect(box.left, greaterThanOrEqualTo(AppSpacing.lg - 0.5));
+  expect(box.right, lessThanOrEqualTo(2 * centre - AppSpacing.lg + 0.5));
   if (maxWidth != null) {
     expect(box.width, lessThanOrEqualTo(maxWidth + 0.5));
   }
@@ -160,13 +168,12 @@ void _expectCentredOn(WidgetTester tester, Rect area, {double? maxWidth}) {
 void main() {
   group('dialogs on the tablet layout', () {
     for (final width in kTabletMatrixWidths) {
-      testWidgets('${width.toInt()} dp: a confirm dialog is centred on the '
-          'content area, 280-400 wide', (tester) async {
+      testWidgets('${width.toInt()} dp: a confirm dialog is in the middle '
+          'of the window, 280-400 wide', (tester) async {
         await pumpTabletModalHost(tester, trigger: _triggers, width: width);
-        final content = tabletContentRect(Size(width, 1194));
 
         await _tap(tester, _alertKey);
-        _expectCentredOn(tester, content, maxWidth: AppSize.alertDialogMax);
+        _expectCentred(tester, maxWidth: AppSize.alertDialogMax);
         expect(
           openDialogRect(tester).width,
           greaterThanOrEqualTo(AppSize.alertDialogMin - 0.5),
@@ -174,20 +181,19 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('${width.toInt()} dp: showAppDialog is centred on the '
-          'content area, min(560, C - 48) wide', (tester) async {
+      testWidgets('${width.toInt()} dp: showAppDialog is in the middle '
+          'of the window, min(560, W - 48) wide', (tester) async {
         await pumpTabletModalHost(tester, trigger: _triggers, width: width);
-        final content = tabletContentRect(Size(width, 1194));
 
         await _tap(tester, _confirmKey);
-        _expectCentredOn(tester, content, maxWidth: 560);
-        final expected = (content.width - 48).clamp(0, 560).toDouble();
+        _expectCentred(tester, maxWidth: 560);
+        final expected = (width - 48).clamp(0, 560).toDouble();
         expect(openDialogRect(tester).width, closeTo(expected, 1));
       });
     }
 
-    testWidgets('a leading safe-area inset (landscape notch) moves the '
-        'centre with the rail', (tester) async {
+    testWidgets('a landscape notch does not move it off the '
+        'middle', (tester) async {
       const padding = EdgeInsets.only(left: 44, right: 20);
       await pumpTabletModalHost(
         tester,
@@ -196,17 +202,13 @@ void main() {
         height: 768,
         padding: padding,
       );
-      final content = tabletContentRect(
-        const Size(1024, 768),
-        padding: padding,
-      );
 
       await _tap(tester, _confirmKey);
-      _expectCentredOn(tester, content, maxWidth: 560);
+      _expectCentred(tester, maxWidth: 560);
     });
 
-    testWidgets('right to left: the rail is on the right and the dialog is '
-        'centred on the content to its left', (tester) async {
+    testWidgets('right to left: the rail is on the right and the dialog in '
+        'the middle', (tester) async {
       const padding = EdgeInsets.only(left: 20, right: 44);
       await pumpTabletModalHost(
         tester,
@@ -215,25 +217,19 @@ void main() {
         padding: padding,
         textDirection: TextDirection.rtl,
       );
-      final content = tabletContentRect(
-        const Size(834, 1194),
-        padding: padding,
-        textDirection: TextDirection.rtl,
-      );
       expect(tester.getRect(find.byType(AppNavRail)).right, closeTo(834, 1));
 
       await _tap(tester, _alertKey);
-      _expectCentredOn(tester, content, maxWidth: AppSize.alertDialogMax);
+      _expectCentred(tester, maxWidth: AppSize.alertDialogMax);
     });
 
     testWidgets('a dialog opened from a dialog is centred the same way', (
       tester,
     ) async {
       await pumpTabletModalHost(tester, trigger: _triggers, width: 744);
-      final content = tabletContentRect(const Size(744, 1194));
 
       await _tap(tester, _nestedKey);
-      _expectCentredOn(tester, content, maxWidth: 480);
+      _expectCentred(tester, maxWidth: 480);
       await tester.tap(find.text('open inner'));
       await tester.pumpAndSettle();
       final inner = tester.getRect(
@@ -244,7 +240,7 @@ void main() {
             )
             .first,
       );
-      expect(inner.center.dx, closeTo(content.center.dx, 1));
+      expect(inner.center.dx, closeTo(windowCentre(tester), 0.5));
     });
 
     testWidgets('the barrier covers the rail: a rail tap selects nothing', (
@@ -324,28 +320,24 @@ void main() {
           width: 834,
           padding: padding,
           trigger: (context) {
-            insets = const TabletModalHost(overShell: true)
-                .dialogInsets(context);
+            insets = dialogInsets(context);
             return const SizedBox();
           },
         );
         return insets;
       }
 
-      // No safe area: 24 all round, past the 80 dp rail on the left.
-      expect(
-        await insetsFor(EdgeInsets.zero),
-        const EdgeInsets.fromLTRB(80 + 24, 24, 24, 24),
-      );
+      // No safe area: 24 all round, whether or not there is a rail.
+      expect(await insetsFor(EdgeInsets.zero), const EdgeInsets.all(24));
       // A short status bar (under 24 dp) does not add to the margin.
       expect(
         await insetsFor(const EdgeInsets.only(top: 20, bottom: 10)),
-        const EdgeInsets.fromLTRB(80 + 24, 24, 24, 24),
+        const EdgeInsets.all(24),
       );
       // A tall one replaces it.
       expect(
         await insetsFor(const EdgeInsets.only(top: 47, bottom: 34)),
-        const EdgeInsets.fromLTRB(80 + 24, 47, 24, 34),
+        const EdgeInsets.fromLTRB(24, 47, 24, 34),
       );
 
       await pumpTabletModalHost(
@@ -374,17 +366,13 @@ void main() {
 
       await _tap(tester, _alertKey);
 
-      _expectCentredOn(
-        tester,
-        const Rect.fromLTWH(0, 0, 834, 1194),
-        maxWidth: AppSize.alertDialogMax,
-      );
+      _expectCentred(tester, maxWidth: AppSize.alertDialogMax);
     });
   });
 
   group('dialogs opened outside the panes', () {
-    testWidgets('from the rail (the account chip): centred on the content '
-        'area', (tester) async {
+    testWidgets('from the rail (the account chip): in the middle of the '
+        'window', (tester) async {
       await pumpTabletModalHost(
         tester,
         trigger: (_) => const SizedBox(),
@@ -403,24 +391,20 @@ void main() {
 
       await _tap(tester, const Key('chip'));
 
-      _expectCentredOn(
-        tester,
-        tabletContentRect(const Size(834, 1194)),
-        maxWidth: AppSize.alertDialogMax,
-      );
+      _expectCentred(tester, maxWidth: AppSize.alertDialogMax);
     });
 
-    testWidgets("from the root navigator's own context, with the host "
-        'resolved at the button: centred on the content area', (tester) async {
+    testWidgets("from the root navigator's own context, after an await", (
+      tester,
+    ) async {
       await pumpTabletModalHost(
         tester,
         width: 1024,
         trigger: (context) => TextButton(
           onPressed: () async {
-            final host = TabletModalHost.of(context);
             final navigator = Navigator.of(context, rootNavigator: true);
             await Future<void>.value();
-            await showSignOutDraftsDialog(navigator.context, host: host);
+            await showSignOutDraftsDialog(navigator.context);
           },
           child: const Text('sign out'),
         ),
@@ -429,11 +413,7 @@ void main() {
       await tester.tap(find.text('sign out'));
       await tester.pumpAndSettle();
 
-      _expectCentredOn(
-        tester,
-        tabletContentRect(const Size(1024, 1194)),
-        maxWidth: AppSize.alertDialogMax,
-      );
+      _expectCentred(tester, maxWidth: AppSize.alertDialogMax);
     });
   });
 
@@ -456,8 +436,8 @@ void main() {
       // One test per window: a dialog left open would block the next tap.
       for (final window in windows) {
         testWidgets('${entry.key} in ${window.width.toInt()} x '
-            '${window.height.toInt()}: no overflow, centred on the content '
-            'area', (tester) async {
+            '${window.height.toInt()}: no overflow, in the middle of the '
+            'window', (tester) async {
           await pumpTabletModalHost(
             tester,
             width: window.width,
@@ -474,10 +454,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.byType(Dialog), findsOneWidget);
           final box = openDialogRect(tester);
-          expect(
-            box.center.dx,
-            closeTo(tabletContentRect(window).center.dx, 1),
-          );
+          expect(box.center.dx, closeTo(windowCentre(tester), 1));
           expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
           expect(box.bottom, lessThanOrEqualTo(window.height - 24 + 0.5));
           expect(box.top, greaterThanOrEqualTo(24 - 0.5));
@@ -495,24 +472,17 @@ void main() {
           ? desktopColumnRect(tester, Size(width, 1194))
           : tabletContentRect(Size(width, 1194));
       testWidgets('${width.toInt()} dp: a sheet is '
-          '${tablet ? 'a dialog on the content area' : 'a bottom sheet'}', (
+          '${tablet ? 'a dialog in the middle' : 'a bottom sheet'}', (
         tester,
       ) async {
         await pumpTabletModalHost(tester, trigger: _triggers, width: width);
 
         await _tap(tester, _sheetDialogKey);
 
-        if (tablet && width >= 1200) {
-          // Desktop: centred on the column, min(560, W - 48) wide (it may
-          // be wider than the column less 48).
-          expect(find.byType(BottomSheet), findsNothing);
-          final box = openDialogRect(tester);
-          expect(box.center.dx, closeTo(area(tester).center.dx, 1));
-          expect(box.width, closeTo(AppSize.dialogMax, 0.5));
-        } else if (tablet) {
+        if (tablet) {
           expect(find.byType(BottomSheet), findsNothing);
           expect(find.byType(Dialog), findsOneWidget);
-          _expectCentredOn(tester, area(tester), maxWidth: AppSize.dialogMax);
+          _expectCentred(tester, maxWidth: AppSize.dialogMax);
         } else {
           expect(find.byType(BottomSheet), findsOneWidget);
           expect(find.byType(Dialog), findsNothing);
@@ -576,11 +546,7 @@ void main() {
       await _tap(tester, _sheetDialogKey);
 
       expect(find.byType(BottomSheet), findsNothing);
-      _expectCentredOn(
-        tester,
-        const Rect.fromLTWH(0, 0, 744, 1194),
-        maxWidth: AppSize.dialogMax,
-      );
+      _expectCentred(tester, maxWidth: AppSize.dialogMax);
     });
   });
 
@@ -629,11 +595,7 @@ void main() {
     for (final width in [599.0]) {
       testWidgets('${width.toInt()} dp: unchanged (window-wide, '
           '15 dp margins)', (tester) async {
-        await pumpTabletModalHost(
-          tester,
-          trigger: _triggers,
-          width: width,
-        );
+        await pumpTabletModalHost(tester, trigger: _triggers, width: width);
 
         await _tap(tester, _snackKey);
 

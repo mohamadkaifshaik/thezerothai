@@ -1,6 +1,5 @@
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
 import 'package:dzeroth/shared/widgets/post/menus/post_share_menu.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_sheet.dart';
@@ -14,9 +13,8 @@ import '../../../../support/rigs/tablet_modal_harness.dart';
 
 /// `showAppDialog`, `showAppMaterialDialog`, `showAppSheet` and the snack
 /// bars on the desktop layout (D1: `ui_shell` + `ui_tablet`, >= 1200 dp):
-/// centred on the shell's feed column, `min(spec, W - 48)` wide, the
-/// barrier over the whole window, no bottom sheets (the section 4.2
-/// mapping); desktop with either flag off exactly as before.
+/// dialogs in the middle of the window, `min(spec, W - 48)` wide, the barrier
+/// over all of it, no bottom sheets; snack bars over the feed column.
 
 const _alertKey = Key('alert');
 const _confirmKey = Key('confirm');
@@ -67,7 +65,14 @@ Widget _triggers(BuildContext context) {
       button(
         _confirmKey,
         'confirm',
-        () => showAppDialog<bool>(context: context, builder: (_) => AppConfirmDialog(title: 'Leave?', message: 'You can join again.', confirmLabel: 'Leave',),),
+        () => showAppDialog<bool>(
+          context: context,
+          builder: (_) => AppConfirmDialog(
+            title: 'Leave?',
+            message: 'You can join again.',
+            confirmLabel: 'Leave',
+          ),
+        ),
       ),
       button(
         _sheetDialogKey,
@@ -227,7 +232,7 @@ Rect _snackRect(WidgetTester tester) => tester.getRect(
 );
 
 void main() {
-  group('the column the modals centre on is the rendered column', () {
+  group('the column the snack bars centre on is the rendered column', () {
     for (final width in _desktopWidths) {
       for (final (side, master) in [(true, false), (false, true)]) {
         testWidgets('${width.toInt()} dp, '
@@ -251,146 +256,61 @@ void main() {
     for (final width in _desktopWidths) {
       for (final (side, master) in [(true, false), (false, true)]) {
         final slot = master ? 'the master pane' : 'the side column';
-        testWidgets('${width.toInt()} dp with $slot: a 560 dialog is centred '
-            'on the column (min(560, W - 48))', (tester) async {
+        testWidgets('${width.toInt()} dp with $slot: a 560 dialog is in the '
+            'middle of the window', (tester) async {
           await _pump(tester, width: width, side: side, master: master);
-          final column = _renderedColumn(tester);
 
           await _tap(tester, _confirmKey);
 
           final box = openDialogRect(tester);
           expect(box.width, closeTo(AppSize.dialogMax, 0.5));
-          // 1200 with the master pane: the column (606-1200) is off-centre,
-          // so the dialog moves just enough to keep 24 dp from the window's
-          // edge (ruling 2).
-          final centre = column.center.dx.clamp(
-            AppSpacing.lg + AppSize.dialogMax / 2,
-            width - AppSpacing.lg - AppSize.dialogMax / 2,
-          );
-          expect(box.center.dx, closeTo(centre, 0.5), reason: '$box $column');
-          expect(box.right, lessThanOrEqualTo(width - AppSpacing.lg + 0.5));
+          expect(box.center.dx, closeTo(width / 2, 0.5));
           expect(tester.takeException(), isNull);
         });
 
         testWidgets('${width.toInt()} dp with $slot: an alert dialog is '
-            'centred on the column, 280-400 wide', (tester) async {
+            'in the middle, 280-400 wide', (tester) async {
           await _pump(tester, width: width, side: side, master: master);
-          final column = _renderedColumn(tester);
 
           await _tap(tester, _alertKey);
 
           final box = openDialogRect(tester);
-          expect(box.center.dx, closeTo(column.center.dx, 0.5));
+          expect(box.center.dx, closeTo(windowCentre(tester), 0.5));
           expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
           expect(box.width, greaterThanOrEqualTo(AppSize.alertDialogMin - 0.5));
         });
       }
     }
 
-    testWidgets('1200 dp with the master pane: the numbers', (tester) async {
-      await _pump(tester, width: 1200, side: false, master: true);
-      final context = tester.element(find.byKey(kTabletTriggerKey));
-      final host = TabletModalHost.of(context)!;
-      final sized = host.dialogInsets(context, maxWidth: 560);
-      final free = host.dialogInsets(context);
-      final content = host.contentIn(context);
-
-      expect(content, const Rect.fromLTWH(606, 0, 594, _height));
-      // 560 wide, right edge at 1200 - 24.
-      expect(sized, const EdgeInsets.fromLTRB(1200 - 24 - 560, 24, 24, 24));
-      // Symmetric about 903: 1176 - 903 = 273 on each side.
-      expect(free, const EdgeInsets.fromLTRB(903 - 273, 24, 24, 24));
-    });
-
-    testWidgets('1440 dp, right to left: the rail is on the right and the '
-        'dialog is centred on the column to its left', (tester) async {
+    testWidgets('1440 dp, right to left: in the middle too', (tester) async {
       await _pump(tester, width: 1440, textDirection: TextDirection.rtl);
-      final column = _renderedColumn(tester);
-      // The rail is on the column's right.
-      expect(
-        tester.getRect(find.byType(NavigationRail)).left,
-        closeTo(column.right, 0.01),
-      );
-      expect(
-        column,
-        desktopColumnRect(
-          tester,
-          const Size(1440, _height),
-          side: true,
-          textDirection: TextDirection.rtl,
-        ),
-      );
 
       await _tap(tester, _confirmKey);
 
-      expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
-    });
-
-    testWidgets('1440 dp, right to left with the master pane', (tester) async {
-      await _pump(
-        tester,
-        width: 1440,
-        side: false,
-        master: true,
-        textDirection: TextDirection.rtl,
-      );
-      final column = _renderedColumn(tester);
-
-      await _tap(tester, _alertKey);
-
-      expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
+      expect(openDialogRect(tester).center.dx, closeTo(720, 0.5));
     });
 
     testWidgets('1440 dp with a 44 dp notch on the left and 20 on the right: '
-        'still centred on the column', (tester) async {
+        'still in the middle', (tester) async {
       const padding = EdgeInsets.only(left: 44, right: 20, top: 30);
       await _pump(tester, width: 1440, padding: padding);
-      final column = _renderedColumn(tester);
-      expect(
-        column.left,
-        desktopColumnRect(
-          tester,
-          const Size(1440, _height),
-          padding: padding,
-          side: true,
-        ).left,
-      );
-
       await _tap(tester, _confirmKey);
 
       final box = openDialogRect(tester);
-      expect(box.center.dx, closeTo(column.center.dx, 0.5));
+      expect(box.center.dx, closeTo(windowCentre(tester), 0.5));
       expect(box.top, greaterThanOrEqualTo(30 - 0.5));
-    });
-
-    testWidgets('1440 dp at text scale 2.0: the rail grows and the dialog '
-        'follows the column', (tester) async {
-      await _pump(
-        tester,
-        width: 1440,
-        textScale: 2,
-        accountChipBuilder: (_) => const Text('Alice Example'),
-      );
-      final column = _renderedColumn(tester);
-      expect(
-        column,
-        desktopColumnRect(tester, const Size(1440, _height), side: true),
-      );
-
-      await _tap(tester, _confirmKey);
-
-      expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a dialog opened from a dialog is centred the same way', (
       tester,
     ) async {
       await _pump(tester, width: 1440);
-      final column = _renderedColumn(tester);
 
       await _tap(tester, _nestedKey);
-      expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
+      expect(
+        openDialogRect(tester).center.dx,
+        closeTo(windowCentre(tester), 0.5),
+      );
       await tester.tap(find.text('open inner'));
       await tester.pumpAndSettle();
       final inner = tester.getRect(
@@ -401,10 +321,10 @@ void main() {
             )
             .first,
       );
-      expect(inner.center.dx, closeTo(column.center.dx, 0.5));
+      expect(inner.center.dx, closeTo(windowCentre(tester), 0.5));
     });
 
-    testWidgets('from the rail (the account chip): centred on the column', (
+    testWidgets('from the rail (the account chip): in the middle', (
       tester,
     ) async {
       await _pump(
@@ -421,31 +341,27 @@ void main() {
           ),
         ),
       );
-      final column = _renderedColumn(tester);
 
       await _tap(tester, const Key('chip'));
 
-      expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
+      expect(
+        openDialogRect(tester).center.dx,
+        closeTo(windowCentre(tester), 0.5),
+      );
     });
 
-    testWidgets('a resize while it is open: 1440 -> 1920 follows the column, '
-        '-> 1024 the tablet content area', (tester) async {
+    testWidgets('a resize while it is open: it stays in the middle at '
+        '1920 and at 1024', (tester) async {
       await _pump(tester, width: 1440);
       await _tap(tester, _confirmKey);
 
       tester.view.physicalSize = const Size(1920, _height);
       await tester.pumpAndSettle();
-      expect(
-        openDialogRect(tester).center.dx,
-        closeTo(_renderedColumn(tester).center.dx, 0.5),
-      );
+      expect(openDialogRect(tester).center.dx, closeTo(960, 0.5));
 
       tester.view.physicalSize = const Size(1024, _height);
       await tester.pumpAndSettle();
-      expect(
-        openDialogRect(tester).center.dx,
-        closeTo(tabletContentRect(const Size(1024, _height)).center.dx, 0.5),
-      );
+      expect(openDialogRect(tester).center.dx, closeTo(512, 0.5));
     });
 
     testWidgets('the barrier covers the rail: a rail tap selects nothing', (
@@ -505,17 +421,16 @@ void main() {
 
   group('sheets on the desktop layout (the section 4.2 mapping)', () {
     for (final width in _desktopWidths) {
-      testWidgets('${width.toInt()} dp: a form sheet is a 560 dialog on the '
-          'column', (tester) async {
+      testWidgets('${width.toInt()} dp: a form sheet is a 560 dialog in the '
+          'middle', (tester) async {
         await _pump(tester, width: width);
-        final column = _renderedColumn(tester);
 
         await _tap(tester, _sheetDialogKey);
 
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(Dialog), findsOneWidget);
         final box = openDialogRect(tester);
-        expect(box.center.dx, closeTo(column.center.dx, 0.5));
+        expect(box.center.dx, closeTo(windowCentre(tester), 0.5));
         expect(box.width, closeTo(AppSize.dialogMax, 0.5));
         await tester.tap(find.text('Light'));
         await tester.pumpAndSettle();
@@ -621,7 +536,6 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(openDialogRect(tester).center.dx, closeTo(720, 0.5));
     });
-
   });
 
   // The post share menu is not a sheet at desktop: from 600 dp it is an
@@ -719,7 +633,6 @@ void main() {
       expect(snack.center.dx, closeTo(720, 0.5));
       expect(snack.width, closeTo(AppSize.dialogMax, 0.5));
     });
-
   });
 
   group('keyboard: Tab moves through the rail, the master pane, the column '

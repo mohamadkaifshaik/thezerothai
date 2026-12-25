@@ -346,8 +346,7 @@ void main() {
         expect(find.text('Leave Chess club?'), findsOneWidget);
         final rect = openDialogRect(tester);
         expect(rect.width, inInclusiveRange(280, 400));
-        final content = w - AppSize.railCompact;
-        expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(rig.server.count('leave:'), 0);
@@ -403,9 +402,7 @@ void main() {
     });
 
     for (final w in <double>[700, 1024]) {
-      testWidgets('at $w Ban asks in a dialog on the content area', (
-        tester,
-      ) async {
+      testWidgets('at $w Ban asks in a dialog in the middle', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
         await rig.pump(tester, location: _membersPath, width: w);
@@ -415,8 +412,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AppDialog), findsOneWidget);
         final rect = openDialogRect(tester);
-        final content = w - AppSize.railCompact;
-        expect(rect.center.dx, closeTo(AppSize.railCompact + content / 2, 1));
+        expect(rect.center.dx, closeTo(w / 2, 0.5));
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(rig.server.count('role:'), 0);
