@@ -68,6 +68,35 @@ void main() {
     expect(export.toString(), isNot(contains('example.invalid')));
   });
 
+  test('continueSession names the earlier session on one GetMe', () async {
+    final transport = FakeTransport(
+      (procedure, input) async => identity.GetMeResponse(),
+    );
+    final repo = AccountRepository(
+      apiClient: ApiClient.withTransport(transport),
+    );
+
+    await repo.continueSession(DateTime.utc(2026, 12, 1, 9));
+
+    expect(transport.calledProcedures.single, endsWith('/GetMe'));
+    expect(
+      transport.calledOptions.single?.headers?[AccountRepository
+          .sessionWasHeader],
+      '1796115600',
+    );
+  });
+
+  test('a failed continueSession is quiet', () async {
+    final repo = build(
+      (procedure, input) async =>
+          throw connect.ConnectException(connect.Code.unavailable, 'down'),
+    );
+    await expectLater(
+      repo.continueSession(DateTime.utc(2026, 12, 1, 9)),
+      completes,
+    );
+  });
+
   test('REAUTH_REQUIRED surfaces as ReauthRequiredException', () async {
     final repo = build((procedure, input) async {
       throw connect.ConnectException(

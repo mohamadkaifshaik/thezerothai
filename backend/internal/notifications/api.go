@@ -357,6 +357,8 @@ type Device struct {
 	Platform  Platform
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// SignedInAt is the auth_time (whole seconds) of the sign-in that registered it; zero = not known.
+	SignedInAt time.Time
 }
 
 // Push is the FCM payload: no post text, no handle.

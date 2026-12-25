@@ -99,8 +99,8 @@ class PushState {
 /// - Never asks for permission by itself: [start] only reads the current
 ///   status; [enable] is called from the in-app prompt (an explicit tap).
 /// - With permission granted, the token is registered once per [start], and
-///   again on every token refresh. `device_id` is a random per-install id
-///   kept in drift, never the token.
+///   again on every token refresh and new sign-in ([registerAgain]).
+///   `device_id` is a random per-install id kept in drift, never the token.
 /// - A tap on a push (background or cold start) is handed to [onOpen] as an
 ///   app location; a foreground message is handed to [onForeground] (the
 ///   badge) and bumps [PushState.received]. A direct-message push
@@ -414,6 +414,21 @@ class PushCubit extends Cubit<PushState> {
     if (isClosed) return;
     if (state.registered) emit(state.copyWith(registered: false));
     unawaited(_register(token));
+  }
+
+  /// Registers this device again, for a sign-in that replaced the one it is
+  /// registered under (the person confirmed it is them, or changed their
+  /// password): ending the older sign-in on the server drops what is still
+  /// registered under it. A failure is tried again by [resume]. Never throws.
+  Future<void> registerAgain() async {
+    if (isClosed ||
+        !_started ||
+        _unregistered ||
+        state.permission != PushPermission.granted) {
+      return;
+    }
+    if (state.registered) emit(state.copyWith(registered: false));
+    await _register();
   }
 
   void _onForegroundMessage(PushMessage message) {

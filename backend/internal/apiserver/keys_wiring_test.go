@@ -363,7 +363,9 @@ func TestFreshSessionCuts(t *testing.T) {
 // stubPush satisfies keys.PushRegistrations for wiring tests that never drop.
 type stubPush struct{}
 
-func (stubPush) DropPushRegistrations(context.Context, string) (int, error) { return 0, nil }
+func (stubPush) DropPushRegistrationsBefore(context.Context, string, time.Time) (int, error) {
+	return 0, nil
+}
 
 type stubGroupDevices struct{}
 

@@ -1,4 +1,7 @@
+import 'package:connectrpc/connect.dart' as connect;
+
 import '../../../core/network/api_client.dart';
+import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
 /// Talks to the account-lifecycle RPCs of `IdentityService`
@@ -43,6 +46,29 @@ class AccountRepository {
         identity.EndOtherSessionsRequest(reason: reason),
       ),
     );
+  }
+
+  /// The request header [continueSession] sends (backend
+  /// `identity.SessionWasHeader`).
+  static const sessionWasHeader = 'x-dz-session-was';
+
+  /// Tells the server that this device's session, just confirmed with a new
+  /// sign-in, is the one that signed in at [signedInAt], so the device is not
+  /// listed twice. Best effort: a failure only leaves the older line in the
+  /// list until it is signed out or 90 days old.
+  Future<void> continueSession(DateTime signedInAt) async {
+    final was = signedInAt.millisecondsSinceEpoch ~/ 1000;
+    final headers = connect.Headers()..[sessionWasHeader] = '$was';
+    try {
+      await guardApiCall(
+        () => _apiClient.identity.getMe(
+          identity.GetMeRequest(),
+          headers: headers,
+        ),
+      );
+    } on AppException {
+      // Best effort.
+    }
   }
 
   /// Where the account is signed in, this session first.

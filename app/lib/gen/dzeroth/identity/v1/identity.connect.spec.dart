@@ -276,8 +276,8 @@ abstract final class IdentityService {
   );
 
   /// EndSession ends one other session of the account: from then on it gets UNAUTHENTICATED + SESSION_ENDED on every RPC
-  /// (another server instance may accept it for up to 60 s), and the account's push registrations are dropped, so that
-  /// device gets no more notifications (the others register again on their next start). Rules as EndOtherSessions.
+  /// (another server instance may accept it for up to 60 s), and that session's push registrations are dropped, so its
+  /// device gets no more notifications and every other device keeps them. Rules as EndOtherSessions.
   /// The caller's own session is refused (VALIDATION "session_id"); one that is unknown or already ended is a no-op.
   /// LIMIT_REACHED "ended_sessions" once 40 are kept: EndOtherSessions clears them. 1 Auth read, 1 Firestore transaction
   /// (1 read, at most 1 write). Writes one PII-safe auth_event=session_ended audit line.
