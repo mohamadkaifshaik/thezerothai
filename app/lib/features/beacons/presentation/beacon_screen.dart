@@ -295,7 +295,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
     return Row(
       spacing: AppSpacing.sm,
       children: [
-        AppIconButton.dz(
+        AppIconButton(
           onCover: true,
           icon: DzIcons.back,
           tooltip: 'Back',
@@ -306,13 +306,14 @@ class _BeaconScreenState extends State<BeaconScreen> {
         if (view != null && (!view.viewer.canManage || view.viewer.saved))
           AppIconButton(
             onCover: true,
-            icon: view.viewer.saved ? Icons.bookmark : Icons.bookmark_border,
+            icon: DzIcons.save,
+            fill: view.viewer.saved ? 1 : 0,
             tooltip: view.viewer.saved ? 'Remove from Saved' : 'Save plan',
             onPressed: () => unawaited(_setSaved(!view.viewer.saved)),
           ),
         if (view != null && planShareOptions(context, view) != null)
           Builder(
-            builder: (context) => AppIconButton.dz(
+            builder: (context) => AppIconButton(
               onCover: true,
               icon: DzIcons.share,
               tooltip: kSharePlanTitle,
@@ -347,7 +348,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
           const PopupMenuItem(
             value: 'leave',
             child: AppMenuItemRow(
-              icon: Icons.exit_to_app,
+              icon: DzIcons.out,
               label: 'Leave plan',
               destructive: true,
             ),
@@ -355,10 +356,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
         if (report)
           const PopupMenuItem(
             value: 'report',
-            child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
-              label: 'Report plan',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.flag, label: 'Report plan'),
           ),
       ],
     );
@@ -367,11 +365,11 @@ class _BeaconScreenState extends State<BeaconScreen> {
   Widget _failed(AppException error) => Center(
     child: error is NotFoundException
         ? const AppEmptyView(
-            icon: Icons.event_busy_outlined,
+            icon: DzIcons.plans,
             title: 'This plan is unavailable.',
           )
         : AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: beaconsErrorMessage(error),
             action: AppPillButton(
               label: 'Retry',

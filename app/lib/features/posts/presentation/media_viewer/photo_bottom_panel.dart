@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
@@ -509,12 +510,13 @@ class _ReplyBar extends StatelessWidget {
     final gif = pickers.gif;
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
-      icon: data,
-      tooltip: label,
-      color: AppPhotoPanel.accent,
-      onPressed: () => _open(context, start),
-    );
+    Widget icon(DzIconData data, String label, ReplyStart start) =>
+        AppIconButton(
+          icon: data,
+          tooltip: label,
+          color: AppPhotoPanel.accent,
+          onPressed: () => _open(context, start),
+        );
     return Row(
       children: [
         AppAvatar(
@@ -568,9 +570,9 @@ class _ReplyBar extends StatelessWidget {
             ),
           ),
         ),
-        if (media) icon(Icons.image_outlined, 'Add photo', ReplyStart.photo),
-        if (gif) icon(Icons.gif_box_outlined, 'Add GIF', ReplyStart.gif),
-        icon(Icons.emoji_emotions_outlined, 'Add emoji', ReplyStart.emoji),
+        if (media) icon(DzIcons.image, 'Add photo', ReplyStart.photo),
+        if (gif) icon(DzIcons.gif, 'Add GIF', ReplyStart.gif),
+        icon(DzIcons.smile, 'Add emoji', ReplyStart.emoji),
       ],
     );
   }
@@ -603,12 +605,13 @@ class _PhoneReplyBar extends StatelessWidget {
     ).photo;
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(fontSize: AppFontSize.body, color: AppPhotoPanel.muted);
-    Widget icon(IconData data, String label, ReplyStart start) => AppIconButton(
-      icon: data,
-      tooltip: label,
-      color: AppPhotoPanel.accent,
-      onPressed: () => _open(context, start),
-    );
+    Widget icon(DzIconData data, String label, ReplyStart start) =>
+        AppIconButton(
+          icon: data,
+          tooltip: label,
+          color: AppPhotoPanel.accent,
+          onPressed: () => _open(context, start),
+        );
     return DecoratedBox(
       key: const ValueKey('photo-reply-bar'),
       decoration: BoxDecoration(
@@ -661,14 +664,9 @@ class _PhoneReplyBar extends StatelessWidget {
                   ),
                 ),
               ),
-              if (photo)
-                icon(Icons.image_outlined, 'Add photo', ReplyStart.photo),
-              icon(
-                Icons.emoji_emotions_outlined,
-                'Add emoji',
-                ReplyStart.emoji,
-              ),
-              icon(Icons.open_in_full, 'Expand reply', ReplyStart.text),
+              if (photo) icon(DzIcons.image, 'Add photo', ReplyStart.photo),
+              icon(DzIcons.smile, 'Add emoji', ReplyStart.emoji),
+              icon(DzIcons.expand, 'Expand reply', ReplyStart.text),
             ],
           ),
         ),
@@ -989,7 +987,7 @@ class PhotoMoreMenu extends StatelessWidget {
         ('Save photo', const DzIcon(DzIcons.download) as Widget, onSave),
         ('Post photo', const DzIcon(DzIcons.compose), onPost),
         ('Share', const DzIcon(DzIcons.share), onShare),
-        ('View post', const Icon(Icons.open_in_new), onViewPost),
+        ('View post', const DzIcon(DzIcons.open), onViewPost),
       ])
         if (onTap != null)
           (label: label, icon: icon, state: null, onTap: onTap),

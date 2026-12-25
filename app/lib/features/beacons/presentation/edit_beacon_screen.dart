@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -443,7 +444,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
           Expanded(
             child: Center(
               child: AppEmptyView(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: title,
                 action: AppPillButton(
                   label: 'Back',
@@ -462,7 +463,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
       ? const UserListSkeleton(rows: 2, semanticsLabel: 'Loading plan')
       : Center(
           child: AppEmptyView(
-            icon: Icons.error_outline,
+            icon: DzIcons.warning,
             title: beaconsErrorMessage(state.error!),
             action: AppPillButton(
               label: 'Retry',
@@ -513,7 +514,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
         if (_audienceOpen)
           ({required row}) => AppChoiceField<bool>(
             label: 'Who can see it',
-            icon: Icons.visibility_outlined,
+            icon: DzIcons.eye,
             values: community ? const [false, true] : const [true],
             selected: !community || _makePublic,
             text: (public) =>
@@ -527,7 +528,7 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
         if (schedule)
           ({required row}) => AppChoiceField<pb.BeaconCost>(
             label: 'Cost',
-            icon: Icons.payments_outlined,
+            icon: DzIcons.card,
             values: kPlanCosts,
             selected: _cost!,
             text: costLabel,

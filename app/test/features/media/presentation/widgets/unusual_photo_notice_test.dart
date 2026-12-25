@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 
 const _narrowText =
@@ -110,7 +112,7 @@ void main() {
   testWidgets('one very wide photo says very wide', (tester) async {
     await host(tester, ['w']);
     expect(find.text(_wideText), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline_rounded), findsNWidgets(2));
+    expect(findDz(DzIcons.info), findsNWidgets(2));
   });
 
   testWidgets('a normal 4:5 photo shows nothing and keeps cover', (
@@ -118,7 +120,7 @@ void main() {
   ) async {
     await host(tester, ['p']);
     expect(find.textContaining('very'), findsNothing);
-    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+    expect(findDz(DzIcons.info), findsNothing);
     expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.cover);
   });
 
@@ -127,7 +129,7 @@ void main() {
   ) async {
     await host(tester, ['p', 'n']);
     expect(find.textContaining('very narrow'), findsNothing);
-    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+    expect(findDz(DzIcons.info), findsNothing);
     for (final image in tester.widgetList<Image>(find.byType(Image))) {
       expect(image.fit, BoxFit.cover);
     }
@@ -175,7 +177,7 @@ void main() {
     expect(gifCubit.state.items.single.image!.height, 2048);
     await host(tester, const [], using: gifCubit);
     expect(find.textContaining('very'), findsNothing);
-    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+    expect(findDz(DzIcons.info), findsNothing);
   });
 
   testWidgets('Remove removes the photo', (tester) async {

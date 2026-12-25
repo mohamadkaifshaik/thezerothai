@@ -94,8 +94,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(rig.path, AppRouter.homePath, reason: '$location redirects');
         }
-        expect(find.byIcon(Icons.mail), findsNothing);
-        expect(find.byIcon(Icons.mail_outline), findsNothing);
+        expect(findDz(DzIcons.mail), findsNothing);
+        expect(findDz(DzIcons.mail), findsNothing);
         expect(
           server.calls.where((c) => c.startsWith(messagingRpcs)),
           isEmpty,
@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey('conversation-$kThreadId')));
       await tester.pumpAndSettle();
       expect(find.byType(ThreadScreen), findsOneWidget);
-      expect(find.byIcon(Icons.mail), findsNothing);
+      expect(findDz(DzIcons.mail), findsNothing);
 
       await tester.longPress(find.byKey(peerBubble));
       await tester.pumpAndSettle();
@@ -333,7 +333,7 @@ void main() {
 
         expect(rig.path, AppRouter.messagesPath);
         expect(find.byType(ConversationsScreen), findsOneWidget);
-        expect(find.byIcon(Icons.mail), findsNothing, reason: "no bar entry");
+        expect(findDz(DzIcons.mail), findsNothing, reason: "no bar entry");
         expect(find.byTooltip("New message"), findsNothing);
 
         rig.appRouter.router.go(AppRouter.messageNewPath);

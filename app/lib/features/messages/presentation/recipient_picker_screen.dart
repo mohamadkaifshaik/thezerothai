@@ -125,7 +125,7 @@ class RecipientPicker extends StatelessWidget {
           const Expanded(
             child: Center(
               child: AppEmptyView(
-                icon: Icons.mail_outline,
+                icon: DzIcons.mail,
                 title: "Messages aren't available yet",
               ),
             ),
@@ -527,7 +527,7 @@ class _PickerViewState extends State<_PickerView> {
                   state,
                   PagedUserList(
                     cubit: _following,
-                    emptyIcon: Icons.mail_outline,
+                    emptyIcon: DzIcons.mail,
                     emptyMessage: state.hasQuery
                         ? kRecipientNoMatchText
                         : "You're not following anyone yet. Type a handle to "
@@ -589,10 +589,7 @@ class _PickerViewState extends State<_PickerView> {
           ];
     if (rows.isEmpty) {
       return const Center(
-        child: AppEmptyView(
-          icon: Icons.search_off,
-          title: kRecipientNoMatchText,
-        ),
+        child: AppEmptyView(icon: DzIcons.search, title: kRecipientNoMatchText),
       );
     }
     return ListView.builder(
@@ -690,7 +687,7 @@ class _TypeAHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Center(
     child: AppEmptyView(
-      icon: Icons.alternate_email,
+      icon: DzIcons.at,
       title: 'Type a handle',
       subtitle: 'Enter the @handle of the person.',
     ),

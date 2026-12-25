@@ -204,7 +204,7 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
           ? _members(context, answer)
           : centered(
               AppEmptyView(
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 title: communitiesErrorMessage(
                   CommunityForbiddenException(
                     CommunityForbiddenReason.notModerator,

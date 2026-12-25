@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -88,14 +91,14 @@ class ViewerPagerArrows extends StatelessWidget {
     children: [
       ViewerRoundButton(
         tooltip: 'Previous $noun',
-        icon: Icons.keyboard_arrow_up,
+        icon: DzIcons.chevronUp,
         onPressed: pager.previous,
         size: AppPostsLayout.viewerArrow,
       ),
       ?middle,
       ViewerRoundButton(
         tooltip: 'Next $noun',
-        icon: Icons.keyboard_arrow_down,
+        icon: DzIcons.chevronDown,
         onPressed: pager.next,
         size: AppPostsLayout.viewerArrow,
       ),
@@ -115,7 +118,7 @@ class ViewerRoundButton extends StatelessWidget {
   });
 
   final String tooltip;
-  final IconData icon;
+  final DzIconData icon;
   final VoidCallback? onPressed;
   final double size;
 
@@ -126,7 +129,7 @@ class ViewerRoundButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon, size: iconSize),
+    icon: DzIcon(icon, size: iconSize),
     style: IconButton.styleFrom(
       minimumSize: Size.square(size),
       backgroundColor: AppPhotoPanel.pill,
@@ -175,7 +178,7 @@ class ViewerPostButton extends StatelessWidget {
     final toRight = shown == (Directionality.of(context) == TextDirection.ltr);
     return AppPillButton(
       label: shown ? 'Hide post' : 'Show post',
-      icon: toRight ? Icons.chevron_right : Icons.chevron_left,
+      icon: toRight ? DzIcons.chevronRight : DzIcons.back,
       variant: shown ? AppButtonVariant.dark : AppButtonVariant.white,
       singleLine: true,
       onPressed: onPressed,

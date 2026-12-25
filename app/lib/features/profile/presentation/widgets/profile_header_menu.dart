@@ -19,7 +19,7 @@ const _repostsValue = 'reposts';
 
 const _repostsItem = PopupMenuItem(
   value: _repostsValue,
-  child: AppMenuItemRow.dz(icon: DzIcons.repost, label: 'Reposts'),
+  child: AppMenuItemRow(icon: DzIcons.repost, label: 'Reposts'),
 );
 
 /// The Lists rows of the overflow menu: Add/remove and View.
@@ -41,14 +41,14 @@ List<PopupMenuEntry<String>> _listsMenuItems({
     PopupMenuItem(
       value: _addToListsValue,
       child: AppMenuItemRow(
-        icon: Icons.playlist_add,
+        icon: DzIcons.list,
         label: 'Add or remove from lists',
       ),
     ),
   if (canView)
     PopupMenuItem(
       value: _viewListsValue,
-      child: AppMenuItemRow(icon: Icons.list_alt, label: 'View lists'),
+      child: AppMenuItemRow(icon: DzIcons.list, label: 'View lists'),
     ),
 ];
 
@@ -125,7 +125,7 @@ class _ReportOnlyMenu extends StatelessWidget {
           PopupMenuItem(
             value: 'report',
             child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
+              icon: DzIcons.flag,
               label: 'Report @${profile.handle}',
             ),
           ),
@@ -189,18 +189,14 @@ class _OverflowMenu extends StatelessWidget {
             PopupMenuItem(
               value: relationship.muting ? 'unmute' : 'mute',
               child: AppMenuItemRow(
-                icon: relationship.muting
-                    ? Icons.volume_up_outlined
-                    : Icons.volume_off_outlined,
+                icon: relationship.muting ? DzIcons.sound : DzIcons.mute,
                 label: relationship.muting ? 'Unmute' : 'Mute',
               ),
             ),
             PopupMenuItem(
               value: relationship.blocking ? 'unblock' : 'block',
               child: AppMenuItemRow(
-                icon: relationship.blocking
-                    ? Icons.lock_open_outlined
-                    : Icons.block,
+                icon: relationship.blocking ? DzIcons.unlock : DzIcons.ban,
                 label: relationship.blocking ? 'Unblock' : 'Block',
                 destructive: !relationship.blocking,
               ),
@@ -219,7 +215,7 @@ class _OverflowMenu extends StatelessWidget {
               PopupMenuItem(
                 value: 'report',
                 child: AppMenuItemRow(
-                  icon: Icons.flag_outlined,
+                  icon: DzIcons.flag,
                   label: 'Report @${profile.handle}',
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/layout/app_page_cover.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
@@ -264,7 +266,7 @@ void main() {
         _inPage(find.text("You can't view this community right now.")),
         findsOneWidget,
       );
-      final icon = _inPage(find.byIcon(Icons.groups_outlined));
+      final icon = _inPage(findDz(DzIcons.people));
       expect(tester.getSize(icon), const Size.square(40));
     });
 

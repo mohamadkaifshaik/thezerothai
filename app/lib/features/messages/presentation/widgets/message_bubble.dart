@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -746,8 +749,8 @@ class MessageBubble extends StatelessWidget {
                               const SizedBox(width: 4),
                           ],
                           if (data.isDisappearing) ...[
-                            Icon(
-                              Icons.timer_outlined,
+                            DzIcon(
+                              DzIcons.clock,
                               size: 12,
                               color: colors.onSurfaceVariant,
                             ),
@@ -767,12 +770,12 @@ class MessageBubble extends StatelessWidget {
                               !tombstone &&
                               seenAt == null) ...[
                             const SizedBox(width: 3),
-                            Icon(
+                            DzIcon(
                               data.isSending
-                                  ? Icons.schedule
+                                  ? DzIcons.clock
                                   : data.deliveryState >= 1
-                                  ? Icons.done_all
-                                  : Icons.check,
+                                  ? DzIcons.checkTwice
+                                  : DzIcons.check,
                               size: 14,
                               color: data.deliveryState >= 2
                                   ? context.appColors.accentText
@@ -870,8 +873,8 @@ Widget _withHeader(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.shortcut,
+              DzIcon(
+                DzIcons.arrowRight,
                 size: 14,
                 color: foreground.withValues(alpha: 0.75),
               ),
@@ -1005,7 +1008,7 @@ class _HoverActionsState extends State<_HoverActions> {
 
   Widget _button(
     Key key,
-    IconData icon,
+    DzIconData icon,
     String label,
     void Function(Rect anchor) onTap,
   ) => Builder(
@@ -1018,7 +1021,7 @@ class _HoverActionsState extends State<_HoverActions> {
         child: SizedBox(
           width: _HoverActions._width,
           height: _HoverActions._height,
-          child: Icon(
+          child: DzIcon(
             icon,
             size: 20,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1036,21 +1039,21 @@ class _HoverActionsState extends State<_HoverActions> {
       if (widget.onReact != null)
         _button(
           MessageBubble.reactKey,
-          Icons.add_reaction_outlined,
+          DzIcons.smile,
           kReactLabel,
           (anchor) => unawaited(_react(anchor)),
         ),
       if (onReply != null)
         _button(
           MessageBubble.replyKey,
-          Icons.reply,
+          DzIcons.reply,
           kReplyLabel,
           (_) => onReply(),
         ),
       if (onMore != null)
         _button(
           MessageBubble.moreKey,
-          Icons.more_horiz,
+          DzIcons.more,
           kMessageOptionsLabel,
           (anchor) => onMore(MessageMenuAnchor(anchor, touch: false)),
         ),

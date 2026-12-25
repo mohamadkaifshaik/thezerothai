@@ -4,6 +4,8 @@ import 'dart:ui' show SemanticsRole;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Shows [builder] in a modal side sheet at the end edge of the window
@@ -185,7 +187,7 @@ class AppSideSheetHeader extends StatelessWidget {
             ),
             IconButton(
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: const Icon(Icons.close),
+              icon: const DzIcon(DzIcons.close),
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ],

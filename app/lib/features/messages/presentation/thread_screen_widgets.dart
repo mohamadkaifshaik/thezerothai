@@ -99,7 +99,7 @@ class _InfoMenu extends StatelessWidget {
           const PopupMenuItem(
             value: _MenuAction.encryption,
             child: AppMenuItemRow(
-              icon: Icons.lock_outline,
+              icon: DzIcons.lock,
               label: kEncryptionEntryLabel,
             ),
           ),
@@ -107,7 +107,7 @@ class _InfoMenu extends StatelessWidget {
           const PopupMenuItem(
             value: _MenuAction.timer,
             child: AppMenuItemRow(
-              icon: Icons.timer_outlined,
+              icon: DzIcons.clock,
               label: kMessageTimerTitle,
             ),
           ),
@@ -119,21 +119,18 @@ class _InfoMenu extends StatelessWidget {
         if (canBlock)
           PopupMenuItem(
             value: _MenuAction.block,
-            child: AppMenuItemRow(icon: Icons.block, label: 'Block$handle'),
+            child: AppMenuItemRow(icon: DzIcons.ban, label: 'Block$handle'),
           ),
         if (showReport)
           PopupMenuItem(
             value: _MenuAction.report,
             enabled: canReport,
-            child: AppMenuItemRow(
-              icon: Icons.flag_outlined,
-              label: 'Report$handle',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.flag, label: 'Report$handle'),
           ),
         const PopupMenuItem(
           value: _MenuAction.delete,
           child: AppMenuItemRow(
-            icon: Icons.delete_outline,
+            icon: DzIcons.trash,
             label: 'Delete conversation',
             destructive: true,
           ),
@@ -194,7 +191,7 @@ class _InfoSheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton.dz(
+    return AppIconButton(
       icon: DzIcons.info,
       tooltip: kConversationInfoLabel,
       onPressed: enabled ? () => unawaited(_open(context)) : null,
@@ -291,7 +288,7 @@ class _EncryptedEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Center(
       child: AppEmptyView(
-        icon: Icons.chat_bubble_outline,
+        icon: DzIcons.reply,
         title: 'No messages yet',
         action: ConversationEncryptionNote(textAlign: TextAlign.center),
       ),

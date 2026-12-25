@@ -1,4 +1,5 @@
 import 'messages_list_detail.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../shared/widgets/post/link_preview/open_link.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -85,7 +86,7 @@ class DraftThreadScreen extends StatelessWidget {
         appBar: const AppPageBar(title: 'Messages'),
         body: const Center(
           child: AppEmptyView(
-            icon: Icons.mail_outline,
+            icon: DzIcons.mail,
             title: "Messages aren't available yet",
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -126,7 +127,7 @@ class QueueSummary extends StatelessWidget {
               const AppNote(
                 'Encrypted messages appear here only when someone in the chat '
                 'reports one. The rest of the chat stays private.',
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
               ),
             ],
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -87,7 +88,7 @@ class ExploreNearbySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyView(
-                  icon: Icons.place_outlined,
+                  icon: DzIcons.mapPin,
                   title: kNearbyPromptTitle,
                   subtitle: kNearbyPromptBody,
                   action: AppPillButton(
@@ -103,7 +104,7 @@ class ExploreNearbySection extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: AppEmptyView(
-                  icon: Icons.error_outline,
+                  icon: DzIcons.warning,
                   title: beaconsErrorMessage(state.error!),
                   action: AppPillButton(
                     label: 'Try again',
@@ -133,7 +134,7 @@ class ExploreNearbySection extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: AppEmptyView(
-                icon: Icons.event_outlined,
+                icon: DzIcons.plans,
                 title: nearbyEmptyTitle(area?.name ?? 'you'),
                 // Nearby lists open and full public plans: a full plan cannot
                 // be joined, so the copy promises public plans only.

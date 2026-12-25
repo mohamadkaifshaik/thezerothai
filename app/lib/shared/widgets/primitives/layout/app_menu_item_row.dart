@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
@@ -20,26 +21,14 @@ import '../../../../core/icons/dz_icon_data.dart';
 class AppMenuItemRow extends StatelessWidget {
   const AppMenuItemRow({
     super.key,
-    required IconData this.icon,
+    required this.icon,
     required this.label,
     this.destructive = false,
     this.selected,
     this.enabled = true,
-  }) : dzIcon = null;
+  });
 
-  /// With a Dz glyph.
-  const AppMenuItemRow.dz({
-    super.key,
-    required DzIconData icon,
-    required this.label,
-    this.selected,
-  }) : dzIcon = icon,
-       icon = null,
-       destructive = false,
-       enabled = true;
-
-  final IconData? icon;
-  final DzIconData? dzIcon;
+  final DzIconData icon;
   final String label;
   final bool destructive;
 
@@ -73,9 +62,7 @@ class AppMenuItemRow extends StatelessWidget {
       child: Row(
         children: [
           ExcludeSemantics(
-            child: dzIcon == null
-                ? Icon(icon, size: AppIconSize.md, color: iconColor)
-                : DzIcon(dzIcon!, size: AppIconSize.md, color: iconColor),
+            child: DzIcon(icon, size: AppIconSize.md, color: iconColor),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -87,7 +74,7 @@ class AppMenuItemRow extends StatelessWidget {
           if (isSelected) ...[
             const SizedBox(width: AppSpacing.md),
             ExcludeSemantics(
-              child: Icon(Icons.check, size: AppIconSize.md, color: accent),
+              child: DzIcon(DzIcons.check, size: AppIconSize.md, color: accent),
             ),
           ],
         ],

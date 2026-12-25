@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/router/app_router.dart';
@@ -471,7 +472,7 @@ class _Answer extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
-        Icon(Icons.chevron_right, size: AppIconSize.md, color: muted),
+        DzIcon(DzIcons.chevronRight, size: AppIconSize.md, color: muted),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -48,19 +49,16 @@ class _Gallery extends StatelessWidget {
         FilledButton(onPressed: () {}, child: const Text('Filled')),
         OutlinedButton(onPressed: () {}, child: const Text('Outlined')),
         TextButton(onPressed: () {}, child: const Text('Text')),
-        const Badge(label: Text('3'), child: Icon(Icons.notifications_none)),
+        const Badge(label: Text('3'), child: DzIcon(DzIcons.bell)),
         const LinearProgressIndicator(value: 0.4),
         const TextField(decoration: InputDecoration(hintText: 'Hint')),
-        const AppEmptyView(
-          icon: Icons.inbox_outlined,
-          title: 'Nothing here yet',
-        ),
+        const AppEmptyView(icon: DzIcons.mail, title: 'Nothing here yet'),
         Align(
           alignment: Alignment.centerLeft,
           child: FloatingActionButton(
             onPressed: () {},
             tooltip: 'New post',
-            child: const Icon(Icons.add),
+            child: const DzIcon(DzIcons.plus),
           ),
         ),
       ],

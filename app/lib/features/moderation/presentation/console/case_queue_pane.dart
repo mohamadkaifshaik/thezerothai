@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../core/widgets/states/app_state_view.dart';
@@ -118,10 +119,7 @@ class CaseQueuePane extends StatelessWidget {
       return AppErrorView(error: s.error!, onRetry: cubit.load);
     }
     if (s.items.isEmpty) {
-      return const AppStateView(
-        icon: Icons.inbox_outlined,
-        title: 'No cases here.',
-      );
+      return const AppStateView(icon: DzIcons.mail, title: 'No cases here.');
     }
     return RefreshIndicator(
       onRefresh: cubit.load,

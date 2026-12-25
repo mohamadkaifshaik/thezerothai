@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
 import '../../presentation/messages_list_detail.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
@@ -641,7 +642,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                         if (thread == null) {
                           return Center(
                             child: AppEmptyView(
-                              icon: Icons.error_outline,
+                              icon: DzIcons.warning,
                               title:
                                   state.error ?? 'This group isn\'t available.',
                               action: AppPillButton(
@@ -1156,12 +1157,12 @@ class _GroupHeader extends StatelessWidget {
       ),
       actions: [
         if (onSearch != null && thread.encrypted && thread.joined)
-          AppIconButton.dz(
+          AppIconButton(
             icon: DzIcons.search,
             tooltip: kGroupSearchTooltip,
             onPressed: onSearch,
           ),
-        AppIconButton.dz(
+        AppIconButton(
           icon: DzIcons.info,
           tooltip: kGroupInfoTitle,
           onPressed: onOpenInfo,
@@ -1224,8 +1225,8 @@ class _RepairNotice extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.lock_reset,
+              DzIcon(
+                DzIcons.key,
                 size: 20,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

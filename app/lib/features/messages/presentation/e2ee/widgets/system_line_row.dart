@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../widgets/message_bubble.dart' show kBubbleMaxWidthFraction;
@@ -63,11 +65,11 @@ class SystemLineRow extends StatelessWidget {
     final warning = systemLineIsWarning(line);
     final color = warning ? colors.error : colors.onSurfaceVariant;
     final icon = warning
-        ? Icons.warning_amber_rounded
+        ? DzIcons.warning
         : line.kind == SystemLineKind.encryptionReset
-        ? Icons.lock_outline
+        ? DzIcons.lock
         : line.kind == SystemLineKind.disappearingTimerChanged
-        ? Icons.timer_outlined
+        ? DzIcons.clock
         : null;
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -96,7 +98,7 @@ class SystemLineRow extends StatelessWidget {
                     if (icon != null) ...[
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs / 2),
-                        child: Icon(
+                        child: DzIcon(
                           icon,
                           size: AppMessagesLayout.lineIcon,
                           color: color,

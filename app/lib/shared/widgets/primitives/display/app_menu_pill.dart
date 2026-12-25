@@ -1,3 +1,5 @@
+import '../../../../core/icons/dz_icon_data.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_chip.dart';
@@ -17,7 +19,7 @@ class AppMenuPill<T> extends StatelessWidget {
 
   final String label;
   final String spoken;
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// It narrows the list now.
   final bool selected;

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -67,7 +70,7 @@ class PlanWhenField extends StatelessWidget {
   final String label;
   final String value;
   final String tooltip;
-  final IconData icon;
+  final DzIconData icon;
   final VoidCallback? onTap;
 
   @override
@@ -214,7 +217,7 @@ class PlanAreaField extends StatelessWidget {
                     ),
                     child: InputDecorator(
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.place_outlined),
+                        prefixIcon: DzIcon(DzIcons.mapPin),
                       ),
                       child: Text(
                         has ? label! : kPlanAreaChoose,
@@ -234,7 +237,7 @@ class PlanAreaField extends StatelessWidget {
             if (has)
               AppIconButton(
                 key: const ValueKey('plan-area-clear'),
-                icon: Icons.close,
+                icon: DzIcons.close,
                 tooltip: kPlanAreaClear,
                 onPressed: enabled ? onClear : null,
               )

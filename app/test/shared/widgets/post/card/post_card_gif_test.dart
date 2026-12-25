@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -9,6 +10,7 @@ import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
 const _still = 'https://cdn.example/m/g1-abc_t.jpg';
@@ -57,7 +59,7 @@ void main() {
     expect(find.byType(GifBadge), findsOneWidget);
     expect(urls(tester), {_still}, reason: 'the full file is not fetched yet');
 
-    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+    await tester.tap(findDz(DzIcons.play));
     await tester.pump();
 
     expect(urls(tester), contains(_full));

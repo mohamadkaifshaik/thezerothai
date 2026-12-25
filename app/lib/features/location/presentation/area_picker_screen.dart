@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/layout/dialog_layout.dart';
@@ -177,7 +178,7 @@ class _Picker extends StatelessWidget {
         final groups = groupByCity(state.results, state.areas);
         if (groups.isEmpty) {
           return const AppEmptyView(
-            icon: Icons.search_off,
+            icon: DzIcons.search,
             title: kLocationPickerEmptyTitle,
             subtitle: kLocationPickerEmptyBody,
           );

@@ -217,7 +217,7 @@ class _SignInMethodsMenu extends StatelessWidget with _SignInMethodsActions {
       itemBuilder: (_) => [
         PopupMenuItem(
           onTap: () => unawaited(_signOutElsewhere(context, cubit)),
-          child: const AppMenuItemRow.dz(
+          child: const AppMenuItemRow(
             icon: DzIcons.out,
             label: kSignOutElsewhereTitle,
           ),
@@ -471,7 +471,7 @@ class _SignInMethodRow extends StatelessWidget {
     final onConfirm = this.onConfirm;
     final onRemove = this.onRemove;
     final status = onConfirm == null
-        ? const AppTintBadge(label: 'Confirmed', icon: Icons.check)
+        ? const AppTintBadge(label: 'Confirmed', icon: DzIcons.check)
         : AppPillButton(
             label: 'Confirm',
             variant: AppButtonVariant.navy,

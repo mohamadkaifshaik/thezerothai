@@ -159,7 +159,7 @@ class PostPageHeader extends StatelessWidget {
             child: AppPillButton(
               key: const ValueKey('back-to-root-post'),
               label: 'Back to Post',
-              icon: Icons.turn_left_rounded,
+              icon: DzIcons.left,
               variant: AppButtonVariant.text,
               compact: true,
               singleLine: true,

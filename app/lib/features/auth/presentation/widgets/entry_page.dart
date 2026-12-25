@@ -60,7 +60,7 @@ class EntryPage extends StatelessWidget {
         media.size.height - media.viewInsets.bottom >=
             360 * media.textScaler.scale(1);
     final back = showBack
-        ? AppIconButton.dz(
+        ? AppIconButton(
             icon: DzIcons.back,
             glyphSize: 24,
             tooltip: backLabel,

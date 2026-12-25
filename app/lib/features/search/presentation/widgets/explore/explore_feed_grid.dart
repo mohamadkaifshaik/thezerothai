@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/explore_retap_signal.dart';
 import '../../../../../core/widgets/layout/responsive_layout.dart';
@@ -294,7 +295,7 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
   }
 
   Widget _nothing() => TrendingEmptyView(
-    icon: Icons.photo_library_outlined,
+    icon: DzIcons.image,
     noun: 'photos',
     emptySubtitle: 'Photos people post show up here.',
     tag: null,

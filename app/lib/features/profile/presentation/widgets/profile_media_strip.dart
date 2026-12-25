@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
 import '../../../media/domain/video_edit.dart';
 
@@ -205,7 +207,7 @@ class ProfileMediaThumb extends StatelessWidget {
     final blank = ColoredBox(color: colors.surfaceContainerHigh);
     final sensitive = VideoLabel.warnings(media.videoLabels).isNotEmpty;
     final image = sensitive
-        ? const Center(child: Icon(Icons.visibility_off_outlined))
+        ? const Center(child: DzIcon(DzIcons.eyeOff))
         : LayoutBuilder(
             builder: (context, constraints) {
               final px =

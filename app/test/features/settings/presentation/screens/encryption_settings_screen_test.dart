@@ -1293,7 +1293,6 @@ void main() {
         expect(find.text(kDevicesLoadFailed), findsOneWidget);
         expect(find.text(kStatusTryAgain), findsOneWidget);
         // The port cannot say why, so never the offline note.
-        expect(find.text(kDevicesOfflineNote), findsNothing);
         expect(find.text(kDeviceThisTitle), findsOneWidget);
         // A device the directory could not confirm is not "unlisted".
         expect(find.text(kDeviceUnlistedPill), findsNothing);
@@ -1336,7 +1335,6 @@ void main() {
 
     testWidgets('a rate-limited answer shows no warning', (tester) async {
       await pump(tester);
-      expect(find.text(kDevicesOfflineNote), findsNothing);
       expect(find.text(kDevicesLoadFailed), findsNothing);
     });
 

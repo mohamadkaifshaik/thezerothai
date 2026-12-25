@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -277,9 +278,9 @@ class _MembersTabState extends State<MembersTab> {
       loadingLabel: 'Searching members',
       error: search.status == MemberSearchStatus.error ? search.error : null,
       empty: wrong != null
-          ? AppEmptyView(icon: Icons.person_search_outlined, title: wrong)
+          ? AppEmptyView(icon: DzIcons.search, title: wrong)
           : AppEmptyView(
-              icon: Icons.person_search_outlined,
+              icon: DzIcons.search,
               title: _who == _Who.banned
                   ? kNoBannedFoundTitle
                   : kNoMembersFoundTitle,
@@ -323,7 +324,7 @@ class _MembersTabState extends State<MembersTab> {
       loadingLabel: 'Loading members',
       error: state.items.isEmpty ? state.error : null,
       empty: AppEmptyView(
-        icon: Icons.groups_outlined,
+        icon: DzIcons.people,
         title: switch (_who) {
           _Who.everyone => 'No members yet',
           _Who.recent => 'No one joined this week',

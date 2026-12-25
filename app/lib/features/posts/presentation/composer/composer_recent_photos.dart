@@ -166,7 +166,7 @@ class _RecentPhotosPanelState extends State<_RecentPhotosPanel> {
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                 child: Row(
                   children: [
-                    Icon(Icons.photo_library_outlined, color: muted),
+                    DzIcon(DzIcons.image, color: muted),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -492,7 +492,7 @@ class _RecentManageTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.add_photo_alternate_outlined),
+                const DzIcon(DzIcons.addPhoto),
                 const SizedBox(height: 6),
                 Text('Manage', style: theme.textTheme.labelLarge),
               ],

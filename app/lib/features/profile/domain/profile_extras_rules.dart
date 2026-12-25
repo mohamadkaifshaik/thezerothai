@@ -192,11 +192,3 @@ WebsiteIssue? websiteIssue(String raw) {
   if (text.runes.length > kMaxWebsiteLength) return WebsiteIssue.tooLong;
   return parseProfileWebsite(text) == null ? WebsiteIssue.invalid : null;
 }
-
-/// The host a valid website shows as on the profile (punycode for a
-/// non-ASCII host); null when [raw] is empty or not a valid website. Kept in
-/// step with the server by `testdata/profile_text/website.json`.
-String? websiteHostPreview(String raw) {
-  final text = normalizeProfileWebsite(raw);
-  return text.isEmpty ? null : parseProfileWebsite(text)?.host;
-}

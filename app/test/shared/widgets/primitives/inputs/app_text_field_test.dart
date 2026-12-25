@@ -1,9 +1,11 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/helpers/contrast.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -177,7 +179,7 @@ void main() {
 
     testWidgets('the error shows an icon as well as colour', (tester) async {
       await pumpThemed(tester, _field(errorText: 'Enter a valid email.'));
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(findDz(DzIcons.warning), findsOneWidget);
     });
   });
 

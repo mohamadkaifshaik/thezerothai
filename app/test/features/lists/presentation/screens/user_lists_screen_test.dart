@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/mock_graph.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -109,7 +111,7 @@ void main() {
     );
     // Someone else's lists: no Create, no Edit.
     expect(find.byTooltip('Create a new list'), findsNothing);
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    expect(findDz(DzIcons.compose), findsNothing);
     semantics.dispose();
   }, textScales: kMatrixTextScalesLarge);
 
@@ -175,7 +177,7 @@ void main() {
     await open(tester);
     expect(find.text('These lists are protected'), findsOneWidget);
     expect(find.textContaining('@kaif'), findsWidgets);
-    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(findDz(DzIcons.lock), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     // The way in: the same Follow as on the profile.
     expect(find.text('Follow'), findsOneWidget);

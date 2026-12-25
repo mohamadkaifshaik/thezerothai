@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -87,7 +89,7 @@ class _LogTabState extends State<LogTab> {
                 ? state.error
                 : null,
             empty: const AppEmptyView(
-              icon: Icons.shield_outlined,
+              icon: DzIcons.shield,
               title: 'Nothing here yet',
               subtitle:
                   'Hidden posts, bans, role changes and edits will be listed '
@@ -222,7 +224,7 @@ class ModerationLogRow extends StatelessWidget {
               width: _mark,
               height: _mark,
               decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
-              child: Icon(
+              child: DzIcon(
                 moderationLogIcon(entry.action),
                 size: 18,
                 color: ink,

@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
 import 'package:dzeroth/core/session/user_ids.dart'
     show kUnavailableAccountName;
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -128,8 +129,8 @@ void main() {
       expect(find.text('@peera'), findsNothing);
       expect(find.text(shortTime), findsOneWidget);
       expect(find.text('You: hello'), findsOneWidget);
-      expect(find.byKey(ConversationRow.unreadDotKey), findsNothing);
-      expect(find.byKey(ConversationRow.silentMarkerKey), findsNothing);
+      expect(find.byKey(InboxChatRow.unreadBadgeKey), findsNothing);
+      expect(find.byKey(InboxChatRow.mutedMarkerKey), findsNothing);
       final name = tester.widget<Text>(find.text('Peer a'));
       expect(name.style?.fontWeight, FontWeight.w600);
     },
@@ -167,7 +168,7 @@ void main() {
       expect(name.style?.fontWeight, FontWeight.w800);
       final snippet = tester.widget<Text>(find.text('hello'));
       expect(snippet.style?.fontWeight, FontWeight.w600);
-      expect(find.byKey(ConversationRow.unreadDotKey), findsOneWidget);
+      expect(find.byKey(InboxChatRow.unreadBadgeKey), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(ConversationRow)),
         matchesSemantics(
@@ -231,7 +232,7 @@ void main() {
 
     final snippet = tester.widget<Text>(find.text('hello'));
     expect(snippet.style?.fontWeight, FontWeight.w400);
-    expect(find.byKey(ConversationRow.unreadDotKey), findsNothing);
+    expect(find.byKey(InboxChatRow.unreadBadgeKey), findsNothing);
   });
 
   testWidgets('silent: a muted marker, spoken as "muted"', (tester) async {
@@ -244,7 +245,7 @@ void main() {
       ),
     );
 
-    expect(find.byKey(ConversationRow.silentMarkerKey), findsOneWidget);
+    expect(find.byKey(InboxChatRow.mutedMarkerKey), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(ConversationRow)).label,
       endsWith(', muted'),

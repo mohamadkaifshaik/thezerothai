@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../icons/dz_icons.dart';
 import '../../router/app_router.dart';
 import '../../feature_flags/feature_flags.dart';
 import '../../../features/posts/domain/posts_feature_flag.dart';
@@ -66,7 +67,7 @@ abstract final class AppMoreMenu {
         for (final row in folded)
           PopupMenuItem<Object>(
             value: row,
-            child: AppMenuItemRow.dz(
+            child: AppMenuItemRow(
               icon: row.icon,
               label: row.label,
               selected: row.selected ? true : null,
@@ -75,10 +76,7 @@ abstract final class AppMoreMenu {
         if (articles)
           const PopupMenuItem<Object>(
             value: 'articles',
-            child: AppMenuItemRow(
-              icon: Icons.article_outlined,
-              label: 'Articles',
-            ),
+            child: AppMenuItemRow(icon: DzIcons.document, label: 'Articles'),
           ),
         for (final entry in entries)
           PopupMenuItem<ShellEntry>(

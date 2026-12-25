@@ -330,7 +330,7 @@ class _SignOut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppPillButton(
     label: 'Sign out',
-    icon: Icons.logout,
+    icon: DzIcons.out,
     variant: AppButtonVariant.outline,
     compact: !stretch,
     onPressed: () => unawaited(requestSignOut(context)),

@@ -1,8 +1,10 @@
 import '../../../../support/helpers/form_column.dart';
+import '../../../../support/helpers/dz_finders.dart';
 
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -588,7 +590,7 @@ void main() {
       expect(launcher.launchCount, 1);
       expect(launcher.lastUrl, contains('privacy'));
       expect(
-        find.byIcon(Icons.open_in_new),
+        findDz(DzIcons.open),
         findsNWidgets(3),
       ); // Help, Community rules, Privacy Policy
     });

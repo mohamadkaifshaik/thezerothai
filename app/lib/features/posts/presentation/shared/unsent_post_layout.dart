@@ -226,8 +226,8 @@ class _Check extends StatelessWidget {
         ),
       ),
       child: checked
-          ? Icon(
-              Icons.check_rounded,
+          ? DzIcon(
+              DzIcons.check,
               size: 18,
               color: Theme.of(context).colorScheme.surface,
             )
@@ -249,7 +249,7 @@ class UnsentMenu extends StatelessWidget {
       for (final (label, onPressed) in items)
         MenuItemButton(onPressed: onPressed, child: Text(label)),
     ],
-    builder: (context, controller, _) => AppIconButton.dz(
+    builder: (context, controller, _) => AppIconButton(
       icon: DzIcons.more,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       tooltip: 'More options',

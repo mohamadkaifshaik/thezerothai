@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
@@ -572,7 +573,7 @@ void main() {
           floatingActionButton: FloatingActionButton(
             key: const Key('page-fab'),
             onPressed: () {},
-            child: const Icon(Icons.mail_outline),
+            child: const DzIcon(DzIcons.mail),
           ),
         ),
       );
@@ -1387,9 +1388,7 @@ void main() {
       });
     }
 
-    testWidgets('desktop keeps it in place of the side column', (
-      tester,
-    ) async {
+    testWidgets('desktop keeps it in place of the side column', (tester) async {
       await pumpAt(tester, shell(), 1300);
 
       expect(find.byKey(masterKey), findsOneWidget);

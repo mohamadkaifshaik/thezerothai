@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' as pb;
 import '../../primitives/buttons/app_pill_button.dart';
@@ -7,28 +10,28 @@ import '../../primitives/overlays/app_sheet.dart';
 
 /// Human-readable label and explanation for `PostView.feed_reason`
 /// (`FEATURE_FEED_EXPLAINER`).
-(String label, String detail, IconData icon)? feedReasonCopy(
+(String label, String detail, DzIconData icon)? feedReasonCopy(
   pb.FeedReason reason,
 ) => switch (reason) {
   pb.FeedReason.FEED_REASON_FOLLOWED => (
     'Following',
     'You are seeing this post because you follow this account.',
-    Icons.person_outline,
+    DzIcons.person,
   ),
   pb.FeedReason.FEED_REASON_LIST => (
     'From a list',
     'You are seeing this post because its author is in this list.',
-    Icons.list_alt_outlined,
+    DzIcons.list,
   ),
   pb.FeedReason.FEED_REASON_COMMUNITY => (
     'Community',
     'You are seeing this post because it was shared in this community.',
-    Icons.people_outline,
+    DzIcons.people,
   ),
   pb.FeedReason.FEED_REASON_TRENDING => (
     'Trending',
-    'You are seeing this post because it is trending across Dzeroth.',
-    Icons.trending_up_outlined,
+    'You are seeing this post because it is trending across DZEROTH.',
+    DzIcons.studio,
   ),
   _ => null,
 };
@@ -64,7 +67,7 @@ class FeedReasonChip extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(icon, size: 20, color: muted),
+                      DzIcon(icon, size: 20, color: muted),
                       const SizedBox(width: AppSpacing.sm),
                       Text(
                         'Why am I seeing this?',
@@ -86,7 +89,7 @@ class FeedReasonChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: muted),
+              DzIcon(icon, size: 13, color: muted),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -96,7 +99,7 @@ class FeedReasonChip extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
-              Icon(Icons.info_outline, size: 12, color: muted),
+              DzIcon(DzIcons.info, size: 12, color: muted),
             ],
           ),
         ),
@@ -123,11 +126,7 @@ class ReplyLimitsNotice extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.chat_bubble_outline,
-            size: compact ? 13 : 15,
-            color: muted,
-          ),
+          DzIcon(DzIcons.reply, size: compact ? 13 : 15, color: muted),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -179,11 +178,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
             color: cs.surfaceContainerLow,
             child: Row(
               children: [
-                Icon(
-                  Icons.visibility_off_outlined,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
+                DzIcon(DzIcons.eyeOff, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
@@ -219,11 +214,7 @@ class _HiddenByAuthorReplyRowState extends State<HiddenByAuthorReplyRow> {
           color: cs.surfaceContainerLow,
           child: Row(
             children: [
-              Icon(
-                Icons.visibility_off_outlined,
-                size: 14,
-                color: cs.onSurfaceVariant,
-              ),
+              DzIcon(DzIcons.eyeOff, size: 14, color: cs.onSurfaceVariant),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

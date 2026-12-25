@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -43,19 +46,19 @@ class SharePostRowTrailing extends StatelessWidget {
         return const AppSpinner();
       case ShareRowStatus.sent:
         return _Labelled(
-          icon: Icons.check_circle,
+          icon: DzIcons.checkCircle,
           label: 'Sent',
           color: context.appColors.accentText,
         );
       case ShareRowStatus.failed:
         return _Labelled(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           label: sharePostRowReason(row.error!),
           color: colors.error,
         );
       case ShareRowStatus.skipped:
         return _Labelled(
-          icon: Icons.remove_circle_outline,
+          icon: DzIcons.minus,
           label: 'Not sent',
           color: colors.onSurfaceVariant,
         );
@@ -70,7 +73,7 @@ class _Labelled extends StatelessWidget {
     required this.color,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final Color color;
 
@@ -79,7 +82,7 @@ class _Labelled extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: AppIconSize.md, color: color),
+        DzIcon(icon, size: AppIconSize.md, color: color),
         const SizedBox(width: AppSpacing.xs),
         Text(
           label,

@@ -56,13 +56,13 @@ class _ContentLabelSheet extends StatelessWidget {
 
   final PostContentLabel selected;
 
-  static IconData _icon(PostContentLabel label) => switch (label) {
-    PostContentLabel.none => Icons.label_off_outlined,
-    PostContentLabel.fact => Icons.fact_check_outlined,
-    PostContentLabel.opinion => Icons.chat_bubble_outline,
-    PostContentLabel.rumor => Icons.hearing_outlined,
-    PostContentLabel.humor => Icons.sentiment_satisfied_alt_outlined,
-    PostContentLabel.question => Icons.help_outline,
+  static DzIconData _icon(PostContentLabel label) => switch (label) {
+    PostContentLabel.none => DzIcons.tag,
+    PostContentLabel.fact => DzIcons.document,
+    PostContentLabel.opinion => DzIcons.reply,
+    PostContentLabel.rumor => DzIcons.help,
+    PostContentLabel.humor => DzIcons.smile,
+    PostContentLabel.question => DzIcons.help,
   };
 
   @override
@@ -95,15 +95,7 @@ class _ContentLabelSheet extends StatelessWidget {
                 label: label.displayLabel,
                 selected: label == selected,
                 onTap: () => Navigator.of(context).pop(label),
-                trailing: Icon(
-                  label == selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  size: AppIconSize.lg,
-                  color: label == selected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
+                trailing: SettingsRing(chosen: label == selected),
               ),
             const SizedBox(height: AppSpacing.sm),
           ],

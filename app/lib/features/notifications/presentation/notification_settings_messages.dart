@@ -46,7 +46,7 @@ String notificationPrefsErrorMessage(AppException error) {
     _ => commonActionErrorMessage(
       error,
       degradedMessage:
-          'Dzeroth is in a limited mode right now, so this is paused. '
+          'DZEROTH is in a limited mode right now, so this is paused. '
           'Please try again shortly.',
       fallback: "Couldn't change this setting. Please try again.",
     ),

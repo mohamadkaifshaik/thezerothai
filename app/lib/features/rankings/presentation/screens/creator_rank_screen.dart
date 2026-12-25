@@ -130,7 +130,7 @@ class CreatorRankScreen extends StatelessWidget {
   Widget _failed(BuildContext context, AppException error) =>
       error is NotFoundException
       ? AppEmptyView(
-          icon: Icons.emoji_events_outlined,
+          icon: DzIcons.trophy,
           title: "@$handle isn't on the rankings",
           subtitle: 'Only people who chose a city appear there.',
           action: AppPillButton(
@@ -140,7 +140,7 @@ class CreatorRankScreen extends StatelessWidget {
           ),
         )
       : AppEmptyView(
-          icon: Icons.error_outline_rounded,
+          icon: DzIcons.warning,
           title: commonActionErrorMessage(
             error,
             fallback: 'Unable to load this place right now.',
@@ -312,7 +312,7 @@ class CreatorRankScreen extends StatelessWidget {
             child: Builder(
               builder: (anchor) => AppPillButton(
                 label: 'Share rank',
-                dzIcon: DzIcons.share,
+                icon: DzIcons.share,
                 stretch: true,
                 variant: AppButtonVariant.navy,
                 onPressed: () => showPostShareMenu(

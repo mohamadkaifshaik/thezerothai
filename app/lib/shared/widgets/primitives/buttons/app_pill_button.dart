@@ -76,7 +76,6 @@ class AppPillButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
-    this.dzIcon,
     this.busy = false,
     this.compact = false,
     this.busySemanticsLabel,
@@ -95,10 +94,8 @@ class AppPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final DzIconData? icon;
 
-  /// A Dz glyph in the place of [icon].
-  final DzIconData? dzIcon;
   final bool busy;
   final bool compact;
 
@@ -131,7 +128,7 @@ class AppPillButton extends StatelessWidget {
   final bool onDark;
 
   /// A glyph after the label (the chevron of a menu button).
-  final IconData? trailingIcon;
+  final DzIconData? trailingIcon;
 
   /// Announced instead of [label] when the label alone does not say what it
   /// acts on ("Remove @alice").
@@ -233,11 +230,8 @@ class AppPillButton extends StatelessWidget {
                         if (busy) ...[
                           AppSpinner(color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
-                        ] else if (icon != null || dzIcon != null) ...[
-                          if (dzIcon case final dzIcon?)
-                            DzIcon(dzIcon, size: size.icon, color: labelColor)
-                          else
-                            Icon(icon, size: size.icon, color: labelColor),
+                        ] else if (icon case final icon?) ...[
+                          DzIcon(icon, size: size.icon, color: labelColor),
                           const SizedBox(width: AppSpacing.sm),
                         ],
                         Flexible(
@@ -249,13 +243,9 @@ class AppPillButton extends StatelessWidget {
                             style: textStyle,
                           ),
                         ),
-                        if (trailingIcon != null) ...[
+                        if (trailingIcon case final icon?) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          Icon(
-                            trailingIcon,
-                            size: AppIconSize.sm,
-                            color: labelColor,
-                          ),
+                          DzIcon(icon, size: AppIconSize.sm, color: labelColor),
                         ],
                       ],
                     ),

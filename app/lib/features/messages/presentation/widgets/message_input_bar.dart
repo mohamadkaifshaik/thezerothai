@@ -343,7 +343,7 @@ class _MessageInputBarState extends State<MessageInputBar>
                       if (widget.onAttach != null || widget.attachBusy) ...[
                         SizedBox.square(
                           dimension: height,
-                          child: AppIconButton.dz(
+                          child: AppIconButton(
                             key: MessageInputBar.attachKey,
                             icon: DzIcons.plus,
                             glyphSize: 24,
@@ -362,7 +362,7 @@ class _MessageInputBarState extends State<MessageInputBar>
                       Expanded(
                         child: _Pill(
                           minHeight: height,
-                          end: AppIconButton.dz(
+                          end: AppIconButton(
                             key: MessageInputBar.emojiKey,
                             icon: showEmoji ? DzIcons.keyboard : DzIcons.smile,
                             tooltip: showEmoji ? 'Show keyboard' : 'Add emoji',
@@ -424,7 +424,7 @@ class _MessageInputBarState extends State<MessageInputBar>
                           widget.controller.text.trim().isEmpty)
                         SizedBox.square(
                           dimension: height,
-                          child: AppIconButton.dz(
+                          child: AppIconButton(
                             key: MessageInputBar.recordKey,
                             icon: DzIcons.mic,
                             glyphSize: 23,

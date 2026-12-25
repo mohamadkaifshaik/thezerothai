@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
@@ -173,9 +174,7 @@ class _VoiceMessageViewState extends State<VoiceMessageView> {
                   )
                 : AppIconButton(
                     key: VoiceMessageView.playKey,
-                    icon: playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
+                    icon: playing ? DzIcons.pause : DzIcons.play,
                     tooltip: playing ? VoiceCopy.pause : VoiceCopy.play,
                     color: color,
                     onPressed: player == null ? null : _toggle,

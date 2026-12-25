@@ -57,7 +57,7 @@ Future<void> _pump(
 }
 
 AppIconButton _action(String tooltip) =>
-    AppIconButton.dz(icon: DzIcons.search, tooltip: tooltip, onPressed: () {});
+    AppIconButton(icon: DzIcons.search, tooltip: tooltip, onPressed: () {});
 
 double _height(WidgetTester tester) =>
     tester.getSize(find.byType(AppBar)).height;

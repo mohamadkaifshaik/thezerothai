@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The one filter pill of the app, sized by [AppPillTokens]: 36 dp (it grows
@@ -23,7 +26,7 @@ class AppFilterPill extends StatelessWidget {
   final bool selected;
 
   /// Before the label (the place of the Plans list); null: text only.
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// The pill opens a choice: a chevron after the label says so.
   final bool opens;
@@ -68,7 +71,7 @@ class AppFilterPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon case final icon?) ...[
-            Icon(icon, size: AppIconSize.sm, color: labelColor),
+            DzIcon(icon, size: AppIconSize.sm, color: labelColor),
             const SizedBox(width: 7),
           ],
           Flexible(
@@ -82,8 +85,8 @@ class AppFilterPill extends StatelessWidget {
           ),
           if (opens) ...[
             const SizedBox(width: 7),
-            Icon(
-              Icons.keyboard_arrow_down,
+            DzIcon(
+              DzIcons.chevronDown,
               size: AppIconSize.sm,
               color: labelColor,
             ),

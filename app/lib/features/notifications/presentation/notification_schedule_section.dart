@@ -140,13 +140,13 @@ class NotificationScheduleSection extends StatelessWidget {
             ),
             for (final (label, duration) in kNotificationPauseChoices)
               SheetOptionRow(
-                icon: Icons.notifications_paused_outlined,
+                icon: DzIcons.bellOff,
                 label: label,
                 onTap: () => Navigator.of(sheet).pop(duration),
               ),
             if (paused)
               SheetOptionRow(
-                icon: Icons.notifications_active_outlined,
+                icon: DzIcons.bell,
                 label: kResumeNotifications,
                 onTap: () => Navigator.of(sheet).pop(Duration.zero),
               ),

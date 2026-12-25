@@ -253,12 +253,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                   showBack: phone,
                   actions: [
                     _searchOpen
-                        ? AppIconButton.dz(
+                        ? AppIconButton(
                             icon: DzIcons.close,
                             tooltip: 'Close search',
                             onPressed: _toggleSearch,
                           )
-                        : AppIconButton.dz(
+                        : AppIconButton(
                             icon: DzIcons.search,
                             tooltip: 'Search communities',
                             onPressed: _toggleSearch,
@@ -272,12 +272,12 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                             ? AppPillButton(
                                 label: 'Create',
                                 semanticsLabel: 'Create a community',
-                                dzIcon: DzIcons.plus,
+                                icon: DzIcons.plus,
                                 compact: true,
                                 onPressed: _create,
                               )
                             // Large text needs the room.
-                            : AppIconButton.dz(
+                            : AppIconButton(
                                 icon: DzIcons.plus,
                                 tooltip: 'Create a community',
                                 onPressed: _create,

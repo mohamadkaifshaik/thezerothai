@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/media_feature_flag.dart';
@@ -125,8 +127,8 @@ class _AltTextEditorViewState extends State<AltTextEditorView> {
                                             context,
                                           ))
                                       .ceil(),
-                              errorBuilder: (_, _, _) => Icon(
-                                Icons.broken_image_outlined,
+                              errorBuilder: (_, _, _) => DzIcon(
+                                DzIcons.image,
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,

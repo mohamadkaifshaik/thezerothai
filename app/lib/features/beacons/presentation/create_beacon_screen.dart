@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -515,7 +516,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       choices: [
         ({required row}) => AppChoiceField<BeaconsAudience>(
           label: 'Who can see it',
-          icon: Icons.visibility_outlined,
+          icon: DzIcons.eye,
           values: _audiences,
           selected: _audience,
           text: (a) => a.isPublic ? 'Everyone' : a.name,
@@ -525,7 +526,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
         ),
         ({required row}) => AppChoiceField<pb.BeaconCost>(
           label: 'Cost',
-          icon: Icons.payments_outlined,
+          icon: DzIcons.card,
           values: kPlanCosts,
           selected: _cost,
           text: costLabel,
@@ -537,7 +538,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       more: [
         ({required row}) => AppChoiceField<pb.ChatPreference>(
           label: 'Chat',
-          icon: Icons.chat_bubble_outline,
+          icon: DzIcons.reply,
           values: const [
             pb.ChatPreference.CHAT_PREFERENCE_QUIET,
             pb.ChatPreference.CHAT_PREFERENCE_TASK_FOCUSED,

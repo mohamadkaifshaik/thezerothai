@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
@@ -237,14 +239,14 @@ class _Facts extends StatelessWidget {
         : null;
     final rows = [
       _Fact(
-        icon: Icons.schedule_outlined,
+        icon: DzIcons.clock,
         // The date in full; the line over the title may say "Tomorrow".
         title: formatScheduledTime(b.startAt.toDateTime().toLocal()),
         line: planLengthText(b.durationMinutes),
         action: onCalendar == null
             ? null
             : Builder(
-                builder: (context) => AppIconButton.dz(
+                builder: (context) => AppIconButton(
                   icon: DzIcons.calendar,
                   tooltip: 'Add to calendar',
                   color: context.appColors.accentText,
@@ -256,20 +258,16 @@ class _Facts extends StatelessWidget {
               ),
       ),
       _Fact(
-        icon: Icons.place_outlined,
+        icon: DzIcons.mapPin,
         title: noVenue ? venuePlaceholder! : b.venue,
         muted: noVenue,
         line: area ?? kMeetingPointNote,
       ),
       if (b.cost != pb.BeaconCost.BEACON_COST_UNSPECIFIED)
-        _Fact(
-          icon: Icons.payments_outlined,
-          title: costLabel(b.cost),
-          line: 'Cost',
-        ),
+        _Fact(icon: DzIcons.card, title: costLabel(b.cost), line: 'Cost'),
       if (b.chatPreference != pb.ChatPreference.CHAT_PREFERENCE_UNSPECIFIED)
         _Fact(
-          icon: Icons.chat_bubble_outline,
+          icon: DzIcons.reply,
           title: chatPreferenceLabel(b.chatPreference),
           line: 'Conversation',
         ),
@@ -304,7 +302,7 @@ class _Fact extends StatelessWidget {
     this.action,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final String line;
 
@@ -324,7 +322,7 @@ class _Fact extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(18, 11, 12, 11),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: quiet),
+            DzIcon(icon, size: 22, color: quiet),
             const SizedBox(width: textStart - 18 - 22),
             Expanded(
               child: Column(

@@ -678,7 +678,7 @@ class _PostVideoState extends State<PostVideo>
                       onPressed: _downloading ? null : _download,
                       icon: _downloading
                           ? const AppSpinner()
-                          : const Icon(Icons.download_outlined),
+                          : const DzIcon(DzIcons.download),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -798,7 +798,7 @@ class _PostVideoState extends State<PostVideo>
                   child: Row(
                     children: [
                       AppIconButton(
-                        icon: value.isPlaying ? Icons.pause : Icons.play_arrow,
+                        icon: value.isPlaying ? DzIcons.pause : DzIcons.play,
                         tooltip: value.isPlaying ? 'Pause video' : 'Play video',
                         onPressed: value.isPlaying ? _pause : _play,
                       ),
@@ -809,9 +809,7 @@ class _PostVideoState extends State<PostVideo>
                         ),
                       ),
                       AppIconButton(
-                        icon: value.volume == 0
-                            ? Icons.volume_off
-                            : Icons.volume_up,
+                        icon: value.volume == 0 ? DzIcons.mute : DzIcons.sound,
                         tooltip: value.volume == 0
                             ? 'Unmute video'
                             : 'Mute video',
@@ -919,7 +917,7 @@ class _PostVideoState extends State<PostVideo>
                   iconSize: 18,
                   minimumSize: const Size.square(AppSpacing.minTapTarget),
                 ),
-                icon: Icon(isMuted ? Icons.volume_off : Icons.volume_up),
+                icon: DzIcon(isMuted ? DzIcons.mute : DzIcons.sound),
               ),
             ),
           ),

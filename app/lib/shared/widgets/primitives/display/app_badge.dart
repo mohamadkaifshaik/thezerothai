@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// The tone of an [AppTintBadge]: a quiet fill and its ink.
@@ -39,7 +41,7 @@ class AppTintBadge extends StatelessWidget {
   final AppTintTone tone;
 
   /// A small glyph before the label; decoration, the label says it.
-  final IconData? icon;
+  final DzIconData? icon;
 
   /// Leave the badge out of the semantics tree (the parent announces it).
   final bool excludeSemantics;
@@ -84,7 +86,8 @@ class AppTintBadge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            if (icon != null) Icon(icon, size: _iconSize, color: labelColor),
+            if (icon case final icon?)
+              DzIcon(icon, size: _iconSize, color: labelColor),
             Flexible(
               child: Text(
                 label,

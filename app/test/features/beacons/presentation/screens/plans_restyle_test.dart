@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -23,6 +24,7 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
@@ -347,7 +349,7 @@ void main() {
       expect(
         find.descendant(
           of: _peopleCard,
-          matching: find.byIcon(Icons.chevron_right),
+          matching: findDz(DzIcons.chevronRight),
         ),
         findsNothing,
       );

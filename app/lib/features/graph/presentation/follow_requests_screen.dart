@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
@@ -174,7 +175,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
                       return const Center(
                         child: SingleChildScrollView(
                           child: AppEmptyView(
-                            icon: Icons.person_add_alt_outlined,
+                            icon: DzIcons.personAdd,
                             title: "Follow requests aren't available right now",
                             subtitle: 'Please try again in a little while.',
                           ),
@@ -184,7 +185,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
                     return PagedUserList(
                       cubit: _cubit,
                       emptyMessage: 'No follow requests',
-                      emptyIcon: Icons.person_add_alt_outlined,
+                      emptyIcon: DzIcons.personAdd,
                       header: showNotice ? const _PrivacyNotice() : null,
                       commonGround: _common,
                       rowBuilder: _row,

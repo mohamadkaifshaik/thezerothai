@@ -58,35 +58,35 @@ extension _ArticlesToolbar on _ArticlesScreenState {
   }) {
     final kind = active?.kind ?? ArticleBlockKind.paragraph;
     final marks = active?.controller.selectionMarks ?? const <ArticleMark>{};
-    Widget mark(String name, IconData icon, ArticleMark value) =>
-        _tool(name, icon, () => _mark(value), selected: marks.contains(value));
-    Widget style(String name, IconData icon, ArticleBlockKind value) =>
-        _tool(name, icon, () => _kind(value), selected: kind == value);
+    Widget mark(String name, ArticleMark value) => _tool(
+      name,
+      _letterOf(value),
+      () => _mark(value),
+      selected: marks.contains(value),
+    );
+    Widget style(String name, DzIconData icon, ArticleBlockKind value) =>
+        _tool(name, _glyph(icon), () => _kind(value), selected: kind == value);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!phone) _styleMenu(kind, marks, phone: false),
-        mark('Bold', Icons.format_bold, ArticleMark.bold),
-        mark('Italic', Icons.format_italic, ArticleMark.italic),
-        mark('Underline', Icons.format_underlined, ArticleMark.underline),
-        _tool('Link', Icons.link, _link),
-        style(
-          'Bulleted list',
-          Icons.format_list_bulleted,
-          ArticleBlockKind.bulletedListItem,
-        ),
-        style('Quote', Icons.format_quote, ArticleBlockKind.quote),
+        mark('Bold', ArticleMark.bold),
+        mark('Italic', ArticleMark.italic),
+        mark('Underline', ArticleMark.underline),
+        _tool('Link', _glyph(DzIcons.link), _link),
+        style('Bulleted list', DzIcons.list, ArticleBlockKind.bulletedListItem),
+        style('Quote', DzIcons.quote, ArticleBlockKind.quote),
         if (images)
           _tool(
             'Add image',
-            Icons.image_outlined,
+            _glyph(DzIcons.image),
             () => _insertBlock(ArticleBlockKind.image),
           ),
         if (phone) ...[
           _styleMenu(kind, marks, phone: true),
           _tool(
             'Hide keyboard',
-            Icons.keyboard_arrow_down,
+            _glyph(DzIcons.chevronDown),
             () => FocusManager.instance.primaryFocus?.unfocus(),
           ),
         ],
@@ -102,7 +102,7 @@ extension _ArticlesToolbar on _ArticlesScreenState {
   }) {
     PopupMenuItem<VoidCallback> item(
       String label,
-      IconData icon,
+      DzIconData icon,
       VoidCallback action, {
       bool? selected,
     }) => PopupMenuItem(
@@ -112,14 +112,14 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     return PopupMenuButton<VoidCallback>(
       tooltip: 'Text style',
       onSelected: (action) => action(),
-      icon: phone ? const Icon(Icons.format_size, size: 21) : null,
+      icon: phone ? const DzIcon(DzIcons.text, size: 21) : null,
       style: phone ? _toolStyle(selected: false) : null,
       itemBuilder: (_) => [
         for (final (value, icon) in const [
-          (ArticleBlockKind.paragraph, Icons.notes),
-          (ArticleBlockKind.heading1, Icons.title),
-          (ArticleBlockKind.heading2, Icons.text_fields),
-          (ArticleBlockKind.numberedListItem, Icons.format_list_numbered),
+          (ArticleBlockKind.paragraph, DzIcons.text),
+          (ArticleBlockKind.heading1, DzIcons.text),
+          (ArticleBlockKind.heading2, DzIcons.text),
+          (ArticleBlockKind.numberedListItem, DzIcons.list),
         ])
           item(
             _kindLabel(value),
@@ -130,30 +130,30 @@ extension _ArticlesToolbar on _ArticlesScreenState {
         const PopupMenuDivider(),
         item(
           'Strikethrough',
-          Icons.format_strikethrough,
+          DzIcons.strikethrough,
           () => _mark(ArticleMark.strikethrough),
           selected: marks.contains(ArticleMark.strikethrough),
         ),
         item(
           'Inline code',
-          Icons.code,
+          DzIcons.code,
           () => _mark(ArticleMark.code),
           selected: marks.contains(ArticleMark.code),
         ),
         const PopupMenuDivider(),
         item(
           'Code block',
-          Icons.data_object,
+          DzIcons.code,
           () => _insertBlock(ArticleBlockKind.code),
         ),
         item(
           'Divider',
-          Icons.horizontal_rule,
+          DzIcons.minus,
           () => _insertBlock(ArticleBlockKind.divider),
         ),
         if (phone && !_updating) ...[
           const PopupMenuDivider(),
-          item('Focus mode', Icons.open_in_full, _openFocus),
+          item('Focus mode', DzIcons.expand, _openFocus),
         ],
       ],
       child: phone
@@ -174,13 +174,25 @@ extension _ArticlesToolbar on _ArticlesScreenState {
                       style: Theme.of(context).textTheme.labelLarge
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    const Icon(Icons.keyboard_arrow_down, size: 16),
+                    const DzIcon(DzIcons.chevronDown, size: 16),
                   ],
                 ),
               ),
             ),
     );
   }
+
+  static Widget _glyph(DzIconData icon) => DzIcon(icon, size: 21);
+
+  /// Bold and underline are the letters themselves.
+  static Widget _letterOf(ArticleMark mark) => switch (mark) {
+    ArticleMark.italic => _glyph(DzIcons.italic),
+    ArticleMark.underline => const _Letter(
+      'U',
+      decoration: TextDecoration.underline,
+    ),
+    _ => const _Letter('B', weight: FontWeight.w700),
+  };
 
   ButtonStyle _toolStyle({required bool selected}) => IconButton.styleFrom(
     fixedSize: const Size(AppArticlesLayout.tool, kMinInteractiveDimension),
@@ -198,14 +210,14 @@ extension _ArticlesToolbar on _ArticlesScreenState {
 
   Widget _tool(
     String name,
-    IconData icon,
+    Widget glyph,
     VoidCallback action, {
     bool? selected,
   }) => IconButton(
     tooltip: name,
     onPressed: action,
     isSelected: selected,
-    icon: Icon(icon, size: 21),
+    icon: glyph,
     style: _toolStyle(selected: selected == true),
   );
 
@@ -216,11 +228,11 @@ extension _ArticlesToolbar on _ArticlesScreenState {
       return const SizedBox.shrink();
     }
     final light = Theme.of(context).brightness == Brightness.light;
-    Widget tool(String name, IconData icon, VoidCallback action) => IconButton(
+    Widget tool(String name, Widget glyph, VoidCallback action) => IconButton(
       tooltip: name,
       color: AppPalette.pearl,
       onPressed: action,
-      icon: Icon(icon, size: 21),
+      icon: glyph,
     );
     return Padding(
       key: const ValueKey('article-selection-tools'),
@@ -237,21 +249,25 @@ extension _ArticlesToolbar on _ArticlesScreenState {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              tool('Bold', Icons.format_bold, () => _mark(ArticleMark.bold)),
+              tool(
+                'Bold',
+                _letterOf(ArticleMark.bold),
+                () => _mark(ArticleMark.bold),
+              ),
               tool(
                 'Italic',
-                Icons.format_italic,
+                _letterOf(ArticleMark.italic),
                 () => _mark(ArticleMark.italic),
               ),
               tool(
                 'Heading',
-                Icons.title,
+                const _Letter('H', weight: FontWeight.w800),
                 () => _kind(ArticleBlockKind.heading1),
               ),
-              tool('Link', Icons.link, _link),
+              tool('Link', _glyph(DzIcons.link), _link),
               tool(
                 'Quote',
-                Icons.format_quote,
+                _glyph(DzIcons.quote),
                 () => _kind(ArticleBlockKind.quote),
               ),
             ],
@@ -562,5 +578,33 @@ extension _ArticlesToolbar on _ArticlesScreenState {
     } else {
       controller.format(link: choice.url);
     }
+  }
+}
+
+/// A formatting tool drawn as its letter, in the colour of its button.
+class _Letter extends StatelessWidget {
+  const _Letter(this.letter, {this.weight = FontWeight.w400, this.decoration});
+
+  final String letter;
+  final FontWeight weight;
+  final TextDecoration? decoration;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = IconTheme.of(context).color;
+    return ExcludeSemantics(
+      child: Text(
+        letter,
+        textScaler: TextScaler.noScaling,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          fontSize: 18,
+          height: 1.2,
+          color: color,
+          fontWeight: weight,
+          decoration: decoration,
+          decorationColor: color,
+        ),
+      ),
+    );
   }
 }

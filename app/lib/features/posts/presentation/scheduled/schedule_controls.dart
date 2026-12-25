@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
@@ -54,11 +56,7 @@ class ScheduleLine extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.schedule_outlined,
-                    size: AppIconSize.md,
-                    color: color,
-                  ),
+                  DzIcon(DzIcons.clock, size: AppIconSize.md, color: color),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(

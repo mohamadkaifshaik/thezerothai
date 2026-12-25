@@ -20,6 +20,7 @@ class TrendRow extends StatelessWidget {
     required this.onTap,
     this.detailed = false,
     this.beside = false,
+    this.gap,
   });
 
   final Trend trend;
@@ -29,8 +30,13 @@ class TrendRow extends StatelessWidget {
   /// In a box: smaller, and the place in one colour.
   final bool beside;
 
-  /// The room above and below each trend of a box.
+  /// The room above and below it; 10, or [besideGap] in a box.
+  final double? gap;
+
+  /// The room above and below each trend of a box, and of the box where the
+  /// trends lead (Explore's own).
   static const double besideGap = 5;
+  static const double leadingGap = 7;
 
   /// The last place that stands out.
   static const _podium = 3;
@@ -71,7 +77,7 @@ class TrendRow extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: beside ? besideGap : 10,
+              vertical: gap ?? (beside ? besideGap : 10),
             ),
             child: Row(
               children: [

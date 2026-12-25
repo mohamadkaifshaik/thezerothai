@@ -31,20 +31,7 @@ class _Store implements DataUsageStore {
   Future<void> write(String key, String value) async => values[key] = value;
 }
 
-/// Every play-shaped glyph a tile could draw over a clip.
-final _glyphs = <IconData>{
-  Icons.play_arrow,
-  Icons.play_arrow_rounded,
-  Icons.play_arrow_outlined,
-  Icons.play_circle,
-  Icons.play_circle_fill,
-  Icons.play_circle_outline,
-  Icons.smart_display,
-};
-
-final _playGlyph = find.byWidgetPredicate(
-  (widget) => widget is Icon && _glyphs.contains(widget.icon),
-);
+final _playGlyph = findDz(DzIcons.play);
 
 common.MediaRef _video(String name, {int labels = 0}) => common.MediaRef(
   url: 'https://cdn.example/$name.mp4',

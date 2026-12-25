@@ -173,7 +173,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
             AppPillButton(
               label: 'Go back',
               variant: AppButtonVariant.text,
-              dzIcon: DzIcons.back,
+              icon: DzIcons.back,
               onPressed: onBack,
             ),
           Wrap(

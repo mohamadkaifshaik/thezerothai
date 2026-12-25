@@ -263,10 +263,7 @@ void main() {
 
       await _tapInForm(tester, planPill('Walk'));
       await _peek(tester, () async {
-        expect(
-          _inDialogPreview(find.byIcon(Icons.directions_walk)),
-          findsOneWidget,
-        );
+        expect(_inDialogPreview(findDz(DzIcons.walk)), findsOneWidget);
       });
 
       await openPlanCalendar(tester);

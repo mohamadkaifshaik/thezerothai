@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/inputs/app_search_box.dart';
 import '../../search/presentation/bloc/search_suggestions_cubit.dart'
@@ -435,7 +436,7 @@ class _GraphTabState extends State<_GraphTab>
                 PagedUserList(
                   key: ValueKey(_query),
                   cubit: found,
-                  emptyIcon: Icons.search_off,
+                  emptyIcon: DzIcons.search,
                   emptyMessage: 'Nobody you follow matches "$_query".',
                   commonGround: _common,
                 ),

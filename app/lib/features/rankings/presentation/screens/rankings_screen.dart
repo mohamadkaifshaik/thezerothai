@@ -167,7 +167,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         // A shared board is about one place: it is shared on, not changed.
         if (link != null && _canShare(context, state))
           Builder(
-            builder: (anchor) => AppIconButton.dz(
+            builder: (anchor) => AppIconButton(
               icon: DzIcons.share,
               tooltip: 'Share this board',
               onPressed: () => _share(anchor, state),
@@ -275,7 +275,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     }
     if (state.status == RankingsStatus.failed) {
       return AppEmptyView(
-        icon: Icons.error_outline_rounded,
+        icon: DzIcons.warning,
         title: 'Unable to load rankings',
         subtitle: state.errorMessage ?? 'Please try again.',
         action: AppPillButton(
@@ -289,7 +289,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
       final need = data.minCreators;
       final have = data.scoredCreators;
       return AppEmptyView(
-        icon: Icons.groups_outlined,
+        icon: DzIcons.people,
         title: 'Not enough creators yet',
         subtitle:
             'This board appears once $need creators'
@@ -303,7 +303,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         state.scope != RankingScope.country &&
         state.scope != RankingScope.global) {
       return AppEmptyView(
-        icon: Icons.place_outlined,
+        icon: DzIcons.mapPin,
         title: viewer.optedIn
             ? 'No ${state.scope.label.toLowerCase()} board'
             : 'Pick a city to see its board',
@@ -316,7 +316,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
       );
     }
     return AppEmptyView(
-      icon: Icons.emoji_events_outlined,
+      icon: DzIcons.trophy,
       title: 'No rankings yet',
       subtitle:
           'Host a local plan, share videos, or publish posts to be the '

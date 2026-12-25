@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon_data.dart';
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import 'editor_chrome.dart';
 
@@ -89,7 +92,7 @@ class EditorTool {
     this.selected = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
 
   /// Null while the tool cannot be used.
@@ -184,7 +187,7 @@ class EditorFrame extends StatelessWidget {
           ? EditorTopBar(
               leading: [
                 EditorRoundButton(
-                  icon: Icons.close,
+                  icon: DzIcons.close,
                   label: 'Close',
                   onPressed: host == null
                       ? onCancel
@@ -352,12 +355,16 @@ class EditorLayout extends StatelessWidget {
               ),
             ),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              padding: EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: desktop ? 12 : 8,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: desktop ? AppSpacing.smd : AppSpacing.sm,
+                spacing: desktop ? 6 : 4,
                 children: [
-                  for (final tool in tools) EditorRailButton(tool: tool),
+                  for (final tool in tools)
+                    EditorRailButton(tool: tool, minHeight: desktop ? 68 : 60),
                 ],
               ),
             ),
@@ -480,9 +487,10 @@ class EditorToolGrid extends StatelessWidget {
 /// A tool beside the picture: its icon over its name, white while it is
 /// open.
 class EditorRailButton extends StatelessWidget {
-  const EditorRailButton({super.key, required this.tool});
+  const EditorRailButton({super.key, required this.tool, this.minHeight = 60});
 
   final EditorTool tool;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -502,13 +510,13 @@ class EditorRailButton extends StatelessWidget {
         child: InkWell(
           onTap: tool.onPressed,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
+            constraints: BoxConstraints(minHeight: minHeight),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpacing.xs,
               children: [
-                Icon(tool.icon, size: 23, color: ink),
+                DzIcon(tool.icon, size: 23, color: ink),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -517,6 +525,7 @@ class EditorRailButton extends StatelessWidget {
                     style: TextStyle(
                       color: ink,
                       fontSize: AppFontSize.small,
+                      height: 16 / 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

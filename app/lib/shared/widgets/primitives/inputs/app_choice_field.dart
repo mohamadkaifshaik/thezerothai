@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/settings_group.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../overlays/app_sheet.dart';
 import '../overlays/sheet_option_row.dart';
@@ -25,7 +29,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
   final String label;
 
   /// Leads the [row].
-  final IconData? icon;
+  final DzIconData? icon;
   final List<T> values;
   final T selected;
   final String Function(T) text;
@@ -54,8 +58,8 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final onTap = enabled && values.length > 1 ? () => _choose(context) : null;
     final chevron = values.length > 1
-        ? Icon(
-            row ? Icons.chevron_right : Icons.keyboard_arrow_down,
+        ? DzIcon(
+            row ? DzIcons.chevronRight : DzIcons.chevronDown,
             size: AppIconSize.md,
             color: muted,
           )
@@ -79,7 +83,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
                   child: Row(
                     children: [
                       if (icon case final icon?) ...[
-                        Icon(icon, size: AppIconSize.md, color: muted),
+                        DzIcon(icon, size: AppIconSize.md, color: muted),
                         const SizedBox(width: AppSpacing.smd),
                       ],
                       Expanded(
@@ -170,9 +174,7 @@ Future<T?> chooseAnswer<T extends Object>(
             ),
           for (final value in values)
             SheetOptionRow(
-              icon: value == selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_off,
+              leading: SettingsRing(chosen: value == selected),
               label: text(value),
               selected: value == selected,
               onTap: () => Navigator.of(context).pop(value),
@@ -198,7 +200,7 @@ class AppFieldButton extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback? onTap;
-  final IconData? icon;
+  final DzIconData? icon;
   final Widget? trailing;
 
   static const double _height = 52;
@@ -233,7 +235,7 @@ class AppFieldButton extends StatelessWidget {
                 child: Row(
                   children: [
                     if (icon case final icon?) ...[
-                      Icon(icon, size: AppIconSize.md, color: muted),
+                      DzIcon(icon, size: AppIconSize.md, color: muted),
                       const SizedBox(width: 10),
                     ],
                     Expanded(

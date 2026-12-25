@@ -143,7 +143,6 @@ abstract final class AppPalette {
   static const Color areaMapLakeDark = Color(0xFF1D4A5C);
   static const Color areaMapRoadDark = Color(0xFF2C3E5E);
   static const Color lightContainerHighest = Color(0xFFE2E7EC);
-  static const Color segmentedTrackLight = lightContainerHigh;
   static const Color communityAvatarBlue = Color(0xFF0369A1);
   static const Color communityAvatarPurple = Color(0xFF7C3AED);
   static const Color mediaControlScrim = Color(0xBF0B0F14);

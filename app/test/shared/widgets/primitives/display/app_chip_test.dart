@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +87,7 @@ void main() {
     );
     final a = find.byType(AppFilterPill).first;
     final b = find.byType(AppFilterPill).last;
-    expect(find.descendant(of: a, matching: find.byType(Icon)), findsNothing);
+    expect(find.descendant(of: a, matching: find.byType(DzIcon)), findsNothing);
     final texts = tester.widgetList<Text>(find.text('A')).toList();
     expect(texts.first.style!.fontWeight, FontWeight.w600);
     expect(texts.last.style!.fontWeight, FontWeight.w600);

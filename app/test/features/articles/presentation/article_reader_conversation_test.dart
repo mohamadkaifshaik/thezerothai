@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
@@ -277,10 +278,10 @@ void main() {
       'mode and no Bookmark or Share', (tester) async {
     await open(tester);
     expect(bar.hitTestable(), findsOneWidget);
-    expect(inBar(byActionIcon(Icons.chat_bubble_outline)), findsOneWidget);
-    expect(inBar(byActionIcon(Icons.repeat)), findsOneWidget);
-    expect(inBar(byActionIcon(Icons.favorite_border)), findsOneWidget);
-    expect(inBar(byActionIcon(Icons.ios_share)), findsOneWidget);
+    expect(inBar(findDz(DzIcons.reply)), findsOneWidget);
+    expect(inBar(findDz(DzIcons.repost)), findsOneWidget);
+    expect(inBar(findDz(DzIcons.like, filled: false)), findsOneWidget);
+    expect(inBar(findDz(DzIcons.share)), findsOneWidget);
     expect(inBar(find.text('12')), findsOneWidget);
     expect(find.byTooltip('Focus mode'), findsOneWidget);
     expect(find.byTooltip('Bookmark article'), findsNothing);
@@ -341,7 +342,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(inBar(byActionIcon(Icons.chat_bubble_outline)));
+    await tester.tap(inBar(findDz(DzIcons.reply)));
     await tester.pumpAndSettle();
     expect(find.text('reply composer'), findsOneWidget);
     expect(pushed, '/compose/reply/$_postId');
@@ -388,7 +389,7 @@ void main() {
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
     await open(tester);
-    await tester.tap(inBar(byActionIcon(Icons.ios_share)));
+    await tester.tap(inBar(findDz(DzIcons.share)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy link'));
     await tester.pumpAndSettle();
@@ -419,9 +420,9 @@ void main() {
       features: const {'posts', 'replies', 'engagement', 'bookmarks'},
       bookmarks: bookmarks,
     );
-    await tester.tap(inBar(byActionIcon(Icons.bookmark_border)));
+    await tester.tap(inBar(findDz(DzIcons.save, filled: false)));
     await tester.pumpAndSettle();
-    expect(inBar(byActionIcon(Icons.bookmark)), findsOneWidget);
+    expect(inBar(findDz(DzIcons.save, filled: true)), findsOneWidget);
   });
 
   testWidgets('a draft has no bar and no replies', (tester) async {

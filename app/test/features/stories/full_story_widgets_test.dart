@@ -1,5 +1,8 @@
+import '../../support/helpers/dz_finders.dart';
+
 import 'dart:async';
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
@@ -80,11 +83,11 @@ void main() {
 
     await pump(storySummary());
     expect(find.text('Full Story · Developing'), findsOneWidget);
-    expect(find.byIcon(Icons.timelapse), findsOneWidget);
+    expect(findDz(DzIcons.clock), findsOneWidget);
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_DISPUTED));
     expect(find.text('Full Story · Disputed'), findsOneWidget);
-    expect(find.byIcon(Icons.forum_outlined), findsOneWidget);
+    expect(findDz(DzIcons.mail), findsOneWidget);
     final disputed = tester.widget<Material>(
       find
           .ancestor(

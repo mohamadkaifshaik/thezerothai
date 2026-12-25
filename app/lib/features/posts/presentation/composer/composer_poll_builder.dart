@@ -2,6 +2,8 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart'
     show launchCommunityRules;
@@ -167,7 +169,7 @@ class _ComposerPollBuilderState extends State<ComposerPollBuilder> {
                   alignment: AlignmentDirectional.centerStart,
                   child: AppPillButton(
                     label: 'Add a choice',
-                    icon: Icons.add,
+                    icon: DzIcons.plus,
                     variant: AppButtonVariant.text,
                     onPressed: widget.enabled ? widget.onChoiceAdded : null,
                   ),
@@ -339,7 +341,7 @@ class _ChoiceRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: AppIconButton(
-              icon: Icons.close,
+              icon: DzIcons.close,
               tooltip: 'Remove choice ${index + 1}',
               onPressed: enabled ? onRemove : null,
             ),
@@ -382,8 +384,8 @@ class _LengthRow extends StatelessWidget {
             children: [
               Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
               const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.expand_more,
+              DzIcon(
+                DzIcons.chevronDown,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ],

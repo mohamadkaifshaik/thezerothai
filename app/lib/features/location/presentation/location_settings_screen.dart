@@ -135,7 +135,7 @@ class _Body extends StatelessWidget {
         final note = inset(
           AppNote(
             flagOn ? kLocationExplainer : kLocationOffStoredNote,
-            icon: flagOn ? Icons.lock_outline : null,
+            icon: flagOn ? DzIcons.lock : null,
           ),
         );
         if (area == null) {

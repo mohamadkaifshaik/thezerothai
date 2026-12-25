@@ -7,7 +7,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
   Widget _failure() => _unavailable
       ? AppEmptyView(
           key: const ValueKey('article-unavailable'),
-          icon: Icons.article_outlined,
+          icon: DzIcons.document,
           title: 'Article unavailable',
           subtitle: 'This article was deleted or isn\u2019t available.',
           action: AppPillButton(
@@ -16,7 +16,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
           ),
         )
       : AppEmptyView(
-          icon: Icons.article_outlined,
+          icon: DzIcons.document,
           title: 'Article unavailable',
           subtitle: 'We couldn\u2019t load this article right now.',
           action: AppPillButton(label: 'Retry', onPressed: _load),
@@ -37,7 +37,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
           children: [
             if (widget.articleId == null && !_framed(context))
               AppIconButton(
-                icon: Icons.arrow_back,
+                icon: DzIcons.left,
                 tooltip: 'Back',
                 onPressed: () => unawaited(_back()),
               ),
@@ -59,7 +59,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                 minimumSize: Size.zero,
               ),
               onPressed: _creating ? null : _create,
-              icon: const Icon(Icons.add),
+              icon: const DzIcon(DzIcons.plus),
             ),
           ],
         ),
@@ -113,7 +113,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
       return _listFailed.contains(_publishedTab)
           ? AppEmptyView(
               key: Key('articles-library-error-$_publishedTab'),
-              icon: Icons.cloud_off_outlined,
+              icon: DzIcons.warning,
               title: 'Couldn’t load your Articles',
               subtitle: 'Check your connection and try again.',
               action: AppPillButton(
@@ -128,13 +128,13 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     if (shown.articles.isEmpty && beside) {
       // The page beside it invites to write.
       return AppEmptyView(
-        icon: Icons.article_outlined,
+        icon: DzIcons.document,
         title: _publishedTab ? 'Nothing published yet' : 'No drafts yet',
       );
     }
     if (shown.articles.isEmpty && !more) {
       return AppEmptyView(
-        icon: Icons.article_outlined,
+        icon: DzIcons.document,
         title: _publishedTab
             ? 'Your published Articles live here'
             : 'This is where you write',
@@ -279,8 +279,8 @@ extension _ArticlesLibrary on _ArticlesScreenState {
               else
                 PopupMenuButton<_LibraryAction>(
                   tooltip: 'More options',
-                  icon: Icon(
-                    Icons.more_horiz,
+                  icon: DzIcon(
+                    DzIcons.more,
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -298,7 +298,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                       const PopupMenuItem(
                         value: _LibraryAction.edit,
                         child: AppMenuItemRow(
-                          icon: Icons.edit_outlined,
+                          icon: DzIcons.compose,
                           label: 'Edit article',
                         ),
                       ),
@@ -306,14 +306,14 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                       const PopupMenuItem(
                         value: _LibraryAction.copyLink,
                         child: AppMenuItemRow(
-                          icon: Icons.link,
+                          icon: DzIcons.link,
                           label: 'Copy link',
                         ),
                       ),
                     const PopupMenuItem(
                       value: _LibraryAction.delete,
                       child: AppMenuItemRow(
-                        icon: Icons.delete_outline,
+                        icon: DzIcons.trash,
                         label: 'Delete',
                         destructive: true,
                       ),
@@ -383,8 +383,8 @@ class _RowCover extends StatelessWidget {
     final paper = ColoredBox(
       color: colors.surfaceContainerHighest,
       child: Center(
-        child: Icon(
-          Icons.description_outlined,
+        child: DzIcon(
+          DzIcons.document,
           size: 22,
           color: colors.onSurfaceVariant,
         ),

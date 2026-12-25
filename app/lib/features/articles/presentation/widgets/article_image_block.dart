@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
 import '../../../../shared/widgets/primitives/display/app_network_image.dart';
@@ -120,10 +122,7 @@ class ArticleImagePlaceholder extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.image_not_supported_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(

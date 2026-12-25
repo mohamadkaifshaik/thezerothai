@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -154,7 +155,7 @@ class _PinToHomeSheetState extends State<_PinToHomeSheet> {
     if (data.lists.isEmpty && data.communities.isEmpty) {
       return const SingleChildScrollView(
         child: AppEmptyView(
-          icon: Icons.push_pin_outlined,
+          icon: DzIcons.pin,
           title: 'Nothing left to pin',
           subtitle: 'New lists and communities you join can be pinned here.',
         ),

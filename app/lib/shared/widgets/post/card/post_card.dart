@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../format/view_count.dart';
 import '../../primitives/feedback/app_snack.dart';
 import '../link_preview/open_link.dart';

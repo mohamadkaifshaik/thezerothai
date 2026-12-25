@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -85,7 +86,7 @@ class _RequestsTabState extends State<RequestsTab> {
                 ? state.error
                 : null,
             empty: const AppEmptyView(
-              icon: Icons.how_to_reg_outlined,
+              icon: DzIcons.personAdd,
               title: 'No requests',
               subtitle:
                   'When someone asks to join this private community, they '

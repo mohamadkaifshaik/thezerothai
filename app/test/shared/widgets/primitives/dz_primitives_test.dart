@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_list_row.dart';
@@ -64,7 +65,7 @@ void main() {
           subtitle:
               'And a long subtitle that also does not fit on its line, no',
           leading: AppTileIcon(icon: DzIcons.list, size: 40),
-          trailing: Icon(Icons.chevron_right),
+          trailing: DzIcon(DzIcons.chevronRight),
         ),
         size: const Size(320, 600),
         textScale: 2,

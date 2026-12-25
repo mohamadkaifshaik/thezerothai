@@ -260,7 +260,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     if (_error case final error?) {
       return Center(
         child: AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: beaconsErrorMessage(error),
         ),
       );
@@ -275,7 +275,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     if (!_mayList) {
       return const Center(
         child: AppEmptyView(
-          icon: Icons.lock_outline,
+          icon: DzIcons.lock,
           title: 'Only people who are going can see this list.',
         ),
       );
@@ -523,7 +523,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             Builder(
               builder: (context) => AppPillButton(
                 label: 'Share plan',
-                dzIcon: DzIcons.share,
+                icon: DzIcons.share,
                 variant: AppButtonVariant.outline,
                 compact: true,
                 stretch: true,
@@ -605,7 +605,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'block',
-          child: AppMenuItemRow(icon: Icons.block, label: 'Decline and block'),
+          child: AppMenuItemRow(icon: DzIcons.ban, label: 'Decline and block'),
         ),
       ],
     );
@@ -618,10 +618,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     itemBuilder: (context) => const [
       PopupMenuItem(
         value: 'remove',
-        child: AppMenuItemRow(
-          icon: Icons.person_remove_outlined,
-          label: 'Remove',
-        ),
+        child: AppMenuItemRow(icon: DzIcons.personRemove, label: 'Remove'),
       ),
     ],
   );
@@ -722,7 +719,7 @@ class _PeopleList extends StatelessWidget {
     PeopleLoad.error => [
       SliverToBoxAdapter(
         child: AppEmptyView(
-          icon: Icons.error_outline,
+          icon: DzIcons.warning,
           title: beaconsErrorMessage(state.error!),
           action: AppPillButton(
             label: 'Retry',

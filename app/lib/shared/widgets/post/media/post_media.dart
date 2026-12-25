@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
@@ -1069,10 +1072,7 @@ Widget _cached(
         }
         return ColoredBox(
           color: colors.surfaceContainerHigh,
-          child: Icon(
-            Icons.broken_image_outlined,
-            color: colors.onSurfaceVariant,
-          ),
+          child: DzIcon(DzIcons.image, color: colors.onSurfaceVariant),
         );
       },
     ),
@@ -1211,11 +1211,7 @@ class PostMediaPreview extends StatelessWidget {
           ),
           child: const Padding(
             padding: EdgeInsets.all(AppSpacing.sm),
-            child: Icon(
-              Icons.play_arrow_rounded,
-              color: AppPalette.white,
-              size: 24,
-            ),
+            child: DzIcon(DzIcons.play, color: AppPalette.white, size: 24),
           ),
         ),
       ),

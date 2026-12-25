@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 
@@ -180,14 +182,14 @@ void main() {
       await open(tester, reply: reply);
       await addPhotos(tester, ['p']);
       expect(find.textContaining('very narrow'), findsNothing);
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+      expect(findDz(DzIcons.info), findsNothing);
     });
 
     testWidgets('$where: two photos, one thin: no notice', (tester) async {
       await open(tester, reply: reply);
       await addPhotos(tester, ['n', 'p']);
       expect(find.textContaining('very narrow'), findsNothing);
-      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+      expect(findDz(DzIcons.info), findsNothing);
     });
 
     testWidgets('$where: 320 dp at x2 text, no overflow', (tester) async {

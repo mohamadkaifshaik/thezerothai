@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -20,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../support/helpers/dz_finders.dart';
 import '../../../../../support/fixtures/explore_feed_fixtures.dart';
 import '../../../../../support/fakes/failing_image_cache.dart';
 import '../../../../../support/fakes/fake_network_type_service.dart';
@@ -43,18 +45,8 @@ class _Store implements DataUsageStore {
   Future<void> write(String key, String value) async => values[key] = value;
 }
 
-/// Any play glyph a tile might draw.
-final _playGlyph = find.byWidgetPredicate(
-  (widget) =>
-      widget is Icon &&
-      [
-        Icons.play_arrow,
-        Icons.play_arrow_rounded,
-        Icons.play_circle,
-        Icons.play_circle_fill,
-        Icons.play_circle_outline,
-      ].contains(widget.icon),
-);
+/// The play glyph a tile might draw.
+final _playGlyph = findDz(DzIcons.play);
 
 void main() {
   late _MockOnboarding onboarding;
@@ -165,14 +157,14 @@ void main() {
       );
       await pumpTile(tester, entry);
       expect(find.byType(GifBadge), findsOneWidget);
-      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       expect(countText, findsNothing);
     });
 
     testWidgets('a photo shows neither glyph nor badge', (tester) async {
       final entry = exploreEntryOf(exploreMediaPost(1, viewCount: 1400000));
       await pumpTile(tester, entry);
-      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       expect(find.byType(GifBadge), findsNothing);
       expect(countText, findsNothing);
     });
@@ -217,7 +209,7 @@ void main() {
     // lie in the bottom half and stay inside the tile.
     void expectCountInBottomLeft(WidgetTester tester) {
       final tile = tileRect(tester);
-      final icon = tester.getRect(find.byIcon(Icons.visibility_outlined));
+      final icon = tester.getRect(findDz(DzIcons.eye));
       final count = tester.getRect(countText);
       final stat = icon.expandToInclude(count);
       expect(stat.left - tile.left, lessThanOrEqualTo(AppSpacing.xs + 0.01));
@@ -236,7 +228,7 @@ void main() {
       expect(countText, findsOneWidget);
       expectCountInBottomLeft(tester);
       // The count replaces the play glyph.
-      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(findDz(DzIcons.play), findsNothing);
       // The scrim: a vertical gradient over the tile's bottom part.
       final scrim = find.byKey(const ValueKey('explore-tile-scrim'));
       expect(scrim, findsOneWidget);
@@ -280,7 +272,7 @@ void main() {
       final tile = tester.getRect(find.byKey(tileKey));
       final badge = tester.getRect(find.byType(GifBadge));
       final stat = tester
-          .getRect(find.byIcon(Icons.visibility_outlined))
+          .getRect(findDz(DzIcons.eye))
           .expandToInclude(tester.getRect(countText));
       expect(badge.right, closeTo(tile.right - AppSpacing.xs, 0.01));
       expect(badge.bottom, closeTo(tile.bottom - AppSpacing.xs, 0.01));
@@ -325,7 +317,7 @@ void main() {
         ),
       );
       await pumpTile(tester, entry);
-      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(findDz(DzIcons.eyeOff), findsOneWidget);
       expect(find.byType(CachedNetworkImage), findsNothing);
     });
 
@@ -417,7 +409,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(players, isEmpty);
       expect(find.byType(CachedNetworkImage), findsNothing);
-      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(findDz(DzIcons.eyeOff), findsOneWidget);
       expect(_playGlyph, findsNothing);
     });
 

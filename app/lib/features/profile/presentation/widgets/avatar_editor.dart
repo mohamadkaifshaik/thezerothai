@@ -81,7 +81,7 @@ class AvatarEditor extends StatelessWidget {
               children: [
                 AppPillButton(
                   label: 'Change photo',
-                  dzIcon: DzIcons.camera,
+                  icon: DzIcons.camera,
                   variant: AppButtonVariant.outline,
                   compact: true,
                   onPressed: busy ? null : onChange,

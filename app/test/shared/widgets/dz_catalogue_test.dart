@@ -126,7 +126,7 @@ final _pieces = <_Piece>[
       title: 'Bengaluru builders with a rather long list name',
       subtitle: 'People shipping apps in the city, 24 members',
       leading: const AppTileIcon(icon: DzIcons.list, size: 40),
-      trailing: AppIconButton.dz(
+      trailing: AppIconButton(
         icon: DzIcons.plus,
         tooltip: 'Add',
         onPressed: () {},
@@ -156,11 +156,7 @@ final _pieces = <_Piece>[
   _Piece(
     'AppIconButton',
     () => _page(
-      AppIconButton.dz(
-        icon: DzIcons.gear,
-        tooltip: 'Settings',
-        onPressed: () {},
-      ),
+      AppIconButton(icon: DzIcons.gear, tooltip: 'Settings', onPressed: () {}),
     ),
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
   ),
@@ -258,7 +254,7 @@ void main() {
                   appBar: AppPageBar(
                     title: 'A rather long screen title that must not overflow',
                     actions: [
-                      AppIconButton.dz(
+                      AppIconButton(
                         icon: DzIcons.gear,
                         tooltip: 'Settings',
                         onPressed: () {},

@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
@@ -194,8 +196,8 @@ class _Picture extends StatelessWidget {
     final words = ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Center(
-        child: Icon(
-          Icons.notes,
+        child: DzIcon(
+          DzIcons.text,
           size: size / 2,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),

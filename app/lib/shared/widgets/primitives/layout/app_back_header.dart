@@ -168,7 +168,7 @@ class AppHeaderRow extends StatelessWidget {
           child: Row(
             children: [
               if (showBack)
-                AppIconButton.dz(
+                AppIconButton(
                   tooltip: backTooltip ?? (close ? 'Close' : 'Back'),
                   icon: close ? DzIcons.close : DzIcons.back,
                   glyphSize: 24,

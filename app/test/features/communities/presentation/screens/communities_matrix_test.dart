@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/communities/presentation/community_manage_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
@@ -31,6 +32,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart'
     show createFormField, showDirectory;
@@ -755,7 +757,7 @@ void main() {
       ) async {
         await open(tester, env, view(name.value));
         expectNoOverflow(tester);
-        expect(find.byIcon(Icons.people_outline), findsOneWidget);
+        expect(findDz(DzIcons.people), findsOneWidget);
         expect(
           find.textContaining('Unbroken', findRichText: true),
           name.key == 'zero-width' ? findsOneWidget : findsNothing,
@@ -768,7 +770,7 @@ void main() {
       await open(tester, env, view(_names['long']!, repost: true));
       expectNoOverflow(tester);
       expect(find.textContaining('reposted'), findsOneWidget);
-      expect(find.byIcon(Icons.people_outline), findsNothing);
+      expect(findDz(DzIcons.people), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
   });
 }

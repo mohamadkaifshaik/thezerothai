@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/network_type_service.dart';
 import '../../../core/router/app_router.dart';
@@ -228,8 +230,8 @@ class _HomePlaceholder extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.dynamic_feed_outlined,
+              DzIcon(
+                DzIcons.document,
                 size: 40,
                 color: Theme.of(context).colorScheme.primary,
               ),

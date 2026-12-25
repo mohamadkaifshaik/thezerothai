@@ -22,9 +22,18 @@ import 'trends_status_views.dart';
 /// loading, empty or unavailable. A failure with nothing to show says so once,
 /// with Retry. Needs [TrendsCubit] in scope (only once the flag check passes).
 class WhatsHappeningCard extends StatelessWidget {
-  const WhatsHappeningCard({super.key, required this.rows});
+  const WhatsHappeningCard({
+    super.key,
+    required this.rows,
+    this.leading = false,
+  });
 
   final int rows;
+
+  /// Beside Explore: the rows as large as on its phone page.
+  final bool leading;
+
+  double get _gap => leading ? TrendRow.leadingGap : TrendRow.besideGap;
 
   @override
   Widget build(BuildContext context) {
@@ -58,13 +67,14 @@ class WhatsHappeningCard extends StatelessWidget {
                   TrendRow(
                     key: ValueKey(trend.tag),
                     trend: trend,
-                    beside: true,
+                    beside: !leading,
+                    gap: _gap,
                     onTap: () =>
                         context.push(searchResultsLocation('#${trend.tag}')),
                   ),
               ],
             ),
-            rows: TrendRow.besideGap,
+            rows: _gap,
           );
         },
       ),

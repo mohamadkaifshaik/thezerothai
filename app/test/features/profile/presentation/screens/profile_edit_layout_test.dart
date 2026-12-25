@@ -1,6 +1,9 @@
+import '../../../../support/helpers/dz_finders.dart';
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -180,18 +183,20 @@ void main() {
       expect(column.center.dx, 720);
     });
 
-    testWidgets('unchanged form: Save is off and Close leaves without writing', (
-      tester,
-    ) async {
-      await open(tester, '/settings/profile');
-      expect(gradient(tester).onPressed, isNull);
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.text('settings'), findsOneWidget);
-      verifyNever(
-        () => repo.updateProfile(idempotencyKey: any(named: 'idempotencyKey')),
-      );
-    });
+    testWidgets(
+      'unchanged form: Save is off and Close leaves without writing',
+      (tester) async {
+        await open(tester, '/settings/profile');
+        expect(gradient(tester).onPressed, isNull);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.text('settings'), findsOneWidget);
+        verifyNever(
+          () =>
+              repo.updateProfile(idempotencyKey: any(named: 'idempotencyKey')),
+        );
+      },
+    );
 
     testWidgets('a changed name enables Save; Close then asks to discard', (
       tester,
@@ -383,7 +388,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Handle is available'), findsOneWidget);
       expect(find.text('Handle is available'), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(findDz(DzIcons.check), findsOneWidget);
       expect(action(tester).onPressed, isNotNull);
 
       stubCheck(false);

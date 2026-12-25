@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
@@ -80,11 +81,11 @@ void main() {
                   onTap: (i) => shell.goBranch(i),
                   items: const [
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.home),
+                      icon: DzIcon(DzIcons.home),
                       label: 'Home',
                     ),
                     BottomNavigationBarItem(
-                      icon: Icon(Icons.explore),
+                      icon: DzIcon(DzIcons.search),
                       label: 'Explore',
                     ),
                   ],

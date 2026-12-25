@@ -317,7 +317,7 @@ class _ProfileHeaderBody extends StatelessWidget {
       spacing: AppSpacing.sm,
       children: [
         if (header.onBack case final back?)
-          AppIconButton.dz(
+          AppIconButton(
             onCover: true,
             icon: DzIcons.back,
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -326,7 +326,7 @@ class _ProfileHeaderBody extends StatelessWidget {
         const Spacer(),
         if (interactive && ShareLinksScope.maybeOf(context) != null)
           Builder(
-            builder: (context) => AppIconButton.dz(
+            builder: (context) => AppIconButton(
               onCover: true,
               icon: DzIcons.share,
               tooltip: 'Share profile',
@@ -334,7 +334,7 @@ class _ProfileHeaderBody extends StatelessWidget {
             ),
           ),
         if (interactive && header.isOwnProfile)
-          AppIconButton.dz(
+          AppIconButton(
             onCover: true,
             icon: DzIcons.gear,
             tooltip: 'Settings',
@@ -570,7 +570,7 @@ class MessageButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton.dz(
+    return AppIconButton(
       icon: DzIcons.mail,
       tooltip: 'Message @$handle',
       outlined: true,

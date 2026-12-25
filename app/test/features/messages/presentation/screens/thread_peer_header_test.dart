@@ -1,3 +1,5 @@
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 /// The tick after the peer's name in the thread header (and the draft
@@ -44,7 +47,10 @@ void main() {
         GoRoute(
           path: '/',
           builder: (context, state) => Scaffold(
-            appBar: AppBar(title: header, actions: const [Icon(Icons.info)]),
+            appBar: AppBar(
+              title: header,
+              actions: const [DzIcon(DzIcons.info)],
+            ),
           ),
         ),
         GoRoute(
@@ -125,7 +131,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final tick = tester.getRect(find.byType(VerifiedBadge));
       final name = tester.getRect(find.text(long));
-      final info = tester.getRect(find.byIcon(Icons.info));
+      final info = tester.getRect(findDz(DzIcons.info));
       expect(tick.left, greaterThanOrEqualTo(name.right));
       expect(tick.right, lessThanOrEqualTo(info.left));
     }, textScales: kMatrixTextScalesLarge);

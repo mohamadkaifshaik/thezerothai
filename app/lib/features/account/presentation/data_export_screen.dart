@@ -191,7 +191,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
       DataExportPhase.ready => (
         AppFormAction(
           label: state.export?.isZip ?? false ? 'Download ZIP' : 'Download',
-          icon: Icons.download_outlined,
+          icon: DzIcons.download,
           busy: state.refreshing,
           busySemanticsLabel: 'Getting a fresh link',
           onPressed: _download,

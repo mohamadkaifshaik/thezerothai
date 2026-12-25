@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_fab.dart';
 import 'package:dzeroth/core/router/app_router.dart';
@@ -759,7 +760,7 @@ void main() {
       testWidgets('${width.toInt()}: Reply on a post', (tester) async {
         final rig = ComposerTabletRig();
         await rig.pump(tester, width: width, height: 900);
-        await tester.tap(byActionIcon(Icons.chat_bubble_outline));
+        await tester.tap(findDz(DzIcons.reply));
         await tester.pumpAndSettle();
         expect(
           rig.uri.path,
@@ -782,7 +783,7 @@ void main() {
       ) async {
         final rig = ComposerTabletRig();
         await rig.pump(tester, width: width, height: 900);
-        await tester.tap(byActionIcon(Icons.repeat));
+        await tester.tap(findDz(DzIcons.repost));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Quote'));
         await tester.pumpAndSettle();

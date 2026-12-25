@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -31,8 +34,8 @@ class ScheduleImagesNote extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.info_outline,
+        DzIcon(
+          DzIcons.info,
           size: AppIconSize.md,
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -285,14 +288,14 @@ class _ScheduleDialogBody extends StatelessWidget {
                       ),
                     ),
                     _PickerRow(
-                      icon: Icons.calendar_today_outlined,
+                      icon: DzIcons.calendar,
                       label: 'Date',
                       value: formatScheduledDate(state.selected),
                       hint: 'Choose a date',
                       onTap: () => _pickDate(context),
                     ),
                     _PickerRow(
-                      icon: Icons.schedule_outlined,
+                      icon: DzIcons.clock,
                       label: 'Time',
                       value: formatScheduledClock(
                         state.selected,
@@ -334,7 +337,7 @@ class _ScheduleDialogBody extends StatelessWidget {
                     if (hasSchedule)
                       _LinkButton(
                         label: 'Remove schedule',
-                        icon: Icons.event_busy_outlined,
+                        icon: DzIcons.plans,
                         color: theme.colorScheme.error,
                         onPressed: () =>
                             Navigator.of(context).pop(const ScheduleRemoved()),
@@ -342,7 +345,7 @@ class _ScheduleDialogBody extends StatelessWidget {
                     const Divider(height: 1),
                     _LinkButton(
                       label: 'Scheduled posts',
-                      icon: Icons.list_alt_outlined,
+                      icon: DzIcons.list,
                       color: context.appColors.accentText,
                       onPressed: () =>
                           Navigator.of(context).pop(const ScheduleOpenList()),
@@ -370,7 +373,7 @@ class _PickerRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String label;
   final String value;
   final String hint;
@@ -396,7 +399,7 @@ class _PickerRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
+                DzIcon(
                   icon,
                   size: AppIconSize.lg,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -444,8 +447,8 @@ class _ZoneRow extends StatelessWidget {
         excludeSemantics: true,
         child: Row(
           children: [
-            Icon(
-              Icons.public,
+            DzIcon(
+              DzIcons.globe,
               size: AppIconSize.lg,
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -475,7 +478,7 @@ class _LinkButton extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final DzIconData icon;
   final Color color;
   final VoidCallback onPressed;
 

@@ -134,7 +134,7 @@ class ComposerMediaButton extends StatelessWidget {
             value: way,
             enabled: way.reason == null,
             // Off: the reason in place of the name.
-            child: AppMenuItemRow.dz(
+            child: AppMenuItemRow(
               icon: way.icon,
               label: way.reason ?? way.label,
             ),

@@ -61,7 +61,7 @@ class _VideoSettings extends StatelessWidget {
                   ),
                 ),
                 AppIconButton(
-                  icon: Icons.close,
+                  icon: DzIcons.close,
                   tooltip: 'Close',
                   color: EditorColors.onButton,
                   onPressed: () => Navigator.of(context).pop(),
@@ -97,10 +97,10 @@ class VideoContentSettings extends StatelessWidget {
   final ValueChanged<int> onToggle;
 
   static const _flags = [
-    (VideoLabel.nudity, 'Nudity', DzIcons.person),
-    (VideoLabel.violence, 'Violence', DzIcons.warning),
+    (VideoLabel.nudity, 'Nudity', DzIcons.shirt),
+    (VideoLabel.violence, 'Violence', DzIcons.frown),
     (VideoLabel.sensitive, 'Sensitive', DzIcons.shield),
-    (VideoLabel.ai, 'Made with AI', DzIcons.studio),
+    (VideoLabel.ai, 'Made with AI', DzIcons.sparkle),
   ];
 
   @override

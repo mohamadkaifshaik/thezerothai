@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
@@ -59,7 +60,7 @@ class CaseEvidenceCard extends StatelessWidget {
                         "the sender's commitment."
                   : 'Encrypted message disclosed by the reporter. NOT '
                         "verified: it does not match the sender's commitment.",
-              icon: e.messageVerified ? Icons.verified_outlined : null,
+              icon: e.messageVerified ? DzIcons.shield : null,
               tone: e.messageVerified ? AppNoteTone.info : AppNoteTone.danger,
             ),
           if (who.isNotEmpty)

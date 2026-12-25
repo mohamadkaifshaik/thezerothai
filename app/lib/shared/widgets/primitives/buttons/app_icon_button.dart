@@ -7,44 +7,32 @@ import '../../../../core/widgets/states/app_tap_area.dart';
 import '../feedback/app_spinner.dart';
 
 /// The one icon button: 44 dp with a 22 dp glyph and nothing behind it, inside
-/// a 48 dp tap area. [AppIconButton.dz] takes a Dz glyph instead of a Material
-/// one. A [tooltip] is required: it is the spoken name and the long-press
-/// hint. A null [onPressed] dims it.
+/// a 48 dp tap area. A [tooltip] is required: it is the spoken name and the
+/// long-press hint. A null [onPressed] dims it.
 ///
 /// [onCover] puts it on a disc of the page's colour, for a drawing or a photo
 /// behind it; [overMedia] is the 48 dp one of the photo and video viewers.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
-    required IconData this.icon,
+    required this.icon,
     required this.tooltip,
     required this.onPressed,
     this.onCover = false,
     this.overMedia = false,
-    this.color,
-    this.busy = false,
-  }) : dzIcon = null,
-       outlined = false,
-       glyphSize = overMedia ? AppIconSize.lg : iconSize,
-       dimension = overMedia ? AppSpacing.minTapTarget : size;
-
-  const AppIconButton.dz({
-    super.key,
-    required DzIconData icon,
-    required this.tooltip,
-    required this.onPressed,
-    this.onCover = false,
     this.outlined = false,
     this.color,
-    this.glyphSize = iconSize,
-    this.dimension = size,
+    this.fill = 0,
+    double? glyphSize,
+    double? dimension,
     this.busy = false,
-  }) : dzIcon = icon,
-       icon = null,
-       overMedia = false;
+  }) : glyphSize = glyphSize ?? (overMedia ? AppIconSize.lg : iconSize),
+       dimension = dimension ?? (overMedia ? AppSpacing.minTapTarget : size);
 
-  final IconData? icon;
-  final DzIconData? dzIcon;
+  final DzIconData icon;
+
+  /// 1 fills the glyph: what it does is on (saved).
+  final double fill;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool onCover;
@@ -79,9 +67,7 @@ class AppIconButton extends StatelessWidget {
       child: IconButton(
         icon: busy
             ? const AppSpinner()
-            : dzIcon == null
-            ? Icon(icon, size: glyphSize)
-            : DzIcon(dzIcon!, size: glyphSize),
+            : DzIcon(icon, size: glyphSize, fill: fill),
         tooltip: tooltip,
         onPressed: busy ? null : onPressed,
         style: IconButton.styleFrom(

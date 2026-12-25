@@ -74,18 +74,8 @@ class _CountedController extends FakeVideoController {
   }
 }
 
-/// Any play glyph a preview might draw.
-final _playGlyph = find.byWidgetPredicate(
-  (widget) =>
-      widget is Icon &&
-      [
-        Icons.play_arrow,
-        Icons.play_arrow_rounded,
-        Icons.play_circle,
-        Icons.play_circle_fill,
-        Icons.play_circle_outline,
-      ].contains(widget.icon),
-);
+/// The play glyph a preview might draw.
+final _playGlyph = findDz(DzIcons.play);
 
 const _allFlags = {'engagement'};
 
@@ -578,10 +568,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(
-          of: preview(),
-          matching: find.byIcon(Icons.visibility_off_outlined),
-        ),
+        find.descendant(of: preview(), matching: findDz(DzIcons.eyeOff)),
         findsOneWidget,
       );
     });
@@ -910,10 +897,7 @@ void main() {
       await openPreview(tester);
       expect(players, isEmpty);
       expect(inPreview(find.byType(CachedNetworkImage)), findsNothing);
-      expect(
-        inPreview(find.byIcon(Icons.visibility_off_outlined)),
-        findsOneWidget,
-      );
+      expect(inPreview(findDz(DzIcons.eyeOff)), findsOneWidget);
       expect(inPreview(findDz(DzIcons.mute)), findsNothing);
       expect(_playGlyph, findsNothing);
     });

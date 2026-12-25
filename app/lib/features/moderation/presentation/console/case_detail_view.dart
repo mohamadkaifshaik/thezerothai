@@ -298,7 +298,7 @@ class _File extends StatelessWidget {
             if (claim.text case final text?)
               AppTintBadge(
                 label: text,
-                icon: Icons.schedule,
+                icon: DzIcons.clock,
                 tone: claim.canDecide
                     ? AppTintTone.accent
                     : AppTintTone.neutral,
@@ -314,7 +314,7 @@ class _File extends StatelessWidget {
             if (c.preservationHold)
               const AppTintBadge(
                 label: 'Kept as evidence',
-                icon: Icons.lock_outline,
+                icon: DzIcons.lock,
                 tone: AppTintTone.neutral,
               ),
             for (final flag in c.linkFlags)
@@ -330,7 +330,7 @@ class _File extends StatelessWidget {
             child: AppNote(
               'Nothing of this case expires. Only an admin can release it '
               '(opsctl reports release-hold).',
-              icon: Icons.lock_outline,
+              icon: DzIcons.lock,
             ),
           ),
         if (detail.hasEvidence())

@@ -1446,7 +1446,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           links: widget.shareLinks,
           child: BlocBuilder<ThemeModeCubit, ThemeMode>(
             builder: (context, mode) => MaterialApp.router(
-              title: 'Dzeroth',
+              title: 'DZEROTH',
               debugShowCheckedModeBanner: false,
               scaffoldMessengerKey: _messengerKey,
               theme: appLightTheme,
@@ -1463,7 +1463,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                 // The web theme colour and the status-bar icons follow the
                 // theme (a top bar that is not an `AppBar` sets neither).
                 return Title(
-                  title: 'Dzeroth',
+                  title: 'DZEROTH',
                   color: surface,
                   child: AnnotatedRegion<SystemUiOverlayStyle>(
                     value: SystemUiOverlayStyle(

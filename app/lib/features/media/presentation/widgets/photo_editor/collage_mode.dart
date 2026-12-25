@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/icons/dz_icon.dart';
+import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
@@ -284,8 +286,8 @@ class _CollageModeState extends State<CollageMode> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.add,
+                          DzIcon(
+                            DzIcons.plus,
                             size: 40,
                             color: AppPhotoEditor.emptyCellIcon,
                           ),

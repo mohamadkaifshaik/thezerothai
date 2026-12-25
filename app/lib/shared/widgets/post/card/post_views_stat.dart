@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/engagement/domain/post_views_feature_flag.dart';
@@ -56,8 +59,8 @@ int? shownViewCount(BuildContext context, pb.Post post) {
 
 /// The glyph of the views stat (a bar chart, as for impressions elsewhere).
 /// One line to swap; the owner's alternatives were
-/// `Icons.signal_cellular_alt_rounded` and `Icons.insights_rounded`.
-const IconData kPostViewsIcon = Icons.bar_chart_rounded;
+/// `DzIcons.poll` and `DzIcons.studio`.
+const DzIconData kPostViewsIcon = DzIcons.poll;
 
 /// A read-only "bars + 1.2K" stat. Not a button: no tap target, so it takes
 /// only the room of its text and the action row around it keeps its layout.
@@ -74,7 +77,7 @@ class PostViewsStat extends StatelessWidget {
   final Color? color;
 
   /// The glyph; [kPostViewsIcon] unless a comparison asks for another.
-  final IconData icon;
+  final DzIconData icon;
 
   final int count;
 
@@ -91,7 +94,7 @@ class PostViewsStat extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: iconSize ?? AppIconSize.action, color: color),
+          DzIcon(icon, size: iconSize ?? AppIconSize.action, color: color),
           const SizedBox(width: AppSpacing.actionGap),
           Flexible(
             child: Text(

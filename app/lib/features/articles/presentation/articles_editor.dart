@@ -233,7 +233,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
             child: Row(
               children: [
                 AppIconButton(
-                  icon: Icons.close_fullscreen,
+                  icon: DzIcons.shrink,
                   tooltip: 'Leave focus mode',
                   onPressed: () => unawaited(_back()),
                 ),
@@ -298,14 +298,14 @@ class _CoverMenu extends StatelessWidget {
       PopupMenuItem(
         value: onReplace,
         child: const AppMenuItemRow(
-          icon: Icons.image_outlined,
+          icon: DzIcons.image,
           label: 'Choose another picture',
         ),
       ),
       PopupMenuItem(
         value: onRemove,
         child: const AppMenuItemRow(
-          icon: Icons.delete_outline,
+          icon: DzIcons.trash,
           label: 'Remove cover image',
           destructive: true,
         ),
@@ -327,11 +327,7 @@ class _CoverMenu extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 7,
               children: [
-                const Icon(
-                  Icons.image_outlined,
-                  size: 18,
-                  color: AppPalette.navy,
-                ),
+                const DzIcon(DzIcons.image, size: 18, color: AppPalette.navy),
                 Text(
                   'Replace',
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(

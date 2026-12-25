@@ -219,28 +219,12 @@ class ReceiptCoordinator {
     }
     if (!done) {
       // Kept with no timer of its own: the next one noted here, or the next
-      // [restore] or [flushAll], takes it along.
+      // [restore], takes it along.
       map
           .putIfAbsent(conversationId, () => _PendingBatch(kind))
           .add(ids, batch.watermarkUnixMs);
     }
     _save(conversationId);
-  }
-
-  /// Flushes all pending batches immediately (e.g., on app pause).
-  Future<void> flushAll() async {
-    final deliveredIds = _delivered.keys.toList(growable: false);
-    final readIds = _read.keys.toList(growable: false);
-    for (final id in deliveredIds) {
-      await _flush(
-        _delivered,
-        id,
-        pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED,
-      );
-    }
-    for (final id in readIds) {
-      await _flush(_read, id, pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_READ);
-    }
   }
 
   void dispose() {

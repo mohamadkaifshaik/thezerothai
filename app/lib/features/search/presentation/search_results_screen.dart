@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -671,22 +672,22 @@ class _PeoplePreview extends StatelessWidget {
 Widget _noteView(SearchResultsNote note, {required String emptyTitle}) {
   return switch (note) {
     SearchResultsNote.unsupported => const AppEmptyView(
-      icon: Icons.tag,
+      icon: DzIcons.hash,
       title: kSearchPostsHintTitle,
       subtitle: kSearchPostsHintBody,
     ),
     SearchResultsNote.peopleTooShort => const AppEmptyView(
-      icon: Icons.person_search_outlined,
+      icon: DzIcons.search,
       title: kSearchPeopleTooShortTitle,
       subtitle: kSearchPeopleTooShortBody,
     ),
     SearchResultsNote.invalid => const AppEmptyView(
-      icon: Icons.search_off,
+      icon: DzIcons.search,
       title: kSearchInvalidTitle,
       subtitle: kSearchInvalidBody,
     ),
     SearchResultsNote.none => AppEmptyView(
-      icon: Icons.search_off,
+      icon: DzIcons.search,
       title: emptyTitle,
       subtitle: 'Try another search.',
     ),

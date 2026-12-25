@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../layout/app_form_column.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../buttons/app_pill_button.dart';
@@ -22,7 +23,7 @@ class AppFormAction {
   /// Null shows the action disabled.
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
-  final IconData? icon;
+  final DzIconData? icon;
   final bool busy;
   final String? busySemanticsLabel;
 }

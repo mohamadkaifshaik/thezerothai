@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -388,7 +389,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             enabled: !working,
             plainText: true,
             suffixIcon: confirmed
-                ? Icon(Icons.check, color: context.appColors.accentText)
+                ? DzIcon(DzIcons.check, color: context.appColors.accentText)
                 : null,
             onChanged: (_) => setState(() {}),
           ),
@@ -480,7 +481,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     child: Transform.translate(
                       offset: const Offset(-16, 0),
                       child: AppIconButton(
-                        icon: Icons.chevron_left,
+                        icon: DzIcons.back,
                         tooltip: 'Back',
                         onPressed: leave,
                       ),

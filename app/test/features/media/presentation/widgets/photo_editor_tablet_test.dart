@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/media_fixtures.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart';
 import 'photo_editor/editor_harness.dart';
@@ -217,7 +219,7 @@ void main() {
     expect(find.text('Add 1 more photo to finish.'), findsOneWidget);
     expect(usable(tester, 'Crop'), isFalse);
     expect(pillEnabled(tester, 'Done'), isFalse);
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findDz(DzIcons.close));
     await tester.pumpAndSettle();
     expect(find.text('Discard edits?'), findsOneWidget);
     await tester.tap(find.text('Discard'));
@@ -231,7 +233,7 @@ void main() {
     await tool(tester, 'Enhance');
     await tester.tap(find.byType(SettingsSwitch));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findDz(DzIcons.close));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep editing'));
     await settleEditor(tester);

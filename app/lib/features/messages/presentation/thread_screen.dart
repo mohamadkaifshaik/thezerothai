@@ -245,7 +245,7 @@ class ThreadScreen extends StatelessWidget {
               appBar: const AppPageBar(title: 'Messages'),
               body: const Center(
                 child: AppEmptyView(
-                  icon: Icons.mail_outline,
+                  icon: DzIcons.mail,
                   title: "Messages aren't available yet",
                 ),
               ),
@@ -572,13 +572,13 @@ class _ThreadViewState extends State<_ThreadView>
             actions: [
               if (_showEncryptionEntry(state))
                 ThreadSideAction(
-                  icon: Icons.lock_outline,
+                  icon: DzIcons.lock,
                   label: kEncryptionEntryLabel,
                   onTap: enabled ? () => run(_MenuAction.encryption) : null,
                 ),
               if (_showTimerEntry(cubit, state))
                 ThreadSideAction(
-                  icon: Icons.timer_outlined,
+                  icon: DzIcons.clock,
                   label: kMessageTimerTitle,
                   onTap: enabled ? () => run(_MenuAction.timer) : null,
                 ),
@@ -590,13 +590,13 @@ class _ThreadViewState extends State<_ThreadView>
                 ),
               if (graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked)
                 ThreadSideAction(
-                  icon: Icons.block,
+                  icon: DzIcons.ban,
                   label: 'Block$handle',
                   onTap: enabled ? () => run(_MenuAction.block) : null,
                 ),
               if (reportsEnabled)
                 ThreadSideAction(
-                  icon: Icons.flag_outlined,
+                  icon: DzIcons.flag,
                   label: 'Report$handle',
                   onTap:
                       enabled &&
@@ -606,7 +606,7 @@ class _ThreadViewState extends State<_ThreadView>
                       : null,
                 ),
               ThreadSideAction(
-                icon: Icons.delete_outline,
+                icon: DzIcons.trash,
                 label: 'Delete conversation',
                 destructive: true,
                 onTap: enabled ? () => run(_MenuAction.delete) : null,

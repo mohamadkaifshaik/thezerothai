@@ -43,7 +43,7 @@ class AppPageCover extends StatelessWidget {
             child: Row(
               spacing: AppSpacing.sm,
               children: [
-                AppIconButton.dz(
+                AppIconButton(
                   onCover: true,
                   icon: DzIcons.back,
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
