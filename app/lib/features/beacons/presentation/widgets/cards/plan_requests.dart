@@ -124,31 +124,23 @@ class _WaitingRequestsCardState extends State<WaitingRequestsCard> {
           if (waiting.isEmpty) return const SizedBox.shrink();
           return ContextPaneCard(
             title: 'Waiting for your answer',
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Column(
-                children: [
-                  for (final (plan, person) in waiting.take(
-                    WaitingRequestsCard._people,
-                  ))
-                    ParticipantRow(
-                      key: ValueKey((plan.beaconId, person.user.userId)),
-                      participant: person,
-                      detail: plan.title,
-                      trailing: AppPillButton(
-                        label: 'Review',
-                        variant: AppButtonVariant.navy,
-                        compact: true,
-                        onPressed: () => widget.onReview(plan.beaconId),
-                      ),
+            child: Column(
+              children: [
+                for (final (plan, person) in waiting.take(
+                  WaitingRequestsCard._people,
+                ))
+                  ParticipantRow(
+                    key: ValueKey((plan.beaconId, person.user.userId)),
+                    participant: person,
+                    detail: plan.title,
+                    trailing: AppPillButton(
+                      label: 'Review',
+                      variant: AppButtonVariant.navy,
+                      compact: true,
+                      onPressed: () => widget.onReview(plan.beaconId),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           );
         },

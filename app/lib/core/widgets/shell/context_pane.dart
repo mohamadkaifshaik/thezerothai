@@ -1,22 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../theme/app_theme.dart';
+import '../states/app_tap_area.dart';
 
-/// One titled card of the desktop side column (and the pages' inline
-/// sections): an outlined `AppSurface` with a
-/// bold [title] (a heading) over [child], as the "Talked about today" card.
-/// The card owns its bottom gap ([margin]).
+/// One box of the side column (and of the pages' own sections): a bold
+/// [title] (a heading) with what stands at its end, over [child]. The box
+/// owns the gap under it ([margin]).
 class ContextPaneCard extends StatelessWidget {
   const ContextPaneCard({
     super.key,
     required this.title,
     required this.child,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
-    this.titleTrailing,
-    this.titleSemanticsLabel,
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
+    this.rows,
     this.actionLabel,
+    this.actionSemanticsLabel,
     this.onAction,
   }) : assert((actionLabel == null) == (onAction == null));
 
@@ -24,80 +25,90 @@ class ContextPaneCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry margin;
 
-  /// Drawn after the title on its line (a count badge); nothing when null.
-  final Widget? titleTrailing;
-
-  /// What the heading says instead of [title] (the title with its count).
-  final String? titleSemanticsLabel;
+  /// The [child] is rows that reach the box's sides, each with this much room
+  /// of its own above and below; null for anything else, which the box insets.
+  final double? rows;
 
   /// The way to all of it, at the end of the title's line ("See all").
   final String? actionLabel;
+  final String? actionSemanticsLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final heading = Semantics(
-      header: true,
-      label: titleSemanticsLabel,
-      excludeSemantics: titleSemanticsLabel != null,
-      child: _titleRow(theme),
-    );
+    final rows = this.rows;
     return AppSurface(
       margin: margin,
-      padding: EdgeInsets.zero,
+      radius: AppRadius.box,
+      padding: EdgeInsets.only(
+        top: AppSpacing.md,
+        bottom: math.max(0, AppSpacing.md - (rows ?? 0)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onAction case final onAction?)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.md,
-                end: AppSpacing.xs,
-                top: AppSpacing.xs,
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _headerHeight),
               child: Row(
+                spacing: AppSpacing.smd,
                 children: [
-                  Expanded(flex: 2, child: heading),
-                  // Wraps inside its button instead of overflowing.
                   Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: AppPillButton(
-                        label: actionLabel!,
-                        variant: AppButtonVariant.text,
-                        onPressed: onAction,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: AppTextStyles.dzHeadingS(theme),
                       ),
                     ),
                   ),
+                  if (onAction case final onAction?) _action(context, onAction),
                 ],
               ),
+            ),
+          ),
+          SizedBox(height: math.max(0, AppSpacing.sm - (rows ?? 0))),
+          if (rows == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: child,
             )
           else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: heading,
-            ),
-          child,
+            // The rows' ink, over the box's fill.
+            Material(type: MaterialType.transparency, child: child),
         ],
       ),
     );
   }
 
-  Widget _titleRow(ThemeData theme) {
-    final text = Text(title, style: theme.textTheme.titleMedium);
-    final trailing = titleTrailing;
-    if (trailing == null) return text;
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [text, trailing],
-    );
-  }
+  static const double _headerHeight = 32;
+
+  Widget _action(BuildContext context, VoidCallback onAction) => AppTapArea(
+    child: Semantics(
+      button: true,
+      label: actionSemanticsLabel,
+      excludeSemantics: actionSemanticsLabel != null,
+      onTap: actionSemanticsLabel == null ? null : onAction,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onAction,
+          borderRadius: BorderRadius.circular(AppRadius.tag),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              actionLabel!,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: AppFontSize.label,
+                fontWeight: FontWeight.w700,
+                color: context.appColors.accentText,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

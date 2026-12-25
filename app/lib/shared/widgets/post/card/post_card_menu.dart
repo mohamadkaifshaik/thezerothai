@@ -451,7 +451,7 @@ class _PostMenuState extends State<_PostMenu> {
                 ),
                 child: const Padding(
                   padding: EdgeInsetsDirectional.only(end: 12),
-                  child: FollowButton(large: true, postDetail: true),
+                  child: FollowButton(),
                 ),
               ),
             );

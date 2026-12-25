@@ -7,7 +7,6 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
@@ -51,10 +50,8 @@ class MessageSettingsScreen extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            // 680 on the tablet layout (the readable column), else 600.
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
+            // The readable column.
+            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
             child: MessagePrivacyScope(
               child: MessagingAccessBuilder(
                 builder: (context, access) => _body(context, access),

@@ -66,12 +66,7 @@ class HostingNextCard extends StatelessWidget {
       view: view,
       onTap: onOpen,
       onJoined: onJoined,
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
+      margin: EdgeInsets.zero,
     ),
   );
 }

@@ -662,7 +662,7 @@ class _DiscRow extends StatelessWidget {
             children: [
               AppIconDisc(
                 icon: icon,
-                size: PersonRow.avatarSize,
+                size: AppSize.avatarRow,
                 iconSize: AppIconSize.md,
               ),
               const SizedBox(width: AppSpacing.smd),

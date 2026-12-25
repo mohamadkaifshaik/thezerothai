@@ -1029,7 +1029,6 @@ class _ComposerViewState extends State<_ComposerView>
             child: Scaffold(
               body: SafeArea(
                 child: AppMainColumn(
-                  showVerticalBorders: false,
                   child: ComposerFrame(
                     title: isQuote ? 'Quote' : 'New post',
                     onClose: submitting ? null : () => _requestClose(context),

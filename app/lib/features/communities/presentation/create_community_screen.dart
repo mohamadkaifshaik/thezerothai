@@ -164,6 +164,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
       children: [
         ContextPaneCard(
           title: 'Preview',
+          rows: 10,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -181,7 +182,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                   AppSpacing.md,
                   0,
                   AppSpacing.md,
-                  AppSpacing.md,
+                  10,
                 ),
                 child: Text(
                   'This is how it looks in Communities and search.',
@@ -196,6 +197,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
         if (draft.rules.isNotEmpty)
           ContextPaneCard(
             title: 'Rules',
+            rows: CommunityRuleRow.gap,
             actionLabel: 'Edit',
             onAction: _editRules,
             child: Column(

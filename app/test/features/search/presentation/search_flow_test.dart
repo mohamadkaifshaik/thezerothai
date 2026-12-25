@@ -287,11 +287,10 @@ void main() {
       await open(tester, size: const Size(1200, 900), location: '/home');
 
       expect(find.text("Talked about today"), findsOneWidget);
-      expect(
-        find.byType(AppSearchField),
-        findsOneWidget,
-        reason: 'the side column pill, on Home',
-      );
+      // Search is on Explore alone, not in the side column.
+      expect(find.byType(AppSearchField), findsNothing);
+      appRouter.router.go(forYou);
+      await tester.pumpAndSettle();
       await submit(tester, '#launch');
       expect(path(), startsWith('/search?q=%23launch'));
       // Beside the results stand their filters.
@@ -339,8 +338,8 @@ void main() {
             // Home: the side column.
             expect(
               find.byType(AppSearchField),
-              reachable ? findsOneWidget : findsNothing,
-              reason: 'side pill',
+              findsNothing,
+              reason: 'the search field is on Explore only',
             );
             expect(
               find.text("Talked about today"),
@@ -348,7 +347,7 @@ void main() {
               reason: 'trends card',
             );
             expect(
-              find.text('You might like'),
+              find.text('Who to follow'),
               f ? findsOneWidget : findsNothing,
               reason: 'W3 card',
             );
@@ -367,11 +366,9 @@ void main() {
               );
               // The side column has them; the page does not repeat them.
               expect(find.byType(ExploreTrendsSection), findsNothing);
-              // At desktop width the side column's "You might like" is the
-              // card; Explore does not repeat it inline.
-              expect(find.text('People to follow'), findsNothing);
+              // So with the people to follow.
               expect(
-                find.text('You might like'),
+                find.text('People to follow'),
                 f ? findsOneWidget : findsNothing,
               );
               expect(find.byType(AppSearchField), findsOneWidget);

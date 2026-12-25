@@ -185,21 +185,7 @@ void main() {
     });
   });
 
-  group('onDismiss and showDivider', () {
-    testWidgets('no x unless asked for; the x calls back', (tester) async {
-      await open(tester, UserListRow(item: suggestedUser(1)));
-      expect(find.byTooltip('Dismiss @user1'), findsNothing);
-
-      var dismissed = 0;
-      await open(
-        tester,
-        UserListRow(item: suggestedUser(1), onDismiss: () => dismissed++),
-      );
-      await tester.tap(find.byTooltip('Dismiss @user1'));
-
-      expect(dismissed, 1);
-    });
-
+  group('showDivider', () {
     testWidgets('the divider is on by default and can be turned off', (
       tester,
     ) async {

@@ -15,7 +15,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../shared/format/calendar_day.dart';
 import '../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../shared/widgets/primitives/layout/app_page_bar.dart';
@@ -70,9 +69,7 @@ class EncryptionSettingsScreen extends StatelessWidget {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
+            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
             child: EncryptionAccessBuilder(
               builder: (context, access) => switch (access) {
                 EncryptionAccess.full ||

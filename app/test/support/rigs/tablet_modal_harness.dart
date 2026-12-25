@@ -161,7 +161,7 @@ Rect desktopColumnRect(
 }) => ShellGeometry.desktopColumnFor(
   window,
   padding,
-  master: master,
+  master: master ? AppSize.listPane : null,
   side: side,
   textDirection: textDirection,
 );

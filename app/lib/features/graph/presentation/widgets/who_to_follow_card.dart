@@ -8,8 +8,7 @@ import '../../../../core/router/app_router.dart';
 
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../bloc/suggestions_cubit.dart';
 import '../bloc/suggestions_state.dart';
@@ -20,19 +19,16 @@ import '../../../../core/session/user_ids.dart';
 /// How many rows the card shows before "Show more".
 const kWhoToFollowCollapsedRows = 3;
 
-/// The "Who to follow" card: an [AppSurface] with a
-/// [title], up to [kWhoToFollowCollapsedRows] [UserListRow]s (each with a
-/// follow button and a local "x"), and "Show more" opening the full 5. Used
-/// twice with one list behind it: titled "Who to follow" in Home's
-/// `headerSlivers`, and "You might like" in the desktop right column.
+/// People to follow, in a box: up to [kWhoToFollowCollapsedRows]
+/// [UserListRow]s, each with a follow button, and "Show more" for the rest. In
+/// the side column, and at the top of Home where there is none ([single]).
 ///
 /// Renders nothing (and asks for nothing) unless `follow_suggestions` and
 /// `graph` are both on and the viewer is known; nothing too while the list is
 /// loading, empty, or unavailable (a limit, a failure, FEATURE_DISABLED): it
 /// never explains itself. A followed row disappears once the server confirms
 /// the follow, and when that was the last visible row the list is asked for
-/// again, once per session ([SuggestionsCubit.followed]); the "x" hides a row
-/// for the session only and never asks again. A row the server
+/// again, once per session ([SuggestionsCubit.followed]). A row the server
 /// says is gone (NOT_FOUND: it blocked the viewer, was suspended or deleted)
 /// is dropped silently, from the cached list too (L-1). Not a sliver:
 /// wrap it in a `SliverToBoxAdapter`. Needs [SuggestionsCubit] and
@@ -41,25 +37,15 @@ class WhoToFollowCard extends StatelessWidget {
   const WhoToFollowCard({
     super.key,
     this.title = 'Who to follow',
-    this.margin = EdgeInsets.zero,
-    this.homeReferenceStyle = false,
-    this.allowExpand = false,
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
+    this.single = false,
   });
-
-  /// As it stands in the side column of a page.
-  const WhoToFollowCard.beside({Key? key})
-    : this(
-        key: key,
-        title: 'You might like',
-        homeReferenceStyle: true,
-        allowExpand: true,
-        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      );
 
   final String title;
   final EdgeInsetsGeometry margin;
-  final bool homeReferenceStyle;
-  final bool allowExpand;
+
+  /// One person, the first of the list.
+  final bool single;
 
   @override
   Widget build(BuildContext context) {
@@ -73,12 +59,7 @@ class WhoToFollowCard extends StatelessWidget {
     return _Loader(
       key: ValueKey(viewerUserId),
       viewerUserId: viewerUserId,
-      child: _Card(
-        title: title,
-        margin: margin,
-        homeReferenceStyle: homeReferenceStyle,
-        allowExpand: allowExpand,
-      ),
+      child: _Card(title: title, margin: margin, single: single),
     );
   }
 }
@@ -134,13 +115,10 @@ class _Card extends StatefulWidget {
   const _Card({
     required this.title,
     required this.margin,
-    required this.homeReferenceStyle,
-    required this.allowExpand,
+    required this.single,
   });
 
-  final bool homeReferenceStyle;
-  final bool allowExpand;
-
+  final bool single;
   final String title;
   final EdgeInsetsGeometry margin;
 
@@ -157,82 +135,43 @@ class _CardState extends State<_Card> {
       builder: (context, state) {
         final items = state.items;
         if (items.isEmpty) return const SizedBox.shrink();
-        final referenceStyle = widget.homeReferenceStyle;
-        final singleItemMode = referenceStyle && !widget.allowExpand;
         final collapsed =
-            !singleItemMode &&
+            !widget.single &&
             !_expanded &&
             items.length > kWhoToFollowCollapsedRows;
-        final shown = singleItemMode
-            ? items.take(1).toList()
+        final shown = widget.single
+            ? items.take(1)
             : collapsed
-            ? items.take(kWhoToFollowCollapsedRows).toList()
+            ? items.take(kWhoToFollowCollapsedRows)
             : items;
         final cubit = context.read<SuggestionsCubit>();
-        final theme = Theme.of(context);
-        return AppSurface(
+        return ContextPaneCard(
+          title: widget.title,
           margin: widget.margin,
-          padding: referenceStyle
-              ? const EdgeInsets.only(bottom: AppSpacing.sm)
-              : EdgeInsets.zero,
-          borderColor: referenceStyle && theme.brightness == Brightness.light
-              ? AppPalette.lightContainerHighest
-              : null,
+          rows: 0,
+          actionLabel: collapsed ? 'Show more' : null,
+          onAction: collapsed ? () => setState(() => _expanded = true) : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 2,
             children: [
-              Padding(
-                padding: referenceStyle
-                    ? const EdgeInsetsDirectional.fromSTEB(
-                        AppSpacing.md,
-                        AppSpacing.smd + 2,
-                        AppSpacing.smd,
-                        AppSpacing.sm,
-                      )
-                    : const EdgeInsetsDirectional.fromSTEB(
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                      ),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    widget.title,
-                    style: referenceStyle
-                        ? AppTextStyles.dzHeadingS(theme)
-                        : theme.textTheme.titleMedium,
-                  ),
-                ),
-              ),
               // A stable key per account: each row owns the cubit of its
               // follow button, so removing one row must not hand its cubit to
               // the account that moved up.
-              for (var i = 0; i < shown.length; i++)
+              for (final (i, item) in shown.indexed)
                 UserListRow(
-                  key: userRowKey(shown[i].user.userId, i),
+                  key: userRowKey(item.user.userId, i),
                   followSource: FollowSource.suggestions,
-                  homeSuggestion: referenceStyle,
-                  item: shown[i],
-                  onProfileTap: shown[i].user.userId.isEmpty
+                  beside: true,
+                  item: item,
+                  onProfileTap: item.user.userId.isEmpty
                       ? null
                       : () => context.push(
-                          AppRouter.profileByIdPath(shown[i].user.userId),
+                          AppRouter.profileByIdPath(item.user.userId),
                         ),
-                  showDivider: collapsed || i < shown.length - 1,
-                  onFollowed: () =>
-                      unawaited(cubit.followed(shown[i].user.userId)),
-                  onGone: () => cubit.drop(shown[i].user.userId),
-                  onDismiss: () => cubit.hide(shown[i].user.userId),
-                ),
-              if (collapsed)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppPillButton(
-                    label: 'Show more',
-                    variant: AppButtonVariant.text,
-                    onPressed: () => setState(() => _expanded = true),
-                  ),
+                  showDivider: false,
+                  onFollowed: () => unawaited(cubit.followed(item.user.userId)),
+                  onGone: () => cubit.drop(item.user.userId),
                 ),
             ],
           ),

@@ -187,7 +187,6 @@ class _DraftsViewState extends State<_DraftsView> {
     return Scaffold(
       body: SafeArea(
         child: AppMainColumn(
-          showVerticalBorders: false,
           child: Column(
             children: [
               if (unsent)

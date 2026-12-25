@@ -18,7 +18,7 @@ import '../../../support/helpers/ui_tooltip_finder.dart';
 
 // Explore from the dzeroth-mobile, tablet and desktop mocks: on the For you
 // tab ranked trend rows with a chevron and People to follow, Settings next to
-// the search field. From 1200 dp the shell's side column ("You might like")
+// the search field. From 1024 dp the shell's side column ("People to follow")
 // sits beside the page too.
 
 const _screenshots = bool.fromEnvironment('EXPLORE_PEOPLE_SCREENSHOTS');
@@ -79,7 +79,6 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final desktop = size.width >= 1200;
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('ranked trends, People to follow below them (inline only '
           'below desktop), one call each', (tester) async {
@@ -92,19 +91,14 @@ void main() {
           reason: 'three on the page, five beside it',
         );
         expect(rig.trendCalls, 1);
-        final side = find.descendant(
-          of: find.byType(AppSideColumn),
-          matching: find.text('You might like'),
+        // From 1024 dp the shell's side column carries the suggestions, so
+        // the page does not repeat them (one card, one place, one call).
+        final people = find.text('People to follow');
+        expect(people, findsOneWidget);
+        expect(
+          find.descendant(of: find.byType(AppSideColumn), matching: people),
+          size.width >= 1024 ? findsOneWidget : findsNothing,
         );
-        if (desktop) {
-          // From 1200 dp the shell's side column carries the suggestions, so
-          // the page does not repeat them (one card, one place, one call).
-          expect(find.text('People to follow'), findsNothing);
-          expect(side, findsOneWidget);
-        } else {
-          expect(side, findsNothing);
-          expect(find.text('People to follow'), findsOneWidget);
-        }
         expect(rig.suggestionCalls, 1);
       });
 

@@ -1336,7 +1336,7 @@ void main() {
         matching: find.byType(AppSkeletonBlock),
       );
       expect(pill, findsOneWidget);
-      expect(tester.getSize(pill), const Size(77, 32));
+      expect(tester.getSize(pill), const Size(78, 36));
       expect(
         find.descendant(of: pending, matching: find.byType(AppSkeletonScope)),
         findsOneWidget,

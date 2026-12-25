@@ -27,7 +27,9 @@ Rect _renderedColumn(WidgetTester tester) => tester.getRect(
           (w) =>
               w is ConstrainedBox &&
               (w.constraints.maxWidth == AppSize.contentMax ||
-                  w.constraints.maxWidth == AppSize.widePage),
+                  w.constraints.maxWidth == AppSize.widePage ||
+                  w.constraints.maxWidth ==
+                      AppSize.widePage - AppSize.settingsPaneDesktop),
         ),
       )
       .first,
@@ -71,7 +73,7 @@ void main() {
             ShellGeometry.desktopColumnFor(
               Size(width, 900),
               EdgeInsets.zero,
-              master: master,
+              master: master ? AppSize.settingsPaneDesktop : null,
               side: !master && !wide,
               wide: wide,
             ),
@@ -124,7 +126,6 @@ void main() {
       ShellGeometry.desktopColumnFor(
         const Size(1440, 900),
         EdgeInsets.zero,
-        master: false,
         side: true,
         textDirection: TextDirection.rtl,
       ),

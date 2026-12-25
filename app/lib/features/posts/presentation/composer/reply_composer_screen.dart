@@ -389,7 +389,6 @@ class _ReplyEditorState extends State<_ReplyEditor>
               child: Scaffold(
                 body: SafeArea(
                   child: AppMainColumn(
-                    showVerticalBorders: false,
                     child: ComposerFrame(
                       title: 'Reply',
                       onClose: state.isSubmitting ? null : _close,

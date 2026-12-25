@@ -48,6 +48,9 @@ class PlanLine extends StatelessWidget {
 
   static const _tile = Size(48, 52);
 
+  /// The room above and below each line of a box.
+  static const double gap = 6;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -66,7 +69,7 @@ class PlanLine extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 6,
+            vertical: gap,
           ),
           child: Row(
             spacing: AppSpacing.smd,

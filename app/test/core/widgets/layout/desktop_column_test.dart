@@ -89,10 +89,16 @@ Rect _formula(
 }) => ShellGeometry.desktopColumnFor(
   Size(width, height),
   padding,
-  master: master,
+  master: master ? AppSize.listPane : null,
   side: side,
   textDirection: textDirection,
 );
+
+/// The page's column: the page and the line on each side of it.
+Rect _columnOf(WidgetTester tester) {
+  final page = tester.getRect(find.byKey(_bodyKey));
+  return Rect.fromLTRB(page.left - 1, page.top, page.right + 1, page.bottom);
+}
 
 void _expectRect(Rect actual, Rect expected) {
   expect(actual.left, closeTo(expected.left, 0.01), reason: '$actual');
@@ -128,7 +134,7 @@ void main() {
               AppSize.railExtended,
             );
             _expectRect(
-              tester.getRect(find.byKey(_bodyKey)),
+              _columnOf(tester),
               _formula(
                 tester,
                 width: width,
@@ -156,7 +162,7 @@ void main() {
             textDirection: direction,
           );
           _expectRect(
-            tester.getRect(find.byKey(_bodyKey)),
+            _columnOf(tester),
             _formula(
               tester,
               width: 1440,
@@ -175,7 +181,7 @@ void main() {
           'with its labels and the formula follows it', (tester) async {
         await _pump(tester, width: width, textScale: 2);
         _expectRect(
-          tester.getRect(find.byKey(_bodyKey)),
+          _columnOf(tester),
           _formula(tester, width: width),
         );
       });
@@ -187,7 +193,6 @@ void main() {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1440, 900),
         EdgeInsets.zero,
-        master: false,
         side: true,
       );
       // Row: 256 + 600 + 374 = 1230, so 105 free on each end.
@@ -195,21 +200,30 @@ void main() {
       expect(720 - rect.center.dx, 59);
     });
 
-    test('1200, master pane: the column is squeezed to 594', () {
+    test('1200, master pane: the column is squeezed to 584', () {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1200, 900),
         EdgeInsets.zero,
-        master: true,
+        master: AppSize.listPane,
         side: true,
       );
-      expect(rect, const Rect.fromLTWH(606, 0, 594, 900));
+      expect(rect, const Rect.fromLTWH(616, 0, 584, 900));
+    });
+
+    test('1440, master pane: list and detail take 974 together', () {
+      final rect = ShellGeometry.desktopColumnFor(
+        const Size(1440, 900),
+        EdgeInsets.zero,
+        master: AppSize.listPane,
+        side: true,
+      );
+      expect(rect.width, 974 - 360);
     });
 
     test('right to left mirrors the row', () {
       final rect = ShellGeometry.desktopColumnFor(
         const Size(1440, 900),
         EdgeInsets.zero,
-        master: false,
         side: true,
         textDirection: TextDirection.rtl,
       );

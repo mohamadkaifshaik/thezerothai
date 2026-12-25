@@ -217,19 +217,6 @@ Rect _headerDivider(WidgetTester tester, {bool form = false}) => tester.getRect(
   ),
 );
 
-BoxDecoration _columnDecoration(WidgetTester tester) =>
-    tester
-            .widget<DecoratedBox>(
-              find
-                  .descendant(
-                    of: find.byType(AppMainColumn),
-                    matching: find.byType(DecoratedBox),
-                  )
-                  .first,
-            )
-            .decoration
-        as BoxDecoration;
-
 void main() {
   setUp(() {
     _backTaps = 0;
@@ -281,9 +268,6 @@ void main() {
           ),
         );
 
-        // No hairlines at the column's edges: the pane's own hairlines
-        // bound it, and the background is continuous.
-        expect(_columnDecoration(tester).border, isNull);
         expect(tester.takeException(), isNull);
       });
     }
@@ -698,7 +682,6 @@ void main() {
             rect: Rect.fromLTRB(0, bar.height - 1, bar.width, bar.height),
           ),
         );
-        expect(_columnDecoration(tester).border, isNotNull);
       });
     }
 
@@ -787,7 +770,6 @@ void main() {
         const Rect.fromLTWH(0, 0, 839, 900),
       );
       expect(tester.getRect(find.byType(SizedBox).last).width, 680);
-      expect(_columnDecoration(tester).border, isNull);
     });
 
     for (final width in [360.0, 1440.0]) {
@@ -798,10 +780,32 @@ void main() {
         final rect = tester.getRect(find.byKey(key));
         expect(rect.width, width < 600 ? width : 600);
         expect(rect.center.dx, width / 2);
-        expect(_columnDecoration(tester).border, isNotNull);
       });
     }
   });
+  testWidgets('a pane of the desktop shell is filled, not cut at 600', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    const pane = Rect.fromLTWH(722, 0, 612, 900);
+    const key = ValueKey('page');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: [
+            Positioned.fromRect(
+              rect: pane,
+              child: const AppMainColumn(child: SizedBox.expand(key: key)),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getRect(find.byKey(key)), pane);
+  });
+
   group('T8f: a header inside a scroll view', () {
     const rows = ValueKey('rows');
 

@@ -192,60 +192,53 @@ class YourPlaceCard extends StatelessWidget {
         );
         return ContextPaneCard(
           title: 'Your place',
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                InkWell(
-                  onTap: _openOwn(context, viewer, self.handle, state.window),
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      if (place.joined)
-                        AppAvatar(
-                          url: self.avatar,
-                          name: self.name,
-                          radius: 22,
-                        ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              place.title,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontSize: 16,
-                                height: 21 / 16,
-                                fontWeight: FontWeight.w700,
-                              ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              InkWell(
+                onTap: _openOwn(context, viewer, self.handle, state.window),
+                borderRadius: BorderRadius.circular(AppRadius.field),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    if (place.joined)
+                      AppAvatar(url: self.avatar, name: self.name, radius: 22),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            place.title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 16,
+                              height: 21 / 16,
+                              fontWeight: FontWeight.w700,
                             ),
-                            Text(place.line, style: note),
-                          ],
-                        ),
+                          ),
+                          Text(place.line, style: note),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                _button(
-                  context,
-                  state,
-                  viewer,
-                  variant: AppButtonVariant.navy,
-                  stretch: true,
-                ),
-                Text(
-                  viewer.optedIn
-                      ? 'Points come from plans, posts, videos and articles '
-                            'people respond to.'
-                      : 'After you choose, changing your city has a 30-day '
-                            'wait.',
-                  style: note,
-                ),
-              ],
-            ),
+              ),
+              _button(
+                context,
+                state,
+                viewer,
+                variant: AppButtonVariant.navy,
+                stretch: true,
+              ),
+              Text(
+                viewer.optedIn
+                    ? 'Points come from plans, posts, videos and articles '
+                          'people respond to.'
+                    : 'After you choose, changing your city has a 30-day '
+                          'wait.',
+                style: note,
+              ),
+            ],
           ),
         );
       },

@@ -2,7 +2,6 @@ part of 'app_theme.dart';
 
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
-  static const inkLight = Color(0xFF0D1528);
   static const mutedLight = Color(0xFF5B6475);
 
   /// [AppColors.rule] of the current theme.
@@ -179,6 +178,9 @@ abstract final class AppRadius {
   /// Cards, groups of settings, dialogs and sheets.
   static const double card = 24;
 
+  /// The boxes of the side column.
+  static const double box = 20;
+
   /// Buttons, chips, people and search.
   static const double pill = 999;
 }
@@ -201,12 +203,9 @@ abstract final class AppBreakpoints {
 /// the colours of every other action inside a row (navy on light, pearl on
 /// dark). Its danger red is its own.
 abstract final class AppFollowButton {
-  static const double heightCompact = 32;
-  static const double heightLarge = 36;
+  static const double height = 36;
   static const double paddingH = 16;
-  static const double minWidth = 77;
-  static const double fontCompact = 14;
-  static const double fontLarge = 15;
+  static const double font = 14;
   static const double borderWidth = 1;
   static const double spinner = 16;
   static const double disabledOpacity = 0.5;
@@ -221,11 +220,6 @@ abstract final class AppFollowButton {
   /// Follow, light theme.
   static const Color lightFill = AppPalette.navy;
   static const Color lightFillText = AppPalette.pearl;
-
-  /// Following / Requested outline.
-  static const Color darkBorder = AppPalette.uiBorderOnDark;
-
-  static const Color lightBorder = AppPalette.uiBorderOnLight;
 
   /// Unfollow / Cancel on hover or press, and the Unblock fill.
   static const Color danger = Color(0xFFF4212E);
@@ -315,10 +309,12 @@ abstract final class AppSize {
   /// and the side column.
   static const double widePage = contentMax + AppSpacing.lg + sideColumn;
 
-  /// The side column of a tablet on its side: the least room it takes beside
-  /// a page, and the space on each side of it.
-  static const double tabletSideMin = 344;
-  static const double tabletSideGutter = 20;
+  /// The side column of a tablet on its side: the room it takes beside a
+  /// page, the space on each side of its boxes included.
+  static const double tabletSide = 344;
+
+  /// Between the boxes of a side column.
+  static const double sideGap = 14;
 
   /// Width of the avatar drawer (capped at 85 % of the screen).
   static const double drawerWidth = 320;
@@ -368,8 +364,12 @@ abstract final class AppSize {
   static const double readableMax = 680;
 
   /// Band B list pane of a list-detail screen: `clamp(0.4 * C, min, max)`.
-  static const double listPaneMin = 320;
-  static const double listPaneMax = 400;
+  static const double listPane = 360;
+
+  /// The categories of Settings beside the open one: on a tablet, and on a
+  /// desktop.
+  static const double settingsPane = 320;
+  static const double settingsPaneDesktop = 330;
 
   /// Max width of a dialog.
   static const double dialogMax = 560;

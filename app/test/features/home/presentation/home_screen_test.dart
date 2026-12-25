@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/home_retap_signal.dart';
@@ -1134,11 +1135,7 @@ void main() {
           find.byType(UserListRow),
           env.size.width,
         );
-        expectMinTarget(
-          tester,
-          find.byTooltip('Dismiss @user1'),
-          reason: 'Dismiss @user1',
-        );
+        expectMinTarget(tester, find.byType(FollowButton).first);
         expect(find.text('Show more'), findsNothing);
       },
       widths: const [360, 600],

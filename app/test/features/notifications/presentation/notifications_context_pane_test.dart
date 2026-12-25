@@ -216,16 +216,14 @@ void main() {
     isProtected: isProtected,
   );
 
-  testWidgets('the card speaks its heading once, with the count', (
+  testWidgets('the card speaks its heading once, with no count', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     await openDesktop(tester);
 
-    expect(
-      find.bySemanticsLabel('Follow requests, 12 pending'),
-      findsOneWidget,
-    );
+    expect(inSide(find.bySemanticsLabel('Follow requests')), findsOneWidget);
+    expect(inSide(find.text('12')), findsNothing);
     expect(
       find.bySemanticsLabel('Accept follow request from @user1'),
       findsOneWidget,
@@ -291,7 +289,7 @@ void main() {
     expect(find.text('/follow-requests body'), findsOneWidget);
   });
 
-  testWidgets('loading: the same card (title, count, link) over skeleton '
+  testWidgets('loading: the same card (title, link) over skeleton '
       'rows, never the footer alone', (tester) async {
     final later = Completer<GraphPage>();
     answer = () => later.future;
@@ -325,9 +323,7 @@ void main() {
     expect(inCard(find.text('User 2')), findsOneWidget);
   });
 
-  testWidgets('empty list against a stale count: the card keeps its link', (
-    tester,
-  ) async {
+  testWidgets('empty list: the card keeps its link', (tester) async {
     answer = () async => const GraphPage(items: [], nextPageToken: '');
     await openDesktop(tester);
 
@@ -491,7 +487,8 @@ void main() {
       );
       if (feed != null) {
         final page = tester.getSize(find.byType(NotificationsScreen));
-        expect(page.width, feed);
+        // With the column, a line between the two.
+        expect(page.width, feed - 1);
         expect(inSide(card), findsOneWidget);
         expect(inScreen(inlineRow), findsNothing);
         return;

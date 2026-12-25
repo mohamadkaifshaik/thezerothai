@@ -533,7 +533,7 @@ class _ThreadViewState extends State<_ThreadView>
         : null;
     _sideColumn.set(
       context,
-      active: shellSideColumnBeside(context),
+      active: true,
       builder: (_) => BlocBuilder<ThreadCubit, ThreadState>(
         bloc: cubit,
         buildWhen: (a, b) =>

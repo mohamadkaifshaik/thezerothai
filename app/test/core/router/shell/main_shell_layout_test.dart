@@ -1,4 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
+import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart'
     show AppAvatarButton;
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
@@ -730,33 +732,29 @@ void main() {
     });
 
     for (final width in [1200.0, 1280.0, 1440.0]) {
-      testWidgets('present at ${width.toInt()}dp with the profile card and '
+      testWidgets('present at ${width.toInt()}dp with '
           'real links only', (tester) async {
         await pump(tester, width: width);
         expect(find.byType(AppSideColumn), findsOneWidget);
         expect(find.text('Alice A'), findsWidgets);
         expect(find.text('@alice'), findsWidgets);
-        expect(
-          find.descendant(
-            of: find.byType(AppSideColumn),
-            matching: find.text('Privacy Policy'),
-          ),
-          findsOneWidget,
-        );
+        for (final link in ['Settings', 'Privacy Policy', 'Terms', 'Help']) {
+          expect(
+            find.descendant(
+              of: find.byType(AppSideColumn),
+              matching: find.text(link),
+            ),
+            findsOneWidget,
+            reason: link,
+          );
+        }
         // No placeholder for a feature that has no route.
-        for (final text in [
-          'Trends',
-          'Who to follow',
-          'Subscriptions',
-          'Terms',
-        ]) {
+        for (final text in ['Trends', 'Who to follow', 'Subscriptions']) {
           expect(find.textContaining(text), findsNothing, reason: text);
         }
       });
     }
 
-    // Roadmap P1-8 (W4): the rail's account chip is the viewer's entry; the
-    // column no longer repeats it as a card.
     testWidgets('no account card in the column', (tester) async {
       await pump(tester, width: 1280);
       expect(
@@ -794,7 +792,7 @@ void main() {
     });
   });
 
-  group('You might like (W3-19)', () {
+  group('people to follow beside Home', () {
     const flags = {'posts', 'graph', 'follow_suggestions'};
     late FakeSuggestionsRepository repo;
     late SuggestionsCubit cubit;
@@ -815,10 +813,9 @@ void main() {
         'quick links', (tester) async {
       await pump(tester, width: 1200, flags: flags, suggestions: cubit);
 
-      expect(inColumn(find.text('You might like')), findsOneWidget);
+      expect(inColumn(find.text('Who to follow')), findsOneWidget);
       expect(inColumn(find.byType(UserListRow)), findsNWidgets(3));
-      expect(find.text('Who to follow'), findsNothing);
-      final card = tester.getTopLeft(inColumn(find.text('You might like'))).dy;
+      final card = tester.getTopLeft(inColumn(find.text('Who to follow'))).dy;
       final link = tester.getTopLeft(inColumn(find.text('Settings'))).dy;
       expect(card, lessThan(link));
       expect(repo.calls, 1);
@@ -845,7 +842,7 @@ void main() {
           suggestions: cubit,
         );
 
-        expect(find.text('You might like'), findsNothing);
+        expect(find.text('Who to follow'), findsNothing);
         expect(repo.calls, 0);
       });
     }
@@ -855,7 +852,7 @@ void main() {
     ) async {
       await pump(tester, width: 1199, flags: flags, suggestions: cubit);
 
-      expect(find.text('You might like'), findsNothing);
+      expect(find.text('Who to follow'), findsNothing);
       expect(repo.calls, 0);
     });
 
@@ -865,13 +862,13 @@ void main() {
       repo.rows = const [];
       await pump(tester, width: 1280, flags: flags, suggestions: cubit);
 
-      expect(find.text('You might like'), findsNothing);
+      expect(find.text('Who to follow'), findsNothing);
       expect(inColumn(find.byType(WhoToFollowCard)), findsOneWidget);
       expect(tester.getSize(inColumn(find.byType(WhoToFollowCard))).height, 0);
     });
 
-    testWidgets('a dismissal in the column is gone from the Home card too: '
-        'one shared list', (tester) async {
+    testWidgets('one shared list: a person gone from the column is gone from '
+        'the Home card too', (tester) async {
       await pump(
         tester,
         width: 1280,
@@ -881,12 +878,11 @@ void main() {
       );
       expect(find.text('User 2'), findsNWidgets(2));
 
-      await tester.tap(inColumn(find.byUiTooltip('Dismiss @user2')));
+      cubit.drop('u2');
       await tester.pumpAndSettle();
 
       expect(find.text('User 2'), findsNothing);
-      expect(find.text('Who to follow'), findsOneWidget);
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('Who to follow'), findsNWidgets(2));
     });
 
     // The card in the real right column at every cell of the matrix
@@ -910,16 +906,15 @@ void main() {
         expect(card.left, greaterThanOrEqualTo(column.left));
         expect(card.right, lessThanOrEqualTo(column.right + 0.5));
         expect(inColumn(find.byType(UserListRow)), findsNWidgets(3));
-        for (var i = 1; i <= 3; i++) {
-          expectMinTarget(
-            tester,
-            inColumn(find.byUiTooltip('Dismiss @user$i')),
-            reason: 'Dismiss @user$i',
-          );
+        for (var i = 0; i < 3; i++) {
+          expectMinTarget(tester, inColumn(find.byType(FollowButton)).at(i));
         }
         expectMinTarget(
           tester,
-          inColumn(find.widgetWithText(AppPillButton, 'Show more')),
+          find.ancestor(
+            of: inColumn(find.text('Show more')),
+            matching: find.byType(AppTapArea),
+          ),
           reason: 'Show more',
         );
         await tester.tap(inColumn(find.text('Show more')));
@@ -946,7 +941,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byType(AppSideColumn), findsNothing);
-        expect(find.text('You might like'), findsNothing);
+        expect(find.text('Who to follow'), findsNothing);
         expect(repo.calls, 0);
       },
       widths: const [360, 600],
@@ -1973,10 +1968,9 @@ void main() {
           // The page keeps the content, or shares a wide tablet's with the
           // side column.
           final content = env.size.width - rail.width;
-          expect(
-            header.width,
-            ShellGeometry.tabletFeedWidthFor(content) ?? content,
-          );
+          final feed = ShellGeometry.tabletFeedWidthFor(content);
+          // With the column, a line between the two.
+          expect(header.width, feed == null ? content : feed - 1);
           expectMinTarget(
             tester,
             env.size.width >= AppBreakpoints.desktop

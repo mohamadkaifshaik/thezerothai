@@ -341,6 +341,7 @@ class _CommunityManageScreenState extends State<CommunityManageScreen> {
 
   Widget _waiting() => ContextPaneCard(
     title: 'Waiting for you',
+    rows: 0,
     child: _counted((requests, review) {
       Widget row(ManageTab tab, IconData icon, String title, String? count) =>
           SettingsRow(

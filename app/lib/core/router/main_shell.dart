@@ -6,20 +6,11 @@ import 'package:go_router/go_router.dart';
 
 import '../icons/dz_icons.dart';
 
-import '../../features/beacons/domain/beacons_feature_flag.dart';
 import '../../features/beacons/presentation/bloc/plans_session.dart';
-import '../../features/beacons/presentation/widgets/cards/happening_nearby_card.dart';
-import '../../features/beacons/presentation/widgets/cards/next_plans_card.dart';
-import '../../features/beacons/presentation/widgets/cards/upcoming_plans_card.dart';
 import '../../features/engagement/domain/bookmarks_feature_flag.dart';
 import '../../features/engagement/presentation/saved_copy.dart';
 import '../../features/communities/domain/communities_feature_flag.dart';
 import '../../features/lists/domain/lists_feature_flag.dart';
-import '../../features/lists/data/home_tabs_repository.dart';
-import '../../features/lists/presentation/widgets/discover_lists_card.dart';
-import '../../features/lists/presentation/widgets/home_tabs_card.dart';
-import '../../features/graph/presentation/graph_feature_flags.dart';
-import '../../features/graph/presentation/widgets/who_to_follow_card.dart';
 import '../../features/messages/domain/messages_list_detail.dart';
 import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/presentation/bloc/conversations_session.dart';
@@ -27,9 +18,6 @@ import '../../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../../features/messages/presentation/messages_list_detail.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/notifications/presentation/bloc/unread_badge_cubit.dart';
-import '../../features/notifications/presentation/widgets/follow_requests_card.dart'
-    show followRequestsCardAllowed;
-import '../../features/notifications/presentation/widgets/follow_requests_side_card.dart';
 import '../../features/account/presentation/widgets/account_restricted_view.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
@@ -39,15 +27,7 @@ import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../features/onboarding/presentation/bloc/onboarding_state.dart';
 import '../../features/onboarding/presentation/widgets/account_refresh_banner.dart';
 import '../../features/posts/domain/posts_feature_flag.dart';
-import '../../features/profile/presentation/widgets/profile_media_strip.dart'
-    show ProfileMediaStripPlaceholder;
-import '../../features/timeline/domain/profile_tabs_feature_flag.dart';
-import '../../features/rankings/presentation/bloc/rankings_cubit.dart';
-import '../../features/rankings/presentation/widgets/board_peek_card.dart';
-import '../../features/rankings/presentation/widgets/your_place.dart';
 import '../../features/search/domain/search_feature_flags.dart';
-import '../../features/search/presentation/widgets/search/app_search_field.dart';
-import '../../features/search/presentation/widgets/trends/whats_happening_card.dart';
 import '../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'shell_entries.dart';
 import '../../shared/widgets/primitives/layout/app_side_column.dart';
@@ -59,6 +39,7 @@ import '../widgets/shell/shell_shortcuts.dart';
 import '../widgets/shell/app_drawer.dart';
 import '../widgets/shell/explore_retap_signal.dart';
 import '../widgets/shell/home_retap_signal.dart';
+import '../theme/app_theme.dart';
 import '../widgets/shell/app_more_menu.dart';
 import '../widgets/shell/context_pane_slots.dart';
 import '../widgets/layout/responsive_scaffold.dart';
@@ -70,6 +51,7 @@ import '../widgets/shell/shell_geometry.dart';
 import 'app_router.dart';
 import 'back_to_home.dart';
 import 'compose_gate.dart';
+import 'shell_side_boxes.dart';
 
 /// The Plans pages, each with a side of its own: the list, My plans, a plan,
 /// its people, New plan and Edit plan.
@@ -490,7 +472,6 @@ class MainShell extends StatelessWidget {
     final sidePaneLocation = split
         ? location
         : _shellTopLocation(context) ?? location;
-    final postPage = _isPostPage(sidePaneLocation);
 
     void goBranchOrPath(int branchIndex, String fallbackPath) {
       final shell = navigationShell;
@@ -560,32 +541,27 @@ class MainShell extends StatelessWidget {
     // The slots through which a page lends the context pane sections built
     // over its own state (T8a). Present at every width and in every mode, so
     // the tree around the shell navigator keeps its shape.
-    // The viewer's own Followers and Following: requests and people to follow
-    // stand beside them.
-    final ownPeople =
-        _isPeopleOfProfile(sidePaneLocation) &&
-        _isOwnProfileLocation(sidePaneLocation, ownHandle, ownIdentity.userId);
-    final otherProfile =
-        _isProfileHomeLocation(sidePaneLocation) &&
-        !_isOwnProfileLocation(sidePaneLocation, ownHandle, ownIdentity.userId);
-    // The search pill: `search` on, except on Explore and
-    // the search results, where the pill is in the centre header (desktop
-    // SearchResults has none in the side column).
-    final Widget? searchPill =
-        exploreEntry &&
-            !location.startsWith(AppRouter.explorePath) &&
-            location != AppRouter.searchRoute
-        ? const AppSearchField()
-        : null;
+    final sidePage = ShellSidePage.at(
+      sidePaneLocation,
+      own: _isOwnProfileLocation(
+        sidePaneLocation,
+        ownHandle,
+        ownIdentity.userId,
+      ),
+    );
     final sideLinks = [
-      AppSideLink(
-        label: 'Settings',
-        onTap: () => context.go(AppRouter.settingsPath),
-      ),
-      AppSideLink(
-        label: 'Privacy Policy',
-        onTap: () => launchPrivacyPolicy(context),
-      ),
+      if (sidePage.links(desktop: !tabletLayout)) ...[
+        AppSideLink(
+          label: 'Settings',
+          onTap: () => context.go(AppRouter.settingsPath),
+        ),
+        AppSideLink(
+          label: 'Privacy Policy',
+          onTap: () => launchPrivacyPolicy(context),
+        ),
+        AppSideLink(label: 'Terms', onTap: () => launchTerms(context)),
+        AppSideLink(label: 'Help', onTap: () => launchHelpPage(context)),
+      ],
     ];
     return ShellShortcuts(
       onNewPost: canCompose ? openCompose : null,
@@ -632,6 +608,11 @@ class MainShell extends StatelessWidget {
           // beside the Messages list where the window fits both.
           sideBesideMaster: messagesMaster != null,
           widePage: _fillsSideColumn(sidePaneLocation),
+          masterPaneWidth: messagesMaster != null
+              ? AppSize.listPane
+              : tabletLayout
+              ? AppSize.settingsPane
+              : AppSize.settingsPaneDesktop,
           masterPane: masterDetail
               // The desktop mock: the categories beside the open one (Your
               // account when none is chosen) or its leaf page.
@@ -686,128 +667,21 @@ class MainShell extends StatelessWidget {
               !refreshFailed,
           drawer: const AppDrawer(),
           accountChipBuilder: (extended) => AppAccountChip(extended: extended),
-          sideColumnOnTablet: _tabletSideColumn(sidePaneLocation) || ownPeople,
+          sideColumnOnTablet:
+              !_fillsSideColumn(sidePaneLocation) &&
+              !sidePaneLocation.startsWith(AppRouter.messagesPath) &&
+              !sidePaneLocation.startsWith(AppRouter.settingsPath),
           sideColumn: ShellSideColumnView(
             location: sidePaneLocation,
             links: sideLinks,
-            header: tabletLayout ? null : searchPill,
             fallback: AppSideColumn(
-              header: tabletLayout ? null : searchPill,
-              // "You might like": `graph` and
-              // `follow_suggestions` all on. The card draws nothing until the shared
-              // list has rows, so the column is unchanged otherwise.
-              sections: [
-                // F16 (R8): on Notifications, the follow-requests card (its own
-                // `ListFollowRequests(3)`), first in the column. The page's inline
-                // row steps aside under the same rule (`followRequestsCardBeside`).
-                // A page pushed over Notifications (a profile) hides the card but
-                // keeps it mounted, so coming back asks nothing again.
-                if (location == AppRouter.notificationsPath &&
-                    followRequestsCardAllowed(context))
-                  Visibility(
-                    visible:
-                        (_shellTopLocation(context) ?? location) ==
-                        AppRouter.notificationsPath,
-                    maintainState: true,
-                    child: const FollowRequestsSideCard(),
-                  ),
-                // Beside the viewer's own Followers and Following too.
-                if (ownPeople && followRequestsCardAllowed(context))
-                  const FollowRequestsSideCard(),
-                // "Your next plans", on Home, under the requests on
-                // Notifications and beside the viewer's own profile.
-                if ((_showsNextPlans(sidePaneLocation) ||
-                        (_isProfileHomeLocation(sidePaneLocation) &&
-                            _isOwnProfileLocation(
-                              sidePaneLocation,
-                              ownHandle,
-                              ownIdentity.userId,
-                            ))) &&
-                    isFeatureEnabled(context, kFeatureBeacons))
-                  if (context.read<PlansSession?>() case final session?)
-                    NextPlansCard(session: session),
-                // Beside a post: plans to join, then (on a desktop) the people
-                // of the conversation, lent by the page.
-                if (postPage && isFeatureEnabled(context, kFeatureBeacons))
-                  if (context.read<PlansSession?>() case final session?)
-                    UpcomingPlansCard(session: session),
-                // Beside a search its filters, then plans.
-                if (sidePaneLocation == AppRouter.searchRoute) ...[
-                  const ContextPaneSlot(location: AppRouter.searchRoute),
-                  if (isFeatureEnabled(context, kFeatureBeacons))
-                    if (context.read<PlansSession?>() case final session?)
-                      UpcomingPlansCard(session: session),
-                ],
-                // Beside Communities the plans of the viewer's own.
-                if (sidePaneLocation == AppRouter.communitiesPath)
-                  const ContextPaneSlot(location: AppRouter.communitiesPath),
-                if (postPage && !tabletLayout)
-                  ContextPaneSlot(location: sidePaneLocation),
-                // The desktop "Happening nearby" hero, on top of the column on
-                // Home and Drafts; draws nothing without an answer.
-                if (happeningNearbyOnLocation(sidePaneLocation))
-                  const HappeningNearbyCard(),
-                // "Talked about today": the top 5 trends; draws nothing unless
-                // `search` + `trends` are on and the shared list has rows.
-                // Not beside the page that lists them all. Not beside a post, a profile or
-                // the viewer's own people either.
-                if (exploreEntry &&
-                    !postPage &&
-                    !ownPeople &&
-                    !_isProfileHomeLocation(sidePaneLocation) &&
-                    sidePaneLocation != AppRouter.searchRoute &&
-                    sidePaneLocation != AppRouter.listsPath &&
-                    !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
-                    sidePaneLocation != AppRouter.exploreTrendingPath)
-                  WhatsHappeningCard(
-                    rows:
-                        tabletLayout &&
-                            sidePaneLocation != AppRouter.explorePath
-                        ? kWhatsHappeningTabletRows
-                        : kWhatsHappeningRows,
-                  ),
-                // The next plan of someone else, then the profile's latest
-                // images: the page lends both over its own state, through a
-                // slot. Only on a profile, with `posts` on.
-                if (isFeatureEnabled(context, kFeaturePosts) &&
-                    _isProfileHomeLocation(sidePaneLocation))
-                  ContextPaneSlot(
-                    location: sidePaneLocation,
-                    placeholder: isFeatureEnabled(context, kFeatureProfileTabs)
-                        ? const ProfileMediaStripPlaceholder()
-                        : const SizedBox.shrink(),
-                  ),
-                // Beside a board the viewer's own place, beside someone's place
-                // the board around them; then plans, which earn points.
-                if (sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
-                    context.read<RankingsCubit?>() != null) ...[
-                  if (_rankedCreator(sidePaneLocation) case final handle?)
-                    BoardPeekCard(handle: handle)
-                  else
-                    const YourPlaceCard(),
-                  if (isFeatureEnabled(context, kFeatureBeacons))
-                    if (context.read<PlansSession?>() case final session?)
-                      UpcomingPlansCard(session: session),
-                ],
-                // Beside someone else's profile the page lends similar people.
-                if ((!tabletLayout || ownPeople) &&
-                    !postPage &&
-                    !otherProfile &&
-                    sidePaneLocation != AppRouter.searchRoute &&
-                    sidePaneLocation != AppRouter.listsPath &&
-                    sidePaneLocation != AppRouter.communitiesPath &&
-                    !sidePaneLocation.startsWith(AppRouter.rankingsPath) &&
-                    isFollowSuggestionsEnabled(context))
-                  const WhoToFollowCard.beside(),
-                // Beside Lists the tabs of Home, then Lists to follow.
-                if (isFeatureEnabled(context, kFeatureLists) &&
-                    sidePaneLocation == AppRouter.listsPath &&
-                    context.read<HomeTabsRepository?>() != null) ...[
-                  const HomeTabsCard(),
-                  if (isFeatureEnabled(context, kFeatureListFollows))
-                    const DiscoverListsCard(),
-                ],
-              ],
+              sections: shellSideBoxes(
+                context,
+                page: sidePage,
+                location: sidePaneLocation,
+                under: location,
+                desktop: !tabletLayout,
+              ),
               links: sideLinks,
             ),
           ),
@@ -885,55 +759,6 @@ String? _shellTopLocation(BuildContext context) {
   return null;
 }
 
-/// The pages that share a wide tablet with the side column. The others keep
-/// the whole width.
-bool _tabletSideColumn(String location) =>
-    _showsNextPlans(location) ||
-    location == AppRouter.explorePath ||
-    location == AppRouter.searchRoute ||
-    location == AppRouter.listsPath ||
-    _isListPage(location) ||
-    location == AppRouter.communitiesPath ||
-    _isCommunityPage(location) ||
-    location.startsWith(AppRouter.rankingsPath) ||
-    _isPostPage(location) ||
-    _isProfileHomeLocation(location);
-
-/// A List (`/lists/:id`) or its people, not Discover.
-bool _isListPage(String location) =>
-    location != AppRouter.discoverListsPath &&
-    switch (_segments(location)) {
-      ['lists', _] || ['lists', _, 'members'] => true,
-      _ => false,
-    };
-
-/// A community (`/communities/:id`), New community and the pages under one.
-bool _isCommunityPage(String location) => switch (_segments(location)) {
-  ['communities', _] || ['communities', _, _] => true,
-  _ => false,
-};
-
-/// Where the side column has "Your next plans".
-bool _showsNextPlans(String location) =>
-    location == AppRouter.homePath || location == AppRouter.notificationsPath;
-
-/// Whose place `/rankings/creator/:handle` is about; null for a board.
-String? _rankedCreator(String location) => switch (_segments(location)) {
-  ['rankings', 'creator', final handle, ...] => handle,
-  _ => null,
-};
-
-/// A post's page (not its photo).
-bool _isPostPage(String location) => switch (_segments(location)) {
-  ['post', _] => true,
-  _ => false,
-};
-
-List<String> _segments(String location) => [
-  for (final s in Uri.parse(location).pathSegments)
-    if (s.isNotEmpty) s,
-];
-
 /// Whether [location] is under the viewer's own profile (`/profile/{own
 /// handle}...` or `/u/{own id}...`). Unknown own handle and id: true, so the
 /// tab still lights while the profile loads.
@@ -957,26 +782,6 @@ bool _isOwnProfileLocation(
     _ => true,
   };
 }
-
-/// Whether [location] is a profile page itself (`/profile/:handle` or
-/// `/u/:id`, not its Followers / Following): where the desktop side column
-/// shows the profile's media strip.
-bool _isProfileHomeLocation(String location) {
-  final segments = [
-    for (final s in Uri.parse(location).pathSegments)
-      if (s.isNotEmpty) s,
-  ];
-  return switch (segments) {
-    ['profile', _] || ['u', _] => true,
-    _ => false,
-  };
-}
-
-/// Followers or Following of someone.
-bool _isPeopleOfProfile(String location) => switch (_segments(location)) {
-  ['profile', _, 'followers' || 'following'] => true,
-  _ => false,
-};
 
 /// The second key of each page's `g` shortcut ([ShellShortcuts]).
 const _goKeys = <_Tab, String>{

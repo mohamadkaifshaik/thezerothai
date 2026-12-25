@@ -26,38 +26,35 @@ class AppPageCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height:
-            topInset +
-            (constraints.maxWidth < AppBreakpoints.mobile
-                ? AppCoverLayout.phone
-                : AppCoverLayout.wide),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AppScene(scene),
-            Positioned(
-              top: topInset + AppProfileLayout.buttonInset,
-              left: AppProfileLayout.buttonInset,
-              right: AppProfileLayout.buttonInset,
-              child: Row(
-                spacing: AppSpacing.sm,
-                children: [
-                  AppIconButton.dz(
-                    onCover: true,
-                    icon: DzIcons.back,
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    onPressed: onBack,
-                  ),
-                  const Spacer(),
-                  ...actions,
-                ],
-              ),
+    return SizedBox(
+      height:
+          topInset +
+          (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+              ? AppCoverLayout.phone
+              : AppCoverLayout.wide),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AppScene(scene),
+          Positioned(
+            top: topInset + AppProfileLayout.buttonInset,
+            left: AppProfileLayout.buttonInset,
+            right: AppProfileLayout.buttonInset,
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                AppIconButton.dz(
+                  onCover: true,
+                  icon: DzIcons.back,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: onBack,
+                ),
+                const Spacer(),
+                ...actions,
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -64,7 +64,7 @@ class ListDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final phone = constraints.maxWidth < AppBreakpoints.mobile;
+      final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
       final list = state.header;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

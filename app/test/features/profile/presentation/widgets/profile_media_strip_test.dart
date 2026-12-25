@@ -247,7 +247,9 @@ void main() {
           ),
           findsOneWidget,
         );
-        // Tab from nothing lands on the first tile.
+        // The heading's action takes the first Tab, the first tile the next.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pumpAndSettle();
         final element = tester.element(ink);

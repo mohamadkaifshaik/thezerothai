@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -21,8 +22,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart';
@@ -241,10 +240,10 @@ void main() {
       expect(repo.calls, 1);
     });
 
-    testWidgets('the title is a parameter ("You might like")', (tester) async {
-      await open(tester, title: 'You might like');
+    testWidgets('the title is a parameter ("People to follow")', (tester) async {
+      await open(tester, title: 'People to follow');
 
-      expect(find.text('You might like'), findsOneWidget);
+      expect(find.text('People to follow'), findsOneWidget);
       expect(find.text('Who to follow'), findsNothing);
     });
 
@@ -429,55 +428,6 @@ void main() {
       expect(repo.hidden, isEmpty);
     });
 
-    testWidgets('the x hides a row for the session and sends nothing', (
-      tester,
-    ) async {
-      await open(tester);
-
-      await tester.tap(find.byTooltip('Dismiss @user2'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('User 2'), findsNothing);
-      expect(find.byType(UserListRow), findsNWidgets(3));
-      expect(find.text('User 4'), findsOneWidget);
-      expect(followed, isEmpty);
-      verifyNever(
-        () => graphRepo.follow(
-          userId: any(named: 'userId'),
-          idempotencyKey: any(named: 'idempotencyKey'),
-        ),
-      );
-    });
-
-    testWidgets('a dismissal outlives the card: opening it again keeps the '
-        'row hidden without another call', (tester) async {
-      await open(tester);
-      await tester.tap(find.byTooltip('Dismiss @user2'));
-      await tester.pumpAndSettle();
-
-      // The same session: the card is mounted again (Home reopened).
-      await open(tester);
-
-      expect(find.text('User 2'), findsNothing);
-      expect(find.byType(UserListRow), findsNWidgets(3));
-    });
-
-    testWidgets('dismissing everything removes the card and never asks '
-        'again', (tester) async {
-      repo.rows = five().take(2).toList();
-      repo.refillRows = [suggestedUser(7)];
-      await open(tester);
-
-      await tester.tap(find.byTooltip('Dismiss @user1'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Dismiss @user2'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Who to follow'), findsNothing);
-      expect(repo.calls, 1);
-      expect(repo.followedIds, isEmpty);
-    });
-
     testWidgets('the flag turning off removes the card', (tester) async {
       final states = StreamController<OnboardingState>.broadcast();
       addTearDown(states.close);
@@ -498,9 +448,7 @@ void main() {
   });
 
   group('accessibility', () {
-    testWidgets('title is a header; x and Follow are 48dp targets', (
-      tester,
-    ) async {
+    testWidgets('title is a header; Follow is a 48dp target', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
 
@@ -508,25 +456,18 @@ void main() {
         tester.getSemantics(find.text('Who to follow')),
         isSemantics(label: 'Who to follow', isHeader: true),
       );
-      for (final tooltip in ['Dismiss @user1', 'Dismiss @user3']) {
-        expectMinTarget(tester, find.byTooltip(tooltip));
-      }
       for (final button in followButtons().evaluate()) {
         expect(
           tester.getSize(find.byWidget(button.widget)).height,
           greaterThanOrEqualTo(48),
         );
       }
-      expect(
-        tester
-            .getSemantics(find.byTooltip('Dismiss @user1'))
-            .getSemanticsData()
-            .tooltip,
-        'Dismiss @user1',
-      );
-      expect(
-        tester.getSize(find.widgetWithText(AppPillButton, 'Show more')).height,
-        greaterThanOrEqualTo(48),
+      expectMinTarget(
+        tester,
+        find.ancestor(
+          of: find.text('Show more'),
+          matching: find.byType(AppTapArea),
+        ),
       );
       handle.dispose();
     });
@@ -548,7 +489,7 @@ void main() {
             : env.size.width,
         // The shell gives the column card only a bottom margin (`MainShell`).
         margin: env.size.width >= AppBreakpoints.desktop
-            ? const EdgeInsets.only(bottom: AppSpacing.md)
+            ? const EdgeInsets.only(bottom: AppSize.sideGap)
             : null,
       );
 
@@ -568,7 +509,7 @@ void main() {
 
     // The 2.0 stops of the matrix, and the targets the ui-catalog
     // demands (Follow, the x, Show more) at every cell.
-    forEachThemeAndWidth('Follow, x and Show more are 48dp targets', (
+    forEachThemeAndWidth('Follow and Show more are 48dp targets', (
       tester,
       env,
     ) async {
@@ -582,7 +523,7 @@ void main() {
             : env.size.width,
         // The shell gives the column card only a bottom margin (`MainShell`).
         margin: env.size.width >= AppBreakpoints.desktop
-            ? const EdgeInsets.only(bottom: AppSpacing.md)
+            ? const EdgeInsets.only(bottom: AppSize.sideGap)
             : null,
       );
 
@@ -590,23 +531,15 @@ void main() {
       for (final button in followButtons().evaluate()) {
         expectMinTarget(tester, find.byWidget(button.widget), reason: 'Follow');
       }
-      for (var i = 1; i <= 3; i++) {
-        expectMinTarget(
-          tester,
-          find.byTooltip('Dismiss @user$i'),
-          reason: 'Dismiss @user$i',
-        );
-      }
       expectMinTarget(
         tester,
-        find.widgetWithText(AppPillButton, 'Show more'),
+        find.ancestor(
+          of: find.text('Show more'),
+          matching: find.byType(AppTapArea),
+        ),
         reason: 'Show more',
       );
-      expectInsideHorizontally(
-        tester,
-        find.widgetWithText(AppPillButton, 'Show more'),
-        env.size.width,
-      );
+      expectInsideHorizontally(tester, find.text('Show more'), env.size.width);
     }, textScales: kMatrixTextScalesLarge);
 
     for (final brightness in Brightness.values) {
@@ -626,13 +559,10 @@ void main() {
   });
 
   group('rows in the card', () {
-    testWidgets('the last row has no divider when nothing follows it', (
-      tester,
-    ) async {
-      repo.rows = five().take(2).toList();
+    testWidgets('no lines between people, as in every box', (tester) async {
       await open(tester);
 
-      expect(find.byType(Divider), findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
     });
   });
 }

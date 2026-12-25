@@ -80,7 +80,12 @@ class PlanWhenField extends StatelessWidget {
       label: '$label, $value',
       onTap: onTap,
       excludeSemantics: true,
-      child: AppFieldButton(label: label, value: value, icon: icon, onTap: onTap),
+      child: AppFieldButton(
+        label: label,
+        value: value,
+        icon: icon,
+        onTap: onTap,
+      ),
     ),
   );
 }
@@ -295,26 +300,18 @@ class PlanCancelCard extends StatelessWidget {
   Widget build(BuildContext context) => ContextPaneCard(
     title: "Can't make it?",
     margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.sm,
-        children: [
-          Text(kPlanCancelNote, style: Theme.of(context).textTheme.bodyMedium),
-          AppPillButton(
-            label: 'Cancel plan',
-            variant: AppButtonVariant.danger,
-            compact: true,
-            onPressed: onCancel,
-          ),
-        ],
-      ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        Text(kPlanCancelNote, style: Theme.of(context).textTheme.bodyMedium),
+        AppPillButton(
+          label: 'Cancel plan',
+          variant: AppButtonVariant.danger,
+          compact: true,
+          onPressed: onCancel,
+        ),
+      ],
     ),
   );
 }

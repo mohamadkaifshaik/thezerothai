@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
-import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/context_pane.dart';
 import '../../../domain/search_feature_flags.dart';
 import '../../bloc/trends_cubit.dart';
@@ -15,10 +14,6 @@ import 'trend_row.dart';
 import 'trends_loader.dart';
 import 'trends_status_views.dart';
 
-/// How many trends the card shows beside a desktop page, and beside a tablet's.
-const kWhatsHappeningRows = 5;
-const kWhatsHappeningTabletRows = 3;
-
 /// The side column's "Talked about today" card: the top [rows] trends and
 /// "See all" to the whole list. Reads the
 /// shared [TrendsCubit], so it never adds a call of its own.
@@ -27,7 +22,7 @@ const kWhatsHappeningTabletRows = 3;
 /// loading, empty or unavailable. A failure with nothing to show says so once,
 /// with Retry. Needs [TrendsCubit] in scope (only once the flag check passes).
 class WhatsHappeningCard extends StatelessWidget {
-  const WhatsHappeningCard({super.key, this.rows = kWhatsHappeningRows});
+  const WhatsHappeningCard({super.key, required this.rows});
 
   final int rows;
 
@@ -63,22 +58,25 @@ class WhatsHappeningCard extends StatelessWidget {
                   TrendRow(
                     key: ValueKey(trend.tag),
                     trend: trend,
+                    beside: true,
                     onTap: () =>
                         context.push(searchResultsLocation('#${trend.tag}')),
                   ),
-                const SizedBox(height: AppSpacing.sm),
               ],
             ),
+            rows: TrendRow.besideGap,
           );
         },
       ),
     );
   }
 
-  Widget _frame(BuildContext context, Widget body) => ContextPaneCard(
-    title: kTrendsTitle,
-    actionLabel: 'See all',
-    onAction: () => context.push(AppRouter.exploreTrendingPath),
-    child: body,
-  );
+  Widget _frame(BuildContext context, Widget body, {double? rows}) =>
+      ContextPaneCard(
+        title: kTrendsTitle,
+        rows: rows,
+        actionLabel: 'See all',
+        onAction: () => context.push(AppRouter.exploreTrendingPath),
+        child: body,
+      );
 }

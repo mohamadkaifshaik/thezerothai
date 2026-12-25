@@ -45,7 +45,7 @@ Future<void> reportHomeTabsChange(
 class HomeTabsCard extends StatefulWidget {
   const HomeTabsCard({
     super.key,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
+    this.margin = const EdgeInsets.only(bottom: AppSize.sideGap),
   });
 
   final EdgeInsetsGeometry margin;

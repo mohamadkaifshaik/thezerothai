@@ -58,8 +58,8 @@ void main() {
           'Inter',
           17,
           FontWeight.w700,
-          0,
-          22,
+          -0.17,
+          24,
         ),
         'cardTitle (ZLists)': (
           AppTextStyles.dzCardTitle,
@@ -104,7 +104,7 @@ void main() {
           0,
           27,
         ),
-        'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 19),
+        'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 18),
         'count': (AppTextStyles.dzCount, 'Inter', 13, FontWeight.w600, 0, 18),
         'chip': (AppTextStyles.dzChip, 'Inter', 14, FontWeight.w600, 0, 20),
       };

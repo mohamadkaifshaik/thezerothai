@@ -248,7 +248,10 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.descendant(of: side, matching: find.text('You might like')),
+            find.descendant(
+              of: side,
+              matching: find.text('People to follow'),
+            ),
             findsOneWidget,
           );
         } else {
