@@ -76,13 +76,14 @@ void main() {
       apiClient: ApiClient.withTransport(transport),
     );
 
-    await repo.continueSession(DateTime.utc(2026, 12, 1, 9));
+    final was = DateTime.now().subtract(const Duration(days: 20));
+    await repo.continueSession(was);
 
     expect(transport.calledProcedures.single, endsWith('/GetMe'));
     expect(
       transport.calledOptions.single?.headers?[AccountRepository
           .sessionWasHeader],
-      '1796115600',
+      '${was.millisecondsSinceEpoch ~/ 1000}',
     );
   });
 
@@ -91,10 +92,7 @@ void main() {
       (procedure, input) async =>
           throw connect.ConnectException(connect.Code.unavailable, 'down'),
     );
-    await expectLater(
-      repo.continueSession(DateTime.utc(2026, 12, 1, 9)),
-      completes,
-    );
+    await expectLater(repo.continueSession(DateTime.now()), completes);
   });
 
   test('REAUTH_REQUIRED surfaces as ReauthRequiredException', () async {

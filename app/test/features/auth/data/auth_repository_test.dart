@@ -997,7 +997,7 @@ void main() {
     );
 
     group('onReauthenticated', () {
-      final before = DateTime.utc(2026, 12, 1, 9);
+      final before = DateTime.now().subtract(const Duration(days: 20));
 
       Future<List<DateTime?>> confirm() async {
         final told = <DateTime?>[];
