@@ -36,6 +36,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../support/helpers/geometry.dart';
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/fakes/fake_explore_feed_repository.dart';
 import '../../../support/fakes/fake_search_repository.dart';
@@ -529,9 +530,7 @@ void main() {
         const ValueKey('explore-see-all-talked about today'),
       );
       expect(seeAll, findsOneWidget);
-      final target = tester.getSize(seeAll);
-      expect(target.height, greaterThanOrEqualTo(48));
-      expect(target.width, greaterThanOrEqualTo(48));
+      expectMinTarget(tester, seeAll);
       final node = tester.getSemantics(
         find.bySemanticsLabel('See all talked about today'),
       );

@@ -33,7 +33,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final bool row;
 
-  /// A muted line under it.
+  /// What limits the answers, over them in the sheet.
   final String? note;
 
   Future<void> _choose(BuildContext context) async {
@@ -43,6 +43,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
       values: values,
       selected: selected,
       text: text,
+      note: note,
     );
     if (picked != null && picked != selected) onSelected(picked);
   }
@@ -59,7 +60,7 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
             color: muted,
           )
         : null;
-    final field = Semantics(
+    return Semantics(
       button: values.length > 1,
       enabled: values.length > 1 ? enabled : null,
       label: '$label, ${text(selected)}',
@@ -119,27 +120,6 @@ class AppChoiceField<T extends Object> extends StatelessWidget {
               trailing: chevron,
             ),
     );
-    if (note == null) return field;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        field,
-        Padding(
-          padding: row
-              ? const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.md + AppIconSize.md + AppSpacing.smd,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.smd,
-                )
-              : const EdgeInsets.only(top: AppSpacing.xs),
-          child: Text(
-            note!,
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -151,6 +131,7 @@ Future<T?> chooseAnswer<T extends Object>(
   required List<T> values,
   required T selected,
   required String Function(T) text,
+  String? note,
 }) => showAppSheet<T>(
   context: context,
   material: const MaterialSheetOptions(
@@ -177,6 +158,16 @@ Future<T?> chooseAnswer<T extends Object>(
               child: Text(label, style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Text(note, style: AppTextStyles.dzMeta(Theme.of(context))),
+            ),
           for (final value in values)
             SheetOptionRow(
               icon: value == selected

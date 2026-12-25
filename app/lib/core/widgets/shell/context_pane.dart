@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../theme/app_theme.dart';
-import '../states/app_tap_area.dart';
 
 /// One box of the side column (and of the pages' own sections): a bold
 /// [title] (a heading) with what stands at its end, over [child]. The box
@@ -64,7 +64,12 @@ class ContextPaneCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (onAction case final onAction?) _action(context, onAction),
+                  if (onAction case final onAction?)
+                    AppTextAction(
+                      label: actionLabel!,
+                      semanticsLabel: actionSemanticsLabel,
+                      onPressed: onAction,
+                    ),
                 ],
               ),
             ),
@@ -84,31 +89,4 @@ class ContextPaneCard extends StatelessWidget {
   }
 
   static const double _headerHeight = 32;
-
-  Widget _action(BuildContext context, VoidCallback onAction) => AppTapArea(
-    child: Semantics(
-      button: true,
-      label: actionSemanticsLabel,
-      excludeSemantics: actionSemanticsLabel != null,
-      onTap: actionSemanticsLabel == null ? null : onAction,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onAction,
-          borderRadius: BorderRadius.circular(AppRadius.tag),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              actionLabel!,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: AppFontSize.label,
-                fontWeight: FontWeight.w700,
-                color: context.appColors.accentText,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

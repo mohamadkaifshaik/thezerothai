@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
@@ -123,6 +127,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
 
   @override
   void dispose() {
+    _side.dispose();
     _going.close();
     _requests?.close();
     super.dispose();
@@ -196,9 +201,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
               ),
       );
 
-  /// The narrowest page with the people going beside the requests.
-  static const double _besideMin = 760;
-  static const double _side = 340;
+  final _side = ShellSideColumnLease();
 
   @override
   Widget build(BuildContext context) {
@@ -277,38 +280,18 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         ),
       );
     }
+    final beside = shellSideColumnBeside(context);
+    _side.set(context, active: true, builder: (_) => _sideColumn(view));
     return LayoutBuilder(
-      builder: (context, box) {
-        final beside = box.maxWidth >= _besideMin;
-        final inset = beside
-            ? 0.0
-            : ShellGeometry.readableInset(context, box.maxWidth);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _main(
-                view,
-                beside: beside,
-                margin: EdgeInsets.symmetric(horizontal: AppSpacing.md + inset),
-              ),
-            ),
-            if (beside)
-              SizedBox(
-                width: _side + AppSpacing.md,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    0,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ).add(shellBottomInsets(context)),
-                  child: _sideColumn(view),
-                ),
-              ),
-          ],
-        );
-      },
+      builder: (context, box) => _main(
+        view,
+        beside: beside,
+        margin: EdgeInsets.symmetric(
+          horizontal:
+              AppSpacing.md +
+              ShellGeometry.readableInset(context, box.maxWidth),
+        ),
+      ),
     );
   }
 
@@ -319,7 +302,6 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   }) {
     final requests = _requests;
     final showRequests = requests != null && (beside || _showRequests);
-    final heading = Theme.of(context).textTheme.titleMedium;
     return _PeopleList(
       cubit: showRequests ? requests : _going,
       margin: margin,
@@ -340,7 +322,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                 header: true,
                 child: Text(
                   requests == null ? 'Going' : 'Requests',
-                  style: heading?.copyWith(fontWeight: FontWeight.w800),
+                  style: AppTextStyles.dzHeadingS(Theme.of(context)),
                 ),
               ),
             )
@@ -355,7 +337,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         ],
       ),
       footer: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.md),
         child: Text(
           'People who aren’t going can’t see who is.',
           style: AppTextStyles.dzMeta(Theme.of(context)),
@@ -541,7 +523,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             Builder(
               builder: (context) => AppPillButton(
                 label: 'Share plan',
-                icon: Icons.ios_share,
+                dzIcon: DzIcons.share,
                 variant: AppButtonVariant.outline,
                 compact: true,
                 stretch: true,
@@ -589,7 +571,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
           child: AppPillButton(
             label: 'Decline',
             variant: AppButtonVariant.outline,
-            compact: true,
+            size: AppButtonSize.answer,
             stretch: true,
             onPressed: busy ? null : () => _decline(p, block: false),
           ),
@@ -599,7 +581,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
           child: AppPillButton(
             label: 'Accept',
             variant: AppButtonVariant.navy,
-            compact: true,
+            size: AppButtonSize.answer,
             stretch: true,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
@@ -616,9 +598,8 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// Decline itself is the pill under the row, so it is not repeated here.
   Widget? _requestMenu(pb.Participant p, BeaconPeopleCubit requests) {
     if (context.read<GraphRepository?>() == null) return null;
-    return PopupMenuButton<String>(
+    return AppMoreButton(
       tooltip: 'Request options',
-      icon: const Icon(Icons.more_horiz),
       enabled: requests.state.busyUserId == null,
       onSelected: (_) => _decline(p, block: true),
       itemBuilder: (context) => const [
@@ -630,9 +611,8 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
     );
   }
 
-  Widget _goingControls(pb.Participant p) => PopupMenuButton<String>(
+  Widget _goingControls(pb.Participant p) => AppMoreButton(
     tooltip: 'Participant options',
-    icon: const Icon(Icons.more_horiz),
     enabled: _going.state.busyUserId == null,
     onSelected: (_) => _remove(p),
     itemBuilder: (context) => const [

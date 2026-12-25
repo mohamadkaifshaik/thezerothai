@@ -64,20 +64,6 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     }
   }
 
-  /// The plan's own page: [load], then the organiser's other plans. A join
-  /// from a card or a post needs only [load].
-  Future<void> open() async {
-    await load();
-    final organiser = state.view?.beacon.organiser.userId ?? '';
-    if (isClosed || organiser.isEmpty) return;
-    try {
-      final hosted = await _repository.listHosted(organiser);
-      if (!isClosed) emit(state.copyWith(hosted: hosted));
-    } on AppException {
-      // The page is whole without them.
-    }
-  }
-
   /// The first 3 people going, only for a viewer who may list participants
   /// (the organiser, or accepted); anyone else keeps the count alone with no
   /// read. A refusal (NOT_FOUND, FORBIDDEN, a paused service, anything else)

@@ -25,6 +25,9 @@ enum AppButtonVariant {
   /// Destructive: `#B42318` fill with a white label in both themes.
   danger,
 
+  /// Destructive with a red boundary and label (Cancel plan).
+  dangerOutline,
+
   /// Destructive without a fill: a red label (Remove, Block).
   dangerText,
 
@@ -39,6 +42,9 @@ enum AppButtonVariant {
 /// room at its sides. [_small] is what [AppPillButton.compact] draws.
 enum AppButtonSize {
   _small(36, AppFontSize.label, 17, 16),
+
+  /// The answers to a request.
+  answer(40, AppFontSize.label, 17, 18),
   regular(44, AppFontSize.body, AppIconSize.md, 20),
   large(52, AppFontSize.row, AppIconSize.md, 24);
 
@@ -292,6 +298,11 @@ class AppPillButton extends StatelessWidget {
         return _ButtonLook(
           label: enabled ? colors.accentText : colors.disabledPillLabel,
         );
+      case AppButtonVariant.dangerOutline:
+        final line = enabled
+            ? theme.colorScheme.error
+            : colors.disabledPillLabel;
+        return _ButtonLook(label: line, border: line);
       case AppButtonVariant.dangerText:
         return _ButtonLook(
           label: enabled ? theme.colorScheme.error : colors.disabledPillLabel,

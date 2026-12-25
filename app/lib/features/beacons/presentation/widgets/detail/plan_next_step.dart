@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
@@ -144,20 +145,22 @@ class PlanNoteField extends StatelessWidget {
   final bool enabled;
   final ValueChanged<String> onChanged;
 
+  int get _left => kBeaconNoteMaxLength - beaconTextLength(controller.text);
+
   @override
   Widget build(BuildContext context) => AppLabeledField(
     label: needed ? 'Note for $organiser' : 'Note for $organiser, optional',
     controller: controller,
     enabled: enabled,
     hint: 'Hi! I sketch on weekends too.',
-    helper: needed
-        ? '$kJoinNoteRequiredLine.'
-        : 'The organiser sees it with your request.',
+    gapAbove: 0,
+    helper: needed ? '$kJoinNoteRequiredLine.' : null,
     minLines: 2,
     maxLines: 4,
     textInputAction: TextInputAction.done,
     textCapitalization: TextCapitalization.sentences,
-    remaining: kBeaconNoteMaxLength - beaconTextLength(controller.text),
+    // The count comes when it starts to matter.
+    remaining: _left <= CharacterCounter.warnAt ? _left : null,
     error: beaconFieldError(
       beaconNoteIssue(controller.text),
       max: kBeaconNoteMaxLength,

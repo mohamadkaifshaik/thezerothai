@@ -116,6 +116,8 @@ abstract final class DzIcons {
     DzPathShape('M12 5v14M5 12h14'),
   ], cap: StrokeCap.round);
 
+  static const minus = DzIconData([DzPathShape('M5 12h14')]);
+
   static const check = DzIconData(
     [DzPathShape('M5 12l5 5 9-10')],
     strokeWidth: 2.2,

@@ -205,11 +205,9 @@ void main() {
 
   group('every route: no pane in band B, the page keeps the content', () {
     for (final location in [
-      '/plans/b1/edit',
       '/messages',
       '/plans',
       '/plans/b1',
-      '/plans/b1/people',
       '/creator-studio',
     ]) {
       testWidgets('$location: no pane, nothing fetched for one', (

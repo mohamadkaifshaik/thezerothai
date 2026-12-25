@@ -42,6 +42,9 @@ enum ShellSidePage {
   communities,
   community,
 
+  /// My plans, the people of a plan, and the plan forms.
+  plan,
+
   /// Any other page: plans to join and what people talk about.
   other;
 
@@ -64,6 +67,7 @@ enum ShellSidePage {
         ['lists', final id, 'members'] when id != 'discover' => list,
         ['communities'] => communities,
         ['communities', ...] => community,
+        ['plans', _, ...] => plan,
         _ => other,
       };
 
@@ -177,7 +181,9 @@ List<Widget> shellSideBoxes(
         const WhatsHappeningCard(rows: 3),
       ],
       // These pages lend the whole column once they are read.
-      ShellSidePage.list || ShellSidePage.community => const [],
+      ShellSidePage.list ||
+      ShellSidePage.community ||
+      ShellSidePage.plan => const [],
       ShellSidePage.other => [
         if (plans != null) UpcomingPlansCard(session: plans),
         const WhatsHappeningCard(rows: 4),

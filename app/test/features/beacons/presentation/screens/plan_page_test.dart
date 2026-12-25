@@ -1,10 +1,8 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/quick_join.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/cards/plan_line.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'package:dzeroth/features/location/presentation/widgets/area_picture.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
@@ -110,7 +108,7 @@ void main() {
     expect(
       find.descendant(
         of: step,
-        matching: find.text('Orla approves each request'),
+        matching: find.text('Orla approves each request.'),
       ),
       findsOneWidget,
     );
@@ -187,46 +185,14 @@ void main() {
     expect(rig.server.notes.last, 'from the run club');
   });
 
-  group('the organiser', () {
-    for (final (hosted, line) in [
-      (0, 'Organiser'),
-      (1, 'Organiser, hosted 1 plan'),
-      (14, 'Organiser, hosted 14 plans'),
-    ]) {
-      testWidgets('hosted $hosted: "$line"', (tester) async {
-        rig.server.hosted = HostedPlans(views: const [], hosted: hosted);
-        visitor();
-        await open(tester, _phone);
-        expect(find.text(line), findsOneWidget);
-        expect(rig.server.hostedAsked, ['org']);
-      });
-    }
-
-    testWidgets('a refused number leaves the page whole', (tester) async {
-      rig.server.hosted = null;
-      visitor();
-      await open(tester, _phone);
-      expect(find.text('Organiser'), findsOneWidget);
-    });
-
-    testWidgets('their other plans are beside the page, never this one', (
-      tester,
-    ) async {
-      rig.server.hosted = HostedPlans(
-        views: rig.server.public.take(2).toList(),
-        hosted: 3,
-      );
-      visitor();
-      await open(tester, _desktop, height: 1200);
-      expect(find.text('More plans by Orla'), findsOneWidget);
-      expect(find.byType(PlanLine), findsOneWidget);
-      await tester.tap(find.byType(PlanLine));
-      await tester.pumpAndSettle();
-      expect(
-        rig.uri.path,
-        AppRouter.planPath(rig.server.public[1].beacon.beaconId),
-      );
-    });
+  testWidgets('the organiser is named, and nothing else is read of them', (
+    tester,
+  ) async {
+    visitor();
+    await open(tester, _desktop, height: 1200);
+    expect(find.text('Organiser'), findsOneWidget);
+    expect(find.textContaining('More plans by'), findsNothing);
+    expect(rig.server.hostedAsked, isEmpty);
   });
 
   group('Save', () {
@@ -274,7 +240,7 @@ void main() {
   });
 
   group('the calendar', () {
-    final button = find.text('Add to calendar');
+    final button = find.byUiTooltip('Add to calendar');
 
     testWidgets('hands the device one event', (tester) async {
       final sent = <(String, String)>[];
@@ -391,7 +357,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Add to calendar'), findsNothing);
+    expect(find.byUiTooltip('Add to calendar'), findsNothing);
     // Leaving moves to the menu.
     await tester.tap(find.byTooltip('Plan options'));
     await tester.pumpAndSettle();

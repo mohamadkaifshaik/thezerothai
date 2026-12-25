@@ -24,6 +24,7 @@ class AppIconButton extends StatelessWidget {
     this.color,
     this.busy = false,
   }) : dzIcon = null,
+       outlined = false,
        glyphSize = overMedia ? AppIconSize.lg : iconSize;
 
   const AppIconButton.dz({
@@ -32,6 +33,7 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.onCover = false,
+    this.outlined = false,
     this.color,
     this.glyphSize = iconSize,
   }) : dzIcon = icon,
@@ -44,6 +46,9 @@ class AppIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final bool onCover;
+
+  /// With a line around it: a button that stands alone (fewer, more).
+  final bool outlined;
   final bool overMedia;
   final double glyphSize;
 
@@ -56,6 +61,11 @@ class AppIconButton extends StatelessWidget {
 
   static const double size = 44;
   static const double iconSize = 22;
+
+  Color _outline(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? AppPalette.uiBorderOnDark
+      : AppPalette.uiBorderOnLight;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +85,7 @@ class AppIconButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: const CircleBorder(),
+          side: outlined ? BorderSide(color: _outline(context)) : null,
           backgroundColor: onCover
               ? Theme.of(context).colorScheme.surface
               : null,

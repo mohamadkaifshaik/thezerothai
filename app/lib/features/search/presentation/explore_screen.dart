@@ -363,7 +363,6 @@ class _ExploreScreenState extends State<ExploreScreen>
                     cubit: feed,
                     autoplaySeed: _autoplaySeed,
                     onOpenEntry: (i) => openEntry(feed, i),
-                    onSeeAll: () => openTab(ExploreTab.photos),
                   ),
                 if (peopleOn && !beside) const ExplorePeopleSection(),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),

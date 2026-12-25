@@ -23,6 +23,7 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_seats.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/plan_form.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
@@ -332,7 +333,7 @@ void main() {
     }
 
     testWidgets('a visitor: Ask to join in the footer; the '
-        'People card only counts, with who may see the list', (tester) async {
+        'People card only counts', (tester) async {
       final rig = PlansTabletRig();
       rig.server.public.first.viewer = pb.ViewerState(canRequest: true);
       await rig.pump(
@@ -342,7 +343,6 @@ void main() {
         height: 1400,
       );
       expect(find.widgetWithText(AppPillButton, 'Ask to join'), findsOne);
-      expect(find.text(kPeopleListNote), findsOneWidget);
       // Not a way into the list: no chevron, no button.
       expect(
         find.descendant(
@@ -399,8 +399,7 @@ void main() {
         height: 1100,
         realForms: true,
       );
-      // No side column on the tablet layout: the preview is the header's
-      // Preview dialog.
+      await openPlanOptions(tester);
       await tester.tap(find.widgetWithText(AppPillButton, kPlanPreviewTitle));
       await tester.pumpAndSettle();
       expect(

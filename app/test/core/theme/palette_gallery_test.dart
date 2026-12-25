@@ -31,7 +31,7 @@ class _Gallery extends StatelessWidget {
           selectedIndex: 1,
           onChanged: (_) {},
         ),
-        const AppSectionHeader(title: 'Section', subtitle: 'Muted subtitle'),
+        const AppSectionHeader(title: 'Section'),
         const AppSurface(child: Text('A raised surface')),
         const AppNoticeBanner(message: 'You are offline'),
         const Wrap(
@@ -53,7 +53,6 @@ class _Gallery extends StatelessWidget {
         const AppEmptyView(
           icon: Icons.inbox_outlined,
           title: 'Nothing here yet',
-          subtitle: 'Posts show up here.',
         ),
         Align(
           alignment: Alignment.centerLeft,

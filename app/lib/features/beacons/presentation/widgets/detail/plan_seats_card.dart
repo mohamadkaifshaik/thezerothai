@@ -8,6 +8,10 @@ import '../../../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../../domain/beacon_labels.dart';
 import '../cards/plan_card_frame.dart';
 
+/// How a plan's page speaks of its organiser after naming them once.
+String planOrganiserFirstName(pb.Beacon beacon) =>
+    planOrganiserName(beacon).split(' ').first;
+
 /// The organiser as the page names them.
 String planOrganiserName(pb.Beacon beacon) =>
     beacon.organiser.displayName.isEmpty
@@ -58,6 +62,7 @@ class PlanSeatsCard extends StatelessWidget {
       excludeSemantics: true,
       child: PlanCardFrame(
         onTap: onTap,
+        radius: AppRadius.box,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(

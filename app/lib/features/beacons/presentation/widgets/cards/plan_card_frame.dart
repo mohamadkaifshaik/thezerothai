@@ -6,29 +6,35 @@ import '../../../../../core/widgets/states/app_tap_area.dart';
 /// The box of a plan card on a phone: a surface, one border, one corner, the
 /// whole of it tappable. The caller names the action for a screen reader.
 class PlanCardFrame extends StatelessWidget {
-  const PlanCardFrame({super.key, required this.onTap, required this.child});
+  const PlanCardFrame({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.radius = AppRadius.card,
+  });
 
   final VoidCallback? onTap;
   final Widget child;
+  final double radius;
 
   static const EdgeInsets padding = EdgeInsets.all(15);
-  static final BorderRadius _radius = BorderRadius.circular(AppRadius.card);
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(this.radius);
     return Material(
       color: Theme.of(context).brightness == Brightness.light
           ? AppPalette.white
           : colors.surfaceContainer,
       shape: RoundedRectangleBorder(
-        borderRadius: _radius,
+        borderRadius: radius,
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: InkWell(
         onTap: onTap,
         excludeFromSemantics: true,
-        borderRadius: _radius,
+        borderRadius: radius,
         child: AppTapAreaHost(child: child),
       ),
     );
