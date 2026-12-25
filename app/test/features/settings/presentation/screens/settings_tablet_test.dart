@@ -15,7 +15,6 @@ import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
-import 'package:dzeroth/features/settings/presentation/widgets/unsent_posts_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
@@ -28,6 +27,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
+import '../../../../support/helpers/form_column.dart';
 import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
@@ -50,7 +50,6 @@ const _categoryRows = <SettingsCategory, List<String>>{
     'Edit profile',
     'Change handle',
     'Email',
-    'Scheduled posts',
     'Download my data',
     'Delete account',
   ],
@@ -194,10 +193,7 @@ void main() {
             expect(_titles(tester, findCategoriesPane()), _categoryList);
             expect(_titles(tester, _page()), isEmpty);
             expect(inSettingsPage(find.text('Select a setting')), findsOne);
-            expect(
-              inSettingsPage(find.byIcon(Icons.settings_outlined)),
-              findsOne,
-            );
+            expect(inSettingsPage(findDz(DzIcons.gear)), findsOne);
             expect(_selectedInPane(tester), isNull);
           }
         });
@@ -233,9 +229,7 @@ void main() {
         expect(page.width, detail);
         expect(AppSize.railCompact + list + 1 + detail, width);
         // The reading column of the detail: at most 640, centred.
-        final column = tester.getRect(
-          find.descendant(of: _page(), matching: find.byType(ListView)),
-        );
+        final column = tester.getRect(findFormColumn());
         expect(column.width, detail.clamp(0, 640));
         expect(column.center.dx, closeTo(page.center.dx, 0.5));
       });
@@ -306,14 +300,15 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 744);
 
-      await _tapText(tester, find.text('Your account'));
+      await tester.enterText(find.byType(TextField), 'scheduled');
+      await tester.pumpAndSettle();
       await _tapText(tester, find.text('Scheduled posts'));
       expect(rig.uri.path, AppRouter.scheduledPostsPath);
       expect(find.text('Scheduled stub'), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing, reason: 'no rail');
 
       await _systemBack(tester);
-      expect(rig.uri.toString(), '/settings?c=account');
+      expect(rig.uri.toString(), AppRouter.settingsPath);
     });
   });
 
@@ -385,14 +380,19 @@ void main() {
       expect(_titles(tester, _page()), ['Appearance']);
     });
 
-    testWidgets('Scheduled posts stays root; the selection does not change', (
+    testWidgets('Scheduled posts stays root; the page does not change', (
       tester,
     ) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: '/settings?c=account');
       expect(_selectedInPane(tester), 'Your account');
 
-      await _tapText(tester, inSettingsPage(find.text('Scheduled posts')));
+      await tester.enterText(
+        inCategoriesPane(find.byType(TextField)),
+        'scheduled',
+      );
+      await tester.pumpAndSettle();
+      await _tapText(tester, inCategoriesPane(find.text('Scheduled posts')));
       expect(rig.uri.path, AppRouter.scheduledPostsPath);
       expect(find.text('Scheduled stub'), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing, reason: 'full screen');
@@ -400,7 +400,6 @@ void main() {
 
       await _systemBack(tester);
       expect(rig.uri.toString(), '/settings?c=account');
-      expect(_selectedInPane(tester), 'Your account');
       expect(_titles(tester, _page()), _categoryRows[SettingsCategory.account]);
     });
   });
@@ -643,7 +642,7 @@ void main() {
     });
   });
 
-  group('Unsent posts (Your account, section 4.3)', () {
+  group('Unsent posts', () {
     FakeDraftsRepository oneUnsent() => FakeDraftsRepository(
       drafts: [
         ComposerDraft(
@@ -656,55 +655,23 @@ void main() {
       ],
     );
 
-    for (final width in [700.0, 1024.0]) {
-      testWidgets('${width.toInt()}: with the scheduled posts; it asks '
-          'first', (tester) async {
-        final rig = SettingsTabletRig();
-        await rig.pump(
-          tester,
-          width: width,
-          location: '/settings?c=account',
-          drafts: oneUnsent(),
-        );
+    testWidgets('they and the scheduled posts are no rows of Your account', (
+      tester,
+    ) async {
+      await SettingsTabletRig().pump(
+        tester,
+        location: '/settings?c=account',
+        drafts: oneUnsent(),
+      );
 
-        expect(_titles(tester, _page()), [
-          'Edit profile',
-          'Change handle',
-          'Email',
-          'Scheduled posts',
-          kUnsentPostsRowTitle,
-          'Download my data',
-          'Delete account',
-        ]);
-        await _tapText(tester, inSettingsPage(find.text(kUnsentPostsRowTitle)));
-        expect(find.byType(Dialog), findsOneWidget);
-      });
-    }
-
-    for (final width in [700.0, 1024.0]) {
-      testWidgets('${width.toInt()}: the only account row still shows the '
-          'category in the list and opens its page', (tester) async {
-        final rig = SettingsTabletRig();
-        await rig.pump(
-          tester,
-          width: width,
-          location: '/settings?c=account',
-          flags: kSettingsTabletFlags.where((f) => f.startsWith('ui_')).toSet(),
-          email: null,
-          drafts: oneUnsent(),
-        );
-
-        expect(_titles(tester, _page()), [kUnsentPostsRowTitle]);
-        if (width >= 840) {
-          expect(_titles(tester, findCategoriesPane()), [
-            'Your account',
-            'Display and data',
-            'About and support',
-          ]);
-          expect(_selectedInPane(tester), 'Your account');
-        }
-      });
-    }
+      expect(_titles(tester, _page()), [
+        'Edit profile',
+        'Change handle',
+        'Email',
+        'Download my data',
+        'Delete account',
+      ]);
+    });
 
     testWidgets('Sign out from the band B list pane asks about the unsent '
         'posts first', (tester) async {

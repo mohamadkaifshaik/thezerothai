@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
@@ -82,9 +84,9 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     final colors = context.appColors;
     return EntryGate(
       tint: colors.warningTint,
-      icon: Icon(Icons.warning_amber_rounded, size: 32, color: colors.warning),
+      icon: DzIcon(DzIcons.warning, size: 32, color: colors.warning),
       title: 'This account is restricted',
-      message: "You can't use Dzeroth with this account right now.",
+      message: "You can't use DZEROTH with this account right now.",
       actions: [
         AppPillButton(
           key: const ValueKey('restricted-account-status'),
@@ -142,7 +144,7 @@ class _Decision extends StatelessWidget {
                 if (end != null) 'Active until ${formatScheduledTime(end)}',
                 if (end == null) 'Active until it is lifted',
               ].join(' '),
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),

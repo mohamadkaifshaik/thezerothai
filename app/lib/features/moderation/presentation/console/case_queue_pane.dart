@@ -199,7 +199,7 @@ class CaseTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: selected ? colors.selectedRow : Colors.transparent,
+        color: selected ? colors.tealTint : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Container(

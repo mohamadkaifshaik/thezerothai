@@ -11,11 +11,13 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/settings/presentation/sign_in_methods_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:dzeroth/shared/format/calendar_day.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 
@@ -59,6 +61,7 @@ void main() {
     authRepo = _MockAuthRepository();
     accounts = _MockAccountRepository();
     onboardingBloc = _MockOnboardingBloc();
+    when(accounts.listSessions).thenAnswer((_) async => const []);
     when(() => onboardingBloc.add(any())).thenReturn(null);
     when(() => authRepo.reauthUsesPassword).thenReturn(false);
     when(() => authRepo.linkedSignInProviders).thenReturn(const ['password']);
@@ -145,8 +148,8 @@ void main() {
       expect(find.text('relay@privaterelay.appleid.com'), findsOneWidget);
 
       expect(find.text('Confirmed'), findsNWidgets(2));
-      expect(find.text('This device'), findsOneWidget);
-      expect(find.text('With Email and password'), findsOneWidget);
+      expect(find.text('This tablet'), findsOneWidget);
+      expect(find.text('Active now'), findsOneWidget);
 
       // Confirm only on the 1 unconfirmed method.
       expect(find.widgetWithText(AppPillButton, 'Confirm'), findsOneWidget);
@@ -176,7 +179,7 @@ void main() {
 
     expect(find.text('Google'), findsOneWidget);
     expect(find.text('solo@gmail.com'), findsOneWidget);
-    expect(find.text('This device'), findsOneWidget);
+    expect(find.text('This tablet'), findsOneWidget);
     expect(find.byTooltip('Google options'), findsNothing);
     expect(find.widgetWithText(AppPillButton, 'Confirm'), findsNothing);
   });
@@ -212,9 +215,8 @@ void main() {
         ),
       ];
 
-      when(() => identityRepo.listSignInMethods()).thenAnswer(
-        (_) async => initial,
-      );
+      when(() => identityRepo.listSignInMethods())
+          .thenAnswer((_) async => initial);
 
       final seenKeys = <String>[];
       var attempts = 0;
@@ -280,9 +282,8 @@ void main() {
         ),
       ];
 
-      when(() => identityRepo.listSignInMethods()).thenAnswer(
-        (_) async => initial,
-      );
+      when(() => identityRepo.listSignInMethods())
+          .thenAnswer((_) async => initial);
       when(
         () => identityRepo.removeSignInMethod(
           idempotencyKey: any(named: 'idempotencyKey'),
@@ -316,7 +317,9 @@ void main() {
       expect(find.text('Apple'), findsNothing);
       expect(find.text('thief@privaterelay.appleid.com'), findsNothing);
       expect(
-        find.text('Sign-in method removed. Your other devices were signed out.'),
+        find.text(
+          'Sign-in method removed. Your other devices were signed out.',
+        ),
         findsOneWidget,
       );
     },
@@ -411,9 +414,8 @@ void main() {
         promptPassword: any(named: 'promptPassword'),
       ),
     ).thenAnswer((_) async => const ReauthResult());
-    when(
-      () => authRepo.updatePassword(any()),
-    ).thenThrow(const AuthFailure.weakPassword());
+    when(() => authRepo.updatePassword(any()))
+        .thenThrow(const AuthFailure.weakPassword());
 
     await pumpScreen(tester);
     await tester.tap(find.widgetWithText(SettingsRow, 'Change password'));
@@ -435,36 +437,36 @@ void main() {
     );
   });
 
-  testWidgets(
-    'no change password on an unconfirmed or a non-password method',
-    (tester) async {
-      when(() => identityRepo.listSignInMethods()).thenAnswer(
-        (_) async => [
-          _method(
-            providerId: 'password',
-            email: 'owner@example.com',
-            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
-            current: false,
-            methodRef: 'password',
-          ),
-          _method(
-            providerId: 'google.com',
-            email: 'owner@gmail.com',
-            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
-            current: true,
-            methodRef: 'google.com:abcdef1234567890',
-          ),
-        ],
-      );
+  testWidgets('no change password on an unconfirmed or a non-password method', (
+    tester,
+  ) async {
+    when(() => identityRepo.listSignInMethods()).thenAnswer(
+      (_) async => [
+        _method(
+          providerId: 'password',
+          email: 'owner@example.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+          current: false,
+          methodRef: 'password',
+        ),
+        _method(
+          providerId: 'google.com',
+          email: 'owner@gmail.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'google.com:abcdef1234567890',
+        ),
+      ],
+    );
 
-      await pumpScreen(tester);
+    await pumpScreen(tester);
 
-      expect(find.text('Change password'), findsNothing);
-    },
-  );
+    expect(find.text('Change password'), findsNothing);
+  });
 
   group('Sign out everywhere else', () {
-    const reason = identity.EndSessionsReason.END_SESSIONS_REASON_USER_REQUESTED;
+    const reason =
+        identity.EndSessionsReason.END_SESSIONS_REASON_USER_REQUESTED;
 
     setUp(() {
       when(() => identityRepo.listSignInMethods()).thenAnswer(
@@ -481,6 +483,8 @@ void main() {
     });
 
     Future<void> ask(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Sign-in options'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(kSignOutElsewhereTitle));
       await tester.pumpAndSettle();
       expect(find.text(kSignOutElsewhereMessage), findsOneWidget);
@@ -488,7 +492,9 @@ void main() {
 
     testWidgets('not offered while device_sign_out is off', (tester) async {
       await pumpScreen(tester);
-      expect(find.text(kSignOutElsewhereTitle), findsNothing);
+      expect(find.byTooltip('Sign-in options'), findsNothing);
+      expect(find.text('This tablet'), findsOneWidget);
+      verifyNever(accounts.listSessions);
     });
 
     testWidgets('asks first; Cancel sends nothing', (tester) async {
@@ -537,14 +543,63 @@ void main() {
 
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text(kSignedOutElsewhere), findsNothing);
-      expect(
-        tester
-            .widget<SettingsRow>(
-              find.widgetWithText(SettingsRow, kSignOutElsewhereTitle),
-            )
-            .onTap,
-        isNotNull,
+      await ask(tester);
+    });
+
+    testWidgets('lists the devices; one is signed out on its own', (
+      tester,
+    ) async {
+      final now = DateTime.now().toUtc();
+      identity.AccountSession session(
+        String id,
+        identity.SessionPlatform platform, {
+        int daysAgo = 0,
+        bool current = false,
+      }) => identity.AccountSession(
+        id: id,
+        platform: platform,
+        current: current,
+        signedInAt: Timestamp.fromDateTime(now),
+        lastSeenAt: Timestamp.fromDateTime(
+          now.subtract(Duration(days: daysAgo)),
+        ),
       );
+      when(accounts.listSessions).thenAnswer(
+        (_) async => [
+          session(
+            '1',
+            identity.SessionPlatform.SESSION_PLATFORM_ANDROID,
+            current: true,
+          ),
+          session(
+            '2',
+            identity.SessionPlatform.SESSION_PLATFORM_WEB,
+            daysAgo: 1,
+          ),
+          session('3', identity.SessionPlatform.SESSION_PLATFORM_IOS),
+        ],
+      );
+      when(() => accounts.endSession('2')).thenAnswer((_) async {});
+
+      await pumpScreen(tester, deviceSignOut: true);
+      expect(find.text('This tablet'), findsOneWidget);
+      expect(find.text('Active now'), findsOneWidget);
+      expect(find.text('iPhone or iPad'), findsOneWidget);
+      expect(
+        find.text('Signed in ${formatDayNear(now, now)}, active yesterday'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(AppPillButton, 'Sign out').first);
+      await tester.pumpAndSettle();
+      expect(find.text(kSignOutSessionTitle), findsOneWidget);
+      await tester.tap(find.widgetWithText(AppPillButton, 'Sign out').last);
+      await tester.pumpAndSettle();
+
+      verify(() => accounts.endSession('2')).called(1);
+      expect(find.text('Web browser'), findsNothing);
+      expect(find.text('iPhone or iPad'), findsOneWidget);
+      expect(find.text(kSignedOutSession), findsOneWidget);
     });
   });
 }

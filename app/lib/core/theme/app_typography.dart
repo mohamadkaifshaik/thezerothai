@@ -274,6 +274,24 @@ abstract final class AppTextStyles {
   static TextStyle dzRowTitleS(ThemeData t) =>
       _dz(t, _b, 15, FontWeight.w700, line: 20);
 
+  /// The title of a page that says one thing (signing in, the first steps):
+  /// 28 on a phone, 30 beside the panel and in a card.
+  static TextStyle dzEntryTitle(BuildContext context) {
+    final style = Theme.of(context).textTheme.displaySmall!;
+    return MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+        ? style
+        : style.copyWith(fontSize: 30, height: 36 / 30, letterSpacing: -.9);
+  }
+
+  /// The sentence under it: Inter 16 on a 24 line, muted.
+  static TextStyle dzLead(ThemeData t) => _dz(
+    t,
+    _b,
+    16,
+    FontWeight.w400,
+    line: 24,
+  ).copyWith(color: t.colorScheme.onSurfaceVariant);
+
   /// Body text: Inter 15 on a 22 line.
   static TextStyle dzBody(ThemeData t) =>
       _dz(t, _b, 15, FontWeight.w400, line: 22);

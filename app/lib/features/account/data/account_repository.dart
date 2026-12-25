@@ -2,7 +2,8 @@ import '../../../core/network/api_client.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
 /// Talks to the account-lifecycle RPCs of `IdentityService`
-/// (DeleteAccount, RequestAccountExport, GetAccountExport, EndOtherSessions).
+/// (DeleteAccount, RequestAccountExport, GetAccountExport, EndOtherSessions,
+/// ListSessions, EndSession).
 ///
 /// Errors are converted to typed `AppException`s by [guardApiCall]
 /// (`ReauthRequiredException`, `QuotaExceededException`,
@@ -40,6 +41,24 @@ class AccountRepository {
     await guardApiCall(
       () => _apiClient.identity.endOtherSessions(
         identity.EndOtherSessionsRequest(reason: reason),
+      ),
+    );
+  }
+
+  /// Where the account is signed in, this session first.
+  Future<List<identity.AccountSession>> listSessions() async {
+    final response = await guardApiCall(
+      () => _apiClient.identity.listSessions(identity.ListSessionsRequest()),
+    );
+    return response.sessions;
+  }
+
+  /// Ends the other session [id]. Needs a recent sign-in, as
+  /// [endOtherSessions].
+  Future<void> endSession(String id) async {
+    await guardApiCall(
+      () => _apiClient.identity.endSession(
+        identity.EndSessionRequest(sessionId: id),
       ),
     );
   }

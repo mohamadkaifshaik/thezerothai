@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/media/domain/video_edit.dart';
 import '../../../../features/media/data/image/photo_gallery.dart';
@@ -735,7 +737,7 @@ class _PostVideoState extends State<PostVideo>
                 if (_failed)
                   Center(
                     child: AppIconDisc(
-                      icon: Icons.refresh,
+                      icon: DzIcons.undo,
                       size: 40,
                       fill: colors.primary,
                       ink: colors.onPrimary,

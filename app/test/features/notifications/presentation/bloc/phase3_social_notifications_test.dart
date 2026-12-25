@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/foreground_message_banner.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_store.dart';
@@ -81,7 +82,7 @@ void main() {
             title: 'Alice',
             subtitle: 'Replied to your post',
             route: '/post/p123',
-            icon: Icons.chat_bubble_outline_rounded,
+            icon: DzIcons.reply,
           ),
         );
         addTearDown(alert.dispose);

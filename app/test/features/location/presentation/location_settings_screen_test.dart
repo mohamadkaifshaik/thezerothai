@@ -63,10 +63,6 @@ void main() {
         expect(find.text(title), findsOneWidget);
         expect(find.text(body), findsOneWidget);
       }
-      expect(
-        find.text('Notice version $kLocationConsentCopyVersion'),
-        findsOne,
-      );
 
       AppPillButton continueButton() => tester.widget<AppPillButton>(
         find.widgetWithText(AppPillButton, kLocationContinue),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/app_form_column.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../buttons/app_pill_button.dart';
 import '../layout/app_page_bar.dart';
@@ -65,8 +66,6 @@ class AppFormPage extends StatelessWidget {
   /// stand under each other.
   final bool evenChoice;
 
-  static const double maxWidth = 640;
-
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -118,31 +117,27 @@ class AppFormPage extends StatelessWidget {
       body: Column(
         children: [
           Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.only(
-                    bottom: AppSpacing.lg + (pinned ? 0 : media.padding.bottom),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ...children,
-                      if (!pinned && actions.isNotEmpty)
-                        AppFormInset(
-                          top: AppSpacing.xs,
-                          child: phone
-                              ? column
-                              : Wrap(
-                                  spacing: 10,
-                                  runSpacing: AppSpacing.sm,
-                                  children: actions,
-                                ),
-                        ),
-                    ],
-                  ),
+            child: AppFormColumn(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: AppSpacing.lg + (pinned ? 0 : media.padding.bottom),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...children,
+                    if (!pinned && actions.isNotEmpty)
+                      AppFormInset(
+                        top: AppSpacing.xs,
+                        child: phone
+                            ? column
+                            : Wrap(
+                                spacing: 10,
+                                runSpacing: AppSpacing.sm,
+                                children: actions,
+                              ),
+                      ),
+                  ],
                 ),
               ),
             ),

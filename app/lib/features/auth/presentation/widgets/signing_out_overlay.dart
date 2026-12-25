@@ -88,7 +88,10 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                   color: colors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   child: SizedBox(
-                    width: 280,
+                    width:
+                        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                        ? 260
+                        : 300,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg,
@@ -101,13 +104,14 @@ class _SigningOutOverlayState extends State<SigningOutOverlay> {
                           const SizedBox(height: 18),
                           Text(
                             'Signing out',
-                            style: theme.textTheme.titleMedium,
+                            style: AppTextStyles.dzHeading(theme)
+                                .copyWith(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 12),
                           Text(
                             'Removing your account from this device',
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -129,7 +130,7 @@ class SettingsRow extends StatelessWidget {
     this.padding,
   });
 
-  final IconData? icon;
+  final DzIconData? icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
@@ -174,6 +175,9 @@ class SettingsRow extends StatelessWidget {
   static const double textInset = inset + _iconBox + _gap;
   static const double _verticalPadding = 11;
   static const double _minHeight = 58;
+
+  /// Of a row that only says something.
+  static const double _minPlainHeight = 52;
 
   /// The style of [title].
   static TextStyle? titleStyle(BuildContext context) => Theme.of(context)
@@ -250,7 +254,12 @@ class SettingsRow extends StatelessWidget {
       null => null,
     };
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _minHeight),
+      constraints: BoxConstraints(
+        minHeight:
+            onTap == null && value == null && toggled == null && chosen == null
+            ? _minPlainHeight
+            : _minHeight,
+      ),
       child: Padding(
         padding:
             padding ??
@@ -327,7 +336,7 @@ class SettingsRow extends StatelessWidget {
 class SettingsRowIcon extends StatelessWidget {
   const SettingsRowIcon(this.icon, {super.key, this.destructive = false});
 
-  final IconData icon;
+  final DzIconData icon;
   final bool destructive;
 
   @override
@@ -337,10 +346,12 @@ class SettingsRowIcon extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(end: SettingsRow._gap),
       child: SizedBox(
         width: SettingsRow._iconBox,
-        child: Icon(
-          icon,
-          size: 22,
-          color: destructive ? colors.error : colors.onSurfaceVariant,
+        child: Center(
+          child: DzIcon(
+            icon,
+            size: 22,
+            color: destructive ? colors.error : colors.onSurfaceVariant,
+          ),
         ),
       ),
     );

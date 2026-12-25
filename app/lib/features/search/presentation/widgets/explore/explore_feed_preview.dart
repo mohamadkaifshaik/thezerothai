@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../../core/icons/dz_icons.dart';
+import '../../../../../core/icons/dz_icon_data.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/session/user_ids.dart';
@@ -598,7 +600,7 @@ class _PreviewMediaState extends State<_PreviewMedia> {
                   Center(
                     child: _PreviewButton(
                       label: 'Play video',
-                      icon: Icons.play_arrow,
+                      icon: DzIcons.play,
                       size: 56,
                       onTap: _playTapped,
                     ),
@@ -609,7 +611,7 @@ class _PreviewMediaState extends State<_PreviewMedia> {
                     end: 0,
                     child: _PreviewButton(
                       label: _muted ? 'Unmute video' : 'Mute video',
-                      icon: _muted ? Icons.volume_off : Icons.volume_up,
+                      icon: _muted ? DzIcons.mute : DzIcons.sound,
                       size: 28,
                       onTap: _toggleMute,
                     ),
@@ -634,7 +636,7 @@ class _PreviewButton extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final DzIconData icon;
 
   /// The disc's diameter.
   final double size;

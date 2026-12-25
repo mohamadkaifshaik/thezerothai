@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/shell/app_drawer.dart'
     show
@@ -39,7 +40,7 @@ class FollowRequestsRow extends StatelessWidget {
     return KeyedSubtree(
       key: const ValueKey('notifications-follow-requests'),
       child: RequestsEntryRow(
-        icon: Icons.person_add_alt_outlined,
+        icon: DzIcons.personAdd,
         title: kFollowRequestsTitle,
         count: followRequestBadgeText(count),
         semanticsLabel:

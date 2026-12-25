@@ -1,3 +1,5 @@
+import '../../../../support/helpers/form_column.dart';
+
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
@@ -763,7 +765,7 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            final width = tester.getSize(find.byType(ListView)).width;
+            final width = tester.getSize(findFormColumn()).width;
             expect(width, math.min(size.width, 640));
             // Every row is at least the 48 dp target tall.
             for (final row in tester.widgetList(find.byType(SettingsRow))) {

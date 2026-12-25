@@ -475,9 +475,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               rows: [
                 SettingsRow(
                   key: GroupInfoScreen.muteKey,
-                  icon: group.callerMuted
-                      ? Icons.notifications_off_outlined
-                      : Icons.notifications_none_outlined,
+                  icon: group.callerMuted ? DzIcons.bellOff : DzIcons.bell,
                   title: kGroupMuteTitle,
                   // What a switch does is said once it is on.
                   subtitle: group.callerMuted
@@ -492,7 +490,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 if (group.callerIsAdmin)
                   SettingsRow(
                     key: GroupInfoScreen.adminsOnlyKey,
-                    icon: Icons.admin_panel_settings_outlined,
+                    icon: DzIcons.lock,
                     title: kGroupInfoAdminsOnlyTitle,
                     subtitle: group.infoAdminsOnly
                         ? kGroupInfoAdminsOnlySubtitle
@@ -509,7 +507,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             SettingsGroup(
               rows: [
                 SettingsRow(
-                  icon: Icons.logout,
+                  icon: DzIcons.out,
                   title: 'Leave group',
                   destructive: true,
                   showChevron: false,

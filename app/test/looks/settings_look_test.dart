@@ -38,6 +38,23 @@ import '../support/rigs/settings_tablet_rig.dart';
 
 class _Accounts extends Mock implements AccountRepository {}
 
+/// Signed in on two devices, both seen today.
+_Accounts _signedInTwice() {
+  final accounts = _Accounts();
+  when(accounts.listSessions).thenAnswer(
+    (_) async => [
+      identity.AccountSession(id: '1', current: true),
+      identity.AccountSession(
+        id: '2',
+        platform: identity.SessionPlatform.SESSION_PLATFORM_WEB,
+        signedInAt: Timestamp.fromDateTime(DateTime.utc(2024, 3, 3, 12)),
+        lastSeenAt: Timestamp.fromDateTime(DateTime.now().toUtc()),
+      ),
+    ],
+  );
+  return accounts;
+}
+
 class _Store implements DataUsageStore {
   @override
   Future<String?> read(String key) async => null;
@@ -257,7 +274,7 @@ void main() {
       brightness: look.brightness,
       textScale: look.textScale,
       flags: {...kSettingsTabletFlags, 'sign_in_methods', 'device_sign_out'},
-      accounts: _Accounts(),
+      accounts: _signedInTwice(),
     );
   }, looks: [...kScreenLooks, kPhoneLargeText]);
   pictureScreen(

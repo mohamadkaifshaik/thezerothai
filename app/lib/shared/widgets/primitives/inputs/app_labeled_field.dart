@@ -151,30 +151,23 @@ class AppLabeledField extends StatelessWidget {
                 fillColor: light ? AppPalette.white : colors.surfaceContainer,
                 hintText: hint,
                 hintStyle: inputStyle?.copyWith(color: muted),
-                prefixIcon: switch ((prefixIcon, prefixText)) {
-                  (final icon?, _) => Icon(
-                    icon,
-                    size: AppIconSize.md,
-                    color: muted,
-                  ),
-                  (_, final text?) => ExcludeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 16),
-                      child: Text(
-                        text,
-                        style: inputStyle?.copyWith(color: muted),
-                      ),
-                    ),
-                  ),
-                  _ => null,
+                prefixIcon: switch (prefixIcon) {
+                  final icon? => Icon(icon, size: AppIconSize.md, color: muted),
+                  null => null,
                 },
-                prefixIconConstraints: BoxConstraints(
-                  minWidth: prefixIcon == null ? 0 : 42,
-                ),
+                prefixIconConstraints: const BoxConstraints(minWidth: 42),
+                prefix: switch (prefixText) {
+                  final text? => ExcludeSemantics(
+                    child: Text(text, style: inputStyle),
+                  ),
+                  null => null,
+                },
+                // Shows the prefix of an empty field too.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 suffixIcon: suffixIcon,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: AppSpacing.fieldHorizontal,
-                  vertical: maxLines == 1 ? 14 : 12,
+                  vertical: (minLines ?? maxLines) == 1 ? 14 : 12,
                 ),
                 border: outline,
                 enabledBorder: outline,

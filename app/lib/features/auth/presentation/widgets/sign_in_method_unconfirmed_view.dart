@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'sign_in_provider_mark.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../settings/presentation/widgets/confirm_its_you.dart'
-    show signInProviderIcon, signInProviderLabel;
+    show signInProviderLabel;
 import '../../data/auth_repository.dart';
 import '../bloc/auth_bloc.dart';
 import '../request_sign_out.dart';
@@ -55,11 +58,7 @@ class _SignInMethodUnconfirmedViewState
     final email = context.select((AuthBloc bloc) => bloc.state.user?.email);
     final provider = _provider;
     return EntryGate(
-      icon: Icon(
-        Icons.key_outlined,
-        size: 32,
-        color: context.appColors.accentText,
-      ),
+      icon: DzIcon(DzIcons.key, size: 32, color: context.appColors.accentText),
       title: 'Sign in the way you did before',
       message: SignInMethodUnconfirmedException.userMessage,
       actions: [
@@ -80,18 +79,18 @@ class _SignInMethodUnconfirmedViewState
             child: Row(
               spacing: 14,
               children: [
-                Icon(signInProviderIcon(provider)),
+                SignInProviderMark(provider),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         signInProviderLabel(provider),
-                        style: theme.textTheme.titleSmall,
+                        style: AppTextStyles.dzRowTitle(theme),
                       ),
                       Text(
                         [?email, 'not confirmed'].join(', '),
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),

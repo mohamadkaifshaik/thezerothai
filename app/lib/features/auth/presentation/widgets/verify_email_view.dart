@@ -151,7 +151,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
           color: context.appColors.accentText,
         ),
         title: 'Check your email',
-        message: 'Open the verification link for',
+        message: 'Open the verification link we sent to',
         actions: [
           AppPillButton(
             label: "I've verified",
@@ -173,7 +173,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
             AppPillButton(
               label: 'Go back',
               variant: AppButtonVariant.text,
-              icon: Icons.arrow_back,
+              dzIcon: DzIcons.back,
               onPressed: onBack,
             ),
           Wrap(
@@ -192,11 +192,11 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
           // On its own line, so that a typo is easy to see.
           Text(
             state.user?.email ?? 'your email',
-            style: theme.textTheme.titleMedium,
+            style: AppTextStyles.dzHeading(theme)
+                .copyWith(height: 26 / 18, fontWeight: FontWeight.w700),
           ),
           Text(
-            'Then come back and choose "I\'ve verified". The email can take a '
-            'few minutes, so check your spam folder too.',
+            'It can take a few minutes, so check your spam folder too.',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           if (banner != null && banner.isNotEmpty)

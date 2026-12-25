@@ -1,13 +1,11 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// Opens [showAuthHelp].
@@ -15,8 +13,8 @@ class AuthHelpButton extends StatelessWidget {
   const AuthHelpButton({super.key});
 
   @override
-  Widget build(BuildContext context) => AppIconButton(
-    icon: Icons.help_outline,
+  Widget build(BuildContext context) => AppIconButton.dz(
+    icon: DzIcons.help,
     tooltip: 'Help',
     onPressed: () => showAuthHelp(context),
   );
@@ -55,50 +53,6 @@ void showAuthHelp(BuildContext context) => showAppDialog<void>(
     ],
   ),
 );
-
-/// Light, Dark or System, before there is a Settings screen to reach.
-class AuthAppearanceControl extends StatelessWidget {
-  const AuthAppearanceControl({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<ThemeModeCubit?>();
-    if (cubit == null) return const SizedBox.shrink();
-    return BlocBuilder<ThemeModeCubit, ThemeMode>(
-      builder: (context, mode) => PopupMenuButton<ThemeMode>(
-        tooltip: 'Appearance',
-        initialValue: mode,
-        onSelected: cubit.select,
-        icon: Icon(switch (mode) {
-          ThemeMode.light => Icons.light_mode_outlined,
-          ThemeMode.dark => Icons.dark_mode_outlined,
-          ThemeMode.system => Icons.brightness_auto_outlined,
-        }, size: AppIconSize.md),
-        itemBuilder: (_) => [
-          for (final choice in [
-            ThemeMode.light,
-            ThemeMode.dark,
-            ThemeMode.system,
-          ])
-            PopupMenuItem(
-              value: choice,
-              child: AppMenuItemRow(
-                icon: switch (choice) {
-                  ThemeMode.system => Icons.brightness_auto_outlined,
-                  ThemeMode.light => Icons.light_mode_outlined,
-                  ThemeMode.dark => Icons.dark_mode_outlined,
-                },
-                label: choice == ThemeMode.system
-                    ? 'System'
-                    : themeModeLabel(choice),
-                selected: choice == mode,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 /// What going on means, with the Terms and the Privacy Policy as links in the
 /// sentence: "By continuing you agree to the Terms and Privacy Policy."
@@ -154,7 +108,7 @@ class _EntryLegalLineState extends State<EntryLegalLine> {
       ),
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
-        height: 1.5,
+        height: 19 / 13,
       ),
       textAlign: widget.align,
     );

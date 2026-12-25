@@ -10,6 +10,7 @@ import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/helpers/form_column.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
@@ -56,12 +57,7 @@ void main() {
       width < AppSize.readableMax ? width : AppSize.readableMax;
 
   group('Change handle (a leaf with a form)', () {
-    Rect column(WidgetTester tester) => tester.getRect(
-      find.descendant(
-        of: find.byType(ChangeHandleScreen),
-        matching: find.byType(SingleChildScrollView),
-      ),
-    );
+    Rect column(WidgetTester tester) => tester.getRect(findFormColumn());
     Rect bar(WidgetTester tester) => tester.getRect(
       find.descendant(
         of: find.byType(ChangeHandleScreen),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/router/app_router.dart';
@@ -135,19 +136,19 @@ class _DataExportScreenState extends State<DataExportScreen> {
               title: "What's inside",
               rows: const [
                 SettingsRow(
-                  icon: Icons.person_outline,
+                  icon: DzIcons.person,
                   title: 'Profile and accounts you follow',
                 ),
                 SettingsRow(
-                  icon: Icons.description_outlined,
+                  icon: DzIcons.document,
                   title: 'Posts, articles and photos',
                 ),
                 SettingsRow(
-                  icon: Icons.event_outlined,
+                  icon: DzIcons.plans,
                   title: 'Plans you hosted or joined',
                 ),
                 SettingsRow(
-                  icon: Icons.mail_outline,
+                  icon: DzIcons.mail,
                   title: 'Messages',
                   subtitle:
                       'Not the encrypted ones: only your devices can read them',
@@ -159,7 +160,10 @@ class _DataExportScreenState extends State<DataExportScreen> {
               child: Text(
                 "You can run one export at a time. We may ask you to confirm "
                 "it's you before the download.",
-                style: SettingsRow.valueStyle(context),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ),
           ],
@@ -260,8 +264,8 @@ class _DataExportScreenState extends State<DataExportScreen> {
     };
     return AppStatusCard(
       icon: state.phase == DataExportPhase.failed
-          ? Icons.error_outline
-          : Icons.download_outlined,
+          ? DzIcons.warning
+          : DzIcons.download,
       title: title,
       message: line,
       busy:

@@ -143,7 +143,7 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
         children: [
           Expanded(
             child: SettingsRow(
-              icon: Icons.link,
+              icon: DzIcons.link,
               title: _shown(kind),
               showChevron: false,
               onTap: widget.enabled ? () => _openField(kind) : null,
@@ -223,7 +223,7 @@ class _ProfileLinksEditorState extends State<ProfileLinksEditor> {
         else if (left.isNotEmpty || widget.onAddStatus != null)
           SettingsRow(
             key: const ValueKey('edit-links-add'),
-            icon: Icons.add,
+            icon: DzIcons.plus,
             title: left.contains(null)
                 ? 'Add a website or social profile'
                 : left.isEmpty

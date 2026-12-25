@@ -52,6 +52,7 @@ const _aPrefs = NotificationPushPrefs(
   mentionsReplies: false,
   likesReposts: false,
   followers: false,
+  communities: false,
   messages: false,
 );
 const _bPrefs = NotificationPushPrefs(
@@ -181,7 +182,9 @@ void main() {
       );
       expect(
         tester
-            .widget<SettingsRow>(find.widgetWithText(SettingsRow, 'Followers'))
+            .widget<SettingsRow>(
+              find.widgetWithText(SettingsRow, 'Posts and people'),
+            )
             .toggled,
         isFalse,
       );
@@ -194,12 +197,14 @@ void main() {
       verify(() => notifications.getPushPrefs()).called(2);
       expect(
         tester
-            .widget<SettingsRow>(find.widgetWithText(SettingsRow, 'Followers'))
+            .widget<SettingsRow>(
+              find.widgetWithText(SettingsRow, 'Posts and people'),
+            )
             .toggled,
         isTrue,
         reason: "B's own values",
       );
-      await tester.tap(find.widgetWithText(SettingsRow, 'Followers'));
+      await tester.tap(find.widgetWithText(SettingsRow, 'Posts and people'));
       await tester.pumpAndSettle();
       final sent =
           verify(
@@ -209,7 +214,10 @@ void main() {
                 ),
               ).captured.single
               as NotificationPushPrefs;
-      expect(sent, _bPrefs.withGroup(NotificationPrefsGroup.followers, false));
+      expect(
+        sent,
+        _bPrefs.withGroup(NotificationPrefsGroup.postsPeople, false),
+      );
     });
   });
 
@@ -383,11 +391,7 @@ void main() {
         }),
         textScale: 2,
       );
-      for (final group in [
-        NotificationPrefsGroup.mentionsReplies,
-        NotificationPrefsGroup.likesReposts,
-        NotificationPrefsGroup.followers,
-      ]) {
+      for (final group in [NotificationPrefsGroup.postsPeople]) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(group.description),
         );

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_seats.dart';
 import '../../domain/onboarding_steps.dart';
@@ -66,15 +68,10 @@ class StepPage extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: theme.textTheme.displaySmall),
+          child: Text(title, style: AppTextStyles.dzEntryTitle(context)),
         ),
         const SizedBox(height: 6),
-        Text(
-          message,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(message, style: AppTextStyles.dzLead(theme)),
         const SizedBox(height: 22),
         body,
         if (!pinned) ...[const SizedBox(height: 24), action],
@@ -88,12 +85,12 @@ class StepPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 child: top,
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                   child: content,
                 ),
               ),
@@ -118,11 +115,11 @@ class StepPage extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 20, 32, 28),
+            padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [top, const SizedBox(height: 14), content],
+              children: [top, const SizedBox(height: 22), content],
             ),
           ),
         ),
@@ -178,7 +175,13 @@ class StepProgress extends StatelessWidget {
             color: colors.accentText,
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.check, size: 16, color: theme.colorScheme.surface),
+          alignment: Alignment.center,
+          child: DzIcon(
+            DzIcons.check,
+            size: 15,
+            strokeWidth: 3,
+            color: theme.colorScheme.surfaceContainer,
+          ),
         );
       }
       if (i == position) {

@@ -278,7 +278,6 @@ void main() {
         kResetLoseMessages,
         kResetLosePlace,
         kResetKeepChats,
-        kResetKeepDevices,
         kResetPeopleNote,
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);

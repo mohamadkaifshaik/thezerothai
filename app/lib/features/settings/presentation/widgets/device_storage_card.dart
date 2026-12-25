@@ -131,14 +131,25 @@ class _DeviceStorageCardState extends State<DeviceStorageCard> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  AppPillButton(
-                    label: usage == null
-                        ? 'Clear photos'
-                        : storageClearLabel(size(usage.images)),
-                    variant: AppButtonVariant.outline,
-                    onPressed: _clearing || (usage?.images ?? 1) == 0
-                        ? null
-                        : _clear,
+                  // As wide as its words where the window has room.
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      width:
+                          MediaQuery.sizeOf(context).width <
+                              AppBreakpoints.mobile
+                          ? double.infinity
+                          : null,
+                      child: AppPillButton(
+                        label: usage == null
+                            ? 'Clear photos'
+                            : storageClearLabel(size(usage.images)),
+                        variant: AppButtonVariant.outline,
+                        onPressed: _clearing || (usage?.images ?? 1) == 0
+                            ? null
+                            : _clear,
+                      ),
+                    ),
                   ),
                 ],
               ),

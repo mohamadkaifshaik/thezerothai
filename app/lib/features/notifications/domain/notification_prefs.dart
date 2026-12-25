@@ -6,14 +6,14 @@ const kFeatureNotificationPrefs = 'notification_prefs';
 /// One push group of `NotificationPrefs`, in the order Settings lists them.
 enum NotificationPrefsGroup {
   plans('Plans', 'Requests, answers, and changes to time or place'),
-  mentionsReplies('Mentions and replies', 'Mentions, replies and quotes'),
-  likesReposts('Likes and reposts', 'Likes and reposts of your posts'),
-  followers('Followers', 'New followers and follow requests'),
-  communities(
-    'Communities',
-    'Join requests you can approve, and decisions on your requests and posts',
+
+  /// Mentions and replies, likes and reposts, followers and communities: the
+  /// server keeps one value for each.
+  postsPeople(
+    'Posts and people',
+    'Replies, mentions, followers, likes and communities',
   ),
-  messages('Messages', 'New messages in your chats');
+  messages('Messages', 'New messages and requests');
 
   const NotificationPrefsGroup(this.label, this.description);
 
@@ -70,32 +70,27 @@ class NotificationPushPrefs {
 
   bool isOn(NotificationPrefsGroup group) => switch (group) {
     NotificationPrefsGroup.plans => plans,
-    NotificationPrefsGroup.mentionsReplies => mentionsReplies,
-    NotificationPrefsGroup.likesReposts => likesReposts,
-    NotificationPrefsGroup.followers => followers,
-    NotificationPrefsGroup.communities => communities,
+    // On while any of them is.
+    NotificationPrefsGroup.postsPeople =>
+      mentionsReplies || likesReposts || followers || communities,
     NotificationPrefsGroup.messages => messages,
   };
 
   /// These values with [group] set to [on]; every other group unchanged.
-  NotificationPushPrefs withGroup(NotificationPrefsGroup group, bool on) =>
-      NotificationPushPrefs(
-        plans: group == NotificationPrefsGroup.plans ? on : plans,
-        mentionsReplies: group == NotificationPrefsGroup.mentionsReplies
-            ? on
-            : mentionsReplies,
-        likesReposts: group == NotificationPrefsGroup.likesReposts
-            ? on
-            : likesReposts,
-        followers: group == NotificationPrefsGroup.followers ? on : followers,
-        messages: group == NotificationPrefsGroup.messages ? on : messages,
-        communities: group == NotificationPrefsGroup.communities
-            ? on
-            : communities,
-        quietHours: quietHours,
-        pausedUntil: pausedUntil,
-        serverExtras: serverExtras,
-      );
+  NotificationPushPrefs withGroup(NotificationPrefsGroup group, bool on) {
+    final people = group == NotificationPrefsGroup.postsPeople;
+    return NotificationPushPrefs(
+      plans: group == NotificationPrefsGroup.plans ? on : plans,
+      mentionsReplies: people ? on : mentionsReplies,
+      likesReposts: people ? on : likesReposts,
+      followers: people ? on : followers,
+      communities: people ? on : communities,
+      messages: group == NotificationPrefsGroup.messages ? on : messages,
+      quietHours: quietHours,
+      pausedUntil: pausedUntil,
+      serverExtras: serverExtras,
+    );
+  }
 
   /// These values with the quiet hours set to [quiet] (null turns them off).
   NotificationPushPrefs withQuietHours(QuietHours? quiet) =>

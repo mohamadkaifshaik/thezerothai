@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
@@ -371,7 +372,7 @@ class _File extends StatelessWidget {
         h.enforcementKind == pb.EnforcementKind.ENFORCEMENT_KIND_UNSPECIFIED;
     final rule = ruleCodeLabel(h.ruleCode).toLowerCase();
     return SettingsRow(
-      icon: dismissed ? Icons.check : Icons.info_outline,
+      icon: dismissed ? DzIcons.check : DzIcons.info,
       title: dismissed
           ? 'Report dismissed'
           : [

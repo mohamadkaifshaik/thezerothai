@@ -279,6 +279,7 @@ class _ReasonRow extends StatelessWidget {
                 child: Text(
                   label,
                   style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),

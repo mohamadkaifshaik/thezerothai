@@ -17,14 +17,6 @@ String signInProviderLabel(String providerId) => switch (providerId) {
   _ => providerId,
 };
 
-/// Icon for a Firebase sign-in provider id.
-IconData signInProviderIcon(String providerId) => switch (providerId) {
-  'google.com' => Icons.g_mobiledata,
-  'apple.com' => Icons.apple,
-  'password' => Icons.email_outlined,
-  _ => Icons.key_outlined,
-};
-
 List<String> _safeLinkedProviders(AuthRepository auth) {
   try {
     return auth.linkedSignInProviders;
@@ -59,7 +51,9 @@ Future<bool> confirmItsYou(
   List<String>? allowedProviders,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final promptBody = again ? kConfirmItsYouAgainBody : (body ?? kConfirmItsYouBody);
+  final promptBody = again
+      ? kConfirmItsYouAgainBody
+      : (body ?? kConfirmItsYouBody);
 
   Future<String?> promptPassword() => context.mounted
       ? showPasswordPromptDialog(context)
@@ -83,7 +77,8 @@ Future<bool> confirmItsYou(
 
   if (providers.length > 1) {
     final started = await showAppDialog<Future<bool>>(
-      context: context, maxWidth: AppSize.alertDialogMax,
+      context: context,
+      maxWidth: AppSize.alertDialogMax,
       builder: (_) => _ReauthMethodPickerDialog(
         body: promptBody,
         providers: providers,
@@ -114,11 +109,10 @@ Future<bool> confirmItsYou(
     );
     if (providerId == 'password' && !again) return signIn();
     final started = await showAppDialog<Future<bool>>(
-      context: context, maxWidth: AppSize.alertDialogMax,
-      builder: (_) => _ConfirmItsYouDialog(
-        body: promptBody,
-        onContinue: signIn,
-      ),
+      context: context,
+      maxWidth: AppSize.alertDialogMax,
+      builder: (_) =>
+          _ConfirmItsYouDialog(body: promptBody, onContinue: signIn),
     );
     return started == null ? false : await started;
   }
@@ -133,11 +127,9 @@ Future<bool> confirmItsYou(
   // its password prompt, like every other account.
   if (password && !again) return signIn();
   final started = await showAppDialog<Future<bool>>(
-    context: context, maxWidth: AppSize.alertDialogMax,
-    builder: (_) => _ConfirmItsYouDialog(
-      body: promptBody,
-      onContinue: signIn,
-    ),
+    context: context,
+    maxWidth: AppSize.alertDialogMax,
+    builder: (_) => _ConfirmItsYouDialog(body: promptBody, onContinue: signIn),
   );
   return started == null ? false : await started;
 }
@@ -171,7 +163,9 @@ class _ReauthMethodPickerDialogState extends State<_ReauthMethodPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AppDialog(title: kConfirmItsYouTitle, body: Column(
+    return AppDialog(
+      title: kConfirmItsYouTitle,
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -180,10 +174,23 @@ class _ReauthMethodPickerDialogState extends State<_ReauthMethodPickerDialog> {
           for (final providerId in widget.providers)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: AppPillButton(label: signInProviderLabel(providerId), icon: signInProviderIcon(providerId), variant: AppButtonVariant.outline, stretch: true, onPressed: () => _pick(providerId),),
+              child: AppPillButton(
+                label: signInProviderLabel(providerId),
+                variant: AppButtonVariant.outline,
+                stretch: true,
+                onPressed: () => _pick(providerId),
+              ),
             ),
         ],
-      ), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.of(context).pop(),),],);
+      ),
+      actions: [
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
   }
 }
 
@@ -211,6 +218,17 @@ class _ConfirmItsYouDialogState extends State<_ConfirmItsYouDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AppDialog(title: kConfirmItsYouTitle, body: Text(widget.body), actions: [AppPillButton(label: 'Cancel', variant: AppButtonVariant.outline, onPressed: () => Navigator.of(context).pop(),), AppPillButton(label: kConfirmItsYouAction, onPressed: _continue,),],);
+    return AppDialog(
+      title: kConfirmItsYouTitle,
+      body: Text(widget.body),
+      actions: [
+        AppPillButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outline,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AppPillButton(label: kConfirmItsYouAction, onPressed: _continue),
+      ],
+    );
   }
 }

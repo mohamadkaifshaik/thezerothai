@@ -18,6 +18,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.isEnabled,
+    this.large = false,
   });
 
   /// The spoken name of the group.
@@ -26,6 +27,9 @@ class AppSegmentedChoice<T> extends StatelessWidget {
   final T selected;
   final ValueChanged<T>? onChanged;
   final bool Function(T value)? isEnabled;
+
+  /// The switch between two forms: taller, with larger words.
+  final bool large;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -83,11 +87,12 @@ class AppSegmentedChoice<T> extends StatelessWidget {
               disabledForegroundColor: isSelected
                   ? ink
                   : ink.withValues(alpha: .6),
-              minimumSize: const Size(0, 36),
+              minimumSize: Size(0, large ? 40 : 36),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(borderRadius: radius),
               textStyle: theme.textTheme.labelMedium?.copyWith(
+                fontSize: large ? 15 : null,
                 fontWeight: FontWeight.w700,
               ),
             ),

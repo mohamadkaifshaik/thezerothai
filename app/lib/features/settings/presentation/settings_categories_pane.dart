@@ -21,8 +21,8 @@ class SettingsDetailPlaceholder extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ExcludeSemantics(
-                  child: Icon(
-                    Icons.settings_outlined,
+                  child: DzIcon(
+                    DzIcons.gear,
                     size: AppSpacing.xxl,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -49,22 +49,41 @@ class SettingsCategoriesPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppPageBar(title: 'Settings', showBack: false),
-      body: _SettingsRowsScope(
-        builder: (context, {required showProtect, required messaging}) {
-          final rows = _rowsFor(
-            context,
-            showProtect: showProtect,
-            messaging: messaging,
-            // The detail's rows navigate; the list opens categories only.
-            open: context.go,
-          );
-          return _CategoriesList(
-            rows: rows,
-            selected: selected,
-            open: context.go,
-          );
-        },
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Settings',
+                  style: AppTextStyles.dzTitle(Theme.of(context)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _SettingsRowsScope(
+                builder: (context, {required showProtect, required messaging}) {
+                  final rows = _rowsFor(
+                    context,
+                    showProtect: showProtect,
+                    messaging: messaging,
+                    // The detail's rows navigate; the list opens categories only.
+                    open: context.go,
+                  );
+                  return _CategoriesList(
+                    rows: rows,
+                    selected: selected,
+                    open: context.go,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -171,23 +190,15 @@ class _SettingsPage extends StatelessWidget {
 
   /// The reading column: at most [_readableMax], centred, so a value stays
   /// near its title; the bar above spans the pane.
-  static Widget _readable(Widget child) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _readableMax),
-      child: child,
-    ),
-  );
-
-  static const double _readableMax = 640;
+  static Widget _readable(Widget child) => AppFormColumn(child: child);
 }
 
 const _categoryIcons = {
-  SettingsCategory.account: Icons.person_outline,
-  SettingsCategory.privacy: Icons.shield_outlined,
-  SettingsCategory.notifications: Icons.notifications_none,
-  SettingsCategory.display: Icons.wb_sunny_outlined,
-  SettingsCategory.about: Icons.info_outline,
+  SettingsCategory.account: DzIcons.person,
+  SettingsCategory.privacy: DzIcons.shield,
+  SettingsCategory.notifications: DzIcons.bell,
+  SettingsCategory.display: DzIcons.sun,
+  SettingsCategory.about: DzIcons.info,
 };
 
 /// Settings on phones and narrow tablets: the search, who is signed in, the
@@ -277,7 +288,11 @@ class _Me extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: theme.textTheme.titleMedium),
+                      Text(
+                        name,
+                        style: AppTextStyles.dzHeading(theme)
+                            .copyWith(fontWeight: FontWeight.w700),
+                      ),
                       Text(
                         line,
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -287,9 +302,12 @@ class _Me extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  size: AppIconSize.lg,
+                DzIcon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? DzIcons.back
+                      : DzIcons.chevronRight,
+                  size: 18,
+                  strokeWidth: 2,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ],
@@ -367,6 +385,7 @@ class _CategoriesList extends StatelessWidget {
           rows: rows,
           open: open,
           results: (items) => Column(children: items),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           browse: [
             for (final category in rows.categories)
               SettingsPaneRow(
@@ -404,7 +423,7 @@ class SettingsPaneRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final String subtitle;
   final bool selected;
@@ -476,12 +495,16 @@ class _SettingsSearch extends StatefulWidget {
     required this.open,
     required this.browse,
     required this.results,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 10),
   });
 
   final _SettingsRows rows;
   final void Function(String location) open;
   final List<Widget> browse;
   final Widget Function(List<Widget> items) results;
+
+  /// Around the search box.
+  final EdgeInsets padding;
 
   @override
   State<_SettingsSearch> createState() => _SettingsSearchState();
@@ -499,7 +522,7 @@ class _SettingsSearchState extends State<_SettingsSearch> {
 
   /// The title (and icon) a search matches a row by; null for a row without
   /// a known title.
-  static (String, IconData?)? _titleOf(Widget row) => switch (row) {
+  static (String, DzIconData?)? _titleOf(Widget row) => switch (row) {
     SettingsRow(:final title, :final icon) => (title, icon),
     SettingsChoiceRow(:final title, :final icon) => (title, icon),
     ProtectPostsRow() => (kProtectPostsTitle, null),
@@ -509,7 +532,6 @@ class _SettingsSearchState extends State<_SettingsSearch> {
       TelemetryConsentCopy.label(kind),
       null,
     ),
-    ScheduledPostsRow() => (ScheduledPostsRow.title, null),
     _EncryptionRow() => (kEncryptionSettingsTitle, null),
     _ => null,
   };
@@ -529,6 +551,8 @@ class _SettingsSearchState extends State<_SettingsSearch> {
               subtitle: category.label,
               onTap: () => widget.open(settingsCategoryLocation(category)),
             ),
+      for (final row in rows.searchOnly)
+        if (_titleOf(row) case (final title, _) when matches(title)) row,
     ];
   }
 
@@ -543,7 +567,7 @@ class _SettingsSearchState extends State<_SettingsSearch> {
       ),
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: widget.padding,
           child: AppSearchBox(
             controller: _search,
             hint: 'Search settings',

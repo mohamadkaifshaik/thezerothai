@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../display/app_icon_disc.dart';
 import '../display/app_note.dart';
@@ -17,7 +18,7 @@ class AppStatusCard extends StatelessWidget {
     this.tone = AppNoteTone.info,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
 
   /// Empty: only the title.
@@ -63,7 +64,7 @@ class AppStatusCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: theme.textTheme.titleMedium),
+                    Text(title, style: AppTextStyles.dzHeading(theme)),
                     if (message.isNotEmpty)
                       Text(
                         message,

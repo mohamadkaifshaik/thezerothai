@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -66,45 +68,41 @@ class EncryptionSettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: AppSize.readableMax),
-            child: EncryptionAccessBuilder(
-              builder: (context, access) => switch (access) {
-                EncryptionAccess.full ||
-                EncryptionAccess.manage => _EncryptionPage(now: now),
-                EncryptionAccess.hidden ||
-                EncryptionAccess.unsupported => ListView(
-                  padding:
-                      const EdgeInsets.all(AppSpacing.md) +
-                      shellBottomInsets(context),
-                  children: [
-                    HeadlineMessage(
-                      title: kEncryptionSettingsUnavailableTitle,
-                      body: access == EncryptionAccess.unsupported
-                          ? kUnsupportedEncryptionBody
-                          : kEncryptionSettingsUnavailableBody,
+        child: AppFormColumn(
+          child: EncryptionAccessBuilder(
+            builder: (context, access) => switch (access) {
+              EncryptionAccess.full ||
+              EncryptionAccess.manage => _EncryptionPage(now: now),
+              EncryptionAccess.hidden ||
+              EncryptionAccess.unsupported => ListView(
+                padding:
+                    const EdgeInsets.all(AppSpacing.md) +
+                    shellBottomInsets(context),
+                children: [
+                  HeadlineMessage(
+                    title: kEncryptionSettingsUnavailableTitle,
+                    body: access == EncryptionAccess.unsupported
+                        ? kUnsupportedEncryptionBody
+                        : kEncryptionSettingsUnavailableBody,
+                  ),
+                  if (access == EncryptionAccess.unsupported) ...[
+                    AppPillButton(
+                      label: 'About encrypted messages',
+                      variant: AppButtonVariant.text,
+                      onPressed: () =>
+                          context.push(AppRouter.encryptionAboutPath),
                     ),
-                    if (access == EncryptionAccess.unsupported) ...[
+                    if (isFeatureEnabled(context, kFeatureSignInMethods))
                       AppPillButton(
-                        label: 'About encrypted messages',
+                        label: 'Sign-in methods',
                         variant: AppButtonVariant.text,
                         onPressed: () =>
-                            context.push(AppRouter.encryptionAboutPath),
+                            context.push(AppRouter.signInMethodsPath),
                       ),
-                      if (isFeatureEnabled(context, kFeatureSignInMethods))
-                        AppPillButton(
-                          label: 'Sign-in methods',
-                          variant: AppButtonVariant.text,
-                          onPressed: () =>
-                              context.push(AppRouter.signInMethodsPath),
-                        ),
-                    ],
                   ],
-                ),
-              },
-            ),
+                ],
+              ),
+            },
           ),
         ),
       ),
@@ -181,13 +179,13 @@ class _AboutAndReset extends StatelessWidget {
   Widget build(BuildContext context) => SettingsGroup(
     rows: [
       SettingsRow(
-        icon: Icons.info_outline,
+        icon: DzIcons.info,
         title: kClaimAboutTitle,
         onTap: () => context.push(AppRouter.encryptionAboutPath),
       ),
       if (reset)
         SettingsRow(
-          icon: Icons.restart_alt,
+          icon: DzIcons.undo,
           title: kResetTitle,
           destructive: true,
           onTap: () => context.push(AppRouter.resetEncryptionPath),
@@ -210,7 +208,7 @@ class _WellCard extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 18),
     child: ClaimVisibilityBuilder(
       builder: (context, claim) => AppStatusCard(
-        icon: Icons.lock_outline,
+        icon: DzIcons.lock,
         title: claim ? kEncryptionLockedTitle : kEncryptionManageTitle,
         message: claim ? encryptionLockedBody(devices) : kEncryptionManageBody,
       ),
@@ -853,7 +851,7 @@ class _IfLostState extends State<_IfLost> {
       rows: [
         if (backup != null)
           SettingsRow(
-            icon: Icons.key_outlined,
+            icon: DzIcons.key,
             title: kBackupTitle,
             subtitle: madeAt == null
                 ? 'Have your messages back on a new device'
@@ -874,7 +872,7 @@ class _IfLostState extends State<_IfLost> {
           ),
         for (final device in copyTo)
           SettingsRow(
-            icon: Icons.sync,
+            icon: DzIcons.repost,
             title: kCopyMessagesTitle,
             // Which one, when there are several.
             subtitle: copyTo.length > 1

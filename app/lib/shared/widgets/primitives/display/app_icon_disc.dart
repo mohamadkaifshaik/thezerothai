@@ -1,3 +1,6 @@
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icon.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 /// An icon on a filled circle, the shape of an avatar for something that is
@@ -12,7 +15,7 @@ class AppIconDisc extends StatelessWidget {
     this.ink,
   });
 
-  final IconData icon;
+  final DzIconData icon;
 
   /// The diameter.
   final double size;
@@ -34,10 +37,12 @@ class AppIconDisc extends StatelessWidget {
       ),
       child: SizedBox.square(
         dimension: size,
-        child: Icon(
-          icon,
-          size: iconSize ?? size / 2,
-          color: ink ?? colors.onPrimaryContainer,
+        child: Center(
+          child: DzIcon(
+            icon,
+            size: iconSize ?? size / 2,
+            color: ink ?? colors.onPrimaryContainer,
+          ),
         ),
       ),
     );

@@ -18,7 +18,7 @@ void main() {
         AppListRow(
           title: 'Bengaluru builders',
           subtitle: '24 members',
-          leading: const AppTileIcon(icon: Icons.list, size: 40),
+          leading: const AppTileIcon(icon: DzIcons.list, size: 40),
           trailing: const Text('Pin'),
           onTap: () {},
         ),
@@ -63,7 +63,7 @@ void main() {
           title: 'A very long list name that cannot possibly fit in one line',
           subtitle:
               'And a long subtitle that also does not fit on its line, no',
-          leading: AppTileIcon(icon: Icons.list, size: 40),
+          leading: AppTileIcon(icon: DzIcons.list, size: 40),
           trailing: Icon(Icons.chevron_right),
         ),
         size: const Size(320, 600),
@@ -86,17 +86,17 @@ void main() {
     });
   });
 
-  group('AppTileIcon.dz', () {
+  group('AppTileIcon', () {
     testWidgets('a 48 dp tile with its glyph', (tester) async {
       await pumpThemed(
         tester,
         const Align(
           alignment: Alignment.topLeft,
-          child: AppTileIcon(icon: Icons.bookmark),
+          child: AppTileIcon(icon: DzIcons.save),
         ),
       );
       expect(tester.getSize(find.byType(AppTileIcon)), const Size.square(48));
-      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(findDz(DzIcons.save), findsOneWidget);
     });
   });
 

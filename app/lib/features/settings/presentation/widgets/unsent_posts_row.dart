@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
@@ -58,7 +59,7 @@ class UnsentPostsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsRow(
-    icon: Icons.delete_sweep_outlined,
+    icon: DzIcons.trash,
     title: kUnsentPostsRowTitle,
     subtitle: count == 1 ? '1 unsent post' : '$count unsent posts',
     showChevron: false,

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -51,9 +52,7 @@ class ChangeHandleScreen extends StatelessWidget {
             .enabledFeatures
             .contains(kFeatureHandleSuggestions),
       ),
-      child: _ChangeHandleView(
-        currentHandle: handle,
-      ),
+      child: _ChangeHandleView(currentHandle: handle),
     );
   }
 }
@@ -175,16 +174,17 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
               SettingsGroup(
                 rows: [
                   const SettingsRow(
-                    icon: Icons.schedule,
+                    icon: DzIcons.clock,
                     title: 'You can change it again in 7 days',
                   ),
                   SettingsRow(
-                    icon: Icons.lock_outline,
-                    title: '@${widget.currentHandle} is kept for you for 14 days',
+                    icon: DzIcons.lock,
+                    title:
+                        '@${widget.currentHandle} is kept for you for 14 days',
                     subtitle: 'After that, other people can take it',
                   ),
                   const SettingsRow(
-                    icon: Icons.link_off,
+                    icon: DzIcons.link,
                     title: 'Links to your old handle stop working',
                   ),
                 ],

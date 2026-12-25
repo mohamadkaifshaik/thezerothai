@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/feedback/app_spinner.dart';
@@ -37,7 +38,7 @@ class SettingsChoiceRow<T> extends StatelessWidget {
     this.busy = false,
   });
 
-  final IconData icon;
+  final DzIconData icon;
   final String title;
   final List<SettingsChoice<T>> choices;
   final T? selected;

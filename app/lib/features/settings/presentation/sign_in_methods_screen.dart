@@ -1,8 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/own_device_row.dart';
+import '../../../shared/widgets/primitives/layout/app_form_column.dart';
+import '../../../shared/format/calendar_day.dart';
+import '../../auth/presentation/widgets/sign_in_provider_mark.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -51,6 +61,10 @@ const kSignOutElsewhereMessage =
     'You stay signed in here.';
 const kSignedOutElsewhere = 'Your other devices were signed out.';
 
+/// Before and after "Sign out" beside one device.
+const kSignOutSessionTitle = 'Sign out this device?';
+const kSignedOutSession = 'That device was signed out.';
+
 /// Settings > Sign-in methods (`/settings/sign-in-methods`).
 ///
 /// Gated behind [kFeatureSignInMethods]: when off (e.g. a typed URL), shows
@@ -58,68 +72,59 @@ const kSignedOutElsewhere = 'Your other devices were signed out.';
 class SignInMethodsScreen extends StatelessWidget {
   const SignInMethodsScreen({super.key});
 
-  /// Null while `device_sign_out` is off: the server would refuse it.
-  static Future<void> Function()? _endOtherSessions(BuildContext context) {
-    final accounts = context.read<AccountRepository?>();
-    if (accounts == null ||
-        !featureEnabledSnapshot(context, kFeatureDeviceSignOut)) {
-      return null;
-    }
-    return () => accounts.endOtherSessions(
-      reason: identity.EndSessionsReason.END_SESSIONS_REASON_USER_REQUESTED,
-    );
-  }
+  /// Null while `device_sign_out` is off: the server would refuse the calls.
+  static AccountRepository? _accounts(BuildContext context) =>
+      featureEnabledSnapshot(context, kFeatureDeviceSignOut)
+      ? context.read<AccountRepository?>()
+      : null;
 
   @override
   Widget build(BuildContext context) {
     final enabled = isFeatureEnabled(context, kFeatureSignInMethods);
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppPageBar(
         title: kSignInMethodsTitle,
         onBack: () => leaveSettingsLeaf(context, AppRouter.signInMethodsPath),
+        actions: [if (enabled) const _SignInMethodsMenu()],
       ),
       body: SafeArea(
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: enabled
-                ? BlocProvider<SignInMethodsCubit>(
-                    create: (context) => SignInMethodsCubit(
-                      identityRepository: context.read<IdentityRepository>(),
-                      onUnexpectedError: context
-                          .read<UnexpectedErrorReporter?>(),
-                      endOtherSessions: _endOtherSessions(context),
-                      onNeedReviewChanged: (needReview) {
-                        context.read<OnboardingBloc?>()?.add(
-                          OnboardingSignInMethodsNeedReviewChanged(needReview),
-                        );
-                      },
-                    )..load(),
-                    child: const _SignInMethodsBody(),
-                  )
-                : ListView(
-                    padding:
-                        const EdgeInsets.all(AppSpacing.md) +
-                        shellBottomInsets(context),
-                    children: const [
-                      HeadlineMessage(
-                        title: "Sign-in methods aren't available",
-                        body: 'There is nothing to manage here right now.',
-                      ),
-                    ],
-                  ),
-          ),
+        child: AppFormColumn(
+          child: enabled
+              ? const _SignInMethodsBody()
+              : ListView(
+                  padding:
+                      const EdgeInsets.all(AppSpacing.md) +
+                      shellBottomInsets(context),
+                  children: const [
+                    HeadlineMessage(
+                      title: "Sign-in methods aren't available",
+                      body: 'There is nothing to manage here right now.',
+                    ),
+                  ],
+                ),
         ),
       ),
+    );
+    if (!enabled) return page;
+    return BlocProvider<SignInMethodsCubit>(
+      create: (context) => SignInMethodsCubit(
+        identityRepository: context.read<IdentityRepository>(),
+        onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+        accounts: _accounts(context),
+        onNeedReviewChanged: (needReview) {
+          context.read<OnboardingBloc?>()?.add(
+            OnboardingSignInMethodsNeedReviewChanged(needReview),
+          );
+        },
+      )..load(),
+      child: page,
     );
   }
 }
 
-class _SignInMethodsBody extends StatelessWidget {
-  const _SignInMethodsBody();
-
+/// What the page and its menu ask before a change, and say after it.
+mixin _SignInMethodsActions on StatelessWidget {
   Future<bool> _reauth(
     BuildContext context,
     SignInMethodsCubit cubit, {
@@ -142,6 +147,88 @@ class _SignInMethodsBody extends StatelessWidget {
       allowedProviders: allowed.isNotEmpty ? allowed : null,
     );
   }
+
+  void _showResult(
+    ScaffoldMessengerState messenger,
+    SignInMethodActionResult result, {
+    required String done,
+  }) {
+    if (result.outcome == SignInMethodActionOutcome.cancelled ||
+        result.outcome == SignInMethodActionOutcome.notAttempted) {
+      return;
+    }
+    final text = switch (result.outcome) {
+      SignInMethodActionOutcome.succeeded => done,
+      SignInMethodActionOutcome.needsReauth =>
+        'Sign in again to finish this change.',
+      SignInMethodActionOutcome.unconfirmedSession =>
+        SignInMethodUnconfirmedException.userMessage,
+      SignInMethodActionOutcome.failed =>
+        result.error?.message.isNotEmpty == true
+            ? result.error!.message
+            : "Couldn't update your sign-in methods. Please try again.",
+      SignInMethodActionOutcome.cancelled ||
+      SignInMethodActionOutcome.notAttempted => '',
+    };
+    if (text.isEmpty) return;
+    messenger.showAppSnack(text);
+  }
+}
+
+/// The menu of the page: "Sign out everywhere else".
+class _SignInMethodsMenu extends StatelessWidget with _SignInMethodsActions {
+  const _SignInMethodsMenu();
+
+  Future<void> _signOutElsewhere(
+    BuildContext context,
+    SignInMethodsCubit cubit,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showAppAlertConfirm(
+      context,
+      title: '$kSignOutElsewhereTitle?',
+      message: kSignOutElsewhereMessage,
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    final result = await cubit.signOutElsewhere(
+      reauth: ({bool again = false}) => _reauth(
+        context,
+        cubit,
+        again: again,
+        body: 'Sign in again to sign out your other devices.',
+      ),
+    );
+    if (!messenger.mounted) return;
+    _showResult(messenger, result, done: kSignedOutElsewhere);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<SignInMethodsCubit>();
+    if (cubit.accounts == null) return const SizedBox.shrink();
+    return AppMoreButton<void>(
+      tooltip: 'Sign-in options',
+      enabled:
+          cubit.state.status == SignInMethodsStatus.ready &&
+          cubit.state.busyMethodRef == null,
+      onSelected: (_) {},
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          onTap: () => unawaited(_signOutElsewhere(context, cubit)),
+          child: const AppMenuItemRow.dz(
+            icon: DzIcons.out,
+            label: kSignOutElsewhereTitle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SignInMethodsBody extends StatelessWidget with _SignInMethodsActions {
+  const _SignInMethodsBody();
 
   Future<void> _confirm(
     BuildContext context,
@@ -227,55 +314,34 @@ class _SignInMethodsBody extends StatelessWidget {
     messenger.showAppSnack(text);
   }
 
-  Future<void> _signOutElsewhere(
+  Future<void> _signOutOf(
     BuildContext context,
     SignInMethodsCubit cubit,
+    identity.AccountSession session,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await showAppAlertConfirm(
       context,
-      title: '$kSignOutElsewhereTitle?',
-      message: kSignOutElsewhereMessage,
+      title: kSignOutSessionTitle,
+      message:
+          '${_SessionRow.titleOf(context, session)}. '
+          '${_SessionRow.subtitleOf(session, DateTime.now())}. '
+          'It will need to sign in again.',
       confirmLabel: 'Sign out',
       destructive: true,
     );
     if (!ok || !context.mounted) return;
-    final result = await cubit.signOutElsewhere(
+    final result = await cubit.signOutOf(
+      session.id,
       reauth: ({bool again = false}) => _reauth(
         context,
         cubit,
         again: again,
-        body: 'Sign in again to sign out your other devices.',
+        body: 'Sign in again to sign out another device.',
       ),
     );
     if (!messenger.mounted) return;
-    _showResult(messenger, result, done: kSignedOutElsewhere);
-  }
-
-  void _showResult(
-    ScaffoldMessengerState messenger,
-    SignInMethodActionResult result, {
-    required String done,
-  }) {
-    if (result.outcome == SignInMethodActionOutcome.cancelled ||
-        result.outcome == SignInMethodActionOutcome.notAttempted) {
-      return;
-    }
-    final text = switch (result.outcome) {
-      SignInMethodActionOutcome.succeeded => done,
-      SignInMethodActionOutcome.needsReauth =>
-        'Sign in again to finish this change.',
-      SignInMethodActionOutcome.unconfirmedSession =>
-        SignInMethodUnconfirmedException.userMessage,
-      SignInMethodActionOutcome.failed =>
-        result.error?.message.isNotEmpty == true
-            ? result.error!.message
-            : "Couldn't update your sign-in methods. Please try again.",
-      SignInMethodActionOutcome.cancelled ||
-      SignInMethodActionOutcome.notAttempted => '',
-    };
-    if (text.isEmpty) return;
-    messenger.showAppSnack(text);
+    _showResult(messenger, result, done: kSignedOutSession);
   }
 
   @override
@@ -307,7 +373,6 @@ class _SignInMethodsBody extends StatelessWidget {
         }
         final several = state.methods.length > 1;
         final busy = state.busyMethodRef != null;
-        final current = state.methods.where((m) => m.current).firstOrNull;
         final password = state.methods.any(
           (m) => m.providerId == 'password' && _confirmed(m),
         );
@@ -321,7 +386,7 @@ class _SignInMethodsBody extends StatelessWidget {
               rows: [
                 if (state.methods.isEmpty)
                   const SettingsRow(
-                    icon: Icons.key_outlined,
+                    icon: DzIcons.key,
                     title: 'No sign-in methods found',
                   ),
                 for (final method in state.methods)
@@ -344,7 +409,7 @@ class _SignInMethodsBody extends StatelessWidget {
                 title: 'Password',
                 rows: [
                   SettingsRow(
-                    icon: Icons.key_outlined,
+                    icon: DzIcons.key,
                     title: 'Change password',
                     subtitle: 'Other devices will need to sign in again',
                     onTap: busy
@@ -353,34 +418,21 @@ class _SignInMethodsBody extends StatelessWidget {
                   ),
                 ],
               ),
-            if (current != null || cubit.endOtherSessions != null)
-              SettingsGroup(
-                title: "Where you're signed in",
-                rows: [
-                  if (current != null)
-                    SettingsRow(
-                      icon: Icons.devices_outlined,
-                      title: 'This device',
-                      subtitle:
-                          'With ${signInProviderLabel(current.providerId)}',
-                      value: const AppTintBadge(label: 'Current'),
-                      valueLabel: 'Current',
-                    ),
-                  if (cubit.endOtherSessions != null)
-                    SettingsRow(
-                      icon: Icons.logout,
-                      title: kSignOutElsewhereTitle,
-                      subtitle:
-                          'Phones, tablets and browsers other than this one',
-                      trailing: state.busyMethodRef == kOtherSessionsRef
-                          ? const AppSpinner()
-                          : const SizedBox.shrink(),
-                      onTap: busy
-                          ? null
-                          : () => unawaited(_signOutElsewhere(context, cubit)),
-                    ),
-                ],
-              ),
+            SettingsGroup(
+              title: "Where you're signed in",
+              rows: [
+                if (state.sessions.isEmpty)
+                  _SessionRow(identity.AccountSession(current: true)),
+                for (final session in state.sessions)
+                  _SessionRow(
+                    session,
+                    busy: state.busyMethodRef == session.id,
+                    onSignOut: busy
+                        ? null
+                        : () => unawaited(_signOutOf(context, cubit, session)),
+                  ),
+              ],
+            ),
           ],
         );
       },
@@ -431,10 +483,14 @@ class _SignInMethodRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) >=
         SettingsRow.stackValueScale;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 4, 12),
       child: Row(
         children: [
-          SettingsRowIcon(signInProviderIcon(method.providerId)),
+          SizedBox(
+            width: 40,
+            child: Center(child: SignInProviderMark(method.providerId)),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,7 +520,7 @@ class _SignInMethodRow extends StatelessWidget {
             PopupMenuButton<void>(
               tooltip: '$label options',
               enabled: enabled,
-              icon: const Icon(Icons.more_horiz),
+              icon: const DzIcon(DzIcons.more, size: AppIconButton.iconSize),
               itemBuilder: (_) => [
                 PopupMenuItem<void>(
                   onTap: onRemove,
@@ -477,6 +533,71 @@ class _SignInMethodRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// One device the account is signed in on: this one with its badge, another
+/// one with "Sign out". Devices have no names here, only their kind and two
+/// dates.
+class _SessionRow extends StatelessWidget {
+  const _SessionRow(this.session, {this.busy = false, this.onSignOut});
+
+  final identity.AccountSession session;
+  final bool busy;
+  final VoidCallback? onSignOut;
+
+  static String titleOf(
+    BuildContext context,
+    identity.AccountSession session,
+  ) => session.current
+      ? 'This ${deviceNoun(context)}'
+      : switch (session.platform) {
+          identity.SessionPlatform.SESSION_PLATFORM_ANDROID => 'Android device',
+          identity.SessionPlatform.SESSION_PLATFORM_IOS => 'iPhone or iPad',
+          identity.SessionPlatform.SESSION_PLATFORM_WEB => 'Web browser',
+          _ => 'Another device',
+        };
+
+  static String subtitleOf(identity.AccountSession session, DateTime now) {
+    if (session.current) return 'Active now';
+    final seen = formatPastDay(session.lastSeenAt.toDateTime(), now);
+    return 'Signed in ${formatDayNear(session.signedInAt.toDateTime(), now)}, '
+        'active ${switch (seen) {
+          'Today' || 'Yesterday' => seen.toLowerCase(),
+          _ => 'on $seen',
+        }}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final web =
+        kIsWeb ||
+        session.platform == identity.SessionPlatform.SESSION_PLATFORM_WEB;
+    final title = titleOf(context, session);
+    final row = SettingsRow(
+      icon: web ? DzIcons.laptop : DzIcons.phoneDev,
+      title: title,
+      subtitle: subtitleOf(session, DateTime.now()),
+      value: session.current ? const AppTintBadge(label: 'Current') : null,
+      valueLabel: session.current ? 'Current' : null,
+    );
+    if (session.current) return row;
+    return Row(
+      children: [
+        Expanded(child: row),
+        if (busy)
+          const AppSpinner()
+        else
+          AppPillButton(
+            label: 'Sign out',
+            semanticsLabel: 'Sign out, $title',
+            variant: AppButtonVariant.text,
+            compact: true,
+            onPressed: onSignOut,
+          ),
+        const SizedBox(width: AppSpacing.md),
+      ],
     );
   }
 }

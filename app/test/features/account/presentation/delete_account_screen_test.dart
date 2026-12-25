@@ -31,6 +31,7 @@ import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.da
 
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 
+import '../../../support/helpers/form_column.dart';
 import '../../../support/fakes/fake_drafts_repository.dart';
 import '../../../support/fakes/free_upsell_repository.dart';
 
@@ -1140,12 +1141,7 @@ void main() {
     for (final width in [360.0, 600.0, 1024.0, 1440.0]) {
       testWidgets('${width.toInt()}: at most 640, centred', (tester) async {
         await pump(tester, size: Size(width, 900));
-        final column = tester.getRect(
-          find.descendant(
-            of: find.byType(DeleteAccountScreen),
-            matching: find.byType(SingleChildScrollView),
-          ),
-        );
+        final column = tester.getRect(findFormColumn());
         expect(column.width, width < 640 ? width : 640);
         expect(column.center.dx, width / 2);
       });

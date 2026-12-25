@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,23 +12,23 @@ Widget _group() => SingleChildScrollView(
     title: 'Your account',
     rows: [
       SettingsRow(
-        icon: Icons.people_outline,
+        icon: DzIcons.people,
         title: 'Followers',
         value: Text('1.2K'),
       ),
       SettingsRow(
-        icon: Icons.schedule,
+        icon: DzIcons.clock,
         title: 'Voice calls',
         subtitle: 'Talk to people you follow with a much longer line of help',
         value: AppStatusPill(label: 'Coming soon'),
       ),
       SettingsRow(
-        icon: Icons.info_outline,
+        icon: DzIcons.info,
         title: 'Plain',
         trailing: Icon(Icons.add),
       ),
       SettingsRow(
-        icon: Icons.tag,
+        icon: DzIcons.tag,
         title: 'Custom',
         value: SizedBox(width: 600, height: 20),
         valueLabel: 'wide thing',

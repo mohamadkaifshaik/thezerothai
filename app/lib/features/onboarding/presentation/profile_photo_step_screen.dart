@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
+import '../../../shared/widgets/primitives/buttons/app_text_action.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
@@ -134,9 +137,8 @@ class _PhotoStepView extends StatelessWidget {
           enabledFeatures: bloc.enabledFeatures,
           title: 'Put a face to the plan',
           message: 'A friendly photo helps people nearby say hello.',
-          topAction: AppPillButton(
+          topAction: AppTextAction(
             label: 'Skip',
-            variant: AppButtonVariant.text,
             onPressed: state.isSaving ? null : () => _finish(context),
           ),
           action: AppPillButton(
@@ -165,7 +167,7 @@ class _PhotoStepView extends StatelessWidget {
                   if (camera)
                     AppPillButton(
                       label: 'Take a photo',
-                      icon: Icons.photo_camera_outlined,
+                      dzIcon: DzIcons.camera,
                       variant: AppButtonVariant.outline,
                       onPressed: busy
                           ? null
@@ -177,7 +179,7 @@ class _PhotoStepView extends StatelessWidget {
                         : chosen
                         ? 'Choose another photo'
                         : 'Choose a photo',
-                    icon: Icons.photo_outlined,
+                    dzIcon: DzIcons.image,
                     variant: AppButtonVariant.outline,
                     onPressed: busy ? null : pick,
                   ),
@@ -206,10 +208,14 @@ class _FirstSeat extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            AppAvatar(url: '', name: name, radius: 15, bytes: photo),
-            const Flexible(child: AppSeats(total: 4, taken: 2, size: 30)),
+            Row(
+              spacing: 5,
+              children: [
+                AppAvatar(url: '', name: name, radius: 15, bytes: photo),
+                const AppSeats(total: 4, taken: 2, size: 30),
+              ],
+            ),
             Expanded(
-              flex: 2,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -246,7 +252,9 @@ class ProfilePhotoCircle extends StatelessWidget {
   final bool busy;
   final VoidCallback onTap;
 
-  static const double _size = 152;
+  /// Its side on a phone and in the card.
+  static double sizeOf(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ? 168 : 132;
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +267,7 @@ class ProfilePhotoCircle extends StatelessWidget {
       excludeSemantics: true,
       onTap: busy ? null : onTap,
       child: SizedBox.square(
-        dimension: _size,
+        dimension: sizeOf(context),
         child: InkResponse(
           key: const ValueKey('photo-step-circle'),
           onTap: busy ? null : onTap,
@@ -272,7 +280,7 @@ class ProfilePhotoCircle extends StatelessWidget {
                 child: AppAvatar(
                   url: '',
                   name: name,
-                  radius: _size / 2,
+                  radius: sizeOf(context) / 2,
                   bytes: preview,
                 ),
               ),
@@ -281,8 +289,9 @@ class ProfilePhotoCircle extends StatelessWidget {
                 end: 0,
                 bottom: 0,
                 child: Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: dark ? AppPalette.pearl : AppPalette.navy,
                     shape: BoxShape.circle,
@@ -291,9 +300,9 @@ class ProfilePhotoCircle extends StatelessWidget {
                       width: 4,
                     ),
                   ),
-                  child: Icon(
-                    Icons.photo_camera_outlined,
-                    size: 20,
+                  child: DzIcon(
+                    DzIcons.camera,
+                    size: 21,
                     color: dark ? AppPalette.navy : AppPalette.pearl,
                   ),
                 ),
