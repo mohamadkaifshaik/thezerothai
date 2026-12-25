@@ -552,7 +552,7 @@ class _Heading extends StatelessWidget {
           icon: Icons.delete_outline,
           size: 56,
           iconSize: 26,
-          fill: red.withValues(alpha: .12),
+          fill: context.appColors.dangerTint,
           ink: red,
         ),
         const SizedBox(height: 14),

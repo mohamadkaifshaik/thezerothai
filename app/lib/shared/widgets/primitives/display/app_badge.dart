@@ -2,26 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
-/// The opacity of a teal tint (dz.css `.badge`: teal at 14 %).
-const double _tintAlpha = 0.14;
-
-/// The tone of an [AppTintBadge].
+/// The tone of an [AppTintBadge]: a quiet fill and its ink.
 enum AppTintTone {
-  /// Accent label on a 14 % teal tint (4.99:1 on light, higher on dark).
+  /// Teal: what is so ("You're going", "Confirmed").
   accent,
 
-  /// Muted label on a raised surface step (a neutral status).
+  /// Grey: a neutral status ("Requested").
   neutral,
 
-  /// Error label on a 14 % error tint (the theme's error colour: 5.98:1 on
-  /// light, 6.5:1 on dark).
+  /// Red: lost or refused.
   danger,
 
-  /// Amber label on a 14 % amber tint (something needs a look, not lost).
+  /// Amber: something needs a look, not lost.
   warning,
+
+  /// Blue: new.
+  info,
 }
 
-/// A small full-round tinted label (dz.css `.badge`): 12 sp w700, tokens only.
+/// A small tinted label with slightly rounded corners: 12 sp w700.
 ///
 /// It is a minimum-height box ([minHeight]) that grows with the text scale,
 /// never a fixed box. By default it carries its [label] as semantics; pass
@@ -50,44 +49,31 @@ class AppTintBadge extends StatelessWidget {
 
   /// Minimum badge height (dp); it grows with the text.
   static const double minHeight = 24;
-  static const double _iconSize = 12;
-
-  /// The accent fill composited over [surface] (opaque), so a contrast check
-  /// can read it.
-  static Color accentFill(Color surface) =>
-      Color.alphaBlend(AppPalette.teal.withValues(alpha: _tintAlpha), surface);
+  static const double _iconSize = 14;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final (fill, labelColor) = switch (tone) {
-      AppTintTone.accent => (
-        AppPalette.teal.withValues(alpha: _tintAlpha),
-        colors.accentText,
-      ),
-      AppTintTone.danger => (
-        theme.colorScheme.error.withValues(alpha: _tintAlpha),
-        theme.colorScheme.error,
-      ),
-      AppTintTone.warning => (
-        colors.warning.withValues(alpha: _tintAlpha),
-        colors.warning,
-      ),
+      AppTintTone.accent => (colors.tealTint, colors.accentText),
+      AppTintTone.danger => (colors.dangerTint, theme.colorScheme.error),
+      AppTintTone.warning => (colors.warningTint, colors.warning),
+      AppTintTone.info => (colors.infoTint, colors.infoText),
       AppTintTone.neutral => (
         theme.colorScheme.surfaceContainerHigh,
-        colors.secondaryOnRaised,
+        theme.colorScheme.onSurface,
       ),
     };
     final badge = Container(
       constraints: const BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+        horizontal: 9,
         vertical: AppSpacing.xs / 2,
       ),
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.tag),
       ),
       // Centred but as large as the label: a plain `alignment` would fill a
       // Wrap's loose width, or the height of a ListTile's trailing slot.
@@ -96,7 +82,7 @@ class AppTintBadge extends StatelessWidget {
         heightFactor: 1,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: AppSpacing.xs,
+          spacing: 5,
           children: [
             if (icon != null) Icon(icon, size: _iconSize, color: labelColor),
             Flexible(

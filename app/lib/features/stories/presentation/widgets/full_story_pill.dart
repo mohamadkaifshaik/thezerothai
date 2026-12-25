@@ -8,18 +8,11 @@ import '../../domain/story_labels.dart';
 /// teal for an outcome added, amber for developing, violet for disputed, red
 /// for a scam warning.
 ({Color fg, Color bg}) storyToneColors(BuildContext context, StoryPillTone t) {
+  final colors = context.appColors;
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (t) {
-    StoryPillTone.verified => (
-      fg: dark ? AppPalette.tealElectric : AppPalette.tealText,
-      bg: AppPalette.teal.withValues(alpha: dark ? 0.18 : 0.12),
-    ),
-    StoryPillTone.developing => (
-      fg: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
-      bg: dark
-          ? AppPalette.amberOnDark.withValues(alpha: 0.16)
-          : AppPalette.warningSurfaceLight,
-    ),
+    StoryPillTone.verified => (fg: colors.accentText, bg: colors.tealTint),
+    StoryPillTone.developing => (fg: colors.warning, bg: colors.warningTint),
     StoryPillTone.disputed => (
       fg: dark ? AppPalette.disputedOnDark : AppPalette.disputedOnLight,
       bg: dark
@@ -27,10 +20,8 @@ import '../../domain/story_labels.dart';
           : AppPalette.disputedSurfaceLight,
     ),
     StoryPillTone.scam => (
-      fg: dark ? AppPalette.dangerOnDark : AppPalette.danger,
-      bg: dark
-          ? AppPalette.dangerOnDark.withValues(alpha: 0.16)
-          : AppPalette.dangerSurfaceLight,
+      fg: Theme.of(context).colorScheme.error,
+      bg: colors.dangerTint,
     ),
   };
 }

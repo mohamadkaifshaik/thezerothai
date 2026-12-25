@@ -40,8 +40,7 @@ class EntryGate extends StatelessWidget {
               height: 72,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color:
-                    tint ?? context.appColors.accentText.withValues(alpha: .14),
+                color: tint ?? context.appColors.tealTint,
                 shape: BoxShape.circle,
               ),
               child: icon,
@@ -70,10 +69,7 @@ class EntryGate extends StatelessWidget {
               ],
             ),
           ),
-          for (final child in children) ...[
-            const SizedBox(height: 12),
-            child,
-          ],
+          for (final child in children) ...[const SizedBox(height: 12), child],
         ],
       ),
       actions: Padding(

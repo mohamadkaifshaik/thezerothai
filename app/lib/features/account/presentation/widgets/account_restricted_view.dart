@@ -81,7 +81,7 @@ class _AccountRestrictedViewState extends State<AccountRestrictedView> {
     final theme = Theme.of(context);
     final colors = context.appColors;
     return EntryGate(
-      tint: colors.warning.withValues(alpha: .16),
+      tint: colors.warningTint,
       icon: Icon(Icons.warning_amber_rounded, size: 32, color: colors.warning),
       title: 'This account is restricted',
       message: "You can't use Dzeroth with this account right now.",

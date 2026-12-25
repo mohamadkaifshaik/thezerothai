@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+
 import 'fake_stories_repository.dart';
 
 FakeStoriesRepository _repo({StoryType type = StoryType.STORY_TYPE_EVENT}) =>
@@ -75,7 +76,7 @@ void main() {
           )
           .first,
     );
-    expect(verified.color, AppPalette.teal.withValues(alpha: 0.12));
+    expect(verified.color, AppPalette.tealSurfaceLight);
 
     await pump(storySummary());
     expect(find.text('Full Story · Developing'), findsOneWidget);
@@ -211,11 +212,9 @@ void main() {
       detail: StoryDetail(
         summary: long,
         published: [
-          storyNode(
-            'p1',
-            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
-          )..sourceDomain =
-              'a-really-long-subdomain-name.of-a-news-site.example.org',
+          storyNode('p1', status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED)
+            ..sourceDomain =
+                'a-really-long-subdomain-name.of-a-news-site.example.org',
         ],
         pending: const [],
       ),

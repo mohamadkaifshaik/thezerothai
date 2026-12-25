@@ -56,9 +56,8 @@ class ThreadEncryptionNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final green = encrypted && theme.brightness == Brightness.light;
-    final ink = green
-        ? AppFollowRequests.noticeInkLight
+    final ink = encrypted
+        ? context.appColors.text2
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
@@ -67,8 +66,8 @@ class ThreadEncryptionNote extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 300),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: green
-                ? AppFollowRequests.noticeLight
+            color: encrypted
+                ? context.appColors.tealTint
                 : theme.colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(AppRadius.field),
           ),

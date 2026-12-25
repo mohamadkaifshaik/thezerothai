@@ -11,8 +11,15 @@ abstract final class AppAuthPalette {
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
 /// read them; widgets read the theme, not these.
 abstract final class AppPalette {
+  // Quiet fills under a coloured icon or a few words, on Pearl and on Navy.
+  static const tealSurfaceLight = Color(0xFFDCF4EF);
+  static const tealSurfaceDark = Color(0xFF123A3C);
   static const dangerSurfaceLight = Color(0xFFFEE4E2);
-  static const warningSurfaceLight = Color(0xFFFFF4E5);
+  static const dangerSurfaceDark = Color(0xFF3D1B22);
+  static const warningSurfaceLight = Color(0xFFFFF1DC);
+  static const warningSurfaceDark = Color(0xFF33280F);
+  static const infoSurfaceLight = Color(0xFFE2EFFB);
+  static const infoSurfaceDark = Color(0xFF172C48);
   static const avatarGreen = Color(0xFF2B8A3E);
   static const avatarViolet = Color(0xFF6D3EB3);
   static const avatarMagenta = Color(0xFFAA356B);
@@ -85,8 +92,8 @@ abstract final class AppPalette {
   static const Color disputedSurfaceLight = Color(0xFFF3EEFF);
 
   /// Decorative only; never for input, chip or button borders.
-  static const Color hairlineLight = Color(0x140D1528);
-  static const Color hairlineDark = Color(0x1AFAFAFA);
+  static const Color hairlineLight = Color(0x170D1528);
+  static const Color hairlineDark = Color(0x1CFAFAFA);
   static const Color scrim = Color(0x7A08101F);
 
   /// The dark theme's modal scrim: black at 64 %. The light scrim (navy-deep
@@ -123,6 +130,7 @@ abstract final class AppPalette {
 
   /// People and who may see something, as a mark on Pearl.
   static const Color peopleBlue = Color(0xFF1D4ED8);
+  static const Color infoOnDark = Color(0xFF93C5FD);
   static const Color areaMapLand = Color(0xFFE8F0E3);
   static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color areaMapPark = Color(0xFFDCE6D6);
@@ -131,9 +139,8 @@ abstract final class AppPalette {
   static const Color areaMapParkDark = Color(0xFF1B2C45);
   static const Color areaMapLakeDark = Color(0xFF1D4A5C);
   static const Color areaMapRoadDark = Color(0xFF2C3E5E);
-  static const Color lightContainerHighest = Color(0xFFE6EAEE);
+  static const Color lightContainerHighest = Color(0xFFE2E7EC);
   static const Color segmentedTrackLight = lightContainerHigh;
-  static const Color communityIconTileLight = Color(0xFFCCFBF1);
   static const Color communityAvatarBlue = Color(0xFF0369A1);
   static const Color communityAvatarPurple = Color(0xFF7C3AED);
   static const Color mediaControlScrim = Color(0xBF0B0F14);
@@ -142,8 +149,7 @@ abstract final class AppPalette {
   static const Color mediaDotInactiveLight = Color(0xFFCBD5E1);
   static const Color mediaPosterFallback = Color(0xFF3F3F46);
 
-  /// text2 on dark: pearl at 80 % over navy (dz.css `.dark .field label`).
-  static const Color text2OnDark = Color(0xFFC7C7C7);
+  static const Color text2OnDark = Color(0xFFD5DAE3);
 
   /// Fallback avatar backgrounds (initials). The first three take
   /// [avatarInkOnTint] (navy), the last, [avatarTintNavy], takes
@@ -164,13 +170,8 @@ abstract final class AppPalette {
   /// Text field fill on dark: dz.css `rgba(250,250,250,.06)` (pearl at 6 %).
   static const Color fieldFillDark = Color(0x0FFAFAFA);
 
-  // The avatar drawer (Quick Access Navigation Drawer): alternating tinted
-  // tiles, the divider and the aqua corner glow. Decorative; labels and icons
-  // keep the theme's text and primary colours (AA on every tint).
-  static const Color drawerTileBlue = Color(0xFFE2EFFB);
-  static const Color drawerTileTeal = Color(0xFFDCF4EF);
-  static const Color drawerTileBlueDark = Color(0xFF172C48);
-  static const Color drawerTileTealDark = Color(0xFF123A3C);
+  // The avatar drawer (Quick Access Navigation Drawer): the divider and the
+  // aqua corner glow. Decorative.
   static const Color drawerDividerLight = Color(0xFFCADFEF);
   static const Color drawerDividerDark = Color(0xFF2A3D5A);
   static const Color drawerGlowAqua = Color(0xFFD3F0F8);
@@ -305,18 +306,18 @@ enum AppNotificationMark {
     (Color(0xFF43182A), AppPalette.rose),
   ),
   plan(
-    (AppPalette.drawerTileTeal, AppPalette.tealText),
-    (AppPalette.drawerTileTealDark, AppPalette.tealElectric),
+    (AppPalette.tealSurfaceLight, AppPalette.tealText),
+    (AppPalette.tealSurfaceDark, AppPalette.tealElectric),
   ),
 
   /// Something you count on is not what it was.
   change(
-    (Color(0xFFFFF1DC), AppPalette.amberOnLight),
-    (Color(0xFF33280F), AppPalette.amberOnDark),
+    (AppPalette.warningSurfaceLight, AppPalette.amberOnLight),
+    (AppPalette.warningSurfaceDark, AppPalette.amberOnDark),
   ),
   people(
-    (AppPalette.drawerTileBlue, AppPalette.peopleBlue),
-    (Color(0xFF172C48), Color(0xFF93C5FD)),
+    (AppPalette.infoSurfaceLight, AppPalette.peopleBlue),
+    (AppPalette.infoSurfaceDark, AppPalette.infoOnDark),
   ),
   words(
     (Color(0xFFE2E7EC), AppPalette.navy),

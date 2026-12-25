@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/widgets/primitives/display/app_scene.dart';
-import '../../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../domain/beacon_labels.dart';
 import '../../beacon_icons.dart';
 import '../detail/plan_overview.dart' show PlanCover;
@@ -153,8 +153,7 @@ class PlanCard extends StatelessWidget {
                     ? 4
                     : 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.dzCardTitle(theme)
-                    .copyWith(fontSize: AppFontSize.heading),
+                style: theme.textTheme.titleMedium?.copyWith(height: 22 / 17),
               ),
               if (plan.venue.isNotEmpty)
                 Text(
@@ -199,7 +198,17 @@ class PlanCard extends StatelessWidget {
   Widget? _action() {
     if (action != null) return action;
     if (badge case final label?) {
-      return AppStatusPill(label: label, tone: AppStatusTone.info);
+      final part = view.viewer.participantState;
+      return AppTintBadge(
+        label: label,
+        tone: part == pb.ParticipantState.PARTICIPANT_STATE_REQUESTED
+            ? AppTintTone.neutral
+            : AppTintTone.accent,
+        icon: part == pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED
+            ? Icons.check
+            : null,
+        excludeSemantics: true,
+      );
     }
     if (!view.viewer.canRequest) return null;
     return PlanQuickJoinPill(

@@ -1,18 +1,10 @@
 part of 'app_theme.dart';
 
-abstract final class AppFollowRequests {
-  static const noticeLight = Color(0xFFDCF4EF);
-  static const noticeInkLight = Color(0xFF2A3446);
-  static const declineBorderLight = Color(0xFF7A8392);
-}
-
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);
   static const inkLight = Color(0xFF0D1528);
   static const mutedLight = Color(0xFF5B6475);
-  static const authorFillLight = Color(0xFFCCFBF1);
-  static const authorInkLight = Color(0xFF115E59);
 
   /// [AppColors.rule] of the current theme.
   static Color rule(BuildContext context) => context.appColors.rule;
@@ -34,8 +26,6 @@ abstract final class AppPostDetail {
 
 /// Colours and dimensions of a conversation's rows.
 abstract final class AppThread {
-  static const highlight = Color(0xFFDCF4EF);
-
   /// The rail between a reply and its answer.
   static Color railOf(BuildContext context) => Theme.of(context)
       .colorScheme
@@ -386,7 +376,7 @@ abstract final class AppSize {
   static const double avatarXl = 120;
 
   /// Boundary width of outline buttons and chips (component themes).
-  static const double componentBorder = 1.5;
+  static const double componentBorder = 1;
 
   // The tablet layout, 600-1199 dp.
 

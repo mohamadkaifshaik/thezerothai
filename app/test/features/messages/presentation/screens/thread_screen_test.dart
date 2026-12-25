@@ -267,6 +267,12 @@ void main() {
       expect(find.text('This message was removed'), findsOneWidget);
       await openMenu(tester);
       expect(tester.takeException(), isNull);
+      // At large text the last row can be under the fold.
+      await tester.scrollUntilVisible(
+        find.text('Delete conversation'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Delete conversation'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 

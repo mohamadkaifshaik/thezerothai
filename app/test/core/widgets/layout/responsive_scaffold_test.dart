@@ -1265,7 +1265,7 @@ void main() {
             final box = ink.decoration! as BoxDecoration;
             expect(box.color, colors.primaryFill);
             expect(box.gradient, isNull);
-            expect(box.boxShadow, AppShadows.primaryGlow);
+            expect(box.boxShadow, isNull);
             label = painted(tester, find.text('Post')).color!;
             expect(find.byType(FilledButton), findsNothing);
           } else {

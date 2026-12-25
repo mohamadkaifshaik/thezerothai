@@ -9,16 +9,11 @@ part of 'composer_screen.dart';
   required bool chosen,
 }) {
   final theme = Theme.of(context);
-  final light = theme.brightness == Brightness.light;
   if (chosen) {
     return (
-      fill: light
-          ? AppPostDetail.authorFillLight
-          : theme.colorScheme.secondaryContainer,
-      ink: light
-          ? AppPostDetail.authorInkLight
-          : theme.colorScheme.onSecondaryContainer,
-      line: light ? AppPalette.teal : theme.colorScheme.secondary,
+      fill: context.appColors.tealTint,
+      ink: context.appColors.accentText,
+      line: context.appColors.accentText,
     );
   }
   return (

@@ -156,7 +156,7 @@ class _PlanQuickJoinPillState extends State<PlanQuickJoinPill> {
   @override
   Widget build(BuildContext context) {
     if (_requested) {
-      return const AppStatusPill(label: 'Requested', tone: AppStatusTone.info);
+      return const AppStatusPill(label: 'Requested');
     }
     return AppPillButton(
       label: kPlanAskToJoin,
