@@ -16,6 +16,7 @@ import '../../primitives/feedback/app_snack.dart';
 import '../../primitives/feedback/app_spinner.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
+import 'video_picture.dart';
 
 part 'post_community_video.dart';
 
@@ -574,7 +575,7 @@ class _PostVideoState extends State<PostVideo>
               child: Center(
                 child: AspectRatio(
                   aspectRatio: value!.aspectRatio,
-                  child: VideoPlayer(player!),
+                  child: VideoPicture(player!),
                 ),
               ),
             )
@@ -773,7 +774,7 @@ class _PostVideoState extends State<PostVideo>
             child: Center(
               child: AspectRatio(
                 aspectRatio: value.aspectRatio,
-                child: VideoPlayer(player),
+                child: VideoPicture(player),
               ),
             ),
           );
@@ -785,7 +786,7 @@ class _PostVideoState extends State<PostVideo>
               Center(
                 child: AspectRatio(
                   aspectRatio: value.aspectRatio,
-                  child: VideoPlayer(player),
+                  child: VideoPicture(player),
                 ),
               ),
               Align(
@@ -863,7 +864,7 @@ class _PostVideoState extends State<PostVideo>
                             fit: BoxFit.cover,
                             child: SizedBox.fromSize(
                               size: value.size,
-                              child: VideoPlayer(player),
+                              child: VideoPicture(player),
                             ),
                           ),
                         ),
