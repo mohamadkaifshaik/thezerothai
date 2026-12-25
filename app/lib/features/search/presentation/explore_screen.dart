@@ -305,7 +305,6 @@ class _ExploreScreenState extends State<ExploreScreen>
       selectedIndex: tabs.indexOf(tab),
       controller: tabController,
       onChanged: (i) => openTab(tabs[i]),
-      style: AppTabBarStyle.primary,
       semanticLabel: 'Explore',
     );
     final header = [
@@ -318,10 +317,7 @@ class _ExploreScreenState extends State<ExploreScreen>
           showAccountAvatar: false,
           actions: headerActions,
           bottom: tabBar,
-          bottomHeight: AppTabBar.heightFor(
-            context,
-            style: AppTabBarStyle.primary,
-          ),
+          bottomHeight: AppTabBar.heightFor(context),
         )
       else ...[
         AppTopBar.sliver(
@@ -332,7 +328,7 @@ class _ExploreScreenState extends State<ExploreScreen>
           actions: headerActions,
           divider: false,
         ),
-        AppPinnedTabBarSliver(style: AppTabBarStyle.primary, child: tabBar),
+        AppPinnedTabBarSliver(child: tabBar),
       ],
     ];
     // Pulling down refreshes the page on screen.

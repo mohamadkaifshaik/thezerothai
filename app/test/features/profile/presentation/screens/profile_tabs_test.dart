@@ -287,10 +287,6 @@ void main() {
         );
         expect(find.text('Reposts'), findsNothing);
         expect(find.text('Media'), findsNothing);
-        expect(
-          tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
-          isFalse,
-        );
         expect(tester.takeException(), isNull);
         // Without the flag no Reposts or Media request is ever made.
         verifyNever(() => timeline.refresh(repostsOf(viewer)));
@@ -311,10 +307,6 @@ void main() {
         );
 
         expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
-        expect(
-          tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-          AppTabBarStyle.zNotifications,
-        );
         final scrolls = find
             .descendant(
               of: find.byType(AppTabBar),

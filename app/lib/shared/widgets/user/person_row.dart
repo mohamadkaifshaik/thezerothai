@@ -8,7 +8,7 @@ import '../primitives/display/app_avatar.dart';
 import 'protected_badge.dart';
 import 'verified_badge.dart';
 
-/// One person in a list: a 40 dp avatar, the name with its verified tick and
+/// One person in a list: a 44 dp avatar, the name with its verified tick and
 /// lock, a muted [detail] line (the @handle), and a [trailing] control.
 ///
 /// The name gives way first: the tick and the lock always stay. The control
@@ -74,7 +74,7 @@ class PersonRow extends StatelessWidget {
   static const double textInset = AppSpacing.md + avatarSize + AppSpacing.smd;
   static const EdgeInsetsGeometry defaultPadding = EdgeInsets.symmetric(
     horizontal: AppSpacing.md,
-    vertical: AppSpacing.smd,
+    vertical: 10,
   );
 
   /// The name's style, which the verified tick follows.

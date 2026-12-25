@@ -20,7 +20,7 @@ abstract final class HomeTopBar {
       MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
 
   static double _tabHeight(BuildContext context) =>
-      AppTabBar.heightFor(context, style: AppTabBarStyle.primary);
+      AppTabBar.heightFor(context);
 
   /// Where the "Show N new posts" button sits in the feed's own box: just
   /// under the header. A [nested] feed's box starts under it already, but
@@ -73,8 +73,7 @@ abstract final class HomeTopBar {
             ),
         ],
       ),
-      if (tabBar != null)
-        AppPinnedTabBarSliver(style: AppTabBarStyle.primary, child: tabBar),
+      if (tabBar != null) AppPinnedTabBarSliver(child: tabBar),
     ];
   }
 }

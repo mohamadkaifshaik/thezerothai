@@ -74,7 +74,7 @@ void main() {
         final avatar = tester.getRect(
           find.descendant(of: _samRow, matching: find.byType(CircleAvatar)),
         );
-        expect(avatar.width, 40);
+        expect(avatar.width, 44);
         final picker = tester.getRect(find.byType(RecipientPicker));
         expect(avatar.left - picker.left, 16);
         // The section title sits between the pill and the first row.

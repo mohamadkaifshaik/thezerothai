@@ -14,6 +14,7 @@ import '../../domain/list_text_rules.dart';
 import '../../domain/lists_feature_flag.dart';
 import '../bloc/list_editor_cubit.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 
 /// Opens the create / edit form of a List: a full-screen page below
 /// 600dp, a dialog from 600dp. Resolves with the [ListEditorOutcome] (saved or
@@ -183,15 +184,15 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         for (final topic in kListTopics)
-                          ChoiceChip(
-                            label: Text(listTopicLabel(topic)),
+                          AppFilterPill(
+                            label: listTopicLabel(topic),
                             selected: topic == _topic,
-                            onSelected: busy
+                            onPressed: busy
                                 ? null
-                                : (on) => setState(
-                                    () => _topic = on
-                                        ? topic
-                                        : pb.ListTopic.LIST_TOPIC_UNSPECIFIED,
+                                : () => setState(
+                                    () => _topic = topic == _topic
+                                        ? pb.ListTopic.LIST_TOPIC_UNSPECIFIED
+                                        : topic,
                                   ),
                           ),
                       ],

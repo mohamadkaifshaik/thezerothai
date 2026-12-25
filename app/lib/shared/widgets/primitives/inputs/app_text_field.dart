@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import 'app_choice_field.dart';
+
 /// What a field collects. It decides the autofill hints, the keyboard and the
 /// text-entry flags, so a credential field cannot ship without hints.
 enum AppFieldKind {
@@ -104,7 +106,7 @@ class AppTextField extends StatefulWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
 
-  /// Muted help under the label; replaced by [errorText] while there is one.
+  /// Muted help under the field; [errorText] or [okText] takes its place.
   final String? hint;
 
   /// The error. Non-empty shows the error row (icon + text), turns the border
@@ -200,6 +202,7 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: secret
           ? 1
           : (multiline ? (widget.maxLines ?? 10) : widget.maxLines ?? 1),
+      style: appFieldTextStyle(theme),
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onSubmitted,
       onEditingComplete: widget.onEditingComplete,
@@ -231,23 +234,9 @@ class _AppTextFieldState extends State<AppTextField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: theme.textTheme.labelMedium?.copyWith(color: colors.text2),
-          ),
+          child: Text(widget.label, style: appFieldLabelStyle(theme)),
         ),
-        if (_hasHint && !_hasError) ...[
-          const SizedBox(height: AppSpacing.xs),
-          ExcludeSemantics(
-            child: Text(
-              widget.hint!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 7),
         ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: multiline ? _areaMinHeight : 0,
@@ -276,6 +265,18 @@ class _AppTextFieldState extends State<AppTextField> {
             icon: Icons.check_circle_outline,
             color: colors.selectedIndicator,
             live: true,
+          )
+        else if (_hasHint)
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: ExcludeSemantics(
+              child: Text(
+                widget.hint!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
       ],
     );
@@ -302,7 +303,7 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: color);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      padding: const EdgeInsets.only(top: 7),
       child: Semantics(
         liveRegion: live,
         container: true,

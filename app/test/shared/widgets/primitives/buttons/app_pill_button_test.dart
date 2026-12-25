@@ -344,9 +344,7 @@ void main() {
       expect(b.size, AppButtonSize.regular);
     });
 
-    testWidgets('primary is flat teal; disabled is not', (
-      tester,
-    ) async {
+    testWidgets('primary is flat teal; disabled is not', (tester) async {
       await tester.pumpWidget(
         _host(AppPillButton(label: 'Post', onPressed: () {})),
       );

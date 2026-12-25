@@ -323,9 +323,9 @@ abstract final class AppTextStyles {
   static TextStyle dzTab(ThemeData t, {bool selected = false}) =>
       _dz(t, _b, 15, selected ? FontWeight.w700 : FontWeight.w600, line: 20);
 
-  /// Chip label: Inter 15/600.
+  /// Chip label: Inter 14/600.
   static TextStyle dzChip(ThemeData t) =>
-      _dz(t, _b, 15, FontWeight.w600, line: 20);
+      _dz(t, _b, 14, FontWeight.w600, line: 20);
 
   /// Small pill button label (Follow): Inter 14/700.
   static TextStyle dzButtonS(ThemeData t) =>

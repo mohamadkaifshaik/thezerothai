@@ -14,7 +14,6 @@ import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_snack.dart';
 import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
 import '../../../../shared/widgets/post/pending/pending_posts_section.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -31,6 +30,7 @@ import 'draft_dialogs.dart';
 import 'draft_row.dart';
 import 'pending_posts_cubit.dart';
 import '../shared/unsent_post_layout.dart';
+import '../../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 
 const kDraftsEmptyTitle = 'No unsent posts';
 const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
@@ -216,29 +216,28 @@ class _DraftsViewState extends State<_DraftsView> {
                 ),
               if (widget.draftsOn)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
-                  child: AppTabBar(
-                    segmented: true,
-                    compactSegments: true,
-                    tabs: [
-                      AppTab(
-                        label: _counted(
-                          kDraftsTabUnsent,
-                          drafted ? drafts.count : 0,
-                        ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.smd,
+                  ),
+                  child: AppSegmentedChoice(
+                    label: 'Unsent post types',
+                    choices: [
+                      (
+                        0,
+                        _counted(kDraftsTabUnsent, drafted ? drafts.count : 0),
                       ),
-                      AppTab(
-                        label: _counted(
+                      (
+                        1,
+                        _counted(
                           kDraftsTabScheduled,
                           scheduled?.items.length ?? 0,
                           more: scheduled?.hasMore ?? false,
                         ),
                       ),
                     ],
-                    selectedIndex: _tab,
+                    selected: _tab,
                     onChanged: _selectTab,
-                    equalWidth: true,
-                    semanticLabel: 'Unsent post types',
                   ),
                 ),
               Expanded(

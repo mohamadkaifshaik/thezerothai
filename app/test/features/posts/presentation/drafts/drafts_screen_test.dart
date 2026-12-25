@@ -13,7 +13,7 @@ import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/drafts_screen.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/draft_row.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
@@ -601,13 +601,12 @@ void main() {
       expect(find.text('2 scheduled posts cancelled.'), findsOneWidget);
       expect(checkboxes(), findsNothing);
     });
-    testWidgets('the tab bar names both tabs', (tester) async {
+    testWidgets('the switcher names both tabs', (tester) async {
       await open(tester);
-      final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
-      expect(bar.tabs.map((t) => t.label), [
-        kDraftsTabUnsent,
-        kDraftsTabScheduled,
-      ]);
+      final choice = tester.widget<AppSegmentedChoice<int>>(
+        find.byType(AppSegmentedChoice<int>),
+      );
+      expect(choice.choices, [(0, kDraftsTabUnsent), (1, kDraftsTabScheduled)]);
     });
   });
 

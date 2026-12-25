@@ -28,6 +28,7 @@ import '../data/lists_repository.dart';
 import '../domain/list_follow_rules.dart';
 import '../domain/list_look.dart';
 import '../domain/lists_feature_flag.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
 import 'bloc/list_feed_cubit.dart';
 import 'bloc/list_feed_state.dart';
 import 'lists_error_messages.dart';
@@ -257,26 +258,17 @@ class _Topics extends StatelessWidget {
   final ValueChanged<ListTopic> onChosen;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.xs,
-    ),
-    child: Row(
-      spacing: AppSpacing.sm,
-      children: [
-        for (final topic in [ListTopic.LIST_TOPIC_UNSPECIFIED, ...kListTopics])
-          ChoiceChip(
-            label: Text(
-              topic == ListTopic.LIST_TOPIC_UNSPECIFIED
-                  ? 'Popular'
-                  : listTopicLabel(topic),
-            ),
-            selected: topic == chosen,
-            onSelected: (_) => onChosen(topic),
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppFilterPillRow(
+    label: 'Topics',
+    pills: [
+      for (final topic in [ListTopic.LIST_TOPIC_UNSPECIFIED, ...kListTopics])
+        AppFilterPill(
+          label: topic == ListTopic.LIST_TOPIC_UNSPECIFIED
+              ? 'Popular'
+              : listTopicLabel(topic),
+          selected: topic == chosen,
+          onPressed: () => onChosen(topic),
+        ),
+    ],
   );
 }

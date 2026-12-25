@@ -235,7 +235,7 @@ void main() {
 
     test('sized presets use the AppSize diameters', () {
       expect(AppAvatarSize.sm.diameter, 32);
-      expect(AppAvatarSize.row.diameter, 40);
+      expect(AppAvatarSize.row.diameter, 44);
       expect(AppAvatarSize.post.diameter, 42);
       expect(AppAvatarSize.lg.diameter, 56);
       expect(AppAvatarSize.xl.diameter, 120);

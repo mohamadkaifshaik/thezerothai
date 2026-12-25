@@ -2,7 +2,6 @@ part of 'app_theme.dart';
 
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
-  static const controlBorderLight = Color(0xFFCBD5E1);
   static const inkLight = Color(0xFF0D1528);
   static const mutedLight = Color(0xFF5B6475);
 
@@ -76,7 +75,10 @@ abstract final class AppSpacing {
   static const double minButtonWidth = 72;
 
   /// Vertical content padding of a text field (dz.css `.field`: 16 x 13).
-  static const double fieldVertical = 13;
+  static const double fieldVertical = 14;
+
+  /// Beside the text of a field, where Material adds 4 more: 16 in all.
+  static const double fieldHorizontal = 12;
 }
 
 /// Icon sizes (dp). Visuals sit inside a 48dp tap target.
@@ -298,19 +300,7 @@ abstract final class AppSize {
   /// The hairline under a Dz header, outside its row (content-box border).
   static const double dzHeaderBorder = 1;
 
-  /// The Dz feed tab row (DzHome, DzMedia: `height: 46px`, no vertical
-  /// padding) and the DzProfile one (50).
-  static const double dzTabRow = 46;
-  static const double dzTabRowProfile = 50;
   static const double dzHeaderAction = 44;
-
-  /// Thickness of the active-tab bar (it is as wide as the label).
-  static const double tabIndicator = 4;
-
-  /// Horizontal padding on each side of a content-sized tab label: the label
-  /// gap is 2x this (X: about 43dp on phones, 61dp on wide screens).
-  static const double tabPaddingNarrow = 22;
-  static const double tabPaddingWide = 30;
 
   /// Bottom navigation bar height (X: 54; ours keeps the 56dp M3 height).
   static const double bottomNav = 56;
@@ -370,7 +360,7 @@ abstract final class AppSize {
   /// `bottom: 96px` = 64 + 14 + 18).
   static const double floatingFabGap = 18;
   static const double fabRedesign = 58;
-  static const double avatarRow = 40;
+  static const double avatarRow = 44;
   static const double avatarPost = 42;
   static const double avatarLg = 56;
   static const double avatarXl = 120;
@@ -468,30 +458,8 @@ abstract final class AppHeaderTokens {
   /// The search field in the Search variant (Explore) and the inbox search
   /// (Messages): one 44 dp pill.
   static const double searchHeight = 44;
-  static const double searchIcon = 18;
+  static const double searchIcon = 20;
   static const double searchFont = 15;
-}
-
-/// The one underline tab bar of the primary screens
-/// ([AppTabBarStyle.primary]).
-abstract final class AppTabTokens {
-  /// The tab row (the 1 dp hairline is under it).
-  static const double row = 46;
-
-  /// Underline thickness (top corners rounded by the same amount), and the
-  /// gap between the label and the underline.
-  static const double indicator = 4;
-  static const double indicatorGap = 10;
-
-  /// Side padding of a content-sized tab, and the inset at each end of the
-  /// row.
-  static const double tabPadding = 12;
-  static const double rowPadding = 12;
-
-  /// Alignment rule: the tabs share the width equally when there are at most
-  /// this many and every label fits its share; otherwise they are
-  /// content-sized, start-aligned and scroll.
-  static const int maxSpreadTabs = 4;
 }
 
 /// The one filter pill of the primary screens ([AppFilterPill]) and its row
@@ -500,8 +468,7 @@ abstract final class AppPillTokens {
   /// Minimum visual height (it grows with the text scale), inside a 48 dp
   /// tap target.
   static const double height = 36;
-  static const double paddingH = 16;
-  static const double border = 1.5;
+  static const double paddingH = 15;
 
   /// Between two pills, and the row's side padding (the content gutter).
   static const double gap = 8;

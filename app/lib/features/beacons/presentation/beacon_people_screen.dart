@@ -17,7 +17,6 @@ import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../data/beacons_repository.dart';
@@ -33,6 +32,7 @@ import '../../../shared/widgets/post/menus/post_share_menu.dart'
 import '../../../shared/widgets/primitives/display/app_seats.dart'
     show kAppSeatsMax;
 import '../domain/beacon_labels.dart';
+import '../../../shared/widgets/primitives/inputs/app_segmented_choice.dart';
 import 'widgets/detail/plan_seats_card.dart';
 import 'widgets/detail/plan_share.dart';
 
@@ -415,35 +415,38 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
 
   static bool _full(pb.Beacon plan) => plan.acceptedCount >= plan.openSpots;
 
-  Widget _switch(pb.Beacon plan, BeaconPeopleCubit requests) =>
-      BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
-        bloc: requests,
-        buildWhen: (a, b) =>
-            a.status != b.status ||
-            a.rows.length != b.rows.length ||
-            a.hasMore != b.hasMore,
-        builder: (context, state) => AppTabBar(
-          segmented: true,
-          compactSegments: true,
-          equalWidth: true,
-          semanticLabel: 'Plan people',
-          tabs: [
-            AppTab(
-              label: state.status == PeopleLoad.ready
-                  ? 'Requests, ${state.rows.length}${state.hasMore ? '+' : ''}'
-                  : 'Requests',
-            ),
-            // The organiser is one of the people going.
-            AppTab(label: 'Going, ${plan.acceptedCount + 1}'),
-          ],
-          selectedIndex: _showRequests ? 0 : 1,
-          onChanged: (i) {
-            setState(() => _showRequests = i == 0);
-            // The other list may have changed under an action here.
-            (_showRequests ? requests : _going).load();
-          },
-        ),
-      );
+  Widget _switch(
+    pb.Beacon plan,
+    BeaconPeopleCubit requests,
+  ) => BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
+    bloc: requests,
+    buildWhen: (a, b) =>
+        a.status != b.status ||
+        a.rows.length != b.rows.length ||
+        a.hasMore != b.hasMore,
+    builder: (context, state) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: AppSegmentedChoice(
+        label: 'Plan people',
+        choices: [
+          (
+            true,
+            state.status == PeopleLoad.ready
+                ? 'Requests, ${state.rows.length}${state.hasMore ? '+' : ''}'
+                : 'Requests',
+          ),
+          // The organiser is one of the people going.
+          (false, 'Going, ${plan.acceptedCount + 1}'),
+        ],
+        selected: _showRequests,
+        onChanged: (requested) {
+          setState(() => _showRequests = requested);
+          // The other list may have changed under an action here.
+          (requested ? requests : _going).load();
+        },
+      ),
+    ),
+  );
 
   Widget _pendingBlocks(BeaconPeopleCubit requests) =>
       BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(

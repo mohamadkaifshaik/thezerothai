@@ -248,35 +248,30 @@ class PlanForm extends StatelessWidget {
   Widget _suggestions(pb.BeaconActivity activity) {
     final titles = planTitleSuggestions(activity);
     if (titles.isEmpty) return const SizedBox.shrink();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: _gutter,
-      child: Row(
-        spacing: AppSpacing.sm,
-        children: [
-          for (final suggestion in titles)
-            ActionChip(
-              key: ValueKey('title-suggestion-$suggestion'),
-              visualDensity: VisualDensity.compact,
-              label: Text(suggestion),
-              onPressed: enabled ? () => title.text = suggestion : null,
-            ),
-        ],
-      ),
+    return AppFilterPillRow(
+      label: 'Suggested titles',
+      pills: [
+        for (final suggestion in titles)
+          AppFilterPill(
+            key: ValueKey('title-suggestion-$suggestion'),
+            label: suggestion,
+            selected: false,
+            onPressed: enabled ? () => title.text = suggestion : null,
+          ),
+      ],
     );
   }
 
-  Widget _length(PlanFormWhen when, {required bool row}) =>
-      AppChoiceField<int>(
-        label: 'Length',
-        icon: Icons.timelapse_outlined,
-        values: when.lengths,
-        selected: when.minutes,
-        text: planLengthText,
-        enabled: enabled,
-        onSelected: when.onLength,
-        row: row,
-      );
+  Widget _length(PlanFormWhen when, {required bool row}) => AppChoiceField<int>(
+    label: 'Length',
+    icon: Icons.timelapse_outlined,
+    values: when.lengths,
+    selected: when.minutes,
+    text: planLengthText,
+    enabled: enabled,
+    onSelected: when.onLength,
+    row: row,
+  );
 
   Widget _when(BuildContext context, PlanFormWhen when, {required bool phone}) {
     final theme = Theme.of(context);

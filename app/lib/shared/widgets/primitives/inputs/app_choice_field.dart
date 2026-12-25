@@ -220,7 +220,7 @@ class AppFieldButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(label, style: appFieldLabelStyle(theme)),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         Material(
           color: theme.brightness == Brightness.light
               ? AppPalette.white
@@ -236,17 +236,17 @@ class AppFieldButton extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: _height),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
+                  horizontal: AppSpacing.md,
                   vertical: AppSpacing.sm,
                 ),
                 child: Row(
                   children: [
                     if (icon case final icon?) ...[
                       Icon(icon, size: AppIconSize.md, color: muted),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: 10),
                     ],
                     Expanded(
-                      child: Text(value, style: theme.textTheme.bodyLarge),
+                      child: Text(value, style: appFieldTextStyle(theme)),
                     ),
                     if (trailing case final trailing?) ...[
                       const SizedBox(width: AppSpacing.xs),
@@ -265,4 +265,8 @@ class AppFieldButton extends StatelessWidget {
 
 /// The label over a field of a form.
 TextStyle? appFieldLabelStyle(ThemeData theme) =>
-    theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
+    theme.textTheme.labelLarge?.copyWith(height: 18 / 14);
+
+/// What a field holds, and its placeholder.
+TextStyle? appFieldTextStyle(ThemeData theme) =>
+    theme.textTheme.bodyLarge?.copyWith(fontSize: 16, height: 23 / 16);

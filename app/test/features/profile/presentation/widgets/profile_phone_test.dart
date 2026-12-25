@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-
 import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
@@ -35,8 +34,6 @@ void main() {
       final bar = tester.widget<AppTabBar>(
         inProfilePage(find.byType(AppTabBar)),
       );
-      // The Notifications-style bar the other tabbed screens use.
-      expect(bar.style, AppTabBarStyle.zNotifications);
       expect(bar.selectedIndex, 0);
       expect(
         [for (final t in bar.tabs) t.label],
@@ -129,10 +126,6 @@ void main() {
       );
       await tester.drag(find.byType(NestedScrollView), const Offset(0, -2000));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-        AppTabBarStyle.zNotifications,
-      );
       // The labels no longer fit their equal share: the bar scrolls instead.
       expect(
         find.descendant(

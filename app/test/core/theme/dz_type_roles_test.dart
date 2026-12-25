@@ -114,7 +114,7 @@ void main() {
         ),
         'meta': (AppTextStyles.dzMeta, 'Inter', 13, FontWeight.w400, 0, 19),
         'count': (AppTextStyles.dzCount, 'Inter', 13, FontWeight.w600, 0, 18),
-        'chip': (AppTextStyles.dzChip, 'Inter', 15, FontWeight.w600, 0, 20),
+        'chip': (AppTextStyles.dzChip, 'Inter', 14, FontWeight.w600, 0, 20),
       };
 
   for (final theme in [appLightTheme, appDarkTheme]) {

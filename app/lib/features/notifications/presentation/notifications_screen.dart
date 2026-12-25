@@ -310,7 +310,6 @@ class _NotificationsViewState extends State<_NotificationsView>
     final plans = isFeatureEnabled(context, kFeatureBeacons);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final tabBar = AppTabBar(
-      style: AppTabBarStyle.primary,
       controller: tabController,
       semanticLabel: 'Notifications timelines',
       selectedIndex: tabController.index,
@@ -439,10 +438,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                     showAccountAvatar: false,
                     actions: const [NotificationSettingsAction()],
                     bottom: Material(child: tabBar),
-                    bottomHeight: AppTabBar.heightFor(
-                      context,
-                      style: AppTabBarStyle.primary,
-                    ),
+                    bottomHeight: AppTabBar.heightFor(context),
                   ),
                 ],
                 body: pager,
@@ -458,10 +454,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                     actions: const [NotificationSettingsAction()],
                     divider: false,
                   ),
-                  AppPinnedTabBarSliver(
-                    style: AppTabBarStyle.primary,
-                    child: tabBar,
-                  ),
+                  AppPinnedTabBarSliver(child: tabBar),
                 ],
                 body: pager,
               ),
