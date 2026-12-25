@@ -1,5 +1,9 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/domain/image_processor.dart';
+import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pbenum.dart';
@@ -10,11 +14,13 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../features/messages/groups/fake_group_chats.dart';
 import '../support/fakes/fake_beacons_server.dart';
 import '../support/fixtures/beacons_fixtures.dart';
+import '../support/fixtures/media_fixtures.dart';
 import '../support/fixtures/messages_tablet_fixtures.dart';
 import '../support/fixtures/messaging_fixtures.dart' show msg;
 import '../support/helpers/screen_golden.dart';
@@ -28,6 +34,10 @@ graph.CommonGround _inReaders(String userId) => graph.CommonGround(
   userId: userId,
   community: graph.CommonCommunity(communityId: '1', name: 'Quiet Readers'),
 );
+
+class _Uploads extends Mock implements MediaRepository {}
+
+class _Processor extends Mock implements ImageProcessor {}
 
 void main() {
   setUpAll(loadScreenFonts);
@@ -268,6 +278,7 @@ void main() {
         'groups',
         'beacons',
         kFeatureDmPostShare,
+        kFeatureMedia,
       },
     );
     await rig.pump(
@@ -281,6 +292,10 @@ void main() {
         RepositoryProvider<GroupChats>.value(
           value: FakeGroupChats()..encrypts = true,
         ),
+        // A group can have a photo.
+        RepositoryProvider<ImagePickerService>.value(value: FakeImagePicker()),
+        RepositoryProvider<ImageProcessor>.value(value: _Processor()),
+        RepositoryProvider<MediaRepository>.value(value: _Uploads()),
       ],
     );
     rig.appRouter.router.push(location).ignore();

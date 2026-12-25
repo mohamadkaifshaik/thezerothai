@@ -12,6 +12,8 @@ import (
 // fakeGroups is GroupRepo in memory: it runs the service's change functions on copies, exactly as the Firestore repo
 // runs them on a fresh read, and stores only what they say changed.
 type fakeGroups struct {
+	// uploads is who uploaded a media id that may be a photo.
+	uploads  map[string]string
 	groups   map[string]GroupDoc
 	msgs     map[string]map[string]GroupMsgDoc
 	commits  map[string]map[commitPair]GroupCommitDoc
@@ -115,9 +117,17 @@ func (f *fakeGroups) UpdateGroupMLS(_ context.Context, gid string, w *groupMlsWr
 			return g, true, nil
 		}
 	}
+	photo := g.AvatarMediaID
 	events, changed, err := fn(&g, found)
 	if err != nil {
 		return GroupDoc{}, false, err
+	}
+	// The repo validates a new photo and fills its URLs (moveGroupPhoto).
+	if changed && g.AvatarMediaID != photo && g.AvatarMediaID != "" {
+		if f.uploads[g.AvatarMediaID] != g.AvatarBy {
+			return GroupDoc{}, false, ErrGroupPhotoNotReady
+		}
+		g.AvatarURL, g.AvatarThumbURL = "full/"+g.AvatarMediaID, "thumb/"+g.AvatarMediaID
 	}
 	if changed {
 		f.groups[gid] = cloneGroup(g)

@@ -5675,6 +5675,8 @@ class Group extends $pb.GeneratedMessage {
     ChatSettings? settings,
     $core.String? beaconId,
     $core.Iterable<$1.AuthorSnapshot>? faces,
+    $core.String? avatarUrl,
+    $core.String? avatarThumbUrl,
   }) {
     final result = Group._();
     if (id != null) result.id = id;
@@ -5700,6 +5702,8 @@ class Group extends $pb.GeneratedMessage {
     if (settings != null) result.settings = settings;
     if (beaconId != null) result.beaconId = beaconId;
     if (faces != null) result.faces.addAll(faces);
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (avatarThumbUrl != null) result.avatarThumbUrl = avatarThumbUrl;
     return result;
   }
 
@@ -5751,6 +5755,8 @@ class Group extends $pb.GeneratedMessage {
     ..aOS(21, _omitFieldNames ? '' : 'beaconId')
     ..pPM<$1.AuthorSnapshot>(22, _omitFieldNames ? '' : 'faces',
         subBuilder: $1.AuthorSnapshot.$_createMessage)
+    ..aOS(23, _omitFieldNames ? '' : 'avatarUrl')
+    ..aOS(24, _omitFieldNames ? '' : 'avatarThumbUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5977,6 +5983,27 @@ class Group extends $pb.GeneratedMessage {
   /// deleted the account is left out.
   @$pb.TagNumber(22)
   $pb.PbList<$1.AuthorSnapshot> get faces => $_getList(21);
+
+  /// The group's photo (400 px, and 96 px for rows); both empty when it has none, and the members' faces stand for it.
+  /// Like the name it is stored by the server (not end-to-end encrypted). The image goes with its uploader's account,
+  /// so a client must have something to show when it no longer loads.
+  @$pb.TagNumber(23)
+  $core.String get avatarUrl => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set avatarUrl($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasAvatarUrl() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearAvatarUrl() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $core.String get avatarThumbUrl => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set avatarThumbUrl($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasAvatarThumbUrl() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearAvatarThumbUrl() => $_clearField(24);
 }
 
 class GroupMessage extends $pb.GeneratedMessage {
@@ -7092,6 +7119,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     $core.bool? infoAdminsOnly,
     $core.bool? muted,
     $core.String? beaconId,
+    $core.String? avatarMediaId,
   }) {
     final result = UpdateGroupSettingsRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -7100,6 +7128,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
     if (muted != null) result.muted = muted;
     if (beaconId != null) result.beaconId = beaconId;
+    if (avatarMediaId != null) result.avatarMediaId = avatarMediaId;
     return result;
   }
 
@@ -7123,6 +7152,7 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'infoAdminsOnly')
     ..aOB(5, _omitFieldNames ? '' : 'muted')
     ..aOS(6, _omitFieldNames ? '' : 'beaconId')
+    ..aOS(7, _omitFieldNames ? '' : 'avatarMediaId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7205,6 +7235,17 @@ class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
   $core.bool hasBeaconId() => $_has(5);
   @$pb.TagNumber(6)
   void clearBeaconId() => $_clearField(6);
+
+  /// Set => the group's photo: a READY media id with purpose GROUP_AVATAR that the caller uploaded and that belongs to no
+  /// group yet; "" removes the photo.
+  @$pb.TagNumber(7)
+  $core.String get avatarMediaId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set avatarMediaId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAvatarMediaId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAvatarMediaId() => $_clearField(7);
 }
 
 class UpdateGroupSettingsResponse extends $pb.GeneratedMessage {
@@ -12484,7 +12525,10 @@ class MessagingServiceApi {
   /// own setting, any member, no system line and no sync nudge. beacon_id: the group's plan, under description's rule for
   /// who may change it; a new one must be a plan the caller hosts or is accepted to that has not ended (VALIDATION
   /// "beacon_id" otherwise, the same answer for every cause); "" takes it off and asks nothing. Adds the system line
-  /// PLAN_CHANGED. A field already at its value writes nothing. Members
+  /// PLAN_CHANGED. avatar_media_id: the group's photo, under description's rule for who may change it; any id the caller
+  /// may not set is FAILED_PRECONDITION + MEDIA_NOT_READY (one answer for every cause). A new photo adds one read and one
+  /// write of media/{id}; a replaced or removed one is handed to the profile_media_retired job. Adds the system line
+  /// PHOTO_CHANGED. A field already at its value writes nothing. Members
   /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   /// limit: "messages_mutation_daily".
   $async.Future<UpdateGroupSettingsResponse> updateGroupSettings(

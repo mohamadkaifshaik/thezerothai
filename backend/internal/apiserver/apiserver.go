@@ -496,6 +496,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		WithAvatars(communityAvatarLoader{lib: mediaMod.library}) // UpdateCommunity's avatar attach
 	mediaMod.jobs.WithCommunityImages(communitiesRepo) // the COMMUNITY_AVATAR retire step's fresh read
 	registerCommunityAvatarRetirement(ob, communitiesRepo, cfg.ProfileMediaRetire)
+	messagingRepo.WithGroupPhotos(groupPhotoLoader{lib: mediaMod.library}) // UpdateGroupSettings' photo attach
+	mediaMod.jobs.WithGroupImages(messagingRepo)
+	registerGroupPhotoRetirement(ob, messagingRepo, cfg.ProfileMediaRetire)
 	// F-03: every feed drops rows whose author is not ACTIVE through identity's Directory (the page fails closed without it),
 	// so a wiring regression refuses to start instead.
 	timelineDir := identitySvc.(identity.Directory)

@@ -28,6 +28,7 @@ const MediaPurpose$json = {
     {'1': 'MEDIA_PURPOSE_POST', '2': 1},
     {'1': 'MEDIA_PURPOSE_AVATAR', '2': 2},
     {'1': 'MEDIA_PURPOSE_COMMUNITY_AVATAR', '2': 4},
+    {'1': 'MEDIA_PURPOSE_GROUP_AVATAR', '2': 5},
   ],
   '4': [
     {'1': 3, '2': 3},
@@ -39,7 +40,8 @@ const MediaPurpose$json = {
 final $typed_data.Uint8List mediaPurposeDescriptor = $convert.base64Decode(
     'CgxNZWRpYVB1cnBvc2USHQoZTUVESUFfUFVSUE9TRV9VTlNQRUNJRklFRBAAEhYKEk1FRElBX1'
     'BVUlBPU0VfUE9TVBABEhgKFE1FRElBX1BVUlBPU0VfQVZBVEFSEAISIgoeTUVESUFfUFVSUE9T'
-    'RV9DT01NVU5JVFlfQVZBVEFSEAQiBAgDEAMqFE1FRElBX1BVUlBPU0VfQkFOTkVS');
+    'RV9DT01NVU5JVFlfQVZBVEFSEAQSHgoaTUVESUFfUFVSUE9TRV9HUk9VUF9BVkFUQVIQBSIECA'
+    'MQAyoUTUVESUFfUFVSUE9TRV9CQU5ORVI=');
 
 @$core.Deprecated('Use mediaStatusDescriptor instead')
 const MediaStatus$json = {
