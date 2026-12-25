@@ -4,7 +4,7 @@ import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/quick_join.dart';
 import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
-import 'package:dzeroth/features/location/presentation/widgets/area_picture.dart';
+import 'package:dzeroth/features/location/presentation/widgets/area_map.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as loc;
@@ -283,10 +283,7 @@ void main() {
     plan().area = loc.AreaSummary(areaId: 'a1', name: 'Shivajinagar');
     final flags = {...kPlansTabletFlags, kFeatureLocation};
     await open(tester, _desktop, flags: flags);
-    expect(
-      tester.widget<AreaPicture>(find.byType(AreaPicture)).name,
-      'Shivajinagar',
-    );
+    expect(tester.widget<AreaMap>(find.byType(AreaMap)).name, 'Shivajinagar');
     expect(
       find.text('The area only. The meeting point is shown by name.'),
       findsOneWidget,

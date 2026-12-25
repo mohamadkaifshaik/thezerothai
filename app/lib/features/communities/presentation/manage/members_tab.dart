@@ -365,7 +365,12 @@ class _MembersTabState extends State<MembersTab> {
         (_who == _Who.banned ? CommunityRole.banned : CommunityRole.none);
     final self = user.userId == widget.viewerUserId;
     final badge = switch (communityRoleBadge(itsRole)) {
-      final label? => AppStatusPill(label: label),
+      final label? => AppStatusPill(
+        label: label,
+        tone: itsRole == CommunityRole.owner
+            ? AppStatusTone.info
+            : AppStatusTone.neutral,
+      ),
       null => null,
     };
     if (!_moderates) {

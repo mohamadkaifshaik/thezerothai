@@ -139,7 +139,6 @@ class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,
     required this.title,
-    this.titleContent,
     this.body,
     this.actions = const [],
     this.eyebrow,
@@ -147,9 +146,6 @@ class AppDialog extends StatelessWidget {
 
   final String title;
 
-  /// Draws the title in its own way (a display headline); [title] is then only
-  /// the dialog's spoken name.
-  final Widget? titleContent;
   final Widget? body;
   final List<Widget> actions;
 
@@ -191,9 +187,7 @@ class AppDialog extends StatelessWidget {
                     ],
                     Semantics(
                       header: true,
-                      child:
-                          titleContent ??
-                          Text(title, style: theme.textTheme.headlineSmall),
+                      child: Text(title, style: theme.textTheme.headlineSmall),
                     ),
                     if (body != null) ...[
                       const SizedBox(height: AppSpacing.md),

@@ -433,19 +433,3 @@ abstract final class AppProfileLayout {
   static const int mediaColumns = 3;
   static const double mediaGap = 2;
 }
-
-/// The drawing of an area ([AreaPicture]): ground, green, water and streets.
-abstract final class AppAreaPicture {
-  static const light = (
-    ground: Color(0xFFE9EFE8),
-    green: Color(0xFFD9E5D6),
-    water: Color(0xFFCFE3EA),
-    street: Color(0xFFFFFFFF),
-  );
-  static const dark = (
-    ground: Color(0xFF16233A),
-    green: Color(0xFF1B3038),
-    water: Color(0xFF1C3850),
-    street: Color(0xFF26385A),
-  );
-}

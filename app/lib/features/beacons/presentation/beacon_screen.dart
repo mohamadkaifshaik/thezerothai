@@ -40,7 +40,7 @@ import 'widgets/detail/quick_join.dart';
 import '../../../core/share/calendar_share.dart';
 import '../../../core/share/share_links.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
-import '../../location/presentation/widgets/area_picture.dart';
+import '../../location/presentation/widgets/area_map.dart';
 import '../domain/plan_calendar.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_more_button.dart';
@@ -509,7 +509,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
         if (step != null)
           PlanStepCard(step, note: asks ? _noteBox(state) : null),
         if (beacon.hasArea() && showsAreaLabel(context, beacon.area)) ...[
-          AreaPicture(name: beacon.area.name, height: 190),
+          AreaMap(name: beacon.area.name, height: 190),
           Text(
             'The area only. The meeting point is shown by name.',
             style: AppTextStyles.dzMeta(Theme.of(context)),

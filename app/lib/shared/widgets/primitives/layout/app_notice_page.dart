@@ -24,7 +24,8 @@ class AppNoticePage extends StatelessWidget {
   /// The main action first. Each fills the width.
   final List<Widget> actions;
 
-  static const double _textWidth = 360;
+  static const double _textWidth = 420;
+  static const double _buttonWidth = 320;
   static const double _pinnedMinHeight = 480;
 
   @override
@@ -91,8 +92,14 @@ class AppNoticePage extends StatelessWidget {
             : centred(
                 Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [words, const SizedBox(height: 28), buttons],
+                  children: [
+                    words,
+                    const SizedBox(height: 28),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _buttonWidth),
+                      child: buttons,
+                    ),
+                  ],
                 ),
               ),
       ),

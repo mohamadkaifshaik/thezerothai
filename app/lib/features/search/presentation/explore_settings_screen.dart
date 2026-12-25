@@ -69,7 +69,8 @@ class ExploreSettingsScreen extends StatelessWidget {
             SettingsRow(
               icon: DzIcons.mapPin,
               title: kExploreSettingsAreaRow,
-              subtitle: area?.label ?? kLocationNotSet,
+              subtitle: 'Used for plans in Explore and Plans',
+              value: Text(area?.name ?? kLocationNotSet),
               onTap: () => context.push(AppRouter.locationSettingsPath),
             ),
           ],
@@ -78,8 +79,7 @@ class ExploreSettingsScreen extends StatelessWidget {
           rows: const [
             SettingsRow(
               icon: DzIcons.check,
-              title: 'Plans near you follow your area',
-              subtitle: 'In Explore and in Plans',
+              title: 'Plans near you follow this area',
             ),
             SettingsRow(
               icon: DzIcons.close,
@@ -96,7 +96,7 @@ class ExploreSettingsScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            kLocationExplainer,
+            'We only use the area you pick, never your exact location.',
             style: theme.textTheme.bodySmall?.copyWith(
               fontSize: 13,
               height: 18 / 13,

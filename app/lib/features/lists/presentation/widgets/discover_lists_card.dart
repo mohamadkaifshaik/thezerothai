@@ -19,7 +19,7 @@ import 'list_row.dart';
 import '../../../../core/session/user_ids.dart';
 
 /// How many Lists the card shows.
-const kDiscoverListsRows = 3;
+const kDiscoverListsRows = 2;
 
 /// The card's title (the desktop Lists mock).
 const kDiscoverListsTitle = 'Discover new lists';

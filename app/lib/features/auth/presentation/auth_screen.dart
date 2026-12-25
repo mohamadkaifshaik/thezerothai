@@ -164,13 +164,15 @@ class _AuthScreenState extends State<AuthScreen> {
                   .copyWith(fontSize: 30, height: 35 / 30, letterSpacing: -.9),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            signUp
-                ? 'Meet people nearby through real plans.'
-                : 'Sign in with the email you used to join.',
-            style: AppTextStyles.dzLead(theme),
-          ),
+          if (phone) ...[
+            const SizedBox(height: 6),
+            Text(
+              signUp
+                  ? 'Meet people nearby through real plans.'
+                  : 'Sign in with the email you used to join.',
+              style: AppTextStyles.dzLead(theme),
+            ),
+          ],
           SizedBox(height: phone ? 22 : 20),
           AppSegmentedChoice<bool>(
             large: true,

@@ -20,7 +20,9 @@ import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../../beacons/presentation/widgets/cards/beacon_row.dart';
 import '../../../beacons/presentation/widgets/cards/plan_card_frame.dart';
+import '../../../beacons/presentation/widgets/cards/plan_view_builder.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../data/rankings_repository.dart';
 import '../../domain/ranking_models.dart';
@@ -329,44 +331,38 @@ class CreatorRankScreen extends StatelessWidget {
     );
   }
 
+  /// The plan as every list shows it, once it is read; its name and when
+  /// until then, and for a viewer who may not see more.
   Widget _plan(BuildContext context, ActivePlanPreview plan) {
     final theme = Theme.of(context);
-    void open() => context.push(AppRouter.planPath(plan.beaconId));
-    return MergeSemantics(
-      child: PlanCardFrame(
-        onTap: open,
-        child: Padding(
-          padding: PlanCardFrame.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                formatScheduledTime(plan.startAt),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: context.appColors.accentText,
-                  fontWeight: FontWeight.w700,
+    void open() => openPlan(context, plan.beaconId);
+    return PlanViewBuilder(
+      beaconId: plan.beaconId,
+      builder: (context, view, {required loading}) => view != null
+          ? BeaconRow(view: view, margin: EdgeInsets.zero, onTap: open)
+          : MergeSemantics(
+              child: PlanCardFrame(
+                onTap: open,
+                child: Padding(
+                  padding: PlanCardFrame.padding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        formatScheduledTime(plan.startAt),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: context.appColors.accentText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(plan.title, style: AppTextStyles.dzCardTitle(theme)),
+                      if (plan.venue.isNotEmpty)
+                        Text(plan.venue, style: AppTextStyles.dzMeta(theme)),
+                    ],
+                  ),
                 ),
               ),
-              Text(
-                plan.title,
-                style: AppTextStyles.dzCardTitle(theme)
-                    .copyWith(fontSize: AppFontSize.heading),
-              ),
-              if (plan.venue.isNotEmpty)
-                Text(plan.venue, style: AppTextStyles.dzMeta(theme)),
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppPillButton(
-                  label: 'See the plan',
-                  compact: true,
-                  onPressed: open,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

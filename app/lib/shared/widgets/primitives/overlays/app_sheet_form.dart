@@ -21,6 +21,7 @@ class AppSheetForm extends StatelessWidget {
     required this.action,
     this.secondary,
     this.cancel = true,
+    this.large = false,
   });
 
   final String title;
@@ -29,6 +30,9 @@ class AppSheetForm extends StatelessWidget {
   final AppPillButton action;
   final AppPillButton? secondary;
   final bool cancel;
+
+  /// Before sign-in: a larger title over a larger note.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -70,18 +74,24 @@ class AppSheetForm extends StatelessWidget {
                     header: true,
                     child: Text(
                       title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontSize: AppFontSize.pageTitle,
-                      ),
+                      style: large
+                          ? theme.textTheme.headlineLarge
+                          : theme.textTheme.headlineSmall?.copyWith(
+                              fontSize: AppFontSize.pageTitle,
+                            ),
                     ),
                   ),
                   if (note case final note?) ...[
-                    const SizedBox(height: AppSpacing.xs),
+                    SizedBox(height: large ? AppSpacing.sm : AppSpacing.xs),
                     Text(
                       note,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style:
+                          (large
+                                  ? AppTextStyles.dzBody(theme)
+                                  : theme.textTheme.bodySmall)
+                              ?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                     ),
                   ],
                   ...children,

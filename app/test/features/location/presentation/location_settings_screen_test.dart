@@ -323,9 +323,10 @@ void main() {
         location: AppRouter.exploreSettingsPath,
       );
       expect(find.text(kExploreSettingsAreaRow), findsOneWidget);
-      expect(find.text(fakeAreaOne.label), findsOneWidget);
+      // At the end of its row, and on the map.
+      expect(find.text(fakeAreaOne.name), findsNWidgets(2));
       expect(find.byType(AreaMap), findsOneWidget);
-      expect(find.text('Plans near you follow your area'), findsOneWidget);
+      expect(find.text('Plans near you follow this area'), findsOneWidget);
       expect(find.text("Rankings don't"), findsOneWidget);
       await tester.tap(find.text(kExploreSettingsAreaRow));
       await tester.pumpAndSettle();
